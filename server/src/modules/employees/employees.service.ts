@@ -450,7 +450,7 @@ export const removeEmployeeAttachment = async (id: string, _type: AttachmentType
 });
 
 const matchesEmployeeTerm = (e: SearchEmployeeRow, term: string): boolean =>
-    matchesAny(term, e.name, e.designation ?? '', (e.department ?? '').replace(/_/g, ' '), e.phone, e.email ?? '');
+    matchesAny(term, e.name, e.designation ?? '', e.department ?? '', e.phone, e.email ?? '');
 
 export const searchEmployees = async (
     q: string,

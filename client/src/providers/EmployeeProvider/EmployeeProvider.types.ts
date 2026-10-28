@@ -1,6 +1,6 @@
 import type { Permission } from 'providers/AuthProvider';
 import type { Nationality } from 'components/Picker/NationalityPicker';
-import type { DEPARTMENTS, RELIGIONS } from './EmployeeProvider.model';
+import type { RELIGIONS } from './EmployeeProvider.model';
 
 export type { Nationality } from 'components/Picker/NationalityPicker';
 
@@ -13,8 +13,6 @@ export type Qualification = 'SECONDARY' | 'INTERMEDIATE' | 'DIPLOMA' | 'BACHELOR
 export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'DIVORCED' | 'WIDOWED';
 
 export type Religion = keyof typeof RELIGIONS;
-
-export type Department = keyof typeof DEPARTMENTS;
 
 export type MemberType = 'FATHER' | 'MOTHER' | 'SPOUSE' | 'CHILD';
 
@@ -74,7 +72,7 @@ export interface Employee {
     gender?: Gender;
     email?: string;
     qualification?: Qualification;
-    department?: Department;
+    department?: string;
     birth_date?: string;
     blood_group?: BloodGroup;
     marital_status?: MaritalStatus;
@@ -98,7 +96,7 @@ export interface EmployeeFormData {
     phone: string;
     email: string;
     designation: string;
-    department: Department | '';
+    department: string;
     qualification: Qualification | '';
     avatar_url: string;
     birth_date: string;

@@ -2,7 +2,6 @@ import type {
     Employee,
     Gender,
     Qualification,
-    Department,
     BloodGroup,
     MaritalStatus,
     Nationality,
@@ -70,7 +69,7 @@ export interface ServerListItem {
     phone: string;
     gender: Gender;
     designation: string;
-    department: Department;
+    department: string;
     avatar_url: string | null;
     start_time: string;
     working_hours: number;
@@ -179,7 +178,7 @@ export function fromSocketEmployee(emp: SocketEmployee): Employee {
         gender: emp.gender as Gender,
         blood_group: emp.blood_group as BloodGroup,
         designation: emp.designation || undefined,
-        department: (emp.department as Department) || undefined,
+        department: emp.department || undefined,
         avatar_url: emp.avatar_url === null ? '' : emp.avatar_url,
         permissions: mapPermissions(emp.permissions ?? []),
         email: emp.email ?? undefined,
@@ -237,7 +236,7 @@ function toServer(emp: CreateEmployeePayload | UpdateEmployeePayload) {
         phone: emp.phone,
         gender: emp.gender ?? 'OTHER',
         designation: emp.designation ?? '',
-        department: emp.department ?? 'OTHER',
+        department: emp.department ?? '',
         email: emp.email ?? null,
         qualification: emp.qualification ?? null,
         birth_date: emp.birth_date ?? null,

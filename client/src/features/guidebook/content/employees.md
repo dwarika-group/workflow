@@ -120,7 +120,7 @@ When you modify an employee who already has a photo, a red **Remove** button app
 | Gender | Required. Male, Female, or Other |
 | Blood Group | Required. A+, A-, B+, B-, AB+, AB-, O+, or O- |
 | Qualification | Required. Highest level of education: Secondary, Intermediate, Diploma, Bachelors, Masters, or Doctorate |
-| Department | Required. Choose from a fixed list: Administration, Customer Support, Design, Engineering, Finance, Human Resources, Information Technology, Legal, Management, Marketing, Operations, Purchase, Sales, or Other |
+| Department | Required. The team they work in, e.g. Engineering. 2 to 100 characters |
 | Phone Number | Required. Pick a country code (one is pre-selected) and enter 4 to 15 digits. Only digits are accepted. It must be unique across all employees, including deactivated ones. |
 | Email Address | Required. Must be a valid email address (up to 100 characters). It must be unique across all employees, including deactivated ones. |
 

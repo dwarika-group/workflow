@@ -3,7 +3,7 @@ import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useIdSet } from 'hooks/useIdSet';
 import { useAuthContext, useModulePermission } from 'providers/AuthProvider';
-import { useEmployeeContext, DEPARTMENTS } from 'providers/EmployeeProvider';
+import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -82,7 +82,7 @@ export function useEmployeeLayoutViewModel() {
                 e.email?.toLowerCase().includes(q) ||
                 e.phone.includes(q) ||
                 e.designation?.toLowerCase().includes(q) ||
-                (e.department && DEPARTMENTS[e.department].toLowerCase().includes(q)),
+                e.department?.toLowerCase().includes(q),
         );
         return { displayItems: filtered };
     }, [items, tab, query]);

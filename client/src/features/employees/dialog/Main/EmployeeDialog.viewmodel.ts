@@ -358,7 +358,7 @@ export function useEmployeeDialogViewModel({
                 ...prev,
                 name: emp.name ?? prev.name,
                 designation: emp.designation ?? prev.designation,
-                department: (emp.department as EmployeeFormData['department']) ?? prev.department,
+                department: emp.department ?? prev.department,
                 blood_group: (emp.blood_group as EmployeeFormData['blood_group']) ?? prev.blood_group,
                 gender: (emp.gender as EmployeeFormData['gender']) ?? prev.gender,
                 email: emp.email ?? prev.email,

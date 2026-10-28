@@ -13,7 +13,6 @@ import type { BloodGroup, MaritalStatus, Religion } from 'providers/EmployeeProv
 import { PERMISSIONS } from 'providers/AuthProvider';
 import {
     GENDER_OPTIONS,
-    DEPT_OPTIONS,
     QUALIFICATION_OPTIONS,
     WORKING_HOURS_OPTIONS,
     LUNCH_DURATION_OPTIONS,
@@ -286,26 +285,28 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                             )}
                         />
                     </Box>
-                    <Box data-field="department">
-                        <OptionPicker
-                            disabled={isView}
-                            options={DEPT_OPTIONS}
-                            value={form.department}
-                            onChange={(v) => {
-                                set('department', v as typeof form.department);
-                                clearError('department');
-                                clearDupError('department');
-                            }}
-                            label="Department"
-                            required={!isView}
-                            {...fieldErrorProps(
-                                dupErrors,
-                                'department',
-                                errors.department,
-                                'Please select a department.',
-                            )}
-                        />
-                    </Box>
+                    <TextField
+                        data-field="department"
+                        required={!isView}
+                        label="Department"
+                        placeholder="eg. Engineering"
+                        value={form.department}
+                        {...fieldErrorProps(
+                            dupErrors,
+                            'department',
+                            errors.department,
+                            form.department.trim()
+                                ? `Department must be at least ${MIN_NAME_CHARS} characters.`
+                                : 'Please enter a department.',
+                        )}
+                        disabled={isView}
+                        slotProps={{ htmlInput: { maxLength: 100 } }}
+                        onChange={(e) => {
+                            set('department', e.target.value);
+                            clearError('department');
+                            clearDupError('department');
+                        }}
+                    />
                     <Box data-field="phone">
                         <PhoneNumberPicker
                             required={!isView}

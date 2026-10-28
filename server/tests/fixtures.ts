@@ -66,7 +66,7 @@ export const createEmployee = async (scope: Scope, label: string) => {
             break_duration: 30,
             gender: 'OTHER',
             qualification: 'BACHELORS',
-            department: 'ENGINEERING',
+            department: 'Engineering',
             blood_group: 'A_POS',
         },
         select: { id: true, name: true },

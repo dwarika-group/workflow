@@ -31,7 +31,7 @@ describe('updating an employee\'s record list', () => {
                 break_duration: 30,
                 gender: 'OTHER',
                 qualification: 'BACHELORS',
-                department: 'ENGINEERING',
+                department: 'Engineering',
                 blood_group: 'A_POS',
             },
             select: { id: true },

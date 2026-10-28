@@ -96,7 +96,7 @@ const matchesBroadcastRaw = (b: BroadcastSearchRow, term: string): boolean => {
         b.message,
         b.employee.name,
         b.employee.designation ?? '',
-        (b.employee.department ?? '').replace(/_/g, ' '),
+        b.employee.department ?? '',
         b.employee.phone ?? '',
         b.employee.email ?? '',
         b.recipients.map((r) => r.employee.name),

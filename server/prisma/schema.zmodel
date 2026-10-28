@@ -43,23 +43,6 @@ enum Qualification {
     DOCTORATE
 }
 
-enum Department {
-    ADMINISTRATION
-    CUSTOMER_SUPPORT
-    DESIGN
-    ENGINEERING
-    FINANCE
-    HUMAN_RESOURCES
-    INFORMATION_TECHNOLOGY
-    LEGAL
-    MANAGEMENT
-    MARKETING
-    OPERATIONS
-    PURCHASE
-    SALES
-    OTHER
-}
-
 enum BloodGroup {
     A_POS
     A_NEG
@@ -352,13 +335,13 @@ model Employee {
     phone_code String @db.VarChar(5)
     phone String @unique @db.VarChar(15)
     designation String @db.VarChar(100)
+    department String @db.VarChar(100)
     email String @unique @db.VarChar(100)
     start_time String @db.VarChar(5)
     working_hours Int
     break_duration Int
     gender Gender
     qualification Qualification
-    department Department
     blood_group BloodGroup
     marital_status MaritalStatus?
     nationality Nationality?

@@ -4,8 +4,7 @@ import { Autocomplete, Avatar, Box, Checkbox, Chip, IconButton, TextField, Typog
 import type { AutocompleteRenderGroupParams } from '@mui/material/Autocomplete';
 import { TooltipButton } from 'components';
 import { useProtectedFile } from 'hooks/useProtectedFile';
-import { DEPARTMENTS } from 'providers/EmployeeProvider';
-import type { Employee, Department } from 'providers/EmployeeProvider';
+import type { Employee } from 'providers/EmployeeProvider';
 import { useEmployeePickerViewModel } from './EmployeePicker.viewmodel';
 import { isOptionDisabled, toggleGroupEmployees, getPreviewNames } from './EmployeePicker.model';
 import type { EmployeePickerProps } from './EmployeePicker.types';
@@ -69,9 +68,6 @@ function renderEmployeeOption(props: React.HTMLAttributes<HTMLLIElement> & { key
     );
 }
 
-const renderSingleGroup = (params: AutocompleteRenderGroupParams) =>
-    renderPickerGroup({ ...params, group: DEPARTMENTS[params.group as Department] ?? params.group });
-
 function EmployeePickerComponent(props: EmployeePickerProps) {
     const { label = 'Employees', required, disabled, error, helperText, displayMode, sx } = props;
     const { filterIds, filterType, filterMode } = props;
@@ -128,7 +124,7 @@ function EmployeePickerComponent(props: EmployeePickerProps) {
                 isOptionEqualToValue={(a, b) => a.id === b.id}
                 getOptionDisabled={(o) => isOptionDisabled(o, filterIds, filterType, filterMode)}
                 slots={SINGLE_AC_SLOTS}
-                renderGroup={renderSingleGroup}
+                renderGroup={renderPickerGroup}
                 renderOption={renderEmployeeOption}
                 renderInput={(params) => (
                     <TextField
@@ -175,7 +171,7 @@ function EmployeePickerComponent(props: EmployeePickerProps) {
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={handleToggle}
                     >
-                        {DEPARTMENTS[params.group as Department] ?? params.group}
+                        {params.group}
                     </Typography>
                 </Box>
                 <ul style={{ padding: 0, margin: 0 }}>{params.children}</ul>

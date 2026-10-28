@@ -1,7 +1,6 @@
 import type { SettingDef } from 'components';
 import type { Permission } from 'providers/AuthProvider';
 import type {
-    Department,
     Religion,
     EmployeeFormData,
     MemberEntry,
@@ -9,7 +8,7 @@ import type {
     AccountEntry,
     RecordEntry,
 } from 'providers/EmployeeProvider';
-import { DEPARTMENTS, RELIGIONS } from 'providers/EmployeeProvider';
+import { RELIGIONS } from 'providers/EmployeeProvider';
 import { fetchProtectedBlob } from 'hooks/useProtectedFile';
 import { PERMISSIONS } from 'providers/AuthProvider';
 import type { TabId } from './EmployeeDialog.types';
@@ -139,7 +138,7 @@ export function computeFormErrors(form: EmployeeFormData) {
         gender: !form.gender,
         blood_group: !form.blood_group,
         designation: form.designation.trim().length < MIN_NAME_CHARS,
-        department: !form.department.trim(),
+        department: form.department.trim().length < MIN_NAME_CHARS,
         qualification: !form.qualification,
         start_time: !form.start_time,
         working_hours: form.working_hours === '',
@@ -437,11 +436,6 @@ export const GENDER_OPTIONS = [
     { value: 'FEMALE', label: 'Female' },
     { value: 'OTHER', label: 'Other' },
 ] as const;
-
-export const DEPT_OPTIONS = (Object.entries(DEPARTMENTS) as [Department, string][]).map(([value, label]) => ({
-    value,
-    label,
-}));
 
 export const QUALIFICATION_OPTIONS = [
     { value: 'SECONDARY', label: 'Secondary' },

@@ -36,7 +36,7 @@ const createEmployee = async (avatarUrl: string | null = null) => {
             break_duration: 30,
             gender: 'OTHER',
             qualification: 'BACHELORS',
-            department: 'ENGINEERING',
+            department: 'Engineering',
             blood_group: 'A_POS',
             avatar_url: avatarUrl,
         },

@@ -1,7 +1,5 @@
 import { memo, useState } from 'react';
 import { OptionMenu } from 'components';
-import { DEPARTMENTS } from 'providers/EmployeeProvider';
-import type { Department } from 'providers/EmployeeProvider';
 import { ContentCard } from 'components';
 import type { EmployeeCardProps } from './EmployeeCard.types';
 import { MENU_ITEMS } from './EmployeeCard.model';
@@ -30,7 +28,7 @@ export const EmployeeCard = memo(function EmployeeCard({
                 isMenuOpen={!!anchor}
                 onMenuOpen={(_, target) => setAnchor(target)}
                 menuDisabled={disabled}
-                leftChip={dept ? { label: DEPARTMENTS[dept as Department] ?? dept } : undefined}
+                leftChip={dept ? { label: dept } : undefined}
                 rightChip={{ label: monthLabel }}
             />
             <OptionMenu

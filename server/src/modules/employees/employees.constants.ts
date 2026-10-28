@@ -2,8 +2,8 @@ import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 
 export const IDS_KEY = 'employees:list';
-export const EMPLOYEE_KEY = (id: string): string => `employees:${id}`;
-export const DETAIL_KEY = (id: string): string => `employees:detail:${id}`;
+export const EMPLOYEE_KEY = (id: string): string => `employees:${id}:v2`;
+export const DETAIL_KEY = (id: string): string => `employees:detail:${id}:v2`;
 export { REDIS_TTL, PAGE_SIZE };
 
 const BASIC_SELECT = {

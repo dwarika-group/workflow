@@ -476,7 +476,7 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
     });
 
     items.forEach((item, index) => {
-        const claimedJumpTargets = new Set<number>();
+        const jumpTargetClaimedBy = new Map<number, number>();
         const checkJumpPosition = (
             label: 'Yes' | 'No' | 'Skip',
             action: string,
@@ -487,13 +487,14 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
             if (position <= stepIndex || position >= item.steps.length || position === stepIndex + 1) {
                 throw err(`Blueprint ${index + 1}: invalid ${label} Step jump target.`, 422);
             }
-            if (claimedJumpTargets.has(position)) {
+            const claimedBy = jumpTargetClaimedBy.get(position);
+            if (claimedBy !== undefined && claimedBy !== stepIndex) {
                 throw err(
                     `Blueprint ${index + 1}: ${label} Step target is already used as a jump target by another step.`,
                     422,
                 );
             }
-            claimedJumpTargets.add(position);
+            jumpTargetClaimedBy.set(position, stepIndex);
         };
         item.steps.forEach((step, stepIndex) => {
             if (step.type !== 'STEP') return;

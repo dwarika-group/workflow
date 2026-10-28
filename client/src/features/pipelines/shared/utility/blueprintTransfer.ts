@@ -234,7 +234,7 @@ export function validateBlueprintImport(
         const formResult = validateFormSchema(item.form_schema, requiresDuration, requiresSerial);
         if (formResult.error) errors.push(`${prefix}: ${formResult.error}`);
 
-        const claimedJumpTargets = new Set<number>();
+        const jumpTargetClaimedBy = new Map<number, number>();
         const checkJumpPosition = (
             stepPrefix: string,
             label: 'Yes' | 'No' | 'Skip',
@@ -251,11 +251,12 @@ export function validateBlueprintImport(
                 errors.push(`${stepPrefix}: invalid ${label} Step jump target.`);
                 return;
             }
-            if (claimedJumpTargets.has(position)) {
+            const claimedBy = jumpTargetClaimedBy.get(position);
+            if (claimedBy !== undefined && claimedBy !== stepIndex) {
                 errors.push(`${stepPrefix}: ${label} Step target is already used as a jump target by another step.`);
                 return;
             }
-            claimedJumpTargets.add(position);
+            jumpTargetClaimedBy.set(position, stepIndex);
         };
 
         item.steps.forEach((step, stepIndex) => {

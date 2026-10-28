@@ -141,3 +141,49 @@ describe('blueprint import', () => {
         expect(steps[4]!.link_blueprint_id).toBe(target!.id);
     });
 });
+
+describe('blueprint import jump targets', () => {
+    const fileFor = async (editMain: (steps: Record<string, unknown>[]) => void) => {
+        const [doer] = await pickEmployees(1);
+        const { phone } = await prisma.employee.findUniqueOrThrow({ where: { id: doer!.id }, select: { phone: true } });
+        const raw = importFile(phone, rnd());
+        editMain(raw[0]!.steps as Record<string, unknown>[]);
+        return iImport.schema.parse(raw) as Parameters<typeof importBlueprintFamily>[0];
+    };
+
+    it('lets one step send yes, no and skip to the same step', async () => {
+        const file = await fileFor((steps) =>
+            Object.assign(steps[1]!, {
+                setting_yes_action: 'CONTINUE_JUMP',
+                setting_yes_jump_step_position: 3,
+                setting_no_jump_step_position: 3,
+            }),
+        );
+
+        const created = await importBlueprintFamily(file);
+        created.forEach((b) => scope.track({ blueprintId: b.id }));
+        const main = created.find((b) => !b.name.startsWith('Import settings target'));
+        const steps = await prisma.pipelineBlueprintStep.findMany({
+            where: { blueprint_id: main!.id },
+            orderBy: { position: 'asc' },
+            include: { settings: true },
+        });
+        expect(withStepSettings(steps[1]!)).toMatchObject({
+            setting_yes_action: 'CONTINUE_JUMP',
+            setting_yes_jump_step_id: steps[3]!.id,
+            setting_no_action: 'CONTINUE_JUMP',
+            setting_no_jump_step_id: steps[3]!.id,
+            setting_skip_action: 'CONTINUE_JUMP',
+            setting_skip_jump_step_id: steps[3]!.id,
+        });
+    });
+
+    it('still rejects two steps that jump to the same step', async () => {
+        const file = await fileFor((steps) => Object.assign(steps[0]!, { setting_yes_jump_step_position: 4 }));
+
+        await expect(importBlueprintFamily(file)).rejects.toMatchObject({
+            code: 422,
+            message: 'Blueprint 1: No Step target is already used as a jump target by another step.',
+        });
+    });
+});

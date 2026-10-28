@@ -170,3 +170,43 @@ describe('blueprint export', () => {
         expect(validateBlueprintImport(file, [], [DOER])).toEqual([]);
     });
 });
+
+const jumpBlueprint = (name: string, stepOverrides: Partial<PipelineStep>[]): PipelineBlueprintData =>
+    blueprint(
+        'jumps',
+        name,
+        [{ label: 'Customer', type: 'text', required: true, min: 1, max: 50, row: 1 }] as FormFieldSchema[],
+        stepOverrides.map((overrides, position) => step('jumps', position, overrides)),
+    );
+
+describe('blueprint import jump targets', () => {
+    it('lets one step send yes, no and skip to the same step', () => {
+        const shared = jumpBlueprint('Shared jump targets', [
+            {},
+            {
+                setting_choose_doer: true,
+                setting_yes_action: 'CONTINUE_JUMP',
+                setting_yes_jump_step_id: 'jumps-s3',
+                setting_no_action: 'CONTINUE_JUMP',
+                setting_no_jump_step_id: 'jumps-s3',
+                setting_skip_action: 'CONTINUE_JUMP',
+                setting_skip_jump_step_id: 'jumps-s3',
+            },
+            {},
+            {},
+        ]);
+        expect(validateBlueprintImport(buildBlueprintExport('jumps', [shared], [DOER]), [], [DOER])).toEqual([]);
+    });
+
+    it('still rejects two steps that jump to the same step', () => {
+        const clashing = jumpBlueprint('Clashing jump targets', [
+            { setting_yes_action: 'CONTINUE_JUMP', setting_yes_jump_step_id: 'jumps-s3' },
+            { setting_no_action: 'CONTINUE_JUMP', setting_no_jump_step_id: 'jumps-s3' },
+            {},
+            {},
+        ]);
+        expect(validateBlueprintImport(buildBlueprintExport('jumps', [clashing], [DOER]), [], [DOER])).toEqual([
+            'Blueprint 1 ("Clashing jump targets"), step 2: No Step target is already used as a jump target by another step.',
+        ]);
+    });
+});

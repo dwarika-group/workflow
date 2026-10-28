@@ -1,0 +1,118 @@
+import { OptionMenu } from 'components';
+import { VirtualizedMasonryGrid } from 'layouts';
+import { ConfirmDialog } from 'components';
+import { BlueprintItem } from 'features/pipelines/blueprints/series';
+import type { PipelineBlueprintData } from 'features/pipelines/blueprints/series/BlueprintItem.types';
+import type { BlueprintItemRecordProps } from './BlueprintItemRecord.types';
+import { BLUEPRINT_ITEM_GRID_MIN } from './BlueprintItemRecord.model';
+import { useBlueprintItemRecordViewModel } from './BlueprintItemRecord.viewmodel';
+
+export default function BlueprintItemRecord({
+    items,
+    canWrite = true,
+    onModify,
+    onModifyForm,
+    onRemove,
+    onExport,
+    onAddStep,
+    onAddLinkStep,
+    onModifyStep,
+    onPreviewStep,
+    onRemoveStep,
+    onSwapSteps,
+    onMoveSteps,
+    onPreview,
+    pendingIds,
+    pendingFormIds,
+    pendingProjectBlueprintIds,
+}: BlueprintItemRecordProps) {
+    const {
+        menu,
+        setAnchor,
+        menuItems,
+        handleMenuOpen,
+        handleMenuClick,
+        removeTarget,
+        setRemoveTarget,
+        reorderArmedIds,
+        handleExpandedChange,
+        stepMenu,
+        setStepAnchor,
+        stepMenuItems,
+        handleStepMenuOpen,
+        handleStepMenuClick,
+        removeStepTarget,
+        setRemoveStepTarget,
+    } = useBlueprintItemRecordViewModel(
+        items,
+        canWrite,
+        pendingIds,
+        pendingFormIds,
+        pendingProjectBlueprintIds,
+        onModify,
+        onModifyForm,
+        onPreview,
+        onExport,
+        onModifyStep,
+        onPreviewStep,
+    );
+
+    return (
+        <>
+            <ConfirmDialog
+                isOpen={removeTarget !== null}
+                description="Do you really want to remove this blueprint?"
+                onCancel={() => setRemoveTarget(null)}
+                onConfirm={() => {
+                    if (removeTarget) onRemove(removeTarget);
+                    setRemoveTarget(null);
+                }}
+            />
+            <ConfirmDialog
+                isOpen={removeStepTarget !== null}
+                description="Do you really want to remove this step?"
+                onCancel={() => setRemoveStepTarget(null)}
+                onConfirm={() => {
+                    if (removeStepTarget) onRemoveStep(removeStepTarget.blueprintId, removeStepTarget.stepId);
+                    setRemoveStepTarget(null);
+                }}
+            />
+            <OptionMenu
+                anchor={menu?.anchor ?? null}
+                setAnchor={setAnchor}
+                items={menuItems}
+                onClick={(item) => handleMenuClick(item.id)}
+            />
+            <OptionMenu
+                anchor={stepMenu?.anchor ?? null}
+                setAnchor={setStepAnchor}
+                items={stepMenuItems}
+                onClick={(item) => handleStepMenuClick(item.id)}
+            />
+            <VirtualizedMasonryGrid
+                items={items}
+                minItemWidth={BLUEPRINT_ITEM_GRID_MIN}
+                hasFab={canWrite}
+                getKey={(m: PipelineBlueprintData) => m.id}
+                renderItem={(m: PipelineBlueprintData, index) => (
+                    <BlueprintItem
+                        record={m}
+                        isMenuOpen={menu?.id === m.id}
+                        index={index}
+                        canWrite={canWrite}
+                        onMenuOpen={handleMenuOpen}
+                        onAddStep={onAddStep}
+                        onAddLinkStep={onAddLinkStep}
+                        onSwapSteps={onSwapSteps}
+                        onMoveSteps={onMoveSteps}
+                        reorderModeArmed={reorderArmedIds.has(m.id)}
+                        onExpandedChange={handleExpandedChange}
+                        pendingIds={pendingIds}
+                        stepMenuOpenId={stepMenu?.id ?? null}
+                        onStepMenuOpen={handleStepMenuOpen}
+                    />
+                )}
+            />
+        </>
+    );
+}

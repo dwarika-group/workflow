@@ -1,0 +1,19 @@
+export type RepeatingFrequency =
+    'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY';
+
+export interface PipelineRepeatingData {
+    id: string;
+    blueprint: { id: string; name: string };
+    project: { id: string; name: string };
+    name: string;
+    frequency: RepeatingFrequency;
+    starts_at: string;
+}
+
+export interface RepeatingItemProps {
+    record: PipelineRepeatingData;
+    isMenuOpen?: boolean;
+    index?: number;
+    canWrite?: boolean;
+    onMenuOpen?: (id: string, anchor: HTMLElement) => void;
+}

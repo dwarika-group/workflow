@@ -1,0 +1,174 @@
+import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache.config';
+import { err } from 'util/errors.util';
+import { cacheAsideList } from 'util/list.util';
+import { invalidateOffice, isHolidayOrWeekClosed } from 'util/office.util';
+import { getZonedYear, toZonedDateKey } from 'util/timezone.util';
+import { CLOSURES_IDS_KEY, CLOSURES_IDS_ALL_PATTERN, CLOSURE_KEY } from './closures.constants';
+import { purgeLeavesByDate, EMPTY_PURGE } from 'modules/timetables/leaves/leaves.service';
+import type {
+    ListQuery,
+    CreateClosureItem,
+    UpdateClosureBody,
+    ClosureListResult,
+    ShapedClosure,
+    CreateClosuresResult,
+    UpdateClosureResult,
+} from './closures.types';
+import {
+    createClosuresTx,
+    deleteClosureRow,
+    deleteManyClosures,
+    findClosureExists,
+    findClosureIdsByWeekdayAndStatusRaw,
+    findClosureIdsByWeekdayRaw,
+    findClosuresByDateAndStatus,
+    findClosuresByIds,
+    findClosuresInYear,
+    updateClosureRow,
+} from './closures.model';
+import { shapeClosure } from './closures.view';
+
+export const dropClosuresIdsCache = async (): Promise<void> => {
+    await dropByPattern(CLOSURES_IDS_ALL_PATTERN);
+};
+
+export const fetchClosures = async (
+    page: number = 1,
+    order: ListQuery['order'] = 'NEWEST',
+    year: number = getZonedYear(),
+): Promise<ClosureListResult> => {
+    const { items, pagination } = await cacheAsideList({
+        idsKey: CLOSURES_IDS_KEY(year, order),
+        itemKey: CLOSURE_KEY,
+        page,
+        pageSize: PAGE_SIZE,
+        ttl: REDIS_TTL,
+        rebuild: async () => {
+            const start = new Date(`${year}-01-01T00:00:00.000Z`);
+            const end = new Date(`${year + 1}-01-01T00:00:00.000Z`);
+            const rows = await findClosuresInYear(start, end, order);
+
+            return {
+                ids: rows.map((c) => c.id),
+                rows,
+            };
+        },
+        fetchMissing: findClosuresByIds,
+        shape: shapeClosure,
+    });
+
+    return {
+        closures: items,
+        pagination,
+    };
+};
+
+export const purgeClosuresByDate = async (
+    dateStr: string,
+    parentStatus: 'CLOSED' | 'HALF_DAY',
+): Promise<ShapedClosure[]> => {
+    if (dateStr < toZonedDateKey(new Date())) return [];
+
+    const start = new Date(`${dateStr}T00:00:00.000Z`);
+    const end = new Date(start);
+
+    end.setUTCDate(end.getUTCDate() + 1);
+
+    const statusFilter =
+        parentStatus === 'CLOSED' ? { in: ['CLOSED', 'HALF_DAY'] as ('CLOSED' | 'HALF_DAY')[] } : 'HALF_DAY';
+    const found = await findClosuresByDateAndStatus(start, end, statusFilter);
+
+    if (found.length === 0) return [];
+
+    const ids = found.map((c) => c.id);
+
+    await deleteManyClosures(ids);
+    await Promise.all([dropClosuresIdsCache(), ...ids.map((id) => redis.del(CLOSURE_KEY(id))), invalidateOffice()]);
+
+    return found.map(shapeClosure);
+};
+
+export const purgeClosuresByWeekday = async (
+    day: number,
+    parentStatus: 'CLOSED' | 'HALF_DAY',
+): Promise<ShapedClosure[]> => {
+    const from = toZonedDateKey(new Date());
+    const rows =
+        parentStatus === 'CLOSED'
+            ? await findClosureIdsByWeekdayRaw(day, from)
+            : await findClosureIdsByWeekdayAndStatusRaw(day, 'HALF_DAY', from);
+
+    if (rows.length === 0) return [];
+
+    const ids = rows.map((r) => r.id);
+    const found = await findClosuresByIds(ids);
+
+    await deleteManyClosures(ids);
+    await Promise.all([dropClosuresIdsCache(), ...ids.map((id) => redis.del(CLOSURE_KEY(id))), invalidateOffice()]);
+
+    return found.map(shapeClosure);
+};
+
+export const createClosures = async (items: CreateClosureItem[]): Promise<CreateClosuresResult> => {
+    const checks = await Promise.all(items.map((item) => isHolidayOrWeekClosed(item.date)));
+    const conflictIndex = checks.findIndex((c) => c.closed);
+    if (conflictIndex !== -1) {
+        const { reason } = checks[conflictIndex]!;
+        throw err(
+            `Office already has ${reason} on ${toZonedDateKey(items[conflictIndex]!.date)}; closure cannot be created for this date.`,
+            409,
+        );
+    }
+
+    const closures = await createClosuresTx(items);
+    const shapedClosures = closures.map(shapeClosure);
+
+    const purgeResults = await Promise.all(
+        shapedClosures.map((c) =>
+            c.status === 'CLOSED' || c.status === 'HALF_DAY'
+                ? purgeLeavesByDate(c.date, c.status)
+                : Promise.resolve(EMPTY_PURGE),
+        ),
+    );
+
+    await Promise.all([dropClosuresIdsCache(), invalidateOffice()]);
+
+    return {
+        closures: shapedClosures,
+        purgedLeaves: purgeResults.flatMap((r) => r.purged),
+        convertedLeaves: purgeResults.flatMap((r) => r.converted),
+    };
+};
+
+export const deleteClosure = async (id: string): Promise<void> => {
+    const exists = await findClosureExists(id);
+
+    if (!exists) throw err('Closure could not be found.', 404);
+
+    await deleteClosureRow(id);
+    await Promise.all([dropClosuresIdsCache(), redis.del(CLOSURE_KEY(id)), invalidateOffice()]);
+};
+
+export const modifyClosure = async (id: string, data: UpdateClosureBody): Promise<UpdateClosureResult> => {
+    const exists = await findClosureExists(id);
+
+    if (!exists) throw err('Closure could not be found.', 404);
+
+    const closure = await updateClosureRow(id, data);
+    const shaped = shapeClosure(closure);
+
+    const [leaveResult] = await Promise.all([
+        shaped.status === 'CLOSED'
+            ? purgeLeavesByDate(shaped.date, 'CLOSED')
+            : shaped.status === 'HALF_DAY'
+              ? purgeLeavesByDate(shaped.date, 'HALF_DAY')
+              : Promise.resolve(EMPTY_PURGE),
+        redis.set(CLOSURE_KEY(id), JSON.stringify(shaped), 'EX', jitter(REDIS_TTL)),
+        dropClosuresIdsCache(),
+        invalidateOffice(),
+    ]);
+
+    const { purged: purgedLeaves, converted: convertedLeaves } = leaveResult;
+
+    return { closure: shaped, purgedLeaves, convertedLeaves };
+};

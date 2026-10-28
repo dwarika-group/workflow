@@ -1,0 +1,22 @@
+import type { Employee } from 'providers/EmployeeProvider';
+
+export interface EmployeeItemRecordProps {
+    items: Employee[];
+    is_deleted?: boolean;
+    canWrite?: boolean;
+    canReadPerformance?: boolean;
+    canWritePerformance?: boolean;
+    canReadAttendance?: boolean;
+    canWriteAttendance?: boolean;
+    authEmployeeId?: string;
+    onView: (id: string) => Promise<void>;
+    onEdit: (id: string) => Promise<void>;
+    onDelete: (id: string) => void;
+    onRestore?: (id: string) => void;
+    onPerformance?: (id: string) => void;
+    onAttendance?: (id: string) => void;
+    pendingAddIds?: Set<string>;
+    pendingUpdateIds?: Set<string>;
+    pendingDeactivateIds?: Set<string>;
+    pendingReactivateIds?: Set<string>;
+}

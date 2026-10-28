@@ -1,0 +1,102 @@
+import { redis, jitter, singleFlight } from 'config/cache.config';
+import { buildYearWhere } from 'util/search.util';
+import { err } from 'util/errors.util';
+import { REDIS_TTL, REPEATING_IDS_KEY } from 'modules/checklists/checklists.constants';
+import { BLUEPRINT_IDS_KEY, BLUEPRINT_RULE_KEY } from './repeating.constants';
+import { fetchCachedTaskList, searchChecklistTasks, dropEmployeeCache } from 'modules/checklists/checklists.cache';
+import {
+    findRepeatingTasks,
+    findBlueprintForDiscontinue,
+    deleteBlueprintWithTasks,
+    findActiveBlueprints,
+    findBlueprintsByIds,
+} from './repeating.model';
+import type { RecurringRow } from './repeating.model';
+import { shapeRepeatingTask, shapeBlueprint } from './repeating.view';
+import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
+import type {
+    RepeatingListResult,
+    RepeatingSearchResult,
+    SearchQuery,
+    DiscontinueResult,
+    BlueprintListResult,
+    ShapedBlueprint,
+} from './repeating.types';
+
+export const fetchRepeating = (employeeId: string, page: number = 1): Promise<RepeatingListResult> =>
+    fetchCachedTaskList(REPEATING_IDS_KEY(employeeId), page, () => findRepeatingTasks(employeeId), shapeRepeatingTask);
+
+export const searchRepeating = (
+    employeeId: string,
+    q: string,
+    page: number = 1,
+    order: SearchQuery['order'] = 'NEWEST',
+    year: number | null = null,
+): Promise<RepeatingSearchResult> => {
+    const where = { doer_id: employeeId, repeating_id: { not: null }, ...buildYearWhere(year, 'planned_at') };
+    return searchChecklistTasks(employeeId, 'repeating', where, q, page, order, year, shapeRepeatingTask);
+};
+
+export const endRepeating = async (id: string, employeeId: string): Promise<DiscontinueResult> => {
+    const rule = await findBlueprintForDiscontinue(id);
+
+    if (!rule) throw err('Recurring task not found.', 404);
+    if (rule.doer_id !== employeeId) throw err('Only the doer can discontinue.', 403);
+
+    await deleteBlueprintWithTasks(id);
+
+    await Promise.all([
+        redis.del(REPEATING_IDS_KEY(rule.doer_id)),
+        redis.del(BLUEPRINT_IDS_KEY(rule.doer_id, rule.frequency)),
+        redis.del(BLUEPRINT_RULE_KEY(id)),
+        dropEmployeeCache(rule.doer_id),
+        dropEmployeeCache(employeeId),
+        invalidateAnalyze(rule.doer_id),
+    ]);
+
+    return { doer_id: rule.doer_id };
+};
+
+export const fetchBlueprintOptions = async (
+    employeeId: string,
+    frequency: RecurringRow['frequency'],
+): Promise<BlueprintListResult> => {
+    const cacheKey = BLUEPRINT_IDS_KEY(employeeId, frequency);
+    let ids: string[];
+    const cachedIds = await redis.get(cacheKey);
+
+    if (cachedIds) {
+        ids = JSON.parse(cachedIds) as string[];
+    } else {
+        ids = await singleFlight(cacheKey, async () => {
+            const all = await findActiveBlueprints(employeeId, frequency);
+            const idsArr = all.map((r) => r.id);
+            await Promise.all([
+                redis.set(cacheKey, JSON.stringify(idsArr), 'EX', jitter(REDIS_TTL)),
+                ...all.map((r) =>
+                    redis.set(BLUEPRINT_RULE_KEY(r.id), JSON.stringify(shapeBlueprint(r)), 'EX', jitter(REDIS_TTL)),
+                ),
+            ]);
+            return idsArr;
+        });
+    }
+
+    const mvals = ids.length > 0 ? await redis.mget(...ids.map((id) => BLUEPRINT_RULE_KEY(id))) : [];
+    const missMap = new Map<string, ShapedBlueprint>();
+    const missingIds = ids.filter((_, i) => mvals[i] === null);
+    if (missingIds.length > 0) {
+        const rows = await findBlueprintsByIds(missingIds);
+        await Promise.all(
+            rows.map((r) => {
+                const shaped = shapeBlueprint(r);
+                missMap.set(r.id, shaped);
+                return redis.set(BLUEPRINT_RULE_KEY(r.id), JSON.stringify(shaped), 'EX', jitter(REDIS_TTL));
+            }),
+        );
+    }
+    const rules = ids
+        .map((id, i) => (mvals[i] !== null ? (JSON.parse(mvals[i]!) as ShapedBlueprint) : (missMap.get(id) ?? null)))
+        .filter((r): r is ShapedBlueprint => r !== null);
+
+    return { rules };
+};

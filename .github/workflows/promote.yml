@@ -1,0 +1,47 @@
+name: Promote to production
+
+on:
+    workflow_dispatch:
+        inputs:
+            everything:
+                description: Deploy Redis and every part again, even if unchanged (use it after changing a secret or a variable)
+                type: boolean
+                default: false
+
+concurrency:
+    group: deploy-production
+    cancel-in-progress: false
+
+permissions:
+    actions: read
+    contents: read
+
+jobs:
+    source:
+        if: github.ref == 'refs/heads/development'
+        runs-on: ubuntu-24.04
+        outputs:
+            sha: ${{ steps.staging.outputs.sha }}
+
+        steps:
+            - name: Find the commit that is on staging
+              id: staging
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  REPO: ${{ github.repository }}
+              run: |
+                  sha=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?branch=development&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+                  test -n "$sha" || { echo "::error::No successful staging deploy was found. Deploy to staging first."; exit 1; }
+                  echo "sha=$sha" >> "$GITHUB_OUTPUT"
+                  echo "Promoting the commit that is on staging: $sha" >> "$GITHUB_STEP_SUMMARY"
+
+    production:
+        needs: source
+        uses: ./.github/workflows/deploy-target.yml
+        with:
+            target: production
+            prefix: PRODUCTION
+            workflow_file: promote.yml
+            sha: ${{ needs.source.outputs.sha }}
+            everything: ${{ inputs.everything }}
+        secrets: inherit

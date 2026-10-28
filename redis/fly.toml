@@ -1,0 +1,25 @@
+app = 'dwarika-workflow-redis-production'
+primary_region = 'sin'
+kill_signal = 'SIGTERM'
+kill_timeout = 10
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[[mounts]]
+  source = 'redis_data'
+  destination = '/data'
+
+[[restart]]
+  policy = 'always'
+
+[checks.redis]
+  type = 'tcp'
+  port = 6379
+  grace_period = '10s'
+  interval = '15s'
+  timeout = '5s'
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '256mb'

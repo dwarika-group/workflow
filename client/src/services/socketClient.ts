@@ -1,0 +1,370 @@
+import { io, type Socket } from 'socket.io-client';
+import { API_ORIGIN } from 'services/apiOrigin';
+import type { Frequency } from 'components';
+
+export interface SocketEmployee {
+    id: string;
+    is_owner: boolean;
+    is_deleted?: boolean;
+    name: string;
+    phone_code?: string;
+    phone: string;
+    gender: string;
+    designation: string;
+    department: string;
+    start_time: string;
+    working_hours: number;
+    break_duration: number;
+    qualification?: string | null;
+    permissions: Array<{ module: string; status: 'READ' | 'WRITE' }>;
+    blood_group: string;
+    email?: string;
+    avatar_url?: string | null;
+}
+
+interface SocketBroadcast {
+    id: string;
+    employee_id: string;
+    broadcast: {
+        is_scheduled: boolean;
+        scheduled_at?: string;
+        executed_at?: string;
+        created_at: string;
+        message: string;
+        recipient_ids: string[];
+        cc_family: boolean;
+        frequency?: Frequency;
+    };
+}
+
+export interface SocketClosure {
+    id: string;
+    note: string;
+    date: string;
+    status: 'HALF_DAY' | 'CLOSED';
+}
+
+export interface SocketLeave {
+    id: string;
+    date: string;
+    note: string;
+    status: 'HALF_DAY' | 'LEAVE' | 'ON_DUTY';
+    employee_id: string;
+}
+
+export interface SocketDiscredit {
+    id: string;
+    employee_id: string;
+    note: string;
+    points: number;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface SocketWeek {
+    id: string;
+    day: number;
+    status: 'OPEN' | 'HALF_DAY' | 'CLOSED';
+}
+
+interface SocketTask {
+    id: string;
+    repeating_id?: string;
+    frequency?: string;
+    name: string;
+    priority: 'HIGH' | 'MEDIUM' | 'LOW';
+    planned_at: string;
+    assigner_id?: string;
+    doer_id?: string;
+}
+
+export interface SocketBlueprintRule {
+    id: string;
+    name: string;
+    frequency: string;
+}
+
+interface SocketChainlistStep {
+    id: string;
+    position: number;
+    name: string;
+    color: string | null;
+    type: 'STEP' | 'LINK';
+    duration: number;
+    setting_async_mode: boolean;
+    setting_inherit_time: boolean;
+    setting_examine_timetable: boolean;
+    setting_notify_doers: boolean;
+    setting_choose_doer: boolean;
+    setting_file_upload: 'DISABLED' | 'OPTIONAL' | 'BLOCK_YES' | 'BLOCK_NO' | 'BLOCK_BOTH';
+    setting_remarks: boolean;
+    setting_record_location: boolean;
+    setting_additional_duration: boolean;
+    setting_utility_mode: boolean;
+    setting_independent_schema: boolean;
+    formula_data: { label: string; formula: string }[] | null;
+    setting_yes_action:
+        'CONTINUE_NEXT' | 'CONTINUE_JUMP' | 'PREVIOUS_PURGE' | 'RESTART_PURGE' | 'RESTART_DUPLICATE' | 'STOP';
+    setting_yes_jump_step_id: string | null;
+    setting_no_action:
+        'CONTINUE_NEXT' | 'CONTINUE_JUMP' | 'PREVIOUS_PURGE' | 'RESTART_PURGE' | 'RESTART_DUPLICATE' | 'STOP';
+    setting_no_jump_step_id: string | null;
+    setting_skip_action:
+        'CONTINUE_NEXT' | 'CONTINUE_JUMP' | 'PREVIOUS_PURGE' | 'RESTART_PURGE' | 'RESTART_DUPLICATE' | 'STOP';
+    setting_skip_jump_step_id: string | null;
+    link_blueprint: { id: string; name: string } | null;
+    doer_ids: string[];
+    created_at: string;
+    updated_at: string;
+}
+
+interface SocketChainlistFormField {
+    type: 'text' | 'number' | 'options' | 'photos' | 'documents' | 'duration' | 'serial';
+    label: string;
+}
+
+export interface SocketChainlistBlueprint {
+    id: string;
+    name: string;
+    description: string;
+    form_schema: SocketChainlistFormField[];
+    created_at: string;
+    updated_at: string;
+    steps: SocketChainlistStep[];
+    has_projects: boolean;
+    parents: { id: string; name: string }[];
+    setting_independent_schema: boolean;
+}
+
+export interface SocketChainlistProject {
+    id: string;
+    name: string;
+    blueprint: { id: string; name: string };
+    start_number: number | null;
+    doer_ids: string[];
+    doer_mode: 'EVERYONE' | 'WHITELIST' | 'BLACKLIST';
+    doer_list: string[];
+    setting_internal_form_enabled: boolean;
+    setting_external_form_enabled: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface SocketChainlistFormSetting {
+    setting_internal_form_enabled: boolean;
+    setting_external_form_enabled: boolean;
+}
+
+export interface SocketGrantedChainlistProject extends SocketChainlistProject {
+    form_settings: Record<string, SocketChainlistFormSetting>;
+}
+
+export interface SocketTaskAttachment {
+    url: string;
+    type: 'photo' | 'document';
+}
+
+export interface SocketChainlistTask {
+    id: string;
+    step_id: string;
+    blueprint_id: string;
+    planned_at: string | null;
+    resolution: 'COMPLETED' | 'CANCELLED' | null;
+    resolved_at: string | null;
+    attachments: SocketTaskAttachment[];
+    remarks: string | null;
+    location: { lat: number; lng: number } | null;
+    chosen_doer_id: string | null;
+    linked_row_id: string | null;
+    link_serial_number: number | null;
+    link_form_data: (SocketChainlistFormField & { data: string | string[] })[] | null;
+}
+
+export interface SocketChainlistBackfillTask extends SocketChainlistTask {
+    row_id: string;
+    project_id: string;
+}
+
+export interface SocketWorkspaceTask {
+    id: string;
+    step_id: string;
+    step_name: string;
+    planned_at: string | null;
+    duration: number;
+    setting_file_upload: 'DISABLED' | 'OPTIONAL' | 'BLOCK_YES' | 'BLOCK_NO' | 'BLOCK_BOTH';
+    setting_remarks: boolean;
+    setting_record_location: boolean;
+    attachments: SocketTaskAttachment[];
+    remarks: string | null;
+    location: { lat: number; lng: number } | null;
+    row_id: string;
+    serial_number: number;
+    form_data: (SocketChainlistFormField & { data: string })[];
+    row_created_at: string;
+    project_id: string;
+    project_name: string;
+    blueprint_id: string;
+    blueprint_name: string;
+    chosen_doer_id: string | null;
+}
+
+export interface SocketChainlistTimelineRow {
+    id: string;
+    serial_number: number;
+    form_data: (SocketChainlistFormField & { data: string })[];
+    created_at: string;
+    repeating: { name: string; frequency: string } | null;
+    points: SocketChainlistTask[];
+}
+
+export interface SocketChainlistRepeating {
+    id: string;
+    blueprint: { id: string; name: string };
+    project: { id: string; name: string };
+    name: string;
+    frequency: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY';
+    starts_at: string;
+}
+
+interface SocketAttendanceRecord {
+    id: string;
+    employee_id: string;
+    device_id: string;
+    status: 'IN' | 'OUT';
+    checked_at: string;
+    created_at: string;
+}
+
+interface SocketAttendanceDevice {
+    id: string;
+    name: string;
+    serial_number: string;
+    mac_address: string;
+    wifi_ssid: string;
+    wifi_password: string;
+    timezone: string;
+    created_at: string;
+}
+
+export interface ServerToClientEvents {
+    'attendance:records:create': (data: { record: SocketAttendanceRecord }) => void;
+    'attendance:device:create': (data: { device: SocketAttendanceDevice }) => void;
+    'attendance:device:modify': (data: { device: SocketAttendanceDevice }) => void;
+    'attendance:device:remove': (data: { id: string }) => void;
+    'employees:note:modify': (data: { content: string }) => void;
+    'employees:create': (data: { employee: SocketEmployee }) => void;
+    'employees:modify': (data: { employee: SocketEmployee }) => void;
+    'employees:deactivate': (data: { id: string }) => void;
+    'employees:reactivate': (data: { id: string }) => void;
+    'employees:session:invalidate': (data: Record<string, never>) => void;
+    'broadcasts:create': (data: { broadcast: SocketBroadcast }) => void;
+    'broadcasts:withdraw': (data: { id: string }) => void;
+    'broadcasts:discontinue': (data: { id: string }) => void;
+    'broadcasts:send': (data: { id: string; executed_at: string }) => void;
+    'timetables:closure:create': (data: { closure: SocketClosure }) => void;
+    'timetables:closure:modify': (data: { closure: SocketClosure }) => void;
+    'timetables:closure:withdraw': (data: { id: string }) => void;
+    'timetables:leave:create': (data: { leave: SocketLeave }) => void;
+    'timetables:leave:modify': (data: { leave: SocketLeave }) => void;
+    'timetables:leave:withdraw': (data: { id: string }) => void;
+    'timetables:week:modify': (data: { week: SocketWeek }) => void;
+    'checklists:create': (data: { task: SocketTask }) => void;
+    'checklists:complete': (data: { id: string; isSelf?: boolean }) => void;
+    'checklists:verify': (data: { id: string }) => void;
+    'checklists:postpone': (data: { id: string; planned_at: string }) => void;
+    'checklists:withdraw': (data: { id: string }) => void;
+    'checklists:discontinue': (data: { id: string }) => void;
+    'checklists:revision': (data: { task: SocketTask }) => void;
+    'checklists:blueprint:create': (data: { rule: SocketBlueprintRule }) => void;
+    'pipelines:blueprint:create': (data: { blueprint: SocketChainlistBlueprint }) => void;
+    'pipelines:blueprint:modify': (data: { blueprint: SocketChainlistBlueprint }) => void;
+    'pipelines:blueprint:remove': (data: { id: string }) => void;
+    'pipelines:step:create': (data: {
+        blueprint_id: string;
+        step: SocketChainlistStep;
+        tasks: SocketChainlistBackfillTask[];
+    }) => void;
+    'pipelines:step:modify': (data: { blueprint_id: string; step: SocketChainlistStep; pending?: boolean }) => void;
+    'pipelines:step:remove': (data: { blueprint_id: string; id: string }) => void;
+    'pipelines:step:swap': (data: { blueprint_id: string; steps: SocketChainlistStep[]; pending?: boolean }) => void;
+    'pipelines:project:create': (data: { project: SocketChainlistProject }) => void;
+    'pipelines:project:modify': (data: { project: SocketChainlistProject }) => void;
+    'pipelines:project:remove': (data: { id: string; blueprint_id: string; has_projects: boolean }) => void;
+    'chainlists:project:access:granted': (data: { project: SocketGrantedChainlistProject }) => void;
+    'chainlists:project:access:revoked': (data: { id: string }) => void;
+    'chainlists:project:form-setting:modify': (data: {
+        project_id: string;
+        blueprint_id: string;
+        setting_internal_form_enabled: boolean;
+        setting_external_form_enabled: boolean;
+    }) => void;
+    'chainlists:timeline:row:create': (data: {
+        project_id: string;
+        blueprint_id: string;
+        row: SocketChainlistTimelineRow;
+    }) => void;
+    'chainlists:timeline:row:modify': (data: {
+        project_id: string;
+        blueprint_id: string;
+        row: SocketChainlistTimelineRow;
+    }) => void;
+    'chainlists:timeline:task:resolve': (data: { project_id: string; tasks: SocketChainlistTask[] }) => void;
+    'chainlists:timeline:row:remove': (data: { id: string; project_id: string; blueprint_id: string }) => void;
+    'chainlists:workspace:task:create': (data: { task: SocketWorkspaceTask }) => void;
+    'pipelines:repeating:create': (data: { repeating: SocketChainlistRepeating }) => void;
+    'pipelines:repeating:modify': (data: { repeating: SocketChainlistRepeating }) => void;
+    'pipelines:repeating:discontinue': (data: { id: string }) => void;
+    'performance:discredit:create': (data: { discredit: SocketDiscredit }) => void;
+    'performance:discredit:modify': (data: { discredit: SocketDiscredit }) => void;
+    'performance:discredit:withdraw': (data: { id: string; employee_id: string }) => void;
+    'timetables:holiday:modify': (data: {
+        holiday: {
+            id: string;
+            name: string;
+            date: string;
+            status: 'OPEN' | 'HALF_DAY' | 'CLOSED';
+        };
+    }) => void;
+    'app:socket:reconnected': () => void;
+}
+
+const socketOptions = { autoConnect: false, withCredentials: true, path: '/api/v1/ws' };
+
+const rawSocket: Socket<ServerToClientEvents> = API_ORIGIN ? io(API_ORIGIN, socketOptions) : io(socketOptions);
+
+type AnyHandler = (...args: never[]) => void;
+const localHandlers = new Map<string, Set<AnyHandler>>();
+
+type LooseOn = (event: string, handler: AnyHandler) => typeof rawSocket;
+type LooseOff = (event?: string, handler?: AnyHandler) => typeof rawSocket;
+const originalOn = rawSocket.on.bind(rawSocket) as unknown as LooseOn;
+const originalOff = rawSocket.off.bind(rawSocket) as unknown as LooseOff;
+
+rawSocket.on = ((event: string, handler: AnyHandler) => {
+    originalOn(event, handler);
+    if (!localHandlers.has(event)) localHandlers.set(event, new Set());
+    localHandlers.get(event)!.add(handler);
+    return rawSocket;
+}) as typeof rawSocket.on;
+
+rawSocket.off = ((event?: string, handler?: AnyHandler) => {
+    originalOff(event, handler);
+    if (event === undefined) {
+        localHandlers.clear();
+    } else if (handler === undefined) {
+        localHandlers.delete(event);
+    } else {
+        localHandlers.get(event)?.delete(handler);
+    }
+    return rawSocket;
+}) as typeof rawSocket.off;
+
+function emitLocal<E extends keyof ServerToClientEvents>(event: E, ...args: Parameters<ServerToClientEvents[E]>) {
+    const fns = localHandlers.get(event as string);
+    fns?.forEach((h) => (h as unknown as (...a: unknown[]) => void)(...(args as unknown[])));
+}
+
+const socket = Object.assign(rawSocket, { emitLocal });
+
+export default socket;
+export { socket };

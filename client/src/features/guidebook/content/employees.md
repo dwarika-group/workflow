@@ -1,0 +1,439 @@
+This guide shows you how to manage employee profiles, set permissions, and go to related sections.
+
+---
+
+# Chapter 1 — Overview
+
+The Employees section has two tabs: **Active** and **Inactive**.
+
+| Tab | What it shows |
+| --- | --- |
+| **Active** | All current employees |
+| **Inactive** | Employees who have been deactivated |
+
+A deactivated employee:
+
+- cannot sign in;
+- is left out of task assignment;
+- gets none of the app's notifications (birthday wishes, reminders, broadcasts and so on);
+- keeps all their past data. Chapter 5 lists everything that changes.
+
+Each employee appears as a card. It shows their photo, name, designation, department, and a chip such as **Has 3 permissions**.
+
+- Cards are listed in the order the employees were added, oldest first.
+- Both tabs update live when anyone creates, edits, deactivates or reactivates an employee.
+
+**Search**
+
+- It works across name, designation, department, phone number and email address, on both tabs.
+- It matches any part of the text and ignores capital letters.
+- Phone numbers are matched without the country code.
+- If nothing matches, or a tab is empty, the page reads *Nothing here yet*.
+
+**What you can do** depends on your Employees permission (3.10):
+
+| Permission | What you can do |
+| --- | --- |
+| **Read** | Browse both tabs, search, and open **Preview** on any active employee. Preview shows the whole profile: records, bank accounts, family members and addresses. |
+| **Write** | Everything Read allows, plus the **+** button, **Modify**, **Deactivate** and **Reactivate**. |
+| None | The section is not available to you. |
+
+On the Inactive tab, the only action is **Reactivate** (needs Write access). Inactive profiles cannot be previewed or modified.
+
+---
+
+# Chapter 2 — Viewing a Profile
+
+To open a full profile:
+
+1. Tap the options menu on an **active** employee card.
+2. Select **Preview**.
+
+The window is titled *Preview employee*. Everything in it is read-only. Leave it with **Close**.
+
+The profile uses the same tabs as the create form (Chapter 3):
+
+- **General** always appears.
+- **Records**, **Account**, **Members** and **Address** each appear only if the employee has data in them.
+- If someone else changes the profile while you have it open, it refreshes by itself.
+
+**Photo and ID card**
+
+- Click the employee's photo to see it full size in a **Preview** window. It has **Download** and **Print** buttons.
+- Beside the photo, a **Preview ID** button appears once the employee has a photo, phone number, email address and blood group on file.
+- It makes an identity card as a PNG image. The card shows the photo, name, designation, contact number, email address and blood group. You can download or print it from the same window.
+- On the **Records** tab, the eye icon on a row opens that row's PDF the same way.
+
+**Shortcuts**
+
+The same options menu has two shortcuts:
+
+| Shortcut | What it does |
+| --- | --- |
+| **Analyze** | Opens that employee's report on the Performance page |
+| **Records** | Opens their attendance records on the Attendance page (not the same as the **Records** tab inside a profile) |
+
+| Your access to Performance (or Attendance) | Where the shortcut appears |
+| --- | --- |
+| Write | On every card |
+| Read only | Only on your own card |
+| None | Hidden |
+
+---
+
+# Chapter 3 — Creating an Employee
+
+Tap the **+** button to open the *Create employee* form. It appears on the Active tab when you have Write access.
+
+The form has five tabs: **General**, **Records**, **Account**, **Members** and **Address**.
+
+- Required fields are marked with an asterisk.
+- **Save** stays disabled until every required field on the General tab is valid.
+
+On the Records, Account, Members and Address tabs:
+
+- The first row appears as soon as you open the tab.
+- Press **Enter** in the last row, once it is complete, to add another.
+- Use the red **Remove** icon to delete a row.
+- Rows you leave completely blank are dropped when you switch tabs or save.
+
+## 3.1 General — Profile Photo
+
+Click the avatar to upload a photo. It is optional.
+
+- Allowed types: JPEG, PNG or HEIC/HEIF, up to 10 MB.
+- The photo is cropped to a centred square.
+- It is uploaded after the employee is saved, which is after the undo window described in 3.11.
+- If the upload fails (for example, the file is too large), you see an error. The employee is still saved. The form reopens with your photo still attached, so you can retry or choose another.
+
+When you modify an employee who already has a photo, a red **Remove** button appears beside the avatar.
+
+- After you confirm, a **Photo will be removed** notice appears. It has its own 30-second **Undo**.
+- The removal is applied separately from **Save**.
+
+## 3.2 General — Basic Information
+
+| Field | Notes |
+| --- | --- |
+| Full Name | Required. 2 to 100 characters |
+| Designation | Required. Job title, e.g. Software Engineer. 2 to 100 characters |
+| Gender | Required. Male, Female, or Other |
+| Blood Group | Required. A+, A-, B+, B-, AB+, AB-, O+, or O- |
+| Qualification | Required. Highest level of education: Secondary, Intermediate, Diploma, Bachelors, Masters, or Doctorate |
+| Department | Required. Choose from a fixed list: Administration, Customer Support, Design, Engineering, Finance, Human Resources, Information Technology, Legal, Management, Marketing, Operations, Purchase, Sales, or Other |
+| Phone Number | Required. Pick a country code (one is pre-selected) and enter 4 to 15 digits. Only digits are accepted. It must be unique across all employees, including deactivated ones. |
+| Email Address | Required. Must be a valid email address (up to 100 characters). It must be unique across all employees, including deactivated ones. |
+
+The phone number is also the number the employee signs in with. Their one-time code is sent to it by WhatsApp, and to their email address.
+
+When you tap **Save**, the phone number and email address are checked against existing employees. If one is already taken, the form stays open. The field reads *This phone number cannot be used.* or *This email address cannot be used.*
+
+## 3.3 General — Office Timings
+
+These values define the employee's working day.
+
+- They are used to calculate performance scores. The employee's average check-in time, time in the office and break length are compared with Start Time, Working Hours and Break Duration.
+- They set the employee's **duty hours**: from Start Time, for the number of Working Hours.
+- Task reminders and project-step reminders are sent only during duty hours.
+- A task cannot be planned for the employee for today while it is outside duty hours.
+- Working Hours and Break Duration also guide **Generate Attendance** (Chapter 7).
+- New employees start with 10:00, 9 hours and a 60-minute break.
+
+| Field | Notes |
+| --- | --- |
+| Start Time | Required. The time the employee is expected to arrive, in 24-hour format. The field shows the app's timezone beside the time as a reminder. This is a display hint only. It is not part of the saved value. |
+| Working Hours | Required. 1 to 24 hours |
+| Break Duration | Required. In 15-minute steps from 15 minutes up to 3 hours. Or **None** for employees who do not get a scheduled break. |
+
+## 3.4 General — Personal Information
+
+| Field | Notes |
+| --- | --- |
+| Date of Birth | Optional. Cannot be in the future. Used for the birthday wish setting — see Chapter 6 |
+| Marital Status | Optional. Single, Married, Divorced, or Widowed |
+| Nationality | Optional. Choose from the list of nationalities |
+| Religion | Optional. Choose from the list (the last entry is Other) |
+
+Family details are not entered here. This covers a spouse, parents and children. Add each of them as their own row on the **Members** tab (3.6).
+
+## 3.5 Records
+
+A free-form list for anything that needs a name, a reference number, and optionally a scanned copy. Examples:
+
+- educational certificates;
+- ID documents (PAN, Aadhaar, passport and so on);
+- social security numbers;
+- anything else specific to your company.
+
+Add up to **100** rows. Each row has:
+
+| Field | Notes |
+| --- | --- |
+| Name | Required, up to 50 characters, e.g. "PAN Card" or "B.Tech Certificate" |
+| Number | Required, up to 50 characters. No format is enforced. Enter it as it is written on the document |
+| File | Optional PDF (up to 100 MB) for a scanned copy. Tap the upload icon at the end of the Number field to attach it. Once a file is attached, the icon becomes an eye that previews it |
+
+Blank and partly filled rows:
+
+- A completely blank row is not saved.
+- Once you start filling a row in, its Name and Number both become required. Attaching a PDF counts as starting.
+
+Files:
+
+- A PDF added to a new row is uploaded after the employee is saved. The retry behaviour is the same as for the photo (3.1).
+- When you modify an employee, choosing a PDF for a row that is already saved uploads it straight away.
+- Opening a saved file's preview offers **Remove**. After you confirm, a **Record will be removed** notice appears with a 30-second **Undo**.
+- The row's red **Remove** icon deletes the whole row when you save.
+
+## 3.6 Members
+
+A list of the employee's immediate family. Add up to **10** rows. Each row has:
+
+| Field | Notes |
+| --- | --- |
+| Relation | Required. Father, Mother, Spouse, or Child |
+| Name | Required. Up to 100 characters |
+| Gender | Required. Pre-selected as Male for a Father and Female for a Mother (if you have not chosen one yet). You can change it. |
+| Blood Group | Required |
+| Qualification | Required |
+| Nationality | Required |
+| Religion | Required |
+| Date of Birth | Required. Cannot be in the future |
+| Anniversary | Shown only for a Spouse, and required for one. Cannot be in the future |
+| Phone Number | Required. A country code (one is pre-selected) plus 4 to 15 digits |
+| Email Address | Required. Must be a valid email address, up to 100 characters |
+
+Blank and partly filled rows:
+
+- A completely blank row is not saved.
+- Once you start filling a row in, every field on it becomes required.
+- **Save** shows *Fill in all fields for each family member.* until the row is complete.
+
+A member's phone number is what a broadcast sent with **Send to family members** uses to message the family. Their email address is not used for that.
+
+## 3.7 Account
+
+A list of the employee's bank accounts. Add up to **10** rows. Each row has:
+
+| Field | Notes |
+| --- | --- |
+| Account Type | Required. Salary Account, Savings Account, Current Account, NRI Account, or Joint Account |
+| Bank Name | Required. Up to 100 characters |
+| Account Number | Required. Up to 50 characters. Each account number can be saved only once across all employees |
+| Account Name | Required. Up to 100 characters |
+| Branch Name | Required. Up to 100 characters |
+| IFSC Code | Required. Up to 25 characters. Letters are capitalised automatically |
+| Branch City | Required. Up to 100 characters |
+
+Blank and partly filled rows:
+
+- A completely blank row is not saved.
+- Once you start filling a row in, every field on it becomes required.
+- **Save** shows *Fill in all fields for each bank account.* until the row is complete.
+
+Duplicate account numbers:
+
+- Unlike the phone number and email address, a duplicate Account Number is not caught when you tap **Save**.
+- The save is rejected when the undo window closes, with the message *Values already in use.*
+- The form reopens with your data so you can correct it.
+
+## 3.8 Address
+
+A list of the employee's addresses. Add up to **10** rows. Each row has:
+
+| Field | Notes |
+| --- | --- |
+| Type | Current, Permanent, Office, or Mailing. A new row starts as Permanent |
+| Address | Up to 250 characters |
+
+A row with an empty Address is not saved.
+
+## 3.9 Settings
+
+| Setting | Notes |
+| --- | --- |
+| System Owner | Gives the employee full Write access to every module. Off by default. See the rules below. |
+| Generate Attendance | Builds the employee's daily attendance automatically from their activity in the app — see Chapter 7. Off by default. |
+| Birthday Wish | Sends the employee a birthday message on their birthday — see Chapter 6. On by default. |
+
+Anyone with Write access to Employees can change Generate Attendance and Birthday Wish.
+
+**System Owner rules**
+
+- While it is on, the Permissions section below is locked. You cannot change individual modules.
+- Only a current System Owner can turn it on or off for anyone. If you are not one, the toggle is disabled.
+- A System Owner cannot be deactivated (Chapter 5).
+- There must always be at least one active System Owner. Turning off the last one is refused (*Cannot remove last owner.*).
+- Turning System Owner off does not take anything away. The employee keeps Write access to every module until you edit their permissions in a later save.
+
+## 3.10 Permissions
+
+An employee's access to modules is controlled through permissions. For each module you can grant **Read** or **Write** access.
+
+If **System Owner** (3.9) is on, every module is locked to Write. You cannot change them one by one.
+
+How to set permissions:
+
+1. Find the module in the **Permissions** section. Each module has a switch.
+2. Switch the module on to give the employee access to it.
+3. Choose **Read** or **Write** in its **Type** menu. Read is selected when you first switch a module on.
+
+New employees start with Checklists and Chainlists switched on at Read.
+
+| Module | What it controls |
+| --- | --- |
+| Checklists | Create and manage checklist tasks. Write access also allows delegating tasks to other employees |
+| Chainlists | Track project timelines, resolve steps, and work your own tasks from Workspace |
+| Pipelines | Build blueprints, run projects, and manage repeating chaintasks |
+| Performance | View and generate performance reports |
+| Attendance | View attendance records and manage leaves |
+| Employees | Manage employee profiles and personal records. Read allows browsing and previewing profiles. Write also allows creating, modifying, deactivating, and reactivating employees |
+| Broadcasts | Compose and send announcements |
+| Timetables | Manage the working calendar |
+
+| Access | What it allows |
+| --- | --- |
+| **Read** | View data in that module |
+| **Write** | Create, edit and delete |
+| No permission entry | No access to that module at all |
+
+Also:
+
+- No module permission is needed to sign in. Every employee can access their own account, whatever they have been granted.
+- Read access to Checklists lets an employee manage tasks for themselves only (Unplanned and Repeating). Write access also allows delegating tasks to other employees.
+
+## 3.11 Submitting
+
+Tap **Save**.
+
+1. The phone number and email address are checked first (3.2). If either is taken, the form stays open with that field highlighted.
+2. Otherwise the form closes and the new employee's card appears on the Active tab at once.
+3. A **30-second undo window** opens (*Employee will be created*).
+4. The employee is saved only when the window closes. Dismiss the notice to save immediately.
+5. While the window is open, **Modify** and **Deactivate** are disabled on the new card.
+
+If you tap **Undo**, the employee is removed. The form reopens with your data filled in, including any photo or PDFs you chose.
+
+If the server rejects the save when it is finally sent, you see an error message. The form reopens with your data so you can correct it. Reasons include:
+
+- someone just took the phone number or email address;
+- a bank Account Number is already in use (3.7).
+
+When the server rejects a particular field, the form reopens on the right tab with that field highlighted.
+
+---
+
+# Chapter 4 — Editing an Employee
+
+To modify a profile (this needs Write access to Employees):
+
+1. Tap the options menu on an **active** employee card.
+2. Select **Modify**.
+
+The *Modify employee* form opens with all existing data filled in.
+
+- **Save** stays disabled until you change something. Choosing a new photo counts as a change.
+- The same checks apply as when creating. The only difference is that the employee's own phone number and email address are never flagged as taken.
+- Photos and PDFs follow the rules in 3.1 and 3.5.
+
+Who can edit:
+
+- Anyone with Write access can modify any active employee, including a System Owner.
+- Only a System Owner can change the **System Owner** setting itself (3.9).
+
+After you save:
+
+- The card updates at once.
+- A **30-second undo window** opens (*Employee will be updated*). The change is sent only when the window closes.
+- While the window is open, **Modify** and **Deactivate** are disabled on that card.
+- Tapping **Undo** puts the card back as it was. The form reopens with the changes you made, so you can adjust or discard them.
+- If the server rejects the save when it is finally sent, you see an error. The form reopens the same way.
+
+When a profile is saved:
+
+- Everyone who has the app open sees the updated name, photo, designation and department, without refreshing.
+- This applies on the Employees list and wherever else the app shows that employee, such as a doer chip on a Pipelines step.
+- If you edit your own profile, your top bar and profile menu update at once.
+- Permission changes reach a signed-in employee the same way. Their menu updates by itself, without signing out.
+
+---
+
+# Chapter 5 — Deactivating and Reactivating
+
+## 5.1 Deactivating
+
+1. Tap the options menu on an active employee card and select **Deactivate**.
+2. Confirm with **Yes** (*Do you really want to deactivate this employee?*).
+3. The employee moves to the Inactive tab at once.
+4. A **30-second undo window** opens (*Employee will be deactivated*).
+
+The change is sent only when the window closes. **Undo** moves the employee back.
+
+Once the deactivation goes through:
+
+- **Sign-in:** They cannot sign in. Asking for a code is refused with *Your account has been deactivated.* If they are signed in at the time, they are signed out at once. If their app cannot be reached, they are signed out on their next action.
+- **Choosers and pages:** They no longer appear in the employee choosers used to assign tasks or pick recipients. They no longer appear on the Attendance and Performance pages. Nothing new can be recorded for them (attendance records, leaves, performance discredits).
+- **Notifications:** They get none. Birthday wishes (Chapter 6), task and project-step reminders, and broadcasts all skip them.
+- **Repeating tasks:** Their repeating checklist tasks stop creating new tasks until they are reactivated.
+- **Contact details:** Their phone number and email address stay reserved. Another employee cannot reuse them.
+- **History:** Their profile, permissions and history are kept exactly as they were.
+
+The **Deactivate** option is not offered for a **System Owner** (3.9). To deactivate one, first turn off their System Owner setting. That works only while another active System Owner exists.
+
+## 5.2 Reactivating
+
+1. Switch to the Inactive tab.
+2. Tap the options menu on an inactive employee card and select **Reactivate** (needs Write access).
+3. Confirm with **Yes**.
+4. The employee moves back to the Active tab at once.
+5. A **30-second undo window** opens (*Employee will be reactivated*).
+
+They can sign in again with the permissions they had before. Their earlier sessions ended when they were deactivated, so they sign in afresh.
+
+---
+
+# Chapter 6 — Birthday Wish
+
+**Birthday Wish** is one of the three toggles in an employee's **Settings** section (3.9). It is on by default for new employees.
+
+When it is on and the employee has a **Date of Birth** on file:
+
+- They get a "Happy Birthday" message by email and WhatsApp on that date each year.
+- No one needs to send it by hand.
+- It goes out around midnight at the start of the day, in the app's configured timezone.
+- It greets the employee by name. For example: *Happy Birthday, Priya! Wishing you a wonderful year ahead from all of us at (your app's name).*
+
+Rules:
+
+- The message is sent once per employee per birthday.
+- Leave, office closures and working hours do not block it, unlike task reminders.
+- It is never sent to a deactivated employee, even if the toggle is still on.
+
+---
+
+# Chapter 7 — Generate Attendance
+
+**Generate Attendance** is the second of the three toggles in an employee's **Settings** section (3.9). It is off by default.
+
+Turn it on for employees who do not punch in on a physical attendance device. The app then builds their attendance from how they use the app.
+
+How it works:
+
+- Whenever a signed-in employee uses the app, that activity is logged. This happens for every employee, whether or not the toggle is on.
+- Around midnight (in the app's configured timezone), the app goes through every finished day that has not been processed yet. It does this for each employee who has Generate Attendance switched on. A day is processed only once it is over, never while it is still in progress.
+- A day needs a minimum amount of activity. This is set on the server. The default is 100 logged requests. A day with less produces no attendance and is not revisited later.
+- The employee's first activity of the day becomes their **check-in**. Their last activity becomes their **check-out**.
+
+How a break is found:
+
+- The day must have lasted at least half of the employee's **Working Hours**.
+- The longest quiet stretch within it must be at least a quarter of their **Break Duration**, and never less than 10 minutes.
+- If both are true, that stretch is treated as a break. The day then gets a check-out where the break starts and a check-in where it ends. That makes four records instead of two.
+- An employee whose Break Duration is **None** never gets a break this way.
+
+Where the records go:
+
+- They are saved on the built-in **System** device, which cannot be removed.
+- On the Attendance page's Records tab, choose **System** as the device to see them (the Attendance guide covers that page).
+- Because activity is logged for everyone, switching the toggle on also converts earlier days that were logged while it was off. This happens at the next nightly run.
+- Switching it off stops anything new from being created. Records that already exist stay.

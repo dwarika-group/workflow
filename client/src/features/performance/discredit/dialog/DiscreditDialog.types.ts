@@ -1,0 +1,23 @@
+export interface DiscreditInput {
+    text: string;
+    points: number;
+}
+
+export interface Discredit {
+    id: string;
+    employee_id: string;
+    text: string;
+    points: number;
+    timestamp: string;
+}
+
+export interface DiscreditDialogProps {
+    isOpen: boolean;
+    title?: string;
+    initialInputs?: DiscreditInput[];
+    forceEnable?: boolean;
+    isModify?: boolean;
+    serverFieldErrors?: Record<string, string[]>;
+    onClose: () => void;
+    onSave: (items: DiscreditInput[]) => void;
+}

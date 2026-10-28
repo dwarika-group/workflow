@@ -1,0 +1,16 @@
+export interface ChainlistFormSetting {
+    setting_internal_form_enabled: boolean;
+    setting_external_form_enabled: boolean;
+}
+
+export interface ChainlistProjectData {
+    id: string;
+    name: string;
+    blueprint: { id: string; name: string };
+    start_number: number | null;
+    setting_internal_form_enabled: boolean;
+    setting_external_form_enabled: boolean;
+    form_settings: Record<string, ChainlistFormSetting>;
+    created_at: string;
+    updated_at: string;
+}

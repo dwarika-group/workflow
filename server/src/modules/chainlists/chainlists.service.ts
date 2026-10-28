@@ -1,0 +1,750 @@
+import { redis } from 'config/cache.config';
+import { err } from 'util/errors.util';
+import type { HttpError } from 'util/errors.util';
+import logger from 'util/logger.util';
+import { isResolutionBlocked } from 'util/fileUpload.util';
+import { isIndependentSchemaStep } from 'util/settings.util';
+import { emitToPublicProject, emitToUser, listPublicFormTargets } from 'core/emitter';
+import type { PublicFormMessage, PublicFormTarget } from 'core/socket';
+import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
+import { broadcastNewWorkspaceTasks } from './workspace/workspace.service';
+import {
+    findBlueprintDoerIds,
+    findChainlistsWriteEmployeeIds,
+    findFamilyDoerIds,
+    computeEffectiveDoerIds,
+} from './chainlists.model';
+import type { DoerMode } from './chainlists.model';
+import { shapeRow, shapeProject, shapeTask, shapeFormSettings } from './timeline/timeline.view';
+import { buildFamilyGraph, buildLinkGraph, findReachableIds, isReachable } from './timeline/timeline.reachability';
+import { findProjectsByIds } from 'modules/pipelines/projects/projects.model';
+import { shapeProject as shapePipelineProject } from 'modules/pipelines/projects/projects.view';
+import {
+    effectiveStepDuration,
+    type CascadeContext,
+    type CascadeNotification,
+    type NewRowEvent,
+} from './timeline/timeline.cascade';
+import {
+    spawnRow,
+    shapeNewRow,
+    sendLinkNotification,
+    collectAnalyzeEmployeeIds,
+    invalidateWorkspaceCaches,
+    wasPreviousStepContinued,
+} from './timeline/timeline.service';
+import type { PreviousStepState } from './timeline/timeline.service';
+import {
+    findProjectForUpdateCheck,
+    findProjectBase,
+    findProjectById,
+    findProjectFormSetting,
+    upsertProjectFormSetting,
+    findPublicFormData,
+    findBlueprintPublicFormData,
+    findLastSerialNumber,
+    countProjectBlueprintRows,
+    findBlueprintSteps,
+    isEmployeeStepDoer,
+    findLinkEdges,
+    findTaskForResolve,
+    findTaskForChooseDoer,
+    findPreviousStepState,
+    findLastExecutedStepState,
+    resolveTaskWithCascade,
+    resolveChooseDoor,
+    findTaskForFileUpload,
+    appendTaskAttachments,
+    findTaskForRemarks,
+    saveTaskRemarks,
+    findRowForAttachment,
+    updateRowFormData,
+} from './timeline/timeline.model';
+import type { TaskRow } from './timeline/timeline.model';
+import {
+    WORKSPACE_TASK_KEY,
+    MAX_STEP_FILES,
+    MAX_ROWS_PER_PROJECT_BLUEPRINT,
+    PROJECTS_ALL_KEY,
+} from './timeline/timeline.constants';
+import type {
+    ShapedProject,
+    ProjectFormSettings,
+    CreateTimelineRowResult,
+    PublicFormResult,
+    CascadeFinalizeResult,
+    TaskFileResult,
+    RowAttachmentResult,
+    FormField,
+    FormDataEntry,
+    ResolvedProject,
+    TaskAttachment,
+} from './timeline/timeline.types';
+import { uploadChainlistFile, deleteChainlistFile, parseChainlistFilename } from 'util/storage.util';
+
+type AttachmentType = 'photo' | 'document';
+
+const PUBLIC_FORM_UPDATE_EVENT = 'chainlists:public-form:update';
+const PUBLIC_FORM_UNAVAILABLE_EVENT = 'chainlists:public-form:unavailable';
+
+const requireStepDoer = async (
+    stepId: string,
+    employeeId: string,
+    chosenDoerId: string | null = null,
+): Promise<void> => {
+    if (chosenDoerId) {
+        if (chosenDoerId !== employeeId) throw err('Not assigned to step.', 403);
+        return;
+    }
+    if (!(await isEmployeeStepDoer(stepId, employeeId))) throw err('Not assigned to step.', 403);
+};
+
+const requireChooseDoerAccess = async (previous: PreviousStepState, employeeId: string): Promise<void> => {
+    if (!previous || !(await isEmployeeStepDoer(previous.step_id, employeeId))) {
+        throw err('Cannot assign this step.', 403);
+    }
+};
+
+const requireFamilyDoer = async (blueprintId: string, employeeId: string): Promise<void> => {
+    const doerIds = await findFamilyDoerIds(blueprintId);
+    if (!doerIds.includes(employeeId)) {
+        throw err('Not part of this family.', 403);
+    }
+};
+
+const isBlueprintReachable = async (fromId: string, toId: string): Promise<boolean> => {
+    if (fromId === toId) return true;
+    const edges = await findLinkEdges();
+    return isReachable(buildLinkGraph(edges), fromId, toId);
+};
+
+const resolveProjectForBlueprint = async (projectId: string, blueprintId: string): Promise<ResolvedProject | null> => {
+    const project = await findProjectBase(projectId);
+    if (!project) return null;
+    if (project.blueprint_id !== blueprintId && !(await isBlueprintReachable(project.blueprint_id, blueprintId))) {
+        return null;
+    }
+
+    const blueprint = await findBlueprintSteps(blueprintId);
+    if (!blueprint) return null;
+
+    const formSetting = await findProjectFormSetting(projectId, blueprintId);
+
+    return {
+        id: project.id,
+        name: project.name,
+        start_number: project.start_number,
+        blueprint_id: blueprintId,
+        setting_internal_form_enabled: formSetting?.setting_internal_form_enabled ?? false,
+        setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
+        blueprint: { name: blueprint.name, steps: blueprint.steps, form_schema: blueprint.form_schema },
+    };
+};
+
+interface RawCascadeResult {
+    tasks: TaskRow[];
+    notifications: CascadeNotification[];
+    newRows: NewRowEvent[];
+    modifiedRow: NewRowEvent | null;
+    removedAttachments: TaskAttachment[];
+}
+
+const finalizeCascadeResult = async (
+    projectId: string,
+    { tasks, notifications, newRows, modifiedRow, removedAttachments }: RawCascadeResult,
+): Promise<CascadeFinalizeResult> => {
+    notifications.forEach(sendLinkNotification);
+    const filesToRemove = removedAttachments.filter(
+        (a): a is Exclude<TaskAttachment, { type: 'location' }> => a.type !== 'location',
+    );
+    if (filesToRemove.length > 0) {
+        await Promise.all(filesToRemove.map((a) => deleteChainlistFile('task', a.type, parseChainlistFilename(a.url))));
+    }
+
+    const shapedTasks = tasks.map(shapeTask);
+    const shapedNewRows = newRows.map(shapeNewRow);
+    const shapedModifiedRow = modifiedRow ? shapeNewRow(modifiedRow) : null;
+    if (newRows.length > 0) await refreshPublicForms({ projectIds: [projectId] });
+
+    const analyzeCandidates = [
+        ...shapedTasks,
+        ...shapedNewRows.flatMap((nr) => nr.row.points),
+        ...(shapedModifiedRow ? shapedModifiedRow.row.points : []),
+    ];
+    const analyzeEmployeeIds = await collectAnalyzeEmployeeIds(analyzeCandidates);
+    const newlyPlannedTaskIds = analyzeCandidates
+        .filter((t) => t.planned_at !== null && t.resolution === null)
+        .map((t) => t.id);
+    await Promise.all([
+        ...analyzeEmployeeIds.map((id) => invalidateAnalyze(id)),
+        invalidateWorkspaceCaches(analyzeCandidates.map((t) => t.blueprint_id)),
+        broadcastNewWorkspaceTasks(newlyPlannedTaskIds),
+        analyzeCandidates.length > 0
+            ? redis.del(...analyzeCandidates.map((t) => WORKSPACE_TASK_KEY(t.id)))
+            : Promise.resolve(),
+    ]);
+
+    return {
+        project_id: projectId,
+        tasks: shapedTasks,
+        newRows: shapedNewRows,
+        modifiedRow: shapedModifiedRow,
+        analyzeEmployeeIds,
+    };
+};
+
+export const fetchPublicForm = async (
+    projectId: string,
+    blueprintId: string | null = null,
+): Promise<PublicFormResult> => {
+    const project = await findPublicFormData(projectId);
+    if (!project) throw err('Form could not be found.', 404);
+
+    let targetBlueprintId = project.blueprint_id;
+    let targetBlueprintName = project.blueprint.name;
+    let targetFormSchema = project.blueprint.form_schema;
+    let targetHasSteps = project.blueprint.steps.length > 0;
+
+    if (blueprintId && blueprintId !== project.blueprint_id) {
+        if (!(await isBlueprintReachable(project.blueprint_id, blueprintId)))
+            throw err('Form could not be found.', 404);
+        const child = await findBlueprintPublicFormData(blueprintId);
+        const isIndependentChild = !!child && child.linked_by_steps.some(isIndependentSchemaStep);
+        if (!child || !isIndependentChild) throw err('Form could not be found.', 404);
+        targetBlueprintId = child.id;
+        targetBlueprintName = child.name;
+        targetFormSchema = child.form_schema;
+        targetHasSteps = child.steps.length > 0;
+    }
+    if (!targetHasSteps) throw err('Form could not be found.', 404);
+
+    const [{ _max }, formSetting, rowCount] = await Promise.all([
+        findLastSerialNumber(projectId, targetBlueprintId),
+        findProjectFormSetting(projectId, targetBlueprintId),
+        countProjectBlueprintRows(projectId, targetBlueprintId),
+    ]);
+    const nextSerialNumber =
+        targetBlueprintId === project.blueprint_id && project.start_number != null
+            ? project.start_number
+            : (_max.serial_number ?? 0) + 1;
+
+    return {
+        project_name: project.name,
+        blueprint_id: targetBlueprintId,
+        blueprint_name: targetBlueprintName,
+        form_schema: targetFormSchema,
+        setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
+        max_entries_reached: rowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT,
+        next_serial_number: nextSerialNumber,
+    };
+};
+
+export const resolvePublicFormMessage = async ({
+    projectId,
+    blueprintId,
+}: PublicFormTarget): Promise<PublicFormMessage | null> => {
+    try {
+        return { event: PUBLIC_FORM_UPDATE_EVENT, data: await fetchPublicForm(projectId, blueprintId) };
+    } catch (e) {
+        if ((e as HttpError).code === 404) return { event: PUBLIC_FORM_UNAVAILABLE_EVENT, data: {} };
+        logger.warn(`[PublicForm] Could not resolve ${projectId}/${blueprintId}: ${(e as Error).message}`);
+        return null;
+    }
+};
+
+export const broadcastPublicFormUpdate = async (projectId: string, blueprintId: string): Promise<void> => {
+    const message = await resolvePublicFormMessage({ projectId, blueprintId });
+    if (message) emitToPublicProject(projectId, blueprintId, message.event, message.data);
+};
+
+export const refreshPublicForms = async ({
+    projectIds,
+    blueprintIds,
+}: {
+    projectIds?: string[];
+    blueprintIds?: string[];
+}): Promise<void> => {
+    const targets = listPublicFormTargets().filter(
+        (target) =>
+            (!projectIds || projectIds.includes(target.projectId)) &&
+            (!blueprintIds || blueprintIds.includes(target.blueprintId)),
+    );
+    await Promise.all(targets.map((target) => broadcastPublicFormUpdate(target.projectId, target.blueprintId)));
+};
+
+export const refreshPublicFormsForBlueprints = async (blueprintIds: string[]): Promise<void> => {
+    if (listPublicFormTargets().length === 0) return;
+    try {
+        const familyGraph = buildFamilyGraph(await findLinkEdges());
+        const familyIds = [...new Set(blueprintIds.flatMap((id) => findReachableIds(familyGraph, id)))];
+        await refreshPublicForms({ blueprintIds: familyIds });
+    } catch (e) {
+        logger.warn(`[PublicForm] Could not refresh forms for blueprints: ${(e as Error).message}`);
+    }
+};
+
+export const syncProjectAccessOnDoerListChange = async (
+    projectId: string,
+    blueprintId: string,
+    oldMode: DoerMode,
+    oldList: string[],
+    newMode: DoerMode,
+    newList: string[],
+): Promise<void> => {
+    const oldSet = new Set(oldList);
+    const newSet = new Set(newList);
+    const listUnchanged = oldSet.size === newSet.size && [...oldSet].every((id) => newSet.has(id));
+    if (oldMode === newMode && listUnchanged) return;
+
+    const [blueprintDoerIds, writeEmployeeIds] = await Promise.all([
+        findBlueprintDoerIds(blueprintId),
+        findChainlistsWriteEmployeeIds(),
+    ]);
+    const writeSet = new Set(writeEmployeeIds);
+
+    const effectiveOld = computeEffectiveDoerIds(oldMode, oldList, blueprintDoerIds);
+    const effectiveNew = computeEffectiveDoerIds(newMode, newList, blueprintDoerIds);
+
+    const scoringChanged = [
+        ...[...effectiveOld].filter((id) => !effectiveNew.has(id)),
+        ...[...effectiveNew].filter((id) => !effectiveOld.has(id)),
+    ];
+    await Promise.all(scoringChanged.map(invalidateAnalyze));
+
+    const lost = [...effectiveOld].filter((id) => !effectiveNew.has(id) && !writeSet.has(id));
+    const gained = [...effectiveNew].filter((id) => !effectiveOld.has(id) && !writeSet.has(id));
+
+    if (lost.length === 0 && gained.length === 0) return;
+
+    lost.forEach((employeeId) => emitToUser(employeeId, 'chainlists:project:access:revoked', { id: projectId }));
+
+    if (gained.length > 0) {
+        const rows = await findProjectsByIds([projectId]);
+        if (rows[0]) {
+            const project = {
+                ...shapePipelineProject(rows[0]),
+                form_settings: shapeFormSettings(rows[0].form_settings),
+            };
+            gained.forEach((employeeId) => emitToUser(employeeId, 'chainlists:project:access:granted', { project }));
+        }
+    }
+};
+
+const isFieldRequired = (field: FormField): boolean =>
+    field.type === 'duration' || field.type === 'serial' || field.required === true;
+
+const validateFormData = (formSchema: FormField[], formData: FormDataEntry[]) => {
+    const schemaByLabel = new Map(formSchema.map((field) => [field.label, field]));
+    const seenLabels = new Set<string>();
+    const failures: string[] = [];
+
+    for (const entry of formData) {
+        if (seenLabels.has(entry.label)) {
+            failures.push(`Duplicate field named ${entry.label}.`);
+            continue;
+        }
+        seenLabels.add(entry.label);
+
+        const field = schemaByLabel.get(entry.label);
+        if (!field) {
+            failures.push(`Unrecognized field named ${entry.label}.`);
+            continue;
+        }
+
+        const fail = (message: string) => failures.push(field.error || message);
+
+        if (field.type === 'photos' || field.type === 'documents') {
+            const noun = field.type === 'photos' ? 'photos' : 'documents';
+            const urls = Array.isArray(entry.data) ? entry.data : null;
+            if (urls === null) {
+                fail(`${field.label} must be valid ${noun}.`);
+                continue;
+            }
+            if (isFieldRequired(field) && urls.length === 0) {
+                fail(`${field.label} field is required.`);
+                continue;
+            }
+            if (field.max !== undefined && urls.length > field.max) fail(`${field.label} has too many ${noun}.`);
+            continue;
+        }
+
+        if (typeof entry.data !== 'string') {
+            failures.push(`${field.label} must contain text.`);
+            continue;
+        }
+        const value = entry.data.trim();
+
+        if (isFieldRequired(field) && value.length === 0) {
+            fail(`${field.label} field is required.`);
+            continue;
+        }
+        if (value.length === 0) continue;
+
+        if (field.type === 'options') {
+            const allowed = (field.options ?? []).map((o) => String(o));
+            if (!allowed.includes(value)) fail(`${field.label} not a valid option.`);
+            continue;
+        }
+
+        if (field.type === 'duration' || field.type === 'number' || field.type === 'serial') {
+            if (!/^\d+$/.test(value)) {
+                fail(`${field.label} must be a number.`);
+                continue;
+            }
+            if (field.type === 'number') {
+                if (field.minLength !== undefined && value.length < field.minLength)
+                    fail(`${field.label} is too short.`);
+                if (field.maxLength !== undefined && value.length > field.maxLength)
+                    fail(`${field.label} is too long.`);
+            }
+            const num = Number(value);
+            if (field.min !== undefined && num < field.min) fail(`${field.label} value is too low.`);
+            if (field.max !== undefined && num > field.max) fail(`${field.label} value is too high.`);
+            continue;
+        }
+
+        if (field.min !== undefined && value.length < field.min) fail(`${field.label} is too short.`);
+        if (field.max !== undefined && value.length > field.max) fail(`${field.label} is too long.`);
+        if (field.regex) {
+            try {
+                if (!new RegExp(field.regex).test(value)) fail(`${field.label} has invalid format.`);
+            } catch {
+                continue;
+            }
+        }
+    }
+
+    for (const field of formSchema) {
+        if (isFieldRequired(field) && !seenLabels.has(field.label)) {
+            failures.push(`${field.label} field is required.`);
+        }
+    }
+
+    if (failures.length > 0) throw err(failures.join(' '), 400);
+
+    return formData.map((entry) => ({
+        type: schemaByLabel.get(entry.label)!.type,
+        label: entry.label,
+        data: entry.data,
+    }));
+};
+
+export const addTimelineRow = async (
+    projectId: string,
+    formData: FormDataEntry[],
+    blueprintId: string | null = null,
+    employeeId: string | null = null,
+): Promise<CreateTimelineRowResult> => {
+    let targetBlueprintId = blueprintId;
+    if (!targetBlueprintId) {
+        const base = await findProjectForUpdateCheck(projectId);
+        if (!base) throw err('Project could not be found.', 404);
+        targetBlueprintId = base.blueprint_id;
+    }
+
+    if (employeeId) await requireFamilyDoer(targetBlueprintId, employeeId);
+
+    const project = await resolveProjectForBlueprint(projectId, targetBlueprintId);
+    if (!project) throw err('Project could not be found.', 404);
+    const formEnabled = employeeId ? project.setting_internal_form_enabled : project.setting_external_form_enabled;
+    if (!formEnabled) throw err('Form not accepting responses.', 403);
+    if (project.blueprint.steps.length === 0) throw err('Blueprint has no steps.', 409);
+    if ((await countProjectBlueprintRows(projectId, targetBlueprintId)) >= MAX_ROWS_PER_PROJECT_BLUEPRINT) {
+        throw err(
+            `This project has reached the maximum of ${MAX_ROWS_PER_PROJECT_BLUEPRINT.toLocaleString()} entries for this blueprint.`,
+            409,
+        );
+    }
+
+    const normalizedFormData = validateFormData(project.blueprint.form_schema as unknown as FormField[], formData);
+
+    const serialField = normalizedFormData.find((f) => f.type === 'serial');
+    const serialNumberOverride =
+        serialField && typeof serialField.data === 'string' && /^\d+$/.test(serialField.data)
+            ? Number(serialField.data)
+            : null;
+
+    const { row, newRows, updatedTasks } = await spawnRow(project, {
+        formData: normalizedFormData.filter((f) => f.type !== 'serial'),
+        serialNumberOverride,
+    });
+    await refreshPublicForms({ projectIds: [project.id] });
+    return {
+        project_id: project.id,
+        blueprint_id: project.blueprint_id,
+        row: shapeRow(row),
+        newRows: newRows.map(shapeNewRow),
+        updatedTasks: updatedTasks.map(shapeTask),
+    };
+};
+
+export const uploadPublicFormFiles = async (
+    projectId: string,
+    files: Express.Multer.File[] | undefined,
+    type: AttachmentType,
+    blueprintId: string,
+): Promise<{ urls: string[] }> => {
+    if (!files || files.length === 0) throw err('No files were provided here.', 422);
+
+    const urls = await Promise.all(
+        files.map(async (file) => {
+            const result = await uploadChainlistFile(file, 'form', type);
+            return buildFormAttachmentShowUrl(projectId, blueprintId, type, result.filename);
+        }),
+    );
+    return { urls };
+};
+
+const buildFormAttachmentShowUrl = (
+    projectId: string,
+    blueprintId: string,
+    type: AttachmentType,
+    filename: string,
+): string => `/api/v1/chainlists/project/${projectId}/blueprint/${blueprintId}/form/upload/${type}/${filename}/show`;
+
+const buildTaskAttachmentShowUrl = (
+    projectId: string,
+    taskId: string,
+    type: AttachmentType,
+    filename: string,
+): string => `/api/v1/chainlists/project/${projectId}/task/${taskId}/upload/${type}/${filename}/show`;
+
+export const setProjectFormSetting = async (
+    id: string,
+    settings: ProjectFormSettings,
+    isWrite: boolean = true,
+    employeeId: string | null = null,
+    blueprintId: string | null = null,
+): Promise<{ project: ShapedProject; blueprint_id: string }> => {
+    const existing = await findProjectForUpdateCheck(id);
+    if (!existing) throw err('Project could not be found.', 404);
+
+    let targetBlueprintId = blueprintId;
+    if (targetBlueprintId && targetBlueprintId !== existing.blueprint_id) {
+        if (!(await isBlueprintReachable(existing.blueprint_id, targetBlueprintId)))
+            throw err('Project could not be found.', 404);
+    } else {
+        targetBlueprintId = existing.blueprint_id;
+    }
+
+    if (!isWrite) await requireFamilyDoer(targetBlueprintId, employeeId!);
+
+    await upsertProjectFormSetting(id, targetBlueprintId, settings);
+    const project = await findProjectById(id);
+    if (!project) throw err('Project could not be found.', 404);
+
+    await Promise.all([
+        redis.del(PROJECTS_ALL_KEY),
+        (
+            require('modules/pipelines/projects/projects.service') as {
+                invalidateProject: (id: string) => Promise<unknown>;
+            }
+        ).invalidateProject(id),
+    ]);
+    await broadcastPublicFormUpdate(id, targetBlueprintId);
+    return { project: shapeProject(project), blueprint_id: targetBlueprintId };
+};
+
+export const resolveTaskSubmission = async (
+    taskId: string,
+    resolution: 'COMPLETED' | 'CANCELLED',
+    employeeId: string,
+    lat?: number,
+    lng?: number,
+): Promise<CascadeFinalizeResult> => {
+    const existing = await findTaskForResolve(taskId);
+    if (!existing) throw err('Task could not be found.', 404);
+    await requireStepDoer(existing.step_id, employeeId, existing.doer_id);
+    if (existing.step.setting_utility_mode) throw err('Utility steps cannot be resolved.', 409);
+    if (existing.completed_at || existing.cancelled_at) throw err('Task has already been resolved.', 409);
+    if (existing.planned_at === null) throw err('Task not active yet.', 409);
+    const currentAttachments = (existing.attachments as TaskAttachment[] | null) ?? [];
+    if (isResolutionBlocked(existing.step.setting_file_upload, resolution, currentAttachments.length > 0)) {
+        throw err(`File required to ${resolution === 'COMPLETED' ? 'complete' : 'cancel'}.`, 422);
+    }
+    if (existing.step.setting_record_location && (lat === undefined || lng === undefined)) {
+        throw err('Location required for step.', 422);
+    }
+
+    const field = resolution === 'COMPLETED' ? 'completed_at' : 'cancelled_at';
+    const at = new Date();
+    const ctx: CascadeContext = {
+        rowId: existing.row_id,
+        position: existing.step.position,
+        blueprintId: existing.blueprint_id,
+        stepAsyncMode: existing.step.setting_async_mode,
+        currentDuration: effectiveStepDuration(existing.step, existing.row.form_data),
+        yesAction: existing.step.setting_yes_action,
+        yesJumpStepId: existing.step.setting_yes_jump_step_id,
+        noAction: existing.step.setting_no_action,
+        noJumpStepId: existing.step.setting_no_jump_step_id,
+        projectId: existing.project_id,
+        projectName: existing.project.name,
+        blueprintName: existing.blueprint.name,
+        formData: existing.row.form_data,
+        serialNumber: existing.row.serial_number,
+    };
+    const attachments =
+        lat !== undefined && lng !== undefined
+            ? [...currentAttachments.filter((a) => a.type !== 'location'), { type: 'location' as const, lat, lng }]
+            : undefined;
+    const cascadeResult = await resolveTaskWithCascade(taskId, field, at, ctx, attachments);
+
+    return finalizeCascadeResult(existing.project_id, cascadeResult);
+};
+
+export const assignTaskDoer = async (
+    taskId: string,
+    chosenEmployeeId: string | null,
+    employeeId: string,
+): Promise<CascadeFinalizeResult> => {
+    const existing = await findTaskForChooseDoer(taskId);
+    if (!existing) throw err('Task could not be found.', 404);
+    if (!existing.step.setting_choose_doer) throw err('Choose Doer not enabled.', 409);
+    if (existing.planned_at !== null) throw err('Step has already been assigned.', 409);
+    if (chosenEmployeeId && !existing.step.doers.some((d) => d.doer_id === chosenEmployeeId)) {
+        throw err('Not a doer of step.', 400);
+    }
+
+    const previous = await findPreviousStepState(existing.row_id, existing.step.id, existing.step.position);
+    await requireChooseDoerAccess(previous, employeeId);
+    if (!wasPreviousStepContinued(previous, existing.step.id)) throw err('Step not reached yet.', 409);
+
+    const lastExecuted = await findLastExecutedStepState(existing.row_id, existing.step.position);
+    const timingReference = lastExecuted ?? previous;
+
+    const previousResolvedAt =
+        existing.returned_at ??
+        timingReference!.completed_at ??
+        timingReference!.cancelled_at ??
+        timingReference!.planned_at ??
+        new Date();
+    const previousPlannedAt = existing.returned_at ?? timingReference!.planned_at ?? previousResolvedAt;
+
+    const ctx: CascadeContext = {
+        rowId: existing.row_id,
+        position: existing.step.position,
+        blueprintId: existing.blueprint_id,
+        step: existing.step,
+        previousPlannedAt,
+        previousResolvedAt,
+        previousDuration: effectiveStepDuration(timingReference!.step, existing.row.form_data),
+        projectId: existing.project_id,
+        projectName: existing.project.name,
+        blueprintName: existing.blueprint.name,
+        formData: existing.row.form_data,
+        serialNumber: existing.row.serial_number,
+    };
+    const cascadeResult = await resolveChooseDoor(taskId, chosenEmployeeId, ctx);
+
+    return finalizeCascadeResult(existing.project_id, cascadeResult);
+};
+
+export const updateTaskRemarks = async (
+    taskId: string,
+    remarks: string,
+    employeeId: string,
+): Promise<TaskFileResult> => {
+    const existing = await findTaskForRemarks(taskId);
+    if (!existing) throw err('Task could not be found.', 404);
+    await requireStepDoer(existing.step_id, employeeId, existing.doer_id);
+    if (!existing.step.setting_remarks) throw err('Remarks not enabled for step.', 409);
+    if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
+
+    const task = await saveTaskRemarks(taskId, remarks.trim() || null);
+    await redis.del(WORKSPACE_TASK_KEY(taskId));
+    return { project_id: existing.project_id, task: shapeTask(task) };
+};
+
+export const addTaskAttachments = async (
+    taskId: string,
+    files: Express.Multer.File[] | undefined,
+    type: AttachmentType,
+    employeeId: string,
+): Promise<TaskFileResult> => {
+    if (!files || files.length === 0) throw err('No files were provided here.', 422);
+
+    const existing = await findTaskForFileUpload(taskId);
+    if (!existing) throw err('Task could not be found.', 404);
+    await requireStepDoer(existing.step_id, employeeId, existing.doer_id);
+    if (existing.step.setting_file_upload === 'DISABLED') throw err('File upload not enabled.', 409);
+    if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
+
+    const currentAttachments = (existing.attachments as TaskAttachment[] | null) ?? [];
+    if (currentAttachments.length + files.length > MAX_STEP_FILES) {
+        throw err('File limit has been reached.', 409);
+    }
+
+    const uploaded = await Promise.all(
+        files.map(async (file): Promise<Exclude<TaskAttachment, { type: 'location' }>> => {
+            const result = await uploadChainlistFile(file, 'task', type);
+            return {
+                url: buildTaskAttachmentShowUrl(existing.project_id, taskId, type, result.filename),
+                type,
+            };
+        }),
+    );
+
+    let task: TaskRow;
+    try {
+        task = await appendTaskAttachments(taskId, [...currentAttachments, ...uploaded]);
+    } catch (e) {
+        await Promise.all(uploaded.map((a) => deleteChainlistFile('task', a.type, parseChainlistFilename(a.url))));
+        throw e;
+    }
+
+    await redis.del(WORKSPACE_TASK_KEY(taskId));
+    return { project_id: existing.project_id, task: shapeTask(task) };
+};
+
+export const removeTaskAttachment = async (
+    taskId: string,
+    type: AttachmentType,
+    url: string,
+): Promise<TaskFileResult> => {
+    const existing = await findTaskForFileUpload(taskId);
+    if (!existing) throw err('Task could not be found.', 404);
+
+    const currentAttachments = (existing.attachments as TaskAttachment[] | null) ?? [];
+    const target = currentAttachments.find((a) => a.type !== 'location' && a.url === url);
+    if (!target) throw err('File could not be found.', 404);
+    if (target.type !== type) throw err('File type does not match.', 400);
+
+    const task = await appendTaskAttachments(
+        taskId,
+        currentAttachments.filter((a) => a.type === 'location' || a.url !== url),
+    );
+    await deleteChainlistFile('task', type, parseChainlistFilename(url));
+    await redis.del(WORKSPACE_TASK_KEY(taskId));
+    return { project_id: existing.project_id, task: shapeTask(task) };
+};
+
+const attachmentFieldType = (type: AttachmentType): 'photos' | 'documents' =>
+    type === 'photo' ? 'photos' : 'documents';
+
+const findAttachmentField = (schema: FormField[], type: AttachmentType): FormField | null =>
+    schema.find((f) => f.type === attachmentFieldType(type)) ?? null;
+
+export const removeRowAttachment = async (
+    rowId: string,
+    type: AttachmentType,
+    url: string,
+): Promise<RowAttachmentResult> => {
+    const existing = await findRowForAttachment(rowId);
+    if (!existing) throw err('Row could not be found.', 404);
+
+    const schema = existing.blueprint.form_schema as unknown as FormField[];
+    const field = findAttachmentField(schema, type);
+    if (!field) throw err('Field could not be found.', 404);
+
+    const formData = (existing.form_data as FormDataEntry[] | null) ?? [];
+    const dataField = formData.find((f) => f.label === field.label);
+    const urls = dataField && Array.isArray(dataField.data) ? dataField.data : [];
+    if (!urls.includes(url)) throw err(`${type === 'photo' ? 'Photo' : 'Document'} could not be found.`, 404);
+
+    const updatedFormData = formData.map((f) => (f === dataField ? { ...f, data: urls.filter((u) => u !== url) } : f));
+    const row = await updateRowFormData(rowId, updatedFormData);
+    await deleteChainlistFile('form', type, parseChainlistFilename(url));
+    if (row.tasks.length > 0) await redis.del(...row.tasks.map((t) => WORKSPACE_TASK_KEY(t.id)));
+    return { project_id: existing.project_id, blueprint_id: row.blueprint_id, row: shapeRow(row) };
+};

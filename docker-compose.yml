@@ -1,0 +1,66 @@
+services:
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--requirepass', '${REDIS_PASSWORD}']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+    restart: unless-stopped
+
+  pgbouncer:
+    build:
+      context: ./pgbouncer
+    environment:
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_DIRECT_HOST: ${DB_DIRECT_HOST}
+      DB_DIRECT_PORT: ${DB_DIRECT_PORT}
+      LISTEN_PORT: 6432
+    networks:
+      - internal
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ./server
+    env_file:
+      - server/.env.docker
+    networks:
+      - internal
+    entrypoint: ['npm', 'run', 'db:deploy']
+    restart: 'no'
+
+  app:
+    build:
+      context: ./server
+    env_file:
+      - server/.env.docker
+    ports:
+      - '5001:5001'
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - internal
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+  uploads_data:
+
+networks:
+  internal:
+    driver: bridge

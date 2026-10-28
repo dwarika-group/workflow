@@ -1,0 +1,1139 @@
+import { Prisma } from '@prisma/client';
+import { prisma } from 'config/database.config';
+import { redis, scanKeys, jitter, singleFlight } from 'config/cache.config';
+import { matchesAny, buildYearWhere } from 'util/search.util';
+import {
+    REDIS_TTL,
+    MAX_BLUEPRINTS,
+    MAX_STEPS_PER_BLUEPRINT,
+    BLUEPRINTS_LIST_KEY,
+    UTILITY_STEP_FIXED_FIELDS,
+} from './blueprints.constants';
+import { PROJECT_IDS_KEY, PROJECT_SEARCH_ALL_PATTERN } from 'modules/pipelines/projects/projects.constants';
+import { findProjectsByIds } from 'modules/pipelines/projects/projects.model';
+import { shapeProject } from 'modules/pipelines/projects/projects.view';
+import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
+import type { ShapedProject } from 'modules/pipelines/projects/projects.types';
+import { findByPhones } from 'modules/employees/employees.model';
+import {
+    BLUEPRINTS_LIST_KEY as CHAINLISTS_BLUEPRINTS_LIST_KEY,
+    PROJECTS_ALL_KEY,
+    WORKSPACE_INVALIDATE_PATTERN,
+    WORKSPACE_TASK_KEY,
+} from 'modules/chainlists/timeline/timeline.constants';
+import { refreshPublicFormsForBlueprints } from 'modules/chainlists/chainlists.service';
+import { err } from 'util/errors.util';
+import { isIndependentSchemaStep } from 'util/settings.util';
+import type { StepPayload, BlueprintRow } from './blueprints.model';
+import { buildFamilyGraph, isReachable, findReachableIds } from 'modules/chainlists/timeline/timeline.reachability';
+import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
+import type {
+    ShapedBlueprint,
+    CreateBody,
+    UpdateBody,
+    FormUpdateBody,
+    StepCreateBody,
+    FormField,
+    FormulaField,
+    BlueprintListResult,
+    BlueprintSearchResult,
+    RemoveBlueprintResult,
+    AddStepResult,
+    ModifyStepResult,
+    RemoveStepResult,
+    SwapStepsResult,
+    ImportBody,
+} from './blueprints.types';
+import {
+    blueprintExists,
+    countBlueprints,
+    countProjectsByBlueprint,
+    countStepsLinkingTo,
+    createBlueprintRow,
+    createStep,
+    deleteBlueprint,
+    deleteRowsByIds,
+    deleteStep,
+    findBlueprintById,
+    findBlueprints,
+    findBlueprintsByIds,
+    findFullStepsByIds,
+    findLastStepPosition,
+    findLinkedDescendantRows,
+    findLinkEdges,
+    findLinkedBySteps,
+    findProjectIdsByBlueprint,
+    findStepById,
+    findStepPositions,
+    findStepsByIds,
+    findStepsForJumpFixup,
+    findTaskAttachmentsByStep,
+    findTaskIdsByBlueprint,
+    findTimelineRowsByBlueprint,
+    moveStepPositions,
+    resetStepContinuation,
+    setStepContinuationJump,
+    stepsRequireDurationField,
+    swapStepPositions,
+    syncFormSchemaAndCreateTasks,
+    updateBlueprint,
+    updateStepAndSyncFormSchema,
+} from './blueprints.model';
+import { shapeBlueprint, shapeStep } from './blueprints.view';
+import {
+    deleteChainlistFile,
+    deleteChainlistFileByUrl,
+    parseChainlistFilename,
+    formAttachmentUrls,
+} from 'util/storage.util';
+import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
+
+interface DirectedEdge {
+    from: string;
+    to: string;
+}
+
+const toDirectedEdges = (edges: LinkEdge[]): DirectedEdge[] =>
+    edges
+        .filter((e): e is LinkEdge & { link_blueprint_id: string } => !!e.link_blueprint_id)
+        .map((e) => ({ from: e.blueprint_id, to: e.link_blueprint_id }));
+
+const buildGraphFromEdges = (edges: DirectedEdge[], undirected: boolean): Map<string, string[]> => {
+    const graph = new Map<string, string[]>();
+    const addEdge = (a: string, b: string) => {
+        if (!graph.has(a)) graph.set(a, []);
+        graph.get(a)!.push(b);
+    };
+    for (const { from, to } of edges) {
+        addEdge(from, to);
+        if (undirected) addEdge(to, from);
+    }
+    return graph;
+};
+
+const connectedComponent = (graph: Map<string, string[]>, fromId: string): Set<string> => {
+    const visited = new Set([fromId]);
+    const queue = [fromId];
+    while (queue.length > 0) {
+        const current = queue.shift()!;
+        for (const next of graph.get(current) ?? []) {
+            if (visited.has(next)) continue;
+            visited.add(next);
+            queue.push(next);
+        }
+    }
+    return visited;
+};
+
+const layerDepths = (directedGraph: Map<string, string[]>, roots: string[]): Map<string, number> => {
+    const depth = new Map<string, number>();
+    const queue: string[] = [];
+    for (const root of roots) {
+        if (depth.has(root)) continue;
+        depth.set(root, 0);
+        queue.push(root);
+    }
+    while (queue.length > 0) {
+        const current = queue.shift()!;
+        const currentDepth = depth.get(current)!;
+        for (const next of directedGraph.get(current) ?? []) {
+            if (depth.has(next)) continue;
+            depth.set(next, currentDepth + 1);
+            queue.push(next);
+        }
+    }
+    return depth;
+};
+
+export const invalidateBlueprint = () =>
+    Promise.all([redis.del(BLUEPRINTS_LIST_KEY), redis.del(CHAINLISTS_BLUEPRINTS_LIST_KEY)]);
+
+const IMPORT_TRANSACTION_OPTIONS = { timeout: 120_000, maxWait: 10_000 };
+
+const invalidateProjectCaches = async (): Promise<void> => {
+    const keys = await scanKeys(PROJECT_SEARCH_ALL_PATTERN);
+    await Promise.all([
+        redis.del(PROJECT_IDS_KEY),
+        redis.del(PROJECTS_ALL_KEY),
+        ...(keys.length > 0 ? [redis.del(...keys)] : []),
+    ]);
+};
+
+const invalidateWorkspaceCaches = async (blueprintId: string): Promise<void> => {
+    const edges = await findLinkEdges();
+    const familyIds = findReachableIds(buildFamilyGraph(edges), blueprintId);
+    const keyLists = await Promise.all(familyIds.map((id) => scanKeys(WORKSPACE_INVALIDATE_PATTERN(id))));
+    const keys = keyLists.flat();
+    if (keys.length > 0) await redis.del(...keys);
+};
+
+const isBlueprintDoer = (blueprint: ShapedBlueprint, employeeId: string): boolean =>
+    blueprint.steps.some((s) => s.doer_ids.includes(employeeId));
+
+const filterBlueprintsForAccess = (
+    blueprints: ShapedBlueprint[],
+    isWrite: boolean,
+    employeeId: string | null,
+): ShapedBlueprint[] => (isWrite ? blueprints : blueprints.filter((b) => isBlueprintDoer(b, employeeId!)));
+
+const matchesBlueprintTerm = (b: ShapedBlueprint, term: string): boolean => matchesAny(term, b.name, b.description);
+
+const isFirstPosition = (position: number): boolean => position === 0;
+
+const actionForPosition = <A extends string | undefined>(position: number, action: A, firstStepFallback: A): A =>
+    isFirstPosition(position) && action === 'PREVIOUS_PURGE' ? firstStepFallback : action;
+
+type ImportStep = ImportBody[number]['steps'][number];
+
+const clampUtilityFileUpload = (value: StepPayload['setting_file_upload']): 'DISABLED' | 'OPTIONAL' =>
+    !value || value === 'DISABLED' ? 'DISABLED' : 'OPTIONAL';
+
+const forceIndependentLinkAsync = <T extends { type: string; setting_independent_schema?: boolean }>(step: T): T =>
+    step.type === 'LINK' && step.setting_independent_schema ? { ...step, setting_async_mode: true } : step;
+
+const clearSkipActionWithoutChooseDoer = (payload: StepPayload): StepPayload =>
+    payload.setting_choose_doer
+        ? payload
+        : { ...payload, setting_skip_action: 'CONTINUE_NEXT', setting_skip_jump_step_id: null };
+
+const normalizeStepPayload = (payload: StepPayload): StepPayload =>
+    payload.type === 'STEP' && payload.setting_utility_mode
+        ? {
+              ...payload,
+              ...UTILITY_STEP_FIXED_FIELDS,
+              setting_yes_jump_step_id: null,
+              setting_no_jump_step_id: null,
+              setting_skip_jump_step_id: null,
+              setting_file_upload: clampUtilityFileUpload(payload.setting_file_upload),
+          }
+        : clearSkipActionWithoutChooseDoer(forceIndependentLinkAsync(payload));
+
+const normalizeImportStep = (step: ImportStep): ImportStep =>
+    step.type === 'STEP' && step.setting_utility_mode
+        ? {
+              ...step,
+              ...UTILITY_STEP_FIXED_FIELDS,
+              setting_yes_jump_step_position: null,
+              setting_no_jump_step_position: null,
+              setting_skip_jump_step_position: null,
+              setting_file_upload: clampUtilityFileUpload(step.setting_file_upload),
+          }
+        : step.type === 'STEP' && !step.setting_choose_doer
+          ? { ...step, setting_skip_action: 'CONTINUE_NEXT', setting_skip_jump_step_position: null }
+          : forceIndependentLinkAsync(step);
+
+const validateJumpTarget = async (
+    blueprintId: string,
+    ownPosition: number,
+    ownStepId: string | null,
+    jumpStepId: string | null | undefined,
+    label: 'Yes' | 'No' | 'Skip',
+): Promise<void> => {
+    if (!jumpStepId) return;
+    const target = await findStepById(jumpStepId);
+    if (!target || target.blueprint_id !== blueprintId || target.position <= ownPosition) {
+        throw err(`${label} Step must be a later step in the same blueprint.`, 422);
+    }
+
+    const siblingSteps = await findStepsForJumpFixup(blueprintId);
+    const nextPosition = siblingSteps
+        .map((s) => s.position)
+        .filter((position) => position > ownPosition)
+        .sort((a, b) => a - b)[0];
+    if (target.position === nextPosition) {
+        throw err(`${label} Step cannot be the very next step — use Continue (Next) instead.`, 422);
+    }
+
+    const isTaken = siblingSteps.some(
+        (s) =>
+            s.id !== ownStepId &&
+            ((s.setting_yes_action === 'CONTINUE_JUMP' && s.setting_yes_jump_step_id === jumpStepId) ||
+                (s.setting_no_action === 'CONTINUE_JUMP' && s.setting_no_jump_step_id === jumpStepId) ||
+                (s.setting_skip_action === 'CONTINUE_JUMP' && s.setting_skip_jump_step_id === jumpStepId)),
+    );
+    if (isTaken) {
+        throw err(`${label} Step is already used as a jump target by another step.`, 422);
+    }
+};
+
+const fixupDanglingContinuationJumps = async (blueprintId: string): Promise<string[]> => {
+    const steps = await findStepsForJumpFixup(blueprintId);
+    const byId = new Map(steps.map((s) => [s.id, s]));
+    const nextPositionOf = (position: number): number | undefined =>
+        steps
+            .map((s) => s.position)
+            .filter((p) => p > position)
+            .sort((a, b) => a - b)[0];
+    const changedIds: string[] = [];
+
+    for (const step of steps) {
+        if (step.setting_yes_action === 'CONTINUE_JUMP') {
+            const target = step.setting_yes_jump_step_id ? byId.get(step.setting_yes_jump_step_id) : undefined;
+            if (!target || target.position <= step.position || target.position === nextPositionOf(step.position)) {
+                await resetStepContinuation(step.id, 'yes');
+                changedIds.push(step.id);
+            }
+        }
+        if (step.setting_no_action === 'CONTINUE_JUMP') {
+            const target = step.setting_no_jump_step_id ? byId.get(step.setting_no_jump_step_id) : undefined;
+            if (!target || target.position <= step.position || target.position === nextPositionOf(step.position)) {
+                await resetStepContinuation(step.id, 'no');
+                changedIds.push(step.id);
+            }
+        }
+        if (step.setting_skip_action === 'CONTINUE_JUMP') {
+            const target = step.setting_skip_jump_step_id ? byId.get(step.setting_skip_jump_step_id) : undefined;
+            if (!target || target.position <= step.position || target.position === nextPositionOf(step.position)) {
+                await resetStepContinuation(step.id, 'skip');
+                changedIds.push(step.id);
+            }
+        }
+    }
+
+    return [...new Set(changedIds)];
+};
+
+const MAX_POSITION_CONFLICT_RETRIES = 3;
+
+const isPositionConflict = (e: unknown): boolean =>
+    e instanceof Prisma.PrismaClientKnownRequestError &&
+    e.code === 'P2002' &&
+    (e.meta?.target as string[] | undefined)?.includes?.('position') === true;
+
+export const listBlueprints = async (
+    isWrite: boolean = true,
+    employeeId: string | null = null,
+): Promise<BlueprintListResult> => {
+    const cached = await redis.get(BLUEPRINTS_LIST_KEY);
+    if (cached)
+        return { blueprints: filterBlueprintsForAccess(JSON.parse(cached) as ShapedBlueprint[], isWrite, employeeId) };
+
+    const blueprints = await singleFlight(BLUEPRINTS_LIST_KEY, async () => {
+        const rows = await findBlueprints({}, 'NEWEST');
+        const shaped = rows.map(shapeBlueprint);
+        await redis.set(BLUEPRINTS_LIST_KEY, JSON.stringify(shaped), 'EX', jitter(REDIS_TTL));
+        return shaped;
+    });
+
+    return { blueprints: filterBlueprintsForAccess(blueprints, isWrite, employeeId) };
+};
+
+export const searchBlueprints = async (
+    q: string,
+    order: string = 'NEWEST',
+    year: number | null = null,
+    isWrite: boolean = true,
+    employeeId: string | null = null,
+): Promise<BlueprintSearchResult> => {
+    const term = q.trim().toLowerCase();
+    if (!term) return { blueprints: [] };
+
+    const where = { ...buildYearWhere(year) };
+    const all = await findBlueprints(where, order);
+    const blueprints = filterBlueprintsForAccess(
+        all.map(shapeBlueprint).filter((b) => matchesBlueprintTerm(b, term)),
+        isWrite,
+        employeeId,
+    );
+    return { blueprints };
+};
+
+const shapeAffectedBlueprints = async (ids: (string | null | undefined)[]): Promise<ShapedBlueprint[]> => {
+    const unique = [...new Set(ids)].filter((id): id is string => Boolean(id));
+    if (unique.length === 0) return [];
+    const found = await findBlueprintsByIds(unique);
+    return found.map(shapeBlueprint);
+};
+
+const shapeAffectedProjects = async (blueprintId: string): Promise<ShapedProject[]> => {
+    const projectIds = await findProjectIdsByBlueprint(blueprintId);
+    if (projectIds.length === 0) return [];
+    const rows = await findProjectsByIds(projectIds);
+    return rows.map(shapeProject);
+};
+
+const nextRow = (schema: FormField[]): number => {
+    const rows = schema.map((f) => f.row).filter((r): r is number => typeof r === 'number');
+    return rows.length > 0 ? Math.max(...rows) + 1 : 1;
+};
+
+const buildDurationField = (schema: FormField[]): FormField => ({
+    label: 'Additional Duration',
+    type: 'duration',
+    row: nextRow(schema),
+    default: ['HOURS', 1],
+    required: true,
+});
+
+const resolveDurationFieldSchema = (formSchema: unknown, requiresDuration: boolean): FormField[] | null => {
+    const schema = formSchema as FormField[];
+    const hasDurationField = schema.some((f) => f.type === 'duration');
+    if (requiresDuration === hasDurationField) return null;
+    if (!requiresDuration) return schema.filter((f) => f.type !== 'duration');
+    return [...schema, buildDurationField(schema)];
+};
+
+const syncDurationField = async (blueprintId: string, formSchema: unknown): Promise<FormField[] | null> =>
+    resolveDurationFieldSchema(formSchema, await stepsRequireDurationField(blueprintId));
+
+const buildSerialField = (schema: FormField[]): FormField => ({
+    label: 'Serial Number',
+    type: 'serial',
+    row: nextRow(schema),
+    required: true,
+});
+
+const resolveSerialFieldSchema = (formSchema: unknown, requiresSerial: boolean): FormField[] | null => {
+    const schema = formSchema as FormField[];
+    const hasSerialField = schema.some((f) => f.type === 'serial');
+    if (requiresSerial === hasSerialField) return null;
+    if (!requiresSerial) return schema.filter((f) => f.type !== 'serial');
+    return [...schema, buildSerialField(schema)];
+};
+
+const blueprintRequiresSerialField = async (blueprintId: string): Promise<boolean> => {
+    const linkedBySteps = await findLinkedBySteps(blueprintId);
+    return linkedBySteps.some((s) => s.setting_independent_schema);
+};
+
+const syncSerialField = async (blueprintId: string, formSchema: unknown): Promise<FormField[] | null> =>
+    resolveSerialFieldSchema(formSchema, await blueprintRequiresSerialField(blueprintId));
+
+const syncLinkTargetSerialField = async (targetBlueprintId: string): Promise<boolean> => {
+    const target = await findBlueprintById(targetBlueprintId);
+    if (!target) return false;
+    const nextFormSchema = await syncSerialField(targetBlueprintId, target.form_schema);
+    if (!nextFormSchema) return false;
+    await updateBlueprint(targetBlueprintId, { form_schema: nextFormSchema as Prisma.InputJsonValue });
+    await invalidateWorkspaceCaches(targetBlueprintId);
+    return true;
+};
+
+export const createBlueprint = async ({ name, description, form_schema }: CreateBody): Promise<ShapedBlueprint> => {
+    const count = await countBlueprints();
+    if (count >= MAX_BLUEPRINTS) throw err('Blueprint limit has been reached.', 409);
+    if ((form_schema as FormField[]).some((f) => f.type === 'duration')) {
+        throw err('Additional Duration not enabled.', 422);
+    }
+    if ((form_schema as FormField[]).some((f) => f.type === 'serial')) {
+        throw err('Independent Schema not enabled.', 422);
+    }
+
+    const blueprint = await createBlueprintRow({ name, description, form_schema });
+    await invalidateBlueprint();
+    return shapeBlueprint(blueprint);
+};
+
+export const importBlueprintFamily = async (rawItems: ImportBody): Promise<ShapedBlueprint[]> => {
+    const items = rawItems.map((item) => ({ ...item, steps: item.steps.map(normalizeImportStep) }));
+    const existingCount = await countBlueprints();
+    if (existingCount + items.length > MAX_BLUEPRINTS) {
+        throw err('Blueprint limit has been reached.', 409);
+    }
+    items.forEach((item, index) => {
+        const schema = item.form_schema as FormField[];
+        const hasDurationField = schema.some((f) => f.type === 'duration');
+        const requiresDuration = item.steps.some((s) => s.type === 'STEP' && s.setting_additional_duration);
+        if (requiresDuration && !hasDurationField) {
+            throw err('Duration field is required.', 422);
+        }
+        if (!requiresDuration && hasDurationField) {
+            throw err('Remove duration field first.', 422);
+        }
+
+        const hasSerialField = schema.some((f) => f.type === 'serial');
+        const requiresSerial = items.some(
+            (other, otherIndex) =>
+                otherIndex !== index &&
+                other.steps.some((s) => s.type === 'LINK' && s.link_index === index && s.setting_independent_schema),
+        );
+        if (requiresSerial && !hasSerialField) {
+            throw err('Serial field is required.', 422);
+        }
+        if (!requiresSerial && hasSerialField) {
+            throw err('Remove serial field first.', 422);
+        }
+    });
+
+    const localGraph = new Map<string, string[]>();
+    const addLocalEdge = (a: string, b: string) => {
+        if (!localGraph.has(a)) localGraph.set(a, []);
+        localGraph.get(a)!.push(b);
+    };
+    items.forEach((item, index) => {
+        item.steps.forEach((step) => {
+            if (step.type !== 'LINK') return;
+            if (step.link_index === index) throw err('Cannot link blueprint to itself.', 400);
+            if (step.link_index >= items.length) throw err('Invalid link reference in payload.', 400);
+            const from = String(index);
+            const to = String(step.link_index);
+            if (isReachable(localGraph, from, to)) {
+                throw err('Blueprints are already linked together.', 409);
+            }
+            addLocalEdge(from, to);
+            addLocalEdge(to, from);
+        });
+    });
+
+    items.forEach((item, index) => {
+        const claimedJumpTargets = new Set<number>();
+        const checkJumpPosition = (
+            label: 'Yes' | 'No' | 'Skip',
+            action: string,
+            position: number | null,
+            stepIndex: number,
+        ) => {
+            if (action !== 'CONTINUE_JUMP' || position === null) return;
+            if (position <= stepIndex || position >= item.steps.length || position === stepIndex + 1) {
+                throw err(`Blueprint ${index + 1}: invalid ${label} Step jump target.`, 422);
+            }
+            if (claimedJumpTargets.has(position)) {
+                throw err(
+                    `Blueprint ${index + 1}: ${label} Step target is already used as a jump target by another step.`,
+                    422,
+                );
+            }
+            claimedJumpTargets.add(position);
+        };
+        item.steps.forEach((step, stepIndex) => {
+            if (step.type !== 'STEP') return;
+            checkJumpPosition('Yes', step.setting_yes_action, step.setting_yes_jump_step_position, stepIndex);
+            checkJumpPosition('No', step.setting_no_action, step.setting_no_jump_step_position, stepIndex);
+            checkJumpPosition('Skip', step.setting_skip_action, step.setting_skip_jump_step_position, stepIndex);
+        });
+    });
+
+    const doerPhones = [
+        ...new Set(items.flatMap((item) => item.steps.filter((s) => s.type === 'STEP').flatMap((s) => s.doer_phones))),
+    ];
+    const foundEmployees = doerPhones.length > 0 ? await findByPhones(doerPhones) : [];
+    const employeeIdByPhone = new Map(foundEmployees.filter((e) => e.deleted_at === null).map((e) => [e.phone, e.id]));
+    const missingPhones = doerPhones.filter((phone) => !employeeIdByPhone.has(phone));
+    if (missingPhones.length > 0) {
+        throw err('No matching employee found.', 404);
+    }
+
+    const blueprintIds = await prisma.$transaction(async (tx) => {
+        const rows: BlueprintRow[] = [];
+        for (const item of items) {
+            const row = await createBlueprintRow(
+                { name: item.name, description: item.description, form_schema: item.form_schema },
+                tx,
+            );
+            rows.push(row);
+        }
+        for (const [index, item] of items.entries()) {
+            const blueprintId = rows[index]!.id;
+            const stepIds: string[] = [];
+            for (const [position, step] of item.steps.entries()) {
+                if (step.type === 'LINK') {
+                    const created = await createStep(
+                        {
+                            blueprint_id: blueprintId,
+                            position,
+                            type: 'LINK',
+                            name: step.name,
+                            color: step.color,
+                            link_blueprint_id: rows[step.link_index]!.id,
+                            setting_async_mode: step.setting_async_mode,
+                            setting_independent_schema: step.setting_independent_schema,
+                            formula_data: step.formula_data,
+                        },
+                        tx,
+                    );
+                    stepIds.push(created.id);
+                } else {
+                    const created = await createStep(
+                        {
+                            blueprint_id: blueprintId,
+                            position,
+                            type: 'STEP',
+                            name: step.name,
+                            color: step.color,
+                            duration: step.duration,
+                            doer_ids: step.doer_phones.map((phone) => employeeIdByPhone.get(phone)!),
+                            setting_async_mode: step.setting_async_mode,
+                            setting_inherit_time: isFirstPosition(position) ? false : step.setting_inherit_time,
+                            setting_examine_timetable: step.setting_examine_timetable,
+                            setting_notify_doers: step.setting_notify_doers,
+                            setting_choose_doer: isFirstPosition(position) ? false : step.setting_choose_doer,
+                            setting_file_upload: step.setting_file_upload,
+                            setting_remarks: step.setting_remarks,
+                            setting_record_location: step.setting_record_location,
+                            setting_additional_duration: step.setting_additional_duration,
+                            setting_utility_mode: step.setting_utility_mode,
+                            setting_yes_action: actionForPosition(
+                                position,
+                                step.setting_yes_action === 'CONTINUE_JUMP' ? 'CONTINUE_NEXT' : step.setting_yes_action,
+                                'CONTINUE_NEXT',
+                            ),
+                            setting_no_action: actionForPosition(
+                                position,
+                                step.setting_no_action === 'CONTINUE_JUMP' ? 'CONTINUE_NEXT' : step.setting_no_action,
+                                'STOP',
+                            ),
+                            setting_skip_action:
+                                isFirstPosition(position) || step.setting_skip_action === 'CONTINUE_JUMP'
+                                    ? 'CONTINUE_NEXT'
+                                    : step.setting_skip_action,
+                        },
+                        tx,
+                    );
+                    stepIds.push(created.id);
+                }
+            }
+
+            for (const [position, step] of item.steps.entries()) {
+                if (step.type !== 'STEP') continue;
+                if (step.setting_yes_action === 'CONTINUE_JUMP' && step.setting_yes_jump_step_position !== null) {
+                    await setStepContinuationJump(
+                        stepIds[position]!,
+                        'yes',
+                        stepIds[step.setting_yes_jump_step_position]!,
+                        tx,
+                    );
+                }
+                if (step.setting_no_action === 'CONTINUE_JUMP' && step.setting_no_jump_step_position !== null) {
+                    await setStepContinuationJump(
+                        stepIds[position]!,
+                        'no',
+                        stepIds[step.setting_no_jump_step_position]!,
+                        tx,
+                    );
+                }
+                if (
+                    !isFirstPosition(position) &&
+                    step.setting_skip_action === 'CONTINUE_JUMP' &&
+                    step.setting_skip_jump_step_position !== null
+                ) {
+                    await setStepContinuationJump(
+                        stepIds[position]!,
+                        'skip',
+                        stepIds[step.setting_skip_jump_step_position]!,
+                        tx,
+                    );
+                }
+            }
+        }
+        return rows.map((r) => r.id);
+    }, IMPORT_TRANSACTION_OPTIONS);
+
+    await invalidateBlueprint();
+    const created = await findBlueprintsByIds(blueprintIds);
+    return created.map(shapeBlueprint);
+};
+
+export const update = async (
+    id: string,
+    { name, description }: UpdateBody,
+): Promise<{ blueprint: ShapedBlueprint; affectedProjects: ShapedProject[] }> => {
+    const existing = await findBlueprintById(id);
+    if (!existing) throw err('Blueprint could not be found.', 404);
+
+    const blueprint = await updateBlueprint(id, { name, description });
+    const taskIds = await findTaskIdsByBlueprint(id);
+    await Promise.all([
+        invalidateBlueprint(),
+        invalidateProjectCaches(),
+        invalidateWorkspaceCaches(id),
+        taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
+    ]);
+    await refreshPublicFormsForBlueprints([id]);
+    const affectedProjects = await shapeAffectedProjects(id);
+    return { blueprint: shapeBlueprint(blueprint), affectedProjects };
+};
+
+export const removeBlueprint = async (id: string): Promise<RemoveBlueprintResult> => {
+    const existing = await findBlueprintById(id);
+    if (!existing) throw err('Blueprint could not be found.', 404);
+
+    const projectCount = await countProjectsByBlueprint(id);
+    if (projectCount > 0) throw err('Blueprint already has active projects.', 409);
+
+    const linkedByCount = await countStepsLinkingTo(id);
+    if (linkedByCount > 0) throw err('Blueprint is linked elsewhere.', 409);
+
+    const linkTargetIds = existing.steps.filter((s) => s.type === 'LINK').map((s) => s.link_blueprint_id);
+
+    await deleteBlueprint(id);
+    await invalidateBlueprint();
+    const affectedBlueprints = await shapeAffectedBlueprints(linkTargetIds);
+    return { affectedBlueprints };
+};
+
+export const updateForm = async (id: string, { form_schema }: FormUpdateBody): Promise<ShapedBlueprint> => {
+    const existing = await findBlueprintById(id);
+    if (!existing) throw err('Blueprint could not be found.', 404);
+    const linkedBySteps = existing.linked_by_steps ?? [];
+    if (linkedBySteps.length > 0 && !linkedBySteps.some(isIndependentSchemaStep)) {
+        throw err('Blueprint is linked elsewhere.', 409);
+    }
+
+    const requiresDuration = await stepsRequireDurationField(id);
+    const hasDurationField = (form_schema as FormField[]).some((f) => f.type === 'duration');
+    if (requiresDuration && !hasDurationField) {
+        throw err('Duration field is required.', 422);
+    }
+    if (!requiresDuration && hasDurationField) {
+        throw err('Remove duration field first.', 422);
+    }
+
+    const requiresSerial = linkedBySteps.some(isIndependentSchemaStep);
+    const hasSerialField = (form_schema as FormField[]).some((f) => f.type === 'serial');
+    if (requiresSerial && !hasSerialField) {
+        throw err('Serial field is required.', 422);
+    }
+    if (!requiresSerial && hasSerialField) {
+        throw err('Remove serial field first.', 422);
+    }
+
+    const reservedLabels = new Set(
+        linkedBySteps.flatMap((s) => ((s.formula_data as FormulaField[] | null) ?? []).map((f) => f.label)),
+    );
+    const collidingField = (form_schema as FormField[]).find((f) => reservedLabels.has(f.label));
+    if (collidingField) {
+        throw err(`Label "${collidingField.label}" is already used by a linked step's computed column.`, 422);
+    }
+
+    const blueprint = await updateBlueprint(id, { form_schema });
+    await invalidateBlueprint();
+    await refreshPublicFormsForBlueprints([id]);
+    return shapeBlueprint(blueprint);
+};
+
+const validateLinkTarget = async (
+    blueprintId: string,
+    linkBlueprintId: string,
+    excludeStepId: string | null = null,
+): Promise<void> => {
+    if (linkBlueprintId === blueprintId) throw err('Cannot link blueprint to itself.', 400);
+    if (!(await blueprintExists(linkBlueprintId))) throw err('Linked blueprint was not found.', 404);
+    if ((await countProjectsByBlueprint(linkBlueprintId)) > 0) {
+        throw err('Blueprint already has active projects.', 409);
+    }
+
+    const rawEdges = await findLinkEdges(excludeStepId ?? undefined);
+    const edges = toDirectedEdges(rawEdges);
+    const sourceOutgoing = edges.filter((e) => e.from === blueprintId).map((e) => e.to);
+    if (sourceOutgoing.includes(linkBlueprintId)) {
+        throw err('Already linked to blueprint.', 409);
+    }
+
+    const fullUndirected = buildGraphFromEdges(edges, true);
+    const rejectIfConnected = () => {
+        if (isReachable(fullUndirected, blueprintId, linkBlueprintId)) {
+            throw err('Blueprints are already linked together.', 409);
+        }
+    };
+
+    if (sourceOutgoing.length === 0) {
+        rejectIfConnected();
+        return;
+    }
+
+    const edgesWithoutSource = edges.filter((e) => e.from !== blueprintId);
+    const undirectedWithoutSource = buildGraphFromEdges(edgesWithoutSource, true);
+    const familyOfTarget = connectedComponent(undirectedWithoutSource, linkBlueprintId);
+    const priorTargetsInSameFamily = sourceOutgoing.filter((t) => familyOfTarget.has(t));
+    if (priorTargetsInSameFamily.length === 0) {
+        rejectIfConnected();
+        return;
+    }
+
+    const directedWithoutSource = buildGraphFromEdges(edgesWithoutSource, false);
+    const roots = [...familyOfTarget].filter((id) => !edgesWithoutSource.some((e) => e.to === id));
+    const depths = layerDepths(directedWithoutSource, roots);
+    const targetLayer = depths.get(linkBlueprintId);
+    const sameLayer = targetLayer !== undefined && priorTargetsInSameFamily.every((t) => depths.get(t) === targetLayer);
+    if (!sameLayer) {
+        throw err('Must link from same layer.', 409);
+    }
+};
+
+const invalidateAnalyzeForDoers = (...groups: { doer_id: string }[][]): Promise<void[]> =>
+    Promise.all([...new Set(groups.flat().map((d) => d.doer_id))].map(invalidateAnalyze));
+
+const assertNoLabelCollision = (formula_data: FormulaField[] | null | undefined, schema: FormField[]): void => {
+    if (!formula_data || formula_data.length === 0) return;
+    const schemaLabels = new Set(schema.map((f) => f.label));
+    const colliding = formula_data.find((f) => schemaLabels.has(f.label));
+    if (colliding) {
+        throw err(`Label "${colliding.label}" is already used by the linked blueprint's schema.`, 422);
+    }
+};
+
+export const addBlueprintStep = async (blueprintId: string, payload: StepPayload): Promise<AddStepResult> => {
+    const {
+        type,
+        doer_ids,
+        name,
+        color,
+        duration,
+        setting_async_mode,
+        setting_inherit_time,
+        setting_examine_timetable,
+        setting_notify_doers,
+        setting_choose_doer,
+        setting_file_upload,
+        setting_remarks,
+        setting_record_location,
+        setting_additional_duration,
+        setting_utility_mode,
+        setting_independent_schema,
+        formula_data,
+        setting_yes_action,
+        setting_yes_jump_step_id,
+        setting_no_action,
+        setting_no_jump_step_id,
+        setting_skip_action,
+        setting_skip_jump_step_id,
+        link_blueprint_id,
+    } = normalizeStepPayload(payload);
+    const blueprint = await findBlueprintById(blueprintId);
+    if (!blueprint) throw err('Blueprint could not be found.', 404);
+    if (blueprint.steps.length >= MAX_STEPS_PER_BLUEPRINT) {
+        throw err('Step limit has been reached.', 409);
+    }
+    if (type === 'LINK') {
+        await validateLinkTarget(blueprintId, link_blueprint_id!);
+        const target = await findBlueprintById(link_blueprint_id!);
+        assertNoLabelCollision(formula_data, (target?.form_schema ?? []) as FormField[]);
+    }
+
+    let step!: Awaited<ReturnType<typeof createStep>>;
+    for (let attempt = 0; ; attempt += 1) {
+        const { _max } = await findLastStepPosition(blueprintId);
+        const position = (_max.position ?? -1) + 1;
+        if (type === 'STEP') {
+            if (setting_yes_action === 'CONTINUE_JUMP') {
+                await validateJumpTarget(blueprintId, position, null, setting_yes_jump_step_id, 'Yes');
+            }
+            if (setting_no_action === 'CONTINUE_JUMP') {
+                await validateJumpTarget(blueprintId, position, null, setting_no_jump_step_id, 'No');
+            }
+            if (!isFirstPosition(position) && setting_skip_action === 'CONTINUE_JUMP') {
+                await validateJumpTarget(blueprintId, position, null, setting_skip_jump_step_id, 'Skip');
+            }
+        }
+        try {
+            step = await createStep({
+                blueprint_id: blueprintId,
+                position,
+                type,
+                doer_ids,
+                name,
+                color,
+                duration,
+                setting_async_mode,
+                setting_inherit_time: isFirstPosition(position) ? false : setting_inherit_time,
+                setting_examine_timetable,
+                setting_notify_doers,
+                setting_choose_doer: isFirstPosition(position) ? false : setting_choose_doer,
+                setting_file_upload,
+                setting_remarks,
+                setting_record_location,
+                setting_additional_duration,
+                setting_utility_mode,
+                setting_independent_schema,
+                formula_data,
+                setting_yes_action: actionForPosition(position, setting_yes_action, 'CONTINUE_NEXT'),
+                setting_yes_jump_step_id,
+                setting_no_action: actionForPosition(position, setting_no_action, 'STOP'),
+                setting_no_jump_step_id,
+                setting_skip_action: isFirstPosition(position) ? 'CONTINUE_NEXT' : setting_skip_action,
+                setting_skip_jump_step_id: isFirstPosition(position) ? null : setting_skip_jump_step_id,
+                link_blueprint_id,
+            });
+            break;
+        } catch (e) {
+            if (!isPositionConflict(e) || attempt >= MAX_POSITION_CONFLICT_RETRIES) throw e;
+        }
+    }
+
+    const nextFormSchema = await syncDurationField(blueprintId, blueprint.form_schema);
+    const rows = await findTimelineRowsByBlueprint(blueprintId);
+    const tasks = await syncFormSchemaAndCreateTasks(
+        blueprintId,
+        nextFormSchema as Prisma.InputJsonValue | null,
+        rows.map((row) => ({
+            row_id: row.id,
+            project_id: row.project_id,
+            blueprint_id: blueprintId,
+            step_id: step.id,
+            planned_at: null,
+        })),
+    );
+
+    if (type === 'LINK' && link_blueprint_id) await syncLinkTargetSerialField(link_blueprint_id);
+
+    await Promise.all([
+        invalidateBlueprint(),
+        invalidateWorkspaceCaches(blueprintId),
+        invalidateProjectCaches(),
+        invalidateAnalyzeForDoers(step.doers),
+    ]);
+    await refreshPublicFormsForBlueprints([
+        blueprintId,
+        ...(type === 'LINK' && link_blueprint_id ? [link_blueprint_id] : []),
+    ]);
+    const affectedBlueprints = await shapeAffectedBlueprints([
+        type === 'LINK' ? link_blueprint_id : null,
+        nextFormSchema ? blueprintId : null,
+    ]);
+    const affectedProjects = await shapeAffectedProjects(blueprintId);
+    return {
+        step: shapeStep(step),
+        tasks: tasks.map((t) => ({
+            id: t.id,
+            step_id: t.step_id,
+            blueprint_id: t.blueprint_id,
+            planned_at: t.planned_at,
+            resolution: null,
+            resolved_at: null,
+            attachments: [],
+            remarks: null,
+            chosen_doer_id: null,
+            linked_row_id: null,
+            link_serial_number: null,
+            link_form_data: null,
+            row_id: t.row_id,
+            project_id: t.project_id,
+        })),
+        affectedBlueprints,
+        affectedProjects,
+    };
+};
+
+export const modifyBlueprintStep = async (id: string, payload: StepPayload): Promise<ModifyStepResult> => {
+    const {
+        type,
+        doer_ids,
+        name,
+        color,
+        duration,
+        setting_async_mode,
+        setting_inherit_time,
+        setting_examine_timetable,
+        setting_notify_doers,
+        setting_choose_doer,
+        setting_file_upload,
+        setting_remarks,
+        setting_record_location,
+        setting_additional_duration,
+        setting_utility_mode,
+        setting_independent_schema,
+        formula_data,
+        setting_yes_action,
+        setting_yes_jump_step_id,
+        setting_no_action,
+        setting_no_jump_step_id,
+        setting_skip_action,
+        setting_skip_jump_step_id,
+        link_blueprint_id,
+    } = normalizeStepPayload(payload);
+    const existing = await findStepById(id);
+    if (!existing) throw err('Step could not be found.', 404);
+    if (type === 'LINK') {
+        await validateLinkTarget(existing.blueprint_id, link_blueprint_id!, existing.id);
+        const target = await findBlueprintById(link_blueprint_id!);
+        assertNoLabelCollision(formula_data, (target?.form_schema ?? []) as FormField[]);
+    } else {
+        if (setting_yes_action === 'CONTINUE_JUMP') {
+            await validateJumpTarget(
+                existing.blueprint_id,
+                existing.position,
+                existing.id,
+                setting_yes_jump_step_id,
+                'Yes',
+            );
+        }
+        if (setting_no_action === 'CONTINUE_JUMP') {
+            await validateJumpTarget(
+                existing.blueprint_id,
+                existing.position,
+                existing.id,
+                setting_no_jump_step_id,
+                'No',
+            );
+        }
+        if (!isFirstPosition(existing.position) && setting_skip_action === 'CONTINUE_JUMP') {
+            await validateJumpTarget(
+                existing.blueprint_id,
+                existing.position,
+                existing.id,
+                setting_skip_jump_step_id,
+                'Skip',
+            );
+        }
+    }
+
+    const { step, formSchemaChanged } = await updateStepAndSyncFormSchema(
+        id,
+        {
+            type,
+            doer_ids,
+            name,
+            color,
+            duration,
+            setting_async_mode,
+            setting_inherit_time: isFirstPosition(existing.position) ? false : setting_inherit_time,
+            setting_examine_timetable,
+            setting_notify_doers,
+            setting_choose_doer: isFirstPosition(existing.position) ? false : setting_choose_doer,
+            setting_file_upload,
+            setting_remarks,
+            setting_record_location,
+            setting_additional_duration,
+            setting_utility_mode,
+            setting_independent_schema,
+            formula_data,
+            setting_yes_action: actionForPosition(existing.position, setting_yes_action, 'CONTINUE_NEXT'),
+            setting_yes_jump_step_id,
+            setting_no_action: actionForPosition(existing.position, setting_no_action, 'STOP'),
+            setting_no_jump_step_id,
+            setting_skip_action: isFirstPosition(existing.position) ? 'CONTINUE_NEXT' : setting_skip_action,
+            setting_skip_jump_step_id: isFirstPosition(existing.position) ? null : setting_skip_jump_step_id,
+            link_blueprint_id,
+        },
+        existing.blueprint_id,
+        (requiresDuration) => resolveDurationFieldSchema(existing.blueprint.form_schema, requiresDuration),
+    );
+
+    const newTargetId = type === 'LINK' ? link_blueprint_id : null;
+    const linkTargetsToSync = [...new Set([existing.link_blueprint_id, newTargetId].filter((v): v is string => !!v))];
+    await Promise.all(linkTargetsToSync.map((targetId) => syncLinkTargetSerialField(targetId)));
+
+    await Promise.all([
+        invalidateBlueprint(),
+        invalidateWorkspaceCaches(existing.blueprint_id),
+        invalidateProjectCaches(),
+        invalidateAnalyzeForDoers(existing.doers, step.doers),
+    ]);
+    await refreshPublicFormsForBlueprints([existing.blueprint_id, ...linkTargetsToSync]);
+    const affectedBlueprints = await shapeAffectedBlueprints([
+        existing.link_blueprint_id,
+        type === 'LINK' ? link_blueprint_id : null,
+        formSchemaChanged ? existing.blueprint_id : null,
+    ]);
+    const affectedProjects = await shapeAffectedProjects(existing.blueprint_id);
+    return { blueprint_id: existing.blueprint_id, step: shapeStep(step), affectedBlueprints, affectedProjects };
+};
+
+export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult> => {
+    const existing = await findStepById(id);
+    if (!existing) throw err('Step could not be found.', 404);
+
+    const tasksWithFiles = await findTaskAttachmentsByStep(id);
+    const attachments = tasksWithFiles
+        .flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? [])
+        .filter((a) => a.type !== 'location');
+
+    const descendantRows =
+        existing.type === 'LINK' ? await findLinkedDescendantRows(tasksWithFiles.map((t) => t.id)) : [];
+    const descendantAttachments = descendantRows
+        .flatMap((row) => row.tasks)
+        .flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? [])
+        .filter((a) => a.type !== 'location');
+    const descendantFormUrls = descendantRows.flatMap((row) => formAttachmentUrls(row.form_data));
+
+    await deleteStep(id);
+    if (descendantRows.length > 0) await deleteRowsByIds(descendantRows.map((row) => row.id));
+    await Promise.all([
+        ...attachments.map((a) => deleteChainlistFile('task', a.type, parseChainlistFilename(a.url))),
+        ...descendantAttachments.map((a) => deleteChainlistFile('task', a.type, parseChainlistFilename(a.url))),
+        ...descendantFormUrls.map((url) => deleteChainlistFileByUrl('form', url)),
+    ]);
+
+    const nextFormSchema = await syncDurationField(existing.blueprint_id, existing.blueprint.form_schema);
+    if (nextFormSchema) await updateBlueprint(existing.blueprint_id, { form_schema: nextFormSchema });
+
+    if (existing.type === 'LINK' && existing.link_blueprint_id) {
+        await syncLinkTargetSerialField(existing.link_blueprint_id);
+    }
+
+    const fixedUpIds = await fixupDanglingContinuationJumps(existing.blueprint_id);
+
+    await Promise.all([
+        invalidateBlueprint(),
+        invalidateWorkspaceCaches(existing.blueprint_id),
+        existing.link_blueprint_id ? invalidateWorkspaceCaches(existing.link_blueprint_id) : Promise.resolve(),
+        invalidateProjectCaches(),
+        invalidateAnalyzeForDoers(existing.doers),
+    ]);
+    await refreshPublicFormsForBlueprints([
+        existing.blueprint_id,
+        ...(existing.link_blueprint_id ? [existing.link_blueprint_id] : []),
+    ]);
+    const affectedBlueprints = await shapeAffectedBlueprints([
+        existing.link_blueprint_id,
+        nextFormSchema || fixedUpIds.length > 0 ? existing.blueprint_id : null,
+    ]);
+    const affectedProjects = await shapeAffectedProjects(existing.blueprint_id);
+    const removedRows = descendantRows.map((row) => ({
+        id: row.id,
+        project_id: row.project_id,
+        blueprint_id: row.blueprint_id,
+    }));
+    return { blueprint_id: existing.blueprint_id, affectedBlueprints, affectedProjects, removedRows };
+};
+
+export const swapBlueprintSteps = async (
+    blueprintId: string,
+    stepAId: string,
+    stepBId: string,
+): Promise<SwapStepsResult> => {
+    if (stepAId === stepBId) throw err('Cannot swap with itself.', 400);
+
+    const steps = await findStepsByIds([stepAId, stepBId]);
+    const a = steps.find((s) => s.id === stepAId);
+    const b = steps.find((s) => s.id === stepBId);
+    if (!a || !b) throw err('Step could not be found.', 404);
+    if (a.blueprint_id !== blueprintId || b.blueprint_id !== blueprintId) {
+        throw err('Wrong blueprint for step.', 400);
+    }
+
+    await swapStepPositions(a.id, a.position, b.id, b.position, {
+        stepBLandsFirst: isFirstPosition(a.position),
+        stepALandsFirst: isFirstPosition(b.position),
+    });
+
+    const fixedUpIds = await fixupDanglingContinuationJumps(blueprintId);
+    const affectedSteps = await findFullStepsByIds([...new Set([stepAId, stepBId, ...fixedUpIds])]);
+
+    await invalidateBlueprint();
+    return { blueprint_id: blueprintId, steps: affectedSteps.map(shapeStep) };
+};
+
+export const moveBlueprintStep = async (
+    blueprintId: string,
+    draggedStepId: string,
+    targetStepId: string,
+): Promise<SwapStepsResult> => {
+    if (draggedStepId === targetStepId) throw err('Cannot move onto itself.', 400);
+
+    const steps = await findStepPositions(blueprintId);
+    const orderedIds = steps.map((s) => s.id);
+    if (!orderedIds.includes(draggedStepId) || !orderedIds.includes(targetStepId)) {
+        throw err('Step could not be found.', 404);
+    }
+
+    const withoutDragged = orderedIds.filter((id) => id !== draggedStepId);
+    const targetIndex = withoutDragged.indexOf(targetStepId);
+    const newOrder = [...withoutDragged.slice(0, targetIndex), draggedStepId, ...withoutDragged.slice(targetIndex)];
+
+    const oldPositionById = new Map(steps.map((s) => [s.id, s.position]));
+    const changes = newOrder
+        .map((id, newPosition) => ({ id, newPosition, oldPosition: oldPositionById.get(id)! }))
+        .filter(({ newPosition, oldPosition }) => newPosition !== oldPosition)
+        .map((c) => ({ ...c, landsFirst: c.newPosition === 0 }));
+
+    if (changes.length === 0) return { blueprint_id: blueprintId, steps: [] };
+
+    await moveStepPositions(changes);
+
+    const fixedUpIds = await fixupDanglingContinuationJumps(blueprintId);
+    const affectedSteps = await findFullStepsByIds([...new Set([...changes.map((c) => c.id), ...fixedUpIds])]);
+
+    await invalidateBlueprint();
+    return { blueprint_id: blueprintId, steps: affectedSteps.map(shapeStep) };
+};

@@ -1,0 +1,56 @@
+export const MODULES = [
+    'CHECKLISTS',
+    'CHAINLISTS',
+    'PIPELINES',
+    'EMPLOYEES',
+    'BROADCASTS',
+    'PERFORMANCE',
+    'ATTENDANCE',
+    'TIMETABLES',
+] as const;
+
+export type ModuleName = (typeof MODULES)[number];
+
+export { EmployeeSettingType as EMPLOYEE_SETTING_TYPE } from '@prisma/client';
+export type { EmployeeSettingType } from '@prisma/client';
+
+export const readSetting = (
+    settings: readonly { name: string; status: boolean }[],
+    name: string,
+    fallback = false,
+): boolean => settings.find((s) => s.name === name)?.status ?? fallback;
+
+export interface AuthUser {
+    id: string;
+    name: string;
+    phone: string;
+    designation: string;
+    avatar_url?: string;
+    note: string;
+    is_owner: boolean;
+    deleted_at?: Date | null;
+}
+
+export interface Permission {
+    module: string;
+    status: 'READ' | 'WRITE';
+}
+
+export interface JwtPayload {
+    id: string;
+    device: string;
+    type: 'access' | 'refresh';
+    iat?: number;
+    exp?: number;
+}
+
+declare global {
+    namespace Express {
+        interface Request {
+            user?: AuthUser;
+            decoded?: JwtPayload;
+            isWrite?: boolean;
+            leaveAnyEmployee?: boolean;
+        }
+    }
+}

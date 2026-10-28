@@ -1,0 +1,56 @@
+import type { ReactElement, ReactNode } from 'react';
+import type { CardProps, SxProps, Theme, TooltipProps } from '@mui/material';
+
+type CardWidth = 'constrained' | 'auto';
+type CardHeight = 'full' | 'auto';
+type CardContentLayout = 'row';
+type CardAnimation = 'fadeUp' | 'none';
+
+export type ContentCardLeading =
+    | { kind: 'avatar'; avatarUrl?: string; icon?: ReactNode }
+    | {
+          kind: 'checkbox';
+          checked: boolean;
+          indeterminate?: boolean;
+          onChange: () => void;
+          tooltip?: string;
+          disabled?: boolean;
+      };
+
+export interface ContentCardChip {
+    label?: ReactNode;
+    tooltip?: string;
+    icon?: ReactElement;
+    color?: 'default' | 'warning' | 'error';
+}
+
+export type ContentCardChipInput = string | number | ContentCardChip;
+
+export interface ContentCardOwnProps {
+    width?: CardWidth;
+    height?: CardHeight;
+    animate?: CardAnimation;
+    index?: number;
+    contentLayout?: CardContentLayout;
+    contentSx?: SxProps<Theme>;
+    actions?: ReactNode;
+    id?: string;
+    leading?: ContentCardLeading;
+    primaryText?: string;
+    primaryBold?: boolean;
+    primaryWrap?: boolean;
+    secondaryText?: string;
+    secondaryTooltip?: string;
+    secondaryTooltipPlacement?: TooltipProps['placement'];
+    secondaryLines?: number;
+    body?: ReactNode;
+    leftChip?: ContentCardChipInput | ContentCardChipInput[];
+    rightChip?: ContentCardChipInput | ContentCardChipInput[];
+    chipBg?: string;
+    isMenuOpen?: boolean;
+    onMenuOpen?: (id: string, anchor: HTMLElement) => void;
+    menuDisabled?: boolean;
+    trailingBadge?: { label: string };
+}
+
+export type ContentCardProps = Omit<CardProps, 'width' | 'height' | 'id'> & ContentCardOwnProps;

@@ -1,0 +1,298 @@
+This guide shows you how to sign in, manage your session, and open your personal note.
+
+---
+
+# Chapter 1 — Signing In
+
+The app uses a one-time password (OTP). You do not need to remember a password. Each time you sign in, a new code is sent to your phone.
+
+## 1.1 Step One — Enter Your Phone Number
+
+When you are not signed in, the **Welcome back** screen asks for your registered mobile number.
+
+1. Type your number in the **Phone Number** field. Write it exactly as it was registered.
+2. Tap the arrow button (**Continue**) at the end of the field, or press Enter.
+
+Rules for the field:
+
+- Only digits are accepted, from 4 to 15 of them.
+- Anything else you type or paste is removed automatically.
+- Do not add the country code. The country code selector on the left is not used to find your account.
+- **Continue** stays disabled until you type at least 4 digits.
+- If you press Enter too early, you see **Enter a valid phone number.**
+
+Good to know:
+
+- The app remembers your number on this device, so you do not have to type it every time. Signing out clears it.
+- If the number is not in the system, you see an error. Ask your organization's IT support which number is on record.
+
+## 1.2 Step Two — Receive Your Code
+
+Once your number is accepted, the app sends a **4-digit code**.
+
+- It arrives on **WhatsApp**.
+- It also arrives by **email**, if your account has one.
+- The message shows your code and reminds you not to share it.
+
+The screen changes to **Verify your identity**. It shows:
+
+- your number, locked;
+- four empty boxes for the code;
+- a countdown, such as **Expires in 4:59**.
+
+About the code:
+
+- It works for **5 minutes** after it is sent.
+- After that it expires. Request a new one (see 4.3).
+- A new code cancels the old one. Always use the latest message.
+
+## 1.3 Step Three — Enter the Code
+
+Type the 4-digit code into the four boxes. Use one digit per box. The cursor moves on by itself. You can also paste the whole code into the first box.
+
+- The code is sent automatically after the fourth digit. Pressing Enter also works.
+- You are signed in as soon as the code is accepted.
+
+If the code is wrong:
+
+- The boxes turn red and are cleared.
+- The app shows **Incorrect OTP, try again.**
+- You have **3 attempts**.
+- After 3 wrong codes, the code is cancelled. You must wait **5 minutes** before you can ask for a new one (see 4.4).
+
+To go back to the phone number screen, for example to fix a typo:
+
+- press Esc, or
+- press Backspace while the first box is empty.
+
+---
+
+# Chapter 2 — Your Session
+
+After you sign in, your session stays active for **30 days**.
+
+- You do not need to sign in again in that time, even if you close and reopen the app.
+- This depends on your browser keeping its cookies. If you clear them, the session ends.
+
+## 2.1 Automatic Sign-Out
+
+After 30 days, your session ends and the sign-in screen appears.
+
+- This is a security measure. It happens whether or not you use the app.
+- If the app is open but idle, the sign-in screen appears the next time you do something that needs the server.
+- Everyone is also signed out when a new version of the app is released. Expect to sign in again after an update.
+
+If the sign-in screen appears unexpectedly, the cause is one of these:
+
+- your session timed out;
+- the app was just updated;
+- you signed out in another tab of the same browser (see 2.2).
+
+Just sign in again. Your data is safe. If sign-in says your account is deactivated, see 4.2.
+
+## 2.2 Session Across Devices
+
+Your session belongs to the device and browser where you signed in.
+
+| What you do | What happens |
+| --- | --- |
+| Sign in on another device | Your current session is not affected |
+| Sign out on one device | You stay signed in on other devices |
+| Sign out in one browser tab | You are signed out of all tabs in that browser |
+
+Tabs of the same browser share one session.
+
+## 2.3 Your Access
+
+Signing in also loads the access your organization gave you.
+
+- The main menu shows only the modules you can use.
+- The Guidebook is always shown.
+- For each module, your access is **read** (you can view) or **write** (you can also create and change things).
+
+If an administrator changes your modules while you are signed in, the app updates automatically. You do not need to sign out and in again.
+
+---
+
+# Chapter 3 — Signing Out
+
+To sign out:
+
+1. Tap your **profile avatar** in the top right corner. Hover over it to see **Account**. On a computer, your name and designation appear beside it.
+2. In the menu, select **Logout**.
+
+On a phone or narrow window, the same menu also has **Note** (see Chapter 5).
+
+After you sign out:
+
+- You return to the sign-in screen.
+- Your session is cleared from this device. This includes the phone number the app remembered.
+- Other tabs of the same browser that have the app open are signed out too.
+
+**Logout** is disabled while the app is still busy. That means either:
+
+- a message is showing at the bottom of the screen, such as an **Undo** prompt; or
+- your changes are still waiting to be sent to the server.
+
+It works again when that finishes. If you close or refresh the tab during that time, your browser asks you to confirm.
+
+---
+
+# Chapter 4 — If You Cannot Sign In
+
+Sign-in can fail for several reasons. This table helps you find the right section.
+
+| What you see | Section |
+| --- | --- |
+| **This number is not registered.** | 4.1 |
+| **Your account has been deactivated.** | 4.2 |
+| **Your OTP was expired.** | 4.3 |
+| **Too many incorrect attempts made.** | 4.4 |
+| **Too many OTP requests made.** | 4.5 |
+| No code arrives | 4.6 |
+| **Can't reach the server right now, please wait before trying again.** | 4.7 |
+| **Clock is 3 min behind.** (or **ahead**) | 4.8 |
+| **Too many requests right now.** | 4.9 |
+
+Some of these problems show a **Just a moment** window with a message and a countdown, such as **Try again in 4:32.**
+
+- You cannot close this window.
+- It disappears by itself when the countdown ends, or sooner if the problem clears.
+
+## 4.1 Your Number Is Not Registered
+
+The message **This number is not registered.** appears under the field. It means your number is not in the system.
+
+1. Check that you typed the digits correctly, without the country code.
+2. If the message stays, ask your organization's IT support to create an account with your number.
+
+## 4.2 Your Account Has Been Deactivated
+
+If your account is inactive, you cannot sign in, even with the right number. The message **Your account has been deactivated.** appears under the phone number field. Ask your organization's IT support to reactivate it.
+
+If your account is deactivated while you are signed in:
+
+- The app signs you out on every device.
+- This happens straight away if the app is open and connected. Otherwise it happens on your next action.
+- You do not have to wait for your session to expire.
+
+## 4.3 The Code Expired Before You Used It
+
+The code works for 5 minutes. The **Expires in** countdown shows how much time is left.
+
+If you wait too long:
+
+- The app takes you back to the phone number screen.
+- It shows a message such as **Your OTP was expired.** You may also see **Your OTP code has expired.**
+- Your number is already filled in. Press **Continue** to get a fresh code.
+
+## 4.4 Too Many Incorrect Attempts
+
+After three wrong codes:
+
+- Your current code is cancelled.
+- A 5-minute cooldown starts. You cannot request a new code until it ends.
+- A **Just a moment** window shows **Too many incorrect attempts made.** and the time left.
+- At zero, the window closes. You are back at the phone number screen and can start again.
+
+How the limit works:
+
+- The cooldown belongs to your phone number. Trying another device does not help.
+- The countdown still shows if you reload the page.
+- Wrong codes are counted per phone number.
+- The count starts over only after 5 minutes without a wrong code.
+- Asking for a fresh code in between does not reset the count.
+
+## 4.5 Too Many Code Requests
+
+You can request a code **3 times** in a row.
+
+- The fourth request is refused. **Too many OTP requests made.** appears in a **Just a moment** window with a countdown.
+- Further requests are blocked for **5 minutes**.
+- The count starts over after 5 minutes without a request.
+- Like the cooldown in 4.4, the block applies to your phone number, not to one device.
+
+Wait for the countdown to end, then try again.
+
+## 4.6 Code Not Received
+
+The code is sent by WhatsApp, and by email if your account has one. If it does not arrive:
+
+- Check your internet connection.
+- For WhatsApp: make sure it is installed, active, and not blocked on your registered number.
+- For email: check your spam or junk folder.
+- Wait a minute, then request the code again.
+
+Remember:
+
+- Every request counts towards the limit in 4.5.
+- Only the newest code works. An earlier one stops working when you ask for a new one.
+
+If the problem continues, contact your organization's IT support.
+
+## 4.7 Network or Server Issues
+
+If the app cannot reach the server, a **Just a moment** window appears.
+
+- It says **Can't reach the server right now, please wait before trying again.**
+- It shows a countdown that starts at 5:00.
+- Check your internet connection while you wait.
+
+What happens next:
+
+- When the countdown ends, the app tries again.
+- The window also closes by itself as soon as a request gets through.
+- If the server still cannot be reached, the window returns with a new countdown.
+- While signing in, you may also see **Please check your connection.** under the phone number field.
+
+If the window keeps coming back, refresh the page. If the problem continues, contact your organization's IT support.
+
+## 4.8 Your Device's Clock Is Wrong
+
+The app checks that your device's date and time are close to the server's.
+
+- If they differ by more than a minute, a **Just a moment** window appears.
+- It shows a message such as **Clock is 3 min behind.** (or **ahead**) and a 5:00 countdown.
+- This can happen while you sign in, or at any time while you use the app.
+
+To fix it:
+
+1. Set your phone's or computer's date and time to update automatically.
+2. Wait for the window to close, or refresh the page.
+
+## 4.9 Too Many Requests
+
+Apart from the sign-in limits above, each device can make up to **360 requests** to the server per hour.
+
+- You usually reach this limit only after unusually heavy use.
+- A **Just a moment** window appears with **Too many requests right now.** and a countdown.
+- Unlike the other waits, this one can be longer than 5 minutes. It can be up to an hour.
+
+---
+
+# Chapter 5 — Your Note
+
+Your account includes a personal note. Use it for anything you want to keep close while you work.
+
+- Only you can see it.
+- It belongs to your account, not to one device. The same note appears wherever you sign in.
+
+## 5.1 Opening the Note
+
+| Where you are | How to open it |
+| --- | --- |
+| Computer or wide window | Use the button at the far right of the top bar, beside your profile avatar. Its tooltip reads **Open note** (or **Close note** while the note is open). |
+| Phone or narrow window | Tap your profile avatar and choose **Note**. |
+
+- On a computer, the note sits in a panel on the right. The app remembers whether you left it open or closed.
+- On a phone, the panel slides in over the page. Tap outside it to close it.
+
+## 5.2 Writing in the Note
+
+Tap into the text area and type. It shows **Take a note...** while it is empty.
+
+- The note saves by itself when you click or tap away from it, or switch to another tab or app.
+- There is no save button.
+- If you change the note on another device or tab, the new text appears here automatically.
+
+Formatting is explained in the Note guide.

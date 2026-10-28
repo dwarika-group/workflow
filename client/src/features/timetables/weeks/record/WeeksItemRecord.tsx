@@ -1,0 +1,45 @@
+import { OptionMenu } from 'components';
+import { STATUS_LABEL } from 'features/timetables/shared/utility/statusOptions';
+import { TimetableItem, TimetableGrid } from 'features/timetables/shared/series';
+import type { WeeksItemRecordProps } from './WeeksItemRecord.types';
+import type { WeekDay } from 'features/timetables/shared/utility/types';
+import { useWeeksItemRecordViewModel } from './WeeksItemRecord.viewmodel';
+
+export function WeeksItemRecord(props: WeeksItemRecordProps) {
+    const { schedule, canWrite, onModify, pendingIds } = props;
+    const { menu, openMenu, setAnchor, runModify, menuItems, visibleDays } = useWeeksItemRecordViewModel(props);
+
+    if (visibleDays.length === 0) return null;
+
+    return (
+        <>
+            <OptionMenu
+                anchor={menu?.anchor ?? null}
+                setAnchor={setAnchor}
+                items={menuItems}
+                onClick={(item) => {
+                    if (!menu) return;
+                    const day = Number(menu.id) as WeekDay;
+                    if (item.id === 'modify') runModify(day, onModify);
+                }}
+            />
+            <TimetableGrid
+                items={visibleDays}
+                getKey={({ key }) => key}
+                renderItem={({ key, label }, index) => (
+                    <TimetableItem
+                        key={key}
+                        id={String(key)}
+                        title={label}
+                        dateLabel={`Day ${key + 1}`}
+                        statusLabel={STATUS_LABEL[schedule[key]]}
+                        isMenuOpen={menu?.id === String(key)}
+                        disabled={!canWrite || (pendingIds?.has(String(key)) ?? false)}
+                        index={index}
+                        onMenuOpen={openMenu}
+                    />
+                )}
+            />
+        </>
+    );
+}

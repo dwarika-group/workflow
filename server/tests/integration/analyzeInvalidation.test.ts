@@ -1,0 +1,101 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { prisma } from 'config/database.config';
+import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
+import { updateProject } from 'modules/pipelines/projects/projects.service';
+import { modifyBlueprintStep } from 'modules/pipelines/blueprints/blueprints.service';
+import { createScope, pickEmployees, createBlueprint, createProject, createRow } from '../fixtures';
+
+let scope = createScope();
+afterEach(async () => {
+    await scope.cleanup();
+    scope = createScope();
+});
+
+const range = () => {
+    const now = new Date();
+    return { from: new Date(now.getTime() - 7 * 86400000), to: now };
+};
+
+const baseStepPayload = {
+    type: 'STEP' as const,
+    color: null,
+    duration: 60,
+    setting_async_mode: false,
+    setting_inherit_time: false,
+    setting_examine_timetable: false,
+    setting_notify_doers: false,
+    setting_choose_doer: false,
+    setting_file_upload: 'DISABLED' as const,
+    setting_remarks: false,
+    setting_record_location: false,
+    setting_additional_duration: false,
+    setting_independent_schema: false,
+    formula_data: null,
+    setting_yes_action: 'STOP' as const,
+    setting_yes_jump_step_id: null,
+    setting_no_action: 'STOP' as const,
+    setting_no_jump_step_id: null,
+};
+
+describe('analyze cache invalidation', () => {
+    it('drops cached scores when a project switches the employee to BLACKLIST', async () => {
+        const [emp] = await pickEmployees(1);
+        const bp = await createBlueprint(scope, 'analyze-doer-mode', [{ yes: 'STOP' }], emp!.id);
+        const project = await createProject(scope, bp.id, 'analyze-doer-mode');
+        const done = new Date(Date.now() - 3600000);
+        await createRow(project.id, bp.id, [bp.steps[0]!.id], () => ({ planned: done, completed: done }));
+
+        await invalidateAnalyze(emp!.id);
+        const before = await analyzeEmployee(emp!.id, range());
+
+        await updateProject(project.id, {
+            name: `Test analyze blacklist ${Date.now()}`,
+            doer_mode: 'BLACKLIST',
+            doer_ids: [emp!.id],
+        });
+
+        const after = await analyzeEmployee(emp!.id, range());
+        expect(after.assignments.assigned).toBe(before.assignments.assigned - 1);
+    });
+
+    it('drops cached scores when the employee is removed from a step doer list', async () => {
+        const [emp, other] = await pickEmployees(2);
+        const bp = await createBlueprint(scope, 'analyze-step-doer', [{ yes: 'STOP' }], emp!.id);
+        const project = await createProject(scope, bp.id, 'analyze-step-doer');
+        const done = new Date(Date.now() - 3600000);
+        await prisma.chainlistRow.create({
+            data: {
+                project_id: project.id,
+                blueprint_id: bp.id,
+                serial_number: 1,
+                form_data: [],
+                tasks: {
+                    create: [
+                        {
+                            project_id: project.id,
+                            blueprint_id: bp.id,
+                            step_id: bp.steps[0]!.id,
+                            doer_id: null,
+                            planned_at: done,
+                            completed_at: done,
+                        },
+                    ],
+                },
+            },
+        });
+
+        await invalidateAnalyze(emp!.id);
+        const before = await analyzeEmployee(emp!.id, range());
+
+        await modifyBlueprintStep(bp.steps[0]!.id, {
+            ...baseStepPayload,
+            name: 'Test analyze step doer replacement',
+            doer_ids: [other!.id],
+        });
+
+        const after = await analyzeEmployee(emp!.id, range());
+        expect(after.assignments.assigned).toBe(before.assignments.assigned - 1);
+
+        await invalidateAnalyze(other!.id);
+    });
+});

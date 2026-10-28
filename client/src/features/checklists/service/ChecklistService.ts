@@ -1,0 +1,127 @@
+import { api, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import type { PaginationMeta } from 'utils/pagination';
+import type {
+    UnplannedTaskData,
+    DelegatedTaskData,
+    RepeatingTaskData,
+    TaskItemData,
+} from 'features/checklists/series/Main/ChecklistItem.types';
+
+type WithoutKind<T> = T extends unknown ? Omit<T, 'kind'> : never;
+
+interface TaskListPage<T> {
+    tasks: T[];
+    pagination: PaginationMeta;
+}
+
+export interface BlueprintRule {
+    id: string;
+    name: string;
+    frequency: string;
+}
+
+interface BlueprintList {
+    rules: BlueprintRule[];
+}
+
+export interface CreateTaskPayload {
+    name: string;
+    priority: 'HIGH' | 'MEDIUM' | 'LOW';
+    doer_id: string;
+    planned_at: string;
+    frequency?: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY';
+}
+
+export const ChecklistService = {
+    async getUnplanned(page = 1): Promise<TaskListPage<UnplannedTaskData>> {
+        const res = await api.get<TaskListPage<Omit<UnplannedTaskData, 'kind'>>>(
+            `${endpointPath(ApiEndpoint.checklist.listUnplanned)}?page=${page}`,
+        );
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load tasks');
+        return {
+            ...res.data,
+            tasks: res.data.tasks.map((t) => ({ ...t, kind: 'unplanned' as const })),
+        };
+    },
+
+    async getDelegated(page = 1): Promise<TaskListPage<DelegatedTaskData>> {
+        const res = await api.get<TaskListPage<Omit<DelegatedTaskData, 'kind'>>>(
+            `${endpointPath(ApiEndpoint.checklist.listDelegated)}?page=${page}`,
+        );
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load tasks');
+        return {
+            ...res.data,
+            tasks: res.data.tasks.map((t) => ({ ...t, kind: 'delegated' as const })),
+        };
+    },
+
+    async getRepeating(page = 1): Promise<TaskListPage<RepeatingTaskData>> {
+        const res = await api.get<TaskListPage<Omit<RepeatingTaskData, 'kind'>>>(
+            `${endpointPath(ApiEndpoint.checklist.listRepeating)}?page=${page}`,
+        );
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load tasks');
+        return {
+            ...res.data,
+            tasks: res.data.tasks.map((t) => ({ ...t, kind: 'repeating' as const })),
+        };
+    },
+
+    async create(payloads: CreateTaskPayload[]): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.create, payloads);
+    },
+
+    async complete(id: string): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.complete, undefined, { id });
+    },
+
+    async verify(id: string): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.verify, undefined, { id });
+    },
+
+    async postpone(id: string, planned_at: string): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.postpone, { planned_at }, { id });
+    },
+
+    async withdraw(id: string): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.withdraw, undefined, { id });
+    },
+
+    async discontinue(id: string): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.discontinue, undefined, { id });
+    },
+
+    async revision(id: string): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.revision, {}, { id });
+    },
+
+    async getBlueprint(frequency: string): Promise<BlueprintList> {
+        const res = await api.get<BlueprintList>(
+            `${endpointPath(ApiEndpoint.checklist.blueprintList)}?frequency=${frequency}`,
+        );
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load blueprint');
+        return res.data;
+    },
+
+    async search(
+        q: string,
+        type: 'unplanned' | 'repeating' | 'delegated',
+        page = 1,
+        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
+        year?: number,
+    ): Promise<{
+        tasks: TaskItemData[];
+        pagination: PaginationMeta;
+    }> {
+        const params = new URLSearchParams({ q, page: String(page), order });
+        if (year) params.set('year', String(year));
+        const res = await api.get<{
+            tasks: WithoutKind<TaskItemData>[];
+            pagination: PaginationMeta;
+        }>(`${endpointPath(ApiEndpoint.checklist.search, { type })}?${params}`);
+        if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
+        return {
+            tasks: res.data.tasks.map((t) => ({ ...t, kind: type })) as TaskItemData[],
+            pagination: res.data.pagination,
+        };
+    },
+};

@@ -1,0 +1,26 @@
+name: Deploy to staging
+
+on:
+    push:
+        branches:
+            - development
+    workflow_dispatch:
+
+concurrency:
+    group: deploy-staging
+    cancel-in-progress: false
+
+permissions:
+    actions: read
+    contents: read
+
+jobs:
+    staging:
+        if: github.ref == 'refs/heads/development'
+        uses: ./.github/workflows/deploy-target.yml
+        with:
+            target: staging
+            prefix: STAGING
+            workflow_file: deploy.yml
+            everything: ${{ github.event_name != 'push' }}
+        secrets: inherit

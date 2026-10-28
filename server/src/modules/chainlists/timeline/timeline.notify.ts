@@ -1,0 +1,51 @@
+import logger from 'util/logger.util';
+import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
+import { createCalendar, loadSchedule } from 'util/office.util';
+import { toZonedUTCDay, isWithinWorkingHours } from 'util/timezone.util';
+
+interface NotifyMessageInput {
+    blueprintName: string;
+    projectName: string;
+    stepName: string;
+}
+
+const buildNotifyMessage = ({ blueprintName, projectName, stepName }: NotifyMessageInput): string =>
+    `Reminder: ${blueprintName} of ${projectName} requires attention for: ${stepName}`;
+
+interface NotifyDoersInput extends NotifyMessageInput {
+    doerIds: string[];
+}
+
+export const notifyDoers = async ({
+    doerIds,
+    blueprintName,
+    projectName,
+    stepName,
+}: NotifyDoersInput): Promise<void> => {
+    if (!doerIds || doerIds.length === 0) return;
+
+    const today = toZonedUTCDay(new Date());
+    const cal = await createCalendar();
+    if (cal.isOfficeClosed(today)) return;
+
+    const text = buildNotifyMessage({ blueprintName, projectName, stepName });
+
+    await Promise.all(
+        doerIds.map(async (doerId) => {
+            try {
+                const schedule = await loadSchedule(doerId);
+                if (!schedule?.phone || !schedule.start_time || !schedule.working_hours) return;
+                if (!isWithinWorkingHours(schedule.start_time, schedule.working_hours)) return;
+                if (await cal.isOnLeave(doerId, today)) return;
+
+                await enqueueNotification({
+                    text,
+                    phone: toWhatsappNumber(schedule.phone_code, schedule.phone),
+                    email: schedule.email || undefined,
+                });
+            } catch (e) {
+                logger.error(`[ChainlistJob] Failed to notify ${doerId}: ${(e as Error).message}`);
+            }
+        }),
+    );
+};

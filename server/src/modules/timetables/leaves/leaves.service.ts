@@ -1,0 +1,270 @@
+import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache.config';
+import { err } from 'util/errors.util';
+import { cacheAsideList } from 'util/list.util';
+import { invalidateLeave, createCalendar } from 'util/office.util';
+import { getZonedYear, toZonedDateKey } from 'util/timezone.util';
+import { LEAVES_IDS_KEY, LEAVES_IDS_ALL_PATTERN, LEAVE_KEY } from './leaves.constants';
+import type { LeaveRow } from './leaves.model';
+import type {
+    ListQuery,
+    CreateLeaveItem,
+    UpdateLeaveBody,
+    LeaveListResult,
+    PurgeLeavesResult,
+    ShapedLeave,
+} from './leaves.types';
+import {
+    createLeaveRow,
+    deleteLeaveRow,
+    deleteManyLeaves,
+    findEmployeeBasic,
+    findLeaveExists,
+    findLeaveForWithdraw,
+    findLeaveIdsByWeekdayAndStatusRaw,
+    findLeaveOwner,
+    findLeavesByDateAndStatus,
+    findLeavesByIds,
+    findLeavesInYear,
+    runTransaction,
+    updateLeaveRow,
+    updateManyLeaveStatus,
+} from './leaves.model';
+import { shapeLeave } from './leaves.view';
+
+const EMPTY_PURGE: PurgeLeavesResult = { purged: [], converted: [] };
+
+const dropLeavesIdsCache = async (): Promise<void> => {
+    await dropByPattern(LEAVES_IDS_ALL_PATTERN);
+};
+
+export const fetchLeaves = async (
+    page: number = 1,
+    order: ListQuery['order'] = 'NEWEST',
+    year: number = getZonedYear(),
+): Promise<LeaveListResult> => {
+    const { items, pagination } = await cacheAsideList({
+        idsKey: LEAVES_IDS_KEY(year, order),
+        itemKey: LEAVE_KEY,
+        page,
+        pageSize: PAGE_SIZE,
+        ttl: REDIS_TTL,
+        rebuild: async () => {
+            const start = new Date(`${year}-01-01T00:00:00.000Z`);
+            const end = new Date(`${year + 1}-01-01T00:00:00.000Z`);
+            const rows = await findLeavesInYear(start, end, order);
+
+            return {
+                ids: rows.map((l) => l.id),
+                rows,
+            };
+        },
+        fetchMissing: findLeavesByIds,
+        shape: shapeLeave,
+    });
+
+    return {
+        leaves: items,
+        pagination,
+    };
+};
+
+export const purgeLeavesByDate = async (
+    dateStr: string,
+    parentStatus: 'CLOSED' | 'HALF_DAY',
+): Promise<PurgeLeavesResult> => {
+    if (dateStr < toZonedDateKey(new Date())) return { purged: [], converted: [] };
+
+    const start = new Date(`${dateStr}T00:00:00.000Z`);
+    const end = new Date(start);
+
+    end.setUTCDate(end.getUTCDate() + 1);
+
+    if (parentStatus === 'CLOSED') {
+        const found = await findLeavesByDateAndStatus(start, end, { in: ['LEAVE', 'HALF_DAY'] });
+
+        if (found.length === 0) return { purged: [], converted: [] };
+
+        const ids = found.map((l) => l.id);
+        const employeeIds = [...new Set(found.map((l) => l.employee_id))];
+
+        await deleteManyLeaves(ids);
+        await Promise.all([
+            dropLeavesIdsCache(),
+            ...ids.map((id) => redis.del(LEAVE_KEY(id))),
+            ...employeeIds.map((eid) => invalidateLeave(eid)),
+        ]);
+
+        return { purged: found.map(shapeLeave), converted: [] };
+    }
+
+    const [toConvert, toPurge] = await Promise.all([
+        findLeavesByDateAndStatus(start, end, 'LEAVE'),
+        findLeavesByDateAndStatus(start, end, 'HALF_DAY'),
+    ]);
+
+    if (toConvert.length === 0 && toPurge.length === 0) return { purged: [], converted: [] };
+
+    const convertIds = toConvert.map((l) => l.id);
+    const purgeIds = toPurge.map((l) => l.id);
+    const allEmployeeIds = [...new Set([...toConvert, ...toPurge].map((l) => l.employee_id))];
+
+    await runTransaction(async (tx) => {
+        if (convertIds.length > 0) await updateManyLeaveStatus(convertIds, 'HALF_DAY', tx);
+        if (purgeIds.length > 0) await deleteManyLeaves(purgeIds, tx);
+    });
+
+    const converted = toConvert.map((l) => shapeLeave({ ...l, status: 'HALF_DAY' }));
+
+    await Promise.all([
+        dropLeavesIdsCache(),
+        ...convertIds.map((id, i) => redis.set(LEAVE_KEY(id), JSON.stringify(converted[i]), 'EX', jitter(REDIS_TTL))),
+        ...purgeIds.map((id) => redis.del(LEAVE_KEY(id))),
+        ...allEmployeeIds.map((eid) => invalidateLeave(eid)),
+    ]);
+
+    return { purged: toPurge.map(shapeLeave), converted };
+};
+
+export const purgeLeavesByWeekday = async (
+    day: number,
+    parentStatus: 'CLOSED' | 'HALF_DAY',
+): Promise<PurgeLeavesResult> => {
+    const from = toZonedDateKey(new Date());
+
+    if (parentStatus === 'CLOSED') {
+        const [leaveRows, halfDayRows] = await Promise.all([
+            findLeaveIdsByWeekdayAndStatusRaw(day, 'LEAVE', from),
+            findLeaveIdsByWeekdayAndStatusRaw(day, 'HALF_DAY', from),
+        ]);
+        const rows = [...leaveRows, ...halfDayRows];
+
+        if (rows.length === 0) return { purged: [], converted: [] };
+
+        const ids = rows.map((r) => r.id);
+        const found = await findLeavesByIds(ids);
+        const employeeIds = [...new Set(found.map((l) => l.employee_id))];
+
+        await deleteManyLeaves(ids);
+        await Promise.all([
+            dropLeavesIdsCache(),
+            ...ids.map((id) => redis.del(LEAVE_KEY(id))),
+            ...employeeIds.map((eid) => invalidateLeave(eid)),
+        ]);
+
+        return { purged: found.map(shapeLeave), converted: [] };
+    }
+
+    const [convertRows, purgeRows] = await Promise.all([
+        findLeaveIdsByWeekdayAndStatusRaw(day, 'LEAVE', from),
+        findLeaveIdsByWeekdayAndStatusRaw(day, 'HALF_DAY', from),
+    ]);
+    const convertIds = convertRows.map((r) => r.id);
+    const purgeIds = purgeRows.map((r) => r.id);
+
+    if (convertIds.length === 0 && purgeIds.length === 0) return { purged: [], converted: [] };
+
+    const [toConvert, toPurge] = await Promise.all([
+        convertIds.length > 0 ? findLeavesByIds(convertIds) : Promise.resolve([]),
+        purgeIds.length > 0 ? findLeavesByIds(purgeIds) : Promise.resolve([]),
+    ]);
+    const allEmployeeIds = [...new Set([...toConvert, ...toPurge].map((l) => l.employee_id))];
+
+    await runTransaction(async (tx) => {
+        if (convertIds.length > 0) await updateManyLeaveStatus(convertIds, 'HALF_DAY', tx);
+        if (purgeIds.length > 0) await deleteManyLeaves(purgeIds, tx);
+    });
+
+    const converted = toConvert.map((l) => shapeLeave({ ...l, status: 'HALF_DAY' }));
+
+    await Promise.all([
+        dropLeavesIdsCache(),
+        ...convertIds.map((id, i) => redis.set(LEAVE_KEY(id), JSON.stringify(converted[i]), 'EX', jitter(REDIS_TTL))),
+        ...purgeIds.map((id) => redis.del(LEAVE_KEY(id))),
+        ...allEmployeeIds.map((eid) => invalidateLeave(eid)),
+    ]);
+
+    return { purged: toPurge.map(shapeLeave), converted };
+};
+
+export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeave[]> => {
+    const calendar = await createCalendar();
+
+    const leaves = await runTransaction(async (tx) => {
+        const out: LeaveRow[] = [];
+
+        for (const data of items) {
+            const employee = await findEmployeeBasic(data.employee_id, tx);
+
+            if (!employee) throw err('Employee could not be found.', 404);
+            if (employee.deleted_at) throw err('Employee account is deactivated.', 409);
+
+            if (data.status !== 'ON_DUTY') {
+                const closeReason = calendar.officeCloseReason(data.date);
+                if (closeReason) {
+                    throw err(
+                        `Office is closed on ${toZonedDateKey(data.date)} (${closeReason}); leave cannot be created for this date.`,
+                        409,
+                    );
+                }
+            }
+
+            const leave = await createLeaveRow(
+                {
+                    employee_id: data.employee_id,
+                    note: data.note,
+                    date: data.date,
+                    status: data.status,
+                },
+                tx,
+            );
+
+            out.push(leave);
+        }
+
+        return out;
+    });
+
+    const employeeIds = [...new Set(items.map((i) => i.employee_id))];
+
+    await Promise.all([dropLeavesIdsCache(), ...employeeIds.map((id) => invalidateLeave(id))]);
+
+    return leaves.map(shapeLeave);
+};
+
+export const deleteLeave = async (id: string): Promise<void> => {
+    const exists = await findLeaveForWithdraw(id);
+
+    if (!exists) throw err('Leave could not be found.', 404);
+
+    await deleteLeaveRow(id);
+    await Promise.all([dropLeavesIdsCache(), redis.del(LEAVE_KEY(id)), invalidateLeave(exists.employee_id)]);
+};
+
+export const modifyLeave = async (id: string, data: UpdateLeaveBody): Promise<ShapedLeave> => {
+    const exists = await findLeaveExists(id);
+
+    if (!exists) throw err('Leave could not be found.', 404);
+
+    const leave = await updateLeaveRow(id, {
+        employee_id: data.employee_id,
+        note: data.note,
+        date: data.date,
+        status: data.status,
+    });
+    const shaped = shapeLeave(leave);
+
+    await Promise.all([
+        redis.set(LEAVE_KEY(id), JSON.stringify(shaped), 'EX', jitter(REDIS_TTL)),
+        dropLeavesIdsCache(),
+        invalidateLeave(data.employee_id),
+        exists.employee_id !== data.employee_id ? invalidateLeave(exists.employee_id) : Promise.resolve(),
+    ]);
+
+    return shaped;
+};
+
+export const getLeaveOwner = async (id: string) => findLeaveOwner(id);
+
+export const invalidateLeaveIds = dropLeavesIdsCache;
+
+export { EMPTY_PURGE };

@@ -1,0 +1,27 @@
+{
+    "name": "tasks.app",
+    "version": "1.0.0",
+    "description": "Simple TODO list application.",
+    "keywords": [],
+    "license": "MIT",
+    "author": "arghadipdas@icloud.com",
+    "type": "commonjs",
+    "main": "src/server.js",
+    "scripts": {
+        "server": "cd server && npm run dev",
+        "client": "cd client && npm run dev",
+        "dev": "concurrently \"npm run server\" \"npm run client\"",
+        "format": "prettier --write \"client/src/**/*.{ts,tsx}\" \"server/src/**/*.ts\"",
+        "format:check": "prettier --check \"client/src/**/*.{ts,tsx}\" \"server/src/**/*.ts\"",
+        "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
+        "lint": "npm --prefix client run lint",
+        "test": "npm --prefix server run test && npm --prefix client run test",
+        "verify": "npm run format:check && npm run typecheck && npm run lint && npm run test"
+    },
+    "dependencies": {
+        "concurrently": "^10.0.3"
+    },
+    "devDependencies": {
+        "prettier": "^3.9.6"
+    }
+}

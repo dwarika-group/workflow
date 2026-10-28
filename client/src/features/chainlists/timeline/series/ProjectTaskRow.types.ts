@@ -1,0 +1,27 @@
+import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
+import type { TaskRow, TaskPoint } from './TimelineView.types';
+
+export interface OrderedPoint {
+    step: ChainlistStep;
+    point: TaskPoint;
+    pointIndex: number;
+}
+
+export interface ProjectTaskRowProps {
+    row: TaskRow;
+    steps: ChainlistStep[];
+    canWrite: boolean;
+    writeDisabled?: boolean;
+    currentEmployeeId: string | null;
+    pendingIds?: Set<string>;
+    pendingDoerChoiceIds?: Set<string>;
+    onResolve: (rowId: string, pointIndex: number, resolution: PointResolution) => void;
+    onChooseDoer: (rowId: string, pointIndex: number, doerId: string | null) => void;
+    onUploadFiles: (taskId: string, files: File[]) => Promise<void>;
+    onDeleteAttachment: (taskId: string, url: string) => void;
+    onSaveRemarks: (taskId: string, value: string) => void;
+    getLinkProgress: (targetBlueprintId: string, linkedRowId: string | null) => { done: number; total: number };
+    getLinkNodeCount: (targetBlueprintId: string, serialNumber: number) => number;
+    getLinkFormData: (targetBlueprintId: string, serialNumber: number, confirmed: RowFormField[]) => RowFormField[];
+}

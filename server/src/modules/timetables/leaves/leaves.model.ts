@@ -1,0 +1,86 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from 'config/database.config';
+import { LEAVE_LIST_SELECT } from './leaves.constants';
+
+export type LeaveRow = Prisma.TimetableLeaveGetPayload<{ select: typeof LEAVE_LIST_SELECT }>;
+
+type Client = Prisma.TransactionClient;
+
+export const runTransaction = <T>(fn: (tx: Client) => Promise<T>): Promise<T> => prisma.$transaction(fn);
+
+export const findLeavesInYear = (start: Date, end: Date, order: string): Promise<LeaveRow[]> =>
+    prisma.timetableLeave.findMany({
+        where: { date: { gte: start, lt: end } },
+        select: LEAVE_LIST_SELECT,
+        orderBy: { date: order === 'OLDEST' ? 'asc' : 'desc' },
+    });
+
+export const findLeavesByIds = (ids: string[]): Promise<LeaveRow[]> =>
+    prisma.timetableLeave.findMany({
+        where: { id: { in: ids } },
+        select: LEAVE_LIST_SELECT,
+    });
+
+export const findEmployeeBasic = (employeeId: string, client: Client = prisma) =>
+    client.employee.findUnique({
+        where: { id: employeeId },
+        select: { id: true, deleted_at: true },
+    });
+
+export const createLeaveRow = (
+    data: Prisma.TimetableLeaveUncheckedCreateInput,
+    client: Client = prisma,
+): Promise<LeaveRow> => client.timetableLeave.create({ data, select: LEAVE_LIST_SELECT });
+
+export const findLeaveForWithdraw = (id: string) =>
+    prisma.timetableLeave.findUnique({
+        where: { id },
+        select: { id: true, employee_id: true },
+    });
+
+export const deleteLeaveRow = (id: string) => prisma.timetableLeave.delete({ where: { id } });
+
+export const findLeaveExists = (id: string) =>
+    prisma.timetableLeave.findUnique({
+        where: { id },
+        select: { id: true, employee_id: true },
+    });
+
+export const updateLeaveRow = (id: string, data: Prisma.TimetableLeaveUncheckedUpdateInput): Promise<LeaveRow> =>
+    prisma.timetableLeave.update({
+        where: { id },
+        data,
+        select: LEAVE_LIST_SELECT,
+    });
+
+export const findLeaveOwner = (id: string) =>
+    prisma.timetableLeave.findUnique({
+        where: { id },
+        select: { employee_id: true },
+    });
+
+export const findLeavesByDateAndStatus = (
+    start: Date,
+    end: Date,
+    status: LeaveRow['status'] | { in: LeaveRow['status'][] },
+): Promise<LeaveRow[]> =>
+    prisma.timetableLeave.findMany({
+        where: { date: { gte: start, lt: end }, status },
+        select: LEAVE_LIST_SELECT,
+    });
+
+export const updateManyLeaveStatus = (ids: string[], status: LeaveRow['status'], client: Client = prisma) =>
+    client.timetableLeave.updateMany({
+        where: { id: { in: ids } },
+        data: { status },
+    });
+
+export const deleteManyLeaves = (ids: string[], client: Client = prisma) =>
+    client.timetableLeave.deleteMany({ where: { id: { in: ids } } });
+
+export const findLeaveIdsByWeekdayAndStatusRaw = (
+    day: number,
+    status: LeaveRow['status'],
+    from: string,
+) => prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "TimetableLeave" WHERE EXTRACT(DOW FROM date) = ${day} AND status = ${status} AND date >= ${from}::date`;

@@ -1,0 +1,44 @@
+import TimelineTwoToneIcon from '@mui/icons-material/TimelineTwoTone';
+import WorkspacesTwoToneIcon from '@mui/icons-material/WorkspacesTwoTone';
+
+export const DEFAULT_TIMELINE_TABS = 1;
+export const MAX_TIMELINE_TABS = Number(import.meta.env.VITE_MAX_TIMELINE_TABS);
+
+export const WORKSPACE_TAB_ID = 'WORKSPACE';
+
+export const timelineTabId = (position: number): string => (position === 0 ? 'TIMELINE' : `TIMELINE_${position}`);
+
+export const timelinePositionFromTabId = (id: string): number =>
+    id === 'TIMELINE' ? 0 : Number(id.slice('TIMELINE_'.length));
+
+export function closeTimelineTab(slotOrder: number[], position: number): { slotOrder: number[]; position: number } {
+    const remaining = slotOrder.filter((_, i) => i !== position);
+    if (remaining.length === 0) return { slotOrder: [0], position: 0 };
+    return { slotOrder: remaining, position: Math.max(position - 1, 0) };
+}
+
+export const ALL_TAB_IDS = [
+    { id: WORKSPACE_TAB_ID },
+    ...Array.from({ length: MAX_TIMELINE_TABS }, (_, position) => ({ id: timelineTabId(position) })),
+];
+
+export function buildTabs(timelineTabCount: number, isDesktop: boolean) {
+    const workspaceTab = {
+        id: WORKSPACE_TAB_ID,
+        label: 'Workspace',
+        icon: WorkspacesTwoToneIcon,
+        noun: 'workspace',
+        hint: 'Search workspaces…',
+    };
+
+    const timelineTabs = Array.from({ length: MAX_TIMELINE_TABS }, (_, position) => ({
+        id: timelineTabId(position),
+        label: timelineTabCount <= 1 ? 'Timeline' : `Timeline ${position + 1}`,
+        icon: TimelineTwoToneIcon,
+        noun: 'timeline',
+        hint: timelineTabCount <= 1 ? 'Search timeline…' : `Search timeline ${position + 1}…`,
+        hidden: position >= timelineTabCount || !isDesktop,
+    }));
+
+    return [workspaceTab, ...timelineTabs];
+}

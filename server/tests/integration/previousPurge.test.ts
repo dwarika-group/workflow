@@ -1,0 +1,264 @@
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import Module from 'node:module';
+import { prisma } from 'config/database.config';
+import { assignTaskDoer, resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
+import { addBlueprintStep, swapBlueprintSteps } from 'modules/pipelines/blueprints/blueprints.service';
+import { withStepSettings } from 'util/settings.util';
+import { createScope, createBlueprint, createProject, createRow, pickEmployees, taskStates } from '../fixtures';
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const LAZY_PROJECTS_SERVICE = 'modules/pipelines/projects/projects.service';
+
+type ModuleLoader = (request: string, ...rest: unknown[]) => unknown;
+const moduleInternals = Module as unknown as { _load: ModuleLoader };
+const originalLoad = moduleInternals._load;
+
+let scope = createScope();
+
+beforeAll(() => {
+    moduleInternals._load = function (this: unknown, request: string, ...rest: unknown[]) {
+        if (request === LAZY_PROJECTS_SERVICE) {
+            return { invalidateProject: async () => undefined, broadcastProjectUpdate: async () => undefined };
+        }
+        return originalLoad.call(this, request, ...rest);
+    };
+});
+
+afterAll(() => {
+    moduleInternals._load = originalLoad;
+});
+
+afterEach(async () => {
+    await scope.cleanup();
+    scope = createScope();
+});
+
+const ago = (ms: number) => new Date(Date.now() - ms);
+
+const startRow = async (blueprint: { id: string; steps: { id: string }[] }, label: string, resolvedUpTo: number) => {
+    const project = await createProject(scope, blueprint.id, label);
+    return createRow(
+        project.id,
+        blueprint.id,
+        blueprint.steps.map((s) => s.id),
+        (i) =>
+            i < resolvedUpTo
+                ? { planned: ago(4 * HOUR), completed: ago(3 * HOUR) }
+                : i === resolvedUpTo
+                  ? { planned: ago(HOUR) }
+                  : {},
+    );
+};
+
+const sendBackToChooseDoerStep = async (label: string) => {
+    const [doer] = await pickEmployees(1);
+    const blueprint = await createBlueprint(
+        scope,
+        label,
+        [{}, { chooseDoer: true }, { yes: 'PREVIOUS_PURGE' }],
+        doer!.id,
+    );
+    const row = await startRow(blueprint, label, 2);
+    await prisma.chainlistRowTask.update({ where: { id: row.tasks[1]!.id }, data: { doer_id: doer!.id } });
+    await resolveTaskSubmission(row.tasks[2]!.id, 'COMPLETED', doer!.id);
+    return { doer: doer!, row };
+};
+
+const chooseDoerState = (taskId: string) =>
+    prisma.chainlistRowTask.findUniqueOrThrow({
+        where: { id: taskId },
+        select: { planned_at: true, completed_at: true, cancelled_at: true, doer_id: true, returned_at: true },
+    });
+
+const storedActions = async (stepId: string) => {
+    const step = withStepSettings(
+        await prisma.pipelineBlueprintStep.findUniqueOrThrow({ where: { id: stepId }, include: { settings: true } }),
+    );
+    return { yes: step.setting_yes_action, no: step.setting_no_action };
+};
+
+describe('Previous (Purge)', () => {
+    it('sends a sync previous step back with a fresh planned time and leaves this step waiting', async () => {
+        const [doer] = await pickEmployees(1);
+        const blueprint = await createBlueprint(scope, 'previous sync', [{}, { yes: 'PREVIOUS_PURGE' }, {}], doer!.id);
+        const row = await startRow(blueprint, 'previous sync', 1);
+        await prisma.chainlistRowTask.updateMany({
+            where: { id: { in: [row.tasks[0]!.id, row.tasks[1]!.id] } },
+            data: { remarks: 'first attempt' },
+        });
+
+        const before = Date.now();
+        await resolveTaskSubmission(row.tasks[1]!.id, 'COMPLETED', doer!.id);
+        const after = Date.now();
+
+        const [previous, current, next] = await taskStates(row.id);
+        expect(previous!.completed_at).toBeNull();
+        expect(previous!.planned_at!.getTime()).toBeGreaterThanOrEqual(before + HOUR);
+        expect(previous!.planned_at!.getTime()).toBeLessThanOrEqual(after + HOUR);
+        expect(current).toMatchObject({ planned_at: null, completed_at: null, cancelled_at: null });
+        expect(next).toMatchObject({ planned_at: null, completed_at: null });
+        const remarks = await prisma.chainlistRowTask.findMany({
+            where: { row_id: row.id, remarks: { not: null } },
+            select: { id: true },
+        });
+        expect(remarks).toEqual([]);
+    });
+
+    it('gives this step a fresh planned time when the previous step is async', async () => {
+        const [doer] = await pickEmployees(1);
+        const blueprint = await createBlueprint(
+            scope,
+            'previous async',
+            [{ async: true }, { no: 'PREVIOUS_PURGE' }],
+            doer!.id,
+        );
+        const row = await startRow(blueprint, 'previous async', 1);
+
+        await resolveTaskSubmission(row.tasks[1]!.id, 'CANCELLED', doer!.id);
+
+        const [previous, current] = await taskStates(row.id);
+        expect(previous!.completed_at).toBeNull();
+        expect(previous!.planned_at).not.toBeNull();
+        expect(current!.cancelled_at).toBeNull();
+        expect(current!.planned_at!.getTime()).toBe(previous!.planned_at!.getTime() + HOUR);
+    });
+
+    it('looks past a utility step and runs it again, keeping its remarks', async () => {
+        const [doer] = await pickEmployees(1);
+        const blueprint = await createBlueprint(
+            scope,
+            'previous utility',
+            [{}, { utility: true }, { yes: 'PREVIOUS_PURGE' }],
+            doer!.id,
+        );
+        const row = await startRow(blueprint, 'previous utility', 2);
+        await prisma.chainlistRowTask.update({ where: { id: row.tasks[1]!.id }, data: { remarks: 'utility note' } });
+
+        await resolveTaskSubmission(row.tasks[2]!.id, 'COMPLETED', doer!.id);
+
+        const [previous, utility, current] = await taskStates(row.id);
+        expect(previous!.completed_at).toBeNull();
+        expect(previous!.planned_at).not.toBeNull();
+        expect(utility).toMatchObject({ planned_at: null, completed_at: null });
+        expect(current).toMatchObject({ planned_at: null, completed_at: null });
+        const { remarks } = await prisma.chainlistRowTask.findUniqueOrThrow({
+            where: { id: row.tasks[1]!.id },
+            select: { remarks: true },
+        });
+        expect(remarks).toBe('utility note');
+    });
+
+    it('passes a finished sync link again at once and gives this step a fresh planned time', async () => {
+        const [doer] = await pickEmployees(1);
+        const child = await createBlueprint(scope, 'previous link child', [{}], doer!.id);
+        const parent = await createBlueprint(
+            scope,
+            'previous link parent',
+            [{ type: 'LINK', linkBlueprintId: child.id }, { yes: 'PREVIOUS_PURGE' }],
+            doer!.id,
+        );
+        scope.blueprintIds.unshift(scope.blueprintIds.pop()!);
+        const row = await startRow(parent, 'previous link', 1);
+        const childProject = await prisma.chainlistRow.findUniqueOrThrow({
+            where: { id: row.id },
+            select: { project_id: true },
+        });
+        await prisma.chainlistRow.create({
+            data: {
+                project_id: childProject.project_id,
+                blueprint_id: child.id,
+                serial_number: 1,
+                form_data: [],
+                row_task_id: row.tasks[0]!.id,
+                tasks: {
+                    create: [
+                        {
+                            project_id: childProject.project_id,
+                            blueprint_id: child.id,
+                            step_id: child.steps[0]!.id,
+                            planned_at: ago(4 * HOUR),
+                            completed_at: ago(3 * HOUR),
+                        },
+                    ],
+                },
+            },
+        });
+
+        await resolveTaskSubmission(row.tasks[1]!.id, 'COMPLETED', doer!.id);
+
+        const [link, current] = await taskStates(row.id);
+        expect(link!.completed_at).not.toBeNull();
+        expect(current!.completed_at).toBeNull();
+        expect(current!.planned_at).not.toBeNull();
+        expect(await prisma.chainlistRow.count({ where: { row_task_id: row.tasks[0]!.id } })).toBe(1);
+    });
+
+    it('clears the doer of a Choose Doer step so it has to be chosen again', async () => {
+        const before = Date.now();
+        const { doer, row } = await sendBackToChooseDoerStep('previous choose');
+        const after = Date.now();
+
+        const returned = await chooseDoerState(row.tasks[1]!.id);
+        expect(returned).toMatchObject({ planned_at: null, completed_at: null, cancelled_at: null, doer_id: null });
+        expect(returned.returned_at!.getTime()).toBeGreaterThanOrEqual(before);
+        expect(returned.returned_at!.getTime()).toBeLessThanOrEqual(after);
+        const [, , current] = await taskStates(row.id);
+        expect(current).toMatchObject({ planned_at: null, completed_at: null });
+
+        await assignTaskDoer(row.tasks[1]!.id, doer.id, doer.id);
+
+        const chosen = await chooseDoerState(row.tasks[1]!.id);
+        expect(chosen).toMatchObject({ doer_id: doer.id, returned_at: null });
+        expect(chosen.planned_at!.getTime()).toBe(returned.returned_at!.getTime() + HOUR);
+    });
+
+    it('plans the next step from the send-back when the doer choice is skipped', async () => {
+        const { doer, row } = await sendBackToChooseDoerStep('previous choose skip');
+        const { returned_at } = await chooseDoerState(row.tasks[1]!.id);
+
+        await assignTaskDoer(row.tasks[1]!.id, null, doer.id);
+
+        const skipped = await chooseDoerState(row.tasks[1]!.id);
+        expect(skipped).toMatchObject({ planned_at: null, doer_id: null, returned_at: null });
+        expect(skipped.cancelled_at).not.toBeNull();
+        const [, , next] = await taskStates(row.id);
+        expect(next!.planned_at!.getTime()).toBe(returned_at!.getTime() + HOUR);
+    });
+
+    it('behaves like Stop when there is no earlier step to go back to', async () => {
+        const [doer] = await pickEmployees(1);
+        const blueprint = await createBlueprint(scope, 'previous first', [{ yes: 'PREVIOUS_PURGE' }, {}], doer!.id);
+        const row = await startRow(blueprint, 'previous first', 0);
+
+        await resolveTaskSubmission(row.tasks[0]!.id, 'COMPLETED', doer!.id);
+
+        const [first, second] = await taskStates(row.id);
+        expect(first!.completed_at).not.toBeNull();
+        expect(second!.planned_at).toBeNull();
+    });
+
+    it('is not kept on the first step when a step is added there or swapped into it', async () => {
+        const [doer] = await pickEmployees(1);
+        const empty = await createBlueprint(scope, 'previous add first', [], doer!.id);
+        const added = await addBlueprintStep(empty.id, {
+            type: 'STEP',
+            doer_ids: [doer!.id],
+            name: 'Previous purge first step test',
+            color: null,
+            duration: 60,
+            setting_yes_action: 'PREVIOUS_PURGE',
+            setting_no_action: 'PREVIOUS_PURGE',
+        } as never);
+        expect(await storedActions(added.step.id)).toEqual({ yes: 'CONTINUE_NEXT', no: 'STOP' });
+
+        const blueprint = await createBlueprint(
+            scope,
+            'previous swap first',
+            [{}, { yes: 'PREVIOUS_PURGE', no: 'PREVIOUS_PURGE' }],
+            doer!.id,
+        );
+        await swapBlueprintSteps(blueprint.id, blueprint.steps[0]!.id, blueprint.steps[1]!.id);
+        expect(await storedActions(blueprint.steps[1]!.id)).toEqual({ yes: 'CONTINUE_NEXT', no: 'STOP' });
+    });
+});

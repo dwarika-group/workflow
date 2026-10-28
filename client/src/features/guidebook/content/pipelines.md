@@ -1,0 +1,784 @@
+This guide covers the Pipelines section. You will learn how to:
+
+- design reusable blueprints;
+- chain blueprints together;
+- attach a submission form;
+- create projects from blueprints;
+- schedule projects to produce entries again and again.
+
+To track progress on a live timeline once submissions start coming in, see the separate **Chainlists** guide.
+
+---
+
+# Chapter 1 — Overview
+
+The Pipelines section has three tabs. The app remembers the tab you used last.
+
+| Tab | What it is for |
+| --- | --- |
+| **Blueprints** | Design a reusable, ordered chain of steps. Attach a submission form to it. |
+| **Projects** | Create one or more live copies (instances) of a blueprint. Each project gets its own timeline of submissions in Chainlists. |
+| **Repeating** | Schedule a project to produce a new timeline entry by itself, again and again, at a chosen time of day. |
+
+**Search and filters**
+
+- The search bar's hint changes with the tab.
+- The filter options sort results **Newest** or **Oldest** first.
+- They also narrow results to a **Year**.
+  - For blueprints and projects, this is the year created.
+  - For repeating rules, this is the year of the start date.
+
+| Tab | What search matches |
+| --- | --- |
+| Blueprints | The blueprint's name or description |
+| Projects | The project's name, or its blueprint's name |
+| Repeating | The rule's name, its project's name, or its blueprint's name |
+
+**Undo**
+
+Every change you make here is announced in a toast, a small pop-up message with an **Undo** option. This covers creating, editing, reordering and removing.
+
+- Tap **Undo** within 30 seconds and nothing is saved. For a creation or an edit, the dialog reopens with what you entered.
+- If the server turns a change down, a toast explains why. The change is rolled back. For creations and edits, the dialog reopens with your entries so you can fix them.
+
+**Read-only access**
+
+With read-only access to Pipelines, you can look but not change anything.
+
+- The **+** button is hidden.
+- Blueprint and project option menus are disabled.
+- A step's menu offers only **Preview**.
+
+You only see the blueprints, and the projects built on them, where you are a doer on at least one step.
+
+---
+
+# Chapter 2 — Building a Blueprint
+
+Tap the **+** button on the Blueprints tab to create one. You are asked for:
+
+| Field | Rule |
+| --- | --- |
+| **Name** | 5 to 100 characters |
+| **Description** | 10 to 250 characters. A short summary of what the blueprint is for. |
+
+Limits and starting state:
+
+- Up to **100 blueprints** can exist at a time. The **+** button disappears once you reach the limit.
+- A new blueprint starts with no steps.
+- It also starts with a default submission form already attached. This is a single required **Name** text field. You can reshape it in the Schema designer (Chapter 5).
+
+Tap a blueprint's card to expand it. You see the chain, laid out in a zigzag grid. The app remembers whether each card is expanded.
+
+Open a blueprint's options menu to find these:
+
+| Option | What it does |
+| --- | --- |
+| **Modify** | Change the name and description |
+| **Schema** | Edit the submission form (Chapter 5) |
+| **Reorder** | Turn on reorder mode for its steps (3.1) |
+| **Export** | Download it (2.1) |
+| **Remove** | Delete it. You are asked to confirm. |
+
+A blueprint cannot be removed while:
+
+- it has projects;
+- another blueprint links to it (Chapter 4). Unlink or remove those first;
+- one of its projects is being created or removed, and the undo toast for that action is still showing.
+
+For the last case, the **Remove** option stays disabled for the 30 seconds the undo window is open. This stops you removing a blueprint out from under a project that could still be undone.
+
+If another blueprint links to this one:
+
+- Its menu shows **Preview** instead of **Export**. Preview lists the blueprints that link to it.
+- **Remove** stays unavailable until it is unlinked.
+- **Schema** still shows next to **Preview** if the link that targets it has **Independent Schema** turned on (Chapter 4).
+- A linked blueprint loses its own **Schema** option only when it uses its parent's schema instead.
+
+## 2.1 Exporting and Importing
+
+**Export**
+
+- Use **Export** on a blueprint's options menu to download it as a single `.blueprint.json` file.
+- The file also holds every blueprint it reaches through Link steps.
+- A blueprint that is itself a Link step's target does not offer **Export**. Export its parent instead. That brings the whole family along in one file.
+
+**Import**
+
+1. Long-press the **+** button on the Blueprints tab. The file chooser opens.
+2. Pick the `.blueprint.json` file.
+
+The whole family in the file is created together. It goes through the same undo-toast flow as any other creation.
+
+The import is rejected outright, with a message explaining why, if:
+
+- any blueprint in the file breaks a normal limit:
+  - name or description length;
+  - step count;
+  - step name length;
+  - it has no steps. Every blueprint needs at least one step. So a blueprint with none can be exported but not imported back;
+- the total would pass **100 blueprints**;
+- a Link step's target cannot be found inside the same file;
+- a Link step would create a cycle;
+- a step's doers cannot be matched.
+
+Doers travel in the file by phone number. So every phone number listed must belong to a currently active employee in the company the file is imported into.
+
+---
+
+# Chapter 3 — Adding Steps
+
+Tap **Add step** at the end of the chain to add one. Up to **100 steps** per blueprint are allowed. The tile is disabled once you reach the limit.
+
+Each step has:
+
+| Field | Details |
+| --- | --- |
+| **Color** | An optional color from a numbered palette (**C-1** to **C-250**), or **Default**. It tints the step's number badge. Its only job is to help you tell steps apart at a glance. The numbers in a Link step's `TINT(N)` formulas (Chapter 4) use this same palette. |
+| **Doers** | One to **10** employees responsible for the step. At least one is required. |
+| **Step Name** | 10 to 100 characters. |
+| **Unit** and **Duration** | Set the step's deadline once it becomes active. See below. |
+| **Yes Action** / **No Action** | What happens once the step is resolved Yes or No. See below. |
+
+**Unit and Duration**
+
+The deadline is worked out like this: deadline = start time + duration.
+
+| Unit | Duration goes up to |
+| --- | --- |
+| Minutes | 59 minutes |
+| Hours | 23 hours |
+| Days | 29 days |
+| Months | 12 months (a month counts as 30 days) |
+
+A new step starts at 1 hour.
+
+**Yes Action and No Action**
+
+These decide what happens once the step is resolved Yes or No.
+
+- The defaults are **Continue (Next)** for Yes and **Stop** for No.
+- They are hidden when **Async Mode** is on. Async steps do not wait on a resolution.
+
+**Skip Action** works the same way, for a **Choose Doer** step that was skipped instead of assigned.
+
+- It shows up only while **Choose Doer** is on. The default is **Continue (Next)**.
+- Like Yes and No, it is hidden when **Async Mode** is on. A skipped async step always carries on to the next step.
+- With **Continue (Next)** or **Continue (Jump)**, the next step counts its time from when the skipped step was reached. The other actions plan from the moment of the skip.
+- Switching **Choose Doer** off, or moving the step to the first position, resets it to **Continue (Next)**.
+
+| Action | Effect |
+| --- | --- |
+| Continue (Next) | Advances the chain to the very next step. |
+| Continue (Jump) | Advances the chain to a specific later step instead of the next one. See below. |
+| Previous (Purge) | Sends the entry back to the step before this one, and resets both. See below. |
+| Restart (Purge) | Wipes this submission back to step 1. It restarts in place, with the same serial number. |
+| Restart (Duplicate) | Leaves this submission stopped. Starts a brand-new one from step 1 with the same form answers and the next serial number. It is refused if the project already holds the maximum number of entries for this blueprint (Chapter 6). |
+| Stop | The chain stops here. |
+
+**Previous (Purge)** goes one step back.
+
+- The previous step and this step are both reset. Their resolution, files and remarks are discarded.
+- The previous step gets a fresh planned time, as if it had just been reached. Its doers are notified if **Notify Doers** is on.
+- If the previous step uses **Choose Doer**, its doer is cleared too, so a doer has to be picked again (or the step skipped). Planned times then count from the moment the entry was sent back.
+- What happens to this step depends on the previous step:
+  - previous step in **Async Mode**: this step gets a fresh planned time straight away;
+  - otherwise: this step waits until the previous step is resolved again.
+- Utility steps are skipped when looking back. They run again on the way forward.
+- If the previous step is a Link step that waits for its linked entry, that entry is kept. If it has already finished, the link passes again at once and this step gets a fresh planned time.
+- It is greyed out on the first step. If a reorder moves this step to the first position, the action resets to the default (**Continue (Next)** for Yes, **Stop** for No).
+- If there is no earlier step to go back to, it behaves like **Stop**.
+
+**Continue (Jump)** reveals a **Yes Step** / **No Step** / **Skip Step** picker.
+
+- The picker lists the steps after this one. Each is styled like the step's own card (number and name).
+- The very next step is not offered. Use Continue (Next) for that.
+- A step that another step already jumps to is not offered either.
+- The option stays greyed out while no step qualifies.
+- The action quietly resets to Continue (Next), and the picker clears, if:
+  - a later reorder moves the chosen step to before this one;
+  - a later reorder makes it the very next step; or
+  - the chosen step is removed.
+
+**Settings:**
+
+| Setting | What it does |
+| --- | --- |
+| Utility Mode | Makes the step a **utility step**. It only collects remarks and files. It never blocks the chain. See below. |
+| Async Mode | Starts the next step immediately. It does not wait for this one to be resolved. |
+| Additional Duration | Adds the form's own duration field on top of this step's duration. |
+| Inherit Time | Starts counting from the previous step's planned time (its deadline). Normally it counts from when the previous step was actually resolved. Not available on the first step. |
+| Examine Timetable | Moves the deadline to the next time the doers are available, at their usual start time. |
+| Notify Doers | Sends a reminder message to every doer once the step becomes active. |
+| Choose Doer | Lets a doer from the previous step pick which of this step's doers does it, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
+| Record Location | Records the doer's GPS coordinates when they resolve the step. |
+| Doer Remarks | Lets doers leave a remark of up to 250 characters on the step. Other doers can read it. |
+| File Upload | Lets doers attach files when completing the step. |
+
+**Additional Duration**
+
+- Turning this on for any step in the blueprint makes the **Additional Duration** field appear on the blueprint's form (Chapter 5).
+- You do not add or remove that field by hand.
+
+**Inherit Time**
+
+- Skipped steps are ignored when finding "the previous step."
+- A skipped step is one that was jumped over, or a skipped Choose Doer.
+
+**Examine Timetable**
+
+- It moves the deadline if the deadline would land on a day the office is closed.
+- It also moves the deadline when every doer is on leave.
+- In both cases the raw duration is not used.
+
+**Notify Doers**
+
+- The reminder goes to every doer once the step becomes active.
+- On a Choose Doer step, it goes only to the chosen doer.
+- A doer is reminded only if all of these are true:
+  - they are within their working hours;
+  - they are not on leave;
+  - the office is not closed that day.
+- Doers with no working hours on record are not reminded.
+- Doers with no phone number on record are not reminded.
+
+**Record Location**
+
+- Resolving the step needs location access.
+- If the browser denies it, or it cannot be read, the step stays unresolved.
+
+**File Upload**
+
+Turning this on enables a **Type** picker.
+
+| Type | Effect |
+| --- | --- |
+| **Optional** | Nothing is blocked. |
+| **Block Yes** | Keeps the Yes Status option unavailable until at least one file is attached. |
+| **Block No** | Keeps the No Status option unavailable until at least one file is attached. |
+| **Block Both** | Keeps both Status options unavailable until at least one file is attached. |
+
+The blocked option unblocks automatically once a file is attached.
+
+**Utility steps.**
+
+A utility step only collects remarks and files. It never blocks the chain.
+
+When **Utility Mode** is on:
+
+- Only these stay available: Async Mode (locked on), Doer Remarks and File Upload.
+- Unit, Duration, Yes/No Action and the other settings are hidden.
+- At least one of Doer Remarks or File Upload must be on.
+- The step has no Yes/No and no deadline.
+
+How a utility step behaves:
+
+- When the chain reaches it, it is completed on the spot.
+- The next step starts straight away, as if the utility step were not there. The planned times of the steps after it do not shift.
+- Its doers can add a remark and/or upload files from then on, in the project's timeline.
+- It never appears in Workspace.
+- It does not count toward Performance.
+- Its card header shows **Async** instead of a duration.
+- A step that uses **Choose Doer** may come after a utility step. Then it is assigned by the doers of the last regular step before it.
+
+You can switch Utility Mode on for a step that entries have already reached. It is allowed but not checked.
+
+- Entries waiting on that step (for a Yes/No or a Choose Doer pick) get stuck.
+- Past Performance numbers change, because utility steps are excluded from them.
+- So only do it when you know no entry depends on the step.
+
+To add a **Link step** instead of a normal step, long-press **Add step**. See Chapter 4.
+
+## 3.1 Reordering Steps
+
+By default, dragging one step onto another **swaps** their positions.
+
+Each blueprint's options menu has its own **Reorder** switch. It is available while the blueprint's card is expanded.
+
+| Reorder switch | Dragging a step onto another step |
+| --- | --- |
+| Off (default) | **Swaps** the two steps. |
+| On | Switches to **insert/move** behavior. You can drop a step between two others. The dragged step lands just before the step you drop it on. |
+
+More facts:
+
+- Each blueprint's reorder mode is independent of every other blueprint's.
+- Only people with write access can drag steps.
+- A step that is still being saved cannot be dragged.
+- A step that ends up in the first position has its **Inherit Time** and **Choose Doer** settings switched off. Neither applies there.
+
+## 3.2 Previewing, Editing and Removing Steps
+
+Each step card shows:
+
+- its number badge;
+- its name;
+- its duration (or **Sync** / **Async** on a Link step);
+- its doers (**System** on a Link step).
+
+Open the card's **Options** menu to find these:
+
+| Option | What it does |
+| --- | --- |
+| **Preview** | A read-only view of all the step's settings. Everyone can use it. |
+| **Modify** | Change the step. Needs write access. |
+| **Remove** | Remove the step. You are asked to confirm. Needs write access. |
+
+Steps can be added, changed, reordered and removed even after a blueprint has projects.
+
+- A step you add is appended to the end of every existing entry's chain.
+- A step you remove disappears from every existing entry. Anything already recorded on it goes too, such as uploaded files.
+- Removing a Link step (Chapter 4) also permanently removes the entries it has already spawned in the linked blueprint. It removes any further down the chain as well, together with their files.
+
+---
+
+# Chapter 4 — Linking Blueprints
+
+A Link step chains one blueprint into another. It does this instead of running its own steps inline.
+
+To add one, long-press **Add step**. The **Add link step** dialog opens. It has:
+
+| Field | Details |
+| --- | --- |
+| **Color** | Same as any other step (Chapter 3). |
+| **Step Name** | 10 to 100 characters. |
+| **Blueprint** | The blueprint to spawn when the chain reaches this step. See below for which blueprints are offered. |
+| **Async Mode** | Off by default. Locked on while Independent Schema is on. See below. |
+| **Independent Schema** | Off by default. See below. |
+| **Computed Columns** | Off by default. Only available while Independent Schema is on. See 4.1. |
+
+**Which blueprints the Blueprint picker offers**
+
+- Only blueprints that do not already have projects. Once a blueprint has been used to create a project, it can no longer become a child of another blueprint.
+- It leaves out a blueprint this one already links to. No two Link steps can point at the same target.
+- It leaves out any blueprint already connected to this one through other links. That would create a loop.
+- The one exception: a blueprint that already links into a family can also link to another blueprint at the same level of that family.
+
+**Async Mode on a Link step**
+
+| Setting | What happens |
+| --- | --- |
+| Off (default) | The parent chain waits for every step of the spawned chain to resolve before continuing. |
+| On | The linked chain is fired, and the parent advances immediately. |
+
+With Independent Schema on, nothing is spawned, so the parent always moves on at once.
+
+- Turning Independent Schema on switches Async Mode on and locks it.
+- Turning Independent Schema off keeps Async Mode on and unlocks it, so you can switch it off yourself.
+
+**Independent Schema**
+
+| Setting | What happens |
+| --- | --- |
+| Off (default) | The parent's Link card shows no field data from the spawned row at all. |
+| On | The target blueprint uses its own start form instead of the parent's. |
+
+When it is on:
+
+- Nothing is spawned automatically.
+- The target blueprint's rows come from its own form.
+- That form automatically gains a required **Serial Number** field (5.5). It ties each row to the parent row with that serial number.
+- The target's field values now appear on the parent's Link card.
+- Every `number` field is summed across every row that shares that serial number.
+- See the Chainlists guide's chapter on Link cards.
+
+**Link targets**
+
+A blueprint that is the target of a Link step is shown with a **N parent(s)** chip on its card.
+
+- It can be run on its own timeline once reached through the link.
+- See the Chainlists guide's chapter on linked blueprints.
+- Its Workspace tab gives a flat view of your own tasks across the whole family.
+
+A blueprint is always one of these two, never both:
+
+- standalone, with projects;
+- a link target.
+
+The reason: a blueprint with projects cannot be linked. A linked blueprint cannot be given projects directly (Chapter 6).
+
+## 4.1 Computed Columns
+
+Turn on the **Computed Columns** setting on a Link step to add formula fields.
+
+- They show up as extra columns on the Link card in Chainlists.
+- They are calculated live from the linked rows' data.
+- You can add up to **10**.
+- The setting is only available while **Independent Schema** is on. Switching Independent Schema off switches it off too.
+- Turning it off clears the list.
+- Press **Enter** in a row to add the next one.
+
+Each row has a Label and a Formula.
+
+**Label**
+
+- Up to 25 characters.
+- It becomes the computed column's heading.
+- If the formula is a `HIDE(...)` directive (below), the label is never shown.
+- Labels must be unique within the step.
+- A label cannot match a field label on the linked blueprint's form.
+- The linked blueprint's Schema designer likewise refuses a field label that a computed column already uses.
+
+**Formula**
+
+- Up to 250 characters.
+- Typed on a single line.
+- Written in a small calculator language.
+
+These functions are available:
+
+| Function | Result |
+| --- | --- |
+| `HEAD("Field")` | The named field's value from this row's own Start Card form. |
+| `STEP("Field")` | The named field's value as it appears on this same Link step's card. That is the linked rows' data, with `number` fields summed across rows that share the serial number. It can also be another computed column on this same step, referenced by its Label. |
+| `STEP(N, "Field")` | The named field's value as it appears on a *different* Link step's card. That is the step at chain position `N` (the number on its step card). That step must itself be a Link step. It needs **Independent Schema** on to have any field data to read. |
+| `HIDE("Field 1", "Field 2", ...)` | Not a value. It removes the named columns (raw or computed) from the Link card entirely. It must be the whole formula. A row using `HIDE` still needs some Label typed in to save, but the Label is discarded. |
+| `TINT(N)` | A colored bullet (●) in palette color `N`. `N` is one of the **C-N** numbers from the Color picker, 1 to 250 (Chapter 3). |
+| `TINT(N, expr)` | `expr`'s result, rendered in that same color instead of a plain bullet. |
+
+**Field names in formulas**
+
+- `HEAD` and `STEP` field names must match the Label of a field that actually exists on the relevant form.
+- `number` fields count as numbers. Every other kind of field is treated as text.
+- `HEAD` reads this blueprint's own form. `STEP` reads the linked blueprint's.
+- Validation checks this live as you type. It shows the problem under the row.
+- Examples of problems: *Unknown field "Qty".*, *Step 3 is not a link step.* or *Unknown color 300.*
+- The step cannot be saved while any row has a problem.
+
+**Expressions as arguments**
+
+Any argument above can itself be a full expression, not only a literal. This covers:
+
+- a field name;
+- a step number;
+- a color number;
+- `TINT`'s optional second argument.
+
+An expression can use concatenation, a ternary, arithmetic, or another `HEAD`/`STEP`/`TINT` call nested inside it. Both of these are valid:
+
+- `STEP(HEAD("Step Number"), "Qty")`
+- `TINT(HEAD("Qty") > 0 ? 22 : 97)`
+
+Validation still checks what it can against the real schema. But it cannot always prove a genuinely data-dependent field name or step number correct ahead of time. Those get their final check at evaluation time on each row.
+
+**Operators**
+
+| Kind | What you can use |
+| --- | --- |
+| Arithmetic | `+ - * /` with `()` for grouping |
+| Joining text | `+` also joins text |
+| Text | Goes in double or single quotes |
+| Comparisons | `> < >= <= == !=` |
+
+Rules for numbers and text:
+
+- There is no negative-number shorthand. Write `0 - HEAD("Qty")` rather than `-HEAD("Qty")`.
+- A number joined to text is written out as plain digits.
+
+Rules for comparisons:
+
+- A comparison can only be used as the condition of a ternary. For example: `HEAD("Qty") - STEP("Qty") > 0 ? "Pending" : "Completed"`
+- `>`, `<`, `>=` and `<=` need numbers.
+- `==` and `!=` also compare text.
+- A number never equals text. So `5` is not equal to `"5"`.
+
+Other rules:
+
+- A computed column that references another one on the same step by Label cannot do so circularly.
+- If a formula cannot be evaluated for a given row, the column shows an em dash (—) for that row instead of a value.
+- Examples: one of its source fields is still blank, or it divides by zero.
+
+**Naming a value**
+
+A formula can name an intermediate value with `name = expr &` before its final expression. This avoids repeating the same calculation. It is shown here over two lines for readability:
+
+```
+Diff = HEAD("Qty") - STEP("Qty") &
+TINT(Diff > 0 ? 22 : 97) + " " + Diff
+```
+
+Rules for named values:
+
+- Chain as many as needed. Each one ends in `&`.
+- Follow them with one final expression, with no trailing `&`. That final expression is the column's value.
+- A name is made of letters, digits and underscores. It cannot start with a digit.
+- A name can reuse an earlier one to update it. Each `=` sees the value from just before it.
+- A name cannot be `HEAD`, `STEP`, `TINT`, or `HIDE`.
+- A name only exists inside that one formula. It is not visible to other computed columns.
+
+---
+
+# Chapter 5 — Designing the Submission Form
+
+Each blueprint has a submission form attached to it. It is used for both:
+
+- the internal **Form submit** action;
+- the public link in Chainlists.
+
+To design it:
+
+1. Open a blueprint's options menu.
+2. Select **Schema**. The **Schema designer** opens.
+
+Saving goes through the usual undo toast.
+
+The designer has two modes. You switch between them with the button at the top right.
+
+| Mode | What it does |
+| --- | --- |
+| **Edit** | Lays the fields out as cards you add, drag and configure. |
+| **Preview** | Shows the form exactly as a doer or the public page would see it. Use it to check the form before saving. |
+
+The designer opens in **Preview**. The add, **Reorder** and **Import** buttons only work in **Edit**.
+
+## 5.1 Field Types
+
+Use the five icon buttons at the left of the toolbar to append a new field.
+
+- It always lands in its own new row at the end.
+- Hover a button to see its name.
+- Each new field starts with a default label. You can change it in the field's settings.
+
+| Button | Field type | New field's label |
+| --- | --- | --- |
+| Text | `text` | Text Input 1 (then 2, 3, …) |
+| Number | `number` | Number Input 1 (then 2, 3, …) |
+| Options | `options` | Option Input 1 (then 2, 3, …) |
+| Photos | `photos` | Upload Photos |
+| Documents | `documents` | Upload Docs |
+
+A new `options` field starts with the choices Apple, Banana and Cherry.
+
+Limits:
+
+- A schema can have up to **10** text/number/options fields combined. Their buttons are disabled once you reach it.
+- Only **one** `photos` field and **one** `documents` field are allowed per schema. Once one exists, its add button is disabled.
+
+Two more field types are never added by hand: `duration` (5.4) and `serial` (5.5). Both appear or disappear automatically, based on other settings.
+
+## 5.2 Field Settings
+
+To open a field's settings:
+
+1. Open the field's options menu (the **Options** button on its card).
+2. Select **Settings**. The **Schema designer settings** open for that field.
+
+Every field has:
+
+- **Label** — up to 25 characters. Required. Must be unique within the schema. It also cannot match the label of a computed column on a Link step that points at this blueprint (Chapter 4).
+- **Required** — whether the field must be filled in before submitting. This is hidden on `duration` and `serial` fields, which are always required.
+
+More settings appear depending on the type:
+
+| Type | Extra settings |
+| --- | --- |
+| `text` | Hint Message, Min Length and Max Length (both required), Regular Expression, Error Message, Default Value |
+| `number` | Hint Message, Min Length and Max Length (both required), Min Value / Max Value, Default Value |
+| `options` | The list of choices, Default Option |
+| `photos` / `documents` | Min Files / Max Files |
+| `duration` | Default Unit (Minutes, Hours, Days or Months) and Default Value only. See 5.4. |
+
+Limits on some of these settings:
+
+| Setting | Limit or meaning |
+| --- | --- |
+| Hint Message | Placeholder text. Up to 25 characters. |
+| Error Message | Up to 200 characters. It is shown instead of the standard message whenever the field fails a check. A check fails when the field is left blank, is too short or too long, or does not match the pattern. |
+| The list of choices | Up to 20 choices, each up to 50 characters. Press **Enter** to add another. |
+
+**Number fields**
+
+- A `number` field only accepts digits as you type it in. Anything else is blocked outright. It is not flagged after the fact.
+- Min/Max Value bound the number itself. For example, a value of 5 fails a Min Value of 10.
+- Min/Max Length bound how many digits it can have. For example, 5 fails a Min Length of 2.
+- The two checks are independent. Both apply if set.
+
+## 5.3 Arranging Fields
+
+| Field types | Row rule |
+| --- | --- |
+| `text`, `number`, `options` | Can be dragged into rows of up to **3** side by side |
+| `photos`, `documents`, `duration` | Always occupy a row by themselves |
+| `serial` | Starts out in a row of its own |
+
+None of these last four can be dragged into another row.
+
+- They move only together with their own row.
+- Use the drag handle on the row's first card.
+- That swaps the two rows. With **Reorder** on, it moves the row in front of the one you drop it on.
+
+Swap or insert:
+
+- By default, dragging one field onto another **swaps** their positions. This is the same as steps.
+- Tap the **Reorder** button in the schema editor's toolbar to switch to insert behavior instead.
+- With insert behavior, a drop onto a row that is already full is not rejected. Instead, the row's last occupant is pushed out into a brand-new row of its own.
+- The button relabels itself **Swap** while armed. Tap it again to go back.
+- While you drag a field that shares a row, a dashed **Drop here** area appears below the grid. Drop the field there to detach it into its own new row.
+
+## 5.4 The Additional Duration Field
+
+Turn on **Additional Duration** for any step in the blueprint (Chapter 3). The form then automatically gains a field named **Additional Duration** (`duration` type).
+
+- You never add or remove it yourself. Its options menu never offers **Remove**.
+- Turning Additional Duration off on every step removes the field just as automatically.
+- It starts with a default of 1 hour.
+- You can still open its **Settings** to change the default unit and value that doers see when the form opens.
+
+## 5.5 The Serial Number Field
+
+A blueprint automatically gains a required field named **Serial Number** (`serial` type). This happens once it becomes the target of a Link step that has **Independent Schema** turned on (Chapter 4).
+
+- You never add it yourself. Its options menu never offers **Remove**.
+- Turning Independent Schema off on every link that targets this blueprint removes the field just as automatically.
+- Whatever whole number is entered there becomes the new row's serial number. This is the number of the parent row it belongs to. It is used instead of the next automatic number.
+- The value itself is not stored as part of the row's own answers.
+- The field exists to tie the row to the parent's Link card. It does not collect an answer.
+
+## 5.6 Removing Fields
+
+- A field's options menu offers **Remove**. It is not shown for the `duration` or `serial` fields.
+- The last remaining removable field cannot be removed. A schema always needs at least one real input.
+
+## 5.7 Exporting and Importing a Schema
+
+The designer's toolbar has **Export** and **Import** buttons for reusing a form.
+
+| Button | What it does |
+| --- | --- |
+| **Export** | Downloads the current fields as a `.schema.json` file. |
+| **Import** | Available in **Edit** mode. Reads such a file and replaces the fields in the editor with its fields. Nothing is saved until you save the schema. |
+
+The file must be a `.schema.json` file with at least one field.
+
+To keep the result valid, an import:
+
+- keeps only the first `photos` field and the first `documents` field;
+- keeps only the first 10 text/number/options fields;
+- renames a repeated label by adding a number (for example *Qty 1*);
+- spreads any row of more than 3 fields over new rows;
+- leaves this blueprint's automatic **Additional Duration** and **Serial Number** fields in place. It takes only a label or default from the file for them.
+
+If the result still breaks a rule, a message explains why and nothing changes. An example is using a label a computed column already owns.
+
+---
+
+# Chapter 6 — Projects
+
+Tap the **+** button on the Projects tab to open **Create project**. You can make one or more projects at once.
+
+The **Blueprint** picker only offers blueprints that are not a Link step's target. A linked blueprint is reached automatically as part of its parent's chain instead.
+
+Each row asks for:
+
+| Field | Details |
+| --- | --- |
+| **Start No.** | The row number the project's first timeline entry will use. From 1 to 999,999. It defaults to 1. Later entries number up from there automatically. |
+| **Name** | 5 to 100 characters. |
+
+Adding rows:
+
+- Press **Enter** in the Name field to add another row.
+- You can add up to 100 in one submission.
+- The trash button on a row removes it.
+
+Managing projects:
+
+- Each project card shows the project's name with its blueprint's name beneath it.
+- Use the card's options menu to **Modify** or **Remove** the project.
+- The blueprint and start number cannot be changed afterward.
+- Removing a project asks for confirmation.
+- It then permanently deletes all of its timeline entries and their uploaded files.
+- It also removes any repeating chaintask schedules that were producing entries for it (Chapter 7).
+
+**Modify** opens **Modify project**. There you can rename the project and set **Doer Access**.
+
+| Doer Access | Meaning |
+| --- | --- |
+| **Everyone** (the default) | Every doer on the blueprint's chain is treated as a doer of this project. |
+| **Whitelist** | Limits that to the doers you pick. |
+| **Blacklist** | Leaves out the doers you pick. |
+
+The **Doers** list:
+
+- It is only enabled for Whitelist and Blacklist. At least one doer is then required.
+- It offers the doers of the blueprint's own steps.
+
+People that Doer Access leaves out:
+
+- no longer see the project in Chainlists, unless they have write access to Chainlists;
+- lose its tasks from their Workspace;
+- no longer have it counted toward their Performance figures.
+
+**Entry limit**
+
+A project can hold up to **100,000 entries per blueprint**. Each blueprint in the project's chain gets its own allowance.
+
+Once a project is full, nothing more can be added for that blueprint. These are refused:
+
+- a **Form submit**;
+- a public-form or API submission;
+- a repeating rule;
+- a Link step that would spawn an entry;
+- a Restart (Duplicate).
+
+The message reads, for example: "This project has reached the maximum of 100,000 entries for this blueprint."
+
+**Accepting submissions**
+
+A new project does not accept submissions yet. Switch these on from the project's **Form settings** in Chainlists (see the Chainlists guide):
+
+| Switch | What it allows |
+| --- | --- |
+| **Accept Internal Responses** | **Form submit** by doers |
+| **Accept External Responses** | The public form link and the API endpoint |
+
+Repeating rules and Link steps do not need either switch.
+
+---
+
+# Chapter 7 — Repeating Chaintasks
+
+The Repeating tab schedules a project to produce a new timeline entry on its own, again and again. Nobody has to open the form each time.
+
+Tap the **+** button to open **Create repeating chaintask** and fill in:
+
+| Field | Details |
+| --- | --- |
+| **Name** | 5 to 100 characters. Each entry the rule creates carries a **Name** field with this text, plus a **Frequency** field with the rule's frequency. |
+| **Project** | Which project the recurring entries belong to. Its blueprint needs at least one step. |
+| **Frequency**, **Date** and **Time** | Shown side by side. See below. |
+
+| Field | Details |
+| --- | --- |
+| **Frequency** | How often it recurs: Daily, Weekly, Fortnightly, Monthly, Quarterly, Half-yearly or Annually. It is Daily by default. |
+| **Date** | The date of the first occurrence. Today or later. It cannot be the 29th, 30th or 31st of a month. Those days are greyed out. If today is one of them, the date starts out empty. |
+| **Time** | The time of day each occurrence is scheduled for. You choose from fixed hourly slots (00:00 through 23:00). Each is labelled with the app's time zone. For today, only hours later than the current one are offered. |
+
+Only **one active rule per project per frequency** is allowed. The dialog flags it if the combination you picked already has one running.
+
+Each card in the Repeating tab shows:
+
+- the rule's name;
+- its project;
+- its frequency;
+- its start date.
+
+Open its options menu to find these:
+
+| Option | What it does |
+| --- | --- |
+| **Preview** | A read-only view of the rule. Everyone can use it. |
+| **Discontinue** | Stops the rule. You are asked to confirm. A toast gives you 30 seconds to undo the action. Needs write access. |
+
+More facts:
+
+- Entries the rule already created stay.
+- A rule is also removed automatically if its project is removed.
+
+**When entries are created**
+
+- If you start a rule today, its first entry is created immediately when you save it. It does not wait for the nightly run.
+- After that, a background job creates entries. It runs just after midnight (in the app's time zone), and once whenever the system starts.
+- It creates an entry for every occurrence whose date has arrived and has not been created yet. So a missed run is caught up on the next one.
+- An entry's first step is timed from the date and time the rule specifies, not from when the job ran.
+- A rule whose project has already reached the 100,000-entry limit (Chapter 6) is skipped that night. It is tried again the next night.

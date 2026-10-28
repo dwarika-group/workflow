@@ -1,0 +1,2158 @@
+[
+    {
+        "name": "Algeria",
+        "code": "+213",
+        "nationality": "ALGERIAN",
+        "timezones": [
+            {
+                "name": "Africa/Algiers",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Angola",
+        "code": "+244",
+        "nationality": "ANGOLAN",
+        "timezones": [
+            {
+                "name": "Africa/Luanda",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Benin",
+        "code": "+229",
+        "nationality": "BENINESE",
+        "timezones": [
+            {
+                "name": "Africa/Porto-Novo",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Botswana",
+        "code": "+267",
+        "nationality": "BOTSWANAN",
+        "timezones": [
+            {
+                "name": "Africa/Gaborone",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Burkina Faso",
+        "code": "+226",
+        "nationality": "BURKINABE",
+        "timezones": [
+            {
+                "name": "Africa/Ouagadougou",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Burundi",
+        "code": "+257",
+        "nationality": "BURUNDIAN",
+        "timezones": [
+            {
+                "name": "Africa/Bujumbura",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Cabo Verde",
+        "code": "+238",
+        "nationality": "CABO_VERDEAN",
+        "timezones": [
+            {
+                "name": "Atlantic/Cape_Verde",
+                "offset": "-01:00"
+            }
+        ]
+    },
+    {
+        "name": "Cameroon",
+        "code": "+237",
+        "nationality": "CAMEROONIAN",
+        "timezones": [
+            {
+                "name": "Africa/Douala",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Central African Republic",
+        "code": "+236",
+        "nationality": "CENTRAL_AFRICAN",
+        "timezones": [
+            {
+                "name": "Africa/Bangui",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Chad",
+        "code": "+235",
+        "nationality": "CHADIAN",
+        "timezones": [
+            {
+                "name": "Africa/Ndjamena",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Comoros",
+        "code": "+269",
+        "nationality": "COMORAN",
+        "timezones": [
+            {
+                "name": "Indian/Comoro",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Congo",
+        "code": "+242",
+        "nationality": "CONGOLESE",
+        "timezones": [
+            {
+                "name": "Africa/Brazzaville",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "DR Congo",
+        "code": "+243",
+        "nationality": "CONGOLESE_DRC",
+        "timezones": [
+            {
+                "name": "Africa/Kinshasa",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Djibouti",
+        "code": "+253",
+        "nationality": "DJIBOUTIAN",
+        "timezones": [
+            {
+                "name": "Africa/Djibouti",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Egypt",
+        "code": "+20",
+        "nationality": "EGYPTIAN",
+        "timezones": [
+            {
+                "name": "Africa/Cairo",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Equatorial Guinea",
+        "code": "+240",
+        "nationality": "EQUATORIAL_GUINEAN",
+        "timezones": [
+            {
+                "name": "Africa/Malabo",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Eritrea",
+        "code": "+291",
+        "nationality": "ERITREAN",
+        "timezones": [
+            {
+                "name": "Africa/Asmara",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Eswatini",
+        "code": "+268",
+        "nationality": "SWATI",
+        "timezones": [
+            {
+                "name": "Africa/Mbabane",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Ethiopia",
+        "code": "+251",
+        "nationality": "ETHIOPIAN",
+        "timezones": [
+            {
+                "name": "Africa/Addis_Ababa",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Gabon",
+        "code": "+241",
+        "nationality": "GABONESE",
+        "timezones": [
+            {
+                "name": "Africa/Libreville",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Gambia",
+        "code": "+220",
+        "nationality": "GAMBIAN",
+        "timezones": [
+            {
+                "name": "Africa/Banjul",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Ghana",
+        "code": "+233",
+        "nationality": "GHANAIAN",
+        "timezones": [
+            {
+                "name": "Africa/Accra",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Guinea",
+        "code": "+224",
+        "nationality": "GUINEAN",
+        "timezones": [
+            {
+                "name": "Africa/Conakry",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Guinea-Bissau",
+        "code": "+245",
+        "nationality": "GUINEA_BISSAUAN",
+        "timezones": [
+            {
+                "name": "Africa/Bissau",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Ivory Coast",
+        "code": "+225",
+        "nationality": "IVORIAN",
+        "timezones": [
+            {
+                "name": "Africa/Abidjan",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Kenya",
+        "code": "+254",
+        "nationality": "KENYAN",
+        "timezones": [
+            {
+                "name": "Africa/Nairobi",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Lesotho",
+        "code": "+266",
+        "nationality": "BASOTHO",
+        "timezones": [
+            {
+                "name": "Africa/Maseru",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Liberia",
+        "code": "+231",
+        "nationality": "LIBERIAN",
+        "timezones": [
+            {
+                "name": "Africa/Monrovia",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Libya",
+        "code": "+218",
+        "nationality": "LIBYAN",
+        "timezones": [
+            {
+                "name": "Africa/Tripoli",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Madagascar",
+        "code": "+261",
+        "nationality": "MALAGASY",
+        "timezones": [
+            {
+                "name": "Indian/Antananarivo",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Malawi",
+        "code": "+265",
+        "nationality": "MALAWIAN",
+        "timezones": [
+            {
+                "name": "Africa/Blantyre",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Mali",
+        "code": "+223",
+        "nationality": "MALIAN",
+        "timezones": [
+            {
+                "name": "Africa/Bamako",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Mauritania",
+        "code": "+222",
+        "nationality": "MAURITANIAN",
+        "timezones": [
+            {
+                "name": "Africa/Nouakchott",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Mauritius",
+        "code": "+230",
+        "nationality": "MAURITIAN",
+        "timezones": [
+            {
+                "name": "Indian/Mauritius",
+                "offset": "+04:00"
+            }
+        ]
+    },
+    {
+        "name": "Morocco",
+        "code": "+212",
+        "nationality": "MOROCCAN",
+        "timezones": [
+            {
+                "name": "Africa/Casablanca",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Mozambique",
+        "code": "+258",
+        "nationality": "MOZAMBICAN",
+        "timezones": [
+            {
+                "name": "Africa/Maputo",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Namibia",
+        "code": "+264",
+        "nationality": "NAMIBIAN",
+        "timezones": [
+            {
+                "name": "Africa/Windhoek",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Niger",
+        "code": "+227",
+        "nationality": "NIGERIEN",
+        "timezones": [
+            {
+                "name": "Africa/Niamey",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Nigeria",
+        "code": "+234",
+        "nationality": "NIGERIAN",
+        "timezones": [
+            {
+                "name": "Africa/Lagos",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Rwanda",
+        "code": "+250",
+        "nationality": "RWANDAN",
+        "timezones": [
+            {
+                "name": "Africa/Kigali",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Sao Tome and Principe",
+        "code": "+239",
+        "nationality": "SAO_TOMEAN",
+        "timezones": [
+            {
+                "name": "Africa/Sao_Tome",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Senegal",
+        "code": "+221",
+        "nationality": "SENEGALESE",
+        "timezones": [
+            {
+                "name": "Africa/Dakar",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Seychelles",
+        "code": "+248",
+        "nationality": "SEYCHELLOIS",
+        "timezones": [
+            {
+                "name": "Indian/Mahe",
+                "offset": "+04:00"
+            }
+        ]
+    },
+    {
+        "name": "Sierra Leone",
+        "code": "+232",
+        "nationality": "SIERRA_LEONEAN",
+        "timezones": [
+            {
+                "name": "Africa/Freetown",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Somalia",
+        "code": "+252",
+        "nationality": "SOMALI",
+        "timezones": [
+            {
+                "name": "Africa/Mogadishu",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "South Africa",
+        "code": "+27",
+        "nationality": "SOUTH_AFRICAN",
+        "timezones": [
+            {
+                "name": "Africa/Johannesburg",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "South Sudan",
+        "code": "+211",
+        "nationality": "SOUTH_SUDANESE",
+        "timezones": [
+            {
+                "name": "Africa/Juba",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Sudan",
+        "code": "+249",
+        "nationality": "SUDANESE",
+        "timezones": [
+            {
+                "name": "Africa/Khartoum",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Tanzania",
+        "code": "+255",
+        "nationality": "TANZANIAN",
+        "timezones": [
+            {
+                "name": "Africa/Dar_es_Salaam",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Togo",
+        "code": "+228",
+        "nationality": "TOGOLESE",
+        "timezones": [
+            {
+                "name": "Africa/Lome",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Tunisia",
+        "code": "+216",
+        "nationality": "TUNISIAN",
+        "timezones": [
+            {
+                "name": "Africa/Tunis",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Uganda",
+        "code": "+256",
+        "nationality": "UGANDAN",
+        "timezones": [
+            {
+                "name": "Africa/Kampala",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Zambia",
+        "code": "+260",
+        "nationality": "ZAMBIAN",
+        "timezones": [
+            {
+                "name": "Africa/Lusaka",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Zimbabwe",
+        "code": "+263",
+        "nationality": "ZIMBABWEAN",
+        "timezones": [
+            {
+                "name": "Africa/Harare",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Antigua and Barbuda",
+        "code": "+1268",
+        "nationality": "ANTIGUAN_BARBUDAN",
+        "timezones": [
+            {
+                "name": "America/Antigua",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Argentina",
+        "code": "+54",
+        "nationality": "ARGENTINE",
+        "timezones": [
+            {
+                "name": "America/Argentina/Buenos_Aires",
+                "offset": "-03:00"
+            }
+        ]
+    },
+    {
+        "name": "Bahamas",
+        "code": "+1242",
+        "nationality": "BAHAMIAN",
+        "timezones": [
+            {
+                "name": "America/Nassau",
+                "offset": "-05:00"
+            }
+        ]
+    },
+    {
+        "name": "Barbados",
+        "code": "+1246",
+        "nationality": "BARBADIAN",
+        "timezones": [
+            {
+                "name": "America/Barbados",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Belize",
+        "code": "+501",
+        "nationality": "BELIZEAN",
+        "timezones": [
+            {
+                "name": "America/Belize",
+                "offset": "-06:00"
+            }
+        ]
+    },
+    {
+        "name": "Bolivia",
+        "code": "+591",
+        "nationality": "BOLIVIAN",
+        "timezones": [
+            {
+                "name": "America/La_Paz",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Brazil",
+        "code": "+55",
+        "nationality": "BRAZILIAN",
+        "timezones": [
+            {
+                "name": "America/Sao_Paulo",
+                "offset": "-03:00"
+            }
+        ]
+    },
+    {
+        "name": "Canada",
+        "code": "+1",
+        "nationality": "CANADIAN",
+        "timezones": [
+            {
+                "name": "America/Toronto",
+                "offset": "-05:00"
+            }
+        ]
+    },
+    {
+        "name": "Chile",
+        "code": "+56",
+        "nationality": "CHILEAN",
+        "timezones": [
+            {
+                "name": "America/Santiago",
+                "offset": "-03:00"
+            }
+        ]
+    },
+    {
+        "name": "Colombia",
+        "code": "+57",
+        "nationality": "COLOMBIAN",
+        "timezones": [
+            {
+                "name": "America/Bogota",
+                "offset": "-05:00"
+            }
+        ]
+    },
+    {
+        "name": "Costa Rica",
+        "code": "+506",
+        "nationality": "COSTA_RICAN",
+        "timezones": [
+            {
+                "name": "America/Costa_Rica",
+                "offset": "-06:00"
+            }
+        ]
+    },
+    {
+        "name": "Cuba",
+        "code": "+53",
+        "nationality": "CUBAN",
+        "timezones": [
+            {
+                "name": "America/Havana",
+                "offset": "-05:00"
+            }
+        ]
+    },
+    {
+        "name": "Dominica",
+        "code": "+1767",
+        "nationality": "DOMINICAN",
+        "timezones": [
+            {
+                "name": "America/Dominica",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Dominican Republic",
+        "code": "+1809",
+        "nationality": "DOMINICAN_REPUBLIC_NATIONAL",
+        "timezones": [
+            {
+                "name": "America/Santo_Domingo",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Ecuador",
+        "code": "+593",
+        "nationality": "ECUADORIAN",
+        "timezones": [
+            {
+                "name": "America/Guayaquil",
+                "offset": "-05:00"
+            }
+        ]
+    },
+    {
+        "name": "El Salvador",
+        "code": "+503",
+        "nationality": "SALVADORAN",
+        "timezones": [
+            {
+                "name": "America/El_Salvador",
+                "offset": "-06:00"
+            }
+        ]
+    },
+    {
+        "name": "Grenada",
+        "code": "+1473",
+        "nationality": "GRENADIAN",
+        "timezones": [
+            {
+                "name": "America/Grenada",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Guatemala",
+        "code": "+502",
+        "nationality": "GUATEMALAN",
+        "timezones": [
+            {
+                "name": "America/Guatemala",
+                "offset": "-06:00"
+            }
+        ]
+    },
+    {
+        "name": "Guyana",
+        "code": "+592",
+        "nationality": "GUYANESE",
+        "timezones": [
+            {
+                "name": "America/Guyana",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Haiti",
+        "code": "+509",
+        "nationality": "HAITIAN",
+        "timezones": [
+            {
+                "name": "America/Port-au-Prince",
+                "offset": "-05:00"
+            }
+        ]
+    },
+    {
+        "name": "Honduras",
+        "code": "+504",
+        "nationality": "HONDURAN",
+        "timezones": [
+            {
+                "name": "America/Tegucigalpa",
+                "offset": "-06:00"
+            }
+        ]
+    },
+    {
+        "name": "Jamaica",
+        "code": "+1876",
+        "nationality": "JAMAICAN",
+        "timezones": [
+            {
+                "name": "America/Jamaica",
+                "offset": "-05:00"
+            }
+        ]
+    },
+    {
+        "name": "Mexico",
+        "code": "+52",
+        "nationality": "MEXICAN",
+        "timezones": [
+            {
+                "name": "America/Mexico_City",
+                "offset": "-06:00"
+            }
+        ]
+    },
+    {
+        "name": "Nicaragua",
+        "code": "+505",
+        "nationality": "NICARAGUAN",
+        "timezones": [
+            {
+                "name": "America/Managua",
+                "offset": "-06:00"
+            }
+        ]
+    },
+    {
+        "name": "Panama",
+        "code": "+507",
+        "nationality": "PANAMANIAN",
+        "timezones": [
+            {
+                "name": "America/Panama",
+                "offset": "-05:00"
+            }
+        ]
+    },
+    {
+        "name": "Paraguay",
+        "code": "+595",
+        "nationality": "PARAGUAYAN",
+        "timezones": [
+            {
+                "name": "America/Asuncion",
+                "offset": "-03:00"
+            }
+        ]
+    },
+    {
+        "name": "Peru",
+        "code": "+51",
+        "nationality": "PERUVIAN",
+        "timezones": [
+            {
+                "name": "America/Lima",
+                "offset": "-05:00"
+            }
+        ]
+    },
+    {
+        "name": "Saint Kitts and Nevis",
+        "code": "+1869",
+        "nationality": "KITTITIAN_NEVISIAN",
+        "timezones": [
+            {
+                "name": "America/St_Kitts",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Saint Lucia",
+        "code": "+1758",
+        "nationality": "SAINT_LUCIAN",
+        "timezones": [
+            {
+                "name": "America/St_Lucia",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Saint Vincent and the Grenadines",
+        "code": "+1784",
+        "nationality": "VINCENTIAN",
+        "timezones": [
+            {
+                "name": "America/St_Vincent",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Suriname",
+        "code": "+597",
+        "nationality": "SURINAMESE",
+        "timezones": [
+            {
+                "name": "America/Paramaribo",
+                "offset": "-03:00"
+            }
+        ]
+    },
+    {
+        "name": "Trinidad and Tobago",
+        "code": "+1868",
+        "nationality": "TRINIDADIAN_TOBAGONIAN",
+        "timezones": [
+            {
+                "name": "America/Port_of_Spain",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "United States",
+        "code": "+1",
+        "nationality": "AMERICAN",
+        "timezones": [
+            {
+                "name": "America/New_York",
+                "offset": "-05:00"
+            }
+        ]
+    },
+    {
+        "name": "Uruguay",
+        "code": "+598",
+        "nationality": "URUGUAYAN",
+        "timezones": [
+            {
+                "name": "America/Montevideo",
+                "offset": "-03:00"
+            }
+        ]
+    },
+    {
+        "name": "Venezuela",
+        "code": "+58",
+        "nationality": "VENEZUELAN",
+        "timezones": [
+            {
+                "name": "America/Caracas",
+                "offset": "-04:00"
+            }
+        ]
+    },
+    {
+        "name": "Afghanistan",
+        "code": "+93",
+        "nationality": "AFGHAN",
+        "timezones": [
+            {
+                "name": "Asia/Kabul",
+                "offset": "+04:30"
+            }
+        ]
+    },
+    {
+        "name": "Armenia",
+        "code": "+374",
+        "nationality": "ARMENIAN",
+        "timezones": [
+            {
+                "name": "Asia/Yerevan",
+                "offset": "+04:00"
+            }
+        ]
+    },
+    {
+        "name": "Azerbaijan",
+        "code": "+994",
+        "nationality": "AZERBAIJANI",
+        "timezones": [
+            {
+                "name": "Asia/Baku",
+                "offset": "+04:00"
+            }
+        ]
+    },
+    {
+        "name": "Bahrain",
+        "code": "+973",
+        "nationality": "BAHRAINI",
+        "timezones": [
+            {
+                "name": "Asia/Bahrain",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Bangladesh",
+        "code": "+880",
+        "nationality": "BANGLADESHI",
+        "timezones": [
+            {
+                "name": "Asia/Dhaka",
+                "offset": "+06:00"
+            }
+        ]
+    },
+    {
+        "name": "Bhutan",
+        "code": "+975",
+        "nationality": "BHUTANESE",
+        "timezones": [
+            {
+                "name": "Asia/Thimphu",
+                "offset": "+06:00"
+            }
+        ]
+    },
+    {
+        "name": "Brunei",
+        "code": "+673",
+        "nationality": "BRUNEIAN",
+        "timezones": [
+            {
+                "name": "Asia/Brunei",
+                "offset": "+08:00"
+            }
+        ]
+    },
+    {
+        "name": "Cambodia",
+        "code": "+855",
+        "nationality": "CAMBODIAN",
+        "timezones": [
+            {
+                "name": "Asia/Phnom_Penh",
+                "offset": "+07:00"
+            }
+        ]
+    },
+    {
+        "name": "China",
+        "code": "+86",
+        "nationality": "CHINESE",
+        "timezones": [
+            {
+                "name": "Asia/Shanghai",
+                "offset": "+08:00"
+            }
+        ]
+    },
+    {
+        "name": "Cyprus",
+        "code": "+357",
+        "nationality": "CYPRIOT",
+        "timezones": [
+            {
+                "name": "Asia/Nicosia",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Georgia",
+        "code": "+995",
+        "nationality": "GEORGIAN",
+        "timezones": [
+            {
+                "name": "Asia/Tbilisi",
+                "offset": "+04:00"
+            }
+        ]
+    },
+    {
+        "name": "India",
+        "code": "+91",
+        "nationality": "INDIAN",
+        "timezones": [
+            {
+                "name": "Asia/Kolkata",
+                "offset": "+05:30"
+            }
+        ]
+    },
+    {
+        "name": "Indonesia",
+        "code": "+62",
+        "nationality": "INDONESIAN",
+        "timezones": [
+            {
+                "name": "Asia/Jakarta",
+                "offset": "+07:00"
+            }
+        ]
+    },
+    {
+        "name": "Iran",
+        "code": "+98",
+        "nationality": "IRANIAN",
+        "timezones": [
+            {
+                "name": "Asia/Tehran",
+                "offset": "+03:30"
+            }
+        ]
+    },
+    {
+        "name": "Iraq",
+        "code": "+964",
+        "nationality": "IRAQI",
+        "timezones": [
+            {
+                "name": "Asia/Baghdad",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Israel",
+        "code": "+972",
+        "nationality": "ISRAELI",
+        "timezones": [
+            {
+                "name": "Asia/Jerusalem",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Japan",
+        "code": "+81",
+        "nationality": "JAPANESE",
+        "timezones": [
+            {
+                "name": "Asia/Tokyo",
+                "offset": "+09:00"
+            }
+        ]
+    },
+    {
+        "name": "Jordan",
+        "code": "+962",
+        "nationality": "JORDANIAN",
+        "timezones": [
+            {
+                "name": "Asia/Amman",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Kazakhstan",
+        "code": "+7",
+        "nationality": "KAZAKHSTANI",
+        "timezones": [
+            {
+                "name": "Asia/Almaty",
+                "offset": "+05:00"
+            }
+        ]
+    },
+    {
+        "name": "Kuwait",
+        "code": "+965",
+        "nationality": "KUWAITI",
+        "timezones": [
+            {
+                "name": "Asia/Kuwait",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Kyrgyzstan",
+        "code": "+996",
+        "nationality": "KYRGYZ",
+        "timezones": [
+            {
+                "name": "Asia/Bishkek",
+                "offset": "+06:00"
+            }
+        ]
+    },
+    {
+        "name": "Laos",
+        "code": "+856",
+        "nationality": "LAOTIAN",
+        "timezones": [
+            {
+                "name": "Asia/Vientiane",
+                "offset": "+07:00"
+            }
+        ]
+    },
+    {
+        "name": "Lebanon",
+        "code": "+961",
+        "nationality": "LEBANESE",
+        "timezones": [
+            {
+                "name": "Asia/Beirut",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Malaysia",
+        "code": "+60",
+        "nationality": "MALAYSIAN",
+        "timezones": [
+            {
+                "name": "Asia/Kuala_Lumpur",
+                "offset": "+08:00"
+            }
+        ]
+    },
+    {
+        "name": "Maldives",
+        "code": "+960",
+        "nationality": "MALDIVIAN",
+        "timezones": [
+            {
+                "name": "Indian/Maldives",
+                "offset": "+05:00"
+            }
+        ]
+    },
+    {
+        "name": "Mongolia",
+        "code": "+976",
+        "nationality": "MONGOLIAN",
+        "timezones": [
+            {
+                "name": "Asia/Ulaanbaatar",
+                "offset": "+08:00"
+            }
+        ]
+    },
+    {
+        "name": "Myanmar",
+        "code": "+95",
+        "nationality": "BURMESE",
+        "timezones": [
+            {
+                "name": "Asia/Yangon",
+                "offset": "+06:30"
+            }
+        ]
+    },
+    {
+        "name": "Nepal",
+        "code": "+977",
+        "nationality": "NEPALI",
+        "timezones": [
+            {
+                "name": "Asia/Kathmandu",
+                "offset": "+05:45"
+            }
+        ]
+    },
+    {
+        "name": "North Korea",
+        "code": "+850",
+        "nationality": "NORTH_KOREAN",
+        "timezones": [
+            {
+                "name": "Asia/Pyongyang",
+                "offset": "+09:00"
+            }
+        ]
+    },
+    {
+        "name": "Oman",
+        "code": "+968",
+        "nationality": "OMANI",
+        "timezones": [
+            {
+                "name": "Asia/Muscat",
+                "offset": "+04:00"
+            }
+        ]
+    },
+    {
+        "name": "Pakistan",
+        "code": "+92",
+        "nationality": "PAKISTANI",
+        "timezones": [
+            {
+                "name": "Asia/Karachi",
+                "offset": "+05:00"
+            }
+        ]
+    },
+    {
+        "name": "Palestine",
+        "code": "+970",
+        "nationality": "PALESTINIAN",
+        "timezones": [
+            {
+                "name": "Asia/Gaza",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Philippines",
+        "code": "+63",
+        "nationality": "FILIPINO",
+        "timezones": [
+            {
+                "name": "Asia/Manila",
+                "offset": "+08:00"
+            }
+        ]
+    },
+    {
+        "name": "Qatar",
+        "code": "+974",
+        "nationality": "QATARI",
+        "timezones": [
+            {
+                "name": "Asia/Qatar",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Saudi Arabia",
+        "code": "+966",
+        "nationality": "SAUDI",
+        "timezones": [
+            {
+                "name": "Asia/Riyadh",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Singapore",
+        "code": "+65",
+        "nationality": "SINGAPOREAN",
+        "timezones": [
+            {
+                "name": "Asia/Singapore",
+                "offset": "+08:00"
+            }
+        ]
+    },
+    {
+        "name": "South Korea",
+        "code": "+82",
+        "nationality": "SOUTH_KOREAN",
+        "timezones": [
+            {
+                "name": "Asia/Seoul",
+                "offset": "+09:00"
+            }
+        ]
+    },
+    {
+        "name": "Sri Lanka",
+        "code": "+94",
+        "nationality": "SRI_LANKAN",
+        "timezones": [
+            {
+                "name": "Asia/Colombo",
+                "offset": "+05:30"
+            }
+        ]
+    },
+    {
+        "name": "Syria",
+        "code": "+963",
+        "nationality": "SYRIAN",
+        "timezones": [
+            {
+                "name": "Asia/Damascus",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Tajikistan",
+        "code": "+992",
+        "nationality": "TAJIK",
+        "timezones": [
+            {
+                "name": "Asia/Dushanbe",
+                "offset": "+05:00"
+            }
+        ]
+    },
+    {
+        "name": "Thailand",
+        "code": "+66",
+        "nationality": "THAI",
+        "timezones": [
+            {
+                "name": "Asia/Bangkok",
+                "offset": "+07:00"
+            }
+        ]
+    },
+    {
+        "name": "Timor-Leste",
+        "code": "+670",
+        "nationality": "EAST_TIMORESE",
+        "timezones": [
+            {
+                "name": "Asia/Dili",
+                "offset": "+09:00"
+            }
+        ]
+    },
+    {
+        "name": "Turkey",
+        "code": "+90",
+        "nationality": "TURKISH",
+        "timezones": [
+            {
+                "name": "Europe/Istanbul",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Turkmenistan",
+        "code": "+993",
+        "nationality": "TURKMEN",
+        "timezones": [
+            {
+                "name": "Asia/Ashgabat",
+                "offset": "+05:00"
+            }
+        ]
+    },
+    {
+        "name": "United Arab Emirates",
+        "code": "+971",
+        "nationality": "EMIRATI",
+        "timezones": [
+            {
+                "name": "Asia/Dubai",
+                "offset": "+04:00"
+            }
+        ]
+    },
+    {
+        "name": "Uzbekistan",
+        "code": "+998",
+        "nationality": "UZBEK",
+        "timezones": [
+            {
+                "name": "Asia/Tashkent",
+                "offset": "+05:00"
+            }
+        ]
+    },
+    {
+        "name": "Vietnam",
+        "code": "+84",
+        "nationality": "VIETNAMESE",
+        "timezones": [
+            {
+                "name": "Asia/Ho_Chi_Minh",
+                "offset": "+07:00"
+            }
+        ]
+    },
+    {
+        "name": "Yemen",
+        "code": "+967",
+        "nationality": "YEMENI",
+        "timezones": [
+            {
+                "name": "Asia/Aden",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Albania",
+        "code": "+355",
+        "nationality": "ALBANIAN",
+        "timezones": [
+            {
+                "name": "Europe/Tirane",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Andorra",
+        "code": "+376",
+        "nationality": "ANDORRAN",
+        "timezones": [
+            {
+                "name": "Europe/Andorra",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Austria",
+        "code": "+43",
+        "nationality": "AUSTRIAN",
+        "timezones": [
+            {
+                "name": "Europe/Vienna",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Belarus",
+        "code": "+375",
+        "nationality": "BELARUSIAN",
+        "timezones": [
+            {
+                "name": "Europe/Minsk",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "Belgium",
+        "code": "+32",
+        "nationality": "BELGIAN",
+        "timezones": [
+            {
+                "name": "Europe/Brussels",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Bosnia and Herzegovina",
+        "code": "+387",
+        "nationality": "BOSNIAN_HERZEGOVINIAN",
+        "timezones": [
+            {
+                "name": "Europe/Sarajevo",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Bulgaria",
+        "code": "+359",
+        "nationality": "BULGARIAN",
+        "timezones": [
+            {
+                "name": "Europe/Sofia",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Croatia",
+        "code": "+385",
+        "nationality": "CROATIAN",
+        "timezones": [
+            {
+                "name": "Europe/Zagreb",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Czech Republic",
+        "code": "+420",
+        "nationality": "CZECH",
+        "timezones": [
+            {
+                "name": "Europe/Prague",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Denmark",
+        "code": "+45",
+        "nationality": "DANISH",
+        "timezones": [
+            {
+                "name": "Europe/Copenhagen",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Estonia",
+        "code": "+372",
+        "nationality": "ESTONIAN",
+        "timezones": [
+            {
+                "name": "Europe/Tallinn",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Finland",
+        "code": "+358",
+        "nationality": "FINNISH",
+        "timezones": [
+            {
+                "name": "Europe/Helsinki",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "France",
+        "code": "+33",
+        "nationality": "FRENCH",
+        "timezones": [
+            {
+                "name": "Europe/Paris",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Germany",
+        "code": "+49",
+        "nationality": "GERMAN",
+        "timezones": [
+            {
+                "name": "Europe/Berlin",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Greece",
+        "code": "+30",
+        "nationality": "GREEK",
+        "timezones": [
+            {
+                "name": "Europe/Athens",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Hungary",
+        "code": "+36",
+        "nationality": "HUNGARIAN",
+        "timezones": [
+            {
+                "name": "Europe/Budapest",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Iceland",
+        "code": "+354",
+        "nationality": "ICELANDIC",
+        "timezones": [
+            {
+                "name": "Atlantic/Reykjavik",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Ireland",
+        "code": "+353",
+        "nationality": "IRISH",
+        "timezones": [
+            {
+                "name": "Europe/Dublin",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Italy",
+        "code": "+39",
+        "nationality": "ITALIAN",
+        "timezones": [
+            {
+                "name": "Europe/Rome",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Latvia",
+        "code": "+371",
+        "nationality": "LATVIAN",
+        "timezones": [
+            {
+                "name": "Europe/Riga",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Liechtenstein",
+        "code": "+423",
+        "nationality": "LIECHTENSTEINER",
+        "timezones": [
+            {
+                "name": "Europe/Vaduz",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Lithuania",
+        "code": "+370",
+        "nationality": "LITHUANIAN",
+        "timezones": [
+            {
+                "name": "Europe/Vilnius",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Luxembourg",
+        "code": "+352",
+        "nationality": "LUXEMBOURGISH",
+        "timezones": [
+            {
+                "name": "Europe/Luxembourg",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Malta",
+        "code": "+356",
+        "nationality": "MALTESE",
+        "timezones": [
+            {
+                "name": "Europe/Malta",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Moldova",
+        "code": "+373",
+        "nationality": "MOLDOVAN",
+        "timezones": [
+            {
+                "name": "Europe/Chisinau",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Monaco",
+        "code": "+377",
+        "nationality": "MONACAN",
+        "timezones": [
+            {
+                "name": "Europe/Monaco",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Montenegro",
+        "code": "+382",
+        "nationality": "MONTENEGRIN",
+        "timezones": [
+            {
+                "name": "Europe/Podgorica",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Netherlands",
+        "code": "+31",
+        "nationality": "DUTCH",
+        "timezones": [
+            {
+                "name": "Europe/Amsterdam",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "North Macedonia",
+        "code": "+389",
+        "nationality": "MACEDONIAN",
+        "timezones": [
+            {
+                "name": "Europe/Skopje",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Norway",
+        "code": "+47",
+        "nationality": "NORWEGIAN",
+        "timezones": [
+            {
+                "name": "Europe/Oslo",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Poland",
+        "code": "+48",
+        "nationality": "POLISH",
+        "timezones": [
+            {
+                "name": "Europe/Warsaw",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Portugal",
+        "code": "+351",
+        "nationality": "PORTUGUESE",
+        "timezones": [
+            {
+                "name": "Europe/Lisbon",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Romania",
+        "code": "+40",
+        "nationality": "ROMANIAN",
+        "timezones": [
+            {
+                "name": "Europe/Bucharest",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "Russia",
+        "code": "+7",
+        "nationality": "RUSSIAN",
+        "timezones": [
+            {
+                "name": "Europe/Moscow",
+                "offset": "+03:00"
+            }
+        ]
+    },
+    {
+        "name": "San Marino",
+        "code": "+378",
+        "nationality": "SAMMARINESE",
+        "timezones": [
+            {
+                "name": "Europe/San_Marino",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Serbia",
+        "code": "+381",
+        "nationality": "SERBIAN",
+        "timezones": [
+            {
+                "name": "Europe/Belgrade",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Slovakia",
+        "code": "+421",
+        "nationality": "SLOVAK",
+        "timezones": [
+            {
+                "name": "Europe/Bratislava",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Slovenia",
+        "code": "+386",
+        "nationality": "SLOVENIAN",
+        "timezones": [
+            {
+                "name": "Europe/Ljubljana",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Spain",
+        "code": "+34",
+        "nationality": "SPANISH",
+        "timezones": [
+            {
+                "name": "Europe/Madrid",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Sweden",
+        "code": "+46",
+        "nationality": "SWEDISH",
+        "timezones": [
+            {
+                "name": "Europe/Stockholm",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Switzerland",
+        "code": "+41",
+        "nationality": "SWISS",
+        "timezones": [
+            {
+                "name": "Europe/Zurich",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Ukraine",
+        "code": "+380",
+        "nationality": "UKRAINIAN",
+        "timezones": [
+            {
+                "name": "Europe/Kyiv",
+                "offset": "+02:00"
+            }
+        ]
+    },
+    {
+        "name": "United Kingdom",
+        "code": "+44",
+        "nationality": "BRITISH",
+        "timezones": [
+            {
+                "name": "Europe/London",
+                "offset": "+00:00"
+            }
+        ]
+    },
+    {
+        "name": "Vatican City",
+        "code": "+379",
+        "nationality": "VATICAN",
+        "timezones": [
+            {
+                "name": "Europe/Vatican",
+                "offset": "+01:00"
+            }
+        ]
+    },
+    {
+        "name": "Australia",
+        "code": "+61",
+        "nationality": "AUSTRALIAN",
+        "timezones": [
+            {
+                "name": "Australia/Sydney",
+                "offset": "+11:00"
+            }
+        ]
+    },
+    {
+        "name": "Fiji",
+        "code": "+679",
+        "nationality": "FIJIAN",
+        "timezones": [
+            {
+                "name": "Pacific/Fiji",
+                "offset": "+12:00"
+            }
+        ]
+    },
+    {
+        "name": "Kiribati",
+        "code": "+686",
+        "nationality": "I_KIRIBATI",
+        "timezones": [
+            {
+                "name": "Pacific/Tarawa",
+                "offset": "+12:00"
+            }
+        ]
+    },
+    {
+        "name": "Marshall Islands",
+        "code": "+692",
+        "nationality": "MARSHALLESE",
+        "timezones": [
+            {
+                "name": "Pacific/Majuro",
+                "offset": "+12:00"
+            }
+        ]
+    },
+    {
+        "name": "Micronesia",
+        "code": "+691",
+        "nationality": "MICRONESIAN",
+        "timezones": [
+            {
+                "name": "Pacific/Pohnpei",
+                "offset": "+11:00"
+            }
+        ]
+    },
+    {
+        "name": "Nauru",
+        "code": "+674",
+        "nationality": "NAURUAN",
+        "timezones": [
+            {
+                "name": "Pacific/Nauru",
+                "offset": "+12:00"
+            }
+        ]
+    },
+    {
+        "name": "New Zealand",
+        "code": "+64",
+        "nationality": "NEW_ZEALANDER",
+        "timezones": [
+            {
+                "name": "Pacific/Auckland",
+                "offset": "+13:00"
+            }
+        ]
+    },
+    {
+        "name": "Palau",
+        "code": "+680",
+        "nationality": "PALAUAN",
+        "timezones": [
+            {
+                "name": "Pacific/Palau",
+                "offset": "+09:00"
+            }
+        ]
+    },
+    {
+        "name": "Papua New Guinea",
+        "code": "+675",
+        "nationality": "PAPUA_NEW_GUINEAN",
+        "timezones": [
+            {
+                "name": "Pacific/Port_Moresby",
+                "offset": "+10:00"
+            }
+        ]
+    },
+    {
+        "name": "Samoa",
+        "code": "+685",
+        "nationality": "SAMOAN",
+        "timezones": [
+            {
+                "name": "Pacific/Apia",
+                "offset": "+13:00"
+            }
+        ]
+    },
+    {
+        "name": "Solomon Islands",
+        "code": "+677",
+        "nationality": "SOLOMON_ISLANDER",
+        "timezones": [
+            {
+                "name": "Pacific/Guadalcanal",
+                "offset": "+11:00"
+            }
+        ]
+    },
+    {
+        "name": "Tonga",
+        "code": "+676",
+        "nationality": "TONGAN",
+        "timezones": [
+            {
+                "name": "Pacific/Tongatapu",
+                "offset": "+13:00"
+            }
+        ]
+    },
+    {
+        "name": "Tuvalu",
+        "code": "+688",
+        "nationality": "TUVALUAN",
+        "timezones": [
+            {
+                "name": "Pacific/Funafuti",
+                "offset": "+12:00"
+            }
+        ]
+    },
+    {
+        "name": "Vanuatu",
+        "code": "+678",
+        "nationality": "VANUATUAN",
+        "timezones": [
+            {
+                "name": "Pacific/Efate",
+                "offset": "+11:00"
+            }
+        ]
+    },
+    {
+        "name": "Other",
+        "code": "+0",
+        "nationality": "OTHER",
+        "timezones": [
+            {
+                "name": "UTC",
+                "offset": "+00:00"
+            }
+        ]
+    }
+]

@@ -1,0 +1,106 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+    name: checklist-app
+    annotations:
+        run.googleapis.com/ingress: all
+spec:
+    template:
+        metadata:
+            annotations:
+                run.googleapis.com/vpc-access-connector: ${VPC_CONNECTOR}
+                run.googleapis.com/vpc-access-egress: private-ranges-only
+                autoscaling.knative.dev/minScale: '0'
+                autoscaling.knative.dev/maxScale: '10'
+        spec:
+            containers:
+                - name: app
+                  image: ${APP_IMAGE}
+                  ports:
+                      - containerPort: 5001
+                  env:
+                      - name: APP_NAME
+                        valueFrom: { secretKeyRef: { name: APP_NAME, key: latest } }
+                      - name: APP_ENV
+                        valueFrom: { secretKeyRef: { name: APP_ENV, key: latest } }
+                      - name: APP_DEBUG
+                        valueFrom: { secretKeyRef: { name: APP_DEBUG, key: latest } }
+                      - name: APP_HOST
+                        valueFrom: { secretKeyRef: { name: APP_HOST, key: latest } }
+                      - name: APP_PORT
+                        valueFrom: { secretKeyRef: { name: APP_PORT, key: latest } }
+                      - name: APP_HTTPS
+                        valueFrom: { secretKeyRef: { name: APP_HTTPS, key: latest } }
+                      - name: APP_KEY
+                        valueFrom: { secretKeyRef: { name: APP_KEY, key: '${APP_KEY_VERSION}' } }
+                      - name: CLIENT_HOST
+                        valueFrom: { secretKeyRef: { name: CLIENT_HOST, key: latest } }
+                      - name: CLIENT_PORT
+                        valueFrom: { secretKeyRef: { name: CLIENT_PORT, key: latest } }
+                      - name: CLIENT_HTTPS
+                        valueFrom: { secretKeyRef: { name: CLIENT_HTTPS, key: latest } }
+                      - name: JWT_ACCESS_SECRET
+                        valueFrom: { secretKeyRef: { name: JWT_ACCESS_SECRET, key: '${JWT_ACCESS_SECRET_VERSION}' } }
+                      - name: JWT_REFRESH_SECRET
+                        valueFrom: { secretKeyRef: { name: JWT_REFRESH_SECRET, key: '${JWT_REFRESH_SECRET_VERSION}' } }
+                      - name: JWT_ACCESS_TTL
+                        valueFrom: { secretKeyRef: { name: JWT_ACCESS_TTL, key: latest } }
+                      - name: JWT_REFRESH_TTL
+                        valueFrom: { secretKeyRef: { name: JWT_REFRESH_TTL, key: latest } }
+                      - name: DB_HOST
+                        valueFrom: { secretKeyRef: { name: DB_HOST, key: latest } }
+                      - name: DB_PORT
+                        valueFrom: { secretKeyRef: { name: DB_PORT, key: latest } }
+                      - name: DB_USER
+                        valueFrom: { secretKeyRef: { name: DB_USER, key: latest } }
+                      - name: DB_PASSWORD
+                        valueFrom: { secretKeyRef: { name: DB_PASSWORD, key: latest } }
+                      - name: DB_NAME
+                        valueFrom: { secretKeyRef: { name: DB_NAME, key: latest } }
+                      - name: REDIS_HOST
+                        valueFrom: { secretKeyRef: { name: REDIS_HOST, key: latest } }
+                      - name: REDIS_PORT
+                        valueFrom: { secretKeyRef: { name: REDIS_PORT, key: latest } }
+                      - name: REDIS_PASSWORD
+                        valueFrom: { secretKeyRef: { name: REDIS_PASSWORD, key: latest } }
+                      - name: REDIS_DB
+                        valueFrom: { secretKeyRef: { name: REDIS_DB, key: latest } }
+                      - name: REDIS_TTL
+                        valueFrom: { secretKeyRef: { name: REDIS_TTL, key: latest } }
+                      - name: RATE_LIMIT_MAX
+                        valueFrom: { secretKeyRef: { name: RATE_LIMIT_MAX, key: latest } }
+                      - name: PAGE_SIZE
+                        valueFrom: { secretKeyRef: { name: PAGE_SIZE, key: latest } }
+                      - name: TIMEZONE
+                        valueFrom: { secretKeyRef: { name: TIMEZONE, key: latest } }
+                      - name: MAYTAPI_PRODUCT_ID
+                        valueFrom: { secretKeyRef: { name: MAYTAPI_PRODUCT_ID, key: latest } }
+                      - name: MAYTAPI_PHONE_ID
+                        valueFrom: { secretKeyRef: { name: MAYTAPI_PHONE_ID, key: latest } }
+                      - name: MAYTAPI_API_KEY
+                        valueFrom: { secretKeyRef: { name: MAYTAPI_API_KEY, key: latest } }
+                      - name: GMAIL_EMAIL_ID
+                        valueFrom: { secretKeyRef: { name: GMAIL_EMAIL_ID, key: latest } }
+                      - name: GMAIL_APP_KEY
+                        valueFrom: { secretKeyRef: { name: GMAIL_APP_KEY, key: latest } }
+                      - name: GCS_BUCKET_NAME
+                        valueFrom: { secretKeyRef: { name: GCS_BUCKET_NAME, key: latest } }
+                      - name: GCS_PROJECT_ID
+                        valueFrom: { secretKeyRef: { name: GCS_PROJECT_ID, key: latest } }
+                      - name: GCP_CREDENTIALS
+                        valueFrom: { secretKeyRef: { name: GCP_CREDENTIALS, key: latest } }
+                - name: pgbouncer
+                  image: ${PGBOUNCER_IMAGE}
+                  env:
+                      - name: DB_NAME
+                        valueFrom: { secretKeyRef: { name: DB_NAME, key: latest } }
+                      - name: DB_USER
+                        valueFrom: { secretKeyRef: { name: DB_USER, key: latest } }
+                      - name: DB_PASSWORD
+                        valueFrom: { secretKeyRef: { name: DB_PASSWORD, key: latest } }
+                      - name: DB_DIRECT_HOST
+                        valueFrom: { secretKeyRef: { name: DB_DIRECT_HOST, key: latest } }
+                      - name: DB_DIRECT_PORT
+                        valueFrom: { secretKeyRef: { name: DB_DIRECT_PORT, key: latest } }
+                      - name: LISTEN_PORT
+                        value: '6432'

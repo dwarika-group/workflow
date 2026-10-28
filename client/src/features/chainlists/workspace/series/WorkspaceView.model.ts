@@ -1,0 +1,37 @@
+import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
+
+export const WORKSPACE_TASK_GRID_MIN = 560;
+
+export const collectDescendantIds = (blueprints: ChainlistBlueprintData[], rootId: string): Set<string> => {
+    const ids = new Set([rootId]);
+    let added = true;
+    while (added) {
+        added = false;
+        for (const b of blueprints) {
+            if (ids.has(b.id)) continue;
+            if (b.parents.some((p) => ids.has(p.id))) {
+                ids.add(b.id);
+                added = true;
+            }
+        }
+    }
+    return ids;
+};
+
+export const isEligibleForNewTask = (
+    blueprint: ChainlistBlueprintData | undefined,
+    stepId: string,
+    chosenDoerId: string | null,
+    employeeId: string | null,
+): boolean => {
+    if (!employeeId) return false;
+    if (chosenDoerId) return chosenDoerId === employeeId;
+    if (!blueprint) return false;
+    const step = blueprint.steps.find((s) => s.id === stepId);
+    if (!step) return false;
+    if (!step.setting_choose_doer) return (step.doer_ids ?? []).includes(employeeId);
+    const previousStep = [...blueprint.steps]
+        .filter((s) => s.position < step.position)
+        .sort((a, b) => b.position - a.position)[0];
+    return previousStep ? (previousStep.doer_ids ?? []).includes(employeeId) : false;
+};

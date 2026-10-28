@@ -1,0 +1,1 @@
+export const REPEATING_ITEM_GRID_MIN = 385;

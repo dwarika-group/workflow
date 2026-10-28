@@ -1,0 +1,234 @@
+export type IndexedDbStore =
+    | 'SystemQueue'
+    | 'SystemSearchHistory'
+    | 'DataChainlistTimeline'
+    | 'SystemSearchFilter'
+    | 'DataEmployees'
+    | 'DataTimetableLeave'
+    | 'DataTimetableClosure'
+    | 'DataTimetableHoliday'
+    | 'DataTimetableWeek'
+    | 'DataBroadcasts'
+    | 'DataChecklistUnplanned'
+    | 'DataChecklistRepeating'
+    | 'DataChecklistDelegated'
+    | 'DataAttendanceRecords'
+    | 'DataAttendanceDevices'
+    | 'DataPipelineBlueprints'
+    | 'DataPipelineProjects'
+    | 'DataPipelineRepeating'
+    | 'DataPerformanceAnalyze'
+    | 'DataPerformanceDiscredits'
+    | 'DataChainlistWorkspace'
+    | 'DataChainlistBlueprints'
+    | 'DataChainlistProjects'
+    | 'SystemFileBlobs';
+
+const DB_VERSION = 1;
+const STORES: IndexedDbStore[] = [
+    'SystemQueue',
+    'SystemSearchHistory',
+    'DataChainlistTimeline',
+    'SystemSearchFilter',
+    'DataEmployees',
+    'DataTimetableLeave',
+    'DataTimetableClosure',
+    'DataTimetableHoliday',
+    'DataTimetableWeek',
+    'DataBroadcasts',
+    'DataChecklistUnplanned',
+    'DataChecklistRepeating',
+    'DataChecklistDelegated',
+    'DataAttendanceRecords',
+    'DataAttendanceDevices',
+    'DataPipelineBlueprints',
+    'DataPipelineProjects',
+    'DataPipelineRepeating',
+    'DataPerformanceAnalyze',
+    'DataPerformanceDiscredits',
+    'DataChainlistWorkspace',
+    'DataChainlistBlueprints',
+    'DataChainlistProjects',
+    'SystemFileBlobs',
+];
+
+const DB_PREFIX = import.meta.env.VITE_LS_KEY;
+
+const dbCache = new Map<string, Promise<IDBDatabase>>();
+
+function openAtVersion(employeeId: string, version: number): Promise<IDBDatabase> {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(`${DB_PREFIX}:${employeeId}`, version);
+        request.onupgradeneeded = () => {
+            STORES.forEach((store) => {
+                if (!request.result.objectStoreNames.contains(store)) {
+                    request.result.createObjectStore(store, { keyPath: 'id' });
+                }
+            });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+function openDatabase(employeeId: string): Promise<IDBDatabase> {
+    const cached = dbCache.get(employeeId);
+    if (cached) return cached;
+
+    const opened = openAtVersion(employeeId, DB_VERSION).then((db) => {
+        const missingStore = STORES.some((store) => !db.objectStoreNames.contains(store));
+        if (!missingStore) return db;
+        const nextVersion = db.version + 1;
+        db.close();
+        return openAtVersion(employeeId, nextVersion);
+    });
+    dbCache.set(employeeId, opened);
+    return opened;
+}
+
+export async function getRecord<T>(employeeId: string, store: IndexedDbStore, id: string): Promise<T | undefined> {
+    try {
+        const request = (await openDatabase(employeeId)).transaction(store, 'readonly').objectStore(store).get(id);
+        return await new Promise<T | undefined>((resolve) => {
+            request.onsuccess = () => resolve(request.result as T | undefined);
+            request.onerror = () => resolve(undefined);
+        });
+    } catch {
+        return undefined;
+    }
+}
+
+export async function getAllRecords<T>(employeeId: string, store: IndexedDbStore): Promise<T[]> {
+    try {
+        const request = (await openDatabase(employeeId)).transaction(store, 'readonly').objectStore(store).getAll();
+        return await new Promise<T[]>((resolve) => {
+            request.onsuccess = () => resolve((request.result as T[] | undefined) ?? []);
+            request.onerror = () => resolve([]);
+        });
+    } catch {
+        return [];
+    }
+}
+
+export async function putRecord<T extends { id: string; created_at: number; updated_at: number }>(
+    employeeId: string,
+    store: IndexedDbStore,
+    record: Omit<T, 'created_at' | 'updated_at'>,
+): Promise<void> {
+    try {
+        const existing = await getRecord<T>(employeeId, store, record.id);
+        const now = Date.now();
+        const stamped = { ...record, created_at: existing?.created_at ?? now, updated_at: now } as T;
+        const tx = (await openDatabase(employeeId)).transaction(store, 'readwrite');
+        tx.objectStore(store).put(stamped);
+        await new Promise<void>((resolve) => {
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        });
+    } catch {
+        return;
+    }
+}
+
+export async function mergeRecords<T extends { id: string; created_at: number; updated_at: number }>(
+    employeeId: string,
+    store: IndexedDbStore,
+    records: Array<Partial<T> & { id: string }>,
+): Promise<void> {
+    if (records.length === 0) return;
+    try {
+        const db = await openDatabase(employeeId);
+        const tx = db.transaction(store, 'readwrite');
+        const objectStore = tx.objectStore(store);
+        const now = Date.now();
+        records.forEach((record) => {
+            const getRequest = objectStore.get(record.id);
+            getRequest.onsuccess = () => {
+                const existing = getRequest.result as T | undefined;
+                const merged = {
+                    ...existing,
+                    ...record,
+                    created_at: existing?.created_at ?? now,
+                    updated_at: now,
+                } as T;
+                objectStore.put(merged);
+            };
+        });
+        await new Promise<void>((resolve) => {
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        });
+    } catch {
+        return;
+    }
+}
+
+export async function reconcileRecords<T extends { id: string; created_at: number; updated_at: number }>(
+    employeeId: string,
+    store: IndexedDbStore,
+    records: Array<Partial<T> & { id: string }>,
+    isInScope: (existing: T) => boolean = () => true,
+): Promise<void> {
+    try {
+        const db = await openDatabase(employeeId);
+        const tx = db.transaction(store, 'readwrite');
+        const objectStore = tx.objectStore(store);
+        const now = Date.now();
+        const incoming = new Set(records.map((record) => record.id));
+
+        const existingRequest = objectStore.getAll();
+        existingRequest.onsuccess = () => {
+            for (const existing of existingRequest.result as T[]) {
+                if (incoming.has(existing.id)) continue;
+                if (!isInScope(existing)) continue;
+                objectStore.delete(existing.id);
+            }
+            records.forEach((record) => {
+                const getRequest = objectStore.get(record.id);
+                getRequest.onsuccess = () => {
+                    const existing = getRequest.result as T | undefined;
+                    objectStore.put({
+                        ...existing,
+                        ...record,
+                        created_at: existing?.created_at ?? now,
+                        updated_at: now,
+                    } as T);
+                };
+            });
+        };
+
+        await new Promise<void>((resolve) => {
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        });
+    } catch {
+        return;
+    }
+}
+
+export async function deleteRecords(employeeId: string, store: IndexedDbStore, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    try {
+        const tx = (await openDatabase(employeeId)).transaction(store, 'readwrite');
+        ids.forEach((id) => tx.objectStore(store).delete(id));
+        await new Promise<void>((resolve) => {
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        });
+    } catch {
+        return;
+    }
+}
+
+export async function clearStore(employeeId: string, store: IndexedDbStore): Promise<void> {
+    try {
+        const tx = (await openDatabase(employeeId)).transaction(store, 'readwrite');
+        tx.objectStore(store).clear();
+        await new Promise<void>((resolve) => {
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        });
+    } catch {
+        return;
+    }
+}

@@ -1,0 +1,61 @@
+import { redis, jitter, singleFlight, dropByPattern } from 'config/cache.config';
+import { err } from 'util/errors.util';
+import { toZonedUTCDay, toZonedUTCDayEnd } from 'util/timezone.util';
+import { REDIS_TTL, PAGE_SIZE, DETAILS_KEY, DETAILS_EMPLOYEE_PATTERN } from './details.constants';
+import { findEmployeeBasic, findPendingChainlistTasks, findPendingChecklistTasks } from './details.model';
+import { shapeChainlistDetail, shapeChecklistDetail } from './details.view';
+import type { DetailsListResult, ShapedDetail } from './details.types';
+
+const buildDetails = async (employeeId: string, start: Date, endOfDay: Date): Promise<ShapedDetail[]> => {
+    const employee = await findEmployeeBasic(employeeId);
+    if (!employee) throw err('Employee could not be found.', 404);
+
+    const [checklistTasks, chainlistTasks] = await Promise.all([
+        findPendingChecklistTasks(employeeId, start, endOfDay),
+        findPendingChainlistTasks(employeeId, start, endOfDay),
+    ]);
+
+    const now = new Date();
+    const todayStart = toZonedUTCDay(now);
+
+    const items = [
+        ...checklistTasks.map((t) => shapeChecklistDetail(t, todayStart)),
+        ...chainlistTasks.map((t) => shapeChainlistDetail(t, now)),
+    ];
+
+    items.sort((a, b) => new Date(a.planned_at).getTime() - new Date(b.planned_at).getTime());
+    return items;
+};
+
+export const listDetails = async (
+    employeeId: string,
+    from: Date,
+    to: Date,
+    page: number = 1,
+): Promise<DetailsListResult> => {
+    const start = toZonedUTCDay(from);
+    const endOfDay = toZonedUTCDayEnd(to);
+    const cacheKey = DETAILS_KEY(employeeId, start.toISOString(), endOfDay.toISOString());
+
+    const cached = await redis.get(cacheKey);
+    const items: ShapedDetail[] = cached
+        ? (JSON.parse(cached) as ShapedDetail[])
+        : await singleFlight(cacheKey, async () => {
+              const result = await buildDetails(employeeId, start, endOfDay);
+              await redis.set(cacheKey, JSON.stringify(result), 'EX', jitter(REDIS_TTL));
+              return result;
+          });
+
+    const total_pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    const safePage = Math.max(1, Math.min(page, total_pages));
+    const pageItems = items.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+    return {
+        details: pageItems,
+        pagination: { current_page: safePage, total_pages, has_next: safePage < total_pages },
+    };
+};
+
+export const invalidateDetails = async (employeeId: string): Promise<void> => {
+    await dropByPattern(DETAILS_EMPLOYEE_PATTERN(employeeId));
+};

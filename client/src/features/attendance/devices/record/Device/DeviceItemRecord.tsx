@@ -1,0 +1,54 @@
+import { OptionMenu } from 'components';
+import { VirtualizedGrid } from 'layouts';
+import { DeviceItem } from 'features/attendance/devices/series/Device';
+import { DeviceDialog } from 'features/attendance/devices/dialog/Device';
+import type { DeviceItemRecordProps } from './DeviceItemRecord.types';
+import { DEVICE_ITEM_GRID_MIN } from './DeviceItemRecord.model';
+import { useDeviceItemRecordViewModel } from './DeviceItemRecord.viewmodel';
+
+export default function DeviceItemRecord({
+    items,
+    hasFab,
+    onEdit,
+    onEmployees,
+    onRepair,
+    onRestore,
+    onRemove,
+}: DeviceItemRecordProps) {
+    const { menu, setAnchor, previewTarget, setPreviewTarget, menuItems, handleMenuClick, handleMenuOpen } =
+        useDeviceItemRecordViewModel(items, onEdit, onEmployees, onRepair, onRestore, onRemove);
+
+    if (items.length === 0) return null;
+
+    return (
+        <>
+            <DeviceDialog
+                isOpen={previewTarget !== null}
+                mode="view"
+                initialData={previewTarget}
+                onCancel={() => setPreviewTarget(null)}
+            />
+            <OptionMenu
+                anchor={menu?.anchor ?? null}
+                setAnchor={setAnchor}
+                items={menuItems}
+                onClick={(menuItem) => handleMenuClick(menuItem.id)}
+            />
+            <VirtualizedGrid
+                items={items}
+                minItemWidth={DEVICE_ITEM_GRID_MIN}
+                hasFab={hasFab}
+                getKey={(item) => item.id}
+                renderItem={(item, index) => (
+                    <DeviceItem
+                        key={item.id}
+                        item={item}
+                        isMenuOpen={menu?.id === item.id}
+                        index={index}
+                        onMenuOpen={handleMenuOpen}
+                    />
+                )}
+            />
+        </>
+    );
+}

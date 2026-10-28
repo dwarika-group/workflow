@@ -1,0 +1,1 @@
+export const BROADCAST_ITEM_GRID_MIN = 560;

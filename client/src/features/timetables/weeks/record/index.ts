@@ -1,0 +1,1 @@
+export { WeeksItemRecord } from './WeeksItemRecord';

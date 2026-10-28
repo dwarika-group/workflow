@@ -1,0 +1,161 @@
+import { useRef } from 'react';
+import { Box, Divider, InputAdornment, Stack, TextField } from '@mui/material';
+import ContentCopyIcon from '@mui/icons-material/ContentCopyTwoTone';
+import { TooltipButton, SectionLabel, SettingToggleRow } from 'components';
+import { ContentDialog, ContentDialogState } from 'components';
+import { FORM_SETTINGS } from './FormSettingsDialog.model';
+import type { FormSettingKey } from './FormSettingsDialog.model';
+import type { FormSettingsDialogProps } from './FormSettingsDialog.types';
+import { useFormSettingsDialogViewModel } from './FormSettingsDialog.viewmodel';
+import { APP_SPACING } from 'config/theme';
+
+function CopyField({ label, value, onCopy }: { label: string; value: string; onCopy: () => void }) {
+    const inputRef = useRef<HTMLInputElement>(null);
+    const scrollLeftRef = useRef(0);
+
+    return (
+        <TextField
+            fullWidth
+            label={label}
+            value={value}
+            inputRef={inputRef}
+            onBlur={() => {
+                const input = inputRef.current;
+                const scrollLeft = scrollLeftRef.current;
+                if (input) requestAnimationFrame(() => (input.scrollLeft = scrollLeft));
+            }}
+            slotProps={{
+                input: {
+                    readOnly: true,
+                    endAdornment: (
+                        <InputAdornment position="end" sx={{ mr: -0.6 }}>
+                            <TooltipButton label="Copy" aria-label={`Copy ${label}`} onClick={onCopy}>
+                                <ContentCopyIcon fontSize="inherit" />
+                            </TooltipButton>
+                        </InputAdornment>
+                    ),
+                },
+                htmlInput: {
+                    onScroll: (e: React.UIEvent<HTMLInputElement>) => {
+                        scrollLeftRef.current = e.currentTarget.scrollLeft;
+                    },
+                },
+            }}
+        />
+    );
+}
+
+export default function FormSettingsDialog(props: FormSettingsDialogProps) {
+    const { isOpen, canEdit, forceEnable = false, onCancel } = props;
+    const {
+        link,
+        endpoint,
+        photoUploadEndpoint,
+        documentUploadEndpoint,
+        bodyJson,
+        copyToClipboard,
+        formSettingDraft,
+        initialFormSettingRef,
+        handleToggle,
+        handleSave,
+        canViewIntegrationDetails,
+    } = useFormSettingsDialogViewModel(props);
+
+    const bindings: Record<FormSettingKey, { checked: boolean; onChange: (checked: boolean) => void }> = {
+        acceptInternalResponses: {
+            checked: formSettingDraft.setting_internal_form_enabled,
+            onChange: handleToggle('setting_internal_form_enabled'),
+        },
+        acceptExternalResponses: {
+            checked: formSettingDraft.setting_external_form_enabled,
+            onChange: handleToggle('setting_external_form_enabled'),
+        },
+    };
+
+    return (
+        <ContentDialog
+            isOpen={isOpen}
+            title="Form settings"
+            type="modify"
+            skipDirtyCheck={forceEnable}
+            onCancel={onCancel}
+            onConfirm={handleSave}
+        >
+            <ContentDialogState valid={true} current={formSettingDraft} initialRef={initialFormSettingRef} />
+            <Stack sx={{ gap: { xs: 1.5, sm: 3 } }} divider={<Divider sx={{ mx: { xs: -1.5, sm: -3 } }} />}>
+                <Stack spacing={APP_SPACING}>
+                    <CopyField label="Form Link" value={link} onCopy={() => copyToClipboard(link, 'Link')} />
+                    {canViewIntegrationDetails && (
+                        <>
+                            <CopyField
+                                label="Submission Endpoint POST"
+                                value={endpoint}
+                                onCopy={() => copyToClipboard(endpoint, 'Endpoint')}
+                            />
+                            <CopyField
+                                label="Photo Upload Endpoint POST"
+                                value={photoUploadEndpoint}
+                                onCopy={() => copyToClipboard(photoUploadEndpoint, 'Photo upload endpoint')}
+                            />
+                            <CopyField
+                                label="Document Upload Endpoint POST"
+                                value={documentUploadEndpoint}
+                                onCopy={() => copyToClipboard(documentUploadEndpoint, 'Document upload endpoint')}
+                            />
+                            <TextField
+                                fullWidth
+                                multiline
+                                label="Body JSON"
+                                value={bodyJson}
+                                slotProps={{
+                                    input: {
+                                        readOnly: true,
+                                        inputComponent: 'textarea',
+                                        endAdornment: (
+                                            <InputAdornment position="end" sx={{ mt: -0.5, mr: -0.6 }}>
+                                                <TooltipButton
+                                                    label="Copy"
+                                                    aria-label="Copy Body JSON"
+                                                    onClick={() => copyToClipboard(bodyJson, 'Body JSON')}
+                                                >
+                                                    <ContentCopyIcon fontSize="inherit" />
+                                                </TooltipButton>
+                                            </InputAdornment>
+                                        ),
+                                    },
+                                    htmlInput: {
+                                        sx: {
+                                            fontFamily: 'monospace',
+                                            fontSize: 13,
+                                            height: '100% !important',
+                                            overflowY: 'auto',
+                                        },
+                                    },
+                                }}
+                                sx={{
+                                    height: 224,
+                                    '& .MuiInputBase-root': { height: '100%', alignItems: 'flex-start' },
+                                }}
+                            />
+                        </>
+                    )}
+                </Stack>
+                <Box>
+                    <SectionLabel>Settings</SectionLabel>
+                    <Stack spacing={APP_SPACING}>
+                        {FORM_SETTINGS.map((setting) => (
+                            <SettingToggleRow
+                                key={setting.key}
+                                checked={bindings[setting.key].checked}
+                                onChange={bindings[setting.key].onChange}
+                                disabled={!canEdit}
+                                label={setting.name}
+                                description={setting.description}
+                            />
+                        ))}
+                    </Stack>
+                </Box>
+            </Stack>
+        </ContentDialog>
+    );
+}

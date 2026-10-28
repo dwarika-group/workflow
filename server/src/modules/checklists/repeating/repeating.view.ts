@@ -1,0 +1,20 @@
+import type { TaskRow } from 'modules/checklists/checklists.model';
+import type { RecurringRow } from './repeating.model';
+
+export const shapeRepeatingTask = (t: TaskRow) => ({
+    id: t.id,
+    repeating_id: t.repeating_id,
+    name: t.name,
+    priority: t.priority,
+    planned_at: t.planned_at,
+    completed_at: t.completed_at,
+    verified_at: t.verified_at,
+    frequency: t.repeating?.frequency ?? null,
+});
+
+export const shapeBlueprint = (r: RecurringRow) => ({
+    id: r.id,
+    name: r.name,
+    priority: r.priority,
+    frequency: r.frequency,
+});

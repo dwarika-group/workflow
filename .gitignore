@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+.firebase
+node_modules
+dist
+
+# multer
+uploads
+
+# hardware
+.pio
+
+.vscode

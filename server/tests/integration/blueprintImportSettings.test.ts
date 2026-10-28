@@ -1,0 +1,143 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { prisma } from 'config/database.config';
+import { importBlueprintFamily } from 'modules/pipelines/blueprints/blueprints.service';
+import { iImport } from 'modules/pipelines/blueprints/blueprints.validation';
+import { withStepSettings } from 'util/settings.util';
+import { createScope, pickEmployees } from '../fixtures';
+
+let scope = createScope();
+
+afterEach(async () => {
+    await scope.cleanup();
+    scope = createScope();
+});
+
+const rnd = () => Math.random().toString(36).slice(2, 10);
+
+const importFile = (phone: string, tag: string) => [
+    {
+        name: `Import settings ${tag}`,
+        description: 'Blueprint import keeps every step setting',
+        form_schema: [
+            { label: 'Customer', type: 'text', required: true, min: 1, max: 50, row: 1 },
+            { label: 'Additional Duration', type: 'duration', required: true, default: ['HOURS', 1], row: 2 },
+        ],
+        steps: [
+            {
+                type: 'STEP',
+                name: 'Import settings step one',
+                color: '#1E88E5',
+                duration: 90,
+                doer_phones: [phone],
+                setting_examine_timetable: true,
+                setting_notify_doers: true,
+                setting_file_upload: 'BLOCK_BOTH',
+                setting_remarks: true,
+                setting_record_location: true,
+                setting_additional_duration: true,
+                setting_yes_action: 'CONTINUE_JUMP',
+                setting_yes_jump_step_position: 2,
+                setting_no_action: 'RESTART_DUPLICATE',
+            },
+            {
+                type: 'STEP',
+                name: 'Import settings step two',
+                color: null,
+                duration: 60,
+                doer_phones: [phone],
+                setting_inherit_time: true,
+                setting_choose_doer: true,
+                setting_yes_action: 'PREVIOUS_PURGE',
+                setting_no_action: 'CONTINUE_JUMP',
+                setting_no_jump_step_position: 4,
+                setting_skip_action: 'CONTINUE_JUMP',
+                setting_skip_jump_step_position: 3,
+            },
+            {
+                type: 'STEP',
+                name: 'Import settings step three',
+                color: null,
+                duration: 0,
+                doer_phones: [phone],
+                setting_utility_mode: true,
+                setting_async_mode: true,
+                setting_remarks: true,
+                setting_file_upload: 'OPTIONAL',
+            },
+            {
+                type: 'STEP',
+                name: 'Import settings step four',
+                color: null,
+                duration: 30,
+                doer_phones: [phone],
+                setting_async_mode: true,
+                setting_choose_doer: true,
+                setting_skip_action: 'RESTART_PURGE',
+            },
+            {
+                type: 'LINK',
+                name: 'Import settings link step',
+                color: '#43A047',
+                link_index: 1,
+                setting_async_mode: true,
+                setting_independent_schema: true,
+                formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
+            },
+        ],
+    },
+    {
+        name: `Import settings target ${tag}`,
+        description: 'Linked blueprint for the import settings test',
+        form_schema: [
+            { label: 'Quantity', type: 'number', required: true, minLength: 1, maxLength: 5, row: 1 },
+            { label: 'Serial Number', type: 'serial', required: true, row: 2 },
+        ],
+        steps: [
+            {
+                type: 'STEP',
+                name: 'Import settings target step',
+                color: null,
+                duration: 60,
+                doer_phones: [phone],
+            },
+        ],
+    },
+];
+
+describe('blueprint import', () => {
+    it('stores every step setting from the file, including the yes, no and skip jumps', async () => {
+        const [doer] = await pickEmployees(1);
+        const { phone } = await prisma.employee.findUniqueOrThrow({ where: { id: doer!.id }, select: { phone: true } });
+        const file = iImport.schema.parse(importFile(phone, rnd())) as Parameters<typeof importBlueprintFamily>[0];
+
+        const created = await importBlueprintFamily(file);
+        const target = created.find((b) => b.name.startsWith('Import settings target'));
+        const main = created.find((b) => b !== target);
+        scope.track({ blueprintId: main!.id });
+        scope.track({ blueprintId: target!.id });
+
+        const steps = (
+            await prisma.pipelineBlueprintStep.findMany({
+                where: { blueprint_id: main!.id },
+                orderBy: { position: 'asc' },
+                include: { settings: true },
+            })
+        ).map(withStepSettings);
+        const idAt = (position: number) => steps[position]!.id;
+
+        file[0]!.steps.forEach((input, position) => {
+            const stored = steps[position]!;
+            expect(stored).toMatchObject({ name: input.name, color: input.color, type: input.type });
+            for (const [key, value] of Object.entries(input)) {
+                if (key.endsWith('_jump_step_position')) {
+                    const jumpKey = key.replace('_jump_step_position', '_jump_step_id') as keyof typeof stored;
+                    expect(stored[jumpKey], `${position}.${key}`).toBe(value === null ? null : idAt(value as number));
+                } else if (key.startsWith('setting_') || key === 'formula_data') {
+                    expect(stored[key as keyof typeof stored], `${position}.${key}`).toEqual(value);
+                }
+            }
+        });
+        expect(steps[0]!.duration).toBe(90);
+        expect(steps[4]!.link_blueprint_id).toBe(target!.id);
+    });
+});

@@ -1,0 +1,384 @@
+import { z } from 'zod';
+import type { ValidationSchema } from 'middleware/validation.middleware';
+import {
+    MAX_FORM_FIELDS,
+    LABEL_MAX_CHARS,
+    HINT_MAX_CHARS,
+    MAX_BLUEPRINTS,
+    MAX_STEPS_PER_BLUEPRINT,
+    MAX_FORMULA_FIELDS,
+    FORMULA_LABEL_MAX_CHARS,
+    FORMULA_MAX_CHARS,
+} from './blueprints.constants';
+
+const paramSchema = z.object({ blueprint_id: z.string().cuid() });
+export const iBlueprintParam: ValidationSchema = { schema: paramSchema, type: 'params' };
+export type BlueprintParam = z.infer<typeof paramSchema>;
+
+const stepParamSchema = z.object({ blueprint_id: z.string().cuid(), step_id: z.string().cuid() });
+export const iStepParam: ValidationSchema = { schema: stepParamSchema, type: 'params' };
+
+const MAX_FIELDS_PER_ROW = 3;
+const DURATION_UNIT_MAX: Record<string, number> = { MINUTES: 59, HOURS: 23, DAYS: 29, MONTHS: 12 };
+
+const formFieldSchema = z
+    .object({
+        label: z.string().min(1).max(LABEL_MAX_CHARS),
+        type: z.enum(['text', 'number', 'options', 'photos', 'documents', 'duration', 'serial']),
+        required: z.boolean().optional(),
+        regex: z.string().min(1).max(200).optional(),
+        error: z.string().min(1).max(200).optional(),
+        hint: z.string().min(1).max(HINT_MAX_CHARS).optional(),
+        min: z.number().int().optional(),
+        max: z.number().int().optional(),
+        minLength: z.number().int().optional(),
+        maxLength: z.number().int().optional(),
+        options: z
+            .array(z.union([z.string(), z.number()]))
+            .min(1)
+            .optional(),
+        default: z.union([z.string(), z.number(), z.tuple([z.string(), z.number()])]).optional(),
+        row: z.number().int().min(1).optional(),
+    })
+    .strict()
+    .refine((field) => !((field.type === 'photos' || field.type === 'documents') && field.row !== undefined), {
+        message: 'Row not allowed here.',
+        path: ['row'],
+    })
+    .refine((field) => !((field.type === 'duration' || field.type === 'serial') && field.regex !== undefined), {
+        message: 'Regex not allowed here.',
+        path: ['regex'],
+    })
+    .refine((field) => !(field.type === 'number' && field.regex !== undefined), {
+        message: 'Regex not allowed here.',
+        path: ['regex'],
+    })
+    .refine((field) => !((field.type === 'duration' || field.type === 'serial') && field.required !== true), {
+        message: 'Field must be required.',
+        path: ['required'],
+    })
+    .refine((field) => !(field.type === 'text' && field.min === undefined), {
+        message: 'Min value is required.',
+        path: ['min'],
+    })
+    .refine((field) => !(field.type === 'text' && field.max === undefined), {
+        message: 'Max value is required.',
+        path: ['max'],
+    })
+    .refine((field) => !(field.type === 'number' && field.minLength === undefined), {
+        message: 'Min length is required.',
+        path: ['minLength'],
+    })
+    .refine((field) => !(field.type === 'number' && field.maxLength === undefined), {
+        message: 'Max length is required.',
+        path: ['maxLength'],
+    })
+    .refine((field) => !(field.min !== undefined && field.max !== undefined && field.min > field.max), {
+        message: 'Min cannot be greater than max.',
+        path: ['min'],
+    })
+    .refine(
+        (field) =>
+            !(field.minLength !== undefined && field.maxLength !== undefined && field.minLength > field.maxLength),
+        { message: 'Min length cannot be greater than max length.', path: ['minLength'] },
+    )
+    .refine(
+        (field) =>
+            !(
+                (field.type === 'photos' || field.type === 'documents' || field.type === 'serial') &&
+                field.default !== undefined
+            ),
+        {
+            message: 'Default not allowed here.',
+            path: ['default'],
+        },
+    )
+    .refine((field) => !(field.type === 'text' && field.default !== undefined && typeof field.default !== 'string'), {
+        message: 'Default must be text.',
+        path: ['default'],
+    })
+    .refine((field) => !(field.type === 'number' && field.default !== undefined && typeof field.default !== 'number'), {
+        message: 'Default must be a number.',
+        path: ['default'],
+    })
+    .refine(
+        (field) => {
+            if (field.type !== 'duration' || field.default === undefined) return true;
+            if (!Array.isArray(field.default)) return false;
+            const [unit, amount] = field.default;
+            const max = DURATION_UNIT_MAX[unit];
+            return max !== undefined && Number.isInteger(amount) && amount >= 1 && amount <= max;
+        },
+        {
+            message: 'Default is out of range.',
+            path: ['default'],
+        },
+    )
+    .refine(
+        (field) =>
+            !(
+                field.type === 'options' &&
+                field.default !== undefined &&
+                !(field.options ?? []).map(String).includes(String(field.default))
+            ),
+        { message: 'Default must be an option.', path: ['default'] },
+    );
+
+const COUNTED_TYPES = ['text', 'number', 'options'];
+
+const formSchemaArray = z
+    .array(formFieldSchema)
+    .refine((fields) => fields.some((f) => f.type !== 'duration' && f.type !== 'serial'), {
+        message: 'At least one field required.',
+    })
+    .refine((fields) => new Set(fields.map((f) => f.label)).size === fields.length, {
+        message: 'Schema labels must be unique.',
+    })
+    .refine((fields) => fields.filter((f) => COUNTED_TYPES.includes(f.type)).length <= MAX_FORM_FIELDS, {
+        message: 'Field limit has been reached.',
+    })
+    .refine(
+        (fields) => {
+            const rowCounts = new Map<number, number>();
+            for (const field of fields) {
+                if (typeof field.row !== 'number') continue;
+                rowCounts.set(field.row, (rowCounts.get(field.row) ?? 0) + 1);
+            }
+            return [...rowCounts.values()].every((count) => count <= MAX_FIELDS_PER_ROW);
+        },
+        { message: 'Too many fields in row.' },
+    )
+    .refine((fields) => fields.filter((f) => f.type === 'photos').length <= 1, {
+        message: 'Only one photos field.',
+    })
+    .refine((fields) => fields.filter((f) => f.type === 'documents').length <= 1, {
+        message: 'Only one documents field.',
+    })
+    .refine((fields) => fields.filter((f) => f.type === 'duration').length <= 1, {
+        message: 'Only one duration field.',
+    })
+    .refine((fields) => fields.filter((f) => f.type === 'serial').length <= 1, {
+        message: 'Only one serial field.',
+    })
+    .refine(
+        (fields) => {
+            const durationRow = fields.find((f) => f.type === 'duration')?.row;
+            if (typeof durationRow !== 'number') return true;
+            return fields.filter((f) => f.row === durationRow).length === 1;
+        },
+        { message: 'Duration field must be alone.' },
+    );
+
+const createSchema = z.object({
+    name: z.string().min(5).max(100),
+    description: z.string().min(10).max(250),
+    form_schema: formSchemaArray,
+});
+export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
+
+const updateSchema = z.object({
+    name: z.string().min(5).max(100),
+    description: z.string().min(10).max(250),
+});
+export const iUpdate: ValidationSchema = { schema: updateSchema, type: 'body' };
+
+const formUpdateSchema = z.object({
+    form_schema: formSchemaArray,
+});
+export const iFormUpdate: ValidationSchema = { schema: formUpdateSchema, type: 'body' };
+
+const STEP_ACTION_ENUM = z.enum([
+    'CONTINUE_NEXT',
+    'CONTINUE_JUMP',
+    'PREVIOUS_PURGE',
+    'RESTART_PURGE',
+    'RESTART_DUPLICATE',
+    'STOP',
+]);
+const stepColorSchema = z
+    .string()
+    .regex(/^#[0-9A-Fa-f]{6}$/)
+    .nullable()
+    .default(null);
+
+const formulaFieldSchema = z.object({
+    label: z.string().min(1).max(FORMULA_LABEL_MAX_CHARS),
+    formula: z.string().min(1).max(FORMULA_MAX_CHARS),
+});
+
+const formulaArraySchema = z
+    .array(formulaFieldSchema)
+    .max(MAX_FORMULA_FIELDS)
+    .refine((fields) => new Set(fields.map((f) => f.label)).size === fields.length, {
+        message: 'Formula labels must be unique.',
+    })
+    .nullable()
+    .default(null);
+
+const normalStepFieldsSchema = z.object({
+    type: z.literal('STEP').default('STEP'),
+    doer_ids: z.array(z.string().cuid()).min(1, 'At least one doer required.').max(10, 'Max 10 doers per step.'),
+    name: z.string().min(10).max(100),
+    color: stepColorSchema,
+    duration: z.coerce.number().int().min(0).optional(),
+    setting_async_mode: z.boolean().default(false),
+    setting_inherit_time: z.boolean().default(false),
+    setting_examine_timetable: z.boolean().default(false),
+    setting_notify_doers: z.boolean().default(false),
+    setting_choose_doer: z.boolean().default(false),
+    setting_file_upload: z.enum(['DISABLED', 'OPTIONAL', 'BLOCK_YES', 'BLOCK_NO', 'BLOCK_BOTH']).default('DISABLED'),
+    setting_remarks: z.boolean().default(false),
+    setting_record_location: z.boolean().default(false),
+    setting_additional_duration: z.boolean().default(false),
+    setting_utility_mode: z.boolean().default(false),
+    setting_yes_action: STEP_ACTION_ENUM.default('CONTINUE_NEXT'),
+    setting_yes_jump_step_id: z.string().cuid().nullable().default(null),
+    setting_no_action: STEP_ACTION_ENUM.default('STOP'),
+    setting_no_jump_step_id: z.string().cuid().nullable().default(null),
+    setting_skip_action: STEP_ACTION_ENUM.default('CONTINUE_NEXT'),
+    setting_skip_jump_step_id: z.string().cuid().nullable().default(null),
+});
+
+const linkStepFieldsSchema = z.object({
+    type: z.literal('LINK'),
+    name: z.string().min(10).max(100),
+    color: stepColorSchema,
+    link_blueprint_id: z.string().cuid(),
+    setting_async_mode: z.boolean().default(false),
+    setting_independent_schema: z.boolean().default(false),
+    formula_data: formulaArraySchema,
+});
+
+interface UtilityRuleFields {
+    setting_utility_mode: boolean;
+    duration?: number;
+    setting_remarks: boolean;
+    setting_file_upload: string;
+}
+
+const hasStepDuration = (step: UtilityRuleFields): boolean => step.setting_utility_mode || (step.duration ?? 0) >= 1;
+
+const hasUtilityOutput = (step: UtilityRuleFields): boolean =>
+    !step.setting_utility_mode || step.setting_remarks || step.setting_file_upload !== 'DISABLED';
+
+const stepCreateSchema = z
+    .discriminatedUnion('type', [normalStepFieldsSchema, linkStepFieldsSchema])
+    .refine(
+        (step) =>
+            step.type !== 'LINK' ||
+            step.setting_independent_schema ||
+            !step.formula_data ||
+            step.formula_data.length === 0,
+        { message: 'Computed columns require Independent Schema.', path: ['formula_data'] },
+    )
+    .refine((step) => step.type !== 'STEP' || hasStepDuration(step), {
+        message: 'Duration must be at least 1 minute.',
+        path: ['duration'],
+    })
+    .refine((step) => step.type !== 'STEP' || hasUtilityOutput(step), {
+        message: 'Enable Doer Remarks or File Upload for a utility step.',
+        path: ['setting_remarks'],
+    })
+    .refine(
+        (step) =>
+            step.type !== 'STEP' || step.setting_yes_action !== 'CONTINUE_JUMP' || !!step.setting_yes_jump_step_id,
+        { message: 'Yes Step is required for Continue (Jump).', path: ['setting_yes_jump_step_id'] },
+    )
+    .refine(
+        (step) => step.type !== 'STEP' || step.setting_no_action !== 'CONTINUE_JUMP' || !!step.setting_no_jump_step_id,
+        { message: 'No Step is required for Continue (Jump).', path: ['setting_no_jump_step_id'] },
+    )
+    .refine(
+        (step) =>
+            step.type !== 'STEP' ||
+            !step.setting_choose_doer ||
+            step.setting_skip_action !== 'CONTINUE_JUMP' ||
+            !!step.setting_skip_jump_step_id,
+        { message: 'Skip Step is required for Continue (Jump).', path: ['setting_skip_jump_step_id'] },
+    );
+export const iStepCreate: ValidationSchema = { schema: stepCreateSchema, type: 'body' };
+export const iStepUpdate: ValidationSchema = iStepCreate;
+
+const stepSwapSchema = z.object({
+    step_a_id: z.string().cuid(),
+    step_b_id: z.string().cuid(),
+});
+export const iStepSwap: ValidationSchema = { schema: stepSwapSchema, type: 'body' };
+
+const stepMoveSchema = z.object({
+    step_a_id: z.string().cuid(),
+    step_b_id: z.string().cuid(),
+});
+export const iStepMove: ValidationSchema = { schema: stepMoveSchema, type: 'body' };
+
+const PHONE_REGEX = /^\d{10}$/;
+
+const importDoerStepSchema = normalStepFieldsSchema
+    .omit({
+        doer_ids: true,
+        setting_yes_jump_step_id: true,
+        setting_no_jump_step_id: true,
+        setting_skip_jump_step_id: true,
+    })
+    .extend({
+        doer_phones: z
+            .array(z.string().regex(PHONE_REGEX))
+            .min(1, 'At least one doer required.')
+            .max(10, 'Max 10 doers per step.'),
+        setting_yes_jump_step_position: z.number().int().min(0).nullable().default(null),
+        setting_no_jump_step_position: z.number().int().min(0).nullable().default(null),
+        setting_skip_jump_step_position: z.number().int().min(0).nullable().default(null),
+    });
+
+const importLinkStepSchema = linkStepFieldsSchema.omit({ link_blueprint_id: true }).extend({
+    link_index: z.number().int().min(0),
+});
+
+const importStepSchema = z
+    .discriminatedUnion('type', [importDoerStepSchema, importLinkStepSchema])
+    .refine(
+        (step) =>
+            step.type !== 'LINK' ||
+            step.setting_independent_schema ||
+            !step.formula_data ||
+            step.formula_data.length === 0,
+        { message: 'Computed columns require Independent Schema.', path: ['formula_data'] },
+    )
+    .refine((step) => step.type !== 'STEP' || hasStepDuration(step), {
+        message: 'Duration must be at least 1 minute.',
+        path: ['duration'],
+    })
+    .refine((step) => step.type !== 'STEP' || hasUtilityOutput(step), {
+        message: 'Enable Doer Remarks or File Upload for a utility step.',
+        path: ['setting_remarks'],
+    });
+
+const importBlueprintItemSchema = createSchema.extend({
+    steps: z.array(importStepSchema).min(1).max(MAX_STEPS_PER_BLUEPRINT),
+});
+
+const importSchema = z.array(importBlueprintItemSchema).min(1).max(MAX_BLUEPRINTS);
+export const iImport: ValidationSchema = { schema: importSchema, type: 'body' };
+
+const blueprintSearchSchema = z.object({
+    q: z.string().min(1).max(50),
+    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+    year: z.coerce.number().int().min(2026).max(2100).optional(),
+});
+export const iBlueprintSearch: ValidationSchema = { schema: blueprintSearchSchema, type: 'query' };
+
+export type StepParam = z.infer<typeof stepParamSchema>;
+export type FormField = z.infer<typeof formFieldSchema>;
+export type FormulaField = z.infer<typeof formulaFieldSchema>;
+export type CreateBody = z.infer<typeof createSchema>;
+export type UpdateBody = z.infer<typeof updateSchema>;
+export type FormUpdateBody = z.infer<typeof formUpdateSchema>;
+export type NormalStepFields = z.infer<typeof normalStepFieldsSchema>;
+export type LinkStepFields = z.infer<typeof linkStepFieldsSchema>;
+export type StepCreateBody = z.infer<typeof stepCreateSchema>;
+export type ImportBody = z.infer<typeof importSchema>;
+export type ImportBlueprintItem = z.infer<typeof importBlueprintItemSchema>;
+export type ImportStepItem = z.infer<typeof importStepSchema>;
+export type StepSwapBody = z.infer<typeof stepSwapSchema>;
+export type StepMoveBody = z.infer<typeof stepMoveSchema>;
+export type BlueprintSearchQuery = z.infer<typeof blueprintSearchSchema>;

@@ -1,0 +1,219 @@
+name: Deploy target
+
+on:
+    workflow_call:
+        inputs:
+            target:
+                description: staging or production
+                type: string
+                required: true
+            prefix:
+                description: STAGING or PRODUCTION, the start of the names that differ per environment
+                type: string
+                required: true
+            workflow_file:
+                description: the workflow whose last successful run marks what is already deployed
+                type: string
+                required: true
+            sha:
+                description: the commit to deploy, empty for the commit that started the run
+                type: string
+                default: ''
+            everything:
+                description: deploy web, api and redis even if they did not change
+                type: boolean
+                default: false
+
+jobs:
+    changes:
+        runs-on: ubuntu-24.04
+        permissions:
+            actions: read
+            contents: read
+        outputs:
+            web: ${{ steps.targets.outputs.web }}
+            api: ${{ steps.targets.outputs.api }}
+            redis: ${{ steps.targets.outputs.redis }}
+            app_key: ${{ steps.key.outputs.app_key }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Find what changed since the last successful deploy
+              id: targets
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  REPO: ${{ github.repository }}
+                  BRANCH: ${{ github.ref_name }}
+                  WORKFLOW_FILE: ${{ inputs.workflow_file }}
+                  TARGET_SHA: ${{ inputs.sha || github.sha }}
+                  FORCE_ALL: ${{ inputs.everything }}
+              run: bash .github/scripts/deploy-targets.sh
+
+            - name: Generate the app key for this build
+              id: key
+              if: steps.targets.outputs.web == 'true' || steps.targets.outputs.api == 'true'
+              run: echo "app_key=$(openssl rand -hex 32)" >> "$GITHUB_OUTPUT"
+
+    web:
+        needs: [changes, api]
+        if: needs.changes.outputs.web == 'true'
+        runs-on: ubuntu-24.04
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  ref: ${{ inputs.sha || github.sha }}
+
+            - name: Setup Node
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 22
+                  cache: npm
+                  cache-dependency-path: client/package-lock.json
+
+            - name: Build frontend
+              working-directory: client
+              env:
+                  TARGET: ${{ inputs.target }}
+                  PREFIX: ${{ inputs.prefix }}
+                  CLIENT_DOMAIN: ${{ vars[format('{0}_CLIENT_DOMAIN', inputs.prefix)] }}
+                  VITE_APP_KEY: ${{ needs.changes.outputs.app_key }}
+                  VITE_APP_NAME: ${{ vars[format('{0}_VITE_APP_NAME', inputs.prefix)] }}
+                  VITE_ORG_TYPE: ${{ vars[format('{0}_VITE_ORG_TYPE', inputs.prefix)] }}
+                  VITE_UNDO_DELAY: ${{ vars[format('{0}_VITE_UNDO_DELAY', inputs.prefix)] }}
+                  VITE_TIMEZONE: ${{ vars[format('{0}_VITE_TIMEZONE', inputs.prefix)] }}
+                  VITE_LS_KEY: ${{ vars[format('{0}_VITE_LS_KEY', inputs.prefix)] }}
+                  VITE_DEFAULT_COUNTRY_CODE: ${{ vars[format('{0}_VITE_DEFAULT_COUNTRY_CODE', inputs.prefix)] }}
+                  VITE_MAX_TIMELINE_TABS: ${{ vars[format('{0}_VITE_MAX_TIMELINE_TABS', inputs.prefix)] }}
+                  VITE_BLE_SERVICE_UUID: ${{ vars[format('{0}_VITE_BLE_SERVICE_UUID', inputs.prefix)] }}
+                  VITE_BLE_RX_UUID: ${{ vars[format('{0}_VITE_BLE_RX_UUID', inputs.prefix)] }}
+                  VITE_BLE_TX_UUID: ${{ vars[format('{0}_VITE_BLE_TX_UUID', inputs.prefix)] }}
+              run: |
+                  case "$CLIENT_DOMAIN" in ""|*[!a-z0-9.-]*) echo "::error::The ${PREFIX}_CLIENT_DOMAIN variable must be a bare domain such as app.example.com"; exit 1;; esac
+                  missing=""
+                  for name in VITE_APP_NAME VITE_ORG_TYPE VITE_UNDO_DELAY VITE_TIMEZONE VITE_LS_KEY VITE_DEFAULT_COUNTRY_CODE VITE_MAX_TIMELINE_TABS VITE_BLE_SERVICE_UUID VITE_BLE_RX_UUID VITE_BLE_TX_UUID; do test -n "${!name}" || missing="$missing $name"; done
+                  test -z "$missing" || { echo "::error::These are empty or missing in GitHub for $TARGET (their names start with ${PREFIX}_):$missing"; exit 1; }
+                  export VITE_API_URL="https://api.$CLIENT_DOMAIN"
+                  npm ci
+                  npm run build
+
+            - name: Deploy frontend to Firebase Hosting
+              uses: FirebaseExtended/action-hosting-deploy@v0
+              with:
+                  firebaseServiceAccount: ${{ secrets[format('{0}_FIREBASE_SERVICE_ACCOUNT', inputs.prefix)] }}
+                  projectId: ${{ vars[format('{0}_FIREBASE_PROJECT_ID', inputs.prefix)] }}
+                  channelId: live
+                  entryPoint: client
+
+    api:
+        needs: changes
+        if: needs.changes.outputs.api == 'true'
+        runs-on: ubuntu-24.04
+        env:
+            FLY_CONFIG: ${{ inputs.target == 'production' && 'fly.toml' || 'fly.staging.toml' }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  ref: ${{ inputs.sha || github.sha }}
+
+            - name: Setup flyctl
+              uses: superfly/flyctl-actions/setup-flyctl@master
+
+            - name: Inject runtime environment
+              working-directory: server
+              env:
+                  FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_API_TOKEN', inputs.prefix)] }}
+                  TARGET: ${{ inputs.target }}
+                  PREFIX: ${{ inputs.prefix }}
+                  CLIENT_DOMAIN: ${{ vars[format('{0}_CLIENT_DOMAIN', inputs.prefix)] }}
+                  APP_KEY: ${{ needs.changes.outputs.app_key }}
+                  DB_HOST: ${{ vars[format('{0}_DB_HOST', inputs.prefix)] }}
+                  DB_PORT: ${{ vars[format('{0}_DB_PORT', inputs.prefix)] }}
+                  DB_DIRECT_HOST: ${{ vars[format('{0}_DB_DIRECT_HOST', inputs.prefix)] }}
+                  DB_DIRECT_PORT: ${{ vars[format('{0}_DB_DIRECT_PORT', inputs.prefix)] }}
+                  DB_NAME: ${{ vars[format('{0}_DB_NAME', inputs.prefix)] }}
+                  DB_USER: ${{ secrets[format('{0}_DB_USER', inputs.prefix)] }}
+                  DB_PASSWORD: ${{ secrets[format('{0}_DB_PASSWORD', inputs.prefix)] }}
+                  UPSTASH_BLOB_TOKEN: ${{ secrets[format('{0}_UPSTASH_BLOB_TOKEN', inputs.prefix)] }}
+                  MAYTAPI_PRODUCT_ID: ${{ secrets[format('{0}_MAYTAPI_PRODUCT_ID', inputs.prefix)] }}
+                  MAYTAPI_PHONE_ID: ${{ secrets[format('{0}_MAYTAPI_PHONE_ID', inputs.prefix)] }}
+                  MAYTAPI_API_KEY: ${{ secrets[format('{0}_MAYTAPI_API_KEY', inputs.prefix)] }}
+                  GMAIL_EMAIL_ID: ${{ secrets[format('{0}_GMAIL_EMAIL_ID', inputs.prefix)] }}
+                  GMAIL_APP_KEY: ${{ secrets[format('{0}_GMAIL_APP_KEY', inputs.prefix)] }}
+                  JWT_ACCESS_SECRET: ${{ secrets[format('{0}_JWT_ACCESS_SECRET', inputs.prefix)] }}
+                  JWT_REFRESH_SECRET: ${{ secrets[format('{0}_JWT_REFRESH_SECRET', inputs.prefix)] }}
+                  REDIS_PASSWORD: ${{ secrets[format('{0}_REDIS_PASSWORD', inputs.prefix)] }}
+                  APP_NAME: ${{ vars[format('{0}_APP_NAME', inputs.prefix)] }}
+                  APP_DEBUG: ${{ vars[format('{0}_APP_DEBUG', inputs.prefix)] }}
+                  APP_PORT: ${{ vars[format('{0}_APP_PORT', inputs.prefix)] }}
+                  APP_HTTPS: ${{ vars[format('{0}_APP_HTTPS', inputs.prefix)] }}
+                  CLIENT_PORT: ${{ vars[format('{0}_CLIENT_PORT', inputs.prefix)] }}
+                  CLIENT_HTTPS: ${{ vars[format('{0}_CLIENT_HTTPS', inputs.prefix)] }}
+                  JWT_ACCESS_TTL: ${{ vars[format('{0}_JWT_ACCESS_TTL', inputs.prefix)] }}
+                  JWT_REFRESH_TTL: ${{ vars[format('{0}_JWT_REFRESH_TTL', inputs.prefix)] }}
+                  DB_SSL: ${{ vars[format('{0}_DB_SSL', inputs.prefix)] }}
+                  REDIS_HOST: ${{ vars[format('{0}_REDIS_HOST', inputs.prefix)] }}
+                  REDIS_PORT: ${{ vars[format('{0}_REDIS_PORT', inputs.prefix)] }}
+                  REDIS_TLS: ${{ vars[format('{0}_REDIS_TLS', inputs.prefix)] }}
+                  REDIS_DB: ${{ vars[format('{0}_REDIS_DB', inputs.prefix)] }}
+                  REDIS_TTL: ${{ vars[format('{0}_REDIS_TTL', inputs.prefix)] }}
+                  RATE_LIMIT_MAX: ${{ vars[format('{0}_RATE_LIMIT_MAX', inputs.prefix)] }}
+                  ATTENDANCE_MIN: ${{ vars[format('{0}_ATTENDANCE_MIN', inputs.prefix)] }}
+                  PAGINATION_MAX: ${{ vars[format('{0}_PAGINATION_MAX', inputs.prefix)] }}
+                  TIMEZONE: ${{ vars[format('{0}_TIMEZONE', inputs.prefix)] }}
+              run: |
+                  case "$CLIENT_DOMAIN" in ""|*[!a-z0-9.-]*) echo "::error::The ${PREFIX}_CLIENT_DOMAIN variable must be a bare domain such as app.example.com"; exit 1;; esac
+                  test -n "$APP_KEY" || { echo "::error::No app key was generated for this run"; exit 1; }
+                  names="DB_HOST DB_PORT DB_DIRECT_HOST DB_DIRECT_PORT DB_NAME DB_USER DB_PASSWORD UPSTASH_BLOB_TOKEN MAYTAPI_PRODUCT_ID MAYTAPI_PHONE_ID MAYTAPI_API_KEY GMAIL_EMAIL_ID GMAIL_APP_KEY JWT_ACCESS_SECRET JWT_REFRESH_SECRET REDIS_PASSWORD
+                      APP_NAME APP_DEBUG APP_PORT APP_HTTPS CLIENT_PORT CLIENT_HTTPS JWT_ACCESS_TTL JWT_REFRESH_TTL DB_SSL REDIS_HOST REDIS_PORT REDIS_TLS REDIS_DB REDIS_TTL RATE_LIMIT_MAX ATTENDANCE_MIN PAGINATION_MAX TIMEZONE"
+                  missing=""
+                  for name in $names; do test -n "${!name}" || missing="$missing $name"; done
+                  test -z "$missing" || { echo "::error::These are empty or missing in GitHub for $TARGET (the ones that differ per environment start with ${PREFIX}_):$missing"; exit 1; }
+                  args=("APP_KEY=$APP_KEY" "CLIENT_HOST=$CLIENT_DOMAIN" "COOKIE_DOMAIN=.$CLIENT_DOMAIN")
+                  for name in $names; do args+=("$name=${!name}"); done
+                  flyctl secrets set --stage --config "$FLY_CONFIG" "${args[@]}"
+
+            - name: Deploy API to Fly.io
+              working-directory: server
+              run: flyctl deploy --remote-only --ha=false --config "$FLY_CONFIG"
+              env:
+                  FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_API_TOKEN', inputs.prefix)] }}
+
+    redis:
+        needs: changes
+        if: needs.changes.outputs.redis == 'true'
+        runs-on: ubuntu-24.04
+        env:
+            FLY_CONFIG: ${{ inputs.target == 'production' && 'fly.toml' || 'fly.staging.toml' }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  ref: ${{ inputs.sha || github.sha }}
+
+            - name: Setup flyctl
+              uses: superfly/flyctl-actions/setup-flyctl@master
+
+            - name: Set the Redis password
+              working-directory: redis
+              env:
+                  FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_REDIS_TOKEN', inputs.prefix)] }}
+                  PREFIX: ${{ inputs.prefix }}
+                  REDIS_PASSWORD: ${{ secrets[format('{0}_REDIS_PASSWORD', inputs.prefix)] }}
+              run: |
+                  test -n "$REDIS_PASSWORD" || { echo "::error::The ${PREFIX}_REDIS_PASSWORD secret is empty"; exit 1; }
+                  flyctl secrets set --stage --config "$FLY_CONFIG" "REDIS_PASSWORD=$REDIS_PASSWORD"
+
+            - name: Deploy Redis to Fly.io
+              working-directory: redis
+              run: flyctl deploy --remote-only --ha=false --config "$FLY_CONFIG"
+              env:
+                  FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_REDIS_TOKEN', inputs.prefix)] }}

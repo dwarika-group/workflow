@@ -1,0 +1,1 @@
+export { DeviceAverageCard } from './DeviceAverageCard';

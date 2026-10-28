@@ -1,0 +1,172 @@
+import { describe, it, expect, vi } from 'vitest';
+import { buildBlueprintExport, validateBlueprintImport } from 'features/pipelines/shared/utility/blueprintTransfer';
+import type {
+    PipelineBlueprintData,
+    PipelineStep,
+    FormFieldSchema,
+} from 'features/pipelines/blueprints/series/BlueprintItem.types';
+import type { Employee } from 'providers/EmployeeProvider';
+
+vi.mock('components/FormEngine', () => import('components/FormEngine/FormEngine.model'));
+vi.mock('@mui/icons-material/DeviceHubTwoTone', () => ({ default: () => null }));
+vi.mock('@mui/icons-material/ArchitectureTwoTone', () => ({ default: () => null }));
+vi.mock('@mui/icons-material/RepeatTwoTone', () => ({ default: () => null }));
+
+const STAMP = '2026-10-27T00:00:00.000Z';
+const DOER = { id: 'e1', phone: '7029015143', is_deleted: false, is_pending: false } as unknown as Employee;
+
+const step = (blueprint: string, position: number, overrides: Partial<PipelineStep> = {}): PipelineStep => ({
+    id: `${blueprint}-s${position}`,
+    position,
+    name: `Export settings step number ${position + 1}`,
+    color: null,
+    type: 'STEP',
+    duration: 60,
+    setting_async_mode: false,
+    setting_inherit_time: false,
+    setting_examine_timetable: false,
+    setting_notify_doers: false,
+    setting_choose_doer: false,
+    setting_file_upload: 'DISABLED',
+    setting_remarks: false,
+    setting_record_location: false,
+    setting_additional_duration: false,
+    setting_utility_mode: false,
+    setting_independent_schema: false,
+    formula_data: null,
+    setting_yes_action: 'CONTINUE_NEXT',
+    setting_yes_jump_step_id: null,
+    setting_no_action: 'STOP',
+    setting_no_jump_step_id: null,
+    setting_skip_action: 'CONTINUE_NEXT',
+    setting_skip_jump_step_id: null,
+    link_blueprint: null,
+    doer_ids: [DOER.id],
+    created_at: STAMP,
+    updated_at: STAMP,
+    ...overrides,
+});
+
+const blueprint = (
+    id: string,
+    name: string,
+    form_schema: FormFieldSchema[],
+    steps: PipelineStep[],
+): PipelineBlueprintData => ({
+    id,
+    name,
+    description: 'Blueprint export keeps every step setting',
+    form_schema,
+    steps,
+    has_projects: false,
+    parents: [],
+    setting_independent_schema: false,
+    created_at: STAMP,
+    updated_at: STAMP,
+});
+
+const main = blueprint(
+    'main',
+    'Export settings main',
+    [
+        { label: 'Customer', type: 'text', required: true, min: 1, max: 50, row: 1 },
+        { label: 'Additional Duration', type: 'duration', required: true, default: ['HOURS', 1], row: 2 },
+    ] as FormFieldSchema[],
+    [
+        step('main', 0, {
+            color: '#1E88E5',
+            duration: 90,
+            setting_examine_timetable: true,
+            setting_notify_doers: true,
+            setting_file_upload: 'BLOCK_BOTH',
+            setting_remarks: true,
+            setting_record_location: true,
+            setting_additional_duration: true,
+            setting_yes_action: 'CONTINUE_JUMP',
+            setting_yes_jump_step_id: 'main-s2',
+            setting_no_action: 'RESTART_DUPLICATE',
+        }),
+        step('main', 1, {
+            setting_inherit_time: true,
+            setting_choose_doer: true,
+            setting_yes_action: 'PREVIOUS_PURGE',
+            setting_no_action: 'CONTINUE_JUMP',
+            setting_no_jump_step_id: 'main-s4',
+            setting_skip_action: 'CONTINUE_JUMP',
+            setting_skip_jump_step_id: 'main-s3',
+        }),
+        step('main', 2, {
+            duration: 0,
+            setting_utility_mode: true,
+            setting_async_mode: true,
+            setting_remarks: true,
+            setting_file_upload: 'OPTIONAL',
+        }),
+        step('main', 3, { setting_async_mode: true, setting_choose_doer: true, setting_skip_action: 'RESTART_PURGE' }),
+        step('main', 4, {
+            type: 'LINK',
+            color: '#43A047',
+            duration: 0,
+            setting_async_mode: true,
+            setting_independent_schema: true,
+            formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
+            link_blueprint: { id: 'target', name: 'Export settings target' },
+            doer_ids: [],
+        }),
+    ],
+);
+
+const target = blueprint(
+    'target',
+    'Export settings target',
+    [
+        { label: 'Quantity', type: 'number', required: true, minLength: 1, maxLength: 5, row: 1 },
+        { label: 'Serial Number', type: 'serial', required: true, row: 2 },
+    ] as FormFieldSchema[],
+    [step('target', 0)],
+);
+
+const settingKeys = (s: PipelineStep) =>
+    Object.keys(s).filter((key) => key.startsWith('setting_') || key === 'formula_data') as (keyof PipelineStep)[];
+
+describe('blueprint export', () => {
+    const file = buildBlueprintExport('main', [main, target], [DOER]);
+    const [exportedMain] = file.blueprints;
+
+    it('writes every setting of a regular step, with jumps as step positions', () => {
+        main.steps
+            .filter((s) => s.type === 'STEP')
+            .forEach((s) => {
+                const exported = exportedMain!.steps[s.position] as unknown as Record<string, unknown>;
+                for (const key of settingKeys(s)) {
+                    if (key === 'setting_independent_schema' || key === 'formula_data') continue;
+                    if (key.endsWith('_jump_step_id')) {
+                        const positionKey = key.replace('_jump_step_id', '_jump_step_position');
+                        const jumpTo = s[key] as string | null;
+                        expect(exported[positionKey], `${s.position}.${positionKey}`).toBe(
+                            jumpTo ? main.steps.findIndex((t) => t.id === jumpTo) : null,
+                        );
+                    } else {
+                        expect(exported[key], `${s.position}.${key}`).toEqual(s[key]);
+                    }
+                }
+                expect(exported).toMatchObject({ name: s.name, color: s.color, duration: s.duration });
+            });
+    });
+
+    it('writes the settings of a link step', () => {
+        expect(exportedMain!.steps[4]).toEqual({
+            type: 'LINK',
+            name: main.steps[4]!.name,
+            color: '#43A047',
+            link_index: 1,
+            setting_async_mode: true,
+            setting_independent_schema: true,
+            formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
+        });
+    });
+
+    it('produces a file that passes the import checks', () => {
+        expect(validateBlueprintImport(file, [], [DOER])).toEqual([]);
+    });
+});

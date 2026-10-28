@@ -1,0 +1,1 @@
+export const BLUEPRINT_ITEM_GRID_MIN = 560;

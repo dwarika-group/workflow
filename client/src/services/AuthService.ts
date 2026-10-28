@@ -1,0 +1,132 @@
+import {
+    apiCall,
+    apiInterceptor,
+    getCsrfToken,
+    busySignal,
+    operationQueue,
+    ApiEndpoint,
+    hasFieldError,
+} from './apiClient';
+import { apiUrl } from './apiOrigin';
+import type { AuthUser, Permission } from 'providers/AuthProvider/AuthProvider.types';
+import { mapPermissions } from 'providers/AuthProvider/AuthProvider.model';
+
+export interface AuthSession {
+    employee: AuthUser;
+    permissions: Permission[];
+}
+
+export type RequestOTPResponse =
+    { success: true; message: string; expiresAt: number } | { success: false; message: string; phoneRejected: boolean };
+
+export interface VerifyOTPResponse {
+    success: boolean;
+    session?: AuthSession;
+    message: string;
+    expired?: boolean;
+}
+
+function mapUser(data: {
+    id: string;
+    name: string;
+    phone: string;
+    designation: string;
+    avatar_url?: string | null;
+    note: string;
+    is_owner?: boolean;
+}): AuthUser {
+    return {
+        id: data.id,
+        name: data.name ?? '',
+        phone: data.phone,
+        designation: data.designation,
+        avatar_url: data.avatar_url ?? undefined,
+        note: data.note,
+        is_owner: data.is_owner ?? false,
+    };
+}
+
+export const AuthService = {
+    async requestOTP(payload: { phone: string }): Promise<RequestOTPResponse> {
+        const res = await apiCall<{ expires_at: number }>(ApiEndpoint.auth.requestOtp, {
+            body: payload,
+            includeAuth: false,
+            queueOnOffline: true,
+        });
+        if (res.success) return { success: true, message: res.message ?? '', expiresAt: res.data!.expires_at };
+        return { success: false, message: res.message ?? '', phoneRejected: hasFieldError(res, 'phone') };
+    },
+
+    async verifyOTP(payload: { phone: string; otp: string }): Promise<VerifyOTPResponse> {
+        const res = await apiCall<{
+            employee: {
+                id: string;
+                name: string;
+                phone: string;
+                designation: string;
+                avatar_url?: string;
+                note: string;
+                is_owner: boolean;
+            };
+            permissions: Array<{ module: string; status: 'READ' | 'WRITE' }>;
+        }>(ApiEndpoint.auth.verifyOtp, {
+            body: payload,
+            includeAuth: false,
+            queueOnOffline: true,
+        });
+
+        if (!res.success || !res.data) {
+            const errorData = res.data as { expired?: boolean } | undefined;
+            return { success: false, message: res.message ?? '', expired: errorData?.expired };
+        }
+
+        return {
+            success: true,
+            message: res.message ?? '',
+            session: {
+                employee: mapUser(res.data.employee),
+                permissions: mapPermissions(res.data.permissions),
+            },
+        };
+    },
+
+    async refreshToken(): Promise<
+        { success: false; networkError?: boolean } | { success: true; session: AuthSession }
+    > {
+        const release = busySignal.push();
+        try {
+            const res = await fetch(apiUrl('/api/v1/authenticate/token/refresh'), {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json',
+                    certificate: import.meta.env.VITE_APP_KEY,
+                    'X-Client-Time': String(Date.now()),
+                    'X-CSRF-Token': getCsrfToken(),
+                },
+            });
+            const json = await res.json();
+            apiInterceptor.reportServerDown(false);
+            apiInterceptor.reportClockSkew(json.data?.clock_skew ? (json.message ?? '') : null);
+            if (!json.success || !json.data?.employee) return { success: false };
+            return {
+                success: true,
+                session: {
+                    employee: mapUser(json.data.employee),
+                    permissions: mapPermissions(json.data.permissions ?? []),
+                },
+            };
+        } catch {
+            apiInterceptor.reportServerDown(true);
+            return { success: false, networkError: true };
+        } finally {
+            release();
+        }
+    },
+
+    async logout(): Promise<void> {
+        try {
+            await operationQueue.runOrQueue(ApiEndpoint.auth.logout, {}, undefined, { includeAuth: false });
+        } catch {}
+    },
+};

@@ -1,0 +1,80 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from 'config/database.config';
+import { getDateTokens, matchesAny } from 'util/search.util';
+import { SEARCH_TASK_SELECT } from './checklists.constants';
+
+export type TaskRow = Prisma.ChecklistTaskGetPayload<{ select: typeof SEARCH_TASK_SELECT }>;
+
+type Client = Prisma.TransactionClient;
+
+export const runTransaction = <T>(fn: (tx: Client) => Promise<T>): Promise<T> => prisma.$transaction(fn);
+
+export const findTaskById = (id: string): Promise<TaskRow | null> =>
+    prisma.checklistTask.findUnique({ where: { id }, select: SEARCH_TASK_SELECT });
+export const findTasksByIds = (ids: string[]): Promise<TaskRow[]> =>
+    prisma.checklistTask.findMany({ where: { id: { in: ids } }, select: SEARCH_TASK_SELECT });
+
+export const findTaskBasic = (id: string) =>
+    prisma.checklistTask.findUnique({
+        where: { id },
+        select: { id: true, assigner_id: true, doer_id: true, completed_at: true, verified_at: true },
+    });
+
+export const findTaskForComplete = (id: string) =>
+    prisma.checklistTask.findUnique({
+        where: { id },
+        select: {
+            id: true,
+            doer_id: true,
+            assigner_id: true,
+            completed_at: true,
+            verified_at: true,
+            repeating_id: true,
+        },
+    });
+
+export const updateTask = (
+    id: string,
+    data: Prisma.ChecklistTaskUncheckedUpdateManyInput,
+    guard: Prisma.ChecklistTaskWhereInput = {},
+    client: Client = prisma,
+): Promise<number> => client.checklistTask.updateMany({ where: { id, ...guard }, data }).then((r) => r.count);
+
+export const updateTaskPlannedAt = (
+    id: string,
+    planned_at: Date,
+    guard: Prisma.ChecklistTaskWhereInput = {},
+): Promise<number> =>
+    prisma.checklistTask.updateMany({ where: { id, ...guard }, data: { planned_at } }).then((r) => r.count);
+
+export const deleteTask = (id: string, guard: Prisma.ChecklistTaskWhereInput = {}): Promise<number> =>
+    prisma.checklistTask.deleteMany({ where: { id, ...guard } }).then((r) => r.count);
+
+export const createSingleTask = (
+    data: Prisma.ChecklistTaskUncheckedCreateInput,
+    client: Client = prisma,
+): Promise<TaskRow> => client.checklistTask.create({ data, select: SEARCH_TASK_SELECT });
+
+export const findTasksForSearch = (where: Prisma.ChecklistTaskWhereInput, order: string): Promise<TaskRow[]> =>
+    prisma.checklistTask.findMany({
+        where,
+        select: SEARCH_TASK_SELECT,
+        orderBy: { planned_at: order === 'OLDEST' ? 'asc' : 'desc' },
+    });
+
+export const findTasksByWhere = (where: Prisma.ChecklistTaskWhereInput): Promise<TaskRow[]> =>
+    prisma.checklistTask.findMany({ where, select: SEARCH_TASK_SELECT, orderBy: { planned_at: 'asc' } });
+
+export const matchesTaskTerm = (t: TaskRow, term: string): boolean =>
+    matchesAny(
+        term,
+        t.name,
+        t.priority,
+        getDateTokens(t.planned_at),
+        t.doer?.name,
+        t.doer?.department,
+        t.doer?.designation,
+        t.assigner?.name,
+        t.assigner?.department,
+        t.assigner?.designation,
+    );

@@ -1,0 +1,808 @@
+import { useState, useEffect } from 'react';
+import { getAllRecords, putRecord, deleteRecords, clearStore } from 'services/indexedDb';
+import { newCuid } from 'utils/cuid';
+import { API_ORIGIN, apiUrl } from 'services/apiOrigin';
+
+type BusyListener = () => void;
+
+let busyCount = 0;
+const busyListeners = new Set<BusyListener>();
+
+function notifyBusy(): void {
+    busyListeners.forEach((l) => l());
+}
+
+export const busySignal = {
+    push(): () => void {
+        busyCount++;
+        notifyBusy();
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            busyCount--;
+            notifyBusy();
+        };
+    },
+    isBusy(): boolean {
+        return busyCount > 0;
+    },
+    subscribe(l: BusyListener): () => void {
+        busyListeners.add(l);
+        return () => busyListeners.delete(l);
+    },
+};
+
+export function useIsBusy(): boolean {
+    const [busy, setBusy] = useState(() => busySignal.isBusy());
+    useEffect(() => busySignal.subscribe(() => setBusy(busySignal.isBusy())), []);
+    return busy;
+}
+
+type RateLimitListener = (releasedAt: Date, message: string) => void;
+type ClockSkewListener = (message: string | null) => void;
+type ServerDownListener = (isDown: boolean) => void;
+type SessionExpiredListener = () => void;
+type TokenRefresher = () => Promise<boolean>;
+
+class ApiInterceptor {
+    private rateLimitListeners = new Set<RateLimitListener>();
+    private clockSkewListeners = new Set<ClockSkewListener>();
+    private serverDownListeners = new Set<ServerDownListener>();
+    private sessionExpiredListeners = new Set<SessionExpiredListener>();
+    private tokenRefresher: TokenRefresher | null = null;
+    private tokenState: 'ok' | 'refreshing' | 'expired' = 'refreshing';
+    private refreshWaiters: Array<(ok: boolean) => void> = [];
+
+    triggerRateLimit(releasedAt: Date, message: string): void {
+        this.rateLimitListeners.forEach((l) => l(releasedAt, message));
+    }
+
+    subscribeRateLimit(listener: RateLimitListener): () => void {
+        this.rateLimitListeners.add(listener);
+        return () => this.rateLimitListeners.delete(listener);
+    }
+
+    reportClockSkew(message: string | null): void {
+        this.clockSkewListeners.forEach((l) => l(message));
+    }
+
+    subscribeClockSkew(listener: ClockSkewListener): () => void {
+        this.clockSkewListeners.add(listener);
+        return () => this.clockSkewListeners.delete(listener);
+    }
+
+    reportServerDown(isDown: boolean): void {
+        this.serverDownListeners.forEach((l) => l(isDown));
+    }
+
+    subscribeServerDown(listener: ServerDownListener): () => void {
+        this.serverDownListeners.add(listener);
+        return () => this.serverDownListeners.delete(listener);
+    }
+
+    setTokenRefresher(fn: TokenRefresher): void {
+        this.tokenRefresher = fn;
+    }
+
+    resetSession(): void {
+        this.tokenState = 'ok';
+        this.flushWaiters(true);
+    }
+
+    forceExpire(): void {
+        this.tokenState = 'expired';
+        this.flushWaiters(false);
+    }
+
+    acquireToken(): Promise<boolean> {
+        if (this.tokenState === 'expired') return Promise.resolve(false);
+        if (this.tokenState === 'ok') return Promise.resolve(true);
+        return new Promise((resolve) => this.refreshWaiters.push(resolve));
+    }
+
+    triggerRefresh(): void {
+        if (this.tokenState !== 'ok') return;
+        this.tokenState = 'refreshing';
+        void this.doRefresh();
+    }
+
+    private async doRefresh(): Promise<void> {
+        if (!this.tokenRefresher) {
+            this.tokenState = 'expired';
+            this.flushWaiters(false);
+            this.sessionExpiredListeners.forEach((l) => l());
+            return;
+        }
+        const ok = await this.tokenRefresher();
+        if (ok) {
+            this.tokenState = 'ok';
+            this.flushWaiters(true);
+        } else {
+            this.tokenState = 'expired';
+            this.flushWaiters(false);
+            this.sessionExpiredListeners.forEach((l) => l());
+        }
+    }
+
+    private flushWaiters(ok: boolean): void {
+        const waiters = this.refreshWaiters.splice(0);
+        waiters.forEach((resolve) => resolve(ok));
+    }
+
+    subscribeSessionExpired(listener: SessionExpiredListener): () => void {
+        this.sessionExpiredListeners.add(listener);
+        return () => this.sessionExpiredListeners.delete(listener);
+    }
+}
+
+export const apiInterceptor = new ApiInterceptor();
+
+const BASE = `${API_ORIGIN}/api/v1`;
+
+export interface ApiResponse<T = unknown> {
+    success: boolean;
+    message?: string;
+    data?: T;
+    auth?: { access_token: string; refresh_token?: string };
+    error?: unknown;
+    httpStatus?: number;
+}
+
+export class ServerValidationError extends Error {
+    readonly fieldErrors: Record<string, string[]>;
+    constructor(message: string, fieldErrors: Record<string, string[]>) {
+        super(message);
+        this.name = 'ServerValidationError';
+        this.fieldErrors = fieldErrors;
+    }
+}
+
+export function parseFieldErrors(res: { httpStatus?: number; error?: unknown }): Record<string, string[]> | null {
+    if (res.httpStatus !== 422) return null;
+    const error = res.error;
+    if (!error || typeof error !== 'object' || Array.isArray(error)) return null;
+    return error as Record<string, string[]>;
+}
+
+export function hasFieldError(res: { error?: unknown }, field: string): boolean {
+    const error = res.error;
+    if (!error || typeof error !== 'object' || Array.isArray(error)) return false;
+    return Array.isArray((error as Record<string, unknown>)[field]);
+}
+
+export function throwOnFailure(
+    res: { success: boolean; message?: string; httpStatus?: number; error?: unknown },
+    fallbackMessage: string,
+): never {
+    const fieldErrors = parseFieldErrors(res);
+    if (fieldErrors) throw new ServerValidationError(res.message || fallbackMessage, fieldErrors);
+    throw new Error(res.message || fallbackMessage);
+}
+
+function reportClockSkew(json: { data?: unknown; message?: string }): void {
+    const data = json.data as { clock_skew?: boolean } | undefined;
+    apiInterceptor.reportClockSkew(data?.clock_skew ? (json.message ?? '') : null);
+}
+
+export function getCsrfToken(): string {
+    return (
+        document.cookie
+            .split('; ')
+            .find((r) => r.startsWith('csrf='))
+            ?.split('=')[1] ?? ''
+    );
+}
+
+async function fetchFile(path: string): Promise<Blob | null> {
+    const headers = { certificate: import.meta.env.VITE_APP_KEY, 'X-Client-Time': String(Date.now()) };
+    try {
+        if (!(await apiInterceptor.acquireToken())) return null;
+        let res = await fetch(apiUrl(path), { credentials: 'include', cache: 'no-store', headers });
+        if (res.status === 401) {
+            apiInterceptor.triggerRefresh();
+            if (!(await apiInterceptor.acquireToken())) return null;
+            res = await fetch(apiUrl(path), { credentials: 'include', cache: 'no-store', headers });
+        }
+        const isGatewayError = res.status === 502 || res.status === 503 || res.status === 504;
+        if (!isGatewayError) apiInterceptor.reportServerDown(false);
+        if (!res.ok) return null;
+        return await res.blob();
+    } catch {
+        apiInterceptor.reportServerDown(true);
+        return null;
+    }
+}
+
+const FETCH_RETRY_DELAYS_MS = [300, 600, 1200, 2400];
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function withNetworkRetry<T>(fn: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fn();
+        } catch (err) {
+            if (attempt >= FETCH_RETRY_DELAYS_MS.length) throw err;
+            await sleep(FETCH_RETRY_DELAYS_MS[attempt]!);
+        }
+    }
+}
+
+async function fetchWithTokenRenewal(
+    makeFetch: () => Promise<Response>,
+    includeAuth: boolean,
+): Promise<Response | null> {
+    const res = await makeFetch();
+    if (res.status !== 401 || !includeAuth) return res;
+    apiInterceptor.triggerRefresh();
+    if (!(await apiInterceptor.acquireToken())) return null;
+    return makeFetch();
+}
+
+async function uploadFile<T>(
+    path: string,
+    formData: FormData,
+    method = 'POST',
+    includeAuth = true,
+): Promise<ApiResponse<T>> {
+    if (includeAuth && !(await apiInterceptor.acquireToken())) {
+        return { success: false, message: 'Session expired.' };
+    }
+
+    const release = busySignal.push();
+
+    const makeFetch = (): Promise<Response> => {
+        const csrf = getCsrfToken();
+        return fetch(`${BASE}${path}`, {
+            method,
+            credentials: 'include',
+            headers: {
+                certificate: import.meta.env.VITE_APP_KEY,
+                'X-Client-Time': String(Date.now()),
+                ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+            },
+            body: formData,
+        });
+    };
+
+    try {
+        const json = await withNetworkRetry(async (): Promise<ApiResponse<T>> => {
+            const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
+            if (!res) return { success: false, message: 'Session expired.' };
+            const body = (await res.json()) as ApiResponse<T>;
+            return { ...body, httpStatus: res.status };
+        });
+        apiInterceptor.reportServerDown(false);
+        reportClockSkew(json);
+        return json;
+    } catch {
+        apiInterceptor.reportServerDown(true);
+        return { success: false, message: 'Please check your connection.' };
+    } finally {
+        release();
+    }
+}
+
+async function request<T>(path: string, method: string, body?: unknown, includeAuth = true): Promise<ApiResponse<T>> {
+    if (includeAuth && !(await apiInterceptor.acquireToken())) {
+        return { success: false, message: 'Session expired.' };
+    }
+
+    const release = busySignal.push();
+
+    const makeFetch = (): Promise<Response> => {
+        const headers: Record<string, string> = {
+            'Content-Type': 'application/json',
+            certificate: import.meta.env.VITE_APP_KEY,
+            'X-Client-Time': String(Date.now()),
+        };
+        if (method !== 'GET' && method !== 'HEAD') {
+            const csrf = getCsrfToken();
+            if (csrf) headers['X-CSRF-Token'] = csrf;
+        }
+        return fetch(`${BASE}${path}`, {
+            method,
+            credentials: 'include',
+            headers,
+            ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        });
+    };
+
+    try {
+        const json = await withNetworkRetry(async (): Promise<ApiResponse<T>> => {
+            const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
+            if (!res) return { success: false, message: 'Session expired.' };
+            const parsed = (await res.json()) as ApiResponse<T>;
+            if (res.status === 429) {
+                const resetHeader = res.headers.get('X-RateLimit-Reset');
+                const releaseAt =
+                    resetHeader ?? String((parsed as ApiResponse<{ release_at?: number }>).data?.release_at ?? '');
+                if (releaseAt) {
+                    apiInterceptor.triggerRateLimit(new Date(parseInt(releaseAt, 10) * 1000), parsed.message ?? '');
+                }
+            }
+            return { ...parsed, httpStatus: res.status };
+        });
+        apiInterceptor.reportServerDown(false);
+        reportClockSkew(json);
+        return json;
+    } catch {
+        apiInterceptor.reportServerDown(true);
+        return { success: false, message: 'Please check your connection.' };
+    } finally {
+        release();
+    }
+}
+
+export const api = {
+    get: <T>(path: string, includeAuth = true) => request<T>(path, 'GET', undefined, includeAuth),
+    post: <T>(path: string, body: unknown, includeAuth = true) => request<T>(path, 'POST', body, includeAuth),
+    put: <T>(path: string, body: unknown, includeAuth = true) => request<T>(path, 'PUT', body, includeAuth),
+    patch: <T>(path: string, body: unknown, includeAuth = true) => request<T>(path, 'PATCH', body, includeAuth),
+    delete: <T>(path: string, includeAuth = true) => request<T>(path, 'DELETE', undefined, includeAuth),
+    upload: <T>(path: string, formData: FormData, method = 'POST', includeAuth = true) =>
+        uploadFile<T>(path, formData, method, includeAuth),
+    file: (path: string) => fetchFile(path),
+};
+
+type QueueListener = (v: number) => void;
+type VoidListener = () => void;
+
+let queueCount = 0;
+const queueListeners = new Set<QueueListener>();
+const clearListeners = new Set<VoidListener>();
+const sessionListeners = new Set<VoidListener>();
+
+export const queueSignal = {
+    set: (v: number) => {
+        queueCount = v;
+        queueListeners.forEach((l) => l(v));
+    },
+    get: () => queueCount,
+    subscribe: (cb: QueueListener) => {
+        queueListeners.add(cb);
+        return () => {
+            queueListeners.delete(cb);
+        };
+    },
+    requestClear: () => {
+        clearListeners.forEach((l) => l());
+    },
+    onClear: (cb: VoidListener) => {
+        clearListeners.add(cb);
+        return () => {
+            clearListeners.delete(cb);
+        };
+    },
+    requestSessionWipe: () => {
+        sessionListeners.forEach((l) => l());
+    },
+    onSessionWipe: (cb: VoidListener) => {
+        sessionListeners.add(cb);
+        return () => {
+            sessionListeners.delete(cb);
+        };
+    },
+};
+
+export function useToastCount(): number {
+    const [count, setCount] = useState(() => queueSignal.get());
+    useEffect(() => queueSignal.subscribe(setCount), []);
+    return count;
+}
+
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+interface EndpointDef {
+    method: HttpMethod;
+    path: string;
+}
+
+const apiRegistry = {
+    employee: {
+        getList: { method: 'GET', path: '/employees/list' },
+        getEmployee: { method: 'GET', path: '/employees/:id/show' },
+        search: { method: 'GET', path: '/employees/search' },
+        create: { method: 'POST', path: '/employees/create' },
+        update: { method: 'PATCH', path: '/employees/:id/modify' },
+        deactivate: { method: 'DELETE', path: '/employees/:id/deactivate' },
+        reactivate: { method: 'PATCH', path: '/employees/:id/reactivate' },
+        uploadAttachment: { method: 'PUT', path: '/employees/:id/upload/:type/modify' },
+        removeAttachment: { method: 'DELETE', path: '/employees/:id/upload/:type/remove' },
+        uploadRecordFile: { method: 'PUT', path: '/employees/:id/records/:recordId/upload' },
+        removeRecordFile: { method: 'DELETE', path: '/employees/:id/records/:recordId/upload' },
+        checkUnique: { method: 'POST', path: '/employees/check' },
+        getAttachment: { method: 'GET', path: '/employees/:id/upload/:type/:filename/show' },
+        getRecordFile: { method: 'GET', path: '/employees/:id/records/:filename/show' },
+    },
+    broadcast: {
+        getList: { method: 'GET', path: '/broadcasts/list' },
+        search: { method: 'GET', path: '/broadcasts/search' },
+        create: { method: 'POST', path: '/broadcasts/create' },
+        withdraw: { method: 'DELETE', path: '/broadcasts/:id/withdraw' },
+        discontinue: { method: 'PATCH', path: '/broadcasts/:id/discontinue' },
+    },
+    checklist: {
+        listUnplanned: { method: 'GET', path: '/checklists/unplanned/list' },
+        listDelegated: { method: 'GET', path: '/checklists/delegated/list' },
+        listRepeating: { method: 'GET', path: '/checklists/repeating/list' },
+        search: { method: 'GET', path: '/checklists/:type/search' },
+        blueprintList: { method: 'GET', path: '/checklists/repeating/blueprint/list' },
+        create: { method: 'POST', path: '/checklists/create' },
+        complete: { method: 'PATCH', path: '/checklists/:id/complete' },
+        verify: { method: 'PATCH', path: '/checklists/delegated/:id/verify' },
+        postpone: { method: 'PATCH', path: '/checklists/:id/postpone' },
+        withdraw: { method: 'DELETE', path: '/checklists/:id/withdraw' },
+        discontinue: { method: 'DELETE', path: '/checklists/repeating/:id/discontinue' },
+        revision: { method: 'PATCH', path: '/checklists/delegated/:id/revision' },
+    },
+    note: {
+        save: { method: 'PUT', path: '/employees/me/note/modify' },
+    },
+    timetable: {
+        listWeeks: { method: 'GET', path: '/timetables/weeks/list' },
+        listHolidays: { method: 'GET', path: '/timetables/holidays/list' },
+        listClosures: { method: 'GET', path: '/timetables/closures/list' },
+        listLeaves: { method: 'GET', path: '/timetables/leaves/list' },
+        createClosure: { method: 'POST', path: '/timetables/closures/create' },
+        updateClosure: { method: 'PUT', path: '/timetables/closures/:id/modify' },
+        withdrawClosure: { method: 'DELETE', path: '/timetables/closures/:id/withdraw' },
+        createLeave: { method: 'POST', path: '/timetables/leaves/create' },
+        updateLeave: { method: 'PUT', path: '/timetables/leaves/:id/modify' },
+        withdrawLeave: { method: 'DELETE', path: '/timetables/leaves/:id/withdraw' },
+        updateWeek: { method: 'PUT', path: '/timetables/weeks/:day/modify' },
+        updateHoliday: { method: 'PUT', path: '/timetables/holidays/:id/modify' },
+    },
+    attendance: {
+        listDevices: { method: 'GET', path: '/attendance/devices/list' },
+        createDevice: { method: 'POST', path: '/attendance/devices/create' },
+        updateDevice: { method: 'PUT', path: '/attendance/devices/:id/modify' },
+        removeDevice: { method: 'DELETE', path: '/attendance/devices/:id/remove' },
+        listRecords: { method: 'GET', path: '/attendance/records/:employeeId/list' },
+    },
+    chainlist: {
+        formSetting: { method: 'PUT', path: '/chainlists/project/:projectId/form/setting' },
+        formUpload: {
+            method: 'POST',
+            path: '/chainlists/project/:projectId/blueprint/:blueprintId/timeline/form/upload/:type/create',
+        },
+        rowFileRemove: { method: 'DELETE', path: '/chainlists/project/:projectId/row/:rowId/upload/:type/remove' },
+        taskAction: { method: 'PATCH', path: '/chainlists/project/:projectId/task/:taskId/action' },
+        taskDoer: { method: 'PATCH', path: '/chainlists/project/:projectId/task/:taskId/doer' },
+        taskRemarks: { method: 'PATCH', path: '/chainlists/project/:projectId/task/:taskId/remarks' },
+        taskUpload: { method: 'POST', path: '/chainlists/project/:projectId/task/:taskId/upload/:type/create' },
+        taskFileRemove: {
+            method: 'DELETE',
+            path: '/chainlists/project/:projectId/task/:taskId/upload/:type/remove',
+        },
+        timelineOptions: { method: 'GET', path: '/chainlists/timeline/options' },
+        timelineListRows: { method: 'GET', path: '/chainlists/timeline/project/:projectId/list' },
+        timelineListMoreRows: { method: 'GET', path: '/chainlists/timeline/project/:projectId/list' },
+        timelineSearchRows: { method: 'GET', path: '/chainlists/timeline/project/:projectId/search' },
+        timelineSearchMoreRows: { method: 'GET', path: '/chainlists/timeline/project/:projectId/search' },
+        timelineRowCreate: { method: 'POST', path: '/chainlists/timeline/project/:projectId/row/create' },
+        timelineRowRemove: { method: 'DELETE', path: '/chainlists/timeline/project/:projectId/row/:rowId/remove' },
+        workspaceListTasks: { method: 'GET', path: '/chainlists/workspace/blueprint/:blueprintId/list' },
+        workspaceListMoreTasks: { method: 'GET', path: '/chainlists/workspace/blueprint/:blueprintId/list' },
+        workspaceSearchTasks: { method: 'GET', path: '/chainlists/workspace/blueprint/:blueprintId/search' },
+        workspaceSearchMoreTasks: {
+            method: 'GET',
+            path: '/chainlists/workspace/blueprint/:blueprintId/search',
+        },
+        publicFormShow: {
+            method: 'GET',
+            path: '/chainlists/project/:projectId/blueprint/:blueprintId/form/show',
+        },
+        publicFormCreate: {
+            method: 'POST',
+            path: '/chainlists/project/:projectId/blueprint/:blueprintId/form/create',
+        },
+        publicFormUpload: {
+            method: 'POST',
+            path: '/chainlists/project/:projectId/blueprint/:blueprintId/form/upload/:type/create',
+        },
+        getFormAttachment: {
+            method: 'GET',
+            path: '/chainlists/project/:projectId/blueprint/:blueprintId/form/upload/:type/:filename/show',
+        },
+        getTaskAttachment: {
+            method: 'GET',
+            path: '/chainlists/project/:projectId/task/:taskId/upload/:type/:filename/show',
+        },
+    },
+    pipeline: {
+        listBlueprints: { method: 'GET', path: '/pipelines/blueprints/list' },
+        searchBlueprints: { method: 'GET', path: '/pipelines/blueprints/search' },
+        createBlueprint: { method: 'POST', path: '/pipelines/blueprints/create' },
+        importBlueprints: { method: 'POST', path: '/pipelines/blueprints/import' },
+        updateBlueprint: { method: 'PUT', path: '/pipelines/blueprints/:blueprintId/modify' },
+        removeBlueprint: { method: 'DELETE', path: '/pipelines/blueprints/:blueprintId/remove' },
+        updateBlueprintSchema: { method: 'PUT', path: '/pipelines/blueprints/:blueprintId/schema/modify' },
+        createStep: { method: 'POST', path: '/pipelines/blueprints/:blueprintId/steps/create' },
+        updateStep: { method: 'PUT', path: '/pipelines/blueprints/:blueprintId/steps/:stepId/modify' },
+        removeStep: { method: 'DELETE', path: '/pipelines/blueprints/:blueprintId/steps/:stepId/remove' },
+        swapSteps: { method: 'PATCH', path: '/pipelines/blueprints/:blueprintId/steps/swap' },
+        moveSteps: { method: 'PATCH', path: '/pipelines/blueprints/:blueprintId/steps/move' },
+        listProjects: { method: 'GET', path: '/pipelines/projects/list' },
+        searchProjects: { method: 'GET', path: '/pipelines/projects/search' },
+        createProjects: { method: 'POST', path: '/pipelines/projects/create' },
+        updateProject: { method: 'PUT', path: '/pipelines/projects/:id/modify' },
+        removeProject: { method: 'DELETE', path: '/pipelines/projects/:id/remove' },
+        listRepeating: { method: 'GET', path: '/pipelines/repeating/list' },
+        searchRepeating: { method: 'GET', path: '/pipelines/repeating/search' },
+        checkRepeatingLimit: { method: 'GET', path: '/pipelines/repeating/check' },
+        createRepeating: { method: 'POST', path: '/pipelines/repeating/create' },
+        discontinueRepeating: { method: 'DELETE', path: '/pipelines/repeating/:id/discontinue' },
+    },
+    performance: {
+        analyze: { method: 'GET', path: '/performance/analyze/:employeeId/show' },
+        listDetails: { method: 'GET', path: '/performance/details/:employeeId/show' },
+        listDiscredits: { method: 'GET', path: '/performance/discredits/:employeeId/list' },
+        searchDiscredits: { method: 'GET', path: '/performance/discredits/:employeeId/search' },
+        createDiscredits: { method: 'POST', path: '/performance/discredits/create' },
+        updateDiscredit: { method: 'PUT', path: '/performance/discredits/:id/modify' },
+        withdrawDiscredit: { method: 'DELETE', path: '/performance/discredits/:id/withdraw' },
+    },
+    auth: {
+        requestOtp: { method: 'POST', path: '/authenticate/otp/request' },
+        verifyOtp: { method: 'POST', path: '/authenticate/otp/verify' },
+        logout: { method: 'POST', path: '/authenticate/token/revoke' },
+    },
+} as const satisfies Record<string, Record<string, EndpointDef>>;
+
+type ApiRegistry = typeof apiRegistry;
+
+type EndpointIds<T> = { [K in keyof T & string]: T[K] extends EndpointDef ? `${K}` : EndpointIds<T[K]> };
+
+function buildEndpointIds<T extends object>(tree: T, prefix: string): unknown {
+    const ids: Record<string, unknown> = {};
+    for (const key of Object.keys(tree)) {
+        const value = (tree as Record<string, unknown>)[key];
+        const id = prefix ? `${prefix}.${key}` : key;
+        ids[key] =
+            value && typeof value === 'object' && 'method' in value && 'path' in value
+                ? id
+                : buildEndpointIds(value as object, id);
+    }
+    return ids;
+}
+
+export const ApiEndpoint = buildEndpointIds(apiRegistry, '') as EndpointIds<ApiRegistry>;
+
+type DeepLeafValues<T> = T extends string ? T : { [K in keyof T]: DeepLeafValues<T[K]> }[keyof T];
+export type ApiEndpoint = DeepLeafValues<EndpointIds<ApiRegistry>>;
+
+const flatRegistry: Record<string, EndpointDef> = {};
+(function flattenRegistry(tree: object, prefix: string): void {
+    for (const key of Object.keys(tree)) {
+        const value = (tree as Record<string, unknown>)[key];
+        const id = prefix ? `${prefix}.${key}` : key;
+        if (value && typeof value === 'object' && 'method' in value && 'path' in value) {
+            flatRegistry[id] = value as EndpointDef;
+        } else {
+            flattenRegistry(value as object, id);
+        }
+    }
+})(apiRegistry, '');
+
+function resolveEndpoint(endpoint: ApiEndpoint): EndpointDef {
+    return flatRegistry[endpoint]!;
+}
+
+function resolvePath(path: string, params?: Record<string, string>): string {
+    if (!params) return path;
+    return path.replace(/:([A-Za-z_][A-Za-z0-9_]*)/g, (match, key: string) => params[key] ?? match);
+}
+
+export function endpointPath(endpoint: ApiEndpoint, params?: Record<string, string>): string {
+    return resolvePath(resolveEndpoint(endpoint).path, params);
+}
+
+export async function apiCall<T = unknown>(
+    endpoint: ApiEndpoint,
+    options?: {
+        body?: unknown;
+        params?: Record<string, string>;
+        query?: Record<string, string>;
+        includeAuth?: boolean;
+        queueOnOffline?: boolean;
+    },
+): Promise<ApiResponse<T>> {
+    const { method, path: rawPath } = resolveEndpoint(endpoint);
+    const path = resolvePath(rawPath, options?.params);
+    const url = options?.query ? `${path}?${new URLSearchParams(options.query)}` : path;
+    const includeAuth = options?.includeAuth ?? true;
+    const res = await (method === 'GET'
+        ? api.get<T>(url, includeAuth)
+        : method === 'POST'
+          ? api.post<T>(url, options?.body, includeAuth)
+          : method === 'PUT'
+            ? api.put<T>(url, options?.body, includeAuth)
+            : method === 'PATCH'
+              ? api.patch<T>(url, options?.body, includeAuth)
+              : api.delete<T>(url, includeAuth));
+    if (!res.success && res.httpStatus === undefined && options?.queueOnOffline) {
+        await operationQueue.add({ endpoint, body: options.body, params: options.params, query: options.query });
+    }
+    return res;
+}
+
+export async function apiUpload<T = unknown>(
+    endpoint: ApiEndpoint,
+    formData: FormData,
+    params?: Record<string, string>,
+    includeAuth = true,
+): Promise<ApiResponse<T>> {
+    const { method, path: rawPath } = resolveEndpoint(endpoint);
+    return api.upload<T>(resolvePath(rawPath, params), formData, method, includeAuth);
+}
+
+interface StoredOp {
+    id: string;
+    endpoint: ApiEndpoint;
+    body?: unknown;
+    params?: Record<string, string>;
+    query?: Record<string, string>;
+    includeAuth?: boolean;
+    fail_count: number;
+    created_at: number;
+    updated_at: number;
+}
+
+const QUEUE_STORE = 'SystemQueue';
+const MAX_FAILURES = 5;
+const RETRY_DELAY_MS = 30_000;
+
+const newOpId = (): string => newCuid();
+
+class OperationQueueManager {
+    private running = false;
+    private retryTimer: ReturnType<typeof setTimeout> | null = null;
+    private employeeId: string | null = null;
+    private channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(QUEUE_STORE) : null;
+
+    setEmployeeId(employeeId: string | null): void {
+        if (this.employeeId === employeeId) return;
+        this.employeeId = employeeId;
+        if (this.retryTimer !== null) {
+            clearTimeout(this.retryTimer);
+            this.retryTimer = null;
+        }
+        if (employeeId) void this.process();
+    }
+
+    async add(op: Omit<StoredOp, 'id' | 'fail_count' | 'created_at' | 'updated_at'>): Promise<void> {
+        const employeeId = this.employeeId;
+        if (!employeeId) return;
+        await putRecord<StoredOp>(employeeId, QUEUE_STORE, { ...op, id: newOpId(), fail_count: 0 });
+        this.notifyChanged();
+        this.kickProcess();
+    }
+
+    async addOrReplace(op: Omit<StoredOp, 'id' | 'fail_count' | 'created_at' | 'updated_at'>): Promise<void> {
+        const employeeId = this.employeeId;
+        if (!employeeId) return;
+        const staleIds = (await getAllRecords<StoredOp>(employeeId, QUEUE_STORE))
+            .filter((o) => o.endpoint === op.endpoint)
+            .map((o) => o.id);
+        if (staleIds.length > 0) await deleteRecords(employeeId, QUEUE_STORE, staleIds);
+        await putRecord<StoredOp>(employeeId, QUEUE_STORE, { ...op, id: newOpId(), fail_count: 0 });
+        this.notifyChanged();
+        this.kickProcess();
+    }
+
+    resume(): void {
+        void this.process();
+    }
+
+    async hasPending(): Promise<boolean> {
+        if (!this.employeeId) return false;
+        const ops = await getAllRecords<StoredOp>(this.employeeId, QUEUE_STORE);
+        return ops.length > 0;
+    }
+
+    async clear(): Promise<void> {
+        const employeeId = this.employeeId;
+        if (!employeeId) return;
+        await clearStore(employeeId, QUEUE_STORE);
+        this.notifyChanged();
+    }
+
+    onChange(handler: () => void): () => void {
+        if (!this.channel) return () => {};
+        const listener = () => handler();
+        this.channel.addEventListener('message', listener);
+        return () => this.channel?.removeEventListener('message', listener);
+    }
+
+    private notifyChanged(): void {
+        this.channel?.postMessage('changed');
+    }
+
+    private kickProcess(): void {
+        if (this.retryTimer !== null) {
+            clearTimeout(this.retryTimer);
+            this.retryTimer = null;
+        }
+        void this.process();
+    }
+
+    private scheduleRetry(): void {
+        if (this.retryTimer !== null) return;
+        this.retryTimer = setTimeout(() => {
+            this.retryTimer = null;
+            void this.process();
+        }, RETRY_DELAY_MS);
+    }
+
+    private async process(): Promise<void> {
+        const employeeId = this.employeeId;
+        if (this.running || !employeeId) return;
+        this.running = true;
+        let hadFailure = false;
+        try {
+            const queue = (await getAllRecords<StoredOp>(employeeId, QUEUE_STORE)).sort(
+                (a, b) => a.created_at - b.created_at,
+            );
+            for (const op of queue) {
+                try {
+                    await this.execute(op);
+                    await deleteRecords(employeeId, QUEUE_STORE, [op.id]);
+                    this.notifyChanged();
+                } catch (err) {
+                    hadFailure = true;
+                    const failCount = op.fail_count + 1;
+                    console.error(`[Queue] ${op.endpoint} failed (attempt ${failCount}/${MAX_FAILURES})`, err);
+                    if (failCount >= MAX_FAILURES) {
+                        console.error(`[Queue] ${op.endpoint} dropped after ${MAX_FAILURES} failed attempts`);
+                        await deleteRecords(employeeId, QUEUE_STORE, [op.id]);
+                    } else {
+                        await putRecord<StoredOp>(employeeId, QUEUE_STORE, {
+                            id: op.id,
+                            endpoint: op.endpoint,
+                            body: op.body,
+                            params: op.params,
+                            query: op.query,
+                            includeAuth: op.includeAuth,
+                            fail_count: failCount,
+                        });
+                    }
+                    this.notifyChanged();
+                }
+            }
+        } finally {
+            this.running = false;
+        }
+        if (hadFailure) this.scheduleRetry();
+    }
+
+    private async execute(op: StoredOp): Promise<void> {
+        const res = await apiCall(op.endpoint, {
+            body: op.body,
+            params: op.params,
+            query: op.query,
+            includeAuth: op.includeAuth,
+        });
+        if (!res.success) throwOnFailure(res, 'Operation failed');
+    }
+
+    async runOrQueue(
+        endpoint: ApiEndpoint,
+        body?: unknown,
+        params?: Record<string, string>,
+        options?: { query?: Record<string, string>; includeAuth?: boolean },
+    ): Promise<void> {
+        const query = options?.query;
+        const includeAuth = options?.includeAuth;
+        const res = await apiCall(endpoint, { body, params, query, includeAuth });
+        if (res.success) return;
+        if (res.httpStatus === undefined) {
+            await this.add({ endpoint, body, params, query, includeAuth });
+            return;
+        }
+        throwOnFailure(res, 'Operation failed');
+    }
+}
+
+export const operationQueue = new OperationQueueManager();

@@ -1,0 +1,298 @@
+import dayjs, { TIMEZONE } from 'utils/dayjs';
+import { APP_SPACING } from 'config/theme';
+import { SPACING_UNIT_PX } from 'layouts/grid.model';
+import { formatDuration } from 'components/FormEngine/duration';
+import type { PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
+import type { TaskPoint, TaskRow } from './TimelineView.types';
+import type {
+    ChainlistStep,
+    ChainlistStepAction,
+    ChainlistFileUpload,
+} from 'features/chainlists/shared/series/BlueprintItem.types';
+
+export const TIMELINE_DATE_FORMAT = 'DD/MM HH:mm';
+
+const OFFSET_SUFFIX = /(Z|[+-]\d{2}:?\d{2})$/;
+
+const timelineDateFormatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TIMEZONE,
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+});
+
+export function formatTimelineDate(value: string | Date | null): string {
+    if (value === null) return '—';
+    if (typeof value === 'string' && !OFFSET_SUFFIX.test(value)) return dayjs(value).format(TIMELINE_DATE_FORMAT);
+    const parts = timelineDateFormatter.formatToParts(new Date(value));
+    const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)!.value;
+    return `${get('day')}/${get('month')} ${get('hour')}:${get('minute')}`;
+}
+
+const toInstant = (value: string): number => (OFFSET_SUFFIX.test(value) ? Date.parse(value) : dayjs(value).valueOf());
+
+export const isAfterInstant = (value: string, other: string): boolean => toInstant(value) > toInstant(other);
+
+export const RESOLUTION_OPTIONS: { label: string; value: PointResolution }[] = [
+    { label: 'Yes', value: 'COMPLETED' },
+    { label: 'No', value: 'CANCELLED' },
+];
+
+export const getDisabledResolutions = (
+    settingFileUpload: ChainlistFileUpload,
+    hasAttachments: boolean,
+): PointResolution[] => {
+    if (hasAttachments) return [];
+    const disabled: PointResolution[] = [];
+    if (settingFileUpload === 'BLOCK_YES' || settingFileUpload === 'BLOCK_BOTH') disabled.push('COMPLETED');
+    if (settingFileUpload === 'BLOCK_NO' || settingFileUpload === 'BLOCK_BOTH') disabled.push('CANCELLED');
+    return disabled;
+};
+
+export const POINT_CARD_HEIGHT = 80;
+
+export const isLinkProgressComplete = ({ done, total }: { done: number; total: number }): boolean =>
+    total > 0 && done >= total;
+export const CONNECTOR_WIDTH = APP_SPACING.sm * 8;
+
+export const ROW_PITCH = POINT_CARD_HEIGHT + APP_SPACING.xs * SPACING_UNIT_PX;
+
+export const START_CARD_ACTION_WIDTH = 20;
+
+export const DOER_FIELD_WIDTH = 168;
+const UPLOAD_EXTRA_WIDTH = 124;
+const CARD_ROW_GAP = APP_SPACING.xs * 8;
+const CARD_PADDING = APP_SPACING.xs * 8;
+export const TIMESTAMP_COLUMN_WIDTH = 100;
+const ACTION_ICON_WIDTH = 56;
+
+export interface StepTraits {
+    async: boolean;
+    inheritTime: boolean;
+    notifyDoers: boolean;
+    chooseDoer: boolean;
+    fileUpload: boolean;
+    remarks: boolean;
+    recordLocation: boolean;
+    yesAction: ChainlistStepAction;
+    noAction: ChainlistStepAction;
+    skipAction: ChainlistStepAction;
+}
+
+export const getStepTraits = (step: ChainlistStep): StepTraits => ({
+    async: step.setting_async_mode,
+    inheritTime: step.setting_inherit_time,
+    notifyDoers: step.setting_notify_doers,
+    chooseDoer: step.setting_choose_doer,
+    fileUpload: step.setting_file_upload !== 'DISABLED',
+    remarks: step.setting_remarks,
+    recordLocation: step.setting_record_location,
+    yesAction: step.setting_yes_action,
+    noAction: step.setting_no_action,
+    skipAction: step.setting_skip_action,
+});
+
+export const wasPreviousStepContinued = (
+    previousStep: ChainlistStep | undefined,
+    previousPoint: TaskPoint | undefined,
+) => {
+    if (!previousStep || !previousPoint) return false;
+    const traits = getStepTraits(previousStep);
+    if (previousPoint.planned_at === null) {
+        const isSkipped =
+            traits.chooseDoer && previousPoint.resolution === 'CANCELLED' && !previousPoint.chosen_doer_id;
+        return isSkipped && (traits.async || traits.skipAction === 'CONTINUE_NEXT');
+    }
+    if (traits.async) return true;
+    if (previousPoint.resolution === 'COMPLETED') return traits.yesAction === 'CONTINUE_NEXT';
+    if (previousPoint.resolution === 'CANCELLED') return traits.noAction === 'CONTINUE_NEXT';
+    return false;
+};
+
+export type StepCardVariant = 'pendingAssignment' | 'skipped' | 'future' | 'link' | 'normal';
+
+export interface StepCardTraits {
+    variant: StepCardVariant;
+    isActive: boolean;
+    canAct: boolean;
+    canChooseDoer: boolean;
+}
+
+const getJumpTargetStepId = (step: ChainlistStep, point: TaskPoint): string | null => {
+    if (point.planned_at === null) {
+        return point.resolution === 'CANCELLED' &&
+            !step.setting_async_mode &&
+            step.setting_skip_action === 'CONTINUE_JUMP'
+            ? step.setting_skip_jump_step_id
+            : null;
+    }
+    if (point.resolution === 'COMPLETED' && step.setting_yes_action === 'CONTINUE_JUMP') {
+        return step.setting_yes_jump_step_id;
+    }
+    if (point.resolution === 'CANCELLED' && step.setting_no_action === 'CONTINUE_JUMP') {
+        return step.setting_no_jump_step_id;
+    }
+    return null;
+};
+
+const getEffectiveJumpTargetPosition = (
+    step: ChainlistStep,
+    point: TaskPoint,
+    stepById: Map<string, { position: number; point: TaskPoint }>,
+): number | null => {
+    const targetStepId = getJumpTargetStepId(step, point);
+    if (!targetStepId) return null;
+    const target = stepById.get(targetStepId);
+    if (!target || target.point.planned_at === null) return null;
+    return target.position;
+};
+
+export const isCardWriteLocked = (
+    step: Pick<ChainlistStep, 'id'>,
+    point: Pick<TaskPoint, 'id'>,
+    pendingIds: Set<string> | undefined,
+    pendingDoerChoiceIds: Set<string> | undefined,
+): boolean => (pendingIds?.has(step.id) ?? false) || (pendingDoerChoiceIds?.has(point.id) ?? false);
+
+export const getStepCardTraits = (
+    orderedPoints: { step: ChainlistStep; point: TaskPoint }[],
+    index: number,
+    currentEmployeeId: string | null,
+    isStepSwapPending: boolean,
+): StepCardTraits => {
+    const { step, point } = orderedPoints[index]!;
+    let previousIndex = index - 1;
+    while (previousIndex >= 0 && orderedPoints[previousIndex]!.step.setting_utility_mode) previousIndex -= 1;
+    const previousStep = orderedPoints[previousIndex]?.step;
+    const previousPoint = orderedPoints[previousIndex]?.point;
+    const traits = getStepTraits(step);
+    const isFuture = point.planned_at === null;
+    const isActive = !isFuture && point.resolution === null;
+
+    const canAct =
+        !!currentEmployeeId &&
+        (point.chosen_doer_id
+            ? point.chosen_doer_id === currentEmployeeId
+            : (step.doer_ids ?? []).includes(currentEmployeeId)) &&
+        !isStepSwapPending;
+
+    const canChooseDoer =
+        !!currentEmployeeId && (previousStep?.doer_ids ?? []).includes(currentEmployeeId) && !isStepSwapPending;
+
+    const previousReachedNext = wasPreviousStepContinued(previousStep, previousPoint);
+    const isSkipped =
+        traits.chooseDoer && point.resolution === 'CANCELLED' && !point.chosen_doer_id && point.planned_at === null;
+
+    const stepById = new Map(orderedPoints.map((o) => [o.step.id, { position: o.step.position, point: o.point }]));
+    const isJumpSkipped =
+        isFuture &&
+        !isSkipped &&
+        point.resolution === null &&
+        orderedPoints
+            .slice(0, index)
+            .some(
+                ({ step: earlierStep, point: earlierPoint }) =>
+                    (getEffectiveJumpTargetPosition(earlierStep, earlierPoint, stepById) ?? -Infinity) > step.position,
+            );
+
+    const isPendingAssignment = traits.chooseDoer && isFuture && previousReachedNext && !isSkipped && !isJumpSkipped;
+
+    const variant: StepCardVariant = isPendingAssignment
+        ? 'pendingAssignment'
+        : isSkipped || isJumpSkipped
+          ? 'skipped'
+          : isFuture
+            ? 'future'
+            : step.type === 'LINK'
+              ? 'link'
+              : 'normal';
+
+    return { variant, isActive, canAct, canChooseDoer };
+};
+
+export const countActionablePoints = (
+    rows: TaskRow[],
+    steps: ChainlistStep[],
+    currentEmployeeId: string | null,
+): number => {
+    if (!currentEmployeeId) return 0;
+    let count = 0;
+    for (const row of rows) {
+        const orderedPoints = steps.flatMap((step) => {
+            const point = row.points.find((p) => p.step_id === step.id);
+            return point ? [{ step, point }] : [];
+        });
+        orderedPoints.forEach((_, index) => {
+            const { isActive, canAct } = getStepCardTraits(orderedPoints, index, currentEmployeeId, false);
+            if (isActive && canAct) count += 1;
+        });
+    }
+    return count;
+};
+
+export const deriveTextFields = (fields: RowFormField[]): RowFormField[] =>
+    fields
+        .filter((f) => f.type !== 'photos' && f.type !== 'documents')
+        .map((f) => (f.type === 'duration' && f.data ? { ...f, data: formatDuration(Number(f.data)) } : f));
+
+export const REMARKS_FIELD_WIDTH = 56;
+
+export const REMARKS_PREVIEW_WIDTH = 262;
+
+export const REMARKS_MAX_LENGTH = 250;
+
+export const START_CARD_EXPAND_HEADER_THRESHOLD = 3;
+
+export const START_CARD_FIELDS_MAX_WIDTH = REMARKS_PREVIEW_WIDTH * 2;
+
+export const getStartCardFieldsWidth = (headerCount: number): number =>
+    headerCount > START_CARD_EXPAND_HEADER_THRESHOLD ? START_CARD_FIELDS_MAX_WIDTH : REMARKS_PREVIEW_WIDTH;
+
+const CARD_EDGE_GAP = CARD_ROW_GAP / 2;
+const CARD_BORDER_WIDTH = 2;
+
+export const LINK_CARD_WIDTH = CARD_EDGE_GAP * 2 + START_CARD_ACTION_WIDTH + CARD_EDGE_GAP + REMARKS_PREVIEW_WIDTH;
+
+export const getRowStartCardWidth = (fieldsWidth: number): number =>
+    CARD_BORDER_WIDTH +
+    CARD_EDGE_GAP * 2 +
+    START_CARD_ACTION_WIDTH +
+    fieldsWidth +
+    ACTION_ICON_WIDTH * 2 +
+    CARD_ROW_GAP * 3;
+
+export const ROW_START_CARD_WIDTH = getRowStartCardWidth(START_CARD_FIELDS_MAX_WIDTH);
+
+export const getRowsStartCardFieldsWidth = (rows: { form_data: RowFormField[] }[]): number => {
+    const maxHeaderCount = rows.reduce((max, row) => Math.max(max, 1 + deriveTextFields(row.form_data).length), 1);
+    return getStartCardFieldsWidth(maxHeaderCount);
+};
+
+export const getCardWidth = (step: {
+    type: string;
+    setting_file_upload: ChainlistFileUpload;
+    setting_choose_doer: boolean;
+    setting_remarks: boolean;
+    setting_record_location: boolean;
+    setting_utility_mode?: boolean;
+}) => {
+    if (step.type === 'LINK') return LINK_CARD_WIDTH;
+
+    const extraFieldWidths = [
+        ...(step.setting_file_upload !== 'DISABLED'
+            ? [UPLOAD_EXTRA_WIDTH]
+            : step.setting_record_location
+              ? [REMARKS_FIELD_WIDTH]
+              : []),
+        ...(step.setting_choose_doer ? [DOER_FIELD_WIDTH] : []),
+        ...(step.setting_remarks ? [REMARKS_PREVIEW_WIDTH] : step.setting_utility_mode ? [TIMESTAMP_COLUMN_WIDTH] : []),
+    ];
+    const extrasWidth = extraFieldWidths.reduce((sum, w) => sum + w, 0);
+    if (step.setting_utility_mode) {
+        return CARD_PADDING * 2 + extrasWidth + Math.max(0, extraFieldWidths.length - 1) * CARD_ROW_GAP;
+    }
+    const gaps = 1 + extraFieldWidths.length;
+    return CARD_PADDING * 2 + TIMESTAMP_COLUMN_WIDTH + extrasWidth + 112 + gaps * CARD_ROW_GAP;
+};

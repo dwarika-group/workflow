@@ -1,0 +1,75 @@
+import { toMinutes } from 'components/FormEngine/duration';
+import type { DurationUnit } from 'components/FormEngine/duration';
+import type { FormFieldSchema } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { ChainlistFormSetting } from 'features/chainlists/shared/series/ProjectItem.types';
+import type { SettingDef } from 'components';
+
+export const FORM_SETTINGS = [
+    {
+        key: 'acceptInternalResponses',
+        name: 'Accept Internal Responses',
+        description: 'Allow doers to submit this project’s form from the timeline',
+    },
+    {
+        key: 'acceptExternalResponses',
+        name: 'Accept External Responses',
+        description: 'Allow this project’s form link to accept new submissions',
+    },
+] as const satisfies readonly SettingDef[];
+
+export type FormSettingKey = (typeof FORM_SETTINGS)[number]['key'];
+
+const keepEditOrTake = (
+    key: keyof ChainlistFormSetting,
+    draft: ChainlistFormSetting,
+    previous: ChainlistFormSetting,
+    incoming: ChainlistFormSetting,
+): boolean => (draft[key] === previous[key] ? incoming[key] : draft[key]);
+
+export const isFormSettingEdited = (draft: ChainlistFormSetting, baseline: ChainlistFormSetting): boolean =>
+    draft.setting_internal_form_enabled !== baseline.setting_internal_form_enabled ||
+    draft.setting_external_form_enabled !== baseline.setting_external_form_enabled;
+
+export const rebaseFormSetting = (
+    draft: ChainlistFormSetting,
+    previous: ChainlistFormSetting,
+    incoming: ChainlistFormSetting,
+): ChainlistFormSetting => ({
+    setting_internal_form_enabled: keepEditOrTake('setting_internal_form_enabled', draft, previous, incoming),
+    setting_external_form_enabled: keepEditOrTake('setting_external_form_enabled', draft, previous, incoming),
+});
+
+const exampleUploadFilename = (ext: string): string => {
+    const random = Math.floor(Math.random() * 10 ** 13)
+        .toString()
+        .padStart(13, '0');
+    const millis = Date.now().toString();
+    return `${random}${millis}.${ext}`;
+};
+
+const exampleUploadUrls = (uploadBaseUrl: string, type: 'photo' | 'document', ext: string, count: number): string[] =>
+    Array.from({ length: count }, () => `${uploadBaseUrl}/${type}/${exampleUploadFilename(ext)}/show`);
+
+const exampleFieldValue = (field: FormFieldSchema, uploadBaseUrl: string): string | string[] => {
+    if (field.type === 'duration' && Array.isArray(field.default)) {
+        const [unit, amount] = field.default;
+        return String(toMinutes(unit as DurationUnit, Number(amount)));
+    }
+    if (field.default !== undefined && field.type !== 'photos' && field.type !== 'duration') {
+        if (field.type !== 'options') return String(field.default);
+        const allowed = (field.options ?? []).map((o) => String(o));
+        if (allowed.includes(String(field.default))) return String(field.default);
+    }
+    if (field.type === 'options') return String(field.options?.[0] ?? '');
+    if (field.type === 'photos') return exampleUploadUrls(uploadBaseUrl, 'photo', 'webp', Math.max(field.min ?? 1, 1));
+    if (field.type === 'documents')
+        return exampleUploadUrls(uploadBaseUrl, 'document', 'pdf', Math.max(field.min ?? 1, 1));
+    const min = field.min ?? 1;
+    const sample = 'example';
+    return sample.length >= min ? sample : sample.padEnd(min, 'x');
+};
+
+export const buildExamplePayload = (schema: FormFieldSchema[], uploadBaseUrl: string): string => {
+    const items = schema.map((field) => ({ label: field.label, data: exampleFieldValue(field, uploadBaseUrl) }));
+    return JSON.stringify(items, null, 2);
+};

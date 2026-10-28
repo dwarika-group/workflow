@@ -1,0 +1,91 @@
+import ChecklistIcon from '@mui/icons-material/ChecklistTwoTone';
+import ChainlistsIcon from '@mui/icons-material/SchemaTwoTone';
+import PipelinesIcon from '@mui/icons-material/AccountTreeTwoTone';
+import LeaderboardIcon from '@mui/icons-material/BarChartTwoTone';
+import FingerprintIcon from '@mui/icons-material/FingerprintTwoTone';
+import PeopleAltIcon from '@mui/icons-material/PeopleAltTwoTone';
+import CampaignIcon from '@mui/icons-material/CampaignTwoTone';
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonthTwoTone';
+import HelpIcon from '@mui/icons-material/HelpTwoTone';
+import { hasModuleAccess, useMyPermissions } from 'providers/AuthProvider';
+import type { Permission } from 'providers/AuthProvider';
+
+export const MODULES = [
+    {
+        group: 1,
+        id: 'CHECKLISTS',
+        label: 'Checklists',
+        icon: ChecklistIcon,
+        permission: 'CHECKLISTS',
+    },
+    {
+        group: 1,
+        id: 'CHAINLISTS',
+        label: 'Chainlists',
+        icon: ChainlistsIcon,
+        permission: 'CHAINLISTS',
+    },
+    {
+        group: 1,
+        id: 'PIPELINES',
+        label: 'Pipelines',
+        icon: PipelinesIcon,
+        permission: 'PIPELINES',
+    },
+    {
+        group: 2,
+        id: 'PERFORMANCE',
+        label: 'Performance',
+        icon: LeaderboardIcon,
+        permission: 'PERFORMANCE',
+    },
+    {
+        group: 2,
+        id: 'ATTENDANCE',
+        label: 'Attendance',
+        icon: FingerprintIcon,
+        permission: 'ATTENDANCE',
+    },
+    {
+        group: 2,
+        id: 'EMPLOYEES',
+        label: 'Employees',
+        icon: PeopleAltIcon,
+        permission: 'EMPLOYEES',
+    },
+    {
+        group: 3,
+        id: 'BROADCASTS',
+        label: 'Broadcasts',
+        icon: CampaignIcon,
+        permission: 'BROADCASTS',
+    },
+    {
+        group: 3,
+        id: 'TIMETABLES',
+        label: 'Timetables',
+        icon: CalendarMonthIcon,
+        permission: 'TIMETABLES',
+    },
+    {
+        group: 4,
+        id: 'GUIDEBOOK',
+        label: 'Guidebook',
+        icon: HelpIcon,
+        permission: undefined,
+    },
+] as const satisfies readonly {
+    group: number;
+    id: string;
+    label: string;
+    icon: typeof ChecklistIcon;
+    permission?: Permission['module'];
+}[];
+
+export type ModuleId = (typeof MODULES)[number]['id'];
+
+export function resolvePage(permissions: ReturnType<typeof useMyPermissions>, candidate: ModuleId | null): ModuleId {
+    const mod = MODULES.find((m) => m.id === candidate);
+    if (mod && hasModuleAccess(permissions, mod.permission)) return mod.id;
+    return 'CHECKLISTS';
+}

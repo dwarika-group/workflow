@@ -1,0 +1,29 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+    name: checklist-migrate
+spec:
+    template:
+        metadata:
+            annotations:
+                run.googleapis.com/vpc-access-connector: ${VPC_CONNECTOR}
+                run.googleapis.com/vpc-access-egress: private-ranges-only
+        spec:
+            template:
+                spec:
+                    containers:
+                        - name: migrate
+                          image: ${APP_IMAGE}
+                          command: ['npm', 'run', 'db:deploy']
+                          env:
+                              - name: DB_USER
+                                valueFrom: { secretKeyRef: { name: DB_USER, key: latest } }
+                              - name: DB_PASSWORD
+                                valueFrom: { secretKeyRef: { name: DB_PASSWORD, key: latest } }
+                              - name: DB_NAME
+                                valueFrom: { secretKeyRef: { name: DB_NAME, key: latest } }
+                              - name: DB_DIRECT_HOST
+                                valueFrom: { secretKeyRef: { name: DB_DIRECT_HOST, key: latest } }
+                              - name: DB_DIRECT_PORT
+                                valueFrom: { secretKeyRef: { name: DB_DIRECT_PORT, key: latest } }
+                    maxRetries: 0

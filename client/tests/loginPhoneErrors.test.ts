@@ -1,0 +1,45 @@
+import { afterEach, describe, it, expect, vi } from 'vitest';
+
+const failure = (status: number, body: Record<string, unknown>) =>
+    new Response(JSON.stringify({ success: false, ...body }), { status });
+
+async function requestOtpWith(response: Response) {
+    vi.resetModules();
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => response),
+    );
+    vi.stubGlobal('document', { cookie: '' });
+    const { AuthService } = await import('services/AuthService');
+    return AuthService.requestOTP({ phone: '7029015143' });
+}
+
+describe('login phone errors', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('marks a number the server rejects as a phone error', async () => {
+        for (const [status, message] of [
+            [404, 'This number is not registered.'],
+            [403, 'Your account has been deactivated.'],
+            [422, 'Enter a valid phone number.'],
+        ] as const) {
+            const res = await requestOtpWith(failure(status, { message, error: { phone: [message] } }));
+            expect(res, String(status)).toEqual({ success: false, message, phoneRejected: true });
+        }
+    });
+
+    it('keeps errors that are not about the number out of the phone field', async () => {
+        for (const [status, body] of [
+            [401, { message: 'Invalid or missing app certificate.' }],
+            [400, { message: 'Clock is 5 min behind.', data: { clock_skew: true } }],
+            [429, { message: 'Too many OTP requests made.', data: { release_at: 4102444800 } }],
+            [404, { message: 'Route not found.' }],
+            [500, { message: 'Internal server error.' }],
+        ] as const) {
+            const res = await requestOtpWith(failure(status, body));
+            expect(res, String(status)).toEqual({ success: false, message: body.message, phoneRejected: false });
+        }
+    });
+});

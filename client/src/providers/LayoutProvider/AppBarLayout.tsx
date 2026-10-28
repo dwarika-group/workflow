@@ -8,7 +8,7 @@ import TuneIcon from '@mui/icons-material/TuneTwoTone';
 import { TooltipButton } from 'components';
 import { SearchFilterDialog } from './SearchFilterDialog';
 import { SearchHistoryDropdown } from './SearchHistoryDropdown';
-import { avatarSx } from './LayoutProvider.model';
+import { avatarSx, shortenAppBarText } from './LayoutProvider.model';
 import { useAppBarLayoutViewModel } from './AppBarLayout.viewmodel';
 import type { AppBarLayoutProps } from './AppBarLayout.types';
 
@@ -153,10 +153,10 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
     const appIdentity = (
         <>
             <Typography variant="body1" noWrap>
-                {import.meta.env.VITE_APP_NAME}
+                {shortenAppBarText(import.meta.env.VITE_APP_NAME)}
             </Typography>
             <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
-                {import.meta.env.VITE_ORG_TYPE}
+                {shortenAppBarText(import.meta.env.VITE_ORG_TYPE)}
             </Typography>
         </>
     );
@@ -164,10 +164,10 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
     const userIdentity = user && (
         <>
             <Typography variant="body1" noWrap>
-                {fullName}
+                {shortenAppBarText(fullName)}
             </Typography>
             <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
-                {user.designation}
+                {shortenAppBarText(user.designation)}
             </Typography>
         </>
     );

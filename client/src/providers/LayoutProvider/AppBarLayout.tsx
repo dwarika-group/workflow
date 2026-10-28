@@ -150,6 +150,28 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
         </Search>
     );
 
+    const appIdentity = (
+        <>
+            <Typography variant="body1" noWrap>
+                {import.meta.env.VITE_APP_NAME}
+            </Typography>
+            <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
+                {import.meta.env.VITE_ORG_TYPE}
+            </Typography>
+        </>
+    );
+
+    const userIdentity = user && (
+        <>
+            <Typography variant="body1" noWrap>
+                {fullName}
+            </Typography>
+            <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
+                {user.designation}
+            </Typography>
+        </>
+    );
+
     return (
         <AppBar
             position="fixed"
@@ -176,14 +198,7 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
                                 <MenuIcon fontSize="inherit" />
                             </TooltipButton>
                             <Avatar src="/favicon.svg" sx={{ ...avatarSx, bgcolor: 'transparent', flexShrink: 0 }} />
-                            <Box sx={{ minWidth: 0, ml: 0.5 }}>
-                                <Typography variant="body1" noWrap>
-                                    {import.meta.env.VITE_APP_NAME}
-                                </Typography>
-                                <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
-                                    {import.meta.env.VITE_ORG_TYPE}
-                                </Typography>
-                            </Box>
+                            <Box sx={{ minWidth: 0, ml: 0.5 }}>{appIdentity}</Box>
                         </Box>
 
                         {searchEnabled && <Box sx={{ flex: 1, display: { lg: 'none' } }} />}
@@ -216,16 +231,7 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
                                 gap: 0.5,
                             }}
                         >
-                            {user && (
-                                <Box sx={{ minWidth: 0, textAlign: 'right' }}>
-                                    <Typography variant="body1" noWrap>
-                                        {fullName}
-                                    </Typography>
-                                    <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
-                                        {user.designation}
-                                    </Typography>
-                                </Box>
-                            )}
+                            {userIdentity && <Box sx={{ minWidth: 0, textAlign: 'right' }}>{userIdentity}</Box>}
                             <TooltipButton
                                 label="Account"
                                 onClick={(e) => onAvatarClick(e.currentTarget)}
@@ -256,7 +262,13 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
                         {searchEnabled ? (
                             <Box sx={{ flex: 1, minWidth: 0, mx: 0.5 }}>{searchInput}</Box>
                         ) : (
-                            <Box sx={{ flex: 1 }} />
+                            <>
+                                <Box sx={{ minWidth: 0 }}>{appIdentity}</Box>
+                                <Box sx={{ flex: 1 }} />
+                                {userIdentity && (
+                                    <Box sx={{ minWidth: 0, ml: 1, textAlign: 'right' }}>{userIdentity}</Box>
+                                )}
+                            </>
                         )}
 
                         <TooltipButton

@@ -49,6 +49,11 @@ export function useAppBar(moduleId: ModuleId) {
         onSearchRef.current(getStoreQuery(), filtersRef.current);
     }, [searchTrigger, page, moduleId]);
 
+    const { applyModuleSearch } = ctx;
+    useEffect(() => {
+        if (page === moduleId) applyModuleSearch(moduleId);
+    }, [page, moduleId, applyModuleSearch]);
+
     const setEnabled = useCallback(
         (cfg?: boolean | EnabledConfig) => {
             const p = parseEnabled(cfg);

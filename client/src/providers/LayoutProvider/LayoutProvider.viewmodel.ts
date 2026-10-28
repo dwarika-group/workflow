@@ -86,16 +86,20 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
         searchEnabledRef.current = searchEnabled;
     }, [searchEnabled]);
 
-    useEffect(() => {
-        const config = configRegistry.current[page] ?? {};
-        setStoreQuery('');
-        // eslint-disable-next-line react-hooks/set-state-in-effect
+    const applyModuleSearch = useCallback((pageId: ModuleId) => {
+        const config = configRegistry.current[pageId] ?? {};
         setSearchEnabledState(config.searchEnabled ?? false);
         setFiltersEnabledState(config.filtersEnabled ?? false);
         setFiltersPersistentState(config.filtersPersistent ?? false);
         setYearDisabledState(config.yearDisabled ?? false);
         if (config.hint) setHint(config.hint);
-    }, [page]);
+    }, []);
+
+    useEffect(() => {
+        setStoreQuery('');
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        applyModuleSearch(page);
+    }, [page, applyModuleSearch]);
 
     useEffect(() => {
         return queueSignal.onSessionWipe(() => {
@@ -174,6 +178,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             setYearDisabled,
             setFilters,
             registerModuleSearch,
+            applyModuleSearch,
             submitSearch,
             removeFromHistory,
             clearHistory,
@@ -198,6 +203,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             setYearDisabled,
             setFilters,
             registerModuleSearch,
+            applyModuleSearch,
             submitSearch,
             removeFromHistory,
             clearHistory,

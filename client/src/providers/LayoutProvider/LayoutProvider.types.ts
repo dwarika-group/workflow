@@ -34,6 +34,7 @@ export interface AppBarContextValue {
     setYearDisabled: (disabled: boolean) => void;
     setFilters: (filters: SearchFilters) => void;
     registerModuleSearch: (pageId: ModuleId, config: ModuleSearchConfig) => void;
+    applyModuleSearch: (pageId: ModuleId) => void;
     submitSearch: () => void;
     removeFromHistory: (id: string) => void;
     clearHistory: () => void;

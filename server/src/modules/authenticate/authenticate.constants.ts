@@ -8,7 +8,6 @@ export const COOKIE_SECURE: CookieOptions = {
     httpOnly: true,
     secure: IS_HTTPS,
     sameSite: IS_HTTPS ? 'strict' : 'lax',
-    ...COOKIE_DOMAIN,
 };
 
 export const COOKIE_OPEN: CookieOptions = {

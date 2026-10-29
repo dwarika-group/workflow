@@ -16,7 +16,7 @@ export const FAB_GAP_MOBILE = APP_SPACING.xs * 8;
 export const DESKTOP_TOAST_HEIGHT = MOBILE_TOAST_HEIGHT - FAB_GAP_MOBILE + FAB_GAP;
 export const FAB_HEIGHT_PX = 56;
 
-const APPBAR_TEXT_MAX_CHARS = 12;
+const APPBAR_TEXT_MAX_CHARS = 13;
 
 export const shortenAppBarText = (text = ''): string =>
     text.length > APPBAR_TEXT_MAX_CHARS ? `${text.slice(0, APPBAR_TEXT_MAX_CHARS).trimEnd()}…` : text;

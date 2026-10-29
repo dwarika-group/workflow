@@ -509,10 +509,15 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
     ];
     const foundEmployees = doerPhones.length > 0 ? await findByPhones(doerPhones) : [];
     const employeeIdByPhone = new Map(foundEmployees.filter((e) => e.deleted_at === null).map((e) => [e.phone, e.id]));
-    const missingPhones = doerPhones.filter((phone) => !employeeIdByPhone.has(phone));
-    if (missingPhones.length > 0) {
-        throw err('No matching employee found.', 404);
-    }
+    const activeDoerIds = (phones: string[]): string[] =>
+        phones.map((phone) => employeeIdByPhone.get(phone)).filter((id): id is string => !!id);
+    items.forEach((item, index) => {
+        item.steps.forEach((step, stepIndex) => {
+            if (step.type === 'STEP' && activeDoerIds(step.doer_phones).length === 0) {
+                throw err(`Blueprint ${index + 1}, step ${stepIndex + 1}: no doer matches an active employee.`, 422);
+            }
+        });
+    });
 
     const blueprintIds = await prisma.$transaction(async (tx) => {
         const rows: BlueprintRow[] = [];
@@ -552,7 +557,7 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
                             name: step.name,
                             color: step.color,
                             duration: step.duration,
-                            doer_ids: step.doer_phones.map((phone) => employeeIdByPhone.get(phone)!),
+                            doer_ids: activeDoerIds(step.doer_phones),
                             setting_async_mode: step.setting_async_mode,
                             setting_inherit_time: isFirstPosition(position) ? false : step.setting_inherit_time,
                             setting_examine_timetable: step.setting_examine_timetable,

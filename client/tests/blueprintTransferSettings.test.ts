@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { buildBlueprintExport, validateBlueprintImport } from 'features/pipelines/shared/utility/blueprintTransfer';
+import {
+    buildBlueprintExport,
+    buildOptimisticSteps,
+    validateBlueprintImport,
+} from 'features/pipelines/shared/utility/blueprintTransfer';
 import type {
     PipelineBlueprintData,
     PipelineStep,
@@ -208,5 +212,35 @@ describe('blueprint import jump targets', () => {
         expect(validateBlueprintImport(buildBlueprintExport('jumps', [clashing], [DOER]), [], [DOER])).toEqual([
             'Blueprint 1 ("Clashing jump targets"), step 2: No Step target is already used as a jump target by another step.',
         ]);
+    });
+});
+
+describe('blueprint import doers', () => {
+    const DEACTIVATED = { id: 'e2', phone: '7029015144', is_deleted: true, is_pending: false } as unknown as Employee;
+    const UNKNOWN_PHONE = '7000000000';
+
+    const fileWithDoers = (phones: string[]) => {
+        const file = buildBlueprintExport('jumps', [jumpBlueprint('Doer matching', [{}, {}])], [DOER]);
+        (file.blueprints[0]!.steps[1] as { doer_phones: string[] }).doer_phones = phones;
+        return file;
+    };
+
+    it('skips doers who are not active employees and keeps the rest', () => {
+        const file = fileWithDoers([DOER.phone, UNKNOWN_PHONE, DEACTIVATED.phone]);
+        expect(validateBlueprintImport(file, [], [DOER, DEACTIVATED])).toEqual([]);
+        const steps = buildOptimisticSteps(file.blueprints[0]!, 0, ['temp_0'], file.blueprints, [DOER, DEACTIVATED]);
+        expect(steps[1]!.doer_ids).toEqual([DOER.id]);
+    });
+
+    it('rejects a step with no doer who is an active employee', () => {
+        const file = fileWithDoers([UNKNOWN_PHONE, DEACTIVATED.phone]);
+        expect(validateBlueprintImport(file, [], [DOER, DEACTIVATED])).toEqual([
+            'Blueprint 1 ("Doer matching"), step 2: no doer matches an active employee.',
+        ]);
+    });
+
+    it('still rejects a phone number that is not 10 digits', () => {
+        const file = fileWithDoers([DOER.phone, '12345']);
+        expect(validateBlueprintImport(file, [], [DOER])).toEqual(['Invalid doer phone number(s): 12345.']);
     });
 });

@@ -164,6 +164,8 @@ export async function parseBlueprintImportFile(file: File): Promise<BlueprintExp
 }
 
 const PHONE_REGEX = /^\d{10}$/;
+
+const isActiveEmployee = (e: Employee): boolean => !e.is_deleted && !e.is_pending;
 const COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 
 export function validateBlueprintImport(
@@ -181,8 +183,8 @@ export function validateBlueprintImport(
         errors.push(`Importing ${items.length} blueprint(s) would exceed the ${MAX_BLUEPRINTS}-blueprint limit.`);
     }
 
-    const activePhones = new Set(employees.filter((e) => !e.is_deleted && !e.is_pending).map((e) => e.phone));
-    const badPhones = new Set<string>();
+    const activePhones = new Set(employees.filter(isActiveEmployee).map((e) => e.phone));
+    const malformedPhones = new Set<string>();
 
     const graph = new Map<number, number[]>();
     const addEdge = (a: number, b: number) => {
@@ -292,8 +294,11 @@ export function validateBlueprintImport(
                     errors.push(`${stepPrefix}: must have 1-10 doers.`);
                 } else {
                     step.doer_phones.forEach((phone) => {
-                        if (!PHONE_REGEX.test(phone) || !activePhones.has(phone)) badPhones.add(phone);
+                        if (!PHONE_REGEX.test(phone)) malformedPhones.add(phone);
                     });
+                    if (!step.doer_phones.some((phone) => activePhones.has(phone))) {
+                        errors.push(`${stepPrefix}: no doer matches an active employee.`);
+                    }
                 }
                 if (step.setting_yes_action === 'CONTINUE_JUMP') {
                     checkJumpPosition(stepPrefix, 'Yes', stepIndex, step.setting_yes_jump_step_position);
@@ -308,8 +313,8 @@ export function validateBlueprintImport(
         });
     });
 
-    if (badPhones.size > 0) {
-        errors.push(`No active employee found for phone number(s): ${[...badPhones].join(', ')}.`);
+    if (malformedPhones.size > 0) {
+        errors.push(`Invalid doer phone number(s): ${[...malformedPhones].join(', ')}.`);
     }
 
     return errors;
@@ -323,7 +328,7 @@ export function buildOptimisticSteps(
     employees: Employee[],
 ): PipelineStep[] {
     const now = new Date().toISOString();
-    const employeeByPhone = new Map(employees.map((e) => [e.phone, e]));
+    const employeeByPhone = new Map(employees.filter(isActiveEmployee).map((e) => [e.phone, e]));
     const jumpTargetId = (targetPosition: number | null | undefined): string | null =>
         targetPosition !== null && targetPosition !== undefined && item.steps[targetPosition]
             ? `temp_step_${itemIndex}_${targetPosition}`

@@ -120,9 +120,12 @@ The import is rejected outright, with a message explaining why, if:
 - the total would pass **100 blueprints**;
 - a Link step's target cannot be found inside the same file;
 - a Link step would create a cycle;
-- a step's doers cannot be matched.
+- none of a step's doers matches an active employee.
 
-Doers travel in the file by phone number. So every phone number listed must belong to a currently active employee in the company the file is imported into.
+Doers travel in the file by phone number. Each number is matched to an active employee in the company the file is imported into.
+
+- A number with no active employee is skipped. The step keeps the doers that do match.
+- Each step needs at least one matching doer. If none of its numbers match, the import is rejected and the message names the step.
 
 ---
 

@@ -59,7 +59,7 @@ const guides: GuideDefinition[] = [
         title: 'Pipelines',
         description:
             'Design reusable blueprints made of ordered steps, chain them into larger workflows, and attach a submission form. Assign doers and durations, then schedule projects to run once or on a recurring basis.',
-        date: '27-10-2026',
+        date: '29-10-2026',
         file: 'pipelines.md',
         chapters: 7,
         type: 'others',

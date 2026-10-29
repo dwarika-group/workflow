@@ -187,3 +187,43 @@ describe('blueprint import jump targets', () => {
         });
     });
 });
+
+describe('blueprint import doers', () => {
+    const unusedPhone = async (): Promise<string> => {
+        for (;;) {
+            const phone = String(6000000000 + Math.floor(Math.random() * 999999999));
+            const taken = await prisma.employee.findUnique({ where: { phone }, select: { id: true } });
+            if (!taken) return phone;
+        }
+    };
+
+    const fileWithDoers = async (stepIndex: number, phones: (known: string, missing: string) => string[]) => {
+        const [doer] = await pickEmployees(1);
+        const { phone } = await prisma.employee.findUniqueOrThrow({ where: { id: doer!.id }, select: { phone: true } });
+        const raw = importFile(phone, rnd());
+        (raw[0]!.steps[stepIndex] as { doer_phones: string[] }).doer_phones = phones(phone, await unusedPhone());
+        return { doerId: doer!.id, file: iImport.schema.parse(raw) as Parameters<typeof importBlueprintFamily>[0] };
+    };
+
+    it('skips doers who are not active employees and keeps the rest', async () => {
+        const { doerId, file } = await fileWithDoers(0, (known, missing) => [known, missing]);
+
+        const created = await importBlueprintFamily(file);
+        created.forEach((b) => scope.track({ blueprintId: b.id }));
+        const main = created.find((b) => !b.name.startsWith('Import settings target'));
+        const first = await prisma.pipelineBlueprintStep.findFirstOrThrow({
+            where: { blueprint_id: main!.id, position: 0 },
+            include: { doers: true },
+        });
+        expect(first.doers.map((d) => d.doer_id)).toEqual([doerId]);
+    });
+
+    it('rejects a step with no doer who is an active employee', async () => {
+        const { file } = await fileWithDoers(1, (_known, missing) => [missing]);
+
+        await expect(importBlueprintFamily(file)).rejects.toMatchObject({
+            code: 422,
+            message: 'Blueprint 1, step 2: no doer matches an active employee.',
+        });
+    });
+});

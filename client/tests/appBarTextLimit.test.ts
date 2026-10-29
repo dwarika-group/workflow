@@ -1,27 +1,36 @@
 import { describe, it, expect, vi } from 'vitest';
-import { shortenAppBarText } from 'providers/LayoutProvider/LayoutProvider.model';
+import { shortenAppBarTitle, shortenAppBarSubtitle } from 'providers/LayoutProvider/LayoutProvider.model';
 
 vi.mock('@mui/icons-material/LogoutTwoTone', () => ({ default: () => null }));
 vi.mock('@mui/icons-material/StickyNote2TwoTone', () => ({ default: () => null }));
 
 describe('app bar text limit', () => {
-    it('keeps text of up to 13 characters as it is', () => {
-        expect(shortenAppBarText('Real Estate')).toBe('Real Estate');
-        expect(shortenAppBarText('Arghadip Das')).toBe('Arghadip Das');
-        expect(shortenAppBarText('Customer Care')).toBe('Customer Care');
+    it('keeps a main text of up to 14 characters as it is', () => {
+        expect(shortenAppBarTitle('Dwarika Group')).toBe('Dwarika Group');
+        expect(shortenAppBarTitle('Rahul Dasgupta')).toBe('Rahul Dasgupta');
     });
 
-    it('cuts longer text to 13 characters and adds an ellipsis', () => {
-        expect(shortenAppBarText('[Local] Dwarika Group')).toBe('[Local] Dwari…');
-        expect(shortenAppBarText('Software Engineer')).toBe('Software Engi…');
+    it('cuts a longer main text to 14 characters and adds an ellipsis', () => {
+        expect(shortenAppBarTitle('[Local] Dwarika Group')).toBe('[Local] Dwarik…');
+        expect(shortenAppBarTitle('Mohammed Wasim Akram')).toBe('Mohammed Wasim…');
+    });
+
+    it('keeps a subtext of up to 18 characters as it is', () => {
+        expect(shortenAppBarSubtitle('Real Estate')).toBe('Real Estate');
+        expect(shortenAppBarSubtitle('Software Engineer')).toBe('Software Engineer');
+    });
+
+    it('cuts a longer subtext to 18 characters and adds an ellipsis', () => {
+        expect(shortenAppBarSubtitle('Senior Software Engineer')).toBe('Senior Software En…');
     });
 
     it('does not leave a space before the ellipsis', () => {
-        expect(shortenAppBarText('Construction Manager')).toBe('Construction…');
+        expect(shortenAppBarTitle('Administrator Head')).toBe('Administrator…');
+        expect(shortenAppBarSubtitle('Assistant Manager Sales')).toBe('Assistant Manager…');
     });
 
     it('shows nothing for a missing value', () => {
-        expect(shortenAppBarText(undefined)).toBe('');
-        expect(shortenAppBarText('')).toBe('');
+        expect(shortenAppBarTitle(undefined)).toBe('');
+        expect(shortenAppBarSubtitle(undefined)).toBe('');
     });
 });

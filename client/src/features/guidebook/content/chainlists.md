@@ -110,16 +110,16 @@ A row created by a repeating schedule has two answers of its own: **Frequency** 
 
 **The Link card**
 
-It has a strip you can scroll sideways. Next to it is a rotated counter. What the counter and the strip show depends on the link's **Independent Schema** setting:
+It has a strip you can scroll sideways. Next to it is a rotated counter. What the counter and the strip show depends on the link's **Independent Form** setting:
 
-With Independent Schema **off**:
+With Independent Form **off**:
 
 | Part | What it shows |
 | --- | --- |
 | **Counter** | A `done/total` fraction. It counts how many of the spawned row's own steps are resolved so far. |
 | **Strip** | Shows no field data. Always reads "No response yet." |
 
-With Independent Schema **on**:
+With Independent Form **on**:
 
 | Part | What it shows |
 | --- | --- |
@@ -200,7 +200,7 @@ What to know:
 - Removing an entry permanently deletes its files. These are the photos and documents on its form, and everything attached to its steps.
 - The entry vanishes for everyone viewing the project, including from their Workspace.
 - Only that entry is removed. Entries it created in linked blueprints stay where they are. To remove them, use their own blueprint tab.
-- If the blueprint's Link step has **Independent Schema** on, removing an entry also takes its `number` values out of the parent's Link card totals.
+- If the blueprint's Link step has **Independent Form** on, removing an entry also takes its `number` values out of the parent's Link card totals.
 - The button is greyed out while the entry is still being created.
 
 ---
@@ -345,7 +345,7 @@ Which tabs you see:
 | Write access | A tab for every blueprint in the chain |
 | No write access | Every tab, if you are a doer on at least one step anywhere in the chain. This is true even for blueprints you are not a doer on. If you are not a doer anywhere, you see none. |
 
-A linked blueprint whose Link step has **Independent Schema** on has its own submission form. So **Form submit** and **Form settings** are also available on its tab (Chapter 7).
+A linked blueprint whose Link step has **Independent Form** on has its own submission form. So **Form submit** and **Form settings** are also available on its tab (Chapter 7).
 
 ---
 
@@ -355,7 +355,7 @@ Open the options menu on the project card. What you see depends on your access a
 
 - **Select project** — always available. It switches to a different project (Chapter 2).
 - **Form submit** — lets you fill in the blueprint's form yourself to start a new timeline row.
-  - It is available only on the project's main blueprint tab. The exception is a linked blueprint's tab whose Link step has **Independent Schema** on. That blueprint then has its own form.
+  - It is available only on the project's main blueprint tab. The exception is a linked blueprint's tab whose Link step has **Independent Form** on. That blueprint then has its own form.
   - You must be a doer on at least one step anywhere in the project's chain. Write access alone does not unlock it.
   - It is greyed out while **Accept Internal Responses** is off in **Form settings** (Chapter 8) for the blueprint you are on.
 - **Form settings** — switches the internal and external submission paths on or off, and manages the project's public form (Chapter 8).
@@ -364,7 +364,7 @@ Open the options menu on the project card. What you see depends on your access a
   - It is greyed out while a change you just saved is still in its undo window (4.1).
 - **Close project** — closes the project on this Timeline tab. If you have several tabs open, the tab is removed. Otherwise it returns to the empty state, where the **+** button picks another project. Always available.
 
-One form engine is used everywhere. The submission form is the same in **Form submit**, in the public link, and in the preview while designing the schema in Pipelines. So a field behaves the same in all three places:
+One form engine is used everywhere. The submission form is the same in **Form submit**, in the public link, and in the preview while designing the form in Pipelines. So a field behaves the same in all three places:
 
 - A `number` field accepts only digits as you type.
 - Each field's own **Required**, length and pattern rules apply in the same way.
@@ -426,7 +426,7 @@ At the top of the dialog, above the toggles, you find what you need to share the
 | **Form Link** | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in. It is ideal for sharing with people outside the app. |
 | **Submission Endpoint POST** | A read-only URL for the same submission, offered as a plain `POST` endpoint with no sign-in. Use it to connect the form to an external tool, script or app that should submit entries by itself. |
 | **Photo Upload Endpoint POST** and **Document Upload Endpoint POST** | Read-only URLs for sending files to a `photos` or `documents` field. |
-| **Body JSON** | A read-only example of the data the endpoint expects. It is generated from the blueprint's current form schema. Copy it as a starting template for an integration. |
+| **Body JSON** | A read-only example of the data the endpoint expects. It is generated from the blueprint's current form. Copy it as a starting template for an integration. |
 
 **Using the Submission Endpoint**
 
@@ -456,7 +456,7 @@ All three stay live on the page.
 While the page is open, it updates automatically, without a refresh, when:
 
 - the project or blueprint is renamed;
-- fields are added, removed or changed in the schema (anything already typed into a field that stays the same is kept);
+- fields are added, removed or changed in the form (anything already typed into a field that stays the same is kept);
 - another submission comes in, or an entry is removed;
 - **Accept External Responses** is switched off or on.
 

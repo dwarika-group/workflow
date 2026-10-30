@@ -21,7 +21,7 @@ export function useProjectTaskRowViewModel({
         const confirmed = point.link_form_data ?? EMPTY_FORM_DATA;
         linkFieldsByStep.set(
             step.position + 1,
-            step.setting_independent_schema && step.link_blueprint
+            step.setting_independent_form && step.link_blueprint
                 ? getLinkFormData(step.link_blueprint.id, row.serial_number, confirmed)
                 : confirmed,
         );

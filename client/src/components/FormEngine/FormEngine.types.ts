@@ -1,6 +1,6 @@
 export type FormFieldType = 'text' | 'number' | 'options' | 'photos' | 'documents' | 'duration' | 'serial';
 
-export interface FormFieldSchema {
+export interface FormFieldConfig {
     label: string;
     type: FormFieldType;
     required?: boolean;

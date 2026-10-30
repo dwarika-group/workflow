@@ -125,8 +125,8 @@ export default function LinkStepDialog(props: LinkStepDialogProps) {
         setLinkBlueprintId,
         setting_async_mode,
         setSettingAsyncMode,
-        setting_independent_schema,
-        setSettingIndependentSchema,
+        setting_independent_form,
+        setSettingIndependentForm,
         settingCustomColumns,
         setSettingCustomColumns,
         nameError,
@@ -150,7 +150,7 @@ export default function LinkStepDialog(props: LinkStepDialogProps) {
 
     const bindings: Record<LinkStepSettingKey, { checked: boolean; onChange: (checked: boolean) => void }> = {
         async: { checked: setting_async_mode, onChange: setSettingAsyncMode },
-        independentSchema: { checked: setting_independent_schema, onChange: setSettingIndependentSchema },
+        independentForm: { checked: setting_independent_form, onChange: setSettingIndependentForm },
         customColumns: { checked: settingCustomColumns, onChange: setSettingCustomColumns },
     };
 
@@ -275,8 +275,8 @@ export default function LinkStepDialog(props: LinkStepDialogProps) {
                                 onChange={bindings[setting.key].onChange}
                                 disabled={
                                     isView ||
-                                    (setting.key === 'async' && setting_independent_schema) ||
-                                    (setting.key === 'customColumns' && !setting_independent_schema)
+                                    (setting.key === 'async' && setting_independent_form) ||
+                                    (setting.key === 'customColumns' && !setting_independent_form)
                                 }
                                 label={setting.name}
                                 description={setting.description}

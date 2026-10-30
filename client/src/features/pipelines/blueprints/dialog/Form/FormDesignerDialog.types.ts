@@ -1,12 +1,12 @@
-import type { FormFieldSchema, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
+import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 
 export interface FormDesignerDialogProps {
     isOpen: boolean;
-    initialSchema: FormFieldSchema[];
+    initialForm: FormFieldConfig[];
     requiresDuration: boolean;
     requiresSerial: boolean;
     reservedLabels?: string[];
-    onSave: (schema: FormFieldSchema[]) => void;
+    onSave: (form: FormFieldConfig[]) => void;
     onCancel: () => void;
 }
 

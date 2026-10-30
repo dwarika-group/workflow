@@ -1,4 +1,4 @@
-import type { FormFieldSchema } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistFormSetting } from 'features/chainlists/shared/series/ProjectItem.types';
 
 export interface FormSettingsDialogProps {
@@ -6,7 +6,7 @@ export interface FormSettingsDialogProps {
     canEdit: boolean;
     projectId: string;
     blueprintId: string;
-    schema: FormFieldSchema[];
+    form: FormFieldConfig[];
     formSetting: ChainlistFormSetting;
     forceEnable?: boolean;
     onSaveSettings: (formSetting: ChainlistFormSetting) => void;

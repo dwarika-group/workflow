@@ -3,7 +3,7 @@ import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
 import logger from 'util/logger.util';
 import { isResolutionBlocked } from 'util/fileUpload.util';
-import { isIndependentSchemaStep } from 'util/settings.util';
+import { isIndependentFormStep } from 'util/settings.util';
 import { emitToPublicProject, emitToUser, listPublicFormTargets } from 'core/emitter';
 import type { PublicFormMessage, PublicFormTarget } from 'core/socket';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
@@ -137,7 +137,7 @@ const resolveProjectForBlueprint = async (projectId: string, blueprintId: string
         blueprint_id: blueprintId,
         setting_internal_form_enabled: formSetting?.setting_internal_form_enabled ?? false,
         setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
-        blueprint: { name: blueprint.name, steps: blueprint.steps, form_schema: blueprint.form_schema },
+        blueprint: { name: blueprint.name, steps: blueprint.steps, form: blueprint.form },
     };
 };
 
@@ -202,18 +202,18 @@ export const fetchPublicForm = async (
 
     let targetBlueprintId = project.blueprint_id;
     let targetBlueprintName = project.blueprint.name;
-    let targetFormSchema = project.blueprint.form_schema;
+    let targetForm = project.blueprint.form;
     let targetHasSteps = project.blueprint.steps.length > 0;
 
     if (blueprintId && blueprintId !== project.blueprint_id) {
         if (!(await isBlueprintReachable(project.blueprint_id, blueprintId)))
             throw err('Form could not be found.', 404);
         const child = await findBlueprintPublicFormData(blueprintId);
-        const isIndependentChild = !!child && child.linked_by_steps.some(isIndependentSchemaStep);
+        const isIndependentChild = !!child && child.linked_by_steps.some(isIndependentFormStep);
         if (!child || !isIndependentChild) throw err('Form could not be found.', 404);
         targetBlueprintId = child.id;
         targetBlueprintName = child.name;
-        targetFormSchema = child.form_schema;
+        targetForm = child.form;
         targetHasSteps = child.steps.length > 0;
     }
     if (!targetHasSteps) throw err('Form could not be found.', 404);
@@ -232,7 +232,7 @@ export const fetchPublicForm = async (
         project_name: project.name,
         blueprint_id: targetBlueprintId,
         blueprint_name: targetBlueprintName,
-        form_schema: targetFormSchema,
+        form: targetForm,
         setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
         max_entries_reached: rowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT,
         next_serial_number: nextSerialNumber,
@@ -333,8 +333,8 @@ export const syncProjectAccessOnDoerListChange = async (
 const isFieldRequired = (field: FormField): boolean =>
     field.type === 'duration' || field.type === 'serial' || field.required === true;
 
-const validateFormData = (formSchema: FormField[], formData: FormDataEntry[]) => {
-    const schemaByLabel = new Map(formSchema.map((field) => [field.label, field]));
+const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
+    const fieldByLabel = new Map(form.map((field) => [field.label, field]));
     const seenLabels = new Set<string>();
     const failures: string[] = [];
 
@@ -345,7 +345,7 @@ const validateFormData = (formSchema: FormField[], formData: FormDataEntry[]) =>
         }
         seenLabels.add(entry.label);
 
-        const field = schemaByLabel.get(entry.label);
+        const field = fieldByLabel.get(entry.label);
         if (!field) {
             failures.push(`Unrecognized field named ${entry.label}.`);
             continue;
@@ -414,7 +414,7 @@ const validateFormData = (formSchema: FormField[], formData: FormDataEntry[]) =>
         }
     }
 
-    for (const field of formSchema) {
+    for (const field of form) {
         if (isFieldRequired(field) && !seenLabels.has(field.label)) {
             failures.push(`${field.label} field is required.`);
         }
@@ -423,7 +423,7 @@ const validateFormData = (formSchema: FormField[], formData: FormDataEntry[]) =>
     if (failures.length > 0) throw err(failures.join(' '), 400);
 
     return formData.map((entry) => ({
-        type: schemaByLabel.get(entry.label)!.type,
+        type: fieldByLabel.get(entry.label)!.type,
         label: entry.label,
         data: entry.data,
     }));
@@ -456,7 +456,7 @@ export const addTimelineRow = async (
         );
     }
 
-    const normalizedFormData = validateFormData(project.blueprint.form_schema as unknown as FormField[], formData);
+    const normalizedFormData = validateFormData(project.blueprint.form as unknown as FormField[], formData);
 
     const serialField = normalizedFormData.find((f) => f.type === 'serial');
     const serialNumberOverride =
@@ -722,8 +722,8 @@ export const removeTaskAttachment = async (
 const attachmentFieldType = (type: AttachmentType): 'photos' | 'documents' =>
     type === 'photo' ? 'photos' : 'documents';
 
-const findAttachmentField = (schema: FormField[], type: AttachmentType): FormField | null =>
-    schema.find((f) => f.type === attachmentFieldType(type)) ?? null;
+const findAttachmentField = (form: FormField[], type: AttachmentType): FormField | null =>
+    form.find((f) => f.type === attachmentFieldType(type)) ?? null;
 
 export const removeRowAttachment = async (
     rowId: string,
@@ -733,8 +733,8 @@ export const removeRowAttachment = async (
     const existing = await findRowForAttachment(rowId);
     if (!existing) throw err('Row could not be found.', 404);
 
-    const schema = existing.blueprint.form_schema as unknown as FormField[];
-    const field = findAttachmentField(schema, type);
+    const form = existing.blueprint.form as unknown as FormField[];
+    const field = findAttachmentField(form, type);
     if (!field) throw err('Field could not be found.', 404);
 
     const formData = (existing.form_data as FormDataEntry[] | null) ?? [];

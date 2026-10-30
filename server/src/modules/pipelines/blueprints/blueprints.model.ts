@@ -2,11 +2,11 @@ import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { MAX_LINK_HOPS } from 'modules/chainlists/timeline/timeline.constants';
 import {
-    INDEPENDENT_SCHEMA_ROWS_SELECT,
+    INDEPENDENT_FORM_ROWS_SELECT,
     SETTING_ROWS_SELECT,
     STEP_SETTING_TYPE,
     clearFirstPositionSettings,
-    isIndependentSchemaStep,
+    isIndependentFormStep,
     readStepSettings,
     stepFlagIs,
     stepSettingCreates,
@@ -35,7 +35,7 @@ export interface StepPayload {
     setting_record_location?: boolean;
     setting_additional_duration?: boolean;
     setting_utility_mode?: boolean;
-    setting_independent_schema?: boolean;
+    setting_independent_form?: boolean;
     formula_data?: FormulaField[] | null;
     setting_yes_action?: StepAction;
     setting_yes_jump_step_id?: string | null;
@@ -123,9 +123,9 @@ export const findLinkedBySteps = (blueprintId: string) =>
     prisma.pipelineBlueprintStep
         .findMany({
             where: { type: 'LINK', link_blueprint_id: blueprintId },
-            select: { settings: INDEPENDENT_SCHEMA_ROWS_SELECT },
+            select: { settings: INDEPENDENT_FORM_ROWS_SELECT },
         })
-        .then((rows) => rows.map((row) => ({ setting_independent_schema: isIndependentSchemaStep(row) })));
+        .then((rows) => rows.map((row) => ({ setting_independent_form: isIndependentFormStep(row) })));
 
 export const findLastStepPosition = (blueprintId: string) =>
     prisma.pipelineBlueprintStep.aggregate({
@@ -152,7 +152,7 @@ export const createStep = (
         setting_record_location,
         setting_additional_duration,
         setting_utility_mode,
-        setting_independent_schema,
+        setting_independent_form,
         formula_data,
         setting_yes_action,
         setting_yes_jump_step_id,
@@ -175,7 +175,7 @@ export const createStep = (
                       type,
                       duration: 0,
                       link_blueprint_id,
-                      settings: { create: stepSettingCreates({ setting_async_mode, setting_independent_schema }) },
+                      settings: { create: stepSettingCreates({ setting_async_mode, setting_independent_form }) },
                       formula_data: formula_data ?? Prisma.DbNull,
                   }
                 : {
@@ -223,7 +223,7 @@ export const findStepById = (id: string) =>
             type: true,
             link_blueprint_id: true,
             doers: { select: { doer_id: true } },
-            blueprint: { select: { form_schema: true } },
+            blueprint: { select: { form: true } },
         },
     });
 
@@ -393,7 +393,7 @@ export const updateStep = (
         setting_record_location,
         setting_additional_duration,
         setting_utility_mode,
-        setting_independent_schema,
+        setting_independent_form,
         formula_data,
         setting_yes_action,
         setting_yes_jump_step_id,
@@ -418,7 +418,7 @@ export const updateStep = (
                       settings: {
                           upsert: stepSettingUpserts(id, {
                               setting_async_mode,
-                              setting_independent_schema,
+                              setting_independent_form,
                               setting_inherit_time: false,
                               setting_examine_timetable: false,
                               setting_notify_doers: false,
@@ -455,7 +455,7 @@ export const updateStep = (
                               setting_record_location,
                               setting_additional_duration,
                               setting_utility_mode,
-                              setting_independent_schema: false,
+                              setting_independent_form: false,
                               setting_file_upload,
                               setting_yes_action,
                               setting_yes_jump_step_id:
@@ -475,20 +475,20 @@ export const updateStep = (
         select: STEP_SELECT,
     });
 
-export const updateStepAndSyncFormSchema = async (
+export const updateStepAndSyncForm = async (
     id: string,
     payload: StepPayload,
     blueprintId: string,
-    resolveFormSchema: (requiresDuration: boolean) => Prisma.InputJsonValue | null,
-): Promise<{ step: StepRow; formSchemaChanged: boolean }> =>
+    resolveForm: (requiresDuration: boolean) => Prisma.InputJsonValue | null,
+): Promise<{ step: StepRow; formChanged: boolean }> =>
     prisma.$transaction(async (tx) => {
         const step = await updateStep(id, payload, tx);
         const requiresDuration = await stepsRequireDurationField(blueprintId, tx);
-        const nextFormSchema = resolveFormSchema(requiresDuration);
-        if (nextFormSchema !== null) {
-            await tx.pipelineBlueprint.update({ where: { id: blueprintId }, data: { form_schema: nextFormSchema } });
+        const nextForm = resolveForm(requiresDuration);
+        if (nextForm !== null) {
+            await tx.pipelineBlueprint.update({ where: { id: blueprintId }, data: { form: nextForm } });
         }
-        return { step, formSchemaChanged: nextFormSchema !== null };
+        return { step, formChanged: nextForm !== null };
     });
 
 export const findTaskAttachmentsByStep = (stepId: string) =>
@@ -539,14 +539,14 @@ export const findTimelineRowsByBlueprint = (blueprintId: string) =>
         select: { id: true, project_id: true },
     });
 
-export const syncFormSchemaAndCreateTasks = async (
+export const syncFormAndCreateTasks = async (
     blueprintId: string,
-    formSchema: Prisma.InputJsonValue | null,
+    form: Prisma.InputJsonValue | null,
     tasks: Prisma.ChainlistRowTaskCreateManyInput[],
 ) => {
     const ops: Prisma.PrismaPromise<unknown>[] = [];
-    if (formSchema !== null) {
-        ops.push(prisma.pipelineBlueprint.update({ where: { id: blueprintId }, data: { form_schema: formSchema } }));
+    if (form !== null) {
+        ops.push(prisma.pipelineBlueprint.update({ where: { id: blueprintId }, data: { form } }));
     }
     if (tasks.length > 0) {
         ops.push(prisma.chainlistRowTask.createMany({ data: tasks, skipDuplicates: true }));

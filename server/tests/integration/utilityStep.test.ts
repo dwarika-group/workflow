@@ -353,11 +353,11 @@ describe('utility step blueprint writes', () => {
         );
         expect(stored).toMatchObject({ ...FIXED, setting_remarks: true, setting_file_upload: 'OPTIONAL' });
         expect(stored.doers.map((d) => d.doer_id)).toEqual([doer!.id]);
-        const { form_schema } = await prisma.pipelineBlueprint.findUniqueOrThrow({
+        const { form } = await prisma.pipelineBlueprint.findUniqueOrThrow({
             where: { id: blueprint.id },
-            select: { form_schema: true },
+            select: { form: true },
         });
-        expect(form_schema).toEqual([]);
+        expect(form).toEqual([]);
 
         const modified = await modifyBlueprintStep(
             added.step.id,
@@ -425,7 +425,7 @@ describe('utility step blueprint writes', () => {
             {
                 name: `Test utility import ${Date.now()}`,
                 description: 'A blueprint imported by the utility step tests',
-                form_schema: [{ label: 'Name', type: 'text', min: 1, max: 50, required: true }],
+                form: [{ label: 'Name', type: 'text', min: 1, max: 50, required: true }],
                 steps: [
                     importStep({}),
                     importStep({

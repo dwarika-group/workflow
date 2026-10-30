@@ -29,7 +29,7 @@ const baseStepPayload = {
     setting_remarks: false,
     setting_record_location: false,
     setting_additional_duration: false,
-    setting_independent_schema: false,
+    setting_independent_form: false,
     formula_data: null,
     setting_yes_action: 'STOP' as const,
     setting_yes_jump_step_id: null,

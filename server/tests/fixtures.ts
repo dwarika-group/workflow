@@ -91,7 +91,7 @@ export const createBlueprint = async (scope: Scope, label: string, steps: StepSp
         data: {
             name: `Test ${label} ${rnd()}`,
             description: `integration test blueprint for ${label}`,
-            form_schema: [],
+            form: [],
         },
         select: { id: true },
     });

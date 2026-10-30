@@ -43,7 +43,7 @@ export const STEP_FLAG_KEYS = {
     RECORD_LOCATION: 'setting_record_location',
     ADDITIONAL_DURATION: 'setting_additional_duration',
     UTILITY_MODE: 'setting_utility_mode',
-    INDEPENDENT_SCHEMA: 'setting_independent_schema',
+    INDEPENDENT_FORM: 'setting_independent_form',
 } as const satisfies Record<StepFlagName, string>;
 
 export const STEP_FLAG_NAMES = Object.keys(STEP_FLAG_KEYS) as StepFlagName[];
@@ -139,13 +139,13 @@ export const withBlueprintStepSettings = <T extends { steps: { settings: readonl
     steps: blueprint.steps.map((step) => withStepSettings(step)),
 });
 
-export const INDEPENDENT_SCHEMA_ROWS_SELECT = {
-    where: { name: PipelineBlueprintStepSettingType.INDEPENDENT_SCHEMA },
+export const INDEPENDENT_FORM_ROWS_SELECT = {
+    where: { name: PipelineBlueprintStepSettingType.INDEPENDENT_FORM },
     ...SETTING_ROWS_SELECT,
 } as const;
 
-export const isIndependentSchemaStep = (step: { settings: readonly SettingRow[] }): boolean =>
-    isOn(step.settings, PipelineBlueprintStepSettingType.INDEPENDENT_SCHEMA);
+export const isIndependentFormStep = (step: { settings: readonly SettingRow[] }): boolean =>
+    isOn(step.settings, PipelineBlueprintStepSettingType.INDEPENDENT_FORM);
 
 export const stepFlagIs = (name: StepFlagName, on: boolean): Prisma.PipelineBlueprintStepWhereInput =>
     on ? { settings: { some: { name, status_bool: true } } } : { settings: { none: { name, status_bool: true } } };

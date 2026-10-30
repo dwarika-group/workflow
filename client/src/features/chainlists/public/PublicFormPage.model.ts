@@ -1,4 +1,4 @@
-import type { FormFieldSchema } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 
 export interface StateMessage {
     variant: 'loading' | 'success' | 'error';
@@ -10,7 +10,7 @@ export interface PublicFormData {
     project_name: string;
     blueprint_id: string;
     blueprint_name: string;
-    form_schema: FormFieldSchema[];
+    form: FormFieldConfig[];
     setting_external_form_enabled: boolean;
     max_entries_reached: boolean;
     next_serial_number: number;
@@ -40,13 +40,13 @@ export const presentPublicForm = (result: PublicFormResult): PublicFormPresentat
     return { state: 'ready', message: null };
 };
 
-export const carriedFieldIndexes = (previous: FormFieldSchema[], next: FormFieldSchema[]): number[] =>
+export const carriedFieldIndexes = (previous: FormFieldConfig[], next: FormFieldConfig[]): number[] =>
     next.map((field) => previous.findIndex((prior) => prior.label === field.label && prior.type === field.type));
 
-export const isSchemaReshaped = (previous: FormFieldSchema[], carried: number[]): boolean =>
+export const isFormReshaped = (previous: FormFieldConfig[], carried: number[]): boolean =>
     carried.length !== previous.length || carried.some((from, to) => from !== to);
 
-export const isCarriedValueValid = (field: FormFieldSchema, value: string | string[]): boolean =>
+export const isCarriedValueValid = (field: FormFieldConfig, value: string | string[]): boolean =>
     field.type !== 'options' ||
     typeof value !== 'string' ||
     value === '' ||

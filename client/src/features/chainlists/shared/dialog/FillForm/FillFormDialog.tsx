@@ -81,11 +81,11 @@ function DocumentItem({ url, onRemove }: { url: string; onRemove: () => void }) 
 }
 
 export default function FillFormDialog(props: FillFormDialogProps) {
-    const { isOpen, schema, onCancel } = props;
+    const { isOpen, form, onCancel } = props;
     const { values, errors, uploading, saving, handleChange, handleFilesAdd, handleFileRemove, handleSave } =
         useFillFormDialogViewModel(props);
 
-    const allValid = schema.length > 0 && schema.every((field, i) => validateFillField(field, values[i]) === '');
+    const allValid = form.length > 0 && form.every((field, i) => validateFillField(field, values[i]) === '');
 
     return (
         <ContentDialog
@@ -98,7 +98,7 @@ export default function FillFormDialog(props: FillFormDialogProps) {
         >
             <FieldValidity valid={allValid} />
             <FormEngineRows
-                schema={schema}
+                form={form}
                 getFormFieldProps={(index) => ({
                     value: values[index] ?? '',
                     error: errors[index] ?? '',

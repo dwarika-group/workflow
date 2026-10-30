@@ -75,7 +75,7 @@ describe('pipelines dialog payloads', () => {
             color: null,
             link_blueprint: { id: 'b2' },
             setting_async_mode: false,
-            setting_independent_schema: true,
+            setting_independent_form: true,
             formula_data: [{ label: 'Total', formula: 'a+b' }],
         } as never);
         expect(payload).toEqual({
@@ -83,7 +83,7 @@ describe('pipelines dialog payloads', () => {
             color: null,
             linkBlueprintId: 'b2',
             setting_async_mode: false,
-            setting_independent_schema: true,
+            setting_independent_form: true,
             formula_data: [{ label: 'Total', formula: 'a+b' }],
         });
         expect(toLinkStepDialogPayload({ link_blueprint: null } as never).linkBlueprintId).toBe('');

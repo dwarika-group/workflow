@@ -30,7 +30,7 @@ const SOCKET_ID = 'public-form-test-listener';
 interface Broadcast {
     room: string;
     event: string;
-    data: Record<string, unknown> & { form_schema?: { label: string; type: string }[] };
+    data: Record<string, unknown> & { form?: { label: string; type: string }[] };
 }
 
 type ModuleLoader = (request: string, ...rest: unknown[]) => unknown;
@@ -100,7 +100,7 @@ const linkPayload = (childId: string, independent: boolean) =>
         color: null,
         link_blueprint_id: childId,
         setting_async_mode: false,
-        setting_independent_schema: independent,
+        setting_independent_form: independent,
         formula_data: null,
     }) as never;
 
@@ -110,7 +110,7 @@ const setupProject = async () => {
     const [doer] = await pickEmployees(1);
     const blueprint = await createBlueprint(scope, 'public form live', [{}], doer!.id);
     const project = await createProject(scope, blueprint.id, 'public form live');
-    await updateForm(blueprint.id, { form_schema: [textField('Name')] });
+    await updateForm(blueprint.id, { form: [textField('Name')] });
     await upsertProjectFormSetting(project.id, blueprint.id, settings(true, true));
     const room = listenTo(project.id, blueprint.id);
     broadcasts.length = 0;
@@ -233,11 +233,11 @@ describe('what live forms are told', () => {
         expect(lastTo(room, UPDATE)?.data).toMatchObject({ setting_external_form_enabled: true });
     });
 
-    it('reports schema edits, blueprint renames and project renames', async () => {
+    it('reports form edits, blueprint renames and project renames', async () => {
         const { projectId, blueprintId, room } = await setupProject();
 
-        await updateForm(blueprintId, { form_schema: [textField('Name'), textField('Email')] });
-        expect(lastTo(room, UPDATE)?.data.form_schema?.map((f) => f.label)).toEqual(['Name', 'Email']);
+        await updateForm(blueprintId, { form: [textField('Name'), textField('Email')] });
+        expect(lastTo(room, UPDATE)?.data.form?.map((f) => f.label)).toEqual(['Name', 'Email']);
 
         await updateBlueprint(blueprintId, {
             name: 'Test live blueprint renamed',
@@ -251,7 +251,7 @@ describe('what live forms are told', () => {
 
     it('reports the serial number moving as rows are submitted, removed and repeated', async () => {
         const { doerId, projectId, blueprintId, room } = await setupProject();
-        await updateForm(blueprintId, { form_schema: [textField('Name')] });
+        await updateForm(blueprintId, { form: [textField('Name')] });
         await prisma.pipelineProject.update({ where: { id: projectId }, data: { start_number: 1 } });
 
         const first = await addTimelineRow(projectId, [{ label: 'Name', data: 'one' }], blueprintId, doerId);
@@ -280,10 +280,10 @@ describe('what live forms are told', () => {
         const { doerId, blueprintId, stepId, room } = await setupProject();
 
         const added = await addBlueprintStep(blueprintId, stepPayload(doerId, { setting_additional_duration: true }));
-        expect(lastTo(room, UPDATE)?.data.form_schema?.some((f) => f.type === 'duration')).toBe(true);
+        expect(lastTo(room, UPDATE)?.data.form?.some((f) => f.type === 'duration')).toBe(true);
 
         await removeBlueprintStep(added.step.id);
-        expect(lastTo(room, UPDATE)?.data.form_schema?.some((f) => f.type === 'duration')).toBe(false);
+        expect(lastTo(room, UPDATE)?.data.form?.some((f) => f.type === 'duration')).toBe(false);
 
         await removeBlueprintStep(stepId);
         expect(lastTo(room)?.event).toBe(UNAVAILABLE);
@@ -309,12 +309,12 @@ describe('what live forms are told', () => {
         broadcasts.length = 0;
 
         const link = await addBlueprintStep(parent.id, linkPayload(child.id, true));
-        expect(lastTo(room, UPDATE)?.data.form_schema?.some((f) => f.type === 'serial')).toBe(true);
+        expect(lastTo(room, UPDATE)?.data.form?.some((f) => f.type === 'serial')).toBe(true);
 
         await updateForm(child.id, {
-            form_schema: [textField('Item'), { label: 'Serial Number', type: 'serial', required: true }] as never,
+            form: [textField('Item'), { label: 'Serial Number', type: 'serial', required: true }] as never,
         });
-        expect(lastTo(room, UPDATE)?.data.form_schema?.map((f) => f.label)).toContain('Item');
+        expect(lastTo(room, UPDATE)?.data.form?.map((f) => f.label)).toContain('Item');
 
         await removeBlueprintStep(link.step.id);
         expect(lastTo(room)?.event).toBe(UNAVAILABLE);

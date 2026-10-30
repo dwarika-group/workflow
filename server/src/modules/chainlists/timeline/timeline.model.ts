@@ -12,7 +12,7 @@ import {
 import type { CascadeRow, CascadeContext, CascadeStep } from './timeline.cascade';
 import { propagateStartCardToParents, reverseStartCardFromParents } from './timeline.propagate';
 import {
-    INDEPENDENT_SCHEMA_ROWS_SELECT,
+    INDEPENDENT_FORM_ROWS_SELECT,
     PROJECT_SETTING_ROWS_SELECT,
     SETTING_ROWS_SELECT,
     STEP_SETTING_TYPE,
@@ -93,7 +93,7 @@ export const findPublicFormData = (id: string) =>
             blueprint: {
                 select: {
                     name: true,
-                    form_schema: true,
+                    form: true,
                     steps: { select: { id: true }, take: 1 },
                 },
             },
@@ -141,9 +141,9 @@ export const findBlueprintPublicFormData = (id: string) =>
         select: {
             id: true,
             name: true,
-            form_schema: true,
+            form: true,
             steps: { select: { id: true }, take: 1 },
-            linked_by_steps: { select: { settings: INDEPENDENT_SCHEMA_ROWS_SELECT } },
+            linked_by_steps: { select: { settings: INDEPENDENT_FORM_ROWS_SELECT } },
         },
     });
 
@@ -154,7 +154,7 @@ export const findBlueprintSteps = (id: string) =>
             select: {
                 id: true,
                 name: true,
-                form_schema: true,
+                form: true,
                 steps: { select: CHAIN_STEP_SELECT, orderBy: { position: 'asc' } },
             },
         })
@@ -330,7 +330,7 @@ export const findRowForAttachment = (id: string) =>
             project_id: true,
             blueprint_id: true,
             form_data: true,
-            blueprint: { select: { form_schema: true } },
+            blueprint: { select: { form: true } },
         },
     });
 

@@ -616,7 +616,7 @@ enum PipelineBlueprintStepSettingType {
     RECORD_LOCATION
     ADDITIONAL_DURATION
     UTILITY_MODE
-    INDEPENDENT_SCHEMA
+    INDEPENDENT_FORM
     FILE_UPLOAD
     YES_ACTION
     NO_ACTION
@@ -700,7 +700,7 @@ model PipelineBlueprint {
     id String @id @default(cuid())
     name String @db.VarChar(100)
     description String @db.VarChar(250)
-    form_schema Json
+    form Json
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
 

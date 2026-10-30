@@ -17,7 +17,7 @@ describe('concurrent task resolution', () => {
             data: {
                 name: `Test concurrent resolve ${Date.now()}`,
                 description: 'concurrency race test',
-                form_schema: [],
+                form: [],
             },
             select: { id: true },
         });
@@ -89,7 +89,7 @@ describe('concurrent doer assignment', () => {
             data: {
                 name: `Test concurrent choose ${Date.now()}`,
                 description: 'concurrency race test',
-                form_schema: [],
+                form: [],
             },
             select: { id: true },
         });

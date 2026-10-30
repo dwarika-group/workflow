@@ -15,13 +15,13 @@ const qty = (value: number) => [{ type: 'number', label: 'Received Qty', data: S
 
 async function seedPurchaseOrder() {
     const receiving = await prisma.pipelineBlueprint.create({
-        data: { name: `Test receiving ${Date.now()}`, description: 'test', form_schema: [] },
+        data: { name: `Test receiving ${Date.now()}`, description: 'test', form: [] },
         select: { id: true },
     });
     scope.track({ blueprintId: receiving.id });
 
     const order = await prisma.pipelineBlueprint.create({
-        data: { name: `Test order ${Date.now()}`, description: 'test', form_schema: [] },
+        data: { name: `Test order ${Date.now()}`, description: 'test', form: [] },
         select: { id: true },
     });
     scope.track({ blueprintId: order.id });
@@ -34,7 +34,7 @@ async function seedPurchaseOrder() {
             type: 'LINK',
             duration: 0,
             link_blueprint_id: receiving.id,
-            settings: { create: stepSettingCreates({ setting_independent_schema: true }) },
+            settings: { create: stepSettingCreates({ setting_independent_form: true }) },
         },
         select: { id: true },
     });

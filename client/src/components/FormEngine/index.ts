@@ -1,4 +1,4 @@
-export type { FormFieldType, FormFieldSchema, FieldValue } from './FormEngine.types';
+export type { FormFieldType, FormFieldConfig, FieldValue } from './FormEngine.types';
 export { groupIndicesByRow } from './FormEngine.model';
 export { UNIT_OPTIONS, VALUE_OPTIONS, toMinutes, fromMinutes, formatDuration } from './duration';
 export type { DurationUnit } from './duration';

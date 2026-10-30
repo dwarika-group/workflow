@@ -66,7 +66,7 @@ Limits and starting state:
 
 - Up to **100 blueprints** can exist at a time. The **+** button disappears once you reach the limit.
 - A new blueprint starts with no steps.
-- It also starts with a default submission form already attached. This is a single required **Name** text field. You can reshape it in the Schema designer (Chapter 5).
+- It also starts with a default submission form already attached. This is a single required **Name** text field. You can reshape it in the Form designer (Chapter 5).
 
 Tap a blueprint's card to expand it. You see the chain, laid out in a zigzag grid. The app remembers whether each card is expanded.
 
@@ -75,7 +75,7 @@ Open a blueprint's options menu to find these:
 | Option | What it does |
 | --- | --- |
 | **Modify** | Change the name and description |
-| **Schema** | Edit the submission form (Chapter 5) |
+| **Form** | Edit the submission form (Chapter 5) |
 | **Reorder** | Turn on reorder mode for its steps (3.1) |
 | **Export** | Download it (2.1) |
 | **Remove** | Delete it. You are asked to confirm. |
@@ -92,14 +92,15 @@ If another blueprint links to this one:
 
 - Its menu shows **Preview** instead of **Export**. Preview lists the blueprints that link to it.
 - **Remove** stays unavailable until it is unlinked.
-- **Schema** still shows next to **Preview** if the link that targets it has **Independent Schema** turned on (Chapter 4).
-- A linked blueprint loses its own **Schema** option only when it uses its parent's schema instead.
+- **Form** still shows next to **Preview** if the link that targets it has **Independent Form** turned on (Chapter 4).
+- A linked blueprint loses its own **Form** option only when it uses its parent's form instead.
 
 ## 2.1 Exporting and Importing
 
 **Export**
 
 - Use **Export** on a blueprint's options menu to download it as a single `.blueprint.json` file.
+- The option shows a spinner for a moment, then the download starts.
 - The file also holds every blueprint it reaches through Link steps.
 - A blueprint that is itself a Link step's target does not offer **Export**. Export its parent instead. That brings the whole family along in one file.
 
@@ -346,9 +347,9 @@ To add one, long-press **Add step**. The **Add link step** dialog opens. It has:
 | **Color** | Same as any other step (Chapter 3). |
 | **Step Name** | 10 to 100 characters. |
 | **Blueprint** | The blueprint to spawn when the chain reaches this step. See below for which blueprints are offered. |
-| **Async Mode** | Off by default. Locked on while Independent Schema is on. See below. |
-| **Independent Schema** | Off by default. See below. |
-| **Computed Columns** | Off by default. Only available while Independent Schema is on. See 4.1. |
+| **Async Mode** | Off by default. Locked on while Independent Form is on. See below. |
+| **Independent Form** | Off by default. See below. |
+| **Computed Columns** | Off by default. Only available while Independent Form is on. See 4.1. |
 
 **Which blueprints the Blueprint picker offers**
 
@@ -364,12 +365,12 @@ To add one, long-press **Add step**. The **Add link step** dialog opens. It has:
 | Off (default) | The parent chain waits for every step of the spawned chain to resolve before continuing. |
 | On | The linked chain is fired, and the parent advances immediately. |
 
-With Independent Schema on, nothing is spawned, so the parent always moves on at once.
+With Independent Form on, nothing is spawned, so the parent always moves on at once.
 
-- Turning Independent Schema on switches Async Mode on and locks it.
-- Turning Independent Schema off keeps Async Mode on and unlocks it, so you can switch it off yourself.
+- Turning Independent Form on switches Async Mode on and locks it.
+- Turning Independent Form off keeps Async Mode on and unlocks it, so you can switch it off yourself.
 
-**Independent Schema**
+**Independent Form**
 
 | Setting | What happens |
 | --- | --- |
@@ -407,7 +408,7 @@ Turn on the **Computed Columns** setting on a Link step to add formula fields.
 - They show up as extra columns on the Link card in Chainlists.
 - They are calculated live from the linked rows' data.
 - You can add up to **10**.
-- The setting is only available while **Independent Schema** is on. Switching Independent Schema off switches it off too.
+- The setting is only available while **Independent Form** is on. Switching Independent Form off switches it off too.
 - Turning it off clears the list.
 - Press **Enter** in a row to add the next one.
 
@@ -420,7 +421,7 @@ Each row has a Label and a Formula.
 - If the formula is a `HIDE(...)` directive (below), the label is never shown.
 - Labels must be unique within the step.
 - A label cannot match a field label on the linked blueprint's form.
-- The linked blueprint's Schema designer likewise refuses a field label that a computed column already uses.
+- The linked blueprint's Form designer likewise refuses a field label that a computed column already uses.
 
 **Formula**
 
@@ -436,7 +437,7 @@ These functions are available:
 | --- | --- |
 | `HEAD("Field")` | The named field's value from this row's own Start Card form. |
 | `STEP("Field")` | The named field's value as it appears on this same Link step's card. That is the linked rows' data, with `number` fields summed across rows that share the serial number. It can also be another computed column on this same step, referenced by its Label. |
-| `STEP(N, "Field")` | The named field's value as it appears on a *different* Link step's card. That is the step at chain position `N` (the number on its step card). That step must itself be a Link step. It needs **Independent Schema** on to have any field data to read. |
+| `STEP(N, "Field")` | The named field's value as it appears on a *different* Link step's card. That is the step at chain position `N` (the number on its step card). That step must itself be a Link step. It needs **Independent Form** on to have any field data to read. |
 | `HIDE("Field 1", "Field 2", ...)` | Not a value. It removes the named columns (raw or computed) from the Link card entirely. It must be the whole formula. A row using `HIDE` still needs some Label typed in to save, but the Label is discarded. |
 | `TINT(N)` | A colored bullet (●) in palette color `N`. `N` is one of the **C-N** numbers from the Color picker, 1 to 250 (Chapter 3). |
 | `TINT(N, expr)` | `expr`'s result, rendered in that same color instead of a plain bullet. |
@@ -464,7 +465,7 @@ An expression can use concatenation, a ternary, arithmetic, or another `HEAD`/`S
 - `STEP(HEAD("Step Number"), "Qty")`
 - `TINT(HEAD("Qty") > 0 ? 22 : 97)`
 
-Validation still checks what it can against the real schema. But it cannot always prove a genuinely data-dependent field name or step number correct ahead of time. Those get their final check at evaluation time on each row.
+Validation still checks what it can against the real forms. But it cannot always prove a genuinely data-dependent field name or step number correct ahead of time. Those get their final check at evaluation time on each row.
 
 **Operators**
 
@@ -611,7 +612,7 @@ STEP("Received Qty") - STEP(4, "Packed Qty")
 
 - Shows what was received here but not yet packed at step 4.
 - With 12 packed, it shows **18**.
-- Step 4 must be a Link step with **Independent Schema** on.
+- Step 4 must be a Link step with **Independent Form** on.
 
 **Building on another computed column**
 
@@ -650,7 +651,7 @@ Each blueprint has a submission form attached to it. It is used for both:
 To design it:
 
 1. Open a blueprint's options menu.
-2. Select **Schema**. The **Schema designer** opens.
+2. Select **Form**. The **Form designer** opens.
 
 Saving goes through the usual undo toast.
 
@@ -683,8 +684,8 @@ A new `options` field starts with the choices Apple, Banana and Cherry.
 
 Limits:
 
-- A schema can have up to **10** text/number/options fields combined. Their buttons are disabled once you reach it.
-- Only **one** `photos` field and **one** `documents` field are allowed per schema. Once one exists, its add button is disabled.
+- A form can have up to **10** text/number/options fields combined. Their buttons are disabled once you reach it.
+- Only **one** `photos` field and **one** `documents` field are allowed per form. Once one exists, its add button is disabled.
 
 Two more field types are never added by hand: `duration` (5.4) and `serial` (5.5). Both appear or disappear automatically, based on other settings.
 
@@ -693,11 +694,11 @@ Two more field types are never added by hand: `duration` (5.4) and `serial` (5.5
 To open a field's settings:
 
 1. Open the field's options menu (the **Options** button on its card).
-2. Select **Settings**. The **Schema designer settings** open for that field.
+2. Select **Settings**. The **Form designer settings** open for that field.
 
 Every field has:
 
-- **Label** — up to 25 characters. Required. Must be unique within the schema. It also cannot match the label of a computed column on a Link step that points at this blueprint (Chapter 4).
+- **Label** — up to 25 characters. Required. Must be unique within the form. It also cannot match the label of a computed column on a Link step that points at this blueprint (Chapter 4).
 - **Required** — whether the field must be filled in before submitting. This is hidden on `duration` and `serial` fields, which are always required.
 
 More settings appear depending on the type:
@@ -742,7 +743,7 @@ None of these last four can be dragged into another row.
 Swap or insert:
 
 - By default, dragging one field onto another **swaps** their positions. This is the same as steps.
-- Tap the **Reorder** button in the schema editor's toolbar to switch to insert behavior instead.
+- Tap the **Reorder** button in the form designer's toolbar to switch to insert behavior instead.
 - With insert behavior, a drop onto a row that is already full is not rejected. Instead, the row's last occupant is pushed out into a brand-new row of its own.
 - The button relabels itself **Swap** while armed. Tap it again to go back.
 - While you drag a field that shares a row, a dashed **Drop here** area appears below the grid. Drop the field there to detach it into its own new row.
@@ -758,10 +759,10 @@ Turn on **Additional Duration** for any step in the blueprint (Chapter 3). The f
 
 ## 5.5 The Serial Number Field
 
-A blueprint automatically gains a required field named **Serial Number** (`serial` type). This happens once it becomes the target of a Link step that has **Independent Schema** turned on (Chapter 4).
+A blueprint automatically gains a required field named **Serial Number** (`serial` type). This happens once it becomes the target of a Link step that has **Independent Form** turned on (Chapter 4).
 
 - You never add it yourself. Its options menu never offers **Remove**.
-- Turning Independent Schema off on every link that targets this blueprint removes the field just as automatically.
+- Turning Independent Form off on every link that targets this blueprint removes the field just as automatically.
 - Whatever whole number is entered there becomes the new row's serial number. This is the number of the parent row it belongs to. It is used instead of the next automatic number.
 - The value itself is not stored as part of the row's own answers.
 - The field exists to tie the row to the parent's Link card. It does not collect an answer.
@@ -769,18 +770,20 @@ A blueprint automatically gains a required field named **Serial Number** (`seria
 ## 5.6 Removing Fields
 
 - A field's options menu offers **Remove**. It is not shown for the `duration` or `serial` fields.
-- The last remaining removable field cannot be removed. A schema always needs at least one real input.
+- The last remaining removable field cannot be removed. A form always needs at least one real input.
 
-## 5.7 Exporting and Importing a Schema
+## 5.7 Exporting and Importing a Form
 
 The designer's toolbar has **Export** and **Import** buttons for reusing a form.
 
 | Button | What it does |
 | --- | --- |
-| **Export** | Downloads the current fields as a `.schema.json` file. |
-| **Import** | Available in **Edit** mode. Reads such a file and replaces the fields in the editor with its fields. Nothing is saved until you save the schema. |
+| **Export** | Downloads the current fields as a `.form.json` file. |
+| **Import** | Available in **Edit** mode. Reads such a file and replaces the fields in the editor with its fields. Nothing is saved until you save the form. |
 
-The file must be a `.schema.json` file with at least one field.
+The file must be a `.form.json` file with at least one field.
+
+Both buttons show a spinner for a moment. Then the file downloads, or the imported fields appear.
 
 To keep the result valid, an import:
 

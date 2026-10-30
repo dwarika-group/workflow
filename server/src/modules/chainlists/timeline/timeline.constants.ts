@@ -1,12 +1,12 @@
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { STEP_SELECT } from 'modules/pipelines/blueprints/blueprints.constants';
-import { INDEPENDENT_SCHEMA_ROWS_SELECT, SETTING_ROWS_SELECT } from 'util/settings.util';
+import { INDEPENDENT_FORM_ROWS_SELECT, SETTING_ROWS_SELECT } from 'util/settings.util';
 
 export const MAX_STEP_FILES = 10;
 export const MAX_LINK_HOPS = 50;
 export const MAX_ROWS_PER_PROJECT_BLUEPRINT = 100_000;
 
-export const BLUEPRINTS_LIST_KEY = 'chainlists:list';
+export const BLUEPRINTS_LIST_KEY = 'chainlists:list:v2';
 
 export const PROJECTS_ALL_KEY = 'chainlists:projects:all';
 
@@ -30,12 +30,12 @@ export const BLUEPRINT_SELECT = {
     id: true,
     name: true,
     description: true,
-    form_schema: true,
+    form: true,
     created_at: true,
     updated_at: true,
     steps: { select: STEP_SELECT, orderBy: { position: 'asc' as const } },
     linked_by_steps: {
-        select: { blueprint: { select: { id: true, name: true } }, settings: INDEPENDENT_SCHEMA_ROWS_SELECT },
+        select: { blueprint: { select: { id: true, name: true } }, settings: INDEPENDENT_FORM_ROWS_SELECT },
     },
     _count: { select: { projects: true } },
 };

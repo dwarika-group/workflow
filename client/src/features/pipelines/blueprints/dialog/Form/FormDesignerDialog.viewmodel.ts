@@ -7,6 +7,7 @@ import type { OptionMenuItem } from 'components';
 import { groupIndicesByRow } from 'components/FormEngine';
 import { useToastContext } from 'providers/ToastProvider';
 import { stableStringify } from 'utils/stableStringify';
+import { MIN_MODIFY_DELAY_MS } from 'features/pipelines/shared/Pipelines.model';
 import {
     MAX_FORM_FIELDS,
     isDraggableField,
@@ -18,15 +19,15 @@ import {
     moveGroupBeforeIndex,
     swapGroupWithGroup,
     countedFieldCount,
-    validateFormSchema,
+    validateForm,
     DEFAULT_FORM_TEMPLATE,
-    buildSchemaExport,
-    downloadSchemaExport,
-    parseSchemaImportFile,
-    applyImportedSchema,
+    buildFormExport,
+    downloadFormExport,
+    parseFormImportFile,
+    applyImportedForm,
 } from './FormDesignerDialog.model';
 import type { FormDesignerDialogProps, AppendableFieldType } from './FormDesignerDialog.types';
-import type { FormFieldSchema } from 'features/pipelines/blueprints/series/BlueprintItem.types';
+import type { FormFieldConfig } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 
 const APPEND_LABEL: Record<AppendableFieldType, string> = {
     text: 'Text Input',
@@ -36,7 +37,7 @@ const APPEND_LABEL: Record<AppendableFieldType, string> = {
     documents: 'Upload Docs',
 };
 const DEFAULT_OPTIONS = ['Apple', 'Banana', 'Cherry'];
-const FIELD_DEFAULTS: Record<AppendableFieldType, Partial<FormFieldSchema>> = {
+const FIELD_DEFAULTS: Record<AppendableFieldType, Partial<FormFieldConfig>> = {
     text: { hint: 'eg. John Doe', min: 1, max: 25 },
     number: { hint: 'eg. 3', min: 1, max: 100, minLength: 1, maxLength: 25 },
     options: { options: DEFAULT_OPTIONS },
@@ -46,20 +47,23 @@ const FIELD_DEFAULTS: Record<AppendableFieldType, Partial<FormFieldSchema>> = {
 
 export function useFormDesignerDialogViewModel({
     isOpen,
-    initialSchema,
+    initialForm,
     requiresDuration,
     requiresSerial,
     reservedLabels = [],
     onSave,
 }: Pick<
     FormDesignerDialogProps,
-    'isOpen' | 'initialSchema' | 'requiresDuration' | 'requiresSerial' | 'reservedLabels' | 'onSave'
+    'isOpen' | 'initialForm' | 'requiresDuration' | 'requiresSerial' | 'reservedLabels' | 'onSave'
 >) {
     const { enqueue } = useToastContext();
     const [mode, setMode] = useState<'edit' | 'preview'>('edit');
-    const [fields, setFields] = useState<FormFieldSchema[]>([]);
+    const [fields, setFields] = useState<FormFieldConfig[]>([]);
     const [error, setError] = useState('');
     const importFileInputRef = useRef<HTMLInputElement>(null);
+    const [exporting, setExporting] = useState(false);
+    const [importing, setImporting] = useState(false);
+    const transferTimerRef = useRef<number | undefined>(undefined);
     const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
     const [dragKind, setDragKind] = useState<'slot' | 'row' | null>(null);
     const [dragOverRow, setDragOverRow] = useState<number | null>(null);
@@ -67,13 +71,20 @@ export function useFormDesignerDialogViewModel({
     const [reorderMode, setReorderMode] = useState(false);
     const [settingsIndex, setSettingsIndex] = useState<number | null>(null);
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu();
-    const initialRef = useRef<FormFieldSchema[]>([]);
+    const initialRef = useRef<FormFieldConfig[]>([]);
 
     const syncVersion = useDialogSourceSync({
         isOpen,
-        source: initialSchema,
+        source: initialForm,
         isDirty: () => stableStringify(fields) !== stableStringify(initialRef.current),
     });
+
+    useEffect(() => {
+        if (isOpen) return;
+        window.clearTimeout(transferTimerRef.current);
+        setExporting(false);
+        setImporting(false);
+    }, [isOpen]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -84,9 +95,9 @@ export function useFormDesignerDialogViewModel({
 
     useEffect(() => {
         if (!isOpen) return;
-        const schema = initialSchema.length > 0 ? initialSchema : DEFAULT_FORM_TEMPLATE;
-        setFields(schema);
-        initialRef.current = schema;
+        const form = initialForm.length > 0 ? initialForm : DEFAULT_FORM_TEMPLATE;
+        setFields(form);
+        initialRef.current = form;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, syncVersion]);
 
@@ -215,14 +226,14 @@ export function useFormDesignerDialogViewModel({
     };
     const handleCloseSettings = () => setSettingsIndex(null);
 
-    const handleSaveSettings = (patch: Partial<FormFieldSchema>) => {
+    const handleSaveSettings = (patch: Partial<FormFieldConfig>) => {
         if (settingsIndex === null) return;
-        setFields((prev) => prev.map((f, i) => (i === settingsIndex ? ({ ...f, ...patch } as FormFieldSchema) : f)));
+        setFields((prev) => prev.map((f, i) => (i === settingsIndex ? ({ ...f, ...patch } as FormFieldConfig) : f)));
         setSettingsIndex(null);
         setError('');
     };
 
-    const isFixedField = (field: FormFieldSchema) => field.type === 'duration' || field.type === 'serial';
+    const isFixedField = (field: FormFieldConfig) => field.type === 'duration' || field.type === 'serial';
 
     const handleRemoveField = (index: number) => {
         setFields((prev) => {
@@ -260,7 +271,7 @@ export function useFormDesignerDialogViewModel({
     };
 
     const handleSave = () => {
-        const result = validateFormSchema(fields, requiresDuration, requiresSerial, reservedLabels);
+        const result = validateForm(fields, requiresDuration, requiresSerial, reservedLabels);
         if (result.error) {
             setError(result.error);
             return;
@@ -268,24 +279,24 @@ export function useFormDesignerDialogViewModel({
         onSave(fields);
     };
 
-    const handleExportSchema = () => {
-        downloadSchemaExport(buildSchemaExport(fields));
+    const handleExportForm = () => {
+        setExporting(true);
+        transferTimerRef.current = window.setTimeout(() => {
+            setExporting(false);
+            downloadFormExport(buildFormExport(fields));
+        }, MIN_MODIFY_DELAY_MS);
     };
 
     const handleImportClick = () => {
-        if (mode !== 'edit') return;
+        if (mode !== 'edit' || importing) return;
         importFileInputRef.current?.click();
     };
 
-    const handleImportFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        e.target.value = '';
-        if (!file) return;
-
+    const importFormFile = async (file: File) => {
         try {
-            const parsed = await parseSchemaImportFile(file);
-            const merged = applyImportedSchema(parsed.fields, fields, requiresDuration, requiresSerial);
-            const result = validateFormSchema(merged, requiresDuration, requiresSerial, reservedLabels);
+            const parsed = await parseFormImportFile(file);
+            const merged = applyImportedForm(parsed.fields, fields, requiresDuration, requiresSerial);
+            const result = validateForm(merged, requiresDuration, requiresSerial, reservedLabels);
             if (result.error) {
                 enqueue({ message: result.error, immediate: true });
                 return;
@@ -293,8 +304,21 @@ export function useFormDesignerDialogViewModel({
             setFields(merged);
             setError('');
         } catch (error) {
-            enqueue({ message: error instanceof Error ? error.message : 'Failed to import schema', immediate: true });
+            enqueue({ message: error instanceof Error ? error.message : 'Failed to import form', immediate: true });
+        } finally {
+            setImporting(false);
         }
+    };
+
+    const handleImportFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+
+        setImporting(true);
+        transferTimerRef.current = window.setTimeout(() => {
+            void importFormFile(file);
+        }, MIN_MODIFY_DELAY_MS);
     };
 
     const existingLabels = useMemo(
@@ -340,7 +364,9 @@ export function useFormDesignerDialogViewModel({
         handleMenuClick,
         handleSave,
         importFileInputRef,
-        handleExportSchema,
+        exporting,
+        importing,
+        handleExportForm,
         handleImportClick,
         handleImportFileChange,
     };

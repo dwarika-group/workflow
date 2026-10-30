@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { BlueprintRow, ProjectRow, TaskRow, RowRow } from './timeline.model';
 
 import { shapeStep } from 'modules/pipelines/blueprints/blueprints.view';
-import { isIndependentSchemaStep, readProjectFlags, shapeFormSettings } from 'util/settings.util';
+import { isIndependentFormStep, readProjectFlags, shapeFormSettings } from 'util/settings.util';
 
 export { shapeFormSettings };
 
@@ -10,13 +10,13 @@ export const shapeBlueprint = (b: BlueprintRow) => ({
     id: b.id,
     name: b.name,
     description: b.description,
-    form_schema: b.form_schema,
+    form: b.form,
     created_at: b.created_at,
     updated_at: b.updated_at,
     steps: (b.steps ?? []).map(shapeStep),
     has_projects: (b._count?.projects ?? 0) > 0,
     parents: (b.linked_by_steps ?? []).map((s) => s.blueprint),
-    setting_independent_schema: (b.linked_by_steps ?? []).some(isIndependentSchemaStep),
+    setting_independent_form: (b.linked_by_steps ?? []).some(isIndependentFormStep),
 });
 
 export const shapeProject = (p: ProjectRow) => {

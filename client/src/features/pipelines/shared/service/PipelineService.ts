@@ -7,7 +7,7 @@ import type {
     PipelineStep,
     PipelineStepAction,
     PipelineFileUpload,
-    FormFieldSchema,
+    FormFieldConfig,
     FormulaField,
 } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import type { PipelineProjectData } from 'features/pipelines/projects/series/ProjectItem.types';
@@ -28,7 +28,7 @@ interface BlueprintPayload {
 }
 
 interface BlueprintCreatePayload extends BlueprintPayload {
-    form_schema: FormFieldSchema[];
+    form: FormFieldConfig[];
 }
 
 interface NormalStepPayload {
@@ -59,7 +59,7 @@ interface LinkStepPayload {
     color: string | null;
     link_blueprint_id: string;
     setting_async_mode: boolean;
-    setting_independent_schema: boolean;
+    setting_independent_form: boolean;
     formula_data: FormulaField[] | null;
 }
 
@@ -149,9 +149,9 @@ export const PipelineService = {
         await operationQueue.runOrQueue(ApiEndpoint.pipeline.removeBlueprint, undefined, { blueprintId: id });
     },
 
-    async updateForm(id: string, formSchema: FormFieldSchema[]): Promise<PipelineBlueprintData> {
-        const res = await apiCall<PipelineBlueprintData>(ApiEndpoint.pipeline.updateBlueprintSchema, {
-            body: { form_schema: formSchema },
+    async updateForm(id: string, form: FormFieldConfig[]): Promise<PipelineBlueprintData> {
+        const res = await apiCall<PipelineBlueprintData>(ApiEndpoint.pipeline.updateBlueprintForm, {
+            body: { form },
             params: { blueprintId: id },
             queueOnOffline: true,
         });

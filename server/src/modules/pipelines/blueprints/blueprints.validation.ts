@@ -126,13 +126,13 @@ const formFieldSchema = z
 
 const COUNTED_TYPES = ['text', 'number', 'options'];
 
-const formSchemaArray = z
+const formArraySchema = z
     .array(formFieldSchema)
     .refine((fields) => fields.some((f) => f.type !== 'duration' && f.type !== 'serial'), {
         message: 'At least one field required.',
     })
     .refine((fields) => new Set(fields.map((f) => f.label)).size === fields.length, {
-        message: 'Schema labels must be unique.',
+        message: 'Form labels must be unique.',
     })
     .refine((fields) => fields.filter((f) => COUNTED_TYPES.includes(f.type)).length <= MAX_FORM_FIELDS, {
         message: 'Field limit has been reached.',
@@ -172,7 +172,7 @@ const formSchemaArray = z
 const createSchema = z.object({
     name: z.string().min(5).max(100),
     description: z.string().min(10).max(250),
-    form_schema: formSchemaArray,
+    form: formArraySchema,
 });
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
 
@@ -183,7 +183,7 @@ const updateSchema = z.object({
 export const iUpdate: ValidationSchema = { schema: updateSchema, type: 'body' };
 
 const formUpdateSchema = z.object({
-    form_schema: formSchemaArray,
+    form: formArraySchema,
 });
 export const iFormUpdate: ValidationSchema = { schema: formUpdateSchema, type: 'body' };
 
@@ -245,7 +245,7 @@ const linkStepFieldsSchema = z.object({
     color: stepColorSchema,
     link_blueprint_id: z.string().cuid(),
     setting_async_mode: z.boolean().default(false),
-    setting_independent_schema: z.boolean().default(false),
+    setting_independent_form: z.boolean().default(false),
     formula_data: formulaArraySchema,
 });
 
@@ -266,10 +266,10 @@ const stepCreateSchema = z
     .refine(
         (step) =>
             step.type !== 'LINK' ||
-            step.setting_independent_schema ||
+            step.setting_independent_form ||
             !step.formula_data ||
             step.formula_data.length === 0,
-        { message: 'Computed columns require Independent Schema.', path: ['formula_data'] },
+        { message: 'Computed columns require Independent Form.', path: ['formula_data'] },
     )
     .refine((step) => step.type !== 'STEP' || hasStepDuration(step), {
         message: 'Duration must be at least 1 minute.',
@@ -339,10 +339,10 @@ const importStepSchema = z
     .refine(
         (step) =>
             step.type !== 'LINK' ||
-            step.setting_independent_schema ||
+            step.setting_independent_form ||
             !step.formula_data ||
             step.formula_data.length === 0,
-        { message: 'Computed columns require Independent Schema.', path: ['formula_data'] },
+        { message: 'Computed columns require Independent Form.', path: ['formula_data'] },
     )
     .refine((step) => step.type !== 'STEP' || hasStepDuration(step), {
         message: 'Duration must be at least 1 minute.',

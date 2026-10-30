@@ -4,12 +4,12 @@ import type {
     PipelineStep,
     PipelineStepAction,
     PipelineFileUpload,
-    FormFieldSchema,
+    FormFieldConfig,
     FormulaField,
 } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { getReachableBlueprints } from './blueprintReachability';
 import {
-    validateFormSchema,
+    validateForm,
     backfillLegacyFieldBounds,
 } from 'features/pipelines/blueprints/dialog/Form/FormDesignerDialog.model';
 import { MAX_BLUEPRINTS, MAX_STEPS_PER_BLUEPRINT } from 'features/pipelines/layout/Main/PipelinesLayout.model';
@@ -47,7 +47,7 @@ export interface BlueprintExportLinkStep {
     color: string | null;
     link_index: number;
     setting_async_mode: boolean;
-    setting_independent_schema: boolean;
+    setting_independent_form: boolean;
     formula_data: FormulaField[] | null;
 }
 
@@ -56,7 +56,7 @@ export type BlueprintExportStep = BlueprintExportNormalStep | BlueprintExportLin
 export interface BlueprintExportItem {
     name: string;
     description: string;
-    form_schema: FormFieldSchema[];
+    form: FormFieldConfig[];
     steps: BlueprintExportStep[];
 }
 
@@ -84,7 +84,7 @@ export function buildBlueprintExport(
             return {
                 name: b.name,
                 description: b.description,
-                form_schema: backfillLegacyFieldBounds(b.form_schema),
+                form: backfillLegacyFieldBounds(b.form),
                 steps: b.steps.map((s): BlueprintExportStep =>
                     s.type === 'LINK'
                         ? {
@@ -93,7 +93,7 @@ export function buildBlueprintExport(
                               color: s.color,
                               link_index: s.link_blueprint ? (indexById.get(s.link_blueprint.id) ?? -1) : -1,
                               setting_async_mode: s.setting_async_mode,
-                              setting_independent_schema: s.setting_independent_schema,
+                              setting_independent_form: s.setting_independent_form,
                               formula_data: s.formula_data,
                           }
                         : {
@@ -157,7 +157,7 @@ export async function parseBlueprintImportFile(file: File): Promise<BlueprintExp
         throw new Error('This file is not valid JSON.');
     }
     const blueprints = (parsed as Partial<BlueprintExportFile> | null)?.blueprints;
-    if (!Array.isArray(blueprints) || blueprints.length === 0) {
+    if (!Array.isArray(blueprints) || blueprints.length === 0 || !blueprints.every((b) => Array.isArray(b?.form))) {
         throw new Error('This file is not a valid blueprint export.');
     }
     return parsed as BlueprintExportFile;
@@ -231,9 +231,9 @@ export function validateBlueprintImport(
         const requiresSerial = items.some(
             (other, otherIndex) =>
                 otherIndex !== index &&
-                other.steps.some((s) => s.type === 'LINK' && s.link_index === index && s.setting_independent_schema),
+                other.steps.some((s) => s.type === 'LINK' && s.link_index === index && s.setting_independent_form),
         );
-        const formResult = validateFormSchema(item.form_schema, requiresDuration, requiresSerial);
+        const formResult = validateForm(item.form, requiresDuration, requiresSerial);
         if (formResult.error) errors.push(`${prefix}: ${formResult.error}`);
 
         const jumpTargetClaimedBy = new Map<number, number>();
@@ -344,7 +344,7 @@ export function buildOptimisticSteps(
                 color: step.color,
                 type: 'LINK',
                 duration: 0,
-                setting_async_mode: step.setting_async_mode || step.setting_independent_schema,
+                setting_async_mode: step.setting_async_mode || step.setting_independent_form,
                 setting_inherit_time: false,
                 setting_examine_timetable: false,
                 setting_notify_doers: false,
@@ -354,7 +354,7 @@ export function buildOptimisticSteps(
                 setting_record_location: false,
                 setting_additional_duration: false,
                 setting_utility_mode: false,
-                setting_independent_schema: step.setting_independent_schema,
+                setting_independent_form: step.setting_independent_form,
                 formula_data: step.formula_data,
                 setting_yes_action: 'CONTINUE_NEXT',
                 setting_yes_jump_step_id: null,
@@ -398,7 +398,7 @@ export function buildOptimisticSteps(
             setting_record_location: step.setting_record_location,
             setting_additional_duration: step.setting_additional_duration,
             setting_utility_mode: step.setting_utility_mode ?? false,
-            setting_independent_schema: false,
+            setting_independent_form: false,
             formula_data: null,
             setting_yes_action:
                 step.setting_yes_action === 'CONTINUE_JUMP' && !yesJumpStepId

@@ -23,7 +23,7 @@ import {
 } from 'modules/chainlists/timeline/timeline.constants';
 import { refreshPublicFormsForBlueprints } from 'modules/chainlists/chainlists.service';
 import { err } from 'util/errors.util';
-import { isIndependentSchemaStep } from 'util/settings.util';
+import { isIndependentFormStep } from 'util/settings.util';
 import type { StepPayload, BlueprintRow } from './blueprints.model';
 import { buildFamilyGraph, isReachable, findReachableIds } from 'modules/chainlists/timeline/timeline.reachability';
 import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
@@ -75,9 +75,9 @@ import {
     setStepContinuationJump,
     stepsRequireDurationField,
     swapStepPositions,
-    syncFormSchemaAndCreateTasks,
+    syncFormAndCreateTasks,
     updateBlueprint,
-    updateStepAndSyncFormSchema,
+    updateStepAndSyncForm,
 } from './blueprints.model';
 import { shapeBlueprint, shapeStep } from './blueprints.view';
 import {
@@ -188,8 +188,8 @@ type ImportStep = ImportBody[number]['steps'][number];
 const clampUtilityFileUpload = (value: StepPayload['setting_file_upload']): 'DISABLED' | 'OPTIONAL' =>
     !value || value === 'DISABLED' ? 'DISABLED' : 'OPTIONAL';
 
-const forceIndependentLinkAsync = <T extends { type: string; setting_independent_schema?: boolean }>(step: T): T =>
-    step.type === 'LINK' && step.setting_independent_schema ? { ...step, setting_async_mode: true } : step;
+const forceIndependentLinkAsync = <T extends { type: string; setting_independent_form?: boolean }>(step: T): T =>
+    step.type === 'LINK' && step.setting_independent_form ? { ...step, setting_async_mode: true } : step;
 
 const clearSkipActionWithoutChooseDoer = (payload: StepPayload): StepPayload =>
     payload.setting_choose_doer
@@ -352,74 +352,74 @@ const shapeAffectedProjects = async (blueprintId: string): Promise<ShapedProject
     return rows.map(shapeProject);
 };
 
-const nextRow = (schema: FormField[]): number => {
-    const rows = schema.map((f) => f.row).filter((r): r is number => typeof r === 'number');
+const nextRow = (form: FormField[]): number => {
+    const rows = form.map((f) => f.row).filter((r): r is number => typeof r === 'number');
     return rows.length > 0 ? Math.max(...rows) + 1 : 1;
 };
 
-const buildDurationField = (schema: FormField[]): FormField => ({
+const buildDurationField = (form: FormField[]): FormField => ({
     label: 'Additional Duration',
     type: 'duration',
-    row: nextRow(schema),
+    row: nextRow(form),
     default: ['HOURS', 1],
     required: true,
 });
 
-const resolveDurationFieldSchema = (formSchema: unknown, requiresDuration: boolean): FormField[] | null => {
-    const schema = formSchema as FormField[];
-    const hasDurationField = schema.some((f) => f.type === 'duration');
+const resolveDurationFieldForm = (form: unknown, requiresDuration: boolean): FormField[] | null => {
+    const fields = form as FormField[];
+    const hasDurationField = fields.some((f) => f.type === 'duration');
     if (requiresDuration === hasDurationField) return null;
-    if (!requiresDuration) return schema.filter((f) => f.type !== 'duration');
-    return [...schema, buildDurationField(schema)];
+    if (!requiresDuration) return fields.filter((f) => f.type !== 'duration');
+    return [...fields, buildDurationField(fields)];
 };
 
-const syncDurationField = async (blueprintId: string, formSchema: unknown): Promise<FormField[] | null> =>
-    resolveDurationFieldSchema(formSchema, await stepsRequireDurationField(blueprintId));
+const syncDurationField = async (blueprintId: string, form: unknown): Promise<FormField[] | null> =>
+    resolveDurationFieldForm(form, await stepsRequireDurationField(blueprintId));
 
-const buildSerialField = (schema: FormField[]): FormField => ({
+const buildSerialField = (form: FormField[]): FormField => ({
     label: 'Serial Number',
     type: 'serial',
-    row: nextRow(schema),
+    row: nextRow(form),
     required: true,
 });
 
-const resolveSerialFieldSchema = (formSchema: unknown, requiresSerial: boolean): FormField[] | null => {
-    const schema = formSchema as FormField[];
-    const hasSerialField = schema.some((f) => f.type === 'serial');
+const resolveSerialFieldForm = (form: unknown, requiresSerial: boolean): FormField[] | null => {
+    const fields = form as FormField[];
+    const hasSerialField = fields.some((f) => f.type === 'serial');
     if (requiresSerial === hasSerialField) return null;
-    if (!requiresSerial) return schema.filter((f) => f.type !== 'serial');
-    return [...schema, buildSerialField(schema)];
+    if (!requiresSerial) return fields.filter((f) => f.type !== 'serial');
+    return [...fields, buildSerialField(fields)];
 };
 
 const blueprintRequiresSerialField = async (blueprintId: string): Promise<boolean> => {
     const linkedBySteps = await findLinkedBySteps(blueprintId);
-    return linkedBySteps.some((s) => s.setting_independent_schema);
+    return linkedBySteps.some((s) => s.setting_independent_form);
 };
 
-const syncSerialField = async (blueprintId: string, formSchema: unknown): Promise<FormField[] | null> =>
-    resolveSerialFieldSchema(formSchema, await blueprintRequiresSerialField(blueprintId));
+const syncSerialField = async (blueprintId: string, form: unknown): Promise<FormField[] | null> =>
+    resolveSerialFieldForm(form, await blueprintRequiresSerialField(blueprintId));
 
 const syncLinkTargetSerialField = async (targetBlueprintId: string): Promise<boolean> => {
     const target = await findBlueprintById(targetBlueprintId);
     if (!target) return false;
-    const nextFormSchema = await syncSerialField(targetBlueprintId, target.form_schema);
-    if (!nextFormSchema) return false;
-    await updateBlueprint(targetBlueprintId, { form_schema: nextFormSchema as Prisma.InputJsonValue });
+    const nextForm = await syncSerialField(targetBlueprintId, target.form);
+    if (!nextForm) return false;
+    await updateBlueprint(targetBlueprintId, { form: nextForm as Prisma.InputJsonValue });
     await invalidateWorkspaceCaches(targetBlueprintId);
     return true;
 };
 
-export const createBlueprint = async ({ name, description, form_schema }: CreateBody): Promise<ShapedBlueprint> => {
+export const createBlueprint = async ({ name, description, form }: CreateBody): Promise<ShapedBlueprint> => {
     const count = await countBlueprints();
     if (count >= MAX_BLUEPRINTS) throw err('Blueprint limit has been reached.', 409);
-    if ((form_schema as FormField[]).some((f) => f.type === 'duration')) {
+    if ((form as FormField[]).some((f) => f.type === 'duration')) {
         throw err('Additional Duration not enabled.', 422);
     }
-    if ((form_schema as FormField[]).some((f) => f.type === 'serial')) {
-        throw err('Independent Schema not enabled.', 422);
+    if ((form as FormField[]).some((f) => f.type === 'serial')) {
+        throw err('Independent Form not enabled.', 422);
     }
 
-    const blueprint = await createBlueprintRow({ name, description, form_schema });
+    const blueprint = await createBlueprintRow({ name, description, form });
     await invalidateBlueprint();
     return shapeBlueprint(blueprint);
 };
@@ -431,8 +431,8 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
         throw err('Blueprint limit has been reached.', 409);
     }
     items.forEach((item, index) => {
-        const schema = item.form_schema as FormField[];
-        const hasDurationField = schema.some((f) => f.type === 'duration');
+        const form = item.form as FormField[];
+        const hasDurationField = form.some((f) => f.type === 'duration');
         const requiresDuration = item.steps.some((s) => s.type === 'STEP' && s.setting_additional_duration);
         if (requiresDuration && !hasDurationField) {
             throw err('Duration field is required.', 422);
@@ -441,11 +441,11 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
             throw err('Remove duration field first.', 422);
         }
 
-        const hasSerialField = schema.some((f) => f.type === 'serial');
+        const hasSerialField = form.some((f) => f.type === 'serial');
         const requiresSerial = items.some(
             (other, otherIndex) =>
                 otherIndex !== index &&
-                other.steps.some((s) => s.type === 'LINK' && s.link_index === index && s.setting_independent_schema),
+                other.steps.some((s) => s.type === 'LINK' && s.link_index === index && s.setting_independent_form),
         );
         if (requiresSerial && !hasSerialField) {
             throw err('Serial field is required.', 422);
@@ -523,7 +523,7 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
         const rows: BlueprintRow[] = [];
         for (const item of items) {
             const row = await createBlueprintRow(
-                { name: item.name, description: item.description, form_schema: item.form_schema },
+                { name: item.name, description: item.description, form: item.form },
                 tx,
             );
             rows.push(row);
@@ -542,7 +542,7 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
                             color: step.color,
                             link_blueprint_id: rows[step.link_index]!.id,
                             setting_async_mode: step.setting_async_mode,
-                            setting_independent_schema: step.setting_independent_schema,
+                            setting_independent_form: step.setting_independent_form,
                             formula_data: step.formula_data,
                         },
                         tx,
@@ -667,16 +667,16 @@ export const removeBlueprint = async (id: string): Promise<RemoveBlueprintResult
     return { affectedBlueprints };
 };
 
-export const updateForm = async (id: string, { form_schema }: FormUpdateBody): Promise<ShapedBlueprint> => {
+export const updateForm = async (id: string, { form }: FormUpdateBody): Promise<ShapedBlueprint> => {
     const existing = await findBlueprintById(id);
     if (!existing) throw err('Blueprint could not be found.', 404);
     const linkedBySteps = existing.linked_by_steps ?? [];
-    if (linkedBySteps.length > 0 && !linkedBySteps.some(isIndependentSchemaStep)) {
+    if (linkedBySteps.length > 0 && !linkedBySteps.some(isIndependentFormStep)) {
         throw err('Blueprint is linked elsewhere.', 409);
     }
 
     const requiresDuration = await stepsRequireDurationField(id);
-    const hasDurationField = (form_schema as FormField[]).some((f) => f.type === 'duration');
+    const hasDurationField = (form as FormField[]).some((f) => f.type === 'duration');
     if (requiresDuration && !hasDurationField) {
         throw err('Duration field is required.', 422);
     }
@@ -684,8 +684,8 @@ export const updateForm = async (id: string, { form_schema }: FormUpdateBody): P
         throw err('Remove duration field first.', 422);
     }
 
-    const requiresSerial = linkedBySteps.some(isIndependentSchemaStep);
-    const hasSerialField = (form_schema as FormField[]).some((f) => f.type === 'serial');
+    const requiresSerial = linkedBySteps.some(isIndependentFormStep);
+    const hasSerialField = (form as FormField[]).some((f) => f.type === 'serial');
     if (requiresSerial && !hasSerialField) {
         throw err('Serial field is required.', 422);
     }
@@ -696,12 +696,12 @@ export const updateForm = async (id: string, { form_schema }: FormUpdateBody): P
     const reservedLabels = new Set(
         linkedBySteps.flatMap((s) => ((s.formula_data as FormulaField[] | null) ?? []).map((f) => f.label)),
     );
-    const collidingField = (form_schema as FormField[]).find((f) => reservedLabels.has(f.label));
+    const collidingField = (form as FormField[]).find((f) => reservedLabels.has(f.label));
     if (collidingField) {
         throw err(`Label "${collidingField.label}" is already used by a linked step's computed column.`, 422);
     }
 
-    const blueprint = await updateBlueprint(id, { form_schema });
+    const blueprint = await updateBlueprint(id, { form });
     await invalidateBlueprint();
     await refreshPublicFormsForBlueprints([id]);
     return shapeBlueprint(blueprint);
@@ -759,12 +759,12 @@ const validateLinkTarget = async (
 const invalidateAnalyzeForDoers = (...groups: { doer_id: string }[][]): Promise<void[]> =>
     Promise.all([...new Set(groups.flat().map((d) => d.doer_id))].map(invalidateAnalyze));
 
-const assertNoLabelCollision = (formula_data: FormulaField[] | null | undefined, schema: FormField[]): void => {
+const assertNoLabelCollision = (formula_data: FormulaField[] | null | undefined, form: FormField[]): void => {
     if (!formula_data || formula_data.length === 0) return;
-    const schemaLabels = new Set(schema.map((f) => f.label));
-    const colliding = formula_data.find((f) => schemaLabels.has(f.label));
+    const formLabels = new Set(form.map((f) => f.label));
+    const colliding = formula_data.find((f) => formLabels.has(f.label));
     if (colliding) {
-        throw err(`Label "${colliding.label}" is already used by the linked blueprint's schema.`, 422);
+        throw err(`Label "${colliding.label}" is already used by the linked blueprint's form.`, 422);
     }
 };
 
@@ -785,7 +785,7 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
         setting_record_location,
         setting_additional_duration,
         setting_utility_mode,
-        setting_independent_schema,
+        setting_independent_form,
         formula_data,
         setting_yes_action,
         setting_yes_jump_step_id,
@@ -803,7 +803,7 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
     if (type === 'LINK') {
         await validateLinkTarget(blueprintId, link_blueprint_id!);
         const target = await findBlueprintById(link_blueprint_id!);
-        assertNoLabelCollision(formula_data, (target?.form_schema ?? []) as FormField[]);
+        assertNoLabelCollision(formula_data, (target?.form ?? []) as FormField[]);
     }
 
     let step!: Awaited<ReturnType<typeof createStep>>;
@@ -840,7 +840,7 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
                 setting_record_location,
                 setting_additional_duration,
                 setting_utility_mode,
-                setting_independent_schema,
+                setting_independent_form,
                 formula_data,
                 setting_yes_action: actionForPosition(position, setting_yes_action, 'CONTINUE_NEXT'),
                 setting_yes_jump_step_id,
@@ -856,11 +856,11 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
         }
     }
 
-    const nextFormSchema = await syncDurationField(blueprintId, blueprint.form_schema);
+    const nextForm = await syncDurationField(blueprintId, blueprint.form);
     const rows = await findTimelineRowsByBlueprint(blueprintId);
-    const tasks = await syncFormSchemaAndCreateTasks(
+    const tasks = await syncFormAndCreateTasks(
         blueprintId,
-        nextFormSchema as Prisma.InputJsonValue | null,
+        nextForm as Prisma.InputJsonValue | null,
         rows.map((row) => ({
             row_id: row.id,
             project_id: row.project_id,
@@ -884,7 +884,7 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
     ]);
     const affectedBlueprints = await shapeAffectedBlueprints([
         type === 'LINK' ? link_blueprint_id : null,
-        nextFormSchema ? blueprintId : null,
+        nextForm ? blueprintId : null,
     ]);
     const affectedProjects = await shapeAffectedProjects(blueprintId);
     return {
@@ -927,7 +927,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
         setting_record_location,
         setting_additional_duration,
         setting_utility_mode,
-        setting_independent_schema,
+        setting_independent_form,
         formula_data,
         setting_yes_action,
         setting_yes_jump_step_id,
@@ -942,7 +942,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
     if (type === 'LINK') {
         await validateLinkTarget(existing.blueprint_id, link_blueprint_id!, existing.id);
         const target = await findBlueprintById(link_blueprint_id!);
-        assertNoLabelCollision(formula_data, (target?.form_schema ?? []) as FormField[]);
+        assertNoLabelCollision(formula_data, (target?.form ?? []) as FormField[]);
     } else {
         if (setting_yes_action === 'CONTINUE_JUMP') {
             await validateJumpTarget(
@@ -973,7 +973,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
         }
     }
 
-    const { step, formSchemaChanged } = await updateStepAndSyncFormSchema(
+    const { step, formChanged } = await updateStepAndSyncForm(
         id,
         {
             type,
@@ -991,7 +991,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
             setting_record_location,
             setting_additional_duration,
             setting_utility_mode,
-            setting_independent_schema,
+            setting_independent_form,
             formula_data,
             setting_yes_action: actionForPosition(existing.position, setting_yes_action, 'CONTINUE_NEXT'),
             setting_yes_jump_step_id,
@@ -1002,7 +1002,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
             link_blueprint_id,
         },
         existing.blueprint_id,
-        (requiresDuration) => resolveDurationFieldSchema(existing.blueprint.form_schema, requiresDuration),
+        (requiresDuration) => resolveDurationFieldForm(existing.blueprint.form, requiresDuration),
     );
 
     const newTargetId = type === 'LINK' ? link_blueprint_id : null;
@@ -1019,7 +1019,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
     const affectedBlueprints = await shapeAffectedBlueprints([
         existing.link_blueprint_id,
         type === 'LINK' ? link_blueprint_id : null,
-        formSchemaChanged ? existing.blueprint_id : null,
+        formChanged ? existing.blueprint_id : null,
     ]);
     const affectedProjects = await shapeAffectedProjects(existing.blueprint_id);
     return { blueprint_id: existing.blueprint_id, step: shapeStep(step), affectedBlueprints, affectedProjects };
@@ -1050,8 +1050,8 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
         ...descendantFormUrls.map((url) => deleteChainlistFileByUrl('form', url)),
     ]);
 
-    const nextFormSchema = await syncDurationField(existing.blueprint_id, existing.blueprint.form_schema);
-    if (nextFormSchema) await updateBlueprint(existing.blueprint_id, { form_schema: nextFormSchema });
+    const nextForm = await syncDurationField(existing.blueprint_id, existing.blueprint.form);
+    if (nextForm) await updateBlueprint(existing.blueprint_id, { form: nextForm });
 
     if (existing.type === 'LINK' && existing.link_blueprint_id) {
         await syncLinkTargetSerialField(existing.link_blueprint_id);
@@ -1072,7 +1072,7 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
     ]);
     const affectedBlueprints = await shapeAffectedBlueprints([
         existing.link_blueprint_id,
-        nextFormSchema || fixedUpIds.length > 0 ? existing.blueprint_id : null,
+        nextForm || fixedUpIds.length > 0 ? existing.blueprint_id : null,
     ]);
     const affectedProjects = await shapeAffectedProjects(existing.blueprint_id);
     const removedRows = descendantRows.map((row) => ({

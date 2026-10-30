@@ -23,7 +23,7 @@ import { collectRowFileUrls } from 'features/chainlists/timeline/utility/rowAtta
 import { mergeLinkFormData, negateFormFields } from 'features/chainlists/timeline/utility/formulaFields';
 import { getCurrentCoordinates } from 'utils/geolocation';
 import { buildLinkGraph, isReachableInGraph } from 'features/chainlists/timeline/utility/blueprintReachability';
-import type { FormFieldSchema } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { BlueprintRows, NewRowEvent, TaskRow, TimelineViewModelInput } from './TimelineView.types';
 import type {
     PointResolution,
@@ -45,7 +45,7 @@ interface RowsBucket {
 type BucketsByProject = Record<string, Record<string, RowsBucket>>;
 
 const EMPTY_ROWS: TaskRow[] = [];
-const EMPTY_FORM_SCHEMA: FormFieldSchema[] = [];
+const EMPTY_FORM: FormFieldConfig[] = [];
 
 const toBucketMap = (blueprints: BlueprintRows[]): Record<string, RowsBucket> =>
     Object.fromEntries(
@@ -138,7 +138,7 @@ export function useTimelineViewModel({
         selectedProject,
         connectedBlueprints,
         steps,
-        formSchema,
+        form,
     } = useTimelineSelection({ initialProjectId, projects, blueprints, canWrite, currentEmployeeId });
 
     const {
@@ -604,11 +604,11 @@ export function useTimelineViewModel({
         });
     };
 
-    const formSettingsDialogSchema: FormFieldSchema[] = useMemo(
+    const formSettingsDialogForm: FormFieldConfig[] = useMemo(
         () =>
             formSettingsDialogBlueprintId
-                ? (blueprints.find((b) => b.id === formSettingsDialogBlueprintId)?.form_schema ?? EMPTY_FORM_SCHEMA)
-                : EMPTY_FORM_SCHEMA,
+                ? (blueprints.find((b) => b.id === formSettingsDialogBlueprintId)?.form ?? EMPTY_FORM)
+                : EMPTY_FORM,
         [formSettingsDialogBlueprintId, blueprints],
     );
 
@@ -649,7 +649,7 @@ export function useTimelineViewModel({
 
             const tempId = `temp_row_${Date.now()}`;
             const existingRows = rowsByProject[projectId]?.[blueprintId]?.rows ?? [];
-            const typeByLabel = new Map(formSchema.map((f) => [f.label, f.type]));
+            const typeByLabel = new Map(form.map((f) => [f.label, f.type]));
             const serialField = formData.find((f) => typeByLabel.get(f.label) === 'serial');
             const serialFromField =
                 serialField && typeof serialField.data === 'string' && /^\d+$/.test(serialField.data)
@@ -736,7 +736,7 @@ export function useTimelineViewModel({
             selectedProjectId,
             selectedBlueprintId,
             steps,
-            formSchema,
+            form,
             rowsByProject,
             enqueue,
             markRowPending,
@@ -1239,10 +1239,10 @@ export function useTimelineViewModel({
             if (!selectedProjectId || !selectedBlueprintId) return;
             const projectId = selectedProjectId;
             const blueprintId = selectedBlueprintId;
-            const schemaType = type === 'document' ? 'documents' : 'photos';
+            const formFieldType = type === 'document' ? 'documents' : 'photos';
             const field = (rowsByProject[projectId]?.[blueprintId]?.rows ?? [])
                 .find((row) => row.id === rowId)
-                ?.form_data.find((f) => f.type === schemaType);
+                ?.form_data.find((f) => f.type === formFieldType);
             const previousUrls = Array.isArray(field?.data) ? field.data : [];
             if (!previousUrls.includes(url)) return;
 
@@ -1263,7 +1263,7 @@ export function useTimelineViewModel({
                                     updatedRow = {
                                         ...row,
                                         form_data: row.form_data.map((f) =>
-                                            f.type === schemaType ? { ...f, data: urls } : f,
+                                            f.type === formFieldType ? { ...f, data: urls } : f,
                                         ),
                                     };
                                     return updatedRow;
@@ -1354,7 +1354,7 @@ export function useTimelineViewModel({
         connectedBlueprints,
         selectedProject,
         steps,
-        formSchema,
+        form,
         rows,
         rowsLoaded,
         rowsHasNextPage,
@@ -1381,7 +1381,7 @@ export function useTimelineViewModel({
         closeFormSubmitDialog,
         formSettingsDialogOpen,
         formSettingsDialogBlueprintId,
-        formSettingsDialogSchema,
+        formSettingsDialogForm,
         internalFormEnabled,
         formSettingsDialogValue,
         formSettingForceEnable,

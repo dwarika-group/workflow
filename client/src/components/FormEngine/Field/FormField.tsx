@@ -4,10 +4,10 @@ import { OptionPicker } from 'components';
 import { PhotosField } from './PhotosField';
 import { DocumentsField } from './DocumentsField';
 import { DurationField } from './DurationField';
-import type { FormFieldSchema, FieldValue } from '../FormEngine.types';
+import type { FormFieldConfig, FieldValue } from '../FormEngine.types';
 
 export interface FormFieldProps {
-    field: FormFieldSchema;
+    field: FormFieldConfig;
     value: FieldValue;
     error?: string;
     disabled?: boolean;

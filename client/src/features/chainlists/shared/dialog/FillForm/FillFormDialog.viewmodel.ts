@@ -4,23 +4,23 @@ import { useOptionalAuthContext } from 'providers/AuthProvider';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { validateFillField, defaultValue } from 'components/FormEngine';
 import type { FieldValue } from 'components/FormEngine';
-import type { FormFieldSchema } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { FillFormDialogProps } from './FillFormDialog.types';
 
 export function useFillFormDialogViewModel({
     isOpen,
     projectId,
     blueprintId,
-    schema,
+    form,
     initialData,
     onSave,
-}: Pick<FillFormDialogProps, 'isOpen' | 'projectId' | 'blueprintId' | 'schema' | 'initialData' | 'onSave'>) {
+}: Pick<FillFormDialogProps, 'isOpen' | 'projectId' | 'blueprintId' | 'form' | 'initialData' | 'onSave'>) {
     const { enqueue } = useToastContext();
     const ownerId = useOptionalAuthContext()?.user?.id ?? null;
     const [values, setValues] = useState<FieldValue[]>([]);
     const [errors, setErrors] = useState<string[]>([]);
     const [saving, setSaving] = useState(false);
-    const prevSchemaRef = useRef<FormFieldSchema[] | null>(null);
+    const prevFormRef = useRef<FormFieldConfig[] | null>(null);
     const pendingFilesRef = useRef<Record<string, Map<string, File>>>({});
 
     const revokePendingFor = (label: string) => {
@@ -30,53 +30,53 @@ export function useFillFormDialogViewModel({
 
     useEffect(() => {
         if (!isOpen) {
-            prevSchemaRef.current = null;
+            prevFormRef.current = null;
             Object.keys(pendingFilesRef.current).forEach(revokePendingFor);
             return;
         }
-        const prevSchema = prevSchemaRef.current;
-        prevSchemaRef.current = schema;
-        if (prevSchema === schema) return;
+        const prevForm = prevFormRef.current;
+        prevFormRef.current = form;
+        if (prevForm === form) return;
 
-        if (prevSchema === null) {
+        if (prevForm === null) {
             setValues(
-                schema.map((field) => {
+                form.map((field) => {
                     const restored = initialData?.find((d) => d.label === field.label);
                     return restored ? restored.data : defaultValue(field);
                 }),
             );
-            setErrors(schema.map(() => ''));
+            setErrors(form.map(() => ''));
             return;
         }
 
-        const nextLabels = new Set(schema.map((f) => f.label));
+        const nextLabels = new Set(form.map((f) => f.label));
         Object.keys(pendingFilesRef.current).forEach((label) => {
             if (!nextLabels.has(label)) revokePendingFor(label);
         });
 
         setValues((prev) =>
-            schema.map((field) => {
-                const oldIndex = prevSchema.findIndex((f) => f.label === field.label);
+            form.map((field) => {
+                const oldIndex = prevForm.findIndex((f) => f.label === field.label);
                 return oldIndex !== -1 ? prev[oldIndex] : defaultValue(field);
             }),
         );
         setErrors((prev) =>
-            schema.map((field) => {
-                const oldIndex = prevSchema.findIndex((f) => f.label === field.label);
+            form.map((field) => {
+                const oldIndex = prevForm.findIndex((f) => f.label === field.label);
                 return oldIndex !== -1 ? prev[oldIndex] : '';
             }),
         );
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, schema]);
+    }, [isOpen, form]);
 
     const handleChange = (index: number, value: string) => {
         setValues((prev) => prev.map((v, i) => (i === index ? value : v)));
-        const message = validateFillField(schema[index], value);
+        const message = validateFillField(form[index], value);
         setErrors((prev) => prev.map((e, i) => (i === index ? message : e)));
     };
 
     const handleFilesAdd = (index: number, files: File[]) => {
-        const field = schema[index];
+        const field = form[index];
         const current = values[index];
         const currentUrls = Array.isArray(current) ? current : [];
         const remaining = field.max !== undefined ? field.max - currentUrls.length : files.length;
@@ -97,7 +97,7 @@ export function useFillFormDialogViewModel({
     };
 
     const handleFileRemove = (index: number, url: string) => {
-        const field = schema[index];
+        const field = form[index];
         const current = values[index];
         const nextUrls = Array.isArray(current) ? current.filter((u) => u !== url) : [];
         const map = pendingFilesRef.current[field.label];
@@ -112,7 +112,7 @@ export function useFillFormDialogViewModel({
 
     const handleSave = async () => {
         if (saving) return;
-        const newErrors = schema.map((field, i) => validateFillField(field, values[i]));
+        const newErrors = form.map((field, i) => validateFillField(field, values[i]));
         if (newErrors.some((e) => e !== '')) {
             setErrors(newErrors);
             return;
@@ -121,7 +121,7 @@ export function useFillFormDialogViewModel({
         setSaving(true);
         try {
             const resolvedValues = await Promise.all(
-                schema.map(async (field, index) => {
+                form.map(async (field, index) => {
                     const current = values[index];
                     if (!Array.isArray(current)) return current;
                     const map = pendingFilesRef.current[field.label];
@@ -142,9 +142,9 @@ export function useFillFormDialogViewModel({
                     return current.map((u) => (map.has(u) ? uploadedUrls[cursor++]! : u));
                 }),
             );
-            schema.forEach((field) => revokePendingFor(field.label));
+            form.forEach((field) => revokePendingFor(field.label));
             setValues(resolvedValues);
-            onSave(schema.map((field, i) => ({ label: field.label, data: resolvedValues[i] })));
+            onSave(form.map((field, i) => ({ label: field.label, data: resolvedValues[i] })));
         } catch (error) {
             enqueue({
                 message: error instanceof Error ? error.message : 'Failed to upload files',
@@ -158,7 +158,7 @@ export function useFillFormDialogViewModel({
     return {
         values,
         errors,
-        uploading: schema.map(() => saving),
+        uploading: form.map(() => saving),
         saving,
         handleChange,
         handleFilesAdd,

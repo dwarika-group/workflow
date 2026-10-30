@@ -15,7 +15,7 @@ describe('removing a LINK step', () => {
         const [emp] = await pickEmployees(1);
 
         const child = await prisma.pipelineBlueprint.create({
-            data: { name: `Test link orphan child ${Date.now()}`, description: 'test', form_schema: [] },
+            data: { name: `Test link orphan child ${Date.now()}`, description: 'test', form: [] },
             select: { id: true },
         });
         scope.track({ blueprintId: child.id });
@@ -33,7 +33,7 @@ describe('removing a LINK step', () => {
         });
 
         const parent = await prisma.pipelineBlueprint.create({
-            data: { name: `Test link orphan parent ${Date.now()}`, description: 'test', form_schema: [] },
+            data: { name: `Test link orphan parent ${Date.now()}`, description: 'test', form: [] },
             select: { id: true },
         });
         scope.track({ blueprintId: parent.id });

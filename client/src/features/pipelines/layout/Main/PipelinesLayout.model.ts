@@ -82,6 +82,6 @@ export const toLinkStepDialogPayload = (step: PipelineStep): LinkStepDialogPaylo
     color: step.color,
     linkBlueprintId: step.link_blueprint?.id ?? '',
     setting_async_mode: step.setting_async_mode,
-    setting_independent_schema: step.setting_independent_schema,
+    setting_independent_form: step.setting_independent_form,
     formula_data: step.formula_data,
 });

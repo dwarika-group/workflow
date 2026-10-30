@@ -294,7 +294,7 @@ export async function resolveLinkStep(tx: Client, ctx: CascadeContext, state: Ca
     if (state.hopsLeft <= 0) return;
     state.hopsLeft -= 1;
 
-    const isIndependent = ctx.step!.setting_independent_schema;
+    const isIndependent = ctx.step!.setting_independent_form;
 
     if (!isIndependent && !ctx.step!.setting_async_mode) {
         await spawnLinkedRow(tx, ctx, state);
@@ -590,7 +590,7 @@ export async function returnToPreviousStep(tx: Client, ctx: CascadeContext, stat
     const waitsOnLinkedRow =
         previous.step.type === 'LINK' &&
         !previous.step.setting_async_mode &&
-        !previous.step.setting_independent_schema &&
+        !previous.step.setting_independent_form &&
         previous.linked_row !== null;
     if (waitsOnLinkedRow) {
         if (previous.linked_row!.tasks.length > 0) return true;

@@ -14,7 +14,7 @@ describe('concurrent lazy task backfill', () => {
     it('two concurrent backfills for the same row+step converge on a single task', async () => {
         const [emp] = await pickEmployees(1);
         const bp = await prisma.pipelineBlueprint.create({
-            data: { name: `Test backfill race ${Date.now()}`, description: 'backfill race test', form_schema: [] },
+            data: { name: `Test backfill race ${Date.now()}`, description: 'backfill race test', form: [] },
             select: { id: true },
         });
         scope.track({ blueprintId: bp.id });

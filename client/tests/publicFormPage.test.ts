@@ -5,13 +5,13 @@ import {
     NOT_FOUND_MESSAGE,
     carriedFieldIndexes,
     isCarriedValueValid,
-    isSchemaReshaped,
+    isFormReshaped,
     presentPublicForm,
 } from 'features/chainlists/public/PublicFormPage.model';
 import type { PublicFormData } from 'features/chainlists/public/PublicFormPage.model';
-import type { FormFieldSchema } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 
-const field = (label: string, type: FormFieldSchema['type'] = 'text', extra: Partial<FormFieldSchema> = {}) => ({
+const field = (label: string, type: FormFieldConfig['type'] = 'text', extra: Partial<FormFieldConfig> = {}) => ({
     label,
     type,
     ...extra,
@@ -21,7 +21,7 @@ const form = (overrides: Partial<PublicFormData> = {}): PublicFormData => ({
     project_name: 'Project',
     blueprint_id: 'blueprint',
     blueprint_name: 'Blueprint',
-    form_schema: [field('Name')],
+    form: [field('Name')],
     setting_external_form_enabled: true,
     max_entries_reached: false,
     next_serial_number: 1,
@@ -60,30 +60,30 @@ describe('presentPublicForm', () => {
     });
 });
 
-describe('carriedFieldIndexes and isSchemaReshaped', () => {
+describe('carriedFieldIndexes and isFormReshaped', () => {
     const previous = [field('Name'), field('Age', 'number'), field('Notes')];
 
-    it('carries every field in place when the schema is unchanged', () => {
+    it('carries every field in place when the form is unchanged', () => {
         const carried = carriedFieldIndexes(previous, [...previous]);
         expect(carried).toEqual([0, 1, 2]);
-        expect(isSchemaReshaped(previous, carried)).toBe(false);
+        expect(isFormReshaped(previous, carried)).toBe(false);
     });
 
-    it('treats a new field as not carried and the schema as reshaped', () => {
+    it('treats a new field as not carried and the form as reshaped', () => {
         const next = [...previous, field('Email')];
         const carried = carriedFieldIndexes(previous, next);
         expect(carried).toEqual([0, 1, 2, -1]);
-        expect(isSchemaReshaped(previous, carried)).toBe(true);
+        expect(isFormReshaped(previous, carried)).toBe(true);
     });
 
     it('moves values with their fields when a field is removed or reordered', () => {
         const removed = carriedFieldIndexes(previous, [previous[0]!, previous[2]!]);
         expect(removed).toEqual([0, 2]);
-        expect(isSchemaReshaped(previous, removed)).toBe(true);
+        expect(isFormReshaped(previous, removed)).toBe(true);
 
         const reordered = carriedFieldIndexes(previous, [previous[2]!, previous[0]!, previous[1]!]);
         expect(reordered).toEqual([2, 0, 1]);
-        expect(isSchemaReshaped(previous, reordered)).toBe(true);
+        expect(isFormReshaped(previous, reordered)).toBe(true);
     });
 
     it('does not carry a field whose label was renamed or whose type changed', () => {
@@ -92,17 +92,17 @@ describe('carriedFieldIndexes and isSchemaReshaped', () => {
 
         const retyped = carriedFieldIndexes(previous, [previous[0]!, field('Age', 'text'), previous[2]!]);
         expect(retyped).toEqual([0, -1, 2]);
-        expect(isSchemaReshaped(previous, retyped)).toBe(true);
+        expect(isFormReshaped(previous, retyped)).toBe(true);
     });
 
-    it('carries nothing on the first load and counts a non-empty schema as reshaped', () => {
+    it('carries nothing on the first load and counts a non-empty form as reshaped', () => {
         const carried = carriedFieldIndexes([], previous);
         expect(carried).toEqual([-1, -1, -1]);
-        expect(isSchemaReshaped([], carried)).toBe(true);
+        expect(isFormReshaped([], carried)).toBe(true);
     });
 
-    it('keeps an empty schema unchanged', () => {
-        expect(isSchemaReshaped([], carriedFieldIndexes([], []))).toBe(false);
+    it('keeps an empty form unchanged', () => {
+        expect(isFormReshaped([], carriedFieldIndexes([], []))).toBe(false);
     });
 });
 

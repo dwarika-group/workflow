@@ -103,7 +103,7 @@ export default function PublicFormPage({ projectId, blueprintId }: { projectId: 
     const {
         state,
         form,
-        schema,
+        fields,
         serialNumberLabel,
         values,
         errors,
@@ -178,7 +178,7 @@ export default function PublicFormPage({ projectId, blueprintId }: { projectId: 
             </Box>
             <Stack spacing={APP_SPACING}>
                 <FormEngineRows
-                    schema={schema}
+                    form={fields}
                     getFormFieldProps={(index) => ({
                         value: values[index] ?? '',
                         error: errors[index] || uploadErrors[index] || '',

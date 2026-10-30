@@ -85,7 +85,7 @@ describe('import validation with utility mode', () => {
         {
             name: 'Imported blueprint',
             description: 'A blueprint used by the import tests',
-            form_schema: [{ label: 'Name', type: 'text', min: 1, max: 50, required: true }],
+            form: [{ label: 'Name', type: 'text', min: 1, max: 50, required: true }],
             steps,
         },
     ];

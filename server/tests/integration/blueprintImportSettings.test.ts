@@ -18,7 +18,7 @@ const importFile = (phone: string, tag: string) => [
     {
         name: `Import settings ${tag}`,
         description: 'Blueprint import keeps every step setting',
-        form_schema: [
+        form: [
             { label: 'Customer', type: 'text', required: true, min: 1, max: 50, row: 1 },
             { label: 'Additional Duration', type: 'duration', required: true, default: ['HOURS', 1], row: 2 },
         ],
@@ -80,7 +80,7 @@ const importFile = (phone: string, tag: string) => [
                 color: '#43A047',
                 link_index: 1,
                 setting_async_mode: true,
-                setting_independent_schema: true,
+                setting_independent_form: true,
                 formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
             },
         ],
@@ -88,7 +88,7 @@ const importFile = (phone: string, tag: string) => [
     {
         name: `Import settings target ${tag}`,
         description: 'Linked blueprint for the import settings test',
-        form_schema: [
+        form: [
             { label: 'Quantity', type: 'number', required: true, minLength: 1, maxLength: 5, row: 1 },
             { label: 'Serial Number', type: 'serial', required: true, row: 2 },
         ],

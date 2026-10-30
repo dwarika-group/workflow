@@ -74,7 +74,7 @@ describe('pipeline setting rows', () => {
             NOTIFY_DOERS: true,
             REMARKS: true,
             UTILITY_MODE: false,
-            INDEPENDENT_SCHEMA: false,
+            INDEPENDENT_FORM: false,
         });
         expect(await values(first.step.id)).toEqual({
             FILE_UPLOAD: { status_enum: 'DISABLED', step_jump_id: null },
@@ -267,7 +267,7 @@ describe('pipeline setting rows', () => {
         expect(await rows(second.step.id)).toMatchObject({ INHERIT_TIME: false, NOTIFY_DOERS: true });
     });
 
-    it('keeps the linked blueprint serial field in sync with the independent schema row', async () => {
+    it('keeps the linked blueprint serial field in sync with the independent form row', async () => {
         const [doer] = await pickEmployees(1);
         const target = await createBlueprint(scope, 'rows link target', [{}], doer!.id);
         const host = await createBlueprint(scope, 'rows link host', [{}], doer!.id);
@@ -277,30 +277,30 @@ describe('pipeline setting rows', () => {
                 name: 'Setting rows link test step',
                 link_blueprint_id: target.id,
                 setting_async_mode: true,
-                setting_independent_schema: independent,
+                setting_independent_form: independent,
             }) as never;
 
         const added = await addBlueprintStep(host.id, linkBody(true));
         expect(await rows(added.step.id)).toMatchObject({
             ASYNC_MODE: true,
-            INDEPENDENT_SCHEMA: true,
+            INDEPENDENT_FORM: true,
             UTILITY_MODE: false,
         });
-        expect(await findLinkedBySteps(target.id)).toEqual([{ setting_independent_schema: true }]);
+        expect(await findLinkedBySteps(target.id)).toEqual([{ setting_independent_form: true }]);
         const withSerial = await prisma.pipelineBlueprint.findUniqueOrThrow({
             where: { id: target.id },
-            select: { form_schema: true },
+            select: { form: true },
         });
-        expect((withSerial.form_schema as { type: string }[]).some((f) => f.type === 'serial')).toBe(true);
+        expect((withSerial.form as { type: string }[]).some((f) => f.type === 'serial')).toBe(true);
 
         await modifyBlueprintStep(added.step.id, linkBody(false));
-        expect(await rows(added.step.id)).toMatchObject({ INDEPENDENT_SCHEMA: false, ASYNC_MODE: true });
-        expect(await findLinkedBySteps(target.id)).toEqual([{ setting_independent_schema: false }]);
+        expect(await rows(added.step.id)).toMatchObject({ INDEPENDENT_FORM: false, ASYNC_MODE: true });
+        expect(await findLinkedBySteps(target.id)).toEqual([{ setting_independent_form: false }]);
         const withoutSerial = await prisma.pipelineBlueprint.findUniqueOrThrow({
             where: { id: target.id },
-            select: { form_schema: true },
+            select: { form: true },
         });
-        expect((withoutSerial.form_schema as { type: string }[]).some((f) => f.type === 'serial')).toBe(false);
+        expect((withoutSerial.form as { type: string }[]).some((f) => f.type === 'serial')).toBe(false);
     });
 
     it('removes the setting rows with their step', async () => {

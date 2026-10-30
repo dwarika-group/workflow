@@ -10,11 +10,11 @@ import {
     NUMBER_LENGTH_BOUNDS,
     LABEL_HINT,
     OPTION_MAX_CHARS,
-    SCHEMA_FIELD_SETTINGS,
-} from './SchemaFieldDialog.model';
-import type { SchemaFieldSettingKey } from './SchemaFieldDialog.model';
-import type { SchemaFieldDialogProps } from './SchemaFieldDialog.types';
-import { useSchemaFieldDialogViewModel } from './SchemaFieldDialog.viewmodel';
+    FORM_FIELD_SETTINGS,
+} from './FormFieldDialog.model';
+import type { FormFieldSettingKey } from './FormFieldDialog.model';
+import type { FormFieldDialogProps } from './FormFieldDialog.types';
+import { useFormFieldDialogViewModel } from './FormFieldDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
 
 interface OptionInputRowProps {
@@ -74,7 +74,7 @@ function OptionInputRow({
     );
 }
 
-export default function SchemaFieldDialog({ isOpen, field, existingLabels, onSave, onCancel }: SchemaFieldDialogProps) {
+export default function FormFieldDialog({ isOpen, field, existingLabels, onSave, onCancel }: FormFieldDialogProps) {
     const {
         label,
         handleLabelChange,
@@ -110,11 +110,11 @@ export default function SchemaFieldDialog({ isOpen, field, existingLabels, onSav
         durationValue,
         setDurationValue,
         handleSave,
-    } = useSchemaFieldDialogViewModel({ isOpen, field, existingLabels, onSave });
+    } = useFormFieldDialogViewModel({ isOpen, field, existingLabels, onSave });
 
     if (!field) return null;
 
-    const bindings: Record<SchemaFieldSettingKey, { checked: boolean; onChange: (checked: boolean) => void }> = {
+    const bindings: Record<FormFieldSettingKey, { checked: boolean; onChange: (checked: boolean) => void }> = {
         required: { checked: required, onChange: setRequired },
     };
 
@@ -144,7 +144,7 @@ export default function SchemaFieldDialog({ isOpen, field, existingLabels, onSav
     return (
         <ContentDialog
             isOpen={isOpen}
-            title="Schema designer settings"
+            title="Form designer settings"
             type="modify"
             onCancel={onCancel}
             onConfirm={handleSave}
@@ -336,7 +336,7 @@ export default function SchemaFieldDialog({ isOpen, field, existingLabels, onSav
                     <Box>
                         <SectionLabel>Settings</SectionLabel>
                         <Stack spacing={APP_SPACING}>
-                            {SCHEMA_FIELD_SETTINGS.map((setting) => (
+                            {FORM_FIELD_SETTINGS.map((setting) => (
                                 <SettingToggleRow
                                     key={setting.key}
                                     checked={bindings[setting.key].checked}

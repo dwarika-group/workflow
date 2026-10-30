@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import UploadIcon from '@mui/icons-material/PictureAsPdfTwoTone';
 import { UploadField } from './UploadField';
-import type { FormFieldSchema } from '../FormEngine.types';
+import type { FormFieldConfig } from '../FormEngine.types';
 
 export interface DocumentsFieldProps {
-    field: FormFieldSchema;
+    field: FormFieldConfig;
     value: string[];
     uploading: boolean;
     error: string;

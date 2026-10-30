@@ -25,6 +25,7 @@ export function useBlueprintItemRecordViewModel(
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingIds);
     const [loadingId, setLoadingId] = useState<string | null>(null);
     const [loadingFormId, setLoadingFormId] = useState<string | null>(null);
+    const [loadingExportId, setLoadingExportId] = useState<string | null>(null);
     const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
     const [removeTarget, setRemoveTarget] = useState<string | null>(null);
     const reorderArmed = useIdSet();
@@ -53,7 +54,7 @@ export function useBlueprintItemRecordViewModel(
         const target = menu ? items.find((i) => i.id === menu.id) : undefined;
         const hasProjects = target?.has_projects === true;
         const isChild = (target?.parents.length ?? 0) > 0;
-        const showsSchema = !isChild || target?.setting_independent_schema;
+        const showsForm = !isChild || target?.setting_independent_form;
         const isLoadingPreview = loadingPreviewId === menu?.id;
         return [
             {
@@ -73,11 +74,11 @@ export function useBlueprintItemRecordViewModel(
                       },
                   ]
                 : []),
-            ...(showsSchema
+            ...(showsForm
                 ? [
                       {
                           id: 'form',
-                          label: 'Schema',
+                          label: 'Form',
                           icon: FormIcon,
                           disabled: isPending || isFormPending,
                           loading: loadingFormId === menu?.id,
@@ -85,7 +86,17 @@ export function useBlueprintItemRecordViewModel(
                   ]
                 : []),
             { id: 'modify', label: 'Modify', icon: ModifyIcon, disabled: isPending, loading: loadingId === menu?.id },
-            ...(isChild ? [] : [{ id: 'export', label: 'Export', icon: DownloadIcon, disabled: isPending }]),
+            ...(isChild
+                ? []
+                : [
+                      {
+                          id: 'export',
+                          label: 'Export',
+                          icon: DownloadIcon,
+                          disabled: isPending,
+                          loading: loadingExportId === menu?.id,
+                      },
+                  ]),
             {
                 id: 'remove',
                 label: 'Remove',
@@ -102,6 +113,7 @@ export function useBlueprintItemRecordViewModel(
         pendingProjectBlueprintIds,
         loadingId,
         loadingFormId,
+        loadingExportId,
         loadingPreviewId,
         reorderArmed.ids,
         expanded.ids,
@@ -142,8 +154,12 @@ export function useBlueprintItemRecordViewModel(
             return;
         }
         if (itemId === 'export') {
-            setMenu(null);
-            onExport(id);
+            setLoadingExportId(id);
+            setTimeout(() => {
+                setMenu(null);
+                setLoadingExportId(null);
+                onExport(id);
+            }, MIN_MODIFY_DELAY_MS);
             return;
         }
         setMenu(null);

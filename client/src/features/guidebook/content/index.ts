@@ -48,7 +48,7 @@ const guides: GuideDefinition[] = [
         title: 'Chainlists',
         description:
             'Track live progress on a project’s timeline, resolve steps as they come due, and choose doers when needed. Work pending tasks from Workspace, or accept submissions through a public link or API.',
-        date: '27-10-2026',
+        date: '30-10-2026',
         file: 'chainlists.md',
         chapters: 9,
         type: 'others',

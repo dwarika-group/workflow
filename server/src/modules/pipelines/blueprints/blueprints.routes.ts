@@ -49,7 +49,7 @@ router.use(
         r.post('/import', importBlueprints, [validate(iImport)]);
         r.put('/:blueprint_id/modify', modify, [validate(iBlueprintParam), validate(iUpdate)]);
         r.delete('/:blueprint_id/remove', remove, [validate(iBlueprintParam)]);
-        r.put('/:blueprint_id/schema/modify', modifyForm, [validate(iBlueprintParam), validate(iFormUpdate)]);
+        r.put('/:blueprint_id/form/modify', modifyForm, [validate(iBlueprintParam), validate(iFormUpdate)]);
 
         r.post('/:blueprint_id/steps/create', addStep, [validate(iBlueprintParam), validate(iStepCreate)]);
         r.patch('/:blueprint_id/steps/swap', swapSteps, [validate(iBlueprintParam), validate(iStepSwap)]);

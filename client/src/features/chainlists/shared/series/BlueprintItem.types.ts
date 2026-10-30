@@ -1,5 +1,5 @@
-import type { FormFieldType, FormFieldSchema } from 'components/FormEngine';
-export type { FormFieldType, FormFieldSchema };
+import type { FormFieldType, FormFieldConfig } from 'components/FormEngine';
+export type { FormFieldType, FormFieldConfig };
 
 export type ChainlistStepType = 'STEP' | 'LINK';
 export type ChainlistStepAction =
@@ -28,7 +28,7 @@ export interface ChainlistStep {
     setting_record_location: boolean;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;
-    setting_independent_schema: boolean;
+    setting_independent_form: boolean;
     formula_data: FormulaField[] | null;
     setting_yes_action: ChainlistStepAction;
     setting_yes_jump_step_id: string | null;
@@ -51,11 +51,11 @@ export interface ChainlistBlueprintData {
     id: string;
     name: string;
     description: string;
-    form_schema: FormFieldSchema[];
+    form: FormFieldConfig[];
     created_at: string;
     updated_at: string;
     steps: ChainlistStep[];
     has_projects: boolean;
     parents: BlueprintRef[];
-    setting_independent_schema: boolean;
+    setting_independent_form: boolean;
 }

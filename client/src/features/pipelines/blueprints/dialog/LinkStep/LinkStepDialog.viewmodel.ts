@@ -6,32 +6,30 @@ import { flattenFieldErrors } from 'utils/fieldErrors';
 import { NAME_MIN_CHARS, NAME_MAX_CHARS, MAX_FORMULA_FIELDS } from './LinkStepDialog.model';
 import type { LinkStepDialogProps, FormulaField } from './LinkStepDialog.types';
 import type {
-    FormFieldSchema,
+    FormFieldConfig,
     PipelineBlueprintData,
     PipelineStep,
 } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 
-const schemaFieldType = (schema: FormFieldSchema[] | undefined, label: string): 'number' | 'text' | undefined => {
-    const field = schema?.find((f) => f.label === label);
+const formFieldType = (form: FormFieldConfig[] | undefined, label: string): 'number' | 'text' | undefined => {
+    const field = form?.find((f) => f.label === label);
     return field ? (field.type === 'number' ? 'number' : 'text') : undefined;
 };
 
-const stepSchema = (
+const stepForm = (
     allBlueprints: PipelineBlueprintData[] | undefined,
     hostBlueprint: PipelineBlueprintData | undefined,
-    independentSchema: boolean,
+    independentForm: boolean,
     linkedBlueprintId: string | undefined,
-): FormFieldSchema[] | undefined =>
-    independentSchema
-        ? allBlueprints?.find((b) => b.id === linkedBlueprintId)?.form_schema
-        : hostBlueprint?.form_schema;
+): FormFieldConfig[] | undefined =>
+    independentForm ? allBlueprints?.find((b) => b.id === linkedBlueprintId)?.form : hostBlueprint?.form;
 
 interface DirtySnapshot {
     name: string;
     color: string | null;
     linkBlueprintId: string;
     setting_async_mode: boolean;
-    setting_independent_schema: boolean;
+    setting_independent_form: boolean;
     settingCustomColumns: boolean;
     formula_data: FormulaField[];
 }
@@ -41,7 +39,7 @@ const EMPTY_SNAPSHOT: DirtySnapshot = {
     color: null,
     linkBlueprintId: '',
     setting_async_mode: false,
-    setting_independent_schema: false,
+    setting_independent_form: false,
     settingCustomColumns: false,
     formula_data: [],
 };
@@ -74,7 +72,7 @@ export function useLinkStepDialogViewModel({
     const [color, setColor] = useState<string | null>(null);
     const [linkBlueprintId, setLinkBlueprintId] = useState('');
     const [setting_async_mode, setSettingAsyncMode] = useState(false);
-    const [setting_independent_schema, setSettingIndependentSchemaRaw] = useState(false);
+    const [setting_independent_form, setSettingIndependentFormRaw] = useState(false);
     const [settingCustomColumns, setSettingCustomColumnsRaw] = useState(false);
     const [nameError, setNameError] = useState(false);
     const [linkBlueprintIdError, setLinkBlueprintIdError] = useState(false);
@@ -96,8 +94,8 @@ export function useLinkStepDialogViewModel({
         if (checked && formulaRowsApi.rows.length === 0) formulaRowsApi.setRows([createFormulaRow()]);
     };
 
-    const setSettingIndependentSchema = (checked: boolean) => {
-        setSettingIndependentSchemaRaw(checked);
+    const setSettingIndependentForm = (checked: boolean) => {
+        setSettingIndependentFormRaw(checked);
         if (checked) setSettingAsyncMode(true);
         else setSettingCustomColumns(false);
     };
@@ -122,8 +120,8 @@ export function useLinkStepDialogViewModel({
             setColor(viewRecord.color);
             setLinkBlueprintId(viewRecord.linkBlueprintId);
             setSettingAsyncMode(viewRecord.setting_async_mode);
-            setSettingIndependentSchemaRaw(viewRecord.setting_independent_schema);
-            setSettingCustomColumnsRaw(viewRecord.setting_independent_schema && viewRecord.formula_data != null);
+            setSettingIndependentFormRaw(viewRecord.setting_independent_form);
+            setSettingCustomColumnsRaw(viewRecord.setting_independent_form && viewRecord.formula_data != null);
             formulaRowsApi.setRows(
                 viewRecord.formula_data && viewRecord.formula_data.length > 0 ? viewRecord.formula_data : [],
             );
@@ -135,8 +133,8 @@ export function useLinkStepDialogViewModel({
             color: initialData?.color ?? null,
             linkBlueprintId: initialData?.linkBlueprintId ?? '',
             setting_async_mode: initialData?.setting_async_mode ?? false,
-            setting_independent_schema: initialData?.setting_independent_schema ?? false,
-            settingCustomColumns: !!initialData?.setting_independent_schema && initialData?.formula_data != null,
+            setting_independent_form: initialData?.setting_independent_form ?? false,
+            settingCustomColumns: !!initialData?.setting_independent_form && initialData?.formula_data != null,
             formula_data: initialData?.formula_data ?? [],
         };
         initialRef.current = initial;
@@ -144,7 +142,7 @@ export function useLinkStepDialogViewModel({
         setColor(initial.color);
         setLinkBlueprintId(initial.linkBlueprintId);
         setSettingAsyncMode(initial.setting_async_mode);
-        setSettingIndependentSchemaRaw(initial.setting_independent_schema);
+        setSettingIndependentFormRaw(initial.setting_independent_form);
         setSettingCustomColumnsRaw(initial.settingCustomColumns);
         formulaRowsApi.setRows(initial.formula_data.length > 0 ? initial.formula_data : []);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -154,27 +152,27 @@ export function useLinkStepDialogViewModel({
     const trimmedFormulaRows = formulaRows.map((row) => ({ label: row.label.trim(), formula: row.formula.trim() }));
 
     const hostBlueprint = allBlueprints?.find((b) => b.id === hostBlueprintId);
-    const resolveHeadType = (label: string) => schemaFieldType(hostBlueprint?.form_schema, label);
+    const resolveHeadType = (label: string) => formFieldType(hostBlueprint?.form, label);
     const resolveLinkType = (label: string, step?: number): 'number' | 'text' | undefined => {
         if (step === undefined) {
-            const schema = linkBlueprintId
-                ? stepSchema(allBlueprints, hostBlueprint, setting_independent_schema, linkBlueprintId)
+            const form = linkBlueprintId
+                ? stepForm(allBlueprints, hostBlueprint, setting_independent_form, linkBlueprintId)
                 : undefined;
-            return schemaFieldType(schema, label);
+            return formFieldType(form, label);
         }
         const otherStep: PipelineStep | undefined = hostBlueprint?.steps.find((s) => s.position === step - 1);
         if (!otherStep || otherStep.type !== 'LINK' || !otherStep.link_blueprint) return undefined;
-        const schema = stepSchema(
+        const form = stepForm(
             allBlueprints,
             hostBlueprint,
-            otherStep.setting_independent_schema,
+            otherStep.setting_independent_form,
             otherStep.link_blueprint.id,
         );
-        return schemaFieldType(schema, label);
+        return formFieldType(form, label);
     };
 
-    const targetSchemaLabels = new Set(
-        (linkBlueprintId ? allBlueprints?.find((b) => b.id === linkBlueprintId)?.form_schema : undefined)?.map(
+    const targetFormLabels = new Set(
+        (linkBlueprintId ? allBlueprints?.find((b) => b.id === linkBlueprintId)?.form : undefined)?.map(
             (f) => f.label,
         ) ?? [],
     );
@@ -185,7 +183,7 @@ export function useLinkStepDialogViewModel({
               if (label === '') return row.formula.trim() !== '' ? 'This field is required.' : null;
               const isDuplicate = trimmedFormulaRows.some((r, i) => i !== index && r.label !== '' && r.label === label);
               if (isDuplicate) return 'A column with this label already exists.';
-              if (targetSchemaLabels.has(label)) return "This label is already used by the linked blueprint's schema.";
+              if (targetFormLabels.has(label)) return "This label is already used by the linked blueprint's form.";
               return null;
           })
         : formulaRows.map(() => null);
@@ -245,7 +243,7 @@ export function useLinkStepDialogViewModel({
             color,
             linkBlueprintId,
             setting_async_mode,
-            setting_independent_schema,
+            setting_independent_form,
             formula_data,
         });
     };
@@ -255,7 +253,7 @@ export function useLinkStepDialogViewModel({
         color,
         linkBlueprintId,
         setting_async_mode,
-        setting_independent_schema,
+        setting_independent_form,
         settingCustomColumns,
         formula_data: formulaRows,
     };
@@ -271,8 +269,8 @@ export function useLinkStepDialogViewModel({
         setLinkBlueprintId,
         setting_async_mode,
         setSettingAsyncMode,
-        setting_independent_schema,
-        setSettingIndependentSchema,
+        setting_independent_form,
+        setSettingIndependentForm,
         settingCustomColumns,
         setSettingCustomColumns,
         nameError,

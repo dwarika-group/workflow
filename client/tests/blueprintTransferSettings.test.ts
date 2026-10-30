@@ -7,7 +7,7 @@ import {
 import type {
     PipelineBlueprintData,
     PipelineStep,
-    FormFieldSchema,
+    FormFieldConfig,
 } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import type { Employee } from 'providers/EmployeeProvider';
 
@@ -36,7 +36,7 @@ const step = (blueprint: string, position: number, overrides: Partial<PipelineSt
     setting_record_location: false,
     setting_additional_duration: false,
     setting_utility_mode: false,
-    setting_independent_schema: false,
+    setting_independent_form: false,
     formula_data: null,
     setting_yes_action: 'CONTINUE_NEXT',
     setting_yes_jump_step_id: null,
@@ -54,17 +54,17 @@ const step = (blueprint: string, position: number, overrides: Partial<PipelineSt
 const blueprint = (
     id: string,
     name: string,
-    form_schema: FormFieldSchema[],
+    form: FormFieldConfig[],
     steps: PipelineStep[],
 ): PipelineBlueprintData => ({
     id,
     name,
     description: 'Blueprint export keeps every step setting',
-    form_schema,
+    form,
     steps,
     has_projects: false,
     parents: [],
-    setting_independent_schema: false,
+    setting_independent_form: false,
     created_at: STAMP,
     updated_at: STAMP,
 });
@@ -75,7 +75,7 @@ const main = blueprint(
     [
         { label: 'Customer', type: 'text', required: true, min: 1, max: 50, row: 1 },
         { label: 'Additional Duration', type: 'duration', required: true, default: ['HOURS', 1], row: 2 },
-    ] as FormFieldSchema[],
+    ] as FormFieldConfig[],
     [
         step('main', 0, {
             color: '#1E88E5',
@@ -112,7 +112,7 @@ const main = blueprint(
             color: '#43A047',
             duration: 0,
             setting_async_mode: true,
-            setting_independent_schema: true,
+            setting_independent_form: true,
             formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
             link_blueprint: { id: 'target', name: 'Export settings target' },
             doer_ids: [],
@@ -126,7 +126,7 @@ const target = blueprint(
     [
         { label: 'Quantity', type: 'number', required: true, minLength: 1, maxLength: 5, row: 1 },
         { label: 'Serial Number', type: 'serial', required: true, row: 2 },
-    ] as FormFieldSchema[],
+    ] as FormFieldConfig[],
     [step('target', 0)],
 );
 
@@ -143,7 +143,7 @@ describe('blueprint export', () => {
             .forEach((s) => {
                 const exported = exportedMain!.steps[s.position] as unknown as Record<string, unknown>;
                 for (const key of settingKeys(s)) {
-                    if (key === 'setting_independent_schema' || key === 'formula_data') continue;
+                    if (key === 'setting_independent_form' || key === 'formula_data') continue;
                     if (key.endsWith('_jump_step_id')) {
                         const positionKey = key.replace('_jump_step_id', '_jump_step_position');
                         const jumpTo = s[key] as string | null;
@@ -165,7 +165,7 @@ describe('blueprint export', () => {
             color: '#43A047',
             link_index: 1,
             setting_async_mode: true,
-            setting_independent_schema: true,
+            setting_independent_form: true,
             formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
         });
     });
@@ -179,7 +179,7 @@ const jumpBlueprint = (name: string, stepOverrides: Partial<PipelineStep>[]): Pi
     blueprint(
         'jumps',
         name,
-        [{ label: 'Customer', type: 'text', required: true, min: 1, max: 50, row: 1 }] as FormFieldSchema[],
+        [{ label: 'Customer', type: 'text', required: true, min: 1, max: 50, row: 1 }] as FormFieldConfig[],
         stepOverrides.map((overrides, position) => step('jumps', position, overrides)),
     );
 

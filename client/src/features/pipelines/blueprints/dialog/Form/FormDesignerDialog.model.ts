@@ -1,4 +1,4 @@
-import type { FormFieldSchema, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
+import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { groupIndicesByRow } from 'components/FormEngine';
 import { UNIT_MAX_VALUE } from 'components/FormEngine/duration';
 
@@ -19,29 +19,29 @@ export const ALLOWED_TYPES: FormFieldType[] = [
 export const MAX_FIELDS_PER_ROW = 3;
 
 const COUNTED_TYPES: FormFieldType[] = ['text', 'number', 'options'];
-export const countedFieldCount = (fields: FormFieldSchema[]): number =>
+export const countedFieldCount = (fields: FormFieldConfig[]): number =>
     fields.filter((f) => COUNTED_TYPES.includes(f.type)).length;
 
-export const DEFAULT_FORM_TEMPLATE: FormFieldSchema[] = [
+export const DEFAULT_FORM_TEMPLATE: FormFieldConfig[] = [
     { label: 'Name', type: 'text', required: true, row: 1, min: 1, max: 50 },
 ];
 
 const DRAGGABLE_TYPES: FormFieldType[] = ['text', 'number', 'options'];
-export const isDraggableField = (field: FormFieldSchema): boolean => DRAGGABLE_TYPES.includes(field.type);
+export const isDraggableField = (field: FormFieldConfig): boolean => DRAGGABLE_TYPES.includes(field.type);
 
-export const nextRow = (fields: FormFieldSchema[]): number => {
+export const nextRow = (fields: FormFieldConfig[]): number => {
     const rows = fields.map((f) => f.row).filter((r): r is number => typeof r === 'number');
     return rows.length > 0 ? Math.max(...rows) + 1 : 1;
 };
 
-export const uniqueFieldLabel = (base: string, fields: FormFieldSchema[]): string => {
+export const uniqueFieldLabel = (base: string, fields: FormFieldConfig[]): string => {
     const labels = new Set(fields.map((f) => f.label));
     let n = 1;
     while (labels.has(`${base} ${n}`)) n += 1;
     return `${base} ${n}`;
 };
 
-export function detachField(fields: FormFieldSchema[], draggedIndex: number): FormFieldSchema[] {
+export function detachField(fields: FormFieldConfig[], draggedIndex: number): FormFieldConfig[] {
     const dragged = fields[draggedIndex];
     if (!dragged || !isDraggableField(dragged)) return fields;
 
@@ -50,11 +50,11 @@ export function detachField(fields: FormFieldSchema[], draggedIndex: number): Fo
 }
 
 export function moveFieldToSlot(
-    fields: FormFieldSchema[],
+    fields: FormFieldConfig[],
     draggedIndex: number,
     targetRow: number,
     targetSlot: number,
-): FormFieldSchema[] {
+): FormFieldConfig[] {
     const dragged = fields[draggedIndex];
     if (!dragged || !isDraggableField(dragged)) return fields;
 
@@ -79,10 +79,10 @@ export function moveFieldToSlot(
 }
 
 export function swapFieldInSlot(
-    fields: FormFieldSchema[],
+    fields: FormFieldConfig[],
     draggedIndex: number,
     targetIndex: number,
-): FormFieldSchema[] {
+): FormFieldConfig[] {
     if (draggedIndex === targetIndex) return fields;
     const dragged = fields[draggedIndex];
     const target = fields[targetIndex];
@@ -95,10 +95,10 @@ export function swapFieldInSlot(
 }
 
 export function moveGroupBeforeIndex(
-    fields: FormFieldSchema[],
+    fields: FormFieldConfig[],
     draggedIndices: number[],
     beforeIndex: number,
-): FormFieldSchema[] {
+): FormFieldConfig[] {
     if (draggedIndices.length === 0 || draggedIndices.includes(beforeIndex)) return fields;
     const excluded = new Set(draggedIndices);
     const draggedFields = draggedIndices.map((i) => fields[i]!);
@@ -113,10 +113,10 @@ export function moveGroupBeforeIndex(
 }
 
 export function swapGroupWithGroup(
-    fields: FormFieldSchema[],
+    fields: FormFieldConfig[],
     draggedIndices: number[],
     targetIndices: number[],
-): FormFieldSchema[] {
+): FormFieldConfig[] {
     if (draggedIndices.length === 0 || targetIndices.length === 0) return fields;
     if (draggedIndices.some((i) => targetIndices.includes(i))) return fields;
 
@@ -152,8 +152,8 @@ interface ValidationResult {
     error?: string;
 }
 
-export function validateFormSchema(
-    fields: FormFieldSchema[],
+export function validateForm(
+    fields: FormFieldConfig[],
     requiresDuration: boolean,
     requiresSerial: boolean = false,
     reservedLabels: string[] = [],
@@ -311,10 +311,10 @@ export function validateFormSchema(
         return { error: 'Remove the "duration" field, or enable Additional Duration on a step first.' };
     }
     if (requiresSerial && serialFieldCount === 0) {
-        return { error: 'A "serial" field is required while Independent Schema is enabled.' };
+        return { error: 'A "serial" field is required while Independent Form is enabled.' };
     }
     if (!requiresSerial && serialFieldCount > 0) {
-        return { error: 'Remove the "serial" field, or enable Independent Schema on the linking step first.' };
+        return { error: 'Remove the "serial" field, or enable Independent Form on the linking step first.' };
     }
 
     return {};
@@ -325,7 +325,7 @@ const LEGACY_TEXT_MAX = 25;
 const LEGACY_NUMBER_MIN_LENGTH = 1;
 const LEGACY_NUMBER_MAX_LENGTH = 25;
 
-export function backfillLegacyFieldBounds(fields: FormFieldSchema[]): FormFieldSchema[] {
+export function backfillLegacyFieldBounds(fields: FormFieldConfig[]): FormFieldConfig[] {
     return fields.map((f) => {
         if (f.type === 'text') {
             return { ...f, min: f.min ?? LEGACY_TEXT_MIN, max: f.max ?? LEGACY_TEXT_MAX };
@@ -341,31 +341,31 @@ export function backfillLegacyFieldBounds(fields: FormFieldSchema[]): FormFieldS
     });
 }
 
-export const SCHEMA_EXPORT_VERSION = 1;
-export const SCHEMA_IMPORT_EXTENSION = '.schema.json';
+export const FORM_EXPORT_VERSION = 1;
+export const FORM_IMPORT_EXTENSION = '.form.json';
 
-export interface SchemaExportFile {
+export interface FormExportFile {
     version: number;
-    fields: FormFieldSchema[];
+    fields: FormFieldConfig[];
 }
 
-export function buildSchemaExport(fields: FormFieldSchema[]): SchemaExportFile {
-    return { version: SCHEMA_EXPORT_VERSION, fields: backfillLegacyFieldBounds(fields) };
+export function buildFormExport(fields: FormFieldConfig[]): FormExportFile {
+    return { version: FORM_EXPORT_VERSION, fields: backfillLegacyFieldBounds(fields) };
 }
 
-export function downloadSchemaExport(file: SchemaExportFile): void {
+export function downloadFormExport(file: FormExportFile): void {
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${Date.now()}${SCHEMA_IMPORT_EXTENSION}`;
+    a.download = `${Date.now()}${FORM_IMPORT_EXTENSION}`;
     a.click();
     URL.revokeObjectURL(url);
 }
 
-export async function parseSchemaImportFile(file: File): Promise<SchemaExportFile> {
-    if (!file.name.endsWith(SCHEMA_IMPORT_EXTENSION)) {
-        throw new Error(`Please choose a "${SCHEMA_IMPORT_EXTENSION}" file.`);
+export async function parseFormImportFile(file: File): Promise<FormExportFile> {
+    if (!file.name.endsWith(FORM_IMPORT_EXTENSION)) {
+        throw new Error(`Please choose a "${FORM_IMPORT_EXTENSION}" file.`);
     }
     let parsed: unknown;
     try {
@@ -373,15 +373,15 @@ export async function parseSchemaImportFile(file: File): Promise<SchemaExportFil
     } catch {
         throw new Error('This file is not valid JSON.');
     }
-    const fields = (parsed as Partial<SchemaExportFile> | null)?.fields;
+    const fields = (parsed as Partial<FormExportFile> | null)?.fields;
     if (!Array.isArray(fields) || fields.length === 0) {
-        throw new Error('This file is not a valid schema export.');
+        throw new Error('This file is not a valid form export.');
     }
-    return parsed as SchemaExportFile;
+    return parsed as FormExportFile;
 }
 
-function sanitizeImportedFields(fields: FormFieldSchema[]): FormFieldSchema[] {
-    const kept: FormFieldSchema[] = [];
+function sanitizeImportedFields(fields: FormFieldConfig[]): FormFieldConfig[] {
+    const kept: FormFieldConfig[] = [];
     let photosKept = false;
     let documentsKept = false;
     let countedKept = 0;
@@ -399,7 +399,7 @@ function sanitizeImportedFields(fields: FormFieldSchema[]): FormFieldSchema[] {
             countedKept += 1;
         }
 
-        const normalized: FormFieldSchema =
+        const normalized: FormFieldConfig =
             field.type === 'photos' || field.type === 'documents' ? { ...field, row: undefined } : field;
 
         const label = seenLabels.has(normalized.label) ? uniqueFieldLabel(normalized.label, kept) : normalized.label;
@@ -425,12 +425,12 @@ function sanitizeImportedFields(fields: FormFieldSchema[]): FormFieldSchema[] {
     return kept;
 }
 
-export function applyImportedSchema(
-    imported: FormFieldSchema[],
-    current: FormFieldSchema[],
+export function applyImportedForm(
+    imported: FormFieldConfig[],
+    current: FormFieldConfig[],
     requiresDuration: boolean,
     requiresSerial: boolean,
-): FormFieldSchema[] {
+): FormFieldConfig[] {
     const normalized = backfillLegacyFieldBounds(imported);
     const importedDuration = normalized.find((f) => f.type === 'duration');
     const importedSerial = normalized.find((f) => f.type === 'serial');

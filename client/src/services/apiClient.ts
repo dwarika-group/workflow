@@ -518,7 +518,7 @@ const apiRegistry = {
         importBlueprints: { method: 'POST', path: '/pipelines/blueprints/import' },
         updateBlueprint: { method: 'PUT', path: '/pipelines/blueprints/:blueprintId/modify' },
         removeBlueprint: { method: 'DELETE', path: '/pipelines/blueprints/:blueprintId/remove' },
-        updateBlueprintSchema: { method: 'PUT', path: '/pipelines/blueprints/:blueprintId/schema/modify' },
+        updateBlueprintForm: { method: 'PUT', path: '/pipelines/blueprints/:blueprintId/form/modify' },
         createStep: { method: 'POST', path: '/pipelines/blueprints/:blueprintId/steps/create' },
         updateStep: { method: 'PUT', path: '/pipelines/blueprints/:blueprintId/steps/:stepId/modify' },
         removeStep: { method: 'DELETE', path: '/pipelines/blueprints/:blueprintId/steps/:stepId/remove' },

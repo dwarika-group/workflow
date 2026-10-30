@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, CircularProgress, Stack, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import Collapse from '@mui/material/Collapse';
 import PhotosIcon from '@mui/icons-material/PhotoLibraryTwoTone';
@@ -19,12 +19,12 @@ import ReorderIcon from '@mui/icons-material/MoveUpTwoTone';
 import { ContentDialog, ContentDialogState, isFieldsValid } from 'components';
 import { TooltipButton, OptionMenu } from 'components';
 import { FormField, useFormEnginePreviewState } from 'components/FormEngine';
-import type { FormFieldSchema, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
+import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { groupIndicesByRow } from 'components/FormEngine';
 import { isDraggableField, countedFieldCount, MAX_FORM_FIELDS, MAX_FIELDS_PER_ROW } from './FormDesignerDialog.model';
 import type { FormDesignerDialogProps, AppendableFieldType } from './FormDesignerDialog.types';
 import { useFormDesignerDialogViewModel } from './FormDesignerDialog.viewmodel';
-import SchemaFieldDialog from './SchemaFieldDialog';
+import FormFieldDialog from './FormFieldDialog';
 import { APP_SPACING } from 'config/theme';
 
 const TOOLBAR_BUTTONS: { key: AppendableFieldType; label: string; icon: React.ReactNode }[] = [
@@ -47,7 +47,7 @@ const TYPE_LABEL: Record<FormFieldType, string> = {
     serial: 'Serial Number',
 };
 
-function SchemaPreview({ fields }: { fields: FormFieldSchema[] }) {
+function FormPreview({ fields }: { fields: FormFieldConfig[] }) {
     const { getFormFieldProps } = useFormEnginePreviewState(fields);
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: APP_SPACING, width: '100%' }}>
@@ -78,7 +78,7 @@ function FieldTile({
     onDragEnd,
     onMenuOpen,
 }: {
-    field: FormFieldSchema;
+    field: FormFieldConfig;
     index: number;
     draggable: boolean;
     isDragging: boolean;
@@ -217,7 +217,7 @@ function DropZone({ label, onDragEnter, onDrop }: { label: string; onDragEnter?:
     );
 }
 
-function SchemaRow({
+function FormRow({
     group,
     fields,
     dragOverRow,
@@ -239,7 +239,7 @@ function SchemaRow({
     onMenuOpen,
 }: {
     group: number[];
-    fields: FormFieldSchema[];
+    fields: FormFieldConfig[];
     dragOverRow: number | null;
     draggingIndex: number | null;
     dragKind: 'slot' | 'row' | null;
@@ -501,7 +501,9 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
         handleMenuClick,
         handleSave,
         importFileInputRef,
-        handleExportSchema,
+        exporting,
+        importing,
+        handleExportForm,
         handleImportClick,
         handleImportFileChange,
     } = useFormDesignerDialogViewModel(props);
@@ -535,7 +537,7 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
         <>
             <ContentDialog
                 isOpen={isOpen}
-                title="Schema designer"
+                title="Form designer"
                 type="modify"
                 onCancel={onCancel}
                 onConfirm={handleSave}
@@ -582,13 +584,18 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
                             <TooltipButton
                                 label="Import"
                                 onClick={handleImportClick}
-                                disabled={mode !== 'edit'}
+                                disabled={mode !== 'edit' || importing}
                                 sx={TOOLBAR_ICON_BTN_SX}
                             >
-                                <UploadIcon fontSize="small" />
+                                {importing ? <CircularProgress size={18} /> : <UploadIcon fontSize="small" />}
                             </TooltipButton>
-                            <TooltipButton label="Export" onClick={handleExportSchema} sx={TOOLBAR_ICON_BTN_SX}>
-                                <DownloadIcon fontSize="small" />
+                            <TooltipButton
+                                label="Export"
+                                onClick={handleExportForm}
+                                disabled={exporting}
+                                sx={TOOLBAR_ICON_BTN_SX}
+                            >
+                                {exporting ? <CircularProgress size={18} /> : <DownloadIcon fontSize="small" />}
                             </TooltipButton>
                             <input
                                 ref={importFileInputRef}
@@ -623,12 +630,12 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
                         }}
                     >
                         {mode === 'preview' ? (
-                            <SchemaPreview fields={fields} />
+                            <FormPreview fields={fields} />
                         ) : (
                             <>
                                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: APP_SPACING }}>
                                     {groupIndicesByRow(fields).map((group) => (
-                                        <SchemaRow
+                                        <FormRow
                                             key={group.join('-')}
                                             group={group}
                                             fields={fields}
@@ -677,7 +684,7 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
                     onClick={(item) => handleMenuClick(item.id)}
                 />
             </ContentDialog>
-            <SchemaFieldDialog
+            <FormFieldDialog
                 isOpen={settingsIndex !== null}
                 field={settingsField}
                 existingLabels={existingLabels}

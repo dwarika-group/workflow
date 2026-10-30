@@ -1,4 +1,4 @@
-import { isIndependentSchemaStep, readStepSettings } from 'util/settings.util';
+import { isIndependentFormStep, readStepSettings } from 'util/settings.util';
 import type { StepRow, BlueprintRow } from './blueprints.model';
 
 export const shapeStep = (s: StepRow) => {
@@ -20,7 +20,7 @@ export const shapeStep = (s: StepRow) => {
         setting_record_location: settings.setting_record_location,
         setting_additional_duration: settings.setting_additional_duration,
         setting_utility_mode: settings.setting_utility_mode,
-        setting_independent_schema: settings.setting_independent_schema,
+        setting_independent_form: settings.setting_independent_form,
         formula_data: s.formula_data,
         setting_yes_action: settings.setting_yes_action,
         setting_yes_jump_step_id: settings.setting_yes_jump_step_id,
@@ -39,9 +39,9 @@ export const shapeBlueprint = (b: BlueprintRow) => ({
     id: b.id,
     name: b.name,
     description: b.description,
-    form_schema: b.form_schema,
+    form: b.form,
     steps: (b.steps ?? []).map(shapeStep),
     has_projects: (b._count?.projects ?? 0) > 0,
     parents: (b.linked_by_steps ?? []).map((s) => s.blueprint),
-    setting_independent_schema: (b.linked_by_steps ?? []).some(isIndependentSchemaStep),
+    setting_independent_form: (b.linked_by_steps ?? []).some(isIndependentFormStep),
 });

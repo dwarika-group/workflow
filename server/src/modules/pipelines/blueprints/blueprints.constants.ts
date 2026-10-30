@@ -1,5 +1,5 @@
 import { REDIS_TTL } from 'config/cache.config';
-import { INDEPENDENT_SCHEMA_ROWS_SELECT, SETTING_ROWS_SELECT } from 'util/settings.util';
+import { INDEPENDENT_FORM_ROWS_SELECT, SETTING_ROWS_SELECT } from 'util/settings.util';
 
 export const MAX_BLUEPRINTS = 100;
 export const MAX_STEPS_PER_BLUEPRINT = 100;
@@ -24,7 +24,7 @@ export const UTILITY_STEP_FIXED_FIELDS = {
     setting_skip_action: 'CONTINUE_NEXT',
 } as const;
 
-export const BLUEPRINTS_LIST_KEY = 'pipelines:blueprints:list';
+export const BLUEPRINTS_LIST_KEY = 'pipelines:blueprints:list:v2';
 
 export { REDIS_TTL };
 
@@ -49,12 +49,12 @@ export const BLUEPRINT_SELECT = {
     id: true,
     name: true,
     description: true,
-    form_schema: true,
+    form: true,
     steps: { select: STEP_SELECT, orderBy: { position: 'asc' as const } },
     linked_by_steps: {
         select: {
             blueprint: { select: { id: true, name: true } },
-            settings: INDEPENDENT_SCHEMA_ROWS_SELECT,
+            settings: INDEPENDENT_FORM_ROWS_SELECT,
             formula_data: true,
         },
     },

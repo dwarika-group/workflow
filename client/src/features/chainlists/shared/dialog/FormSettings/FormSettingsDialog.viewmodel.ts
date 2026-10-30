@@ -12,12 +12,12 @@ export function useFormSettingsDialogViewModel({
     canEdit,
     projectId,
     blueprintId,
-    schema,
+    form,
     formSetting,
     onSaveSettings,
 }: Pick<
     FormSettingsDialogProps,
-    'isOpen' | 'canEdit' | 'projectId' | 'blueprintId' | 'schema' | 'formSetting' | 'onSaveSettings'
+    'isOpen' | 'canEdit' | 'projectId' | 'blueprintId' | 'form' | 'formSetting' | 'onSaveSettings'
 >) {
     const [formSettingDraft, setFormSettingDraft] = useState(formSetting);
     const initialFormSettingRef = useRef(formSetting);
@@ -48,7 +48,7 @@ export function useFormSettingsDialogViewModel({
     const uploadBaseUrl = `${apiBase}/api/v1${basePath}/form/upload`;
     const photoUploadEndpoint = `${uploadBaseUrl}/photo/create`;
     const documentUploadEndpoint = `${uploadBaseUrl}/document/create`;
-    const bodyJson = buildExamplePayload(schema, `/api/v1${basePath}/form/upload`);
+    const bodyJson = buildExamplePayload(form, `/api/v1${basePath}/form/upload`);
 
     const copyToClipboard = (value: string, label: string) => {
         if (navigator.clipboard?.writeText) {

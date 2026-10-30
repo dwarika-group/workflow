@@ -1,6 +1,6 @@
 import { toMinutes } from 'components/FormEngine/duration';
 import type { DurationUnit } from 'components/FormEngine/duration';
-import type { FormFieldSchema } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistFormSetting } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { SettingDef } from 'components';
 
@@ -50,7 +50,7 @@ const exampleUploadFilename = (ext: string): string => {
 const exampleUploadUrls = (uploadBaseUrl: string, type: 'photo' | 'document', ext: string, count: number): string[] =>
     Array.from({ length: count }, () => `${uploadBaseUrl}/${type}/${exampleUploadFilename(ext)}/show`);
 
-const exampleFieldValue = (field: FormFieldSchema, uploadBaseUrl: string): string | string[] => {
+const exampleFieldValue = (field: FormFieldConfig, uploadBaseUrl: string): string | string[] => {
     if (field.type === 'duration' && Array.isArray(field.default)) {
         const [unit, amount] = field.default;
         return String(toMinutes(unit as DurationUnit, Number(amount)));
@@ -69,7 +69,7 @@ const exampleFieldValue = (field: FormFieldSchema, uploadBaseUrl: string): strin
     return sample.length >= min ? sample : sample.padEnd(min, 'x');
 };
 
-export const buildExamplePayload = (schema: FormFieldSchema[], uploadBaseUrl: string): string => {
-    const items = schema.map((field) => ({ label: field.label, data: exampleFieldValue(field, uploadBaseUrl) }));
+export const buildExamplePayload = (form: FormFieldConfig[], uploadBaseUrl: string): string => {
+    const items = form.map((field) => ({ label: field.label, data: exampleFieldValue(field, uploadBaseUrl) }));
     return JSON.stringify(items, null, 2);
 };

@@ -12,7 +12,7 @@ afterEach(async () => {
 describe('deleting a project', () => {
     it('returns row refs for every deleted row so the controller can emit remove events', async () => {
         const bp = await prisma.pipelineBlueprint.create({
-            data: { name: `Test del rows ${Date.now()}`, description: 'test', form_schema: [] },
+            data: { name: `Test del rows ${Date.now()}`, description: 'test', form: [] },
             select: { id: true },
         });
         scope.track({ blueprintId: bp.id });

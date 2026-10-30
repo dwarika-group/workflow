@@ -1,10 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import {
-    INDEPENDENT_SCHEMA_ROWS_SELECT,
-    STEP_SETTING_TYPE,
-    isIndependentSchemaStep,
-    stepFlagIs,
-} from 'util/settings.util';
+import { INDEPENDENT_FORM_ROWS_SELECT, STEP_SETTING_TYPE, isIndependentFormStep, stepFlagIs } from 'util/settings.util';
 import { TASK_SELECT } from './timeline.constants';
 
 type Client = Prisma.TransactionClient;
@@ -96,7 +91,7 @@ const propagateDelta = async (
         where: {
             type: 'LINK',
             link_blueprint_id: blueprintId,
-            ...stepFlagIs(STEP_SETTING_TYPE.INDEPENDENT_SCHEMA, true),
+            ...stepFlagIs(STEP_SETTING_TYPE.INDEPENDENT_FORM, true),
         },
         select: { id: true, blueprint_id: true },
     });
@@ -137,12 +132,12 @@ const propagateDelta = async (
 export const propagateStartCardToParents = async (tx: Client, row: StartCardSnapshot): Promise<PropagatedTask[]> => {
     const linkStepRows = await tx.pipelineBlueprintStep.findMany({
         where: { type: 'LINK', link_blueprint_id: row.blueprint_id },
-        select: { id: true, blueprint_id: true, settings: INDEPENDENT_SCHEMA_ROWS_SELECT },
+        select: { id: true, blueprint_id: true, settings: INDEPENDENT_FORM_ROWS_SELECT },
     });
     const linkSteps = linkStepRows.map((step) => ({
         id: step.id,
         blueprint_id: step.blueprint_id,
-        setting_independent_schema: isIndependentSchemaStep(step),
+        setting_independent_form: isIndependentFormStep(step),
     }));
     if (linkSteps.length === 0) return [];
 
@@ -155,7 +150,7 @@ export const propagateStartCardToParents = async (tx: Client, row: StartCardSnap
         if (parentTasks.length === 0) continue;
 
         for (const parentTask of parentTasks) {
-            const nextFormData = step.setting_independent_schema
+            const nextFormData = step.setting_independent_form
                 ? mergeStartCardFormData(parentTask.link?.form_data ?? null, row.form_data)
                 : [];
             const formData = nextFormData as unknown as Prisma.InputJsonValue;
@@ -172,7 +167,7 @@ export const propagateStartCardToParents = async (tx: Client, row: StartCardSnap
             updated.push(task);
         }
 
-        if (step.setting_independent_schema) {
+        if (step.setting_independent_form) {
             updated.push(...(await propagateDelta(tx, step.blueprint_id, row.project_id, row.serial_number, delta)));
         }
     }

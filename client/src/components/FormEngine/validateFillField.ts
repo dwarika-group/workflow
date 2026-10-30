@@ -1,11 +1,11 @@
 import { toMinutes } from './duration';
 import type { DurationUnit } from './duration';
-import type { FormFieldSchema, FieldValue } from './FormEngine.types';
+import type { FormFieldConfig, FieldValue } from './FormEngine.types';
 
-const isRequired = (field: FormFieldSchema) =>
+const isRequired = (field: FormFieldConfig) =>
     field.type === 'duration' || field.type === 'serial' || field.required === true;
 
-export function validateFillField(field: FormFieldSchema, value: FieldValue): string {
+export function validateFillField(field: FormFieldConfig, value: FieldValue): string {
     const required = isRequired(field);
     const fail = (message: string) => field.error || message;
 
@@ -52,7 +52,7 @@ export function validateFillField(field: FormFieldSchema, value: FieldValue): st
     return '';
 }
 
-export const defaultValue = (field: FormFieldSchema): FieldValue => {
+export const defaultValue = (field: FormFieldConfig): FieldValue => {
     if (field.type === 'photos' || field.type === 'documents') return [];
     if (field.default === undefined) return '';
     if (field.type === 'duration') {

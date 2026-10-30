@@ -10,7 +10,7 @@ export interface LinkStepDialogPayload {
     color: string | null;
     linkBlueprintId: string;
     setting_async_mode: boolean;
-    setting_independent_schema: boolean;
+    setting_independent_form: boolean;
     formula_data: FormulaField[] | null;
 }
 

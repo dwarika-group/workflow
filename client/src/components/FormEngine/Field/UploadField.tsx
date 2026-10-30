@@ -1,11 +1,11 @@
 import { useRef } from 'react';
 import type { ChangeEvent, ReactNode, WheelEvent } from 'react';
 import { Box, CircularProgress, Stack, Typography } from '@mui/material';
-import type { FormFieldSchema } from '../FormEngine.types';
+import type { FormFieldConfig } from '../FormEngine.types';
 import { APP_SPACING } from 'config/theme';
 
 export interface UploadFieldProps {
-    field: FormFieldSchema;
+    field: FormFieldConfig;
     value: string[];
     uploading: boolean;
     error: string;

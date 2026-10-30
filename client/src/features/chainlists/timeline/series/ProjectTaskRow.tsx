@@ -641,7 +641,7 @@ export default memo(function ProjectTaskRow({
                                     />
                                 )}
                                 {cardTraits.variant === 'link' &&
-                                    (step.setting_independent_schema ? (
+                                    (step.setting_independent_form ? (
                                         <LinkCard
                                             cardWidth={cardWidth}
                                             isActive={cardTraits.isActive}

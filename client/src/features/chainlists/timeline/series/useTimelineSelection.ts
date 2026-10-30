@@ -4,12 +4,12 @@ import { getReachableBlueprints } from 'features/chainlists/timeline/utility/blu
 import type {
     ChainlistBlueprintData,
     ChainlistStep,
-    FormFieldSchema,
+    FormFieldConfig,
 } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 
 const EMPTY_STEPS: ChainlistStep[] = [];
-const EMPTY_FORM_SCHEMA: FormFieldSchema[] = [];
+const EMPTY_FORM: FormFieldConfig[] = [];
 const EMPTY_BLUEPRINTS: ChainlistBlueprintData[] = [];
 
 const isDoerOfBlueprint = (blueprint: ChainlistBlueprintData, employeeId: string | null) =>
@@ -124,11 +124,11 @@ export function useTimelineSelection({
         [selectedBlueprintId, blueprints],
     );
 
-    const formSchema: FormFieldSchema[] = useMemo(
+    const form: FormFieldConfig[] = useMemo(
         () =>
             selectedBlueprintId
-                ? (blueprints.find((b) => b.id === selectedBlueprintId)?.form_schema ?? EMPTY_FORM_SCHEMA)
-                : EMPTY_FORM_SCHEMA,
+                ? (blueprints.find((b) => b.id === selectedBlueprintId)?.form ?? EMPTY_FORM)
+                : EMPTY_FORM,
         [selectedBlueprintId, blueprints],
     );
 
@@ -146,6 +146,6 @@ export function useTimelineSelection({
         connectedBlueprints,
         getVisibleBlueprints,
         steps,
-        formSchema,
+        form,
     };
 }

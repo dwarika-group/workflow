@@ -22,7 +22,7 @@ const linkPayload = (targetId: string, extra: Record<string, unknown> = {}) =>
         color: null,
         link_blueprint_id: targetId,
         setting_async_mode: false,
-        setting_independent_schema: true,
+        setting_independent_form: true,
         formula_data: null,
         ...extra,
     }) as never;
@@ -32,7 +32,7 @@ const storedAsyncMode = async (stepId: string) =>
         await prisma.pipelineBlueprintStep.findUniqueOrThrow({ where: { id: stepId }, include: { settings: true } }),
     ).setting_async_mode;
 
-describe('independent schema link steps run as async', () => {
+describe('independent form link steps run as async', () => {
     it('stores async mode on when an independent link step is added or modified with it off', async () => {
         const [doer] = await pickEmployees(1);
         const host = await createBlueprint(scope, 'independent host', [{}], doer!.id);
@@ -50,7 +50,7 @@ describe('independent schema link steps run as async', () => {
         expect(await storedAsyncMode(added.step.id)).toBe(true);
     });
 
-    it('keeps the chosen async mode once independent schema is off', async () => {
+    it('keeps the chosen async mode once independent form is off', async () => {
         const [doer] = await pickEmployees(1);
         const host = await createBlueprint(scope, 'dependent host', [{}], doer!.id);
         const target = await createBlueprint(scope, 'dependent target', [{}], doer!.id);
@@ -58,9 +58,9 @@ describe('independent schema link steps run as async', () => {
         const added = await addBlueprintStep(host.id, linkPayload(target.id));
         const modified = await modifyBlueprintStep(
             added.step.id,
-            linkPayload(target.id, { setting_independent_schema: false, setting_async_mode: false }),
+            linkPayload(target.id, { setting_independent_form: false, setting_async_mode: false }),
         );
-        expect(modified.step).toMatchObject({ setting_independent_schema: false, setting_async_mode: false });
+        expect(modified.step).toMatchObject({ setting_independent_form: false, setting_async_mode: false });
         expect(await storedAsyncMode(added.step.id)).toBe(false);
     });
 
@@ -73,7 +73,7 @@ describe('independent schema link steps run as async', () => {
             {
                 name: `Test independent import parent ${suffix}`,
                 description: 'A parent blueprint imported by the independent link tests',
-                form_schema: [nameField],
+                form: [nameField],
                 steps: [
                     {
                         type: 'LINK',
@@ -81,7 +81,7 @@ describe('independent schema link steps run as async', () => {
                         color: null,
                         link_index: 1,
                         setting_async_mode: false,
-                        setting_independent_schema: true,
+                        setting_independent_form: true,
                         formula_data: null,
                     },
                 ],
@@ -89,7 +89,7 @@ describe('independent schema link steps run as async', () => {
             {
                 name: `Test independent import child ${suffix}`,
                 description: 'A child blueprint imported by the independent link tests',
-                form_schema: [nameField, { label: 'Serial Number', type: 'serial', required: true }],
+                form: [nameField, { label: 'Serial Number', type: 'serial', required: true }],
                 steps: [
                     { type: 'STEP', doer_phones: [phone], name: 'Imported child step test', color: null, duration: 30 },
                 ],

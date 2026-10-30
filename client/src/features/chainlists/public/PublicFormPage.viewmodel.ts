@@ -3,14 +3,14 @@ import { io } from 'socket.io-client';
 import { api, apiUpload, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import { API_ORIGIN } from 'services/apiOrigin';
 import { validateFillField, defaultValue } from 'components/FormEngine';
-import type { FormFieldSchema } from 'features/chainlists/shared/series/BlueprintItem.types';
-import { carriedFieldIndexes, isCarriedValueValid, isSchemaReshaped, presentPublicForm } from './PublicFormPage.model';
+import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
+import { carriedFieldIndexes, isCarriedValueValid, isFormReshaped, presentPublicForm } from './PublicFormPage.model';
 import type { PublicFormData, PublicFormResult, StateMessage } from './PublicFormPage.model';
 
 type FieldValue = string | string[];
 type LoadState = 'ready' | 'message';
 
-const defaultFieldValue = (field: FormFieldSchema): FieldValue => (field.type === 'serial' ? '' : defaultValue(field));
+const defaultFieldValue = (field: FormFieldConfig): FieldValue => (field.type === 'serial' ? '' : defaultValue(field));
 
 export function usePublicFormPageViewModel(projectId: string, blueprintId: string) {
     const basePath = `/chainlists/project/${projectId}/blueprint/${blueprintId}`;
@@ -39,18 +39,18 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
 
     const applyForm = useCallback(
         (next: PublicFormData) => {
-            const previousSchema = formRef.current?.form_schema ?? [];
-            const nextSchema = next.form_schema;
-            const carried = carriedFieldIndexes(previousSchema, nextSchema);
+            const previousForm = formRef.current?.form ?? [];
+            const nextForm = next.form;
+            const carried = carriedFieldIndexes(previousForm, nextForm);
             formRef.current = next;
 
-            if (isSchemaReshaped(previousSchema, carried)) {
-                const keptLabels = new Set(nextSchema.filter((_, i) => carried[i] !== -1).map((field) => field.label));
+            if (isFormReshaped(previousForm, carried)) {
+                const keptLabels = new Set(nextForm.filter((_, i) => carried[i] !== -1).map((field) => field.label));
                 Object.keys(pendingFilesRef.current).forEach((label) => {
                     if (!keptLabels.has(label)) revokePendingFor(label);
                 });
                 setValues((previous) =>
-                    nextSchema.map((field, i) => {
+                    nextForm.map((field, i) => {
                         const value = carried[i] === -1 ? undefined : previous[carried[i]!];
                         return value !== undefined && isCarriedValueValid(field, value)
                             ? value
@@ -58,10 +58,10 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
                     }),
                 );
                 setErrors((previous) =>
-                    nextSchema.map((_, i) => (carried[i] === -1 ? '' : (previous[carried[i]!] ?? ''))),
+                    nextForm.map((_, i) => (carried[i] === -1 ? '' : (previous[carried[i]!] ?? ''))),
                 );
                 setUploadErrors((previous) =>
-                    nextSchema.map((_, i) => (carried[i] === -1 ? '' : (previous[carried[i]!] ?? ''))),
+                    nextForm.map((_, i) => (carried[i] === -1 ? '' : (previous[carried[i]!] ?? ''))),
                 );
             }
             setForm(next);
@@ -115,9 +115,9 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
 
     useEffect(() => () => Object.keys(pendingFilesRef.current).forEach(revokePendingFor), [revokePendingFor]);
 
-    const schema = form?.form_schema ?? [];
+    const fields = form?.form ?? [];
 
-    const serialFieldIndex = schema.findIndex((field) => field.type === 'serial');
+    const serialFieldIndex = fields.findIndex((field) => field.type === 'serial');
     const serialNumberLabel =
         serialFieldIndex !== -1
             ? typeof values[serialFieldIndex] === 'string'
@@ -127,11 +127,11 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
 
     const handleChange = (index: number, value: string) => {
         setValues((prev) => prev.map((v, i) => (i === index ? value : v)));
-        setErrors((prev) => prev.map((e, i) => (i === index ? validateFillField(schema[index], value) : e)));
+        setErrors((prev) => prev.map((e, i) => (i === index ? validateFillField(fields[index], value) : e)));
     };
 
     const handleFilesAdd = (index: number, files: File[]) => {
-        const field = schema[index];
+        const field = fields[index];
         const current = values[index];
         const currentUrls = Array.isArray(current) ? current : [];
         const remaining = field.max !== undefined ? field.max - currentUrls.length : files.length;
@@ -160,11 +160,11 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
     };
 
     const handleFileRemove = (index: number, url: string) => {
-        const field = schema[index];
+        const field = fields[index];
         const current = values[index];
         const nextUrls = Array.isArray(current) ? current.filter((u) => u !== url) : [];
         setValues((prev) => prev.map((v, i) => (i === index ? nextUrls : v)));
-        setErrors((prev) => prev.map((e, i) => (i === index ? validateFillField(schema[index], nextUrls) : e)));
+        setErrors((prev) => prev.map((e, i) => (i === index ? validateFillField(fields[index], nextUrls) : e)));
 
         const map = pendingFilesRef.current[field.label];
         if (map?.has(url)) {
@@ -181,7 +181,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
 
     const handleSubmit = async () => {
         if (submitting) return;
-        const newErrors = schema.map((field, i) => validateFillField(field, values[i]));
+        const newErrors = fields.map((field, i) => validateFillField(field, values[i]));
         if (newErrors.some((e) => e !== '')) {
             setErrors(newErrors);
             return;
@@ -189,7 +189,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
 
         setSubmitting(true);
         const uploadResults = await Promise.all(
-            schema.map(async (field, index) => {
+            fields.map(async (field, index) => {
                 const current = values[index];
                 if (!Array.isArray(current)) return { value: current, error: '' };
                 const map = pendingFilesRef.current[field.label];
@@ -233,10 +233,10 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         }
 
         const resolvedValues = uploadResults.map((r) => r.value);
-        schema.forEach((field) => revokePendingFor(field.label));
+        fields.forEach((field) => revokePendingFor(field.label));
         setValues(resolvedValues);
 
-        const items = schema.map((field, i) => ({ label: field.label, data: resolvedValues[i] }));
+        const items = fields.map((field, i) => ({ label: field.label, data: resolvedValues[i] }));
         const res = await api.post<{ row: { serial_number: number } }>(`${basePath}/form/create`, items, false);
         setSubmitting(false);
         if (!res.success || !res.data) {
@@ -256,11 +256,11 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
     return {
         state,
         form,
-        schema,
+        fields,
         serialNumberLabel,
         values,
         errors,
-        uploading: schema.map(() => submitting),
+        uploading: fields.map(() => submitting),
         uploadErrors,
         previewUrls,
         submitting,

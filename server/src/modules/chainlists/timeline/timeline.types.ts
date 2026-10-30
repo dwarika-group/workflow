@@ -52,7 +52,7 @@ export interface ResolvedProject extends ProjectFormSettings {
     blueprint: {
         name: string;
         steps: CascadeStep[];
-        form_schema: unknown;
+        form: unknown;
     };
 }
 
@@ -87,7 +87,7 @@ export interface PublicFormResult {
     project_name: string;
     blueprint_id: string;
     blueprint_name: string;
-    form_schema: unknown;
+    form: unknown;
     setting_external_form_enabled: boolean;
     max_entries_reached: boolean;
     next_serial_number: number;

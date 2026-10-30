@@ -3,11 +3,11 @@ import { Stack } from '@mui/material';
 import { OptionPicker } from 'components';
 import { UNIT_OPTIONS, VALUE_OPTIONS, toMinutes, fromMinutes } from '../duration';
 import type { DurationUnit } from '../duration';
-import type { FormFieldSchema } from '../FormEngine.types';
+import type { FormFieldConfig } from '../FormEngine.types';
 import { APP_SPACING } from 'config/theme';
 
 export interface DurationFieldProps {
-    field: FormFieldSchema;
+    field: FormFieldConfig;
     value: string;
     error: string;
     disabled?: boolean;

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useContentDialogRows } from 'components';
 import type { DurationUnit } from 'components/FormEngine/duration';
-import type { FormFieldSchema } from 'features/pipelines/blueprints/series/BlueprintItem.types';
-import { MAX_OPTIONS } from './SchemaFieldDialog.model';
-import type { SchemaFieldDialogProps } from './SchemaFieldDialog.types';
+import type { FormFieldConfig } from 'features/pipelines/blueprints/series/BlueprintItem.types';
+import { MAX_OPTIONS } from './FormFieldDialog.model';
+import type { FormFieldDialogProps } from './FormFieldDialog.types';
 
 interface DirtySnapshot {
     label: string;
@@ -23,12 +23,12 @@ interface DirtySnapshot {
     durationValue: number | null;
 }
 
-export function useSchemaFieldDialogViewModel({
+export function useFormFieldDialogViewModel({
     isOpen,
     field,
     existingLabels,
     onSave,
-}: Pick<SchemaFieldDialogProps, 'isOpen' | 'field' | 'existingLabels' | 'onSave'>) {
+}: Pick<FormFieldDialogProps, 'isOpen' | 'field' | 'existingLabels' | 'onSave'>) {
     const [label, setLabel] = useState('');
     const [labelError, setLabelError] = useState(false);
     const [labelErrorMessage, setLabelErrorMessage] = useState('');
@@ -165,7 +165,7 @@ export function useSchemaFieldDialogViewModel({
         }
         if (!field) return;
 
-        const patch: Partial<FormFieldSchema> = { label: trimmed, required };
+        const patch: Partial<FormFieldConfig> = { label: trimmed, required };
 
         if (field.type === 'text') {
             patch.hint = hint.trim() || undefined;

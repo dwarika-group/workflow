@@ -30,7 +30,7 @@ import type { Employee } from 'providers/EmployeeProvider';
 import type {
     PipelineBlueprintData,
     PipelineStep,
-    FormFieldSchema,
+    FormFieldConfig,
 } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { isTempId } from 'features/pipelines/blueprints/series/BlueprintItem.model';
 import { carryBlueprintExpanded } from 'features/pipelines/blueprints/series/BlueprintItem.viewmodel';
@@ -121,7 +121,7 @@ export function usePipelinesLayoutViewModel() {
 
     const [formDialogOpen, setFormDialogOpen] = useState(false);
     const [modifyingFormBlueprintId, setModifyingFormBlueprintId] = useState<string | null>(null);
-    const [formDialogData, setFormDialogData] = useState<FormFieldSchema[]>([]);
+    const [formDialogData, setFormDialogData] = useState<FormFieldConfig[]>([]);
     const [formDialogRequiresDuration, setFormDialogRequiresDuration] = useState(false);
     const [formDialogRequiresSerial, setFormDialogRequiresSerial] = useState(false);
     const formDialogBlueprintIdRef = useRef<string | null>(null);
@@ -257,11 +257,11 @@ export function usePipelinesLayoutViewModel() {
             id: tempIds[index]!,
             name: item.name,
             description: item.description,
-            form_schema: item.form_schema,
+            form: item.form,
             steps: buildOptimisticSteps(item, index, tempIds, items, employees),
             has_projects: false,
             parents: [],
-            setting_independent_schema: true,
+            setting_independent_form: true,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
         }));
@@ -674,9 +674,9 @@ export function usePipelinesLayoutViewModel() {
         if (!target) return;
         formDialogBlueprintIdRef.current = id;
         setModifyingFormBlueprintId(id);
-        setFormDialogData(target.form_schema);
+        setFormDialogData(target.form);
         setFormDialogRequiresDuration(target.steps.some((s) => s.type === 'STEP' && s.setting_additional_duration));
-        setFormDialogRequiresSerial(target.parents.length > 0 && target.setting_independent_schema);
+        setFormDialogRequiresSerial(target.parents.length > 0 && target.setting_independent_form);
         setFormDialogOpen(true);
     };
 
@@ -691,9 +691,9 @@ export function usePipelinesLayoutViewModel() {
         }
         const target = blueprints.find((b) => b.id === modifyingFormBlueprintId);
         if (!target) return;
-        setFormDialogData(target.form_schema);
+        setFormDialogData(target.form);
         setFormDialogRequiresDuration(target.steps.some((s) => s.type === 'STEP' && s.setting_additional_duration));
-        setFormDialogRequiresSerial(target.parents.length > 0 && target.setting_independent_schema);
+        setFormDialogRequiresSerial(target.parents.length > 0 && target.setting_independent_form);
     }, [blueprints, modifyingFormBlueprintId, formDialogOpen]);
 
     const formDialogReservedLabels = useMemo(() => {
@@ -785,11 +785,11 @@ export function usePipelinesLayoutViewModel() {
             id: tempId,
             name: payload.name,
             description: payload.description,
-            form_schema: DEFAULT_FORM_TEMPLATE,
+            form: DEFAULT_FORM_TEMPLATE,
             steps: [],
             has_projects: false,
             parents: [],
-            setting_independent_schema: true,
+            setting_independent_form: true,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
         };
@@ -805,7 +805,7 @@ export function usePipelinesLayoutViewModel() {
             message: 'Blueprint will be created',
             undo: true,
             onCommit: () =>
-                PipelineService.create({ ...payload, form_schema: DEFAULT_FORM_TEMPLATE }).then(
+                PipelineService.create({ ...payload, form: DEFAULT_FORM_TEMPLATE }).then(
                     (blueprint) => {
                         pendingTempIdsRef.current = pendingTempIdsRef.current.filter((t) => t !== tempId);
                         if (ownerIdRef.current) carryBlueprintExpanded(ownerIdRef.current, tempId, blueprint.id);
@@ -883,12 +883,12 @@ export function usePipelinesLayoutViewModel() {
         });
     };
 
-    const handleSaveForm = (formSchema: FormFieldSchema[]) => {
+    const handleSaveForm = (form: FormFieldConfig[]) => {
         const id = modifyingFormBlueprintId;
         const previous = blueprints.find((b) => b.id === id);
         if (!id || !previous) return;
 
-        const merged = { ...previous, form_schema: formSchema, updated_at: new Date().toISOString() };
+        const merged = { ...previous, form, updated_at: new Date().toISOString() };
         setBlueprints((prev) => prev.map((b) => (b.id === id ? merged : b)));
         socket.emitLocal('pipelines:blueprint:modify', { blueprint: merged });
         setFormDialogOpen(false);
@@ -896,10 +896,10 @@ export function usePipelinesLayoutViewModel() {
         markFormPending(id);
 
         enqueue({
-            message: 'Schema will be updated',
+            message: 'Form will be updated',
             undo: true,
             onCommit: () =>
-                PipelineService.updateForm(id, formSchema).then(
+                PipelineService.updateForm(id, form).then(
                     () => clearFormPending(id),
                     (err) => {
                         setBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
@@ -919,7 +919,7 @@ export function usePipelinesLayoutViewModel() {
             },
             restore: () => {
                 setModifyingFormBlueprintId(id);
-                setFormDialogData(formSchema);
+                setFormDialogData(form);
                 setFormDialogOpen(true);
             },
         });
@@ -1203,7 +1203,7 @@ export function usePipelinesLayoutViewModel() {
                 color: step.color,
                 linkBlueprintId: step.link_blueprint?.id ?? '',
                 setting_async_mode: step.setting_async_mode,
-                setting_independent_schema: step.setting_independent_schema,
+                setting_independent_form: step.setting_independent_form,
                 formula_data: step.formula_data,
             });
             setLinkStepDialogNumber(step.position + 1);
@@ -1449,7 +1449,7 @@ export function usePipelinesLayoutViewModel() {
             setting_record_location: payload.setting_record_location,
             setting_additional_duration: payload.setting_additional_duration,
             setting_utility_mode: payload.setting_utility_mode,
-            setting_independent_schema: false,
+            setting_independent_form: false,
             formula_data: null,
             setting_yes_action: payload.setting_yes_action,
             setting_yes_jump_step_id: payload.setting_yes_jump_step_id,
@@ -1534,7 +1534,7 @@ export function usePipelinesLayoutViewModel() {
             color: payload.color,
             link_blueprint_id: payload.linkBlueprintId,
             setting_async_mode: payload.setting_async_mode,
-            setting_independent_schema: payload.setting_independent_schema,
+            setting_independent_form: payload.setting_independent_form,
             formula_data: payload.formula_data,
         };
         const link_blueprint = blueprints.find((b) => b.id === payload.linkBlueprintId);
@@ -1551,7 +1551,7 @@ export function usePipelinesLayoutViewModel() {
                 color: payload.color,
                 link_blueprint: linkBlueprintRef,
                 setting_async_mode: payload.setting_async_mode,
-                setting_independent_schema: payload.setting_independent_schema,
+                setting_independent_form: payload.setting_independent_form,
                 formula_data: payload.formula_data,
             };
 
@@ -1667,7 +1667,7 @@ export function usePipelinesLayoutViewModel() {
             setting_record_location: false,
             setting_additional_duration: false,
             setting_utility_mode: false,
-            setting_independent_schema: payload.setting_independent_schema,
+            setting_independent_form: payload.setting_independent_form,
             formula_data: payload.formula_data,
             setting_yes_action: 'CONTINUE_NEXT',
             setting_yes_jump_step_id: null,

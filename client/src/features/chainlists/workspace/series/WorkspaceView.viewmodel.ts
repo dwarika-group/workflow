@@ -745,8 +745,8 @@ export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }:
             const existingTask = bucket?.tasks.find((t) => t.row_id === rowId);
             if (!existingTask) return;
 
-            const schemaType = type === 'document' ? 'documents' : 'photos';
-            const field = existingTask.form_data.find((f) => f.type === schemaType);
+            const formFieldType = type === 'document' ? 'documents' : 'photos';
+            const field = existingTask.form_data.find((f) => f.type === formFieldType);
             const previousUrls = Array.isArray(field?.data) ? field.data : [];
             if (!previousUrls.includes(url)) return;
 
@@ -758,7 +758,7 @@ export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }:
                         if (t.row_id !== rowId) return t;
                         const updated = {
                             ...t,
-                            form_data: t.form_data.map((f) => (f.type === schemaType ? { ...f, data: urls } : f)),
+                            form_data: t.form_data.map((f) => (f.type === formFieldType ? { ...f, data: urls } : f)),
                         };
                         updatedTasks.push(updated);
                         return updated;

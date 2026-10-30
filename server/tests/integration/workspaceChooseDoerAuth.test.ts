@@ -14,7 +14,7 @@ describe('workspace choose-doer candidate authorization', () => {
     it('only shows the candidate to doers of the previous step', async () => {
         const [empA, empB] = await pickEmployees(2);
         const bp = await prisma.pipelineBlueprint.create({
-            data: { name: `Test choose-doer auth ${Date.now()}`, description: 'test', form_schema: [] },
+            data: { name: `Test choose-doer auth ${Date.now()}`, description: 'test', form: [] },
             select: { id: true },
         });
         scope.track({ blueprintId: bp.id });

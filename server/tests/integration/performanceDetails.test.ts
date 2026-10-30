@@ -104,7 +104,7 @@ describe('performance details', () => {
         const [doer] = await pickEmployees(1);
 
         const blueprint = await prisma.pipelineBlueprint.create({
-            data: { name: `Test details blueprint ${Date.now()}`, description: 'test', form_schema: [] },
+            data: { name: `Test details blueprint ${Date.now()}`, description: 'test', form: [] },
             select: { id: true, name: true },
         });
         scope.track({ blueprintId: blueprint.id });

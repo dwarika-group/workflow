@@ -81,7 +81,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         connectedBlueprints,
         selectedProject,
         steps,
-        formSchema,
+        form,
         rows,
         rowsLoaded,
         rowsHasNextPage,
@@ -106,7 +106,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         closeFormSubmitDialog,
         formSettingsDialogOpen,
         formSettingsDialogBlueprintId,
-        formSettingsDialogSchema,
+        formSettingsDialogForm,
         internalFormEnabled,
         formSettingsDialogValue,
         formSettingForceEnable,
@@ -308,8 +308,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         isPrimaryTimeline ||
         connectedBlueprints.some((b) =>
             b.steps.some(
-                (s) =>
-                    s.type === 'LINK' && s.link_blueprint?.id === selectedBlueprintId && s.setting_independent_schema,
+                (s) => s.type === 'LINK' && s.link_blueprint?.id === selectedBlueprintId && s.setting_independent_form,
             ),
         );
     const isFamilyDoer =
@@ -507,7 +506,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                 isOpen={formSubmitDialogOpen}
                 projectId={selectedProject.id}
                 blueprintId={selectedBlueprintId ?? selectedProject.blueprint.id}
-                schema={formSchema}
+                form={form}
                 initialData={formSubmitInitialData}
                 onSave={(data) => {
                     addRow(data);
@@ -520,7 +519,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                 canEdit={(canWrite && !permissionsPending) || isFamilyDoer}
                 projectId={selectedProject.id}
                 blueprintId={formSettingsDialogBlueprintId ?? selectedProject.blueprint.id}
-                schema={formSettingsDialogSchema}
+                form={formSettingsDialogForm}
                 formSetting={formSettingsDialogValue}
                 forceEnable={formSettingForceEnable}
                 onSaveSettings={updateFormSetting}

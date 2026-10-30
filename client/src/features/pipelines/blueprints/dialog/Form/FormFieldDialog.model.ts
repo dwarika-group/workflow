@@ -48,8 +48,8 @@ export const LABEL_HINT: Record<
 export const MAX_OPTIONS = 20;
 export const OPTION_MAX_CHARS = 50;
 
-export const SCHEMA_FIELD_SETTINGS = [
+export const FORM_FIELD_SETTINGS = [
     { key: 'required', name: 'Required', description: 'Doers must fill this field before continuing' },
 ] as const satisfies readonly SettingDef[];
 
-export type SchemaFieldSettingKey = (typeof SCHEMA_FIELD_SETTINGS)[number]['key'];
+export type FormFieldSettingKey = (typeof FORM_FIELD_SETTINGS)[number]['key'];

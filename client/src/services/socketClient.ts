@@ -101,7 +101,7 @@ interface SocketChainlistStep {
     setting_record_location: boolean;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;
-    setting_independent_schema: boolean;
+    setting_independent_form: boolean;
     formula_data: { label: string; formula: string }[] | null;
     setting_yes_action:
         'CONTINUE_NEXT' | 'CONTINUE_JUMP' | 'PREVIOUS_PURGE' | 'RESTART_PURGE' | 'RESTART_DUPLICATE' | 'STOP';
@@ -127,13 +127,13 @@ export interface SocketChainlistBlueprint {
     id: string;
     name: string;
     description: string;
-    form_schema: SocketChainlistFormField[];
+    form: SocketChainlistFormField[];
     created_at: string;
     updated_at: string;
     steps: SocketChainlistStep[];
     has_projects: boolean;
     parents: { id: string; name: string }[];
-    setting_independent_schema: boolean;
+    setting_independent_form: boolean;
 }
 
 export interface SocketChainlistProject {

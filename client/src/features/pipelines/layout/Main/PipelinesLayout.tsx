@@ -167,7 +167,7 @@ export default function PipelinesLayout() {
                     />
                     <FormDesignerDialog
                         isOpen={formDialogOpen}
-                        initialSchema={formDialogData}
+                        initialForm={formDialogData}
                         requiresDuration={formDialogRequiresDuration}
                         requiresSerial={formDialogRequiresSerial}
                         reservedLabels={formDialogReservedLabels}

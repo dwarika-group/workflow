@@ -24,7 +24,8 @@ Rules for the field:
 Good to know:
 
 - The app remembers your number on this device, so you do not have to type it every time. Signing out clears it.
-- If the number is not in the system, you see an error. Ask your organization's IT support which number is on record.
+- If the number is not in the system, you see an error under the field. Ask your organization's IT support which number is on record.
+- Other problems, such as **Please check your connection.**, show at the top of the box. They replace the line **Enter your registered number.**
 
 ## 1.2 Step Two — Receive Your Code
 
@@ -243,7 +244,7 @@ What happens next:
 - When the countdown ends, the app tries again.
 - The window also closes by itself as soon as a request gets through.
 - If the server still cannot be reached, the window returns with a new countdown.
-- While signing in, you may also see **Please check your connection.** under the phone number field.
+- While signing in, you may also see **Please check your connection.** at the top of the sign-in box.
 
 If the window keeps coming back, refresh the page. If the problem continues, contact your organization's IT support.
 
@@ -294,5 +295,6 @@ Tap into the text area and type. It shows **Take a note...** while it is empty.
 - The note saves by itself when you click or tap away from it, or switch to another tab or app.
 - There is no save button.
 - If you change the note on another device or tab, the new text appears here automatically.
+- If that change arrives while you are typing, your text stays. You see **Changes were made from another device.** instead.
 
 Formatting is explained in the Note guide.

@@ -101,7 +101,7 @@ On the Records, Account, Members and Address tabs:
 
 Click the avatar to upload a photo. It is optional.
 
-- Allowed types: JPEG, PNG or HEIC/HEIF, up to 10 MB.
+- Allowed types: JPEG or PNG, up to 10 MB.
 - The photo is cropped to a centred square.
 - It is uploaded after the employee is saved, which is after the undo window described in 3.11.
 - If the upload fails (for example, the file is too large), you see an error. The employee is still saved. The form reopens with your photo still attached, so you can retry or choose another.

@@ -427,6 +427,8 @@ Each row has a Label and a Formula.
 - Up to 250 characters.
 - Typed on a single line.
 - Written in a small calculator language.
+- It can store values in **variables** and run several statements joined with `&`. See *Variables and multiple statements* below.
+- Section 4.2 has examples you can copy.
 
 These functions are available:
 
@@ -472,6 +474,7 @@ Validation still checks what it can against the real schema. But it cannot alway
 | Joining text | `+` also joins text |
 | Text | Goes in double or single quotes |
 | Comparisons | `> < >= <= == !=` |
+| Statements | `&` ends one statement and starts the next |
 
 Rules for numbers and text:
 
@@ -491,23 +494,149 @@ Other rules:
 - If a formula cannot be evaluated for a given row, the column shows an em dash (—) for that row instead of a value.
 - Examples: one of its source fields is still blank, or it divides by zero.
 
-**Naming a value**
+**Variables and multiple statements**
 
-A formula can name an intermediate value with `name = expr &` before its final expression. This avoids repeating the same calculation. It is shown here over two lines for readability:
+A formula can run several statements, one after another. Join them with `&`.
+
+- Each statement before the last one stores a value in a **variable**: `Name = expression`.
+- The last statement is the column's value. Nothing comes after it.
+- A variable lets you work something out once and use it again.
+
+Example. Type it on one line:
 
 ```
-Diff = HEAD("Qty") - STEP("Qty") &
-TINT(Diff > 0 ? 22 : 97) + " " + Diff
+X = HEAD("Total Qty") - STEP("Received Qty") & TINT(X > 0 ? 22 : 96) + " " + X
 ```
 
-Rules for named values:
+What each part does:
 
-- Chain as many as needed. Each one ends in `&`.
-- Follow them with one final expression, with no trailing `&`. That final expression is the column's value.
+1. `X = HEAD("Total Qty") - STEP("Received Qty")` stores the quantity still to arrive in `X`.
+2. `&` ends that statement.
+3. `TINT(X > 0 ? 22 : 96)` draws a bullet. It is red (**C-22**) while some quantity is still to arrive, and green (**C-96**) once nothing is left.
+4. `+ " " + X` adds a space and the value of `X`.
+
+| Total Qty | Received Qty | The column shows |
+| --- | --- | --- |
+| 100 | 40 | A red **C-22** bullet and **60** |
+| 100 | 100 | A green **C-96** bullet and **0** |
+
+You can chain as many variables as you need:
+
+```
+Got = STEP("Received Qty") & Left = HEAD("Total Qty") - Got & Left > 0 ? Left + " left" : "Done"
+```
+
+With a Total Qty of 100 and a Received Qty of 30, this shows **70 left**. Once everything has arrived, it shows **Done**.
+
+Rules for variables:
+
+- A variable can be used in any statement after the one that sets it.
+- Setting the same name again updates it. Each `=` sees the value from just before it.
 - A name is made of letters, digits and underscores. It cannot start with a digit.
-- A name can reuse an earlier one to update it. Each `=` sees the value from just before it.
 - A name cannot be `HEAD`, `STEP`, `TINT`, or `HIDE`.
-- A name only exists inside that one formula. It is not visible to other computed columns.
+- The formula must end with a statement, not with `&`. A trailing `&` shows *Unexpected end token.*
+- A variable only exists inside its own formula. Using it in another computed column shows *Unknown variable "X".*
+
+## 4.2 Formula Examples
+
+These examples use made-up fields. Swap in the Labels from your own forms.
+
+| Field | Where it is | Kind |
+| --- | --- | --- |
+| Total Qty | This blueprint's Start Card form | `number` |
+| Priority | This blueprint's Start Card form | `options` |
+| Received Qty | The linked blueprint's form | `number` |
+| Packed Qty | The Link step at position 4 | `number` |
+
+Unless stated otherwise, the results are for 100 ordered and 30 received. Type each formula on one line.
+
+**Quantity still to come**
+
+```
+HEAD("Total Qty") - STEP("Received Qty")
+```
+
+Shows **70**.
+
+**Status word**
+
+```
+HEAD("Total Qty") - STEP("Received Qty") > 0 ? "Pending" : "Completed"
+```
+
+Shows **Pending**. Once everything has arrived, it shows **Completed**.
+
+**Received out of total**
+
+```
+STEP("Received Qty") + " / " + HEAD("Total Qty")
+```
+
+Shows **30 / 100**.
+
+**Percentage received**
+
+```
+STEP("Received Qty") * 100 / HEAD("Total Qty") + "%"
+```
+
+- Shows **30%**.
+- `*` and `/` are worked out before `+`, so no brackets are needed.
+- Results are not rounded. 1 received out of 3 shows **33.333333333333336%**.
+- A Total Qty of 0 shows an em dash (—), because it divides by zero.
+
+**Colored status**
+
+```
+Left = HEAD("Total Qty") - STEP("Received Qty") & Left > 0 ? TINT(22, Left + " pending") : TINT(96, "Completed")
+```
+
+Shows **70 pending** in red (C-22). Once nothing is left, it shows **Completed** in green (C-96).
+
+**Comparing text**
+
+```
+HEAD("Priority") == "High" ? TINT(22, "Urgent") : "Normal"
+```
+
+- Shows **Urgent** in red when Priority is High.
+- Any other value shows **Normal**.
+- The text must match exactly, capitals included.
+
+**Reading another Link step**
+
+```
+STEP("Received Qty") - STEP(4, "Packed Qty")
+```
+
+- Shows what was received here but not yet packed at step 4.
+- With 12 packed, it shows **18**.
+- Step 4 must be a Link step with **Independent Schema** on.
+
+**Building on another computed column**
+
+Give the first column the Label **Left**:
+
+```
+HEAD("Total Qty") - STEP("Received Qty")
+```
+
+A second column can then use it by that Label:
+
+```
+STEP("Left") > 0 ? "Pending" : "Completed"
+```
+
+It shows **Pending** while Left is above 0.
+
+**Hiding a raw column**
+
+```
+HIDE("Received Qty")
+```
+
+- Removes the Received Qty column from the Link card.
+- Your other computed columns can still read it.
 
 ---
 

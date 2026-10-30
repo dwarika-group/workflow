@@ -622,6 +622,7 @@ Because it is stored with your account, the same note appears on every device yo
 
 - If the app is open on two devices, a note saved on one appears on the other within moments.
 - Only one version exists. Each save replaces the previous one. There is no history to go back to.
-- If an update from another device arrives while you are editing, it is not shown. What you have on screen is saved over it when you stop editing. So avoid editing the note on two devices at the same time.
+- If an update from another device arrives while you are editing, its text is not shown. You see **Changes were made from another device.** instead.
+- What you have on screen is saved over that update when you stop editing. So avoid editing the note on two devices at the same time.
 
 Alignment, and whether the panel is open, belong to each device. They are not shared between devices.

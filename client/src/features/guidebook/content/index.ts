@@ -17,7 +17,7 @@ const guides: GuideDefinition[] = [
         title: 'Account',
         description:
             'Sign in and manage your session. Access your personal note from here — a private space to jot down quick reminders and keep important information within reach.',
-        date: '08-10-2026',
+        date: '30-10-2026',
         file: 'account.md',
         chapters: 5,
         type: 'basics',
@@ -27,7 +27,7 @@ const guides: GuideDefinition[] = [
         title: 'Note',
         description:
             'A Markdown formatting and syntax guide with a cheat sheet for your personal note. Learn to use headings, bold, italic, lists, links, and code blocks to keep your notes readable and well structured.',
-        date: '08-10-2026',
+        date: '30-10-2026',
         file: 'note.md',
         chapters: 11,
         type: 'basics',
@@ -59,7 +59,7 @@ const guides: GuideDefinition[] = [
         title: 'Pipelines',
         description:
             'Design reusable blueprints made of ordered steps, chain them into larger workflows, and attach a submission form. Assign doers and durations, then schedule projects to run once or on a recurring basis.',
-        date: '29-10-2026',
+        date: '30-10-2026',
         file: 'pipelines.md',
         chapters: 7,
         type: 'others',
@@ -92,7 +92,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Create and manage employee records, roles, permissions, and documents in one place. Keep each profile current with designations and access levels, and onboard or offboard team members as needed.',
-        date: '28-10-2026',
+        date: '30-10-2026',
         file: 'employees.md',
         chapters: 7,
         type: 'basics',

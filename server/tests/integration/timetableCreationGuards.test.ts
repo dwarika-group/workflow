@@ -21,7 +21,7 @@ afterEach(async () => {
         createdClosureIds.length = 0;
     }
     if (holidayNameId) {
-        await prisma.timetableHoliday.deleteMany({ where: { holiday_name_id: holidayNameId } });
+        await prisma.timetableHoliday.deleteMany({ where: { name_id: holidayNameId } });
         await prisma.timetableHolidayName.delete({ where: { id: holidayNameId } });
         holidayNameId = null;
     }
@@ -41,7 +41,7 @@ describe('leave creation is blocked on a fully-closed office date (holiday)', ()
         });
         holidayNameId = holidayName.id;
         const date = new Date('2099-12-15T00:00:00.000Z');
-        await prisma.timetableHoliday.create({ data: { holiday_name_id: holidayName.id, date, status: 'CLOSED' } });
+        await prisma.timetableHoliday.create({ data: { name_id: holidayName.id, date, status: 'CLOSED' } });
         await invalidateOffice();
 
         await expect(
@@ -79,7 +79,7 @@ describe('closure creation is blocked when a holiday or week-off already covers 
         });
         holidayNameId = holidayName.id;
         const date = new Date('2099-12-16T00:00:00.000Z');
-        await prisma.timetableHoliday.create({ data: { holiday_name_id: holidayName.id, date, status: 'CLOSED' } });
+        await prisma.timetableHoliday.create({ data: { name_id: holidayName.id, date, status: 'CLOSED' } });
         await invalidateOffice();
 
         await expect(createClosures([{ note: 'closure on top of a holiday', date, status: 'CLOSED' }])).rejects.toThrow(

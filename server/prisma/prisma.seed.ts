@@ -400,9 +400,9 @@ async function seedHolidays(): Promise<void> {
                 holidayIdByName.set(name, holidayId);
             }
             await prisma.timetableHoliday.upsert({
-                where: { holiday_name_id_date: { holiday_name_id: holidayId, date: new Date(date) } },
+                where: { name_id_date: { name_id: holidayId, date: new Date(date) } },
                 update: { status: 'CLOSED' },
-                create: { holiday_name_id: holidayId, date: new Date(date), status: 'CLOSED' },
+                create: { name_id: holidayId, date: new Date(date), status: 'CLOSED' },
             });
             dateCount++;
         }

@@ -563,15 +563,15 @@ model TimetableHolidayName {
 }
 
 model TimetableHoliday {
-  id              String                 @id() @default(cuid())
-  holiday_name_id String
-  holiday_name    TimetableHolidayName   @relation(fields: [holiday_name_id], references: [id], onDelete: Cascade)
-  status          TimetableHolidayStatus @default(CLOSED)
-  date            DateTime               @db.Date()
-  created_at      DateTime               @default(now())
-  updated_at      DateTime               @default(now()) @updatedAt()
+  id           String                 @id() @default(cuid())
+  name_id      String
+  holiday_name TimetableHolidayName   @relation(fields: [name_id], references: [id], onDelete: Cascade)
+  status       TimetableHolidayStatus @default(CLOSED)
+  date         DateTime               @db.Date()
+  created_at   DateTime               @default(now())
+  updated_at   DateTime               @default(now()) @updatedAt()
 
-  @@unique([holiday_name_id, date])
+  @@unique([name_id, date])
   @@index([date])
 }
 

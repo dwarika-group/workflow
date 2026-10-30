@@ -23,7 +23,7 @@ afterEach(async () => {
         createdClosureIds.length = 0;
     }
     if (holidayNameId) {
-        await prisma.timetableHoliday.deleteMany({ where: { holiday_name_id: holidayNameId } });
+        await prisma.timetableHoliday.deleteMany({ where: { name_id: holidayNameId } });
         await prisma.timetableHolidayName.delete({ where: { id: holidayNameId } });
         holidayNameId = null;
     }
@@ -66,7 +66,7 @@ describe('existing leaves are wiped when the office later closes on that date', 
         });
         holidayNameId = holidayName.id;
         const holiday = await prisma.timetableHoliday.create({
-            data: { holiday_name_id: holidayName.id, date, status: 'OPEN' },
+            data: { name_id: holidayName.id, date, status: 'OPEN' },
             select: { id: true },
         });
         await invalidateOffice();
@@ -139,7 +139,7 @@ describe('existing closures are wiped when a holiday or week-off is later added 
         });
         holidayNameId = holidayName.id;
         const holiday = await prisma.timetableHoliday.create({
-            data: { holiday_name_id: holidayName.id, date, status: 'OPEN' },
+            data: { name_id: holidayName.id, date, status: 'OPEN' },
             select: { id: true },
         });
         await invalidateOffice();
@@ -205,7 +205,7 @@ describe('the creation guard and the cascade purge chain into each other', () =>
         });
         holidayNameId = holidayName.id;
         const holiday = await prisma.timetableHoliday.create({
-            data: { holiday_name_id: holidayName.id, date, status: 'OPEN' },
+            data: { name_id: holidayName.id, date, status: 'OPEN' },
             select: { id: true },
         });
         await invalidateOffice();

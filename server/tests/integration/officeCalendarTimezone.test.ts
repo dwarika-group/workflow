@@ -5,7 +5,7 @@ import { createCalendar, invalidateOffice } from 'util/office.util';
 let holidayNameId: string | null = null;
 afterEach(async () => {
     if (holidayNameId) {
-        await prisma.timetableHoliday.deleteMany({ where: { holiday_name_id: holidayNameId } });
+        await prisma.timetableHoliday.deleteMany({ where: { name_id: holidayNameId } });
         await prisma.timetableHolidayName.delete({ where: { id: holidayNameId } });
         holidayNameId = null;
     }
@@ -20,7 +20,7 @@ describe('office calendar timezone handling (TIMEZONE=Asia/Kolkata, UTC+5:30)', 
         });
         holidayNameId = holidayName.id;
         await prisma.timetableHoliday.create({
-            data: { holiday_name_id: holidayName.id, date: new Date('2026-10-06T00:00:00.000Z'), status: 'CLOSED' },
+            data: { name_id: holidayName.id, date: new Date('2026-10-06T00:00:00.000Z'), status: 'CLOSED' },
         });
         await invalidateOffice();
 
@@ -41,7 +41,7 @@ describe('office calendar timezone handling (TIMEZONE=Asia/Kolkata, UTC+5:30)', 
         });
         holidayNameId = holidayName.id;
         await prisma.timetableHoliday.create({
-            data: { holiday_name_id: holidayName.id, date: new Date('2026-10-06T00:00:00.000Z'), status: 'CLOSED' },
+            data: { name_id: holidayName.id, date: new Date('2026-10-06T00:00:00.000Z'), status: 'CLOSED' },
         });
         await invalidateOffice();
 

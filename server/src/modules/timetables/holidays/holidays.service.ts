@@ -57,7 +57,7 @@ export const modifyHoliday = async (id: string, status: UpdateHolidayBody['statu
 
     if (prev.date < today) throw err('Cannot modify past holiday.', 409);
 
-    const affected = await findFutureHolidayDates(prev.holiday_name_id, today);
+    const affected = await findFutureHolidayDates(prev.name_id, today);
 
     await updateManyHolidayDatesStatus(
         affected.map((h) => h.id),

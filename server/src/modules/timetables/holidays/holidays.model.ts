@@ -22,7 +22,7 @@ export const findHolidayForUpdate = (id: string) =>
         where: { id },
         select: {
             id: true,
-            holiday_name_id: true,
+            name_id: true,
             date: true,
             status: true,
         },
@@ -30,7 +30,7 @@ export const findHolidayForUpdate = (id: string) =>
 
 export const findFutureHolidayDates = (holidayId: string, from: Date): Promise<HolidayRow[]> =>
     prisma.timetableHoliday.findMany({
-        where: { holiday_name_id: holidayId, date: { gte: from } },
+        where: { name_id: holidayId, date: { gte: from } },
         select: HOLIDAY_LIST_SELECT,
         orderBy: { date: 'asc' },
     });

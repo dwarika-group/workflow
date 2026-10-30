@@ -4,7 +4,8 @@ import { sendError } from 'util/response.util';
 import { resolveUser } from 'util/user.util';
 import type { JwtPayload } from 'util/types.util';
 import type { HttpError } from 'util/errors.util';
-import { verifyAccess, verifyRefresh } from 'util/token.util';
+import { cookieValues, verifyAccess, verifyFirst, verifyRefresh } from 'util/token.util';
+import { clearForeignAuthCookie, setAccessCookie, setRefreshCookie } from 'modules/authenticate/authenticate.cookies';
 
 type VerifyFn = (token: string) => Promise<JwtPayload>;
 
@@ -13,15 +14,17 @@ const authenticate = async (
     res: Response,
     next: NextFunction,
     verifyFn: VerifyFn,
-    cookieName: string,
+    cookieName: 'access' | 'refresh',
+    keepCookie: (res: Response, token: string) => void,
 ) => {
+    const tokens = cookieValues(req.headers.cookie, cookieName);
     try {
-        const token = req.cookies?.[cookieName];
-        if (!token) {
-            throw Object.assign(new Error('Authentication is required here.'), { code: 401 });
+        const { token, decoded } = await verifyFirst(tokens, verifyFn);
+        req.cookies = { ...req.cookies, [cookieName]: token };
+        if (tokens.length > 1) {
+            clearForeignAuthCookie(res, req.hostname, cookieName);
+            keepCookie(res, token);
         }
-
-        const decoded = await verifyFn(token);
         const user = await resolveUser(decoded.id);
 
         if (!user || user.deleted_at) {
@@ -33,6 +36,7 @@ const authenticate = async (
         next();
     } catch (e) {
         const error = e as HttpError;
+        if (tokens.length) clearForeignAuthCookie(res, req.hostname, cookieName);
         logger.warn(`[Auth] ${req.method} ${req.originalUrl} - ${error.message}`);
         return sendError(res)
             .message(error.message)
@@ -42,9 +46,9 @@ const authenticate = async (
 };
 
 export const access = (req: Request, res: Response, next: NextFunction) => {
-    return authenticate(req, res, next, verifyAccess, 'access');
+    return authenticate(req, res, next, verifyAccess, 'access', setAccessCookie);
 };
 
 export const refresh = (req: Request, res: Response, next: NextFunction) => {
-    return authenticate(req, res, next, verifyRefresh, 'refresh');
+    return authenticate(req, res, next, verifyRefresh, 'refresh', setRefreshCookie);
 };

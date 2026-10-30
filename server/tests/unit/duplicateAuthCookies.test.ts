@@ -1,0 +1,107 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import jwt from 'jsonwebtoken';
+import type { Request, Response } from 'express';
+
+const { stored } = vi.hoisted(() => ({ stored: new Map<string, string>() }));
+
+vi.mock('config/cache.config', () => ({
+    redis: { get: async (key: string) => stored.get(key) ?? null, set: async () => 'OK', del: async () => 1 },
+    jitter: (n: number) => n,
+    dropByPattern: async () => undefined,
+}));
+vi.mock('util/user.util', () => ({ resolveUser: async (id: string) => ({ id, deleted_at: null }) }));
+
+import { cookieValues, verifyAccess, verifyFirst } from 'util/token.util';
+import { refresh } from 'middleware/token.middleware';
+
+const REFRESH_PATH = '/api/v1/authenticate/token/refresh';
+const FOREIGN_DOMAINS = ['staging.workflow.example.com', 'workflow.example.com', 'example.com'];
+
+const sign = (secret: string, type: 'access' | 'refresh') => jwt.sign({ id: 'emp-1', device: 'dev-1', type }, secret);
+
+const run = async (cookieHeader: string) => {
+    const req = {
+        headers: { cookie: cookieHeader },
+        cookies: {},
+        method: 'POST',
+        originalUrl: '/token/refresh',
+        hostname: 'api.staging.workflow.example.com',
+    } as unknown as Request;
+    const res = { status: vi.fn(), json: vi.fn(), cookie: vi.fn(), clearCookie: vi.fn() } as unknown as Response & {
+        status: ReturnType<typeof vi.fn>;
+        json: ReturnType<typeof vi.fn>;
+        cookie: ReturnType<typeof vi.fn>;
+        clearCookie: ReturnType<typeof vi.fn>;
+    };
+    res.status.mockReturnValue(res);
+    res.json.mockReturnValue(res);
+    const next = vi.fn();
+    await refresh(req, res, next);
+    return { req, res, next };
+};
+
+describe('duplicate auth cookies', () => {
+    beforeEach(() => {
+        vi.stubEnv('JWT_ACCESS_SECRET', 'this-environment-access');
+        vi.stubEnv('JWT_REFRESH_SECRET', 'this-environment-refresh');
+        stored.clear();
+    });
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it('reads every value of a cookie in order', () => {
+        expect(cookieValues('access=a1; csrf=x; access=a2', 'access')).toEqual(['a1', 'a2']);
+        expect(cookieValues('refresh_old=z; csrf=x', 'refresh')).toEqual([]);
+        expect(cookieValues(undefined, 'access')).toEqual([]);
+    });
+
+    it('uses the first token this environment can verify', async () => {
+        const foreign = sign('another-environment-access', 'access');
+        const own = sign('this-environment-access', 'access');
+        await expect(verifyFirst([foreign, own], verifyAccess)).resolves.toMatchObject({ token: own });
+        await expect(verifyFirst([foreign], verifyAccess)).rejects.toMatchObject({
+            message: 'This token is invalid.',
+            code: 401,
+        });
+        await expect(verifyFirst([], verifyAccess)).rejects.toMatchObject({ code: 401 });
+    });
+
+    it('refreshes with its own refresh cookie when another environment sends one first', async () => {
+        const foreign = sign('another-environment-refresh', 'refresh');
+        const own = sign('this-environment-refresh', 'refresh');
+        stored.set('refresh:emp-1:dev-1', own);
+
+        const { req, next, res } = await run(`refresh=${foreign}; csrf=abc; refresh=${own}`);
+
+        expect(next).toHaveBeenCalledOnce();
+        expect(res.status).not.toHaveBeenCalled();
+        expect(req.cookies.refresh).toBe(own);
+        expect(res.clearCookie.mock.calls).toEqual(
+            FOREIGN_DOMAINS.map((domain) => ['refresh', { domain, path: REFRESH_PATH }]),
+        );
+        expect(res.cookie).toHaveBeenCalledWith('refresh', own, expect.objectContaining({ path: REFRESH_PATH }));
+        expect(res.cookie.mock.calls[0]![2]).not.toHaveProperty('domain');
+    });
+
+    it('leaves the cookies alone when there is just one valid refresh cookie', async () => {
+        const own = sign('this-environment-refresh', 'refresh');
+        stored.set('refresh:emp-1:dev-1', own);
+
+        const { next, res } = await run(`refresh=${own}`);
+
+        expect(next).toHaveBeenCalledOnce();
+        expect(res.clearCookie).not.toHaveBeenCalled();
+        expect(res.cookie).not.toHaveBeenCalled();
+    });
+
+    it('still refuses when no refresh cookie belongs to this environment', async () => {
+        const { next, res } = await run(`refresh=${sign('another-environment-refresh', 'refresh')}`);
+
+        expect(next).not.toHaveBeenCalled();
+        expect(res.status).toHaveBeenCalledWith(401);
+        expect(res.clearCookie.mock.calls).toEqual(
+            FOREIGN_DOMAINS.map((domain) => ['refresh', { domain, path: REFRESH_PATH }]),
+        );
+    });
+});

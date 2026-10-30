@@ -51,6 +51,29 @@ export const rotateAccessToken = (device: string, user: Pick<AuthUser, 'id'>): s
     return encode({ id: user.id, device, type: 'access' }, process.env.JWT_ACCESS_SECRET as string, ACCESS_TTL);
 };
 
+export const cookieValues = (header: string | undefined, name: string): string[] =>
+    (header ?? '')
+        .split(';')
+        .map((part) => part.trim())
+        .filter((part) => part.startsWith(`${name}=`))
+        .map((part) => part.slice(name.length + 1))
+        .filter(Boolean);
+
+export const verifyFirst = async (
+    tokens: string[],
+    verifyFn: (token: string) => Promise<JwtPayload>,
+): Promise<{ token: string; decoded: JwtPayload }> => {
+    let failure: unknown = Object.assign(new Error('Authentication is required here.'), { code: 401 });
+    for (const token of tokens) {
+        try {
+            return { token, decoded: await verifyFn(token) };
+        } catch (e) {
+            failure = e;
+        }
+    }
+    throw failure;
+};
+
 export const verifyAccess = async (token: string): Promise<JwtPayload> => {
     let decoded: JwtPayload;
     try {

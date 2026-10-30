@@ -1,7 +1,6 @@
 import type { Server as HttpServer } from 'http';
 import { Server } from 'socket.io';
-import cookie from 'cookie';
-import { verifyAccess } from 'util/token.util';
+import { cookieValues, verifyAccess, verifyFirst } from 'util/token.util';
 import logger from 'util/logger.util';
 import { clientOrigin } from 'util/origin.util';
 
@@ -53,11 +52,9 @@ export const setup = (httpServer: HttpServer): Server => {
 
     io.use(async (socket, next) => {
         try {
-            const raw = socket.handshake.headers.cookie ?? '';
-            const cookies = cookie.parse(raw);
-            const token = cookies.access;
-            if (!token) return next(new Error('Authentication is required here.'));
-            const decoded = await verifyAccess(token);
+            const tokens = cookieValues(socket.handshake.headers.cookie, 'access');
+            if (!tokens.length) return next(new Error('Authentication is required here.'));
+            const { decoded } = await verifyFirst(tokens, verifyAccess);
             socket.userId = decoded.id;
             next();
         } catch {

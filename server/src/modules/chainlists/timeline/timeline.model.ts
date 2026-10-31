@@ -24,7 +24,7 @@ import {
     withTaskStepSettings,
 } from 'util/settings.util';
 import type { PropagatedTask } from './timeline.propagate';
-import type { TaskAttachment, ProjectFormSettings } from './timeline.types';
+import type { TaskAttachment, ProjectFormSettings, DoerChoice } from './timeline.types';
 
 export type BlueprintRow = Prisma.PipelineBlueprintGetPayload<{ select: typeof BLUEPRINT_SELECT }>;
 export type ProjectRow = Prisma.PipelineProjectGetPayload<{ select: typeof PROJECT_SELECT }>;
@@ -582,10 +582,10 @@ export const findLastExecutedStepState = (rowId: string, position: number) =>
         })
         .then((task) => task && withTaskStepSettings(task));
 
-export const resolveChooseDoor = (id: string, employeeId: string | null, ctx: CascadeContext) =>
+export const resolveChooseDoor = (id: string, doerChoice: DoerChoice, ctx: CascadeContext) =>
     prisma.$transaction(async (tx) => {
         const state = createLinkState();
-        await chooseTaskDoer(tx, { ...ctx, taskId: id }, employeeId, state);
+        await chooseTaskDoer(tx, { ...ctx, taskId: id }, doerChoice, state);
         reconcileCascadeRows(state);
         return {
             tasks: dedupeTasks(state.updated),

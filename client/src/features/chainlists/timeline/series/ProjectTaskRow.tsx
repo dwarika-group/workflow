@@ -7,6 +7,7 @@ import PlannedIcon from '@mui/icons-material/QuestionMarkTwoTone';
 import CheckIcon from '@mui/icons-material/CheckTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import SkipIcon from '@mui/icons-material/SkipNextTwoTone';
+import EveryoneIcon from '@mui/icons-material/GroupAddTwoTone';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
 import { APP_SPACING } from 'config/theme';
@@ -15,6 +16,13 @@ import { EmployeePicker, OptionPicker } from 'components';
 import type { Employee } from 'providers/EmployeeProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useConfirmAction } from 'features/chainlists/shared/hooks/useConfirmAction';
+import {
+    EVERYONE,
+    EVERYONE_LABEL,
+    toDoerChoice,
+    doerPickConfirmMessage,
+} from 'features/chainlists/shared/utility/doerChoice';
+import type { DoerPick } from 'features/chainlists/shared/utility/doerChoice';
 import { useTaskAttachmentsViewModel } from './TaskAttachments.viewmodel';
 import {
     formatTimelineDate,
@@ -43,7 +51,7 @@ import { appendFormulaFields } from '../utility/formulaFields';
 import { splitColorSegments } from 'utils/formula';
 import { useProjectTaskRowViewModel } from './ProjectTaskRow.viewmodel';
 import { useFieldsScroll } from './useFieldsScroll';
-import type { PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
+import type { DoerChoice, PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
 import type { TaskPoint } from './TimelineView.types';
 
 const actionIconBoxSx = {
@@ -117,10 +125,14 @@ const PendingAssignmentCard = memo(function PendingAssignmentCard({
     step: ChainlistStep;
     cardWidth: number;
     canChooseDoer: boolean;
-    onChoose: (doerId: string | null) => void;
+    onChoose: (doerChoice: DoerChoice) => void;
 }) {
     const [selectedDoer, setSelectedDoer] = useState<Employee | null>(null);
-    const doerConfirm = useConfirmAction<Employee | null>((doer) => onChoose(doer?.id ?? null));
+    const doerConfirm = useConfirmAction<DoerPick>((pick) => onChoose(toDoerChoice(pick)));
+    const choiceBoxSx = {
+        ...actionIconBoxSx,
+        ...(canChooseDoer && { '&:hover': { borderColor: 'text.primary' } }),
+    };
 
     const handleCancel = () => {
         setSelectedDoer(null);
@@ -159,21 +171,17 @@ const PendingAssignmentCard = memo(function PendingAssignmentCard({
                     disabled={!canChooseDoer}
                 />
             </Box>
-            <Box
-                component="span"
-                sx={{
-                    width: 56,
-                    height: 56,
-                    flexShrink: 0,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    border: '1px solid',
-                    borderColor: (theme: Theme) => alpha(theme.palette.text.primary, 0.23),
-                    borderRadius: 1,
-                    ...(canChooseDoer && { '&:hover': { borderColor: 'text.primary' } }),
-                }}
-            >
+            <Box component="span" sx={choiceBoxSx}>
+                <TooltipButton
+                    label="Distribute"
+                    aria-label="distribute step"
+                    onClick={() => doerConfirm.request(EVERYONE)}
+                    disabled={!canChooseDoer}
+                >
+                    <EveryoneIcon />
+                </TooltipButton>
+            </Box>
+            <Box component="span" sx={choiceBoxSx}>
                 <TooltipButton
                     label="Skip"
                     aria-label="skip step"
@@ -185,11 +193,7 @@ const PendingAssignmentCard = memo(function PendingAssignmentCard({
             </Box>
             <ConfirmDialog
                 isOpen={doerConfirm.pending !== null}
-                description={
-                    doerConfirm.pending?.value
-                        ? `Do you really want to assign this step to ${doerConfirm.pending.value.name}?`
-                        : 'Do you really want to skip this step?'
-                }
+                description={doerPickConfirmMessage(doerConfirm.pending?.value)}
                 onCancel={handleCancel}
                 onConfirm={doerConfirm.confirm}
             />
@@ -408,6 +412,9 @@ const NormalCard = memo(function NormalCard({
 }) {
     const { getEmployeeById } = useEmployeeContext();
     const chosenDoer = point.chosen_doer_id ? getEmployeeById(point.chosen_doer_id) : null;
+    const doerOption = point.chosen_doer_id
+        ? chosenDoer && { value: chosenDoer.id, label: chosenDoer.name }
+        : { value: EVERYONE, label: EVERYONE_LABEL };
     const traits = getStepTraits(step);
     const isDelayed =
         point.resolution === 'COMPLETED' &&
@@ -568,10 +575,10 @@ const NormalCard = memo(function NormalCard({
                             flexShrink: 0,
                             '& input': { textOverflow: 'ellipsis', overflow: 'hidden' },
                         }}
-                        options={chosenDoer ? [{ value: chosenDoer.id, label: chosenDoer.name }] : []}
-                        value={chosenDoer?.id ?? null}
+                        options={doerOption ? [doerOption] : []}
+                        value={doerOption?.value ?? null}
                         onChange={() => {}}
-                        label="Doer"
+                        label={point.chosen_doer_id ? 'Doer' : 'Doers'}
                         disabled
                     />
                 )}
@@ -637,7 +644,7 @@ export default memo(function ProjectTaskRow({
                                         step={step}
                                         cardWidth={cardWidth}
                                         canChooseDoer={cardTraits.canChooseDoer}
-                                        onChoose={(doerId) => onChooseDoer(row.id, pointIndex, doerId)}
+                                        onChoose={(doerChoice) => onChooseDoer(row.id, pointIndex, doerChoice)}
                                     />
                                 )}
                                 {cardTraits.variant === 'link' &&

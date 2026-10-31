@@ -160,8 +160,8 @@ describe('concurrent doer assignment', () => {
         const taskId = row.tasks[1]!.id;
 
         const results = await Promise.allSettled([
-            assignTaskDoer(taskId, b!.id, a!.id),
-            assignTaskDoer(taskId, c!.id, a!.id),
+            assignTaskDoer(taskId, { choice: 'DOER', employee_id: b!.id }, a!.id),
+            assignTaskDoer(taskId, { choice: 'DOER', employee_id: c!.id }, a!.id),
         ]);
 
         const succeeded = results.filter((r) => r.status === 'fulfilled');

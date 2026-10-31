@@ -13,7 +13,7 @@ import {
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
 } from './timeline.constants';
 import { propagateStartCardToParents } from './timeline.propagate';
-import type { TaskAttachment } from './timeline.types';
+import type { TaskAttachment, DoerChoice } from './timeline.types';
 
 type FormDataField = { type: string; label?: string; data: string | string[] };
 
@@ -238,7 +238,7 @@ export async function activateStep(tx: Client, ctx: CascadeContext, state: Casca
 export async function chooseTaskDoer(
     tx: Client,
     ctx: CascadeContext,
-    employeeId: string | null,
+    doerChoice: DoerChoice,
     state: CascadeState,
 ): Promise<void> {
     const scheduledAt = await computeNextPlannedAt(
@@ -248,10 +248,11 @@ export async function chooseTaskDoer(
         ctx.formData,
     );
 
-    if (employeeId) {
+    if (doerChoice.choice !== 'SKIP') {
+        const doerId = doerChoice.choice === 'DOER' ? doerChoice.employee_id : null;
         const result = await tx.chainlistRowTask.updateMany({
             where: { id: ctx.taskId, planned_at: null },
-            data: { planned_at: scheduledAt, doer_id: employeeId, cancelled_at: null, returned_at: null },
+            data: { planned_at: scheduledAt, doer_id: doerId, cancelled_at: null, returned_at: null },
         });
         if (result.count === 0) throw err('Step has already been assigned.', 409);
         const updated = await tx.chainlistRowTask.findUniqueOrThrow({
@@ -259,7 +260,7 @@ export async function chooseTaskDoer(
             select: TASK_SELECT,
         });
         state.updated.push(updated);
-        await activateStep(tx, { ...ctx, plannedAt: scheduledAt, chosenDoerId: employeeId }, state);
+        await activateStep(tx, { ...ctx, plannedAt: scheduledAt, chosenDoerId: doerId }, state);
         return;
     }
 

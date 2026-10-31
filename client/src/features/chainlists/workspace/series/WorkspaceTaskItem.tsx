@@ -6,7 +6,7 @@ import { ContentCard } from 'components';
 import { useWorkspaceTaskExpanded } from './WorkspaceTaskItem.viewmodel';
 import WorkspaceTaskDetails from './WorkspaceTaskDetails';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
-import type { PointResolution } from 'features/chainlists/shared/series/Task.types';
+import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { WorkspaceTask } from './WorkspaceView.types';
 
 interface WorkspaceTaskItemProps {
@@ -21,7 +21,7 @@ interface WorkspaceTaskItemProps {
     onDeleteAttachment: (taskId: string, url: string) => void;
     onDeleteFormPhoto: (rowId: string, type: 'photo' | 'document', url: string) => void;
     onSaveRemarks: (taskId: string, value: string) => void;
-    onChooseDoer: (taskId: string, employeeId: string | null) => void;
+    onChooseDoer: (taskId: string, doerChoice: DoerChoice) => void;
     onRemoveRow: (rowId: string) => void;
 }
 

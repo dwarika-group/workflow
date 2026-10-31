@@ -26,6 +26,7 @@ import { buildLinkGraph, isReachableInGraph } from 'features/chainlists/timeline
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { BlueprintRows, NewRowEvent, TaskRow, TimelineViewModelInput } from './TimelineView.types';
 import type {
+    DoerChoice,
     PointResolution,
     RowFormField,
     RowFormFieldInput,
@@ -1014,7 +1015,7 @@ export function useTimelineViewModel({
     );
 
     const chooseDoer = useCallback(
-        (rowId: string, pointIndex: number, doerId: string | null) => {
+        (rowId: string, pointIndex: number, doerChoice: DoerChoice) => {
             if (!selectedProjectId || !selectedBlueprintId) return;
             const projectId = selectedProjectId;
             const blueprintId = selectedBlueprintId;
@@ -1026,7 +1027,8 @@ export function useTimelineViewModel({
             const previousPlannedAt = task.planned_at;
             const previousResolution = task.resolution;
             const step = steps.find((s) => s.id === task.step_id);
-            const nextPlannedAt = doerId
+            const isSkip = doerChoice.choice === 'SKIP';
+            const nextPlannedAt = !isSkip
                 ? step
                     ? estimateChosenDoerPlannedAt({
                           step,
@@ -1079,14 +1081,23 @@ export function useTimelineViewModel({
                     void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, updatedRow);
             };
 
-            applyChosenDoer(doerId, nextPlannedAt, doerId ? null : 'CANCELLED');
+            applyChosenDoer(
+                doerChoice.choice === 'DOER' ? doerChoice.employee_id : null,
+                nextPlannedAt,
+                isSkip ? 'CANCELLED' : null,
+            );
             markDoerChoicePending(task.id);
 
             enqueue({
-                message: doerId ? 'Doer will be assigned' : 'Step will be skipped',
+                message:
+                    doerChoice.choice === 'DOER'
+                        ? 'Doer will be assigned'
+                        : doerChoice.choice === 'EVERYONE'
+                          ? 'Step will be assigned to everyone'
+                          : 'Step will be skipped',
                 undo: true,
                 onCommit: () =>
-                    ChainlistService.chooseTaskDoer(projectId, task.id, doerId).then(
+                    ChainlistService.chooseTaskDoer(projectId, task.id, doerChoice).then(
                         ({ tasks, newRows, modifiedRow }) => {
                             clearDoerChoicePending(task.id);
                             let updatedRow: TaskRow | undefined;

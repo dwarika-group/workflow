@@ -79,6 +79,7 @@ import type {
     FormDataEntry,
     ResolvedProject,
     TaskAttachment,
+    DoerChoice,
 } from './timeline/timeline.types';
 import { uploadChainlistFile, deleteChainlistFile, parseChainlistFilename } from 'util/storage.util';
 
@@ -595,14 +596,14 @@ export const resolveTaskSubmission = async (
 
 export const assignTaskDoer = async (
     taskId: string,
-    chosenEmployeeId: string | null,
+    doerChoice: DoerChoice,
     employeeId: string,
 ): Promise<CascadeFinalizeResult> => {
     const existing = await findTaskForChooseDoer(taskId);
     if (!existing) throw err('Task could not be found.', 404);
     if (!existing.step.setting_choose_doer) throw err('Choose Doer not enabled.', 409);
     if (existing.planned_at !== null) throw err('Step has already been assigned.', 409);
-    if (chosenEmployeeId && !existing.step.doers.some((d) => d.doer_id === chosenEmployeeId)) {
+    if (doerChoice.choice === 'DOER' && !existing.step.doers.some((d) => d.doer_id === doerChoice.employee_id)) {
         throw err('Not a doer of step.', 400);
     }
 
@@ -635,7 +636,7 @@ export const assignTaskDoer = async (
         formData: existing.row.form_data,
         serialNumber: existing.row.serial_number,
     };
-    const cascadeResult = await resolveChooseDoor(taskId, chosenEmployeeId, ctx);
+    const cascadeResult = await resolveChooseDoor(taskId, doerChoice, ctx);
 
     return finalizeCascadeResult(existing.project_id, cascadeResult);
 };

@@ -50,7 +50,7 @@ const awaitingDoerChoice = async (label: string, steps: StepSpec[]) => {
     return { doer: doer!, blueprint, project, row, reachedAt: reached!.completed_at!.getTime() };
 };
 
-const skip = (taskId: string, doerId: string) => assignTaskDoer(taskId, null, doerId);
+const skip = (taskId: string, doerId: string) => assignTaskDoer(taskId, { choice: 'SKIP' }, doerId);
 
 describe('Skip Action', () => {
     it('continues to the next step by default, timed from when the skipped step was reached', async () => {
@@ -67,7 +67,11 @@ describe('Skip Action', () => {
     it('lets the doer of a skipped step pick the next Choose Doer step only when the chain continues', async () => {
         const continued = await awaitingDoerChoice('skip reach', [{}, { chooseDoer: true }, { chooseDoer: true }]);
         await skip(continued.row.tasks[1]!.id, continued.doer.id);
-        await assignTaskDoer(continued.row.tasks[2]!.id, continued.doer.id, continued.doer.id);
+        await assignTaskDoer(
+            continued.row.tasks[2]!.id,
+            { choice: 'DOER', employee_id: continued.doer.id },
+            continued.doer.id,
+        );
         const [, , picked] = await taskStates(continued.row.id);
         expect(picked!.planned_at).not.toBeNull();
 
@@ -80,7 +84,9 @@ describe('Skip Action', () => {
         const [, skipped, next] = await taskStates(stopped.row.id);
         expect(skipped!.cancelled_at).not.toBeNull();
         expect(next!.planned_at).toBeNull();
-        await expect(assignTaskDoer(stopped.row.tasks[2]!.id, stopped.doer.id, stopped.doer.id)).rejects.toMatchObject({
+        await expect(
+            assignTaskDoer(stopped.row.tasks[2]!.id, { choice: 'DOER', employee_id: stopped.doer.id }, stopped.doer.id),
+        ).rejects.toMatchObject({
             message: 'Step not reached yet.',
         });
     });

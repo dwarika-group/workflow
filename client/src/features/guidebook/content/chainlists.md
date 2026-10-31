@@ -102,7 +102,7 @@ A row created by a repeating schedule has two answers of its own: **Frequency** 
 | Card | What it is |
 | --- | --- |
 | **Future** | An empty, dashed placeholder. It becomes active once the chain reaches it. |
-| **Normal** | An active or resolved step. It shows the planned time (day/month and time) and a **Status** field. It also shows any extras the step allows. These are a remarks box, **Preview** and **Upload** buttons, and the chosen **Doer** on a Choose Doer step (Chapter 4). |
+| **Normal** | An active or resolved step. It shows the planned time (day/month and time) and a **Status** field. It also shows any extras the step allows. These are a remarks box, **Preview** and **Upload** buttons, and the chosen **Doer** on a Choose Doer step. A distributed step shows **Everyone** under **Doers** instead (Chapter 5). |
 | **Utility** | A step with Utility Mode on (see the Pipelines guide). It shows only a remarks box and **Preview** / **Upload** buttons, as the step allows. It has no timestamps and no **Status** field. It completes itself and never blocks the chain. Its doers can still add remarks and files afterwards. |
 | **Link** | Stands for a Link step (see the Pipelines guide). Details are below. |
 | **Pending Assignment** | A Choose Doer step that the chain has just reached. It still needs a doer to be picked (Chapter 5). |
@@ -210,6 +210,7 @@ What to know:
 **Who can resolve a step**
 
 - Only the step's assigned doer can resolve it. If the step used Choose Doer, it is the doer who was picked.
+- If the step was distributed instead, any of its doers can resolve it.
 - **Having write access to Chainlists does not by itself let you resolve someone else's step.**
 
 **How to resolve**
@@ -281,7 +282,7 @@ Most actions in Chainlists do not reach the server straight away. The app shows 
 | Action | Toast message |
 | --- | --- |
 | Resolving a step | "Step will be updated" |
-| Choosing or skipping a doer | "Doer will be assigned" / "Step will be skipped" |
+| Choosing a doer, distributing or skipping | "Doer will be assigned" / "Step will be assigned to everyone" / "Step will be skipped" |
 | Submitting with **Form submit** | "Form will be submitted" |
 | Removing an entry | "Entry will be deleted" |
 | Removing a photo or document | "Photo will be removed" / "Document will be removed" |
@@ -308,12 +309,14 @@ Some steps do not have fixed doers. When the chain reaches one, it shows as **Pe
 
 A doer from the previous step then does one of these:
 
-- picks who does the step from the **Doer** dropdown (limited to that step's doer list); or
+- picks who does the step from the **Doer** dropdown (limited to that step's doer list);
+- selects **Distribute** to give the step to all of its doers; or
 - selects **Skip** to bypass the step without assigning anyone.
 
-Either choice asks you to confirm first, then opens the undo window (4.1):
+Each choice asks you to confirm first, then opens the undo window (4.1):
 
 - "Do you really want to assign this step to …?"
+- "Do you really want to assign this step to everyone?"
 - "Do you really want to skip this step?"
 
 After that:
@@ -321,6 +324,7 @@ After that:
 | Choice | Result |
 | --- | --- |
 | A doer is assigned | The card shows their name (read-only). The step appears in that person's Workspace. |
+| You distribute | The step works like a step without Choose Doer. Any of its doers can answer it, and it counts toward every one of their scores. The card shows **Everyone** under **Doers**, and the step appears in each doer's Workspace. |
 | You skip | The step shows as **Skipped**. What happens next is the step's **Skip Action**. By default the chain carries on to the next step. |
 
 As with resolving a step, this depends only on being a doer of the previous step. Write access to Chainlists does not grant it.
@@ -496,7 +500,7 @@ This is different from the doer upload in Chapter 4. The public page keeps the t
 
 Workspace is a personal list of your own pending work, across a whole blueprint family, in one flat list of cards. It includes:
 
-- every active, unresolved step assigned to you, either directly or picked for you via Choose Doer;
+- every active, unresolved step assigned to you: directly, picked for you via Choose Doer, or distributed to all of the step's doers;
 - any Choose Doer step that is waiting for you to pick a doer.
 
 It is the fastest way to find what you need to act on, without opening each project's Timeline one by one.
@@ -539,7 +543,7 @@ Steps that wait for you to pick a doer (Chapter 5) are listed too.
 
 - They come first, ahead of your active tasks.
 - They appear only if you are a doer on the step before them and the chain has reached them.
-- Such a card shows the **Doer** dropdown and **Skip**, in place of the planned time and **Status**.
+- Such a card shows the **Doer** dropdown, **Distribute** and **Skip**, in place of the planned time and **Status**.
 
 **The cards**
 

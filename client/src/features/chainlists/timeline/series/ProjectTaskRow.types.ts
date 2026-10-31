@@ -1,5 +1,5 @@
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
-import type { PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
+import type { DoerChoice, PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
 import type { TaskRow, TaskPoint } from './TimelineView.types';
 
 export interface OrderedPoint {
@@ -17,7 +17,7 @@ export interface ProjectTaskRowProps {
     pendingIds?: Set<string>;
     pendingDoerChoiceIds?: Set<string>;
     onResolve: (rowId: string, pointIndex: number, resolution: PointResolution) => void;
-    onChooseDoer: (rowId: string, pointIndex: number, doerId: string | null) => void;
+    onChooseDoer: (rowId: string, pointIndex: number, doerChoice: DoerChoice) => void;
     onUploadFiles: (taskId: string, files: File[]) => Promise<void>;
     onDeleteAttachment: (taskId: string, url: string) => void;
     onSaveRemarks: (taskId: string, value: string) => void;

@@ -136,8 +136,8 @@ export const resolveTask = async (req: Request, res: Response) => {
 
 export const chooseTaskDoer = async (req: Request, res: Response) => {
     const { task_id } = req.params as unknown as TaskParam;
-    const { employee_id } = req.body as TaskChooseDoerBody;
-    const { project_id, tasks, newRows, modifiedRow } = await assignTaskDoer(task_id, employee_id, req.user!.id);
+    const doerChoice = req.body as TaskChooseDoerBody;
+    const { project_id, tasks, newRows, modifiedRow } = await assignTaskDoer(task_id, doerChoice, req.user!.id);
     emitNewRows(newRows);
     if (tasks.length > 0) emitToAll('chainlists:timeline:task:resolve', { project_id, tasks });
     if (modifiedRow) emitToAll('chainlists:timeline:row:modify', modifiedRow);

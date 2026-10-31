@@ -61,12 +61,12 @@ export const ROW_PITCH = POINT_CARD_HEIGHT + APP_SPACING.xs * SPACING_UNIT_PX;
 
 export const START_CARD_ACTION_WIDTH = 20;
 
-export const DOER_FIELD_WIDTH = 168;
 const UPLOAD_EXTRA_WIDTH = 124;
 const CARD_ROW_GAP = APP_SPACING.xs * 8;
 const CARD_PADDING = APP_SPACING.xs * 8;
 export const TIMESTAMP_COLUMN_WIDTH = 100;
 const ACTION_ICON_WIDTH = 56;
+export const DOER_FIELD_WIDTH = 168 + ACTION_ICON_WIDTH + CARD_ROW_GAP;
 
 export interface StepTraits {
     async: boolean;
@@ -253,7 +253,8 @@ export const getStartCardFieldsWidth = (headerCount: number): number =>
 const CARD_EDGE_GAP = CARD_ROW_GAP / 2;
 const CARD_BORDER_WIDTH = 2;
 
-export const LINK_CARD_WIDTH = CARD_EDGE_GAP * 2 + START_CARD_ACTION_WIDTH + CARD_EDGE_GAP + REMARKS_PREVIEW_WIDTH;
+export const LINK_CARD_WIDTH =
+    CARD_BORDER_WIDTH + CARD_EDGE_GAP * 2 + START_CARD_ACTION_WIDTH + CARD_EDGE_GAP + REMARKS_PREVIEW_WIDTH;
 
 export const getRowStartCardWidth = (fieldsWidth: number): number =>
     CARD_BORDER_WIDTH +
@@ -291,8 +292,10 @@ export const getCardWidth = (step: {
     ];
     const extrasWidth = extraFieldWidths.reduce((sum, w) => sum + w, 0);
     if (step.setting_utility_mode) {
-        return CARD_PADDING * 2 + extrasWidth + Math.max(0, extraFieldWidths.length - 1) * CARD_ROW_GAP;
+        return (
+            CARD_BORDER_WIDTH + CARD_PADDING * 2 + extrasWidth + Math.max(0, extraFieldWidths.length - 1) * CARD_ROW_GAP
+        );
     }
     const gaps = 1 + extraFieldWidths.length;
-    return CARD_PADDING * 2 + TIMESTAMP_COLUMN_WIDTH + extrasWidth + 112 + gaps * CARD_ROW_GAP;
+    return CARD_BORDER_WIDTH + CARD_PADDING * 2 + TIMESTAMP_COLUMN_WIDTH + extrasWidth + 112 + gaps * CARD_ROW_GAP;
 };

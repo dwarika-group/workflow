@@ -89,7 +89,11 @@ const taskResolveSchema = z.object({
 });
 export const iTaskResolve: ValidationSchema = { schema: taskResolveSchema, type: 'body' };
 
-const taskChooseDoerSchema = z.object({ employee_id: z.string().cuid().nullable() });
+const taskChooseDoerSchema = z.discriminatedUnion('choice', [
+    z.object({ choice: z.literal('DOER'), employee_id: z.string().cuid() }),
+    z.object({ choice: z.literal('EVERYONE') }),
+    z.object({ choice: z.literal('SKIP') }),
+]);
 export const iTaskChooseDoer: ValidationSchema = { schema: taskChooseDoerSchema, type: 'body' };
 
 const taskRemarksSchema = z.object({ remarks: z.string().max(250) });

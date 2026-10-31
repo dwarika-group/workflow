@@ -1,7 +1,7 @@
 import { apiCall, apiUpload, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import { cacheProtectedBlob, evictProtectedBlob } from 'hooks/useProtectedFile';
 import type { TaskRow, NewRowEvent } from 'features/chainlists/timeline/series/TimelineView.types';
-import type { TaskAttachment, PointResolution } from 'features/chainlists/shared/series/Task.types';
+import type { TaskAttachment, PointResolution, DoerChoice } from 'features/chainlists/shared/series/Task.types';
 import type { ChainlistFormSetting, ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 
 type AttachmentType = 'photo' | 'document';
@@ -102,9 +102,9 @@ export const ChainlistService = {
         return res.data;
     },
 
-    async chooseTaskDoer(projectId: string, taskId: string, employeeId: string | null): Promise<TaskResolveResponse> {
+    async chooseTaskDoer(projectId: string, taskId: string, doerChoice: DoerChoice): Promise<TaskResolveResponse> {
         const res = await apiCall<TaskResolveResponse>(ApiEndpoint.chainlist.taskDoer, {
-            body: { employee_id: employeeId },
+            body: doerChoice,
             params: { projectId, taskId },
             queueOnOffline: true,
         });

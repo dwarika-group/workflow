@@ -206,7 +206,7 @@ describe('Previous (Purge)', () => {
         const [, , current] = await taskStates(row.id);
         expect(current).toMatchObject({ planned_at: null, completed_at: null });
 
-        await assignTaskDoer(row.tasks[1]!.id, doer.id, doer.id);
+        await assignTaskDoer(row.tasks[1]!.id, { choice: 'DOER', employee_id: doer.id }, doer.id);
 
         const chosen = await chooseDoerState(row.tasks[1]!.id);
         expect(chosen).toMatchObject({ doer_id: doer.id, returned_at: null });
@@ -217,7 +217,7 @@ describe('Previous (Purge)', () => {
         const { doer, row } = await sendBackToChooseDoerStep('previous choose skip');
         const { returned_at } = await chooseDoerState(row.tasks[1]!.id);
 
-        await assignTaskDoer(row.tasks[1]!.id, null, doer.id);
+        await assignTaskDoer(row.tasks[1]!.id, { choice: 'SKIP' }, doer.id);
 
         const skipped = await chooseDoerState(row.tasks[1]!.id);
         expect(skipped).toMatchObject({ planned_at: null, doer_id: null, returned_at: null });

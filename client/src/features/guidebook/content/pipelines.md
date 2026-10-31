@@ -214,7 +214,7 @@ These decide what happens once the step is resolved Yes or No.
 | Inherit Time | Starts counting from the previous step's planned time (its deadline). Normally it counts from when the previous step was actually resolved. Not available on the first step. |
 | Examine Timetable | Moves the deadline to the next time the doers are available, at their usual start time. |
 | Notify Doers | Sends a reminder message to every doer once the step becomes active. |
-| Choose Doer | Lets a doer from the previous step pick which of this step's doers does it, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
+| Choose Doer | Lets a doer from the previous step pick which of this step's doers does it, give it to all of them with **Distribute**, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
 | Record Location | Records the doer's GPS coordinates when they resolve the step. |
 | Doer Remarks | Lets doers leave a remark of up to 250 characters on the step. Other doers can read it. |
 | File Upload | Lets doers attach files when completing the step. |
@@ -238,7 +238,7 @@ These decide what happens once the step is resolved Yes or No.
 **Notify Doers**
 
 - The reminder goes to every doer once the step becomes active.
-- On a Choose Doer step, it goes only to the chosen doer.
+- On a Choose Doer step, it goes only to the chosen doer. A distributed step reminds all of its doers.
 - A doer is reminded only if all of these are true:
   - they are within their working hours;
   - they are not on leave;

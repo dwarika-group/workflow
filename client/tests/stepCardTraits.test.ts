@@ -11,6 +11,8 @@ import {
     REMARKS_PREVIEW_WIDTH,
     TIMESTAMP_COLUMN_WIDTH,
     START_CARD_FIELDS_MAX_WIDTH,
+    START_CARD_ACTION_WIDTH,
+    DOER_FIELD_WIDTH,
 } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { RowFormField, PointResolution } from 'features/chainlists/shared/series/Task.types';
@@ -275,5 +277,61 @@ describe('utility steps', () => {
         expect(
             getCardWidth({ ...base, setting_remarks: true }) - getCardWidth({ ...base, setting_remarks: false }),
         ).toBe(REMARKS_PREVIEW_WIDTH - TIMESTAMP_COLUMN_WIDTH);
+    });
+});
+
+describe('getCardWidth', () => {
+    const BORDERS = 2;
+    const PADDING = 12;
+    const GAP = 12;
+    const ICON_BOX = 56;
+    const STATUS = 112;
+    const frame = BORDERS + PADDING * 2;
+    const base = {
+        type: 'STEP',
+        setting_file_upload: 'DISABLED',
+        setting_choose_doer: false,
+        setting_remarks: false,
+        setting_record_location: false,
+    } as const;
+
+    it('fits every step card variant exactly between its padding and its border', () => {
+        expect(getCardWidth(base)).toBe(frame + TIMESTAMP_COLUMN_WIDTH + GAP + STATUS);
+        expect(getCardWidth({ ...base, setting_choose_doer: true })).toBe(
+            frame + TIMESTAMP_COLUMN_WIDTH + GAP + DOER_FIELD_WIDTH + GAP + STATUS,
+        );
+        expect(getCardWidth({ ...base, setting_record_location: true })).toBe(
+            frame + TIMESTAMP_COLUMN_WIDTH + GAP + ICON_BOX + GAP + STATUS,
+        );
+        expect(getCardWidth({ ...base, setting_file_upload: 'OPTIONAL', setting_remarks: true })).toBe(
+            frame +
+                TIMESTAMP_COLUMN_WIDTH +
+                GAP +
+                REMARKS_PREVIEW_WIDTH +
+                GAP +
+                ICON_BOX +
+                GAP +
+                ICON_BOX +
+                GAP +
+                STATUS,
+        );
+        expect(
+            getCardWidth({
+                ...base,
+                setting_utility_mode: true,
+                setting_file_upload: 'OPTIONAL',
+                setting_remarks: true,
+            }),
+        ).toBe(frame + REMARKS_PREVIEW_WIDTH + GAP + ICON_BOX + GAP + ICON_BOX);
+        expect(getCardWidth({ ...base, type: 'LINK' })).toBe(
+            BORDERS + GAP / 2 + START_CARD_ACTION_WIDTH + GAP / 2 + REMARKS_PREVIEW_WIDTH + GAP / 2,
+        );
+    });
+
+    it('keeps the doer picker as wide as it was when only the Skip button sat beside it', () => {
+        const pickerBesideBothButtons =
+            getCardWidth({ ...base, setting_choose_doer: true }) - frame - (GAP + ICON_BOX) * 2;
+        const pickerBesideSkipOnly = TIMESTAMP_COLUMN_WIDTH + GAP + 168 + GAP + STATUS - (GAP + ICON_BOX);
+        expect(pickerBesideBothButtons).toBe(pickerBesideSkipOnly);
     });
 });

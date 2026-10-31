@@ -11,7 +11,7 @@ import { ChainlistTimelineService } from 'features/chainlists/shared/service/Cha
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { collectTaskFileUrls, primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
 import { getCurrentCoordinates } from 'utils/geolocation';
-import type { PointResolution, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
+import type { DoerChoice, PointResolution, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { collectDescendantIds, isEligibleForNewTask } from './WorkspaceView.model';
 import {
@@ -268,7 +268,13 @@ export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }:
                             if (t.resolution !== null || t.planned_at === null) return true;
                             if (t.chosen_doer_id === null) return false;
                             const blueprint = blueprints.find((b) => b.id === t.blueprint_id);
-                            return !isEligibleForNewTask(blueprint, t.step_id, t.chosen_doer_id, employeeId);
+                            return !isEligibleForNewTask(
+                                blueprint,
+                                t.step_id,
+                                t.chosen_doer_id,
+                                t.planned_at,
+                                employeeId,
+                            );
                         })
                         .map((t) => t.id),
                 );
@@ -308,7 +314,8 @@ export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }:
             },
             'chainlists:workspace:task:create': ({ task }) => {
                 const blueprint = blueprints.find((b) => b.id === task.blueprint_id);
-                if (!isEligibleForNewTask(blueprint, task.step_id, task.chosen_doer_id, employeeId)) return;
+                if (!isEligibleForNewTask(blueprint, task.step_id, task.chosen_doer_id, task.planned_at, employeeId))
+                    return;
 
                 const matchingRootIds = [...fetchedBlueprintIdsRef.current].filter((rootId) =>
                     collectDescendantIds(blueprints, rootId).has(task.blueprint_id),
@@ -514,7 +521,7 @@ export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }:
     );
 
     const chooseDoer = useCallback(
-        (taskId: string, employeeId: string | null) => {
+        (taskId: string, doerChoice: DoerChoice) => {
             if (!selectedBlueprintId) return;
             const blueprintId = selectedBlueprintId;
             const bucket = searchQuery ? searchResults : tasksByBlueprint[blueprintId];
@@ -535,7 +542,7 @@ export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }:
                 message: 'Step will be updated',
                 undo: true,
                 onCommit: () =>
-                    ChainlistService.chooseTaskDoer(task.project_id, taskId, employeeId).then(
+                    ChainlistService.chooseTaskDoer(task.project_id, taskId, doerChoice).then(
                         () => {},
                         () => {
                             setTasksByBlueprint((prev) =>

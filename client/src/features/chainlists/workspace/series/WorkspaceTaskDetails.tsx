@@ -5,6 +5,7 @@ import PlannedIcon from '@mui/icons-material/QuestionMarkTwoTone';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
 import SkipIcon from '@mui/icons-material/SkipNextTwoTone';
+import EveryoneIcon from '@mui/icons-material/GroupAddTwoTone';
 import RemoveIcon from '@mui/icons-material/DeleteTwoTone';
 import { alpha } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
@@ -23,6 +24,13 @@ import { formatDuration } from 'components/FormEngine/duration';
 import { useTaskAttachmentsViewModel } from 'features/chainlists/timeline/series/TaskAttachments.viewmodel';
 import { useConfirmAction } from 'features/chainlists/shared/hooks/useConfirmAction';
 import {
+    EVERYONE,
+    toDoerChoice,
+    pickedEmployee,
+    doerPickConfirmMessage,
+} from 'features/chainlists/shared/utility/doerChoice';
+import type { DoerPick } from 'features/chainlists/shared/utility/doerChoice';
+import {
     formatTimelineDate,
     TIMESTAMP_COLUMN_WIDTH,
     RESOLUTION_OPTIONS,
@@ -31,8 +39,7 @@ import {
 } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import { useRowStartCardViewModel } from 'features/chainlists/timeline/series/RowStartCard.viewmodel';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
-import type { PointResolution } from 'features/chainlists/shared/series/Task.types';
-import type { Employee } from 'providers/EmployeeProvider';
+import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { WorkspaceTask } from './WorkspaceView.types';
 
 function TimelineDot({ color, icon }: { color: string; icon: ReactNode }) {
@@ -78,7 +85,7 @@ interface WorkspaceTaskDetailsProps {
     onDeleteAttachment: (taskId: string, url: string) => void;
     onDeleteFormPhoto: (rowId: string, type: 'photo' | 'document', url: string) => void;
     onSaveRemarks: (taskId: string, value: string) => void;
-    onChooseDoer: (taskId: string, employeeId: string | null) => void;
+    onChooseDoer: (taskId: string, doerChoice: DoerChoice) => void;
     onRemoveRow: (rowId: string) => void;
 }
 
@@ -138,7 +145,7 @@ export default function WorkspaceTaskDetails({
     const hasFileAttachments = task.attachments.some((a) => a.type !== 'location');
     const disabledResolutions = getDisabledResolutions(task.setting_file_upload, hasFileAttachments);
 
-    const doerConfirm = useConfirmAction<Employee | null>((doer) => onChooseDoer(task.id, doer?.id ?? null));
+    const doerConfirm = useConfirmAction<DoerPick>((pick) => onChooseDoer(task.id, toDoerChoice(pick)));
 
     return (
         <>
@@ -323,7 +330,7 @@ export default function WorkspaceTaskDetails({
                                     pickerMode="single"
                                     required
                                     label="Doer"
-                                    value={doerConfirm.pending?.value ?? null}
+                                    value={pickedEmployee(doerConfirm.pending?.value)}
                                     onChange={(emp) => {
                                         if (emp) doerConfirm.request(emp);
                                     }}
@@ -331,6 +338,15 @@ export default function WorkspaceTaskDetails({
                                     filterType="whitelist"
                                     filterMode="removed"
                                 />
+                            </Box>
+                            <Box component="span" sx={actionIconBoxSx}>
+                                <TooltipButton
+                                    label="Distribute"
+                                    aria-label="distribute step"
+                                    onClick={() => doerConfirm.request(EVERYONE)}
+                                >
+                                    <EveryoneIcon />
+                                </TooltipButton>
                             </Box>
                             <Box component="span" sx={actionIconBoxSx}>
                                 <TooltipButton
@@ -438,11 +454,7 @@ export default function WorkspaceTaskDetails({
             </AccordionDetails>
             <ConfirmDialog
                 isOpen={doerConfirm.pending !== null}
-                description={
-                    doerConfirm.pending?.value
-                        ? `Do you really want to assign this step to ${doerConfirm.pending.value.name}?`
-                        : 'Do you really want to skip this step?'
-                }
+                description={doerPickConfirmMessage(doerConfirm.pending?.value)}
                 onCancel={doerConfirm.cancel}
                 onConfirm={doerConfirm.confirm}
             />

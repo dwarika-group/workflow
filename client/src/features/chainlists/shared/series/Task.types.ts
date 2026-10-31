@@ -13,5 +13,7 @@ export interface RowFormFieldInput {
 
 export type PointResolution = 'COMPLETED' | 'CANCELLED';
 
+export type DoerChoice = { choice: 'DOER'; employee_id: string } | { choice: 'EVERYONE' } | { choice: 'SKIP' };
+
 export type TaskAttachment =
     { type: 'photo'; url: string } | { type: 'document'; url: string } | { type: 'location'; lat: number; lng: number };

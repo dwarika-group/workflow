@@ -14,6 +14,7 @@ export interface StepSpec {
     inheritTime?: boolean;
     chooseDoer?: boolean;
     doerId?: string;
+    doerIds?: string[];
 }
 
 export interface Scope {
@@ -127,7 +128,11 @@ export const createBlueprint = async (scope: Scope, label: string, steps: StepSp
                     },
                     ...(isLink
                         ? { link_blueprint_id: spec.linkBlueprintId! }
-                        : { doers: { create: [{ doer_id: spec.doerId ?? doerId }] } }),
+                        : {
+                              doers: {
+                                  create: (spec.doerIds ?? [spec.doerId ?? doerId]).map((doer_id) => ({ doer_id })),
+                              },
+                          }),
                 },
                 select: { id: true, position: true },
             }),

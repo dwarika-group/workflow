@@ -22,6 +22,7 @@ export const isEligibleForNewTask = (
     blueprint: ChainlistBlueprintData | undefined,
     stepId: string,
     chosenDoerId: string | null,
+    plannedAt: string | null,
     employeeId: string | null,
 ): boolean => {
     if (!employeeId) return false;
@@ -29,7 +30,7 @@ export const isEligibleForNewTask = (
     if (!blueprint) return false;
     const step = blueprint.steps.find((s) => s.id === stepId);
     if (!step) return false;
-    if (!step.setting_choose_doer) return (step.doer_ids ?? []).includes(employeeId);
+    if (!step.setting_choose_doer || plannedAt) return (step.doer_ids ?? []).includes(employeeId);
     const previousStep = [...blueprint.steps]
         .filter((s) => s.position < step.position)
         .sort((a, b) => b.position - a.position)[0];

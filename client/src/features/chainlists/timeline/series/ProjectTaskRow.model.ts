@@ -61,12 +61,12 @@ export const ROW_PITCH = POINT_CARD_HEIGHT + APP_SPACING.xs * SPACING_UNIT_PX;
 
 export const START_CARD_ACTION_WIDTH = 20;
 
+export const DOER_FIELD_WIDTH = 168;
 const UPLOAD_EXTRA_WIDTH = 124;
 const CARD_ROW_GAP = APP_SPACING.xs * 8;
 const CARD_PADDING = APP_SPACING.xs * 8;
 export const TIMESTAMP_COLUMN_WIDTH = 100;
 const ACTION_ICON_WIDTH = 56;
-export const DOER_FIELD_WIDTH = 168 + ACTION_ICON_WIDTH + CARD_ROW_GAP;
 
 export interface StepTraits {
     async: boolean;

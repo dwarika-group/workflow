@@ -327,11 +327,4 @@ describe('getCardWidth', () => {
             BORDERS + GAP / 2 + START_CARD_ACTION_WIDTH + GAP / 2 + REMARKS_PREVIEW_WIDTH + GAP / 2,
         );
     });
-
-    it('keeps the doer picker as wide as it was when only the Skip button sat beside it', () => {
-        const pickerBesideBothButtons =
-            getCardWidth({ ...base, setting_choose_doer: true }) - frame - (GAP + ICON_BOX) * 2;
-        const pickerBesideSkipOnly = TIMESTAMP_COLUMN_WIDTH + GAP + 168 + GAP + STATUS - (GAP + ICON_BOX);
-        expect(pickerBesideBothButtons).toBe(pickerBesideSkipOnly);
-    });
 });

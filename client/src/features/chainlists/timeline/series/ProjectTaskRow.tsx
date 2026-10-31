@@ -51,6 +51,7 @@ import { appendFormulaFields } from '../utility/formulaFields';
 import { splitColorSegments } from 'utils/formula';
 import { useProjectTaskRowViewModel } from './ProjectTaskRow.viewmodel';
 import { useFieldsScroll } from './useFieldsScroll';
+import { useRemarksScroll } from './useRemarksScroll';
 import type { DoerChoice, PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
 import type { TaskPoint } from './TimelineView.types';
 
@@ -448,6 +449,7 @@ const NormalCard = memo(function NormalCard({
         onSave: (value) => onSaveRemarks(point.id, value),
         maxLength: REMARKS_MAX_LENGTH,
     });
+    const { remarksScrollRef } = useRemarksScroll();
 
     return (
         <Box
@@ -501,7 +503,7 @@ const NormalCard = memo(function NormalCard({
                     </Box>
                 )}
                 {traits.remarks ? (
-                    <Box sx={{ width: REMARKS_PREVIEW_WIDTH, flexShrink: 0, height: 56 }}>
+                    <Box ref={remarksScrollRef} sx={{ width: REMARKS_PREVIEW_WIDTH, flexShrink: 0, height: 56 }}>
                         <MarkdownEditor
                             content={remarksEditor.content}
                             focused={remarksEditor.focused}
@@ -515,7 +517,6 @@ const NormalCard = memo(function NormalCard({
                             editingPlaceholder="Start typing remarks..."
                             preserveLineBreaks
                             placeholderAlign="center"
-                            onWheel={(e) => e.stopPropagation()}
                             sx={{
                                 p: 0,
                                 minHeight: 0,

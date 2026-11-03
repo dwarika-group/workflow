@@ -1,0 +1,126 @@
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
+import cookie from 'cookie';
+import { prisma } from 'config/database.config';
+import { generateTokens } from 'util/token.util';
+import { errorHandler } from 'middleware/error.middleware';
+import chainlists from 'modules/chainlists/chainlists.routes';
+import { upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
+import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
+
+let scope = createScope();
+let server: http.Server;
+let baseUrl = '';
+
+beforeAll(async () => {
+    vi.stubEnv('JWT_ACCESS_SECRET', 'form-submit-access-test-access');
+    vi.stubEnv('JWT_REFRESH_SECRET', 'form-submit-access-test-refresh');
+    const app = express();
+    app.use((req, _res, next) => {
+        req.cookies = req.headers.cookie ? cookie.parse(req.headers.cookie) : {};
+        next();
+    });
+    app.use(express.json());
+    app.use('/chainlists', chainlists);
+    app.use(errorHandler);
+    server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/chainlists`;
+});
+
+afterAll(async () => {
+    vi.unstubAllEnvs();
+    await new Promise((resolve) => server.close(resolve));
+});
+
+afterEach(async () => {
+    await prisma.employeePermission.deleteMany({ where: { employee_id: { in: scope.employeeIds } } });
+    await scope.cleanup();
+    scope = createScope();
+});
+
+const signIn = async (label: string, status: 'READ' | 'WRITE') => {
+    const employee = await createEmployee(scope, label);
+    await prisma.employeePermission.create({ data: { employee_id: employee.id, name: 'CHAINLISTS', status } });
+    const { access_token } = await generateTokens('form-submit-access-test', { id: employee.id });
+    const csrf = 'form-submit-access-csrf';
+    const call = (method: string, path: string, body?: unknown) =>
+        fetch(`${baseUrl}${path}`, {
+            method,
+            headers: {
+                cookie: `access=${access_token}; csrf=${csrf}`,
+                'x-csrf-token': csrf,
+                ...(body ? { 'content-type': 'application/json' } : {}),
+            },
+            body: body ? JSON.stringify(body) : undefined,
+        });
+    return { employee, call };
+};
+
+const projectFor = async (label: string, doerId: string, internal = true) => {
+    const blueprint = await createBlueprint(scope, label, [{}], doerId);
+    const project = await createProject(scope, blueprint.id, label);
+    await prisma.pipelineBlueprint.update({
+        where: { id: blueprint.id },
+        data: { form: [{ label: 'Name', type: 'text', min: 1, max: 50, required: true }] },
+    });
+    await prisma.pipelineProject.update({ where: { id: project.id }, data: { start_number: null } });
+    await upsertProjectFormSetting(project.id, blueprint.id, {
+        setting_internal_form_enabled: internal,
+        setting_external_form_enabled: false,
+    });
+    return { blueprintId: blueprint.id, projectId: project.id };
+};
+
+const submitForm = (user: Awaited<ReturnType<typeof signIn>>, projectId: string, blueprintId: string) =>
+    user.call('POST', `/timeline/project/${projectId}/row/create`, {
+        blueprint_id: blueprintId,
+        items: [{ label: 'Name', data: 'one' }],
+    });
+
+const rowCount = (projectId: string) => prisma.chainlistRow.count({ where: { project_id: projectId } });
+
+describe('submitting a project form from the Timeline', () => {
+    it('is open to write users who are not a doer on any step', async () => {
+        const writer = await signIn('form writer', 'WRITE');
+        const doer = await createEmployee(scope, 'form writer step doer');
+        const { blueprintId, projectId } = await projectFor('form writer', doer.id);
+
+        expect((await submitForm(writer, projectId, blueprintId)).status).toBe(201);
+        expect(await rowCount(projectId)).toBe(1);
+    });
+
+    it('is refused to read users who are not a doer on any step', async () => {
+        const reader = await signIn('form reader', 'READ');
+        const doer = await createEmployee(scope, 'form reader step doer');
+        const { blueprintId, projectId } = await projectFor('form reader', doer.id);
+
+        const res = await submitForm(reader, projectId, blueprintId);
+
+        expect(res.status).toBe(403);
+        expect(await res.json()).toMatchObject({ message: 'Not part of this family.' });
+        expect(await rowCount(projectId)).toBe(0);
+    });
+
+    it('stays open to read users who are a doer on a step', async () => {
+        const reader = await signIn('form reader doer', 'READ');
+        const { blueprintId, projectId } = await projectFor('form reader doer', reader.employee.id);
+
+        expect((await submitForm(reader, projectId, blueprintId)).status).toBe(201);
+        expect(await rowCount(projectId)).toBe(1);
+    });
+
+    it('still needs Accept Internal Responses on for write users', async () => {
+        const writer = await signIn('form writer closed', 'WRITE');
+        const doer = await createEmployee(scope, 'form writer closed step doer');
+        const { blueprintId, projectId } = await projectFor('form writer closed', doer.id, false);
+
+        const res = await submitForm(writer, projectId, blueprintId);
+
+        expect(res.status).toBe(403);
+        expect(await res.json()).toMatchObject({ message: 'Form not accepting responses.' });
+        expect(await rowCount(projectId)).toBe(0);
+    });
+});

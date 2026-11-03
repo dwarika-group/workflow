@@ -29,13 +29,7 @@ import {
     getRowStartCardWidth,
     getRowsStartCardFieldsWidth,
 } from './ProjectTaskRow.model';
-import {
-    FORM_SUBMIT_ITEM,
-    FORM_SETTINGS_ITEM,
-    CHANGE_PROJECT_ITEM,
-    CLOSE_PROJECT_ITEM,
-    isFormSettingPending,
-} from './TimelineView.model';
+import { getFormMenuItems, isFormSettingPending } from './TimelineView.model';
 import { useTimelineViewModel } from './TimelineView.viewmodel';
 import type { TimelineSlotHandle, TimelineViewOwnProps, TaskRow } from './TimelineView.types';
 import { APP_SPACING } from 'config/theme';
@@ -317,19 +311,14 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
     const isFamilyDoer =
         !!currentEmployeeId &&
         connectedBlueprints.some((b) => b.steps.some((s) => (s.doer_ids ?? []).includes(currentEmployeeId)));
-    const formMenuItems = [
-        CHANGE_PROJECT_ITEM,
-        ...(canUseFormMenu && isFamilyDoer ? [{ ...FORM_SUBMIT_ITEM, disabled: !internalFormEnabled }] : []),
-        ...(canUseFormMenu && (canWrite || isFamilyDoer)
-            ? [
-                  {
-                      ...FORM_SETTINGS_ITEM,
-                      disabled: isFormSettingPending(selectedBlueprintId, pendingFormSettingBlueprintIds),
-                  },
-              ]
-            : []),
-        CLOSE_PROJECT_ITEM,
-    ];
+    const formMenuItems = getFormMenuItems({
+        canUseFormMenu,
+        canWrite,
+        isFamilyDoer,
+        permissionsPending,
+        internalFormEnabled,
+        formSettingPending: isFormSettingPending(selectedBlueprintId, pendingFormSettingBlueprintIds),
+    });
 
     const handleFormMenuClick = (item: OptionMenuItem) => {
         setFormMenuAnchor(null);

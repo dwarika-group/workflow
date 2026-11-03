@@ -370,7 +370,7 @@ Open the options menu on the project card. What you see depends on your access a
 - **Select project** — always available. It switches to a different project (Chapter 2).
 - **Form submit** — lets you fill in the blueprint's form yourself to start a new timeline row.
   - It is available only on the project's main blueprint tab. The exception is a linked blueprint's tab whose Link step has **Independent Form** on. That blueprint then has its own form.
-  - You must be a doer on at least one step anywhere in the project's chain. Write access alone does not unlock it.
+  - You need write access to Chainlists, or you must be a doer on at least one step anywhere in the project's chain.
   - It is greyed out while **Accept Internal Responses** is off in **Form settings** (Chapter 8) for the blueprint you are on.
 - **Form settings** — switches the internal and external submission paths on or off, and manages the project's public form (Chapter 8).
   - It is available on the same tabs as **Form submit**.
@@ -420,7 +420,7 @@ The dialog opens for the blueprint tab you are on. Each blueprint that has a for
 
 | Toggle | What it does |
 | --- | --- |
-| **Accept Internal Responses** | Off by default. Its text reads "Allow doers to submit this project's form from the timeline". It controls **Form submit** (Chapter 7). While it is off, the menu item is greyed out and doers' submissions are rejected. |
+| **Accept Internal Responses** | Off by default. Its text reads "Allow doers to submit this project's form from the timeline". It controls **Form submit** (Chapter 7). While it is off, the menu item is greyed out and submissions from the timeline are rejected. |
 | **Accept External Responses** | Off by default. Its text reads "Allow this project's form link to accept new submissions". It controls every outside submission path: the public form page and the API endpoint below. Turn it off to stop collecting outside submissions without deleting the form. |
 
 The two switches are independent. You can keep collecting through the public link while **Form submit** stays off, or the other way round.

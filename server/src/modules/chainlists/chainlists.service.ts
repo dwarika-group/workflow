@@ -438,6 +438,7 @@ export const addTimelineRow = async (
     formData: FormDataEntry[],
     blueprintId: string | null = null,
     employeeId: string | null = null,
+    isWrite: boolean = false,
 ): Promise<CreateTimelineRowResult> => {
     let targetBlueprintId = blueprintId;
     if (!targetBlueprintId) {
@@ -446,7 +447,7 @@ export const addTimelineRow = async (
         targetBlueprintId = base.blueprint_id;
     }
 
-    if (employeeId) await requireFamilyDoer(targetBlueprintId, employeeId);
+    if (employeeId && !isWrite) await requireFamilyDoer(targetBlueprintId, employeeId);
 
     const project = await resolveProjectForBlueprint(projectId, targetBlueprintId);
     if (!project) throw err('Project could not be found.', 404);

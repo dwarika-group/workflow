@@ -864,7 +864,7 @@ A new project does not accept submissions yet. Switch these on from the project'
 
 | Switch | What it allows |
 | --- | --- |
-| **Accept Internal Responses** | **Form submit** by doers |
+| **Accept Internal Responses** | **Form submit** from the timeline |
 | **Accept External Responses** | The public form link and the API endpoint |
 
 Repeating rules and Link steps do not need either switch.

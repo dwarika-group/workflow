@@ -77,6 +77,7 @@ export const createTimelineRow = async (req: Request, res: Response) => {
         items,
         blueprintId ?? null,
         req.user!.id,
+        req.isWrite,
     );
     emitToAll('chainlists:timeline:row:create', { project_id, blueprint_id, row });
     emitNewWorkspaceTasks(row);

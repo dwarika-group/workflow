@@ -66,6 +66,31 @@ export const isSameFormSetting = (a: ChainlistFormSetting, b: ChainlistFormSetti
 export const isFormSettingPending = (blueprintId: string | null, pendingBlueprintIds: Set<string>): boolean =>
     !!blueprintId && pendingBlueprintIds.has(blueprintId);
 
+export const getFormMenuItems = ({
+    canUseFormMenu,
+    canWrite,
+    isFamilyDoer,
+    permissionsPending,
+    internalFormEnabled,
+    formSettingPending,
+}: {
+    canUseFormMenu: boolean;
+    canWrite: boolean;
+    isFamilyDoer: boolean;
+    permissionsPending: boolean;
+    internalFormEnabled: boolean;
+    formSettingPending: boolean;
+}): OptionMenuItem[] => [
+    CHANGE_PROJECT_ITEM,
+    ...(canUseFormMenu && (canWrite || isFamilyDoer)
+        ? [
+              { ...FORM_SUBMIT_ITEM, disabled: !internalFormEnabled || (permissionsPending && !isFamilyDoer) },
+              { ...FORM_SETTINGS_ITEM, disabled: formSettingPending },
+          ]
+        : []),
+    CLOSE_PROJECT_ITEM,
+];
+
 const extractDurationValue = (formData: RowFormField[]): number => {
     const entry = formData.find((f) => f.type === 'duration');
     const raw = entry ? (Array.isArray(entry.data) ? entry.data[0] : entry.data) : undefined;

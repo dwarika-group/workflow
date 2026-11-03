@@ -18,6 +18,7 @@ import { findVisibleRootBlueprintIds } from 'modules/chainlists/chainlists.model
 import {
     findLinkEdges,
     findPreviousStepState,
+    findLastExecutedStepState,
     findEmployeeStepDoerSet,
 } from 'modules/chainlists/timeline/timeline.model';
 import { wasPreviousStepContinued } from 'modules/chainlists/timeline/timeline.service';
@@ -53,12 +54,19 @@ const findChooseDoerPendingRows = async (blueprintIds: string[], employeeId: str
             } => !!entry.previous && wasPreviousStepContinued(entry.previous, entry.candidate.step.id),
         );
 
+    const lastExecutedStates = await Promise.all(
+        continued.map((entry) => findLastExecutedStepState(entry.candidate.row_id, entry.candidate.step.position)),
+    );
+    const deciders = continued.map((entry, i) => lastExecutedStates[i] ?? entry.previous);
     const doerStepIds = await findEmployeeStepDoerSet(
-        continued.map((entry) => entry.previous.step_id),
+        deciders.filter((decider) => !decider.doer_id).map((decider) => decider.step_id),
         employeeId,
     );
     const authorizedIds = continued
-        .filter((entry) => doerStepIds.has(entry.previous.step_id))
+        .filter((_, i) => {
+            const decider = deciders[i]!;
+            return decider.doer_id ? decider.doer_id === employeeId : doerStepIds.has(decider.step_id);
+        })
         .map((entry) => entry.candidate.id);
 
     return authorizedIds.length > 0 ? findWorkspaceTasksByIds(authorizedIds) : [];

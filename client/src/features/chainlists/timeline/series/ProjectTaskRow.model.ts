@@ -140,12 +140,12 @@ const getJumpTargetStepId = (step: ChainlistStep, point: TaskPoint): string | nu
 const getEffectiveJumpTargetPosition = (
     step: ChainlistStep,
     point: TaskPoint,
-    stepById: Map<string, { position: number; point: TaskPoint }>,
+    stepById: Map<string, { position: number; point: TaskPoint; chooseDoer: boolean }>,
 ): number | null => {
     const targetStepId = getJumpTargetStepId(step, point);
     if (!targetStepId) return null;
     const target = stepById.get(targetStepId);
-    if (!target || target.point.planned_at === null) return null;
+    if (!target || (target.point.planned_at === null && !target.chooseDoer)) return null;
     return target.position;
 };
 
@@ -178,24 +178,42 @@ export const getStepCardTraits = (
             : (step.doer_ids ?? []).includes(currentEmployeeId)) &&
         !isStepSwapPending;
 
+    const earlierPoints = orderedPoints.slice(0, index);
+    const lastExecuted = [...earlierPoints]
+        .reverse()
+        .find(
+            ({ step: earlierStep, point: earlierPoint }) =>
+                !earlierStep.setting_utility_mode && earlierPoint.planned_at !== null,
+        );
     const canChooseDoer =
-        !!currentEmployeeId && (previousStep?.doer_ids ?? []).includes(currentEmployeeId) && !isStepSwapPending;
+        !!currentEmployeeId &&
+        !!lastExecuted &&
+        (lastExecuted.point.chosen_doer_id
+            ? lastExecuted.point.chosen_doer_id === currentEmployeeId
+            : (lastExecuted.step.doer_ids ?? []).includes(currentEmployeeId)) &&
+        !isStepSwapPending;
 
-    const previousReachedNext = wasPreviousStepContinued(previousStep, previousPoint);
+    const reachedByJump = earlierPoints.some(
+        ({ step: earlierStep, point: earlierPoint }) => getJumpTargetStepId(earlierStep, earlierPoint) === step.id,
+    );
+    const previousReachedNext = reachedByJump || wasPreviousStepContinued(previousStep, previousPoint);
     const isSkipped =
         traits.chooseDoer && point.resolution === 'CANCELLED' && !point.chosen_doer_id && point.planned_at === null;
 
-    const stepById = new Map(orderedPoints.map((o) => [o.step.id, { position: o.step.position, point: o.point }]));
+    const stepById = new Map(
+        orderedPoints.map((o) => [
+            o.step.id,
+            { position: o.step.position, point: o.point, chooseDoer: o.step.setting_choose_doer },
+        ]),
+    );
     const isJumpSkipped =
         isFuture &&
         !isSkipped &&
         point.resolution === null &&
-        orderedPoints
-            .slice(0, index)
-            .some(
-                ({ step: earlierStep, point: earlierPoint }) =>
-                    (getEffectiveJumpTargetPosition(earlierStep, earlierPoint, stepById) ?? -Infinity) > step.position,
-            );
+        earlierPoints.some(
+            ({ step: earlierStep, point: earlierPoint }) =>
+                (getEffectiveJumpTargetPosition(earlierStep, earlierPoint, stepById) ?? -Infinity) > step.position,
+        );
 
     const isPendingAssignment = traits.chooseDoer && isFuture && previousReachedNext && !isSkipped && !isJumpSkipped;
 

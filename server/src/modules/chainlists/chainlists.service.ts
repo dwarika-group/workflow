@@ -100,10 +100,13 @@ const requireStepDoer = async (
     if (!(await isEmployeeStepDoer(stepId, employeeId))) throw err('Not assigned to step.', 403);
 };
 
-const requireChooseDoerAccess = async (previous: PreviousStepState, employeeId: string): Promise<void> => {
-    if (!previous || !(await isEmployeeStepDoer(previous.step_id, employeeId))) {
-        throw err('Cannot assign this step.', 403);
-    }
+const requireChooseDoerAccess = async (lastExecuted: PreviousStepState, employeeId: string): Promise<void> => {
+    const allowed =
+        !!lastExecuted &&
+        (lastExecuted.doer_id
+            ? lastExecuted.doer_id === employeeId
+            : await isEmployeeStepDoer(lastExecuted.step_id, employeeId));
+    if (!allowed) throw err('Cannot assign this step.', 403);
 };
 
 const requireFamilyDoer = async (blueprintId: string, employeeId: string): Promise<void> => {
@@ -607,11 +610,13 @@ export const assignTaskDoer = async (
         throw err('Not a doer of step.', 400);
     }
 
-    const previous = await findPreviousStepState(existing.row_id, existing.step.id, existing.step.position);
-    await requireChooseDoerAccess(previous, employeeId);
+    const [previous, lastExecuted] = await Promise.all([
+        findPreviousStepState(existing.row_id, existing.step.id, existing.step.position),
+        findLastExecutedStepState(existing.row_id, existing.step.position),
+    ]);
+    await requireChooseDoerAccess(lastExecuted ?? previous, employeeId);
     if (!wasPreviousStepContinued(previous, existing.step.id)) throw err('Step not reached yet.', 409);
 
-    const lastExecuted = await findLastExecutedStepState(existing.row_id, existing.step.position);
     const timingReference = lastExecuted ?? previous;
 
     const previousResolvedAt =

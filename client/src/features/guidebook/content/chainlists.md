@@ -307,7 +307,7 @@ Uploading files and saving remarks happen immediately. They cannot be undone.
 
 Some steps do not have fixed doers. When the chain reaches one, it shows as **Pending Assignment**.
 
-A doer from the previous step then does one of these:
+Whoever did the step before then does one of these:
 
 - picks who does the step from the **Doer** dropdown (limited to that step's doer list);
 - selects **Distribute** to give the step to all of its doers; or
@@ -327,9 +327,19 @@ After that:
 | You distribute | The step works like a step without Choose Doer. Any of its doers can answer it, and it counts toward every one of their scores. The card shows **Everyone** under **Doers**, and the step appears in each doer's Workspace. |
 | You skip | The step shows as **Skipped**. What happens next is the step's **Skip Action**. By default the chain carries on to the next step. |
 
-As with resolving a step, this depends only on being a doer of the previous step. Write access to Chainlists does not grant it.
+Only whoever did the step before can choose. Write access to Chainlists does not grant it.
 
-Pending assignments also appear in Workspace for the previous step's doers (Chapter 9).
+| The step before | Who chooses |
+| --- | --- |
+| Had a doer picked for it | Only that person |
+| Was distributed, or has fixed doers | Any of its doers |
+| Was skipped | Whoever did the step before that one |
+
+- If the chain jumped here, it is whoever did the step that jumped.
+- Utility steps in between are passed over.
+- Being one of this step's doers does not stop you choosing. You can even pick yourself.
+
+Pending assignments also appear in the Workspace of whoever can choose (Chapter 9).
 
 ---
 
@@ -542,7 +552,7 @@ A task appears only if all of these are true:
 Steps that wait for you to pick a doer (Chapter 5) are listed too.
 
 - They come first, ahead of your active tasks.
-- They appear only if you are a doer on the step before them and the chain has reached them.
+- They appear only if you are the one who can choose (Chapter 5) and the chain has reached them.
 - Such a card shows the **Doer** dropdown, **Distribute** and **Skip**, in place of the planned time and **Status**.
 
 **The cards**

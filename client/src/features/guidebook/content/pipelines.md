@@ -214,7 +214,7 @@ These decide what happens once the step is resolved Yes or No.
 | Inherit Time | Starts counting from the previous step's planned time (its deadline). Normally it counts from when the previous step was actually resolved. Not available on the first step. |
 | Examine Timetable | Moves the deadline to the next time the doers are available, at their usual start time. |
 | Notify Doers | Sends a reminder message to every doer once the step becomes active. |
-| Choose Doer | Lets a doer from the previous step pick which of this step's doers does it, give it to all of them with **Distribute**, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
+| Choose Doer | Lets whoever did the previous step pick which of this step's doers does it, give it to all of them with **Distribute**, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
 | Record Location | Records the doer's GPS coordinates when they resolve the step. |
 | Doer Remarks | Lets doers leave a remark of up to 250 characters on the step. Other doers can read it. |
 | File Upload | Lets doers attach files when completing the step. |
@@ -283,7 +283,7 @@ How a utility step behaves:
 - It never appears in Workspace.
 - It does not count toward Performance.
 - Its card header shows **Async** instead of a duration.
-- A step that uses **Choose Doer** may come after a utility step. Then it is assigned by the doers of the last regular step before it.
+- A step that uses **Choose Doer** may come after a utility step. Then whoever did the last regular step before it picks the doer.
 
 You can switch Utility Mode on for a step that entries have already reached. It is allowed but not checked.
 

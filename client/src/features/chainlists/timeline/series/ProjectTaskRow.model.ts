@@ -256,15 +256,19 @@ const CARD_BORDER_WIDTH = 2;
 export const LINK_CARD_WIDTH =
     CARD_BORDER_WIDTH + CARD_EDGE_GAP * 2 + START_CARD_ACTION_WIDTH + CARD_EDGE_GAP + REMARKS_PREVIEW_WIDTH;
 
-export const getRowStartCardWidth = (fieldsWidth: number): number =>
-    CARD_BORDER_WIDTH +
-    CARD_EDGE_GAP * 2 +
-    START_CARD_ACTION_WIDTH +
-    fieldsWidth +
-    ACTION_ICON_WIDTH * 2 +
-    CARD_ROW_GAP * 3;
+export const getRowStartCardWidth = (fieldsWidth: number, canRemoveRows: boolean): number => {
+    const actionCount = canRemoveRows ? 2 : 1;
+    return (
+        CARD_BORDER_WIDTH +
+        CARD_EDGE_GAP * 2 +
+        START_CARD_ACTION_WIDTH +
+        fieldsWidth +
+        ACTION_ICON_WIDTH * actionCount +
+        CARD_ROW_GAP * (actionCount + 1)
+    );
+};
 
-export const ROW_START_CARD_WIDTH = getRowStartCardWidth(START_CARD_FIELDS_MAX_WIDTH);
+export const ROW_START_CARD_WIDTH = getRowStartCardWidth(START_CARD_FIELDS_MAX_WIDTH, true);
 
 export const getRowsStartCardFieldsWidth = (rows: { form_data: RowFormField[] }[]): number => {
     const maxHeaderCount = rows.reduce((max, row) => Math.max(max, 1 + deriveTextFields(row.form_data).length), 1);

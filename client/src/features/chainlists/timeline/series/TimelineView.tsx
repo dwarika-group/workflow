@@ -167,7 +167,10 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         [steps],
     );
     const startCardFieldsWidth = useMemo(() => getRowsStartCardFieldsWidth(rows), [rows]);
-    const rowStartCardWidth = useMemo(() => getRowStartCardWidth(startCardFieldsWidth), [startCardFieldsWidth]);
+    const rowStartCardWidth = useMemo(
+        () => getRowStartCardWidth(startCardFieldsWidth, canWrite),
+        [startCardFieldsWidth, canWrite],
+    );
     const collapsedForNoRows = rowsLoaded && rows.length === 0;
     const leftColumnWidth = useMemo(
         () => (!isDesktop || isScrolledHorizontally || collapsedForNoRows ? DRAWER_WIDTH : rowStartCardWidth),

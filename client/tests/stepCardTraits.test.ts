@@ -217,10 +217,32 @@ describe('getRowsStartCardFieldsWidth', () => {
 });
 
 describe('getRowStartCardWidth', () => {
+    const BORDERS = 2;
+    const PADDING_LEFT = 6;
+    const PADDING_RIGHT = 12;
+    const SERIAL_GAP = 6;
+    const GAP = 12;
+    const ICON_BOX = 56;
+
     it('grows the total card width by exactly the difference in fields width', () => {
-        const narrow = getRowStartCardWidth(REMARKS_PREVIEW_WIDTH);
-        const wide = getRowStartCardWidth(START_CARD_FIELDS_MAX_WIDTH);
-        expect(wide - narrow).toBe(START_CARD_FIELDS_MAX_WIDTH - REMARKS_PREVIEW_WIDTH);
+        for (const canRemoveRows of [true, false]) {
+            const narrow = getRowStartCardWidth(REMARKS_PREVIEW_WIDTH, canRemoveRows);
+            const wide = getRowStartCardWidth(START_CARD_FIELDS_MAX_WIDTH, canRemoveRows);
+            expect(wide - narrow).toBe(START_CARD_FIELDS_MAX_WIDTH - REMARKS_PREVIEW_WIDTH);
+        }
+    });
+
+    it('leaves out the Remove button and its gap when rows cannot be removed', () => {
+        const withRemove = getRowStartCardWidth(REMARKS_PREVIEW_WIDTH, true);
+        const withoutRemove = getRowStartCardWidth(REMARKS_PREVIEW_WIDTH, false);
+        expect(withRemove - withoutRemove).toBe(ICON_BOX + GAP);
+    });
+
+    it('fits the serial, the fields and the buttons exactly inside the border and padding', () => {
+        const frame = BORDERS + PADDING_LEFT + PADDING_RIGHT;
+        const content = START_CARD_ACTION_WIDTH + SERIAL_GAP + REMARKS_PREVIEW_WIDTH + GAP;
+        expect(getRowStartCardWidth(REMARKS_PREVIEW_WIDTH, true)).toBe(frame + content + ICON_BOX + GAP + ICON_BOX);
+        expect(getRowStartCardWidth(REMARKS_PREVIEW_WIDTH, false)).toBe(frame + content + ICON_BOX);
     });
 });
 

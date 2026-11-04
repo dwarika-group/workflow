@@ -1,6 +1,7 @@
 import { buildYearWhere, getDateTokens, matchesAny } from 'util/search.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { emitToAll } from 'core/emitter';
+import logger from 'util/logger.util';
 import { REDIS_TTL, PAGE_SIZE, WORKSPACE_LIST_IDS_KEY, WORKSPACE_SEARCH_IDS_KEY } from './workspace.constants';
 import { WORKSPACE_TASK_KEY } from 'modules/chainlists/timeline/timeline.constants';
 import { err } from 'util/errors.util';
@@ -181,10 +182,18 @@ export const queryWorkspaceTasks = async (
 
 export const broadcastNewWorkspaceTasks = async (taskIds: string[]): Promise<void> => {
     if (taskIds.length === 0) return;
-    const [rows, chosenDoerRows] = await Promise.all([findWorkspaceTasksByIds(taskIds), findChosenDoerIds(taskIds)]);
-    const chosenDoerById = new Map(chosenDoerRows.map((t) => [t.id, t.doer_id]));
-    rows.forEach((row) => {
-        const task = shapeBroadcastWorkspaceTask(row, chosenDoerById.get(row.id) ?? null);
-        emitToAll('chainlists:workspace:task:create', { task });
-    });
+    try {
+        const [rows, chosenDoerRows] = await Promise.all([
+            findWorkspaceTasksByIds(taskIds),
+            findChosenDoerIds(taskIds),
+        ]);
+        const chosenDoerById = new Map(chosenDoerRows.map((t) => [t.id, t.doer_id]));
+        rows.forEach((row) => {
+            if (!row.row || !row.project || !row.blueprint || !row.step) return;
+            const task = shapeBroadcastWorkspaceTask(row, chosenDoerById.get(row.id) ?? null);
+            emitToAll('chainlists:workspace:task:create', { task });
+        });
+    } catch (e) {
+        logger.warn(`[Workspace] Could not broadcast new tasks: ${(e as Error).message}`);
+    }
 };

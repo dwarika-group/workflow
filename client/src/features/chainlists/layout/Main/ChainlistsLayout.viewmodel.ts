@@ -2,7 +2,12 @@ import { useState, useEffect, useMemo, useRef, useCallback, startTransition } fr
 import { useIsDesktop } from 'hooks/useResponsive';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
-import { keepChainlistSlots, restoreChainlistSlots } from 'features/chainlists/shared/utility/slots';
+import {
+    forgetChainlistProject,
+    keepChainlistSlots,
+    restoreChainlistSlots,
+} from 'features/chainlists/shared/utility/slots';
+import { removeCachedTimeline } from 'features/chainlists/timeline/series/TimelineView.cache';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
@@ -43,6 +48,7 @@ import {
     timelineTabId,
     timelinePositionFromTabId,
     closeTimelineTab,
+    dropTimelineTab,
 } from './ChainlistsLayout.model';
 
 export function useChainlistsLayoutViewModel() {
@@ -177,6 +183,8 @@ export function useChainlistsLayoutViewModel() {
     slotOrderRef.current = slotOrder;
     const slotStatesRef = useRef(slotStates);
     slotStatesRef.current = slotStates;
+    const timelinePositionRef = useRef(timelinePosition);
+    timelinePositionRef.current = timelinePosition;
 
     const otherSelectedProjectIds = useMemo(
         () =>
@@ -323,16 +331,35 @@ export function useChainlistsLayoutViewModel() {
             });
     }, [page, enqueue, reconnectTick]);
 
-    const removeProjectAndSlot = (id: string) => {
+    const removeProjectAndSlot = (id: string, slotIndex?: number) => {
         setProjects((prev) => prev.filter((p) => p.id !== id));
-        if (ownerIdRef.current) void removeCachedProject(ownerIdRef.current, id);
+        if (ownerIdRef.current) {
+            void removeCachedProject(ownerIdRef.current, id);
+            void removeCachedTimeline(ownerIdRef.current, id);
+            forgetChainlistProject(ownerIdRef.current, id);
+        }
 
         const currentSlotOrder = slotOrderRef.current;
         const currentSlotStates = slotStatesRef.current;
-        const removedPosition = currentSlotOrder.findIndex((idx) => currentSlotStates[idx]?.selectedProject?.id === id);
-        if (removedPosition !== -1 && currentSlotOrder.length > 1) {
-            setSlotOrder(currentSlotOrder.filter((_, i) => i !== removedPosition));
-        }
+        const removedPosition =
+            slotIndex !== undefined
+                ? currentSlotOrder.indexOf(slotIndex)
+                : currentSlotOrder.findIndex((idx) => currentSlotStates[idx]?.selectedProject?.id === id);
+        if (removedPosition === -1 || currentSlotOrder.length <= 1) return;
+        const currentPosition = timelinePositionRef.current;
+        const dropped = dropTimelineTab(currentSlotOrder, removedPosition, currentPosition);
+        autoExtendedFromLengthRef.current = null;
+        clearSlotStates([currentSlotOrder[removedPosition]!]);
+        setSlotOrder(dropped.slotOrder);
+        if (currentPosition === -1 || dropped.position === currentPosition) return;
+        const nextTab = timelineTabId(dropped.position);
+        setTabState(nextTab);
+        scoped.set(ScopedKey.tab.chainlist, nextTab);
+    };
+
+    const handleTimelineUnavailable = (slotIndex: number, id: string) => {
+        const shownId = slotStatesRef.current[slotIndex]?.selectedProject?.id;
+        removeProjectAndSlot(id, !shownId || shownId === id ? slotIndex : undefined);
     };
 
     useSocketEvents(
@@ -485,6 +512,7 @@ export function useChainlistsLayoutViewModel() {
         tab,
         setTab,
         handleCloseTimeline,
+        handleTimelineUnavailable,
         tabsWithBadges,
         handleFabClick,
         noBlueprints,

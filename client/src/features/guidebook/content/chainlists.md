@@ -49,6 +49,7 @@ Good to know:
 - Once a project is loaded, the **+** button goes away. To switch, use **Select project** in the project card's options menu (Chapter 7).
 - A project that is already open in another Timeline tab is not offered again.
 - The app remembers the last project you viewed in each Timeline tab.
+- If that project is deleted, or you can no longer open it, its tab closes the next time it tries to load. A toast says "Failed to load timeline". The other tabs stay as they are.
 - It also remembers which linked-blueprint tab you had open. When you reopen the project, you return to the same tab, at the same horizontal scroll position. It does not reset to the main blueprint tab.
 - Timelines work only on a desktop-width screen. On a narrow (mobile) screen you see only Workspace (Chapter 9).
 
@@ -82,7 +83,7 @@ The view has three parts:
 - **Top:** the chain of steps.
 - **Below:** a grid of step cards. There is one row per submission and one column per step.
 
-Rows are listed by serial number, highest first. See 3.3 to reverse this.
+Rows are listed by serial number, highest first. Rows that share a serial number, such as linked entries for the same parent row, are listed newest first. See 3.3 to reverse this.
 
 Each row starts with its own **Start Card**. It shows:
 
@@ -182,7 +183,7 @@ The filter button opens **Filter results**.
 
 | Filter | What it does |
 | --- | --- |
-| **Order** | **Newest** (highest serial number first, the default) or **Oldest** |
+| **Order** | **Newest** (highest serial number first, the default) or **Oldest**. Entries with the same serial number are sorted by when they were created, in the same direction. |
 | **Year** | Starts as the current year. It keeps entries created in that year, plus any entry from another year that still has an active step waiting to be resolved. This way, unfinished work never drops out of view. |
 
 While you are searching, Year is applied strictly. Only entries created in that year are matched.

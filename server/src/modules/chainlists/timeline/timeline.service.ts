@@ -40,6 +40,7 @@ import type {
     TaskAttachment,
 } from './timeline.types';
 import {
+    compareRowsByOrder,
     createMissingTasks,
     createTimelineRowWithCascade,
     deleteTimelineRowWithReversal,
@@ -214,9 +215,7 @@ export const removeRow = async (
 
 const mergeRowsByOrder = (rows: RowRow[], order: string): RowRow[] => {
     const byId = new Map(rows.map((r) => [r.id, r]));
-    return [...byId.values()].sort((a, b) =>
-        order === 'OLDEST' ? a.serial_number - b.serial_number : b.serial_number - a.serial_number,
-    );
+    return [...byId.values()].sort(compareRowsByOrder(order));
 };
 
 const resolveReachableBlueprintIds = async (rootBlueprintId: string): Promise<string[]> => {

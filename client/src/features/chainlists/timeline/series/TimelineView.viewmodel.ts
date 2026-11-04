@@ -17,13 +17,17 @@ import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import { socket } from 'services/socketClient';
 import type { SocketChainlistTask } from 'services/socketClient';
-import { ChainlistTimelineService } from 'features/chainlists/shared/service/ChainlistTimelineService';
+import {
+    ChainlistTimelineService,
+    TimelineUnavailableError,
+} from 'features/chainlists/shared/service/ChainlistTimelineService';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { syncFileCache, primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
 import { collectRowFileUrls } from 'features/chainlists/timeline/utility/rowAttachments';
 import { mergeLinkFormData, negateFormFields } from 'features/chainlists/timeline/utility/formulaFields';
 import { getCurrentCoordinates } from 'utils/geolocation';
 import { buildLinkGraph, isReachableInGraph } from 'features/chainlists/timeline/utility/blueprintReachability';
+import { insertTimelineRow, sortTimelineRows } from 'features/chainlists/timeline/utility/rowOrder';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { BlueprintRows, NewRowEvent, TaskRow, TimelineViewModelInput } from './TimelineView.types';
 import type {
@@ -67,9 +71,7 @@ const applyRowUpsert = (
     const exists = bucket.rows.some((r) => r.id === row.id);
     const nextRows = exists
         ? bucket.rows.map((r) => (r.id === row.id ? row : r))
-        : order === 'NEWEST'
-          ? [row, ...bucket.rows]
-          : [...bucket.rows, row];
+        : insertTimelineRow(bucket.rows, row, order);
     return { ...prev, [project_id]: { ...buckets, [blueprint_id]: { ...bucket, rows: nextRows } } };
 };
 
@@ -79,18 +81,12 @@ const replaceTempRow = (
     tempId: string,
     order: 'NEWEST' | 'OLDEST',
 ): BucketsByProject => {
-    const { project_id, blueprint_id, row } = event;
+    const { project_id, blueprint_id } = event;
     const buckets = prev[project_id] ?? {};
     const bucket = buckets[blueprint_id];
-    const rows = !bucket
-        ? null
-        : bucket.rows.some((r) => r.id === row.id)
-          ? bucket.rows.filter((r) => r.id !== tempId)
-          : bucket.rows.some((r) => r.id === tempId)
-            ? bucket.rows.map((r) => (r.id === tempId ? row : r))
-            : null;
-    if (!bucket || !rows) return applyRowUpsert(prev, event, order);
-    return { ...prev, [project_id]: { ...buckets, [blueprint_id]: { ...bucket, rows } } };
+    if (!bucket) return applyRowUpsert(prev, event, order);
+    const withoutTemp = { ...bucket, rows: bucket.rows.filter((r) => r.id !== tempId) };
+    return applyRowUpsert({ ...prev, [project_id]: { ...buckets, [blueprint_id]: withoutTemp } }, event, order);
 };
 
 const applySearchRowUpsert = (
@@ -103,9 +99,7 @@ const applySearchRowUpsert = (
     const exists = bucket.rows.some((r) => r.id === row.id);
     const nextRows = exists
         ? bucket.rows.map((r) => (r.id === row.id ? row : r))
-        : order === 'NEWEST'
-          ? [row, ...bucket.rows]
-          : [...bucket.rows, row];
+        : insertTimelineRow(bucket.rows, row, order);
     return { ...prev, [blueprint_id]: { ...bucket, rows: nextRows } };
 };
 
@@ -116,6 +110,7 @@ export function useTimelineViewModel({
     blueprints,
     filters,
     currentEmployeeId,
+    onTimelineUnavailable,
 }: TimelineViewModelInput) {
     const { page } = useNavigationContext();
     const hasWriteAccess = useHasWriteAccess('CHAINLISTS');
@@ -211,6 +206,14 @@ export function useTimelineViewModel({
         fetchedProjectIdsRef.current.clear();
     }, [reconnectTick]);
 
+    const handleListRowsFailure = (projectId: string, error: unknown) => {
+        if (error instanceof TimelineUnavailableError) {
+            if (selectedProjectIdRef.current === projectId) clearSelectedProject();
+            onTimelineUnavailable(projectId);
+        }
+        enqueue({ message: 'Failed to load timeline' });
+    };
+
     useEffect(() => {
         if (page !== 'CHAINLISTS' || !selectedProjectId || fetchedProjectIdsRef.current.has(selectedProjectId)) return;
         const projectId = selectedProjectId;
@@ -223,7 +226,12 @@ export function useTimelineViewModel({
                 bucket.rows.push(c.row);
                 cachedBuckets[c.blueprint_id] = bucket;
             }
-            startTransition(() => setRowsByProject((prev) => ({ ...prev, [projectId]: cachedBuckets })));
+            for (const bucket of Object.values(cachedBuckets)) {
+                bucket.rows = sortTimelineRows(bucket.rows, filters.order);
+            }
+            startTransition(() =>
+                setRowsByProject((prev) => (prev[projectId] ? prev : { ...prev, [projectId]: cachedBuckets })),
+            );
         }
         ChainlistTimelineService.listRows(projectId, filters.order, filters.year)
             .then((blueprints) => {
@@ -236,9 +244,9 @@ export function useTimelineViewModel({
                     }
                 }
             })
-            .catch(() => {
+            .catch((error: unknown) => {
                 fetchedProjectIdsRef.current.delete(projectId);
-                enqueue({ message: 'Failed to load timeline' });
+                handleListRowsFailure(projectId, error);
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, selectedProjectId, enqueue, reconnectTick]);
@@ -268,7 +276,7 @@ export function useTimelineViewModel({
                     }
                 }
             })
-            .catch(() => enqueue({ message: 'Failed to load timeline' }));
+            .catch((error: unknown) => handleListRowsFailure(projectId, error));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.order, filters.year]);
 

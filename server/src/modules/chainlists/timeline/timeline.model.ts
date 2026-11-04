@@ -33,6 +33,24 @@ export type RowRow = Prisma.ChainlistRowGetPayload<{ select: typeof ROW_SELECT }
 
 const dedupeTasks = (tasks: TaskRow[]): TaskRow[] => [...new Map(tasks.map((t) => [t.id, t])).values()];
 
+const rowOrderBy = (order: string): Prisma.ChainlistRowOrderByWithRelationInput[] => {
+    const direction = order === 'OLDEST' ? 'asc' : 'desc';
+    return [{ serial_number: direction }, { created_at: direction }, { id: direction }];
+};
+
+export const compareRowsByOrder =
+    (order: string) =>
+    (
+        a: Pick<RowRow, 'id' | 'serial_number' | 'created_at'>,
+        b: Pick<RowRow, 'id' | 'serial_number' | 'created_at'>,
+    ) => {
+        const ascending =
+            a.serial_number - b.serial_number ||
+            a.created_at.getTime() - b.created_at.getTime() ||
+            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+        return order === 'OLDEST' ? ascending : -ascending;
+    };
+
 export const findBlueprints = (where: Prisma.PipelineBlueprintWhereInput, order: string): Promise<BlueprintRow[]> =>
     prisma.pipelineBlueprint.findMany({
         where,
@@ -196,7 +214,7 @@ export const findTimelineRowsByProject = (
     prisma.chainlistRow.findMany({
         where: { project_id: projectId, blueprint_id: { in: blueprintIds }, ...where },
         select: ROW_SELECT,
-        orderBy: { serial_number: order === 'OLDEST' ? 'asc' : 'desc' },
+        orderBy: rowOrderBy(order),
     });
 
 export const findPendingRowsByProject = (projectId: string, blueprintIds: string[]): Promise<RowRow[]> =>

@@ -20,6 +20,19 @@ export function closeTimelineTab(slotOrder: number[], position: number): { slotO
     return { slotOrder: remaining, position: Math.max(position - 1, 0) };
 }
 
+export function dropTimelineTab(
+    slotOrder: number[],
+    dropped: number,
+    current: number,
+): { slotOrder: number[]; position: number } {
+    if (dropped < 0 || dropped >= slotOrder.length || slotOrder.length <= 1) return { slotOrder, position: current };
+    if (dropped === current) return closeTimelineTab(slotOrder, dropped);
+    return {
+        slotOrder: slotOrder.filter((_, i) => i !== dropped),
+        position: current > dropped ? current - 1 : current,
+    };
+}
+
 export const canSeeProject = (
     project: Pick<SocketChainlistProject, 'blueprint' | 'doer_mode' | 'doer_list'>,
     blueprints: ChainlistBlueprintData[],

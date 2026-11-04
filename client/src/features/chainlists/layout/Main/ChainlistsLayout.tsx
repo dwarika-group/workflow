@@ -24,6 +24,7 @@ export default function ChainlistsLayout() {
         tab,
         setTab,
         handleCloseTimeline,
+        handleTimelineUnavailable,
         tabsWithBadges,
         handleFabClick,
         noBlueprints,
@@ -122,6 +123,7 @@ export default function ChainlistsLayout() {
                         blueprints={blueprints}
                         filters={filters}
                         onCloseProject={handleCloseTimeline}
+                        onTimelineUnavailable={handleTimelineUnavailable}
                         onStateChange={handleSlotStateChange}
                     />
                 </Box>

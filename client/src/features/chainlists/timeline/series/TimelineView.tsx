@@ -50,6 +50,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         blueprints,
         filters,
         onCloseProject,
+        onTimelineUnavailable,
         onStateChange,
     },
     ref,
@@ -62,6 +63,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         blueprints,
         filters,
         currentEmployeeId,
+        onTimelineUnavailable: (projectId) => onTimelineUnavailable(slotIndex, projectId),
     });
     const {
         dialogOpen,

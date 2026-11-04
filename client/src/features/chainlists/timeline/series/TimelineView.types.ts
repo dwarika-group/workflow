@@ -47,6 +47,7 @@ export interface TimelineViewModelInput {
     blueprints: ChainlistBlueprintData[];
     filters: SearchFilters;
     currentEmployeeId: string | null;
+    onTimelineUnavailable: (projectId: string) => void;
 }
 
 export interface TimelineSlotState {
@@ -77,5 +78,6 @@ export interface TimelineViewOwnProps {
     blueprints: ChainlistBlueprintData[];
     filters: SearchFilters;
     onCloseProject: () => void;
+    onTimelineUnavailable: (slotIndex: number, projectId: string) => void;
     onStateChange: (slotIndex: number, state: TimelineSlotState) => void;
 }

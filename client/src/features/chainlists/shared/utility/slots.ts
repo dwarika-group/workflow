@@ -20,12 +20,27 @@ export function keepChainlistSlots(keep: boolean): void {
     keepSavedSlots = keep;
 }
 
+const withoutProject = (slots: Record<number, string>, projectId: string): Record<number, string> =>
+    Object.fromEntries(Object.entries(slots).filter(([, id]) => id !== projectId));
+
 export function setChainlistSlot(employeeId: string, position: number, projectId: string | null): void {
     if (!projectId && keepSavedSlots) return;
     const slots = getChainlistSlots(employeeId);
-    if (projectId) slots[position] = projectId;
-    else delete slots[position];
+    if (projectId) {
+        const kept = withoutProject(slots, projectId);
+        kept[position] = projectId;
+        safeSet(chainlistSlotsKey(employeeId), JSON.stringify(kept));
+        return;
+    }
+    delete slots[position];
     safeSet(chainlistSlotsKey(employeeId), JSON.stringify(slots));
+}
+
+export function forgetChainlistProject(employeeId: string, projectId: string): void {
+    const slots = getChainlistSlots(employeeId);
+    const kept = withoutProject(slots, projectId);
+    if (Object.keys(kept).length === Object.keys(slots).length) return;
+    safeSet(chainlistSlotsKey(employeeId), JSON.stringify(kept));
 }
 
 export function restoreChainlistSlots(employeeId: string, max: number): string[] {

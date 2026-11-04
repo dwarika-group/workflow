@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { restoreChainlistSlots, setChainlistSlot } from 'features/chainlists/shared/utility/slots';
+import {
+    forgetChainlistProject,
+    keepChainlistSlots,
+    restoreChainlistSlots,
+    setChainlistSlot,
+} from 'features/chainlists/shared/utility/slots';
 
 const store = new Map<string, string>();
 const setItem = vi.fn((key: string, value: string) => void store.set(key, value));
@@ -59,5 +64,39 @@ describe('setChainlistSlot', () => {
         setChainlistSlot('e1', 1, 'B');
         setChainlistSlot('e1', 0, null);
         expect(savedRecord()).toEqual({ 1: 'B' });
+    });
+});
+
+describe('saving a project to a tab', () => {
+    it('never keeps the same project under two tabs', () => {
+        setChainlistSlot('e1', 0, 'A');
+        setChainlistSlot('e1', 2, 'B');
+        setChainlistSlot('e1', 1, 'B');
+        expect(savedRecord()).toEqual({ 0: 'A', 1: 'B' });
+    });
+});
+
+describe('forgetChainlistProject', () => {
+    it('drops every tab saved for a project that cannot be opened any more', () => {
+        setChainlistSlot('e1', 0, 'A');
+        setChainlistSlot('e1', 1, 'B');
+        forgetChainlistProject('e1', 'A');
+        expect(savedRecord()).toEqual({ 1: 'B' });
+        expect(restoreChainlistSlots('e1', 3)).toEqual(['B']);
+    });
+
+    it('drops it even while the module is closed', () => {
+        setChainlistSlot('e1', 0, 'A');
+        keepChainlistSlots(true);
+        forgetChainlistProject('e1', 'A');
+        keepChainlistSlots(false);
+        expect(savedRecord()).toEqual({});
+    });
+
+    it('writes nothing when the project was not saved', () => {
+        setChainlistSlot('e1', 0, 'A');
+        setItem.mockClear();
+        forgetChainlistProject('e1', 'Z');
+        expect(setItem).not.toHaveBeenCalled();
     });
 });

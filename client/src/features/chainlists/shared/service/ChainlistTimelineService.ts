@@ -61,6 +61,13 @@ interface RowCreateResponse {
     newRows: NewRowEvent[];
 }
 
+export class TimelineUnavailableError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'TimelineUnavailableError';
+    }
+}
+
 export const ChainlistTimelineService = {
     async getOptions(): Promise<TimelineOptionsResponse> {
         const res = await apiCall<TimelineOptionsResponse>(ApiEndpoint.chainlist.timelineOptions);
@@ -76,7 +83,12 @@ export const ChainlistTimelineService = {
         const res = await api.get<RowListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.timelineListRows, { projectId })}?${rowListQuery(order, year)}`,
         );
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load timeline rows');
+        if (!res.success || !res.data) {
+            if (res.httpStatus === 404 || res.httpStatus === 403) {
+                throw new TimelineUnavailableError(res.message || 'Failed to load timeline rows');
+            }
+            throwOnFailure(res, 'Failed to load timeline rows');
+        }
         return res.data.blueprints;
     },
 

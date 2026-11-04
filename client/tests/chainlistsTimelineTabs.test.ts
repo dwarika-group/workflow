@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeTimelineTab } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
+import { closeTimelineTab, dropTimelineTab } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
 
 describe('closeTimelineTab', () => {
     it('falls back to the previous timeline when a middle one is closed', () => {
@@ -32,5 +32,30 @@ describe('closeTimelineTab', () => {
         const result = closeTimelineTab(order, 2);
         expect(result.slotOrder).toEqual([3, 0, 1]);
         expect(order).toEqual([3, 0, 2, 1]);
+    });
+});
+
+describe('dropTimelineTab', () => {
+    it('lands where closing would when the dropped tab is the one being viewed', () => {
+        expect(dropTimelineTab([0, 1, 2], 1, 1)).toEqual(closeTimelineTab([0, 1, 2], 1));
+        expect(dropTimelineTab([0, 1, 2], 0, 0)).toEqual(closeTimelineTab([0, 1, 2], 0));
+    });
+
+    it('keeps showing the same timeline when a tab before it is dropped', () => {
+        expect(dropTimelineTab([0, 1, 2], 0, 2)).toEqual({ slotOrder: [1, 2], position: 1 });
+    });
+
+    it('keeps showing the same timeline when a tab after it is dropped', () => {
+        expect(dropTimelineTab([0, 1, 2], 2, 0)).toEqual({ slotOrder: [0, 1], position: 0 });
+    });
+
+    it('leaves the Workspace tab alone', () => {
+        expect(dropTimelineTab([0, 1, 2], 1, -1)).toEqual({ slotOrder: [0, 2], position: -1 });
+    });
+
+    it('never drops the last remaining tab, or a tab that is not there', () => {
+        expect(dropTimelineTab([0], 0, 0)).toEqual({ slotOrder: [0], position: 0 });
+        expect(dropTimelineTab([0, 1], 5, 0)).toEqual({ slotOrder: [0, 1], position: 0 });
+        expect(dropTimelineTab([0, 1], -1, 1)).toEqual({ slotOrder: [0, 1], position: 1 });
     });
 });

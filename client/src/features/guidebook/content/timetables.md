@@ -194,6 +194,7 @@ After submitting:
 
 - A **30-second undo window** opens.
 - If you tap **Undo**, the entries are removed. The form reopens with your data pre-filled, so nothing is lost.
+- If you have moved to another module by then, the app brings you back to Timetables first.
 - Once the window closes, any leaves already recorded on those dates are removed or converted. See 6.2.
 
 ## 4.2 Modifying a Closure

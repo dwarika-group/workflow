@@ -3,6 +3,7 @@ import { useIsDesktop } from 'hooks/useResponsive';
 import { useAuthContext } from 'providers/AuthProvider';
 import { apiInterceptor, operationQueue, queueSignal } from 'services/apiClient';
 import { socket } from 'services/socketClient';
+import { keepSocketAlive } from 'services/socketKeepAlive';
 import { useMenuContext } from 'providers/MenuProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import { useNoteContext } from 'providers/NoteProvider';
@@ -237,7 +238,7 @@ export function useResponsiveDrawers() {
 }
 
 export function useSessionSync() {
-    const { user, logout, setPermissions, updateUser } = useAuthContext();
+    const { user, permissions, logout, setPermissions, updateUser } = useAuthContext();
     const { setEmployees, subscribeEmployeeUpdated, subscribeSessionInvalidated } = useEmployeeContext();
     const { setWeeks, setHolidays, setClosures, setLeaves } = useCalendarContext();
     const { navigate } = useNavigationContext();
@@ -281,31 +282,30 @@ export function useSessionSync() {
 
     useEffect(() => {
         if (!user) return;
-        let isFirstConnect = true;
-        socket.connect();
-
-        const onConnect = () => {
-            if (!isFirstConnect) {
-                void EmployeeService.getList()
-                    .then((list) => setEmployees((prev) => mergeById(prev, list)))
-                    .catch(() => {});
-                socket.emitLocal('app:socket:reconnected');
-            }
-            isFirstConnect = false;
-        };
-        const onConnectError = (err: Error) => {
-            if (err.message.includes('Authentication')) apiInterceptor.triggerRefresh();
-        };
-
-        socket.on('connect', onConnect);
-        socket.on('connect_error', onConnectError);
-        return () => {
-            socket.off('connect', onConnect);
-            socket.off('connect_error', onConnectError);
-            socket.disconnect();
-        };
+        return keepSocketAlive(() => {
+            apiInterceptor.triggerRefresh();
+            void EmployeeService.getList()
+                .then((list) => setEmployees((prev) => mergeById(prev, list)))
+                .catch(() => {});
+            socket.emitLocal('app:socket:reconnected');
+        });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.id, setEmployees]);
+
+    const accessKey = permissions
+        ? permissions
+              .map((p) => `${p.module}:${p.type}`)
+              .sort()
+              .join(',')
+        : null;
+    const seenAccessKeyRef = useRef(accessKey);
+    useEffect(() => {
+        const previous = seenAccessKeyRef.current;
+        seenAccessKeyRef.current = accessKey;
+        if (previous !== null && accessKey !== null && previous !== accessKey) {
+            socket.emitLocal('app:socket:reconnected');
+        }
+    }, [accessKey]);
 
     useEffect(() => {
         return subscribeEmployeeUpdated((employee) => {

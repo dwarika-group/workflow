@@ -1,6 +1,7 @@
 import path from 'path';
 import { Worker } from 'worker_threads';
 import logger from 'util/logger.util';
+import { emitToAll } from 'core/emitter';
 import { register } from 'job/manager.job';
 import { isZonedMidnightHour, toZonedUTCDay, toZonedDateKey, toNaiveZonedTimestamp } from 'util/timezone.util';
 import { SYSTEM_DEVICE_ID } from 'modules/attendance/devices/devices.constants';
@@ -67,7 +68,7 @@ export const run = async (): Promise<void> => {
                         continue;
                     }
 
-                    await createAttendanceBatch(
+                    const records = await createAttendanceBatch(
                         winners.map(({ center }, i) => ({
                             employee_id: employeeId,
                             device_id: SYSTEM_DEVICE_ID,
@@ -75,6 +76,7 @@ export const run = async (): Promise<void> => {
                             checked_at: toNaiveZonedTimestamp(center),
                         })),
                     );
+                    records.forEach((record) => emitToAll('attendance:records:create', { record }));
                     await markExecutedBatch(winners);
 
                     const winnerIds = new Set(winners.map((w) => w.id));

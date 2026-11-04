@@ -111,7 +111,15 @@ Signing in also loads the access your organization gave you.
 - The Guidebook is always shown.
 - For each module, your access is **read** (you can view) or **write** (you can also create and change things).
 
-If an administrator changes your modules while you are signed in, the app updates automatically. You do not need to sign out and in again.
+If an administrator changes your modules while you are signed in, the app updates automatically. You do not need to sign out and in again. The module you have open reloads to match your new access.
+
+## 2.4 Staying Up to Date
+
+- Changes made by others, or by you on another device, appear by themselves. You do not need to refresh the page.
+- If your connection drops, for example while your laptop sleeps, the app reconnects on its own. Each section then catches up on anything it missed.
+- When you open a module, it loads the latest data.
+- Opening another module closes any dialog you have open in the one you leave, except in Employees and Timetables. Save first if you want to keep what you typed.
+- Changes still counting down in an undo toast are not affected. They finish as normal, and **Undo** still brings back the form.
 
 ---
 

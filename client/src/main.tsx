@@ -11,11 +11,12 @@ import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import { light, dark, globalCss } from './config/theme';
 import { LayoutProvider } from './providers/LayoutProvider';
+import { useHeldModules } from './providers/ToastProvider';
 import { AuthProvider, useAuthContext, useMyPermissions, hasModuleAccess } from './providers/AuthProvider';
 import { EmployeeProvider } from './providers/EmployeeProvider';
 import { MenuProvider } from './providers/MenuProvider';
 import { NoteProvider } from './providers/NoteProvider';
-import { useNavigationContext } from './routes/NavigationContext';
+import { useNavigationContext, shouldMountModule } from './routes/NavigationContext';
 import type { ModuleId } from './routes/NavigationContext';
 import { PublicFormPage } from './features/chainlists/public';
 import { CalendarProvider } from './providers/CalendarProvider';
@@ -49,19 +50,16 @@ const modulePlaceholder = (
     </Box>
 );
 
-function Root() {
+function ModulePages() {
     const { page } = useNavigationContext();
     const { user } = useAuthContext();
     const myPermissions = useMyPermissions();
-    const [visited, setVisited] = useState<Set<ModuleId>>(() => new Set([page]));
-
-    if (!visited.has(page)) setVisited((prev) => (prev.has(page) ? prev : new Set(prev).add(page)));
-
-    if (!user) return null;
+    const heldModules = useHeldModules();
+    const shouldMount = (id: ModuleId) => shouldMountModule(id, page, heldModules);
 
     return (
-        <LayoutProvider>
-            {visited.has('CHECKLISTS') && (
+        <>
+            {shouldMount('CHECKLISTS') && (
                 <Box sx={pageSx(page === 'CHECKLISTS')}>
                     {hasModuleAccess(myPermissions, 'CHECKLISTS') && (
                         <Suspense fallback={modulePlaceholder}>
@@ -70,7 +68,7 @@ function Root() {
                     )}
                 </Box>
             )}
-            {visited.has('CHAINLISTS') && (
+            {shouldMount('CHAINLISTS') && (
                 <Box sx={pageSx(page === 'CHAINLISTS')}>
                     {hasModuleAccess(myPermissions, 'CHAINLISTS') && (
                         <Suspense fallback={modulePlaceholder}>
@@ -79,7 +77,7 @@ function Root() {
                     )}
                 </Box>
             )}
-            {visited.has('PIPELINES') && (
+            {shouldMount('PIPELINES') && (
                 <Box sx={pageSx(page === 'PIPELINES')}>
                     {hasModuleAccess(myPermissions, 'PIPELINES') && (
                         <Suspense fallback={modulePlaceholder}>
@@ -88,7 +86,7 @@ function Root() {
                     )}
                 </Box>
             )}
-            {visited.has('PERFORMANCE') && (
+            {shouldMount('PERFORMANCE') && (
                 <Box sx={pageSx(page === 'PERFORMANCE')}>
                     {hasModuleAccess(myPermissions, 'PERFORMANCE') && (
                         <Suspense fallback={modulePlaceholder}>
@@ -97,7 +95,7 @@ function Root() {
                     )}
                 </Box>
             )}
-            {visited.has('ATTENDANCE') && (
+            {shouldMount('ATTENDANCE') && (
                 <Box sx={pageSx(page === 'ATTENDANCE')}>
                     {hasModuleAccess(myPermissions, 'ATTENDANCE') && (
                         <Suspense fallback={modulePlaceholder}>
@@ -106,7 +104,7 @@ function Root() {
                     )}
                 </Box>
             )}
-            {visited.has('EMPLOYEES') && (
+            {shouldMount('EMPLOYEES') && (
                 <Box sx={pageSx(page === 'EMPLOYEES')}>
                     {hasModuleAccess(myPermissions, 'EMPLOYEES') && (
                         <Suspense fallback={modulePlaceholder}>
@@ -115,7 +113,7 @@ function Root() {
                     )}
                 </Box>
             )}
-            {visited.has('BROADCASTS') && (
+            {shouldMount('BROADCASTS') && (
                 <Box sx={pageSx(page === 'BROADCASTS')}>
                     {hasModuleAccess(myPermissions, 'BROADCASTS') && (
                         <Suspense fallback={modulePlaceholder}>
@@ -124,7 +122,7 @@ function Root() {
                     )}
                 </Box>
             )}
-            {visited.has('TIMETABLES') && (
+            {shouldMount('TIMETABLES') && (
                 <Box sx={pageSx(page === 'TIMETABLES')}>
                     {hasModuleAccess(myPermissions, 'TIMETABLES') && (
                         <Suspense fallback={modulePlaceholder}>
@@ -133,13 +131,25 @@ function Root() {
                     )}
                 </Box>
             )}
-            {visited.has('GUIDEBOOK') && (
+            {shouldMount('GUIDEBOOK') && (
                 <Box sx={pageSx(page === 'GUIDEBOOK')}>
                     <Suspense fallback={modulePlaceholder}>
                         <GuidebookLayout key={user?.id} />
                     </Suspense>
                 </Box>
             )}
+        </>
+    );
+}
+
+function Root() {
+    const { user } = useAuthContext();
+
+    if (!user) return null;
+
+    return (
+        <LayoutProvider>
+            <ModulePages />
         </LayoutProvider>
     );
 }

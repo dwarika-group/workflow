@@ -98,6 +98,10 @@ export function usePipelinesLayoutViewModel() {
     useEffect(() => {
         blueprintsRef.current = blueprints;
     }, [blueprints]);
+    const canWriteRef = useRef(canWrite);
+    useEffect(() => {
+        canWriteRef.current = canWrite;
+    }, [canWrite]);
     const pendingSteps = useIdSet();
     const pendingForm = useIdSet();
     const markPending = pendingSteps.add;
@@ -605,6 +609,10 @@ export function usePipelinesLayoutViewModel() {
                     prev ? prev.map((b) => (b.id === project.blueprint.id ? { ...b, has_projects: true } : b)) : prev,
                 );
                 if (!projectsFetchedRef.current) return;
+                const employeeId = ownerIdRef.current;
+                const blueprint = blueprintsRef.current.find((b) => b.id === project.blueprint.id);
+                const isDoer = !!employeeId && !!blueprint?.steps.some((s) => s.doer_ids.includes(employeeId));
+                if (!canWriteRef.current && !isDoer) return;
                 const pendingTempIds = pendingProjectTempIdsRef.current;
                 setProjects((prev) => {
                     if (prev.some((p) => p.id === project.id)) return prev;

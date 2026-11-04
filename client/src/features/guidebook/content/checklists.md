@@ -279,7 +279,7 @@ Tap **Save**.
 
 1. The task appears in your list at once in a **pending state**. Its checkbox and options button are disabled.
 2. A **30-second undo window** opens, with a countdown and an **Undo** button.
-3. If you tap **Undo**, the pending task is removed from the list. The form reopens with your data filled in, so you can change it or discard it.
+3. If you tap **Undo**, the pending task is removed from the list. The form reopens with your data filled in, so you can change it or discard it. If you have moved to another module by then, the app brings you back to Checklists first.
 4. If you dismiss the notification with its **×** button, the task is sent straight away.
 
 When the window closes, the task is sent to the server.
@@ -448,16 +448,17 @@ What happens next:
 
 When you switch between frequencies, the dialog reuses lists it has already fetched. It does not make a new request.
 
-- The lists are kept in memory for the life of the page.
-- Closing and reopening the dialog in the same session reuses them.
+- The lists are kept in memory while you stay in Checklists.
+- Closing and reopening the dialog reuses them.
 - They are kept up to date automatically, on every device you are signed in on.
+- If your connection drops and comes back, they are fetched again. Nothing that changed in between is missed.
 
 Updates that happen automatically:
 
 - **A new repeating task is created.** The new rule is added to the top of the list for its frequency, including in the open dialog if it shows that frequency.
 - **A repeating task is discontinued.** The rule is removed from whichever list holds it.
 
-Refreshing the browser page clears all cached blueprint data.
+Refreshing the page, or opening another module, clears all cached blueprint data.
 
 ---
 

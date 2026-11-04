@@ -17,7 +17,7 @@ const guides: GuideDefinition[] = [
         title: 'Account',
         description:
             'Sign in and manage your session. Access your personal note from here — a private space to jot down quick reminders and keep important information within reach.',
-        date: '30-10-2026',
+        date: '04-11-2026',
         file: 'account.md',
         chapters: 5,
         type: 'basics',
@@ -37,7 +37,7 @@ const guides: GuideDefinition[] = [
         title: 'Checklists',
         description:
             'Create, assign, and track tasks across three distinct checklist types, each designed for different workflows. Set due dates and monitor progress to ensure every item gets completed on schedule.',
-        date: '08-10-2026',
+        date: '04-11-2026',
         file: 'checklists.md',
         chapters: 8,
         type: 'basics',
@@ -48,7 +48,7 @@ const guides: GuideDefinition[] = [
         title: 'Chainlists',
         description:
             'Track live progress on a project’s timeline, resolve steps as they come due, and choose doers when needed. Work pending tasks from Workspace, or accept submissions through a public link or API.',
-        date: '03-11-2026',
+        date: '04-11-2026',
         file: 'chainlists.md',
         chapters: 9,
         type: 'others',
@@ -59,7 +59,7 @@ const guides: GuideDefinition[] = [
         title: 'Pipelines',
         description:
             'Design reusable blueprints made of ordered steps, chain them into larger workflows, and attach a submission form. Assign doers and durations, then schedule projects to run once or on a recurring basis.',
-        date: '03-11-2026',
+        date: '04-11-2026',
         file: 'pipelines.md',
         chapters: 7,
         type: 'others',
@@ -70,7 +70,7 @@ const guides: GuideDefinition[] = [
         title: 'Performance',
         description:
             'Generate performance reports, review scores and grades per employee, then issue discredits where needed. Track how individuals perform over time and maintain a complete record of all assessments.',
-        date: '08-10-2026',
+        date: '04-11-2026',
         file: 'performance.md',
         chapters: 6,
         type: 'others',
@@ -81,7 +81,7 @@ const guides: GuideDefinition[] = [
         title: 'Attendance',
         description:
             'Track employee check-ins and punch records, manage leave submissions, and pair the physical devices that capture attendance. View daily logs and see who is present, absent or on approved leave.',
-        date: '08-10-2026',
+        date: '04-11-2026',
         file: 'attendance.md',
         chapters: 4,
         type: 'others',
@@ -92,7 +92,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Create and manage employee records, roles, permissions, and documents in one place. Keep each profile current with designations and access levels, and onboard or offboard team members as needed.',
-        date: '30-10-2026',
+        date: '04-11-2026',
         file: 'employees.md',
         chapters: 7,
         type: 'basics',
@@ -103,7 +103,7 @@ const guides: GuideDefinition[] = [
         title: 'Broadcasts',
         description:
             'Compose, schedule, and send company-wide announcements to your employees. Draft messages ahead of time for later delivery, or send them immediately to keep your whole team informed and up to date.',
-        date: '26-10-2026',
+        date: '04-11-2026',
         file: 'broadcasts.md',
         chapters: 4,
         type: 'others',
@@ -114,7 +114,7 @@ const guides: GuideDefinition[] = [
         title: 'Timetables',
         description:
             'Configure the working calendar by defining weeks, public holidays, closures and employee leaves. Set the standard schedule to keep attendance, payroll, and performance data accurate and consistent.',
-        date: '08-10-2026',
+        date: '04-11-2026',
         file: 'timetables.md',
         chapters: 6,
         type: 'others',

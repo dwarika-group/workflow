@@ -1,3 +1,4 @@
+import type { ModuleId } from 'routes/NavigationContext';
 import type { QueueItem } from './ToastStack.types';
 
 export interface EnqueueOptions {
@@ -13,6 +14,7 @@ export type InternalItem = QueueItem & {
     onCommit: () => void | Promise<unknown>;
     onUndo?: () => void;
     restore?: () => void;
+    module?: ModuleId;
 };
 
 export interface ToastContextValue {

@@ -167,6 +167,7 @@ During the window:
 - Nobody else sees it yet.
 - Only **Preview** is available on its card.
 - Tap **Undo** to cancel it. The form reopens with your data filled in.
+- If you have moved to another module by then, the app brings you back to Broadcasts first.
 - If you dismiss the notice with its close button, the wait ends early and the broadcast is submitted straight away.
 
 When the window closes, the broadcast is submitted:

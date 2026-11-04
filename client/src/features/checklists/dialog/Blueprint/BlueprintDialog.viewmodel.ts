@@ -3,6 +3,7 @@ import { useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useSocketEvents } from 'hooks/useSocketEvents';
+import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useIdSet } from 'hooks/useIdSet';
 import type { Employee } from 'providers/EmployeeProvider';
 import { useContentDialogRows } from 'components';
@@ -35,6 +36,10 @@ export function useBlueprintDialogViewModel(
     useEffect(() => {
         frequencyRef.current = frequency;
     }, [frequency]);
+    const isOpenRef = useRef(isOpen);
+    useEffect(() => {
+        isOpenRef.current = isOpen;
+    }, [isOpen]);
 
     const lockedEmployee: Employee | null = user
         ? (employees.find((e) => e.id === user.id) ?? {
@@ -61,6 +66,13 @@ export function useBlueprintDialogViewModel(
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [enqueue],
     );
+
+    const reconnectTick = useSocketReconnectTick();
+    useEffect(() => {
+        if (reconnectTick === 0) return;
+        cacheRef.current.clear();
+        if (isOpenRef.current) void loadData(frequencyRef.current);
+    }, [reconnectTick, loadData]);
 
     useEffect(() => {
         if (!isOpen) return;

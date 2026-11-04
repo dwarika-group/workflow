@@ -2,9 +2,11 @@ import { createContext, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { ToastStack } from './ToastStack';
 import { useToastViewModel } from './ToastProvider.viewmodel';
+import type { ModuleId } from 'routes/NavigationContext';
 import type { ToastContextValue } from './ToastProvider.types';
 
 const ToastContext = createContext<ToastContextValue | null>(null);
+const HeldModulesContext = createContext<ModuleId[]>([]);
 
 export function useToastContext() {
     const ctx = useContext(ToastContext);
@@ -12,14 +14,20 @@ export function useToastContext() {
     return ctx;
 }
 
+export function useHeldModules() {
+    return useContext(HeldModulesContext);
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
-    const { enqueue, stack } = useToastViewModel();
+    const { enqueue, heldModules, stack } = useToastViewModel();
     const value = useMemo(() => ({ enqueue }), [enqueue]);
 
     return (
         <ToastContext.Provider value={value}>
-            {children}
-            <ToastStack {...stack} />
+            <HeldModulesContext.Provider value={heldModules}>
+                {children}
+                <ToastStack {...stack} />
+            </HeldModulesContext.Provider>
         </ToastContext.Provider>
     );
 }

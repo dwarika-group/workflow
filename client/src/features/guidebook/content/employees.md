@@ -312,7 +312,7 @@ Tap **Save**.
 4. The employee is saved only when the window closes. Dismiss the notice to save immediately.
 5. While the window is open, **Modify** and **Deactivate** are disabled on the new card.
 
-If you tap **Undo**, the employee is removed. The form reopens with your data filled in, including any photo or PDFs you chose.
+If you tap **Undo**, the employee is removed. The form reopens with your data filled in, including any photo or PDFs you chose. If you have moved to another module by then, the app brings you back to Employees first.
 
 If the server rejects the save when it is finally sent, you see an error message. The form reopens with your data so you can correct it. Reasons include:
 
@@ -355,6 +355,7 @@ When a profile is saved:
 - This applies on the Employees list and wherever else the app shows that employee, such as a doer chip on a Pipelines step.
 - If you edit your own profile, your top bar and profile menu update at once.
 - Permission changes reach a signed-in employee the same way. Their menu updates by itself, without signing out.
+- The module they have open reloads to match their new access. For example, gaining Write access to Chainlists shows every project straight away.
 
 ---
 

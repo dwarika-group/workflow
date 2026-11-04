@@ -1,5 +1,8 @@
 import TimelineTwoToneIcon from '@mui/icons-material/TimelineTwoTone';
 import WorkspacesTwoToneIcon from '@mui/icons-material/WorkspacesTwoTone';
+import type { SocketChainlistProject } from 'services/socketClient';
+import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
+import { collectDescendantIds } from 'features/chainlists/workspace/series/WorkspaceView.model';
 
 export const DEFAULT_TIMELINE_TABS = 1;
 export const MAX_TIMELINE_TABS = Number(import.meta.env.VITE_MAX_TIMELINE_TABS);
@@ -16,6 +19,20 @@ export function closeTimelineTab(slotOrder: number[], position: number): { slotO
     if (remaining.length === 0) return { slotOrder: [0], position: 0 };
     return { slotOrder: remaining, position: Math.max(position - 1, 0) };
 }
+
+export const canSeeProject = (
+    project: Pick<SocketChainlistProject, 'blueprint' | 'doer_mode' | 'doer_list'>,
+    blueprints: ChainlistBlueprintData[],
+    employeeId: string | null,
+    canWrite: boolean,
+): boolean => {
+    if (canWrite) return true;
+    if (!employeeId) return false;
+    if (project.doer_mode === 'WHITELIST') return project.doer_list.includes(employeeId);
+    if (project.doer_mode === 'BLACKLIST' && project.doer_list.includes(employeeId)) return false;
+    const familyIds = collectDescendantIds(blueprints, project.blueprint.id);
+    return blueprints.some((b) => familyIds.has(b.id) && b.steps.some((s) => (s.doer_ids ?? []).includes(employeeId)));
+};
 
 export const ALL_TAB_IDS = [
     { id: WORKSPACE_TAB_ID },

@@ -1,7 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketEvents } from 'hooks/useSocketEvents';
+import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useChangedElsewhereNotice, useMarkdownEditor } from 'components';
 import { WRAP_MAP, getLinePrefix, getBullet, isNoteConflict } from './NoteDrawerLayout.model';
@@ -35,19 +36,38 @@ export function useNoteDrawerViewModel() {
     const editorStateRef = useRef({ content: '', focused: false });
     const lastSavedRef = useRef<string | null>(null);
 
-    useSocketEvents(
-        {
-            'employees:note:modify': ({ content }) => {
-                const { content: editing, focused } = editorStateRef.current;
-                if (isNoteConflict({ incoming: content, editing, lastSaved: lastSavedRef.current, focused })) {
-                    notifyChangedElsewhere();
-                }
-                setNoteValue(content);
-                scoped.set(ScopedKey.drawer.note.text, content);
-            },
+    const applyIncomingNote = useCallback(
+        (content: string) => {
+            const { content: editing, focused } = editorStateRef.current;
+            if (isNoteConflict({ incoming: content, editing, lastSaved: lastSavedRef.current, focused })) {
+                notifyChangedElsewhere();
+            }
+            setNoteValue(content);
+            scoped.set(ScopedKey.drawer.note.text, content);
         },
         [scoped, notifyChangedElsewhere],
     );
+
+    useSocketEvents(
+        {
+            'employees:note:modify': ({ content }) => applyIncomingNote(content),
+        },
+        [applyIncomingNote],
+    );
+
+    const reconnectTick = useSocketReconnectTick();
+    const catchUpPendingRef = useRef(false);
+    useEffect(() => {
+        if (reconnectTick > 0) catchUpPendingRef.current = true;
+    }, [reconnectTick]);
+
+    const sessionNote = user?.note;
+    useEffect(() => {
+        if (!catchUpPendingRef.current || sessionNote === undefined) return;
+        catchUpPendingRef.current = false;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        applyIncomingNote(sessionNote);
+    }, [sessionNote, applyIncomingNote]);
 
     const { content, setContent, focused, textareaRef, handleFocus, handleBlur, focusTextarea } = useMarkdownEditor({
         value: noteValue,

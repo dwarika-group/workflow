@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback, startTransition } fr
 import { useIsDesktop } from 'hooks/useResponsive';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
-import { restoreChainlistSlots } from 'features/chainlists/shared/utility/slots';
+import { keepChainlistSlots, restoreChainlistSlots } from 'features/chainlists/shared/utility/slots';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
@@ -35,6 +35,7 @@ import {
 import { readTabId } from 'utils/tabs';
 import {
     buildTabs,
+    canSeeProject,
     DEFAULT_TIMELINE_TABS,
     MAX_TIMELINE_TABS,
     WORKSPACE_TAB_ID,
@@ -86,6 +87,10 @@ export function useChainlistsLayoutViewModel() {
         })(),
     );
     const consumedInitialSlotsRef = useRef<Set<number>>(new Set());
+    useEffect(() => {
+        keepChainlistSlots(false);
+        return () => keepChainlistSlots(true);
+    }, []);
     const getInitialProjectId = (slotIndex: number): string | null =>
         consumedInitialSlotsRef.current.has(slotIndex) ? null : (initialProjectIdsRef.current[slotIndex] ?? null);
 
@@ -105,6 +110,10 @@ export function useChainlistsLayoutViewModel() {
     const ownerIdRef = useRef(currentEmployeeId);
     const hasFreshBlueprintsRef = useRef(false);
     const hasFreshProjectsRef = useRef(false);
+    const blueprintsRef = useRef(blueprints);
+    blueprintsRef.current = blueprints;
+    const canWriteRef = useRef(canWrite);
+    canWriteRef.current = canWrite;
     useEffect(() => {
         ownerIdRef.current = currentEmployeeId;
     }, [currentEmployeeId]);
@@ -399,6 +408,7 @@ export function useChainlistsLayoutViewModel() {
 
             'pipelines:project:create': ({ project }) => {
                 if (!fetchedRef.current) return;
+                if (!canSeeProject(project, blueprintsRef.current, ownerIdRef.current, canWriteRef.current)) return;
                 const next = { ...project, form_settings: {} };
                 setProjects((prev) => (prev.some((p) => p.id === project.id) ? prev : [next, ...prev]));
                 if (ownerIdRef.current) void cacheProject(ownerIdRef.current, next);

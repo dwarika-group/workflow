@@ -157,6 +157,7 @@ How the averages work:
 The report updates itself. You do not need to reload.
 
 - A new punch appears on its date as soon as the device records it. The Activity averages update with it.
+- **System** records (2.1) appear the same way when they are created after the day ends.
 - Changes to leaves, closures, holidays and the weekly schedule recolor the affected dates straight away. This happens whether you made the change or someone else did.
 - If your connection drops and comes back, the report reloads itself.
 
@@ -239,6 +240,7 @@ After you submit:
 - The leave appears in the list at once. It also colors its date in Records.
 - A **30-second undo window** opens. Tap **Undo** to take it back. The form reopens with what you entered.
 - If saving fails, you see *Failed to create leave*. The entries disappear from the list and the form reopens the same way.
+- If you have moved to another module by then, the app brings you back to Attendance first.
 
 ## 3.3 Editing a Leave
 

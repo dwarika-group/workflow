@@ -1,6 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { queueSignal } from 'services/apiClient';
+import { useNavigationContext } from 'routes/NavigationContext';
+import type { ModuleId } from 'routes/NavigationContext';
 import { TOAST_DELAY_MS } from './ToastStack.model';
+import { heldModulesOf, restoreDestination } from './ToastProvider.model';
 import type { EnqueueOptions, InternalItem } from './ToastProvider.types';
 
 export function useToastViewModel() {
@@ -11,16 +14,61 @@ export function useToastViewModel() {
     useEffect(() => {
         queueRef.current = queue;
     }, [queue]);
+    const { page, navigate } = useNavigationContext();
+    const pageRef = useRef(page);
+    useEffect(() => {
+        pageRef.current = page;
+    }, [page]);
+    const [holds, setHolds] = useState<Record<string, ModuleId>>({});
 
-    const commitItem = useCallback((key: string) => {
-        timersRef.current.delete(key);
-        const item = queueRef.current.find((a) => a.key === key);
-        setQueue((prev) => prev.filter((a) => a.key !== key));
-        if (!item) return;
-        Promise.resolve()
-            .then(() => item.onCommit())
-            .catch(() => item.restore?.());
+    const release = useCallback((key: string) => {
+        setHolds((prev) => {
+            if (!(key in prev)) return prev;
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
     }, []);
+
+    const arrivalHoldsRef = useRef<string[]>([]);
+    useEffect(() => {
+        const keys = arrivalHoldsRef.current;
+        arrivalHoldsRef.current = [];
+        keys.forEach(release);
+    }, [page, release]);
+
+    const settle = useCallback(
+        (key: string, item: InternalItem | undefined, reopenForm: boolean) => {
+            const destination = reopenForm && item?.restore ? restoreDestination(item.module, pageRef.current) : null;
+            if (destination) {
+                arrivalHoldsRef.current.push(key);
+                navigate(destination);
+            } else {
+                release(key);
+            }
+            if (reopenForm) item?.restore?.();
+        },
+        [navigate, release],
+    );
+
+    const commitItem = useCallback(
+        (key: string) => {
+            timersRef.current.delete(key);
+            const item = queueRef.current.find((a) => a.key === key);
+            setQueue((prev) => prev.filter((a) => a.key !== key));
+            if (!item) {
+                release(key);
+                return;
+            }
+            Promise.resolve()
+                .then(() => item.onCommit())
+                .then(
+                    () => settle(key, item, false),
+                    () => settle(key, item, true),
+                );
+        },
+        [release, settle],
+    );
 
     const handleStartExit = useCallback((key: string, action: 'dismiss' | 'undo') => {
         const timer = timersRef.current.get(key);
@@ -61,8 +109,10 @@ export function useToastViewModel() {
                 onUndo,
                 restore,
                 showProgress: undo,
+                module: pageRef.current,
             };
             setQueue((prev) => [...prev, item]);
+            setHolds((prev) => ({ ...prev, [key]: pageRef.current }));
             const timer = setTimeout(dismiss, TOAST_DELAY_MS);
             timersRef.current.set(key, timer);
             return dismiss;
@@ -70,17 +120,20 @@ export function useToastViewModel() {
         [handleStartExit],
     );
 
-    const handleUndo = useCallback((key: string) => {
-        setExitingKeys((prev) => {
-            const next = new Map(prev);
-            next.delete(key);
-            return next;
-        });
-        const item = queueRef.current.find((a) => a.key === key);
-        setQueue((prev) => prev.filter((a) => a.key !== key));
-        item?.onUndo?.();
-        item?.restore?.();
-    }, []);
+    const handleUndo = useCallback(
+        (key: string) => {
+            setExitingKeys((prev) => {
+                const next = new Map(prev);
+                next.delete(key);
+                return next;
+            });
+            const item = queueRef.current.find((a) => a.key === key);
+            setQueue((prev) => prev.filter((a) => a.key !== key));
+            item?.onUndo?.();
+            settle(key, item, true);
+        },
+        [settle],
+    );
 
     const handleDismiss = useCallback(
         (key: string) => {
@@ -114,6 +167,7 @@ export function useToastViewModel() {
             timersRef.current.clear();
             setQueue([]);
             setExitingKeys(new Map());
+            setHolds({});
         });
     }, []);
 
@@ -130,8 +184,11 @@ export function useToastViewModel() {
         return () => window.removeEventListener('beforeunload', handler);
     }, [queue]);
 
+    const heldModules = useMemo(() => heldModulesOf(holds), [holds]);
+
     return {
         enqueue,
+        heldModules,
         stack: { queue, exitingKeys, onStartExit: handleStartExit, onUndo: handleUndo, onDismiss: handleDismiss },
     };
 }

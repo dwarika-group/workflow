@@ -291,6 +291,7 @@ Most actions in Chainlists do not reach the server straight away. The app shows 
 You have a **30-second undo window**.
 
 - Tap **Undo** and the change is reverted. For **Form submit** and **Form settings**, the dialog reopens with what you entered, so nothing is lost.
+- If you have moved to another module by then, the app brings you back to Chainlists first.
 - Or do nothing. The change is sent when the window closes.
 - Other people see the change only after it is sent.
 

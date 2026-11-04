@@ -14,7 +14,14 @@ function getChainlistSlots(employeeId: string): Record<number, string> {
     }
 }
 
+let keepSavedSlots = false;
+
+export function keepChainlistSlots(keep: boolean): void {
+    keepSavedSlots = keep;
+}
+
 export function setChainlistSlot(employeeId: string, position: number, projectId: string | null): void {
+    if (!projectId && keepSavedSlots) return;
     const slots = getChainlistSlots(employeeId);
     if (projectId) slots[position] = projectId;
     else delete slots[position];

@@ -393,6 +393,7 @@ After you tap **Save**:
 - During that window they have not been saved yet. Their options menu is greyed out.
 - If you tap **Undo**, they are taken out of the list. The form reopens with what you typed. You can correct it and save again.
 - If the server rejects the entries, an error message appears. They are removed from the list, and the form reopens in the same way.
+- If you have moved to another module by then, the app brings you back to Performance first.
 
 ## 6.2 Editing a Discredit
 

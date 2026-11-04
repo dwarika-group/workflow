@@ -60,7 +60,7 @@ export function useGuidebookViewModel() {
             ]);
             setPreview({ ...meta, content });
         } catch {
-            enqueue({ message: 'Failed to load guide' });
+            enqueue({ message: meta.type === 'changelog' ? 'Failed to load changelog' : 'Failed to load guide' });
         }
     };
 

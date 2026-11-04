@@ -7,7 +7,7 @@ interface GuideDefinition {
     date: string;
     file: string;
     chapters: number;
-    type: 'basics' | 'others';
+    type: 'basics' | 'others' | 'changelog';
     permission?: Permission['module'];
 }
 
@@ -119,6 +119,26 @@ const guides: GuideDefinition[] = [
         chapters: 6,
         type: 'others',
         permission: 'TIMETABLES',
+    },
+    {
+        key: 'release-2',
+        title: 'Release 2',
+        description:
+            'Upcoming release with every change after Release 1. Live updates that no longer stop, an instant preview of your own permission changes, Form submit for Chainlists Write users, and timeline fixes.',
+        date: '04-11-2026',
+        file: 'release-2.md',
+        chapters: 5,
+        type: 'changelog',
+    },
+    {
+        key: 'release-1',
+        title: 'Release 1',
+        description:
+            'The first release, with every change up to 31 October 2026. Sign in with a WhatsApp code, then run tasks, workflows, people, attendance and announcements from one place.',
+        date: '31-10-2026',
+        file: 'release-1.md',
+        chapters: 6,
+        type: 'changelog',
     },
 ];
 

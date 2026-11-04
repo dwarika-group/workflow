@@ -4,7 +4,7 @@ export interface GuidebookItemData {
     description: string;
     dateLabel: string;
     chapterCount: number;
-    type: 'basics' | 'others';
+    type: 'basics' | 'others' | 'changelog';
 }
 
 export interface GuidebookItemProps {

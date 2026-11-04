@@ -1,5 +1,6 @@
-import InfoTwoToneIcon from '@mui/icons-material/InfoTwoTone';
-import AppsTwoToneIcon from '@mui/icons-material/AppsTwoTone';
+import LocalLibraryTwoToneIcon from '@mui/icons-material/LocalLibraryTwoTone';
+import CategoryTwoToneIcon from '@mui/icons-material/CategoryTwoTone';
+import HistoryEduTwoToneIcon from '@mui/icons-material/HistoryEduTwoTone';
 import dayjs from 'utils/dayjs';
 import type { Permission } from 'providers/AuthProvider';
 import { hasModuleAccess } from 'providers/AuthProvider';
@@ -9,8 +10,9 @@ import indexData from 'features/guidebook/content/index';
 export const GRID_MIN = 385;
 
 export const TABS = [
-    { id: 'BASICS', label: 'Basics', icon: InfoTwoToneIcon, type: 'basics' },
-    { id: 'OTHERS', label: 'Others', icon: AppsTwoToneIcon, type: 'others' },
+    { id: 'BASICS', label: 'Basics', icon: LocalLibraryTwoToneIcon, type: 'basics' },
+    { id: 'OTHERS', label: 'Others', icon: CategoryTwoToneIcon, type: 'others' },
+    { id: 'CHANGELOG', label: 'Changelog', icon: HistoryEduTwoToneIcon, type: 'changelog' },
 ] as const;
 
 export const rawModules = import.meta.glob('../../content/*.md', {

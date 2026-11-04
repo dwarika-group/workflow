@@ -3,9 +3,11 @@ import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabledTwoTone';
 import { useRowMenu } from 'components';
 import type { OptionMenuItem } from 'components';
+import { lockWriteActions, useModuleMode } from 'providers/AuthProvider';
 
 export function useRepeatingItemRecordViewModel(canWrite: boolean, onPreview: (id: string) => Promise<void>) {
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu();
+    const { writeLocked } = useModuleMode('PIPELINES');
     const [discontinueTarget, setDiscontinueTarget] = useState<string | null>(null);
     const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
 
@@ -23,8 +25,8 @@ export function useRepeatingItemRecordViewModel(canWrite: boolean, onPreview: (i
         if (canWrite) {
             items.push({ id: 'discontinue', label: 'Discontinue', icon: SyncDisabledIcon, color: 'error' });
         }
-        return items;
-    }, [canWrite, menu, loadingPreviewId]);
+        return lockWriteActions(items, writeLocked, ['preview']);
+    }, [canWrite, writeLocked, menu, loadingPreviewId]);
 
     const handleMenuClick = (itemId: string) => {
         if (!menu) return;

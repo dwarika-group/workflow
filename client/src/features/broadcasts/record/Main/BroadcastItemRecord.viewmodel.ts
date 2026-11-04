@@ -4,6 +4,7 @@ import ResendIcon from '@mui/icons-material/ReplayTwoTone';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabledTwoTone';
 import { useRowMenu } from 'components';
+import { lockWriteActions, useModuleMode } from 'providers/AuthProvider';
 import type { BroadcastItemData } from 'features/broadcasts/series/Main/BroadcastItem.types';
 
 export interface PendingConfirm {
@@ -17,6 +18,7 @@ export function useBroadcastItemRecordViewModel(
     pendingAddIds: Set<string> | undefined,
 ) {
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingAddIds);
+    const { writeLocked } = useModuleMode('BROADCASTS');
     const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
     const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
 
@@ -55,9 +57,9 @@ export function useBroadcastItemRecordViewModel(
             : [];
         return [
             { id: 'preview', label: 'Preview', icon: ViewIcon, loading: isLoadingPreview, disabled: isLoadingPreview },
-            ...writeItems,
+            ...lockWriteActions(writeItems, writeLocked),
         ];
-    }, [canWrite, menu, pendingAddIds, items, loadingPreviewId]);
+    }, [canWrite, writeLocked, menu, pendingAddIds, items, loadingPreviewId]);
 
     return {
         menu,

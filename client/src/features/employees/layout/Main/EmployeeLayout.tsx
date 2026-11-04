@@ -11,6 +11,7 @@ export default function EmployeeLayout() {
         setTab,
         displayItems,
         canWrite,
+        writeLocked,
         canReadPerformance,
         canWritePerformance,
         canReadAttendance,
@@ -53,6 +54,7 @@ export default function EmployeeLayout() {
             }}
             fab={{
                 show: tab === 'ACTIVE' && canWrite,
+                disabled: writeLocked,
                 tooltip: 'Create employee',
                 onClick: () => {
                     setCreateInitialData(null);

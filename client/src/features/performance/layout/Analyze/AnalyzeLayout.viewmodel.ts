@@ -6,7 +6,7 @@ import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
-import { useAuthContext, useHasWriteAccess } from 'providers/AuthProvider';
+import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -47,7 +47,8 @@ export function useAnalyzeLayoutViewModel() {
     const { enqueue } = useToastContext();
     const appBar = useAppBar('PERFORMANCE');
     const { query, filters, register, setEnabled, setHintText, setHistorySource, onSearch } = appBar.search;
-    const canWrite = useHasWriteAccess('PERFORMANCE');
+    const { canWrite, writeLocked } = useModuleMode('PERFORMANCE');
+    const hasWriteAccess = useHasWriteAccess('PERFORMANCE');
     const isBusy = useIsBusy();
     const { user } = useAuthContext();
     const authEmployee = useMemo(
@@ -70,7 +71,7 @@ export function useAnalyzeLayoutViewModel() {
             break_duration: 60,
         };
     }, [authEmployee, user]);
-    const filterEmployeeOptions = canWrite ? activeEmployees : selfEmployee ? [selfEmployee] : [];
+    const filterEmployeeOptions = hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : [];
     const autoFetchedRef = useRef(false);
     const fetchedDiscreditIdsRef = useRef<Set<string>>(new Set());
     const pendingTempDiscreditIdsRef = useRef<string[]>([]);
@@ -273,9 +274,9 @@ export function useAnalyzeLayoutViewModel() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, employee?.id, fetchDiscredits]);
 
-    const stateRef = useRef({ employee, result, range, date });
+    const stateRef = useRef({ employee, result, range, date, hasWriteAccess, selfEmployee });
     useEffect(() => {
-        stateRef.current = { employee, result, range, date };
+        stateRef.current = { employee, result, range, date, hasWriteAccess, selfEmployee };
     });
 
     const reconnectTick = useSocketReconnectTick();
@@ -283,8 +284,16 @@ export function useAnalyzeLayoutViewModel() {
         if (page !== 'PERFORMANCE' || reconnectTick === 0) return;
         analyzeCacheRef.current.clear();
         discreditCacheRef.current.clear();
-        const { employee: emp, range: rng, date: dt } = stateRef.current;
-        if (!emp) return;
+        const {
+            employee: current,
+            range: rng,
+            date: dt,
+            hasWriteAccess: mayViewOthers,
+            selfEmployee: self,
+        } = stateRef.current;
+        if (!current) return;
+        const emp = mayViewOthers || !self || current.id === self.id ? current : self;
+        if (emp !== current) setEmployee(emp);
         doFetch(emp, rng, dt);
         fetchedDiscreditIdsRef.current.delete(emp.id);
         fetchDiscredits(emp.id);
@@ -721,6 +730,7 @@ export function useAnalyzeLayoutViewModel() {
 
     return {
         canWrite,
+        writeLocked,
         isBusy,
         employee,
         selfEmployee,

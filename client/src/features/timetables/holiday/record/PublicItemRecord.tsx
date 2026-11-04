@@ -3,9 +3,11 @@ import { STATUS_LABEL } from 'features/timetables/shared/utility/statusOptions';
 import { TimetableItem, TimetableGrid } from 'features/timetables/shared/series';
 import type { PublicItemRecordProps } from './PublicItemRecord.types';
 import { usePublicItemRecordViewModel } from './PublicItemRecord.viewmodel';
+import { useModuleMode } from 'providers/AuthProvider';
 
 export function PublicItemRecord(props: PublicItemRecordProps) {
     const { items, canWrite, onModify, pendingIds } = props;
+    const { writeLocked } = useModuleMode('TIMETABLES');
     const { menu, openMenu, setAnchor, runModify, menuItems } = usePublicItemRecordViewModel(props);
 
     if (items.length === 0) return null;
@@ -33,7 +35,7 @@ export function PublicItemRecord(props: PublicItemRecordProps) {
                         dateLabel={formatShortDate(h.date)}
                         statusLabel={STATUS_LABEL[h.status]}
                         isMenuOpen={menu?.id === h.id}
-                        disabled={!canWrite || (pendingIds?.has(h.id) ?? false)}
+                        disabled={!canWrite || writeLocked || (pendingIds?.has(h.id) ?? false)}
                         index={index}
                         onMenuOpen={openMenu}
                     />

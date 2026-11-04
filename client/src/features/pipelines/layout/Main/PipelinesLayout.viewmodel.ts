@@ -5,7 +5,7 @@ import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
-import { useAuthContext, useHasWriteAccess } from 'providers/AuthProvider';
+import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -74,7 +74,8 @@ export function usePipelinesLayoutViewModel() {
     const appBar = useAppBar('PIPELINES');
     const { query, filters, register, setHintText, setEnabled, setHistorySource, onSearch } = appBar.search;
     const { page } = useNavigationContext();
-    const canWrite = useHasWriteAccess('PIPELINES');
+    const { canWrite, writeLocked } = useModuleMode('PIPELINES');
+    const hasWriteAccess = useHasWriteAccess('PIPELINES');
     const { user } = useAuthContext();
     const { employees } = useEmployeeContext();
 
@@ -98,10 +99,10 @@ export function usePipelinesLayoutViewModel() {
     useEffect(() => {
         blueprintsRef.current = blueprints;
     }, [blueprints]);
-    const canWriteRef = useRef(canWrite);
+    const hasWriteAccessRef = useRef(hasWriteAccess);
     useEffect(() => {
-        canWriteRef.current = canWrite;
-    }, [canWrite]);
+        hasWriteAccessRef.current = hasWriteAccess;
+    }, [hasWriteAccess]);
     const pendingSteps = useIdSet();
     const pendingForm = useIdSet();
     const markPending = pendingSteps.add;
@@ -612,7 +613,7 @@ export function usePipelinesLayoutViewModel() {
                 const employeeId = ownerIdRef.current;
                 const blueprint = blueprintsRef.current.find((b) => b.id === project.blueprint.id);
                 const isDoer = !!employeeId && !!blueprint?.steps.some((s) => s.doer_ids.includes(employeeId));
-                if (!canWriteRef.current && !isDoer) return;
+                if (!hasWriteAccessRef.current && !isDoer) return;
                 const pendingTempIds = pendingProjectTempIdsRef.current;
                 setProjects((prev) => {
                     if (prev.some((p) => p.id === project.id)) return prev;
@@ -2099,6 +2100,7 @@ export function usePipelinesLayoutViewModel() {
 
     return {
         canWrite,
+        writeLocked,
         tab,
         setTab,
         blueprints,

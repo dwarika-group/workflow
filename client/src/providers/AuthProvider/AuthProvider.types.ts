@@ -18,10 +18,10 @@ export interface AuthUser {
 export interface AuthContextValue {
     user: AuthUser | null;
     permissions: Permission[] | undefined;
-    permissionsPending: boolean;
+    pendingPermissions: Permission[] | null;
     logout: () => void;
     setNote: (note: string) => void;
     setPermissions: (permissions: Permission[]) => void;
-    setPermissionsPending: (pending: boolean) => void;
+    setPendingPermissions: (permissions: Permission[] | null) => void;
     updateUser: (fields: Partial<AuthUser>) => void;
 }

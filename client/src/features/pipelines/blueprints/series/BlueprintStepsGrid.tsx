@@ -5,6 +5,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import AddIcon from '@mui/icons-material/AddTwoTone';
 import { TooltipButton, StepNumberAvatar, DoersChip } from 'components';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
+import { useModuleMode } from 'providers/AuthProvider';
 import { useLongPressHandlers } from 'layouts/PageLayout';
 import { spaceBetween, APP_SPACING } from 'config/theme';
 import { formatDuration } from 'components/FormEngine/duration';
@@ -243,6 +244,7 @@ export default function BlueprintStepsGrid({
     onStepMenuOpen,
 }: BlueprintStepsGridProps) {
     const steps = record.steps;
+    const { writeLocked } = useModuleMode('PIPELINES');
     const isMobile = useIsCompactScreen();
     const connectorGutter = (isMobile ? APP_SPACING.xs : APP_SPACING.sm) * 8;
     const { longPress, consumeLongPress } = useLongPressHandlers();
@@ -269,7 +271,7 @@ export default function BlueprintStepsGrid({
 
     const isStepPending = (node?: StepNode) =>
         !!node && node.kind === 'step' && (blueprintPending || (pendingIds?.has(node.step.id) ?? false));
-    const addStepDisabled = !canWrite || blueprintPending || steps.length >= 100;
+    const addStepDisabled = !canWrite || writeLocked || blueprintPending || steps.length >= 100;
 
     const handleAddStep = useCallback(() => {
         if (consumeLongPress('add-step')) return;
@@ -309,7 +311,7 @@ export default function BlueprintStepsGrid({
             onAddStep={handleAddStep}
             addLongPressProps={addStepLongPressProps}
             addDisabled={addStepDisabled}
-            canWrite={canWrite}
+            canWrite={canWrite && !writeLocked}
             isDragging={isStepDragging(node)}
             isDragOver={isStepDragOver(node)}
             isInsertOver={isStepInsertOver(node)}

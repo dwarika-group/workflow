@@ -19,7 +19,7 @@ const chainlistSlotSx = (visible: boolean) => ({
 export default function ChainlistsLayout() {
     const {
         canWrite,
-        permissionsPending,
+        writeLocked,
         currentEmployeeId,
         tab,
         setTab,
@@ -114,7 +114,7 @@ export default function ChainlistsLayout() {
                         slotIndex={slotIndex}
                         position={i}
                         canWrite={canWrite}
-                        permissionsPending={permissionsPending}
+                        writeLocked={writeLocked}
                         currentEmployeeId={currentEmployeeId}
                         pendingIds={pendingIds}
                         projects={projects}
@@ -130,7 +130,7 @@ export default function ChainlistsLayout() {
                 <WorkspaceView
                     ref={workspaceHandleRef}
                     canWrite={canWrite}
-                    permissionsPending={permissionsPending}
+                    writeLocked={writeLocked}
                     blueprintOptions={blueprintOptions}
                     blueprints={blueprints}
                     filters={filters}

@@ -264,7 +264,8 @@ Anyone with Write access to Employees can change Generate Attendance and Birthda
 - Only a current System Owner can turn it on or off for anyone. If you are not one, the toggle is disabled.
 - A System Owner cannot be deactivated (Chapter 5).
 - There must always be at least one active System Owner. Turning off the last one is refused (*Cannot remove last owner.*).
-- Turning System Owner off does not take anything away. The employee keeps Write access to every module until you edit their permissions in a later save.
+- Turning System Owner off unlocks the Permissions section. Every module starts at Write.
+- Change any of them before you tap **Save**. The new permissions are saved together with System Owner being turned off.
 
 ## 3.10 Permissions
 
@@ -301,6 +302,8 @@ Also:
 
 - No module permission is needed to sign in. Every employee can access their own account, whatever they have been granted.
 - Read access to Checklists lets an employee manage tasks for themselves only (Unplanned and Repeating). Write access also allows delegating tasks to other employees.
+- If you change your own permissions, every module shows its new mode straight away, while the undo countdown runs. For example, losing Write hides delete buttons at once.
+- Things that need the new Write access appear straight away but stay greyed out until the change is saved. Tap **Undo** and everything goes back.
 
 ## 3.11 Submitting
 

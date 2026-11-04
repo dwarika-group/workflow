@@ -8,7 +8,7 @@ const menu = (access: Partial<MenuAccess> = {}) =>
         canUseFormMenu: true,
         canWrite: false,
         isFamilyDoer: false,
-        permissionsPending: false,
+        writeLocked: false,
         internalFormEnabled: true,
         formSettingPending: false,
         ...access,
@@ -39,8 +39,8 @@ describe('Form submit in the Timeline options menu', () => {
     });
 
     it('is greyed out for write-only access while a change to your own permissions can still be undone', () => {
-        expect(formSubmit({ canWrite: true, permissionsPending: true })).toMatchObject({ disabled: true });
-        expect(formSubmit({ canWrite: true, isFamilyDoer: true, permissionsPending: true })).toMatchObject({
+        expect(formSubmit({ canWrite: true, writeLocked: true })).toMatchObject({ disabled: true });
+        expect(formSubmit({ canWrite: true, isFamilyDoer: true, writeLocked: true })).toMatchObject({
             disabled: false,
         });
     });

@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useRowMenu } from 'components';
+import { useModuleMode } from 'providers/AuthProvider';
 import type { Employee } from 'providers/EmployeeProvider';
 import { ACTIVE_MENU, DELETED_MENU, READ_MENU } from './EmployeeItemRecord.model';
 
@@ -26,7 +27,11 @@ export function useEmployeeItemRecordViewModel(
     const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
     const [loadingItem, setLoadingItem] = useState<{ id: string; action: 'view' | 'edit' } | null>(null);
 
-    const menuItems = useMemo(() => {
+    const { writeLocked } = useModuleMode('EMPLOYEES');
+    const performanceLocked = useModuleMode('PERFORMANCE').writeLocked;
+    const attendanceLocked = useModuleMode('ATTENDANCE').writeLocked;
+
+    const availableMenuItems = useMemo(() => {
         if (is_deleted) {
             if (!canWrite) return [];
             return DELETED_MENU.map((m) =>
@@ -84,6 +89,15 @@ export function useEmployeeItemRecordViewModel(
         pendingReactivateIds,
         loadingItem,
     ]);
+
+    const menuItems = useMemo(() => {
+        const otherEmployee = menu?.id !== authEmployeeId;
+        const isLocked = (id: string) =>
+            (writeLocked && (id === 'edit' || id === 'delete' || id === 'restore')) ||
+            (otherEmployee && performanceLocked && id === 'PERFORMANCE') ||
+            (otherEmployee && attendanceLocked && id === 'ATTENDANCE');
+        return availableMenuItems.map((m) => (isLocked(m.id) ? { ...m, disabled: true } : m));
+    }, [availableMenuItems, menu?.id, authEmployeeId, writeLocked, performanceLocked, attendanceLocked]);
 
     const menuOpen = !!menu && items.some((e) => e.id === menu.id) && menu.anchor.isConnected;
 

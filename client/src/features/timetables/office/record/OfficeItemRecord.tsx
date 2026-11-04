@@ -3,9 +3,11 @@ import { STATUS_LABEL } from 'features/timetables/shared/utility/statusOptions';
 import { TimetableItem, TimetableGrid, WithdrawConfirmDialog } from 'features/timetables/shared/series';
 import type { OfficeItemRecordProps } from './OfficeItemRecord.types';
 import { useOfficeItemRecordViewModel } from './OfficeItemRecord.viewmodel';
+import { useModuleMode } from 'providers/AuthProvider';
 
 export function OfficeItemRecord(props: OfficeItemRecordProps) {
     const { items, canWrite, onModify, onRemove, pendingAddIds } = props;
+    const { writeLocked } = useModuleMode('TIMETABLES');
     const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawTarget, setWithdrawTarget, menuItems } =
         useOfficeItemRecordViewModel(props);
 
@@ -49,7 +51,7 @@ export function OfficeItemRecord(props: OfficeItemRecordProps) {
                         dateLabel={formatShortDate(item.date)}
                         statusLabel={STATUS_LABEL[item.status]}
                         isMenuOpen={menu?.id === item.id}
-                        disabled={!canWrite || (pendingAddIds?.has(item.id) ?? false)}
+                        disabled={!canWrite || writeLocked || (pendingAddIds?.has(item.id) ?? false)}
                         index={index}
                         onMenuOpen={openMenu}
                     />

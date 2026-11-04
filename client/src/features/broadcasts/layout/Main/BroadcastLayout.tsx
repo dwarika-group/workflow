@@ -8,6 +8,7 @@ import { useBroadcastLayoutViewModel } from './BroadcastLayout.viewmodel';
 export default function BroadcastLayout() {
     const {
         canWrite,
+        writeLocked,
         tab,
         setTab,
         tabBroadcasts,
@@ -50,6 +51,7 @@ export default function BroadcastLayout() {
             }}
             fab={{
                 show: canWrite,
+                disabled: writeLocked,
                 tooltip: 'Create broadcast',
                 onClick: () => {
                     setComposeData(null);

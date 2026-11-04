@@ -42,7 +42,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         slotIndex,
         position,
         canWrite,
-        permissionsPending,
+        writeLocked,
         currentEmployeeId,
         pendingIds,
         projects,
@@ -61,7 +61,6 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         setProjects,
         blueprints,
         filters,
-        canWrite,
         currentEmployeeId,
     });
     const {
@@ -187,21 +186,13 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                             created_at={row.created_at}
                             onDeleteFormPhoto={canWrite ? deleteFormPhoto : undefined}
                             onRemoveRow={canWrite ? handleRequestRemoveRow : undefined}
-                            writeDisabled={permissionsPending || pendingRowIds.has(row.id)}
+                            writeDisabled={writeLocked || pendingRowIds.has(row.id)}
                         />
                     </RowGate>
                 </ProgressiveRow>
             </Box>
         ),
-        [
-            startCardFieldsWidth,
-            canWrite,
-            deleteFormPhoto,
-            handleRequestRemoveRow,
-            permissionsPending,
-            pendingRowIds,
-            rowUnits,
-        ],
+        [startCardFieldsWidth, canWrite, deleteFormPhoto, handleRequestRemoveRow, writeLocked, pendingRowIds, rowUnits],
     );
 
     const rowsItemContent = useCallback(
@@ -212,7 +203,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                         row={row}
                         steps={steps}
                         canWrite={canWrite}
-                        writeDisabled={permissionsPending}
+                        writeDisabled={writeLocked}
                         currentEmployeeId={currentEmployeeId}
                         pendingIds={pendingIds}
                         pendingDoerChoiceIds={pendingDoerChoiceIds}
@@ -232,7 +223,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
             steps,
             rowUnits,
             canWrite,
-            permissionsPending,
+            writeLocked,
             currentEmployeeId,
             pendingIds,
             pendingDoerChoiceIds,
@@ -315,7 +306,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         canUseFormMenu,
         canWrite,
         isFamilyDoer,
-        permissionsPending,
+        writeLocked,
         internalFormEnabled,
         formSettingPending: isFormSettingPending(selectedBlueprintId, pendingFormSettingBlueprintIds),
     });
@@ -508,7 +499,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
             />
             <FormSettingsDialog
                 isOpen={formSettingsDialogOpen}
-                canEdit={(canWrite && !permissionsPending) || isFamilyDoer}
+                canEdit={(canWrite && !writeLocked) || isFamilyDoer}
                 projectId={selectedProject.id}
                 blueprintId={formSettingsDialogBlueprintId ?? selectedProject.blueprint.id}
                 form={formSettingsDialogForm}

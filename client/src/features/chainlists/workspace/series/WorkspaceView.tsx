@@ -7,7 +7,7 @@ import { WORKSPACE_TASK_GRID_MIN } from './WorkspaceView.model';
 import type { WorkspaceSlotHandle, WorkspaceTask, WorkspaceViewOwnProps } from './WorkspaceView.types';
 
 const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(function WorkspaceView(
-    { canWrite, permissionsPending, blueprintOptions, blueprints, filters, onStateChange },
+    { canWrite, writeLocked, blueprintOptions, blueprints, filters, onStateChange },
     ref,
 ) {
     const vm = useWorkspaceViewModel({ blueprintOptions, blueprints, filters });
@@ -66,7 +66,7 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
                         <WorkspaceTaskItem
                             task={task}
                             canWrite={canWrite}
-                            writeDisabled={permissionsPending}
+                            writeDisabled={writeLocked}
                             step={step}
                             stepNumber={stepIndex + 1}
                             index={index}

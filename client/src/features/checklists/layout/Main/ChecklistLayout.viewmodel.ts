@@ -4,7 +4,7 @@ import dayjs from 'utils/dayjs';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
-import { useAuthContext, useHasWriteAccess } from 'providers/AuthProvider';
+import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/AuthProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -39,13 +39,15 @@ export function useChecklistLayoutViewModel() {
     const { query, filters, register, setHintText, onSearch } = appBar.search;
     const { page } = useNavigationContext();
     const canWrite = useHasWriteAccess('CHECKLISTS');
+    const mode = useModuleMode('CHECKLISTS');
     const {
         tab: activeTab,
         setTab,
         visibleTabs,
         activeTabConfig,
     } = useChecklistTabs({
-        canWrite,
+        canWrite: mode.canWrite,
+        writeLocked: mode.writeLocked,
         page,
         register,
         setHintText,

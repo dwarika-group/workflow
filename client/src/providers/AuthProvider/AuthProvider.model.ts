@@ -63,3 +63,30 @@ export function hasModuleAccess(
     if (permissions === undefined) return true;
     return permissions.some((p) => p.module === module && (!type || p.type === type));
 }
+
+export interface ModuleMode {
+    type: Permission['type'];
+    isTemp: boolean;
+    canWrite: boolean;
+    writeLocked: boolean;
+}
+
+export function resolveModuleMode(
+    permissions: Permission[] | undefined,
+    pendingPermissions: Permission[] | null,
+    module: Permission['module'],
+): ModuleMode {
+    const committedWrite = hasModuleAccess(permissions, module, 'WRITE');
+    const canWrite = pendingPermissions ? hasModuleAccess(pendingPermissions, module, 'WRITE') : committedWrite;
+    const isTemp = canWrite !== committedWrite;
+    return { type: canWrite ? 'WRITE' : 'READ', isTemp, canWrite, writeLocked: isTemp && canWrite };
+}
+
+export function lockWriteActions<T extends { id: string; disabled?: boolean }>(
+    items: T[],
+    locked: boolean,
+    readActionIds: readonly string[] = [],
+): T[] {
+    if (!locked) return items;
+    return items.map((item) => (readActionIds.includes(item.id) ? item : { ...item, disabled: true }));
+}

@@ -5,7 +5,7 @@ import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
-import { useAuthContext, useModulePermission } from 'providers/AuthProvider';
+import { useAuthContext, useModulePermission, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -49,7 +49,8 @@ export function useAttendanceLayoutViewModel() {
     const appBar = useAppBar('ATTENDANCE');
     const { query, register, setEnabled, setHintText, setHistorySource } = appBar.search;
     const { setBusyMode, setFakeBusy } = appBar;
-    const { canRead: hasAttendance, canWrite } = useModulePermission('ATTENDANCE');
+    const { canRead: hasAttendance, canWrite: hasWriteAccess } = useModulePermission('ATTENDANCE');
+    const { canWrite, writeLocked } = useModuleMode('ATTENDANCE');
 
     const { leaves, setLeaves, weeks, closedDates, closedWeekdays, pendingTempLeaveIdsRef, subscribeLeaveCreated } =
         useCalendarContext();
@@ -63,14 +64,18 @@ export function useAttendanceLayoutViewModel() {
 
     const now = dayjs();
     const scoped = useScopedStorage();
-    const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.attendance, TABS[0].id)));
+    const [storedTab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.attendance, TABS[0].id)));
+    const tab = storedTab === 'DEVICES' && (!canWrite || writeLocked) ? 'RECORDS' : storedTab;
     const setTab = (next: string) => {
         const id = readTabId(TABS, next);
         startTransition(() => setTabState(id));
         scoped.set(ScopedKey.tab.attendance, id);
     };
 
-    const tabs = useMemo(() => TABS.map((t) => (t.id === 'DEVICES' ? { ...t, hidden: !canWrite } : t)), [canWrite]);
+    const tabs = useMemo(
+        () => TABS.map((t) => (t.id === 'DEVICES' ? { ...t, hidden: !canWrite, disabled: writeLocked } : t)),
+        [canWrite, writeLocked],
+    );
 
     if (page === 'ATTENDANCE')
         register({
@@ -281,14 +286,14 @@ export function useAttendanceLayoutViewModel() {
             return;
         }
 
-        const emp = selfEmployee ?? (canWrite ? activeEmployees[0] : null);
+        const emp = selfEmployee ?? (hasWriteAccess ? activeEmployees[0] : null);
         if (!emp) return;
         initializedRef.current = true;
         setEmployee(emp);
         setDevice(dev);
         doFetch(emp, dev, month, year);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, selfEmployee?.id, params.attendanceEmployee?.id, canWrite, deviceOptions, scoped, doFetch]);
+    }, [page, selfEmployee?.id, params.attendanceEmployee?.id, hasWriteAccess, deviceOptions, scoped, doFetch]);
 
     useEffect(() => {
         if (page !== 'ATTENDANCE') return;
@@ -365,7 +370,7 @@ export function useAttendanceLayoutViewModel() {
     };
 
     const filteredLeaves = useMemo(() => {
-        const targetId = canWrite ? employee?.id : user?.id;
+        const targetId = hasWriteAccess ? employee?.id : user?.id;
         const base = targetId ? leaves.filter((l) => l.employee_id === targetId) : [];
         const q = query.trim().toLowerCase();
         const filtered = q
@@ -381,7 +386,7 @@ export function useAttendanceLayoutViewModel() {
               })
             : [...base];
         return filtered.sort((a, b) => b.date.localeCompare(a.date));
-    }, [leaves, canWrite, employee?.id, user?.id, query, getEmployeeById]);
+    }, [leaves, hasWriteAccess, employee?.id, user?.id, query, getEmployeeById]);
 
     const {
         leaves: reportLeaves,
@@ -410,8 +415,8 @@ export function useAttendanceLayoutViewModel() {
 
     const attendanceSummary = useMemo(() => summarizeAttendance(displayRows), [displayRows]);
 
-    const leaveDialogEmployees = canWrite ? activeEmployees : selfEmployee ? [selfEmployee] : [];
-    const leaveTargetEmployee = canWrite ? (employee ?? selfEmployee) : selfEmployee;
+    const leaveDialogEmployees = hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : [];
+    const leaveTargetEmployee = hasWriteAccess ? (employee ?? selfEmployee) : selfEmployee;
 
     const handleAddLeave = (entries: EmployeeLeave[]) => {
         if (entries.length === 0) return;
@@ -559,7 +564,7 @@ export function useAttendanceLayoutViewModel() {
         });
     };
 
-    const filterEmployee = canWrite ? (employee ?? selfEmployee) : selfEmployee;
+    const filterEmployee = hasWriteAccess ? (employee ?? selfEmployee) : selfEmployee;
 
     const monthLabel = dayjs(`${year}-${String(month).padStart(2, '0')}-01`).format('MMMM YYYY');
 
@@ -626,6 +631,8 @@ export function useAttendanceLayoutViewModel() {
         setTab,
         hasAttendance,
         canWrite,
+        writeLocked,
+        hasWriteAccess,
         placeholder,
         deviceOptions,
         filterOpen,

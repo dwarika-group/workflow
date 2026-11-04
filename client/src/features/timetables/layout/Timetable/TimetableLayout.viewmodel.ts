@@ -4,7 +4,7 @@ import { useIdSet } from 'hooks/useIdSet';
 import dayjs from 'utils/dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
-import { useHasWriteAccess } from 'providers/AuthProvider';
+import { useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -35,7 +35,7 @@ export function useTimetableLayoutViewModel() {
     const { query, filters, register, setEnabled, setHintText, setHistorySource } = appBar.search;
     const { setFakeBusy } = appBar;
     const { employees: employeeRecords, getEmployeeById } = useEmployeeContext();
-    const canWrite = useHasWriteAccess('TIMETABLES');
+    const { canWrite, writeLocked } = useModuleMode('TIMETABLES');
 
     const {
         weeks,
@@ -658,6 +658,7 @@ export function useTimetableLayoutViewModel() {
 
     return {
         canWrite,
+        writeLocked,
         tab,
         setTab,
         query,

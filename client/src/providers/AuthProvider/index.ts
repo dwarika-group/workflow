@@ -5,7 +5,14 @@ export {
     useMyPermissions,
     useHasWriteAccess,
     useModulePermission,
-    usePermissionsPending,
+    useModuleMode,
 } from './AuthProvider';
 export type { Permission } from './AuthProvider.types';
-export { mapPermissions, hasModuleAccess, PERMISSIONS } from './AuthProvider.model';
+export type { ModuleMode } from './AuthProvider.model';
+export {
+    mapPermissions,
+    hasModuleAccess,
+    resolveModuleMode,
+    lockWriteActions,
+    PERMISSIONS,
+} from './AuthProvider.model';

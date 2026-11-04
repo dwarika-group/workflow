@@ -17,6 +17,7 @@ import { usePipelinesLayoutViewModel } from './PipelinesLayout.viewmodel';
 export default function PipelinesLayout() {
     const {
         canWrite,
+        writeLocked,
         tab,
         setTab,
         pendingIds,
@@ -142,6 +143,7 @@ export default function PipelinesLayout() {
             nav={{ tabs: TABS, value: tab, onChange: setTab }}
             fab={{
                 show: canWrite && (tab !== 'BLUEPRINTS' || blueprints.length < MAX_BLUEPRINTS),
+                disabled: writeLocked,
                 tooltip: activeTabConfig.tooltip,
                 onClick: handleFabClick,
                 onLongPress: tab === 'BLUEPRINTS' ? handleFabLongPress : undefined,

@@ -5,6 +5,7 @@ import FormIcon from '@mui/icons-material/DynamicFormTwoTone';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import DownloadIcon from '@mui/icons-material/DownloadTwoTone';
 import { useRowMenu } from 'components';
+import { lockWriteActions, useModuleMode } from 'providers/AuthProvider';
 import { useIdSet } from 'hooks/useIdSet';
 import { MIN_MODIFY_DELAY_MS } from 'features/pipelines/shared/Pipelines.model';
 import type { PipelineBlueprintData, PipelineStep } from 'features/pipelines/blueprints/series/BlueprintItem.types';
@@ -46,6 +47,7 @@ export function useBlueprintItemRecordViewModel(
     const [loadingPreviewStepId, setLoadingPreviewStepId] = useState<string | null>(null);
     const [removeStepTarget, setRemoveStepTarget] = useState<{ blueprintId: string; stepId: string } | null>(null);
 
+    const { writeLocked } = useModuleMode('PIPELINES');
     const menuItems = useMemo(() => {
         if (!canWrite) return [];
         const isPending = !!(menu && pendingIds?.has(menu.id));
@@ -56,56 +58,67 @@ export function useBlueprintItemRecordViewModel(
         const isChild = (target?.parents.length ?? 0) > 0;
         const showsForm = !isChild || target?.setting_independent_form;
         const isLoadingPreview = loadingPreviewId === menu?.id;
-        return [
-            {
-                id: 'reorder',
-                label: 'Reorder',
-                toggle: !!menu && reorderArmed.ids.has(menu.id),
-                disabled: isPending || !(menu && expanded.ids.has(menu.id)),
-            },
-            ...(isChild
-                ? [
-                      {
-                          id: 'preview',
-                          label: 'Preview',
-                          icon: PreviewIcon,
-                          loading: isLoadingPreview,
-                          disabled: isLoadingPreview,
-                      },
-                  ]
-                : []),
-            ...(showsForm
-                ? [
-                      {
-                          id: 'form',
-                          label: 'Form',
-                          icon: FormIcon,
-                          disabled: isPending || isFormPending,
-                          loading: loadingFormId === menu?.id,
-                      },
-                  ]
-                : []),
-            { id: 'modify', label: 'Modify', icon: ModifyIcon, disabled: isPending, loading: loadingId === menu?.id },
-            ...(isChild
-                ? []
-                : [
-                      {
-                          id: 'export',
-                          label: 'Export',
-                          icon: DownloadIcon,
-                          disabled: isPending,
-                          loading: loadingExportId === menu?.id,
-                      },
-                  ]),
-            {
-                id: 'remove',
-                label: 'Remove',
-                icon: DeleteIcon,
-                color: 'error' as const,
-                disabled: isPending || hasProjects || isChild || isProjectPending,
-            },
-        ];
+        return lockWriteActions(
+            [
+                {
+                    id: 'reorder',
+                    label: 'Reorder',
+                    toggle: !!menu && reorderArmed.ids.has(menu.id),
+                    disabled: isPending || !(menu && expanded.ids.has(menu.id)),
+                },
+                ...(isChild
+                    ? [
+                          {
+                              id: 'preview',
+                              label: 'Preview',
+                              icon: PreviewIcon,
+                              loading: isLoadingPreview,
+                              disabled: isLoadingPreview,
+                          },
+                      ]
+                    : []),
+                ...(showsForm
+                    ? [
+                          {
+                              id: 'form',
+                              label: 'Form',
+                              icon: FormIcon,
+                              disabled: isPending || isFormPending,
+                              loading: loadingFormId === menu?.id,
+                          },
+                      ]
+                    : []),
+                {
+                    id: 'modify',
+                    label: 'Modify',
+                    icon: ModifyIcon,
+                    disabled: isPending,
+                    loading: loadingId === menu?.id,
+                },
+                ...(isChild
+                    ? []
+                    : [
+                          {
+                              id: 'export',
+                              label: 'Export',
+                              icon: DownloadIcon,
+                              disabled: isPending,
+                              loading: loadingExportId === menu?.id,
+                          },
+                      ]),
+                {
+                    id: 'remove',
+                    label: 'Remove',
+                    icon: DeleteIcon,
+                    color: 'error' as const,
+                    disabled: isPending || hasProjects || isChild || isProjectPending,
+                },
+            ],
+            writeLocked,
+            ['preview', 'export'],
+        );
     }, [
+        writeLocked,
         canWrite,
         menu,
         pendingIds,
@@ -192,18 +205,22 @@ export function useBlueprintItemRecordViewModel(
             disabled: isLoadingPreview,
         };
         if (!canWrite) return [previewItem];
-        return [
-            previewItem,
-            {
-                id: 'modify',
-                label: 'Modify',
-                icon: ModifyIcon,
-                disabled: isPending,
-                loading: loadingStepId === stepMenu?.id,
-            },
-            { id: 'remove', label: 'Remove', icon: DeleteIcon, color: 'error' as const, disabled: isPending },
-        ];
-    }, [stepMenu, loadingStepId, loadingPreviewStepId, pendingIds, canWrite, findStepOwner]);
+        return lockWriteActions(
+            [
+                previewItem,
+                {
+                    id: 'modify',
+                    label: 'Modify',
+                    icon: ModifyIcon,
+                    disabled: isPending,
+                    loading: loadingStepId === stepMenu?.id,
+                },
+                { id: 'remove', label: 'Remove', icon: DeleteIcon, color: 'error' as const, disabled: isPending },
+            ],
+            writeLocked,
+            ['preview'],
+        );
+    }, [stepMenu, loadingStepId, loadingPreviewStepId, pendingIds, canWrite, writeLocked, findStepOwner]);
 
     const handleStepMenuClick = (itemId: string) => {
         if (!stepMenu) return;

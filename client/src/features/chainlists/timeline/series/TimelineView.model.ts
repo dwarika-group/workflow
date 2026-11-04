@@ -70,21 +70,21 @@ export const getFormMenuItems = ({
     canUseFormMenu,
     canWrite,
     isFamilyDoer,
-    permissionsPending,
+    writeLocked,
     internalFormEnabled,
     formSettingPending,
 }: {
     canUseFormMenu: boolean;
     canWrite: boolean;
     isFamilyDoer: boolean;
-    permissionsPending: boolean;
+    writeLocked: boolean;
     internalFormEnabled: boolean;
     formSettingPending: boolean;
 }): OptionMenuItem[] => [
     CHANGE_PROJECT_ITEM,
     ...(canUseFormMenu && (canWrite || isFamilyDoer)
         ? [
-              { ...FORM_SUBMIT_ITEM, disabled: !internalFormEnabled || (permissionsPending && !isFamilyDoer) },
+              { ...FORM_SUBMIT_ITEM, disabled: !internalFormEnabled || (writeLocked && !isFamilyDoer) },
               { ...FORM_SETTINGS_ITEM, disabled: formSettingPending },
           ]
         : []),

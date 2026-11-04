@@ -13,6 +13,7 @@ import { useTimetableLayoutViewModel } from './TimetableLayout.viewmodel';
 export default function TimetableLayout() {
     const {
         canWrite,
+        writeLocked,
         tab,
         setTab,
         query,
@@ -69,6 +70,7 @@ export default function TimetableLayout() {
             disableScroll
             fab={{
                 show: (tab === 'LEAVES' || tab === 'CLOSURES') && canWrite,
+                disabled: writeLocked,
                 tooltip: `Create ${tab === 'CLOSURES' ? 'closure' : 'leave'}`,
                 onClick: () =>
                     tab === 'CLOSURES'
@@ -147,6 +149,7 @@ export default function TimetableLayout() {
                 <LeaveItemRecord
                     items={filteredLeaves}
                     canWrite={canWrite}
+                    writeLocked={writeLocked}
                     onModify={handleModifyLeave}
                     onRemove={handleRemoveLeave}
                     pendingAddIds={pendingLeaveAddIds}

@@ -50,7 +50,7 @@ export function useAuthViewModel() {
     const storage = useLocalStorage();
     const [user, setUser] = useState<AuthUser | null>(null);
     const [permissions, setPermissions] = useState<Permission[] | undefined>(undefined);
-    const [permissionsPending, setPermissionsPending] = useState(false);
+    const [pendingPermissions, setPendingPermissions] = useState<Permission[] | null>(null);
 
     const [loginOpen, setLoginOpen] = useState(false);
     const [loginMode, setLoginMode] = useState<LoginDialogMode>(LoginMode.PHONE_INPUT);
@@ -109,7 +109,7 @@ export function useAuthViewModel() {
 
             setUser(null);
             setPermissions(undefined);
-            setPermissionsPending(false);
+            setPendingPermissions(null);
             setLoginMode(LoginMode.PHONE_INPUT);
             setLoginPhone('');
             setLoginServerMessage(serverMessage);
@@ -313,14 +313,14 @@ export function useAuthViewModel() {
         () => ({
             user: resolvedUser,
             permissions,
-            permissionsPending,
+            pendingPermissions,
             logout,
             setNote,
             setPermissions,
-            setPermissionsPending,
+            setPendingPermissions,
             updateUser,
         }),
-        [resolvedUser, permissions, permissionsPending, logout, setNote, setPermissions, updateUser],
+        [resolvedUser, permissions, pendingPermissions, logout, setNote, setPermissions, updateUser],
     );
 
     const loginDialog = {

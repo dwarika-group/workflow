@@ -14,6 +14,7 @@ import { APP_SPACING } from 'config/theme';
 export default function AnalyzeLayout() {
     const {
         canWrite,
+        writeLocked,
         isBusy,
         employee,
         selfEmployee,
@@ -89,6 +90,7 @@ export default function AnalyzeLayout() {
             }
             fab={{
                 show: tab === 'ANALYZE' || (tab === 'DISCREDITS' && canWrite && !!employee),
+                disabled: tab === 'DISCREDITS' && writeLocked,
                 tooltip: `Create ${tab === 'ANALYZE' ? 'report' : 'discredit'}`,
                 onClick: tab === 'ANALYZE' ? () => setFilterOpen(true) : handleOpenDiscreditDialog,
             }}
@@ -100,7 +102,7 @@ export default function AnalyzeLayout() {
                         isOpen={filterOpen}
                         employeeOptions={filterEmployeeOptions}
                         initial={{ employee: employee ?? selfEmployee, range, date }}
-                        canChangeEmployee={canWrite}
+                        canChangeEmployee={canWrite && !writeLocked}
                         onApply={handleApply}
                         onCancel={() => setFilterOpen(false)}
                     />

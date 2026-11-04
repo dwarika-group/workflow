@@ -257,15 +257,11 @@ export const updateEmployee = async (
     }
     if ('is_owner' in settingRaw) settingUpserts.push({ name: EMPLOYEE_SETTING_TYPE.IS_OWNER, status: nextIsOwner });
 
-    const unmakingOwner = existingIsOwner && !nextIsOwner;
-    const permissionsUpdate = unmakingOwner
-        ? undefined
-        : {
-              deleteMany: {},
-              create: nextIsOwner
-                  ? MODULES.map((module) => ({ name: module, status: 'WRITE' as const }))
-                  : buildPermissions(permissions),
-          };
+    const permissionsUpdate = nextIsOwner
+        ? { deleteMany: {}, create: MODULES.map((module) => ({ name: module, status: 'WRITE' as const })) }
+        : permissions
+          ? { deleteMany: {}, create: buildPermissions(permissions) }
+          : undefined;
 
     const recordsTouched = 'records' in listRaw;
     const recordsReplace = asList<RecordEntry>(listRaw, 'records', nonEmptyRecord);

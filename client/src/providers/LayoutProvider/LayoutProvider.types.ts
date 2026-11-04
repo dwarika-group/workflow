@@ -62,6 +62,7 @@ export interface PlaceholderConfig {
 
 export interface FabConfig {
     show?: boolean;
+    disabled?: boolean;
     tooltip: string;
     onClick: () => void;
     onLongPress?: () => void;

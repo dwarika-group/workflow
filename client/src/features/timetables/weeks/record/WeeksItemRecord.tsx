@@ -4,9 +4,11 @@ import { TimetableItem, TimetableGrid } from 'features/timetables/shared/series'
 import type { WeeksItemRecordProps } from './WeeksItemRecord.types';
 import type { WeekDay } from 'features/timetables/shared/utility/types';
 import { useWeeksItemRecordViewModel } from './WeeksItemRecord.viewmodel';
+import { useModuleMode } from 'providers/AuthProvider';
 
 export function WeeksItemRecord(props: WeeksItemRecordProps) {
     const { schedule, canWrite, onModify, pendingIds } = props;
+    const { writeLocked } = useModuleMode('TIMETABLES');
     const { menu, openMenu, setAnchor, runModify, menuItems, visibleDays } = useWeeksItemRecordViewModel(props);
 
     if (visibleDays.length === 0) return null;
@@ -34,7 +36,7 @@ export function WeeksItemRecord(props: WeeksItemRecordProps) {
                         dateLabel={`Day ${key + 1}`}
                         statusLabel={STATUS_LABEL[schedule[key]]}
                         isMenuOpen={menu?.id === String(key)}
-                        disabled={!canWrite || (pendingIds?.has(String(key)) ?? false)}
+                        disabled={!canWrite || writeLocked || (pendingIds?.has(String(key)) ?? false)}
                         index={index}
                         onMenuOpen={openMenu}
                     />

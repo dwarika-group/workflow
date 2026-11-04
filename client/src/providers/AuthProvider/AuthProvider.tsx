@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
-import { hasModuleAccess } from './AuthProvider.model';
+import { hasModuleAccess, resolveModuleMode } from './AuthProvider.model';
+import type { ModuleMode } from './AuthProvider.model';
 import { useAuthViewModel } from './AuthProvider.viewmodel';
 import { LoginDialog } from 'components/Dialog/LoginDialog';
 import { RestrictDialog } from 'components/Dialog/RestrictDialog';
@@ -34,8 +35,9 @@ export function useModulePermission(module: Permission['module']): { canRead: bo
     };
 }
 
-export function usePermissionsPending(): boolean {
-    return useAuthContext().permissionsPending;
+export function useModuleMode(module: Permission['module']): ModuleMode {
+    const { permissions, pendingPermissions } = useAuthContext();
+    return resolveModuleMode(permissions, pendingPermissions, module);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

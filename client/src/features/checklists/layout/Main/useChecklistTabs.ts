@@ -8,11 +8,13 @@ import { TABS } from './ChecklistLayout.model';
 
 export function useChecklistTabs({
     canWrite,
+    writeLocked,
     page,
     register,
     setHintText,
 }: {
     canWrite: boolean;
+    writeLocked: boolean;
     page: ModuleId;
     register: (config: ModuleSearchConfig) => void;
     setHintText: (hint: string) => void;
@@ -28,10 +30,10 @@ export function useChecklistTabs({
         [scoped],
     );
     const visibleTabs = useMemo(
-        () => TABS.map((t) => (t.id === 'DELEGATED' ? { ...t, hidden: !canWrite } : t)),
-        [canWrite],
+        () => TABS.map((t) => (t.id === 'DELEGATED' ? { ...t, hidden: !canWrite, disabled: writeLocked } : t)),
+        [canWrite, writeLocked],
     );
-    const activeTab = tab === 'DELEGATED' && !canWrite ? 'UNPLANNED' : tab;
+    const activeTab = tab === 'DELEGATED' && (!canWrite || writeLocked) ? 'UNPLANNED' : tab;
     const activeTabConfig = useMemo(() => visibleTabs.find((t) => t.id === activeTab)!, [visibleTabs, activeTab]);
 
     if (page === 'CHECKLISTS') register({ searchEnabled: true, filtersEnabled: true, hint: activeTabConfig.hint });

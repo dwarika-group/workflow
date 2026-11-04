@@ -46,7 +46,6 @@ export interface TimelineViewModelInput {
     setProjects: Dispatch<SetStateAction<ChainlistProjectData[]>>;
     blueprints: ChainlistBlueprintData[];
     filters: SearchFilters;
-    canWrite: boolean;
     currentEmployeeId: string | null;
 }
 
@@ -70,7 +69,7 @@ export interface TimelineViewOwnProps {
     slotIndex: number;
     position: number;
     canWrite: boolean;
-    permissionsPending: boolean;
+    writeLocked: boolean;
     currentEmployeeId: string | null;
     pendingIds?: Set<string>;
     projects: ChainlistProjectData[];

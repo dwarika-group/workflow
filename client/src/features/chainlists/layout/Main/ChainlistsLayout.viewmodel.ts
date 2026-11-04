@@ -6,7 +6,7 @@ import { keepChainlistSlots, restoreChainlistSlots } from 'features/chainlists/s
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
-import { useHasWriteAccess, usePermissionsPending, useAuthContext } from 'providers/AuthProvider';
+import { useHasWriteAccess, useModuleMode, useAuthContext } from 'providers/AuthProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -50,8 +50,8 @@ export function useChainlistsLayoutViewModel() {
     const appBar = useAppBar('CHAINLISTS');
     const { query, filters, register, setHintText, setEnabled, onSearch } = appBar.search;
     const { page } = useNavigationContext();
-    const canWrite = useHasWriteAccess('CHAINLISTS');
-    const permissionsPending = usePermissionsPending();
+    const { canWrite, writeLocked } = useModuleMode('CHAINLISTS');
+    const hasWriteAccess = useHasWriteAccess('CHAINLISTS');
     const { user } = useAuthContext();
     const currentEmployeeId = user?.id ?? null;
     const isDesktop = useIsDesktop();
@@ -112,8 +112,8 @@ export function useChainlistsLayoutViewModel() {
     const hasFreshProjectsRef = useRef(false);
     const blueprintsRef = useRef(blueprints);
     blueprintsRef.current = blueprints;
-    const canWriteRef = useRef(canWrite);
-    canWriteRef.current = canWrite;
+    const hasWriteAccessRef = useRef(hasWriteAccess);
+    hasWriteAccessRef.current = hasWriteAccess;
     useEffect(() => {
         ownerIdRef.current = currentEmployeeId;
     }, [currentEmployeeId]);
@@ -408,7 +408,8 @@ export function useChainlistsLayoutViewModel() {
 
             'pipelines:project:create': ({ project }) => {
                 if (!fetchedRef.current) return;
-                if (!canSeeProject(project, blueprintsRef.current, ownerIdRef.current, canWriteRef.current)) return;
+                if (!canSeeProject(project, blueprintsRef.current, ownerIdRef.current, hasWriteAccessRef.current))
+                    return;
                 const next = { ...project, form_settings: {} };
                 setProjects((prev) => (prev.some((p) => p.id === project.id) ? prev : [next, ...prev]));
                 if (ownerIdRef.current) void cacheProject(ownerIdRef.current, next);
@@ -479,7 +480,7 @@ export function useChainlistsLayoutViewModel() {
 
     return {
         canWrite,
-        permissionsPending,
+        writeLocked,
         currentEmployeeId,
         tab,
         setTab,

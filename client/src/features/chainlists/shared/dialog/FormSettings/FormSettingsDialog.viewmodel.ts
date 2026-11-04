@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDialogSourceSync } from 'components';
-import { useHasWriteAccess } from 'providers/AuthProvider';
+import { useModuleMode } from 'providers/AuthProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { API_ORIGIN } from 'services/apiOrigin';
 import { buildExamplePayload, isFormSettingEdited, rebaseFormSetting } from './FormSettingsDialog.model';
@@ -31,7 +31,7 @@ export function useFormSettingsDialogViewModel({
             initialFormSettingRef.current = incoming;
         },
     });
-    const canViewIntegrationDetails = useHasWriteAccess('CHAINLISTS');
+    const canViewIntegrationDetails = useModuleMode('CHAINLISTS').canWrite;
 
     useEffect(() => {
         if (isOpen) {

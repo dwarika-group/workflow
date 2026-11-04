@@ -5,7 +5,7 @@ import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
-import { useHasWriteAccess, useAuthContext } from 'providers/AuthProvider';
+import { useModuleMode, useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -35,7 +35,7 @@ export function useBroadcastLayoutViewModel() {
     const appBar = useAppBar('BROADCASTS');
     const { query, filters, register, onSearch } = appBar.search;
     const { page } = useNavigationContext();
-    const canWrite = useHasWriteAccess('BROADCASTS');
+    const { canWrite, writeLocked } = useModuleMode('BROADCASTS');
     const { user } = useAuthContext();
     const employeeId = user?.id ?? null;
     const { getEmployeeById } = useEmployeeContext();
@@ -463,6 +463,7 @@ export function useBroadcastLayoutViewModel() {
 
     return {
         canWrite,
+        writeLocked,
         tab,
         setTab,
         tabBroadcasts,

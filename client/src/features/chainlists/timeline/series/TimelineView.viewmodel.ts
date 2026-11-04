@@ -11,6 +11,7 @@ import {
 } from './TimelineView.cache';
 import type { CachedTimelineRow } from './TimelineView.cache';
 import { useToastContext } from 'providers/ToastProvider';
+import { useHasWriteAccess } from 'providers/AuthProvider';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -114,10 +115,10 @@ export function useTimelineViewModel({
     setProjects,
     blueprints,
     filters,
-    canWrite,
     currentEmployeeId,
 }: TimelineViewModelInput) {
     const { page } = useNavigationContext();
+    const hasWriteAccess = useHasWriteAccess('CHAINLISTS');
     const { enqueue } = useToastContext();
     const { closedWeekdays, closedDates, leaveDates } = useCalendarContext();
     const { getEmployeeById } = useEmployeeContext();
@@ -140,7 +141,13 @@ export function useTimelineViewModel({
         connectedBlueprints,
         steps,
         form,
-    } = useTimelineSelection({ initialProjectId, projects, blueprints, canWrite, currentEmployeeId });
+    } = useTimelineSelection({
+        initialProjectId,
+        projects,
+        blueprints,
+        canWrite: hasWriteAccess,
+        currentEmployeeId,
+    });
 
     const {
         formSubmitDialogOpen,

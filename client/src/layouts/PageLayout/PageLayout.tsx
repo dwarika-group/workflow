@@ -169,10 +169,11 @@ export function PageLayout({
             )}
             {fab && (
                 <Zoom in={fabEnabled && fabVisible} timeout={transitionDuration}>
-                    <Tooltip title={fab.tooltip} placement="left" disableTouchListener>
+                    <Tooltip title={fab.disabled ? '' : fab.tooltip} placement="left" disableTouchListener>
                         <Fab
                             color="primary"
                             aria-label={fab.tooltip.toLowerCase()}
+                            disabled={fab.disabled}
                             onClick={() => {
                                 if (consumeLongPress('fab')) return;
                                 fab.onClick();

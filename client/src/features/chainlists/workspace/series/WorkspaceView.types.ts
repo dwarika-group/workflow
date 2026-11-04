@@ -47,7 +47,7 @@ export interface WorkspaceSlotHandle {
 
 export interface WorkspaceViewOwnProps {
     canWrite: boolean;
-    permissionsPending: boolean;
+    writeLocked: boolean;
     blueprintOptions: BlueprintOption[];
     blueprints: ChainlistBlueprintData[];
     filters: SearchFilters;

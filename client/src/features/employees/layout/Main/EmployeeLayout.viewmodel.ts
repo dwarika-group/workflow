@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect, startTransition } from 'react';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useIdSet } from 'hooks/useIdSet';
-import { useAuthContext, useModulePermission } from 'providers/AuthProvider';
+import { useAuthContext, useModulePermission, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -28,10 +28,12 @@ export function useEmployeeLayoutViewModel() {
         patchEmployee,
         subscribeEmployeeUpdated,
     } = useEmployeeContext();
-    const { user, updateUser, setPermissionsPending } = useAuthContext();
-    const { canWrite } = useModulePermission('EMPLOYEES');
-    const { canRead: canReadPerformance, canWrite: canWritePerformance } = useModulePermission('PERFORMANCE');
-    const { canRead: canReadAttendance, canWrite: canWriteAttendance } = useModulePermission('ATTENDANCE');
+    const { user, updateUser, setPermissions, setPendingPermissions } = useAuthContext();
+    const { canWrite, writeLocked } = useModuleMode('EMPLOYEES');
+    const { canRead: canReadPerformance } = useModulePermission('PERFORMANCE');
+    const { canWrite: canWritePerformance } = useModuleMode('PERFORMANCE');
+    const { canRead: canReadAttendance } = useModulePermission('ATTENDANCE');
+    const { canWrite: canWriteAttendance } = useModuleMode('ATTENDANCE');
     const scoped = useScopedStorage();
     const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.employee, TABS[0].id)));
     const setTab = (next: string) => {
@@ -252,7 +254,7 @@ export function useEmployeeLayoutViewModel() {
             patchEmployee(targetId, { ...employee, is_detailed: false });
             pendingUpdate.add(targetId);
             setDialogTarget(null);
-            if (isSelfPermissionChange) setPermissionsPending(true);
+            if (isSelfPermissionChange) setPendingPermissions(employee.permissions);
             enqueue({
                 message: 'Employee will be updated',
                 undo: true,
@@ -274,12 +276,15 @@ export function useEmployeeLayoutViewModel() {
                                 setEmployeeForceEnable(true);
                                 setRestorePendingFiles(failed);
                             }).finally(releaseAvatarPreview);
-                            if (isSelfPermissionChange) setPermissionsPending(false);
+                            if (isSelfPermissionChange) {
+                                setPermissions(updated.permissions);
+                                setPendingPermissions(null);
+                            }
                         },
                         (err) => {
                             patchEmployee(targetId, previousEmployee);
                             releaseAvatarPreview();
-                            if (isSelfPermissionChange) setPermissionsPending(false);
+                            if (isSelfPermissionChange) setPendingPermissions(null);
                             pendingServerErrors.captureFailure(err);
                             enqueue({
                                 message: err.message || 'Failed to update employee',
@@ -293,7 +298,7 @@ export function useEmployeeLayoutViewModel() {
                     clearPendingUpdate(targetId);
                     patchEmployee(targetId, previousEmployee);
                     releaseAvatarPreview();
-                    if (isSelfPermissionChange) setPermissionsPending(false);
+                    if (isSelfPermissionChange) setPendingPermissions(null);
                 },
                 restore: () => {
                     setDialogTarget({ mode: 'edit', item: employee });
@@ -384,6 +389,7 @@ export function useEmployeeLayoutViewModel() {
         setTab,
         displayItems,
         canWrite,
+        writeLocked,
         canReadPerformance,
         canWritePerformance,
         canReadAttendance,

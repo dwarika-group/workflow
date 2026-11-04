@@ -23,6 +23,8 @@ export default function AttendanceLayout() {
         setTab,
         hasAttendance,
         canWrite,
+        writeLocked,
+        hasWriteAccess,
         placeholder,
         deviceOptions,
         filterOpen,
@@ -183,8 +185,8 @@ export default function AttendanceLayout() {
                     <FilterDialog
                         isOpen={filterOpen}
                         initial={{ employee: filterEmployee, device, month, year }}
-                        canChangeEmployee={canWrite}
-                        employeeOptions={canWrite ? activeEmployees : selfEmployee ? [selfEmployee] : []}
+                        canChangeEmployee={canWrite && !writeLocked}
+                        employeeOptions={hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : []}
                         deviceOptions={deviceOptions}
                         onApply={handleApply}
                         onCancel={() => setFilterOpen(false)}
@@ -273,6 +275,7 @@ export default function AttendanceLayout() {
                 <LeaveItemRecord
                     items={filteredLeaves}
                     canWrite={canWrite}
+                    writeLocked={writeLocked}
                     onModify={handleModifyLeave}
                     onRemove={handleRemoveLeave}
                     pendingAddIds={pendingLeaveAddIds}

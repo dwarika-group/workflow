@@ -3,7 +3,7 @@ import { PageLayout, useListBottomClearance } from 'layouts/PageLayout';
 import EmptyVector from 'features/performance/shared/vector/EmptyVector';
 import { GradeCard } from 'features/performance/analyze/widget/GradeCard';
 import { MetricCard } from 'features/performance/analyze/widget/MetricCard';
-import { AttendanceCard } from 'features/performance/analyze/widget/AttendanceCard';
+import { AttendanceAveragesCard } from 'components';
 import { AnalyzeDialog } from 'features/performance/analyze/dialog';
 import { DiscreditDialog } from 'features/performance/discredit/dialog';
 import { DiscreditItemRecord } from 'features/performance/discredit/record';
@@ -159,7 +159,7 @@ export default function AnalyzeLayout() {
                             />
                         </Box>
                         {attendance?.map((d, i) => (
-                            <AttendanceCard key={d.id} deviceName={d.name} summary={d.summary} index={3 + i} />
+                            <AttendanceAveragesCard key={d.id} title={d.name} summary={d.summary} index={3 + i} />
                         ))}
                     </Stack>
                 </Box>

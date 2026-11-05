@@ -1,13 +1,34 @@
 import { memo } from 'react';
+import type { ReactNode } from 'react';
 import { Box, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownwardTwoTone';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpwardTwoTone';
 import DesignServicesIcon from '@mui/icons-material/DesignServicesTwoTone';
 import RestaurantIcon from '@mui/icons-material/RestaurantTwoTone';
-import { formatDur } from 'features/performance/analyze/utility/attendance';
 import { ContentCard } from 'components';
-import type { AttendanceCardProps, PairItem } from './AttendanceCard.types';
+
+interface PairItem {
+    label: string;
+    value: string;
+    color: string;
+    icon: ReactNode;
+}
+
+export interface AttendanceAveragesCardProps {
+    title: string;
+    summary: { avgCheckInTime: string; avgCheckOutTime: string; avgOfficeDuration: number; avgOooDuration: number };
+    index?: number;
+    fill?: boolean;
+}
+
+function formatDur(totalMin: number): string {
+    const h = Math.floor(totalMin / 60);
+    const m = Math.round(totalMin % 60);
+    if (h === 0) return `${m}m`;
+    if (m === 0) return `${h}h`;
+    return `${h}h ${m}m`;
+}
 
 function TimelineDotNode({ item }: { item: PairItem }) {
     return (
@@ -81,7 +102,12 @@ function TimelinePair({ left, right }: { left: PairItem; right: PairItem }) {
     );
 }
 
-export const AttendanceCard = memo(function AttendanceCard({ deviceName, summary, index }: AttendanceCardProps) {
+export const AttendanceAveragesCard = memo(function AttendanceAveragesCard({
+    title,
+    summary,
+    index,
+    fill = false,
+}: AttendanceAveragesCardProps) {
     const theme = useTheme();
     const dotColor = theme.palette.primary.main;
     const secColor = theme.palette.secondary.main;
@@ -121,8 +147,18 @@ export const AttendanceCard = memo(function AttendanceCard({ deviceName, summary
             width="auto"
             height="auto"
             index={index}
-            sx={{ width: '100%', maxWidth: '100%' }}
-            contentSx={{ display: 'flex', flexDirection: 'column', gap: { xs: 1.5, sm: 1 }, '&:last-child': { pb: 2 } }}
+            sx={
+                fill
+                    ? { display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '100%' }
+                    : { width: '100%', maxWidth: '100%' }
+            }
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                ...(fill ? { flex: 1 } : {}),
+                gap: { xs: 1.5, sm: 1 },
+                '&:last-child': { pb: 2 },
+            }}
         >
             <Typography
                 variant="overline"
@@ -133,7 +169,7 @@ export const AttendanceCard = memo(function AttendanceCard({ deviceName, summary
                     fontSize: '0.7rem',
                 }}
             >
-                {deviceName}
+                {title}
             </Typography>
             <Box
                 sx={{
@@ -142,6 +178,7 @@ export const AttendanceCard = memo(function AttendanceCard({ deviceName, summary
                     py: 2,
                     columnGap: 2,
                     rowGap: 4,
+                    ...(fill ? { my: 'auto' } : {}),
                 }}
             >
                 <TimelinePair left={leftPair[0]} right={leftPair[1]} />

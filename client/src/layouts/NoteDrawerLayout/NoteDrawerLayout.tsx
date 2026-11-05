@@ -72,6 +72,20 @@ export default memo(function NoteDrawerLayout() {
         </TooltipButton>
     );
 
+    const formatBtn = ({ key, label, icon: Icon }: (typeof FORMAT_BUTTONS)[number]) => (
+        <TooltipButton
+            key={key}
+            label={label}
+            size="small"
+            disabled={!focused}
+            onMouseDown={saveSelection}
+            onClick={() => applyFormat(key)}
+            sx={iconBtnSx}
+        >
+            <Icon fontSize="small" />
+        </TooltipButton>
+    );
+
     const noteContent = (
         <Box
             sx={{
@@ -113,29 +127,8 @@ export default memo(function NoteDrawerLayout() {
                             py: 0.25,
                         }}
                     >
-                        {FORMAT_BUTTONS.map(({ key, label, icon: Icon }) => (
-                            <TooltipButton
-                                key={key}
-                                label={label}
-                                size="small"
-                                disabled={!focused}
-                                onMouseDown={saveSelection}
-                                onClick={() => applyFormat(key)}
-                                sx={iconBtnSx}
-                            >
-                                <Icon fontSize="small" />
-                            </TooltipButton>
-                        ))}
-                        <TooltipButton
-                            label={LINK_BUTTON.label}
-                            size="small"
-                            disabled={!focused}
-                            onMouseDown={saveSelection}
-                            onClick={() => applyFormat(LINK_BUTTON.key)}
-                            sx={iconBtnSx}
-                        >
-                            <LINK_BUTTON.icon fontSize="small" />
-                        </TooltipButton>
+                        {FORMAT_BUTTONS.map(formatBtn)}
+                        {formatBtn(LINK_BUTTON)}
                     </Box>
                     <Divider />
                     <Box
@@ -182,29 +175,8 @@ export default memo(function NoteDrawerLayout() {
                         >
                             <HorizontalRuleIcon fontSize="small" />
                         </TooltipButton>
-                        {EXTRA_FORMAT_BUTTONS.map(({ key, label, icon: Icon }) => (
-                            <TooltipButton
-                                key={key}
-                                label={label}
-                                size="small"
-                                disabled={!focused}
-                                onMouseDown={saveSelection}
-                                onClick={() => applyFormat(key)}
-                                sx={iconBtnSx}
-                            >
-                                <Icon fontSize="small" />
-                            </TooltipButton>
-                        ))}
-                        <TooltipButton
-                            label={CODE_BLOCK_BUTTON.label}
-                            size="small"
-                            disabled={!focused}
-                            onMouseDown={saveSelection}
-                            onClick={() => applyFormat(CODE_BLOCK_BUTTON.key)}
-                            sx={iconBtnSx}
-                        >
-                            <CODE_BLOCK_BUTTON.icon fontSize="small" />
-                        </TooltipButton>
+                        {EXTRA_FORMAT_BUTTONS.map(formatBtn)}
+                        {formatBtn(CODE_BLOCK_BUTTON)}
                         <TooltipButton
                             label="Table"
                             size="small"

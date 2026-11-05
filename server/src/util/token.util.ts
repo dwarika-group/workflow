@@ -74,10 +74,10 @@ export const verifyFirst = async (
     throw failure;
 };
 
-export const verifyAccess = async (token: string): Promise<JwtPayload> => {
+const decodeToken = (token: string, secret: string, type: 'access' | 'refresh'): JwtPayload => {
     let decoded: JwtPayload;
     try {
-        decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET as string) as JwtPayload;
+        decoded = jwt.verify(token, secret) as JwtPayload;
     } catch (e) {
         const error = e as Error & { code?: number };
         error.message = JWT_ERRORS[error.name] || error.message;
@@ -85,9 +85,15 @@ export const verifyAccess = async (token: string): Promise<JwtPayload> => {
         throw error;
     }
 
-    if (decoded.type !== 'access') {
+    if (decoded.type !== type) {
         throw Object.assign(new Error('This token is invalid.'), { code: 401 });
     }
+
+    return decoded;
+};
+
+export const verifyAccess = async (token: string): Promise<JwtPayload> => {
+    const decoded = decodeToken(token, process.env.JWT_ACCESS_SECRET as string, 'access');
 
     const hash = crypto.createHash('sha256').update(token).digest('hex');
     const blacklisted = await redis.get(`blacklist:${hash}`);
@@ -99,19 +105,7 @@ export const verifyAccess = async (token: string): Promise<JwtPayload> => {
 };
 
 export const verifyRefresh = async (token: string): Promise<JwtPayload> => {
-    let decoded: JwtPayload;
-    try {
-        decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET as string) as JwtPayload;
-    } catch (e) {
-        const error = e as Error & { code?: number };
-        error.message = JWT_ERRORS[error.name] || error.message;
-        error.code = 401;
-        throw error;
-    }
-
-    if (decoded.type !== 'refresh') {
-        throw Object.assign(new Error('This token is invalid.'), { code: 401 });
-    }
+    const decoded = decodeToken(token, process.env.JWT_REFRESH_SECRET as string, 'refresh');
 
     const stored = await redis.get(`refresh:${decoded.id}:${decoded.device}`);
     if (!stored || stored !== token) {

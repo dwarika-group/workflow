@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
 import { emitToAll } from 'core/emitter';
-import { resolveListQuery } from 'modules/timetables/timetables.util';
+import { emitLeaveCascade, resolveListQuery } from 'modules/timetables/timetables.util';
 import type { HolidayParam, UpdateHolidayBody } from './holidays.types';
 import { fetchHolidays, modifyHoliday } from './holidays.service';
 
@@ -21,17 +21,7 @@ export const updateHoliday = async (req: Request, res: Response) => {
         emitToAll('timetables:holiday:modify', { holiday });
     }
 
-    for (const leave of purgedLeaves) {
-        emitToAll('timetables:leave:withdraw', { id: leave.id });
-    }
-
-    for (const leave of convertedLeaves) {
-        emitToAll('timetables:leave:modify', { leave });
-    }
-
-    for (const closure of purgedClosures) {
-        emitToAll('timetables:closure:withdraw', { id: closure.id });
-    }
+    emitLeaveCascade(purgedLeaves, convertedLeaves, purgedClosures);
 
     return sendSuccess(res)
         .message('Holiday updated.')

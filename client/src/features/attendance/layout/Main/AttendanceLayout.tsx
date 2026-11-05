@@ -3,11 +3,10 @@ import EmptyVector from 'features/attendance/shared/vector/EmptyVector';
 import { NO_AVERAGES } from 'features/attendance/shared/service/AttendanceService';
 import { EmployeeCard } from 'features/attendance/records/widget/EmployeeCard';
 import { AttendanceSummaryCard } from 'features/attendance/records/widget/AttendanceSummaryCard';
-import { DeviceAverageCard } from 'features/attendance/records/widget/DeviceAverageCard';
 import { AttendanceItemRecord } from 'features/attendance/records/record';
 import { DeviceItemRecord } from 'features/attendance/devices/record/Device';
 import { PageLayout } from 'layouts/PageLayout';
-import { ConfirmDialog, ContentDialog } from 'components';
+import { AttendanceAveragesCard, ConfirmDialog, ContentDialog } from 'components';
 import { FilterDialog } from 'features/attendance/records/dialog/Filter';
 import { DeviceDialog } from 'features/attendance/devices/dialog/Device';
 import { DeviceEmployeesDialog } from 'features/attendance/devices/dialog/DeviceEmployees';
@@ -265,7 +264,12 @@ export default function AttendanceLayout() {
                                 }}
                             >
                                 <AttendanceSummaryCard summary={attendanceSummary} index={1} />
-                                <DeviceAverageCard summary={averages ?? NO_AVERAGES} index={2} />
+                                <AttendanceAveragesCard
+                                    title="Activity"
+                                    summary={averages ?? NO_AVERAGES}
+                                    index={2}
+                                    fill
+                                />
                             </Box>
                         </Box>
                     }

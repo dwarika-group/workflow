@@ -3,7 +3,6 @@ import FlightIcon from '@mui/icons-material/FlightTwoTone';
 import RouterIcon from '@mui/icons-material/RouterTwoTone';
 import dayjs from 'utils/dayjs';
 import type { LeaveItem, ClosureItem, HolidayItem, WeekItem } from 'features/timetables/shared';
-import type { LeaveFormData } from 'features/timetables/leave/dialog';
 import type { AttendanceDayRow } from 'features/attendance/shared/service/AttendanceService';
 import type { AttendanceDisplayRow } from 'features/attendance/records/series/AttendanceItem.types';
 import { PUNCH_COLS, getSpecialTooltip } from 'features/attendance/records/series/AttendanceItem.model';
@@ -15,12 +14,6 @@ export const BMP_URLS = import.meta.glob('../../shared/assets/bmp/*.bmp', {
 }) as Record<string, string>;
 
 export const CHUNK_SIZE = 300;
-
-export const toLeaveFormData = (leave: LeaveItem): LeaveFormData => ({
-    employee_id: leave.employee_id,
-    note: leave.note,
-    rows: [{ date: leave.date, status: leave.status }],
-});
 
 export const TABS = [
     { id: 'RECORDS', label: 'Records', icon: DatasetIcon },

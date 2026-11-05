@@ -1,14 +1,12 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccordionDetails, Box, Button, Chip, Stack, Typography } from '@mui/material';
+import { AccordionDetails, Box, Button, Stack } from '@mui/material';
 import { useIsCompactScreen } from 'hooks/useResponsive';
 import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import AddIcon from '@mui/icons-material/AddTwoTone';
-import { TooltipButton, StepNumberAvatar, DoersChip } from 'components';
-import { useEmployeeContext } from 'providers/EmployeeProvider';
+import { TooltipButton, StepSummary } from 'components';
 import { useModuleMode } from 'providers/AuthProvider';
 import { useLongPressHandlers } from 'layouts/PageLayout';
-import { spaceBetween, APP_SPACING } from 'config/theme';
-import { formatDuration } from 'components/FormEngine/duration';
+import { APP_SPACING } from 'config/theme';
 import { useBlueprintItemViewModel } from './BlueprintItem.viewmodel';
 import { isTempId } from './BlueprintItem.model';
 import type { BlueprintItemProps, PipelineStep } from './BlueprintItem.types';
@@ -71,8 +69,6 @@ const StepCard = memo(function StepCard({
     onStepDrop: (id: string) => void;
     onStepDragEnd: () => void;
 }) {
-    const { getEmployeeById } = useEmployeeContext();
-
     if (node.kind === 'add') {
         const { sx: longPressSx, ...longPressHandlers } = addLongPressProps ?? {};
         return (
@@ -113,7 +109,6 @@ const StepCard = memo(function StepCard({
     }
 
     const { step, index } = node;
-    const doers = (step.doer_ids ?? []).map((id) => getEmployeeById(id)).filter((e): e is NonNullable<typeof e> => !!e);
 
     return (
         <Box
@@ -143,77 +138,24 @@ const StepCard = memo(function StepCard({
                 transition: 'opacity 0.15s, border-color 0.15s',
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
-                <StepNumberAvatar number={index + 1} color={step.color} />
-                <Typography
-                    variant="caption"
-                    component="p"
-                    sx={{
-                        m: 0,
-                        flex: 1,
-                        minWidth: 0,
-                        wordBreak: 'break-word',
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        minHeight: (theme) => `calc(${theme.typography.caption.lineHeight} * 2em)`,
-                    }}
-                >
-                    {step.name}
-                </Typography>
-                <TooltipButton
-                    label="Options"
-                    wrapperStyle={{ alignSelf: 'flex-start' }}
-                    aria-label="options"
-                    onClick={(e) => onMenuOpen(step.id, e.currentTarget)}
-                    sx={{
-                        color: isMenuOpen ? 'action.active' : 'inherit',
-                        bgcolor: isMenuOpen ? 'action.hover' : 'transparent',
-                    }}
-                >
-                    <MoreVertIcon fontSize="inherit" />
-                </TooltipButton>
-            </Box>
-            <Box sx={{ ...spaceBetween, mx: 1 }}>
-                <Chip
-                    label={
-                        step.type === 'LINK'
-                            ? step.setting_async_mode
-                                ? 'Async'
-                                : 'Sync'
-                            : step.setting_utility_mode
-                              ? 'Async'
-                              : formatDuration(step.duration)
-                    }
-                    variant="outlined"
-                    color="secondary"
-                    size="small"
-                    sx={{ bgcolor: 'searchBar.background' }}
-                />
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    {step.type === 'LINK' ? (
-                        <Chip
-                            label="System"
-                            variant="outlined"
-                            color="secondary"
-                            size="small"
-                            sx={{ bgcolor: 'searchBar.background' }}
-                        />
-                    ) : doers.length === 0 ? (
-                        <Chip
-                            label="Unassigned"
-                            variant="outlined"
-                            color="secondary"
-                            size="small"
-                            sx={{ bgcolor: 'searchBar.background' }}
-                        />
-                    ) : (
-                        <DoersChip doers={doers} />
-                    )}
-                </Box>
-            </Box>
+            <StepSummary
+                number={index + 1}
+                step={step}
+                action={
+                    <TooltipButton
+                        label="Options"
+                        wrapperStyle={{ alignSelf: 'flex-start' }}
+                        aria-label="options"
+                        onClick={(e) => onMenuOpen(step.id, e.currentTarget)}
+                        sx={{
+                            color: isMenuOpen ? 'action.active' : 'inherit',
+                            bgcolor: isMenuOpen ? 'action.hover' : 'transparent',
+                        }}
+                    >
+                        <MoreVertIcon fontSize="inherit" />
+                    </TooltipButton>
+                }
+            />
         </Box>
     );
 });

@@ -301,6 +301,22 @@ const paginateAndBackfillRows = async (
     };
 };
 
+const resolveVisibleBlueprintIds = async (
+    projectId: string,
+    blueprintId: string | undefined,
+    isWrite: boolean,
+    employeeId: string | null,
+): Promise<string[]> => {
+    const project = await findProjectBase(projectId);
+    if (!project) throw err('Project could not be found.', 404);
+    if (!isWrite && !(await isProjectAccessible(projectId, await projectDoerListWhere(employeeId!)))) {
+        throw err('Access denied for this action.', 403);
+    }
+
+    const { reachable, target } = await resolveTargetBlueprintIds(project, blueprintId);
+    return isWrite ? target : filterAccessibleBlueprintIds(reachable, target, blueprintId, employeeId);
+};
+
 export const fetchTimelineRows = async (
     projectId: string,
     blueprintId: string | undefined,
@@ -310,16 +326,7 @@ export const fetchTimelineRows = async (
     order: string = 'NEWEST',
     year: number | null = null,
 ): Promise<TimelineRowsResult> => {
-    const project = await findProjectBase(projectId);
-    if (!project) throw err('Project could not be found.', 404);
-    if (!isWrite && !(await isProjectAccessible(projectId, await projectDoerListWhere(employeeId!)))) {
-        throw err('Access denied for this action.', 403);
-    }
-
-    const { reachable, target } = await resolveTargetBlueprintIds(project, blueprintId);
-    const blueprintIds = isWrite
-        ? target
-        : await filterAccessibleBlueprintIds(reachable, target, blueprintId, employeeId);
+    const blueprintIds = await resolveVisibleBlueprintIds(projectId, blueprintId, isWrite, employeeId);
     if (blueprintIds.length === 0) return { blueprints: [] };
 
     const [blueprintsSteps, yearRows, pendingRows] = await Promise.all([
@@ -374,16 +381,7 @@ export const queryTimelineRows = async (
     const term = q.trim().toLowerCase();
     if (!term) return { blueprints: [] };
 
-    const project = await findProjectBase(projectId);
-    if (!project) throw err('Project could not be found.', 404);
-    if (!isWrite && !(await isProjectAccessible(projectId, await projectDoerListWhere(employeeId!)))) {
-        throw err('Access denied for this action.', 403);
-    }
-
-    const { reachable, target } = await resolveTargetBlueprintIds(project, blueprintId);
-    const blueprintIds = isWrite
-        ? target
-        : await filterAccessibleBlueprintIds(reachable, target, blueprintId, employeeId);
+    const blueprintIds = await resolveVisibleBlueprintIds(projectId, blueprintId, isWrite, employeeId);
     if (blueprintIds.length === 0) return { blueprints: [] };
 
     const allRows = await findTimelineRowsByProject(projectId, blueprintIds, buildYearWhere(year), order);

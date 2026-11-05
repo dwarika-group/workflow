@@ -80,6 +80,13 @@ const findParentTasksByStep = async (
     return byStep;
 };
 
+const writeParentLinkFormData = (tx: Client, taskId: string, formData: Prisma.InputJsonValue) =>
+    tx.chainlistRowTask.update({
+        where: { id: taskId },
+        data: { link: { upsert: { create: { form_data: formData }, update: { form_data: formData } } } },
+        select: TASK_SELECT,
+    });
+
 const propagateDelta = async (
     tx: Client,
     blueprintId: string,
@@ -111,16 +118,7 @@ const propagateDelta = async (
             );
             const formData = nextFormData as unknown as Prisma.InputJsonValue;
 
-            const task = await tx.chainlistRowTask.update({
-                where: { id: parentTask.id },
-                data: {
-                    link: {
-                        upsert: { create: { form_data: formData }, update: { form_data: formData } },
-                    },
-                },
-                select: TASK_SELECT,
-            });
-            updated.push(task);
+            updated.push(await writeParentLinkFormData(tx, parentTask.id, formData));
         }
 
         updated.push(...(await propagateDelta(tx, step.blueprint_id, projectId, serialNumber, delta)));
@@ -155,16 +153,7 @@ export const propagateStartCardToParents = async (tx: Client, row: StartCardSnap
                 : [];
             const formData = nextFormData as unknown as Prisma.InputJsonValue;
 
-            const task = await tx.chainlistRowTask.update({
-                where: { id: parentTask.id },
-                data: {
-                    link: {
-                        upsert: { create: { form_data: formData }, update: { form_data: formData } },
-                    },
-                },
-                select: TASK_SELECT,
-            });
-            updated.push(task);
+            updated.push(await writeParentLinkFormData(tx, parentTask.id, formData));
         }
 
         if (step.setting_independent_form) {

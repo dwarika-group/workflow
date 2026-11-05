@@ -4,7 +4,6 @@ import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
-import { useIdSet } from 'hooks/useIdSet';
 import { useAuthContext, useModulePermission, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
@@ -22,22 +21,14 @@ import type {
 import type { FilterValues } from 'features/attendance/records/dialog/Filter';
 import { findCountryForTimezone } from 'features/attendance/devices/dialog/Device';
 import { useCalendarContext } from 'providers/CalendarProvider';
-import { TimetableService } from 'features/timetables/shared';
-import type { LeaveItem, EmployeeLeave } from 'features/timetables/shared';
-import type { LeaveFormData } from 'features/timetables/leave/dialog';
+import { useLeaveEditor } from 'features/timetables/leave/hooks/useLeaveEditor';
 import { readTabId } from 'utils/tabs';
 import {
     getCachedAttendanceMonth,
     cacheAttendanceMonth,
     removeCachedAttendanceMonth,
 } from 'features/attendance/records/AttendanceRecords.cache';
-import {
-    TABS,
-    buildDisplayRows,
-    buildAttendanceCsv,
-    summarizeAttendance,
-    toLeaveFormData,
-} from './AttendanceLayout.model';
+import { TABS, buildDisplayRows, buildAttendanceCsv, summarizeAttendance } from './AttendanceLayout.model';
 import { useAttendanceDevices } from './useAttendanceDevices';
 import { useAttendanceCalendar } from './useAttendanceCalendar';
 
@@ -52,8 +43,7 @@ export function useAttendanceLayoutViewModel() {
     const { canRead: hasAttendance, canWrite: hasWriteAccess } = useModulePermission('ATTENDANCE');
     const { canWrite, writeLocked } = useModuleMode('ATTENDANCE');
 
-    const { leaves, setLeaves, weeks, closedDates, closedWeekdays, pendingTempLeaveIdsRef, subscribeLeaveCreated } =
-        useCalendarContext();
+    const { leaves, weeks, closedDates, closedWeekdays } = useCalendarContext();
 
     const activeEmployees = useMemo(() => employees.filter((e) => !e.is_deleted), [employees]);
 
@@ -102,16 +92,7 @@ export function useAttendanceLayoutViewModel() {
     const [averages, setAverages] = useState<AttendanceAverages | null>(null);
     const [animKey, setAnimKey] = useState(0);
 
-    const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
-    const [leaveDialogInitialData, setLeaveDialogInitialData] = useState<LeaveFormData | undefined>(undefined);
-    const [leaveModifyId, setLeaveModifyId] = useState<string | null>(null);
-    const [leaveForceEnable, setLeaveForceEnable] = useState(false);
-    const pendingLeaveAdd = useIdSet();
-    const liveLeaveDialogInitialData = useMemo(() => {
-        if (!leaveDialogOpen || !leaveModifyId || leaveForceEnable) return leaveDialogInitialData;
-        const leave = leaves.find((l) => l.id === leaveModifyId);
-        return leave ? toLeaveFormData(leave) : leaveDialogInitialData;
-    }, [leaveDialogOpen, leaveModifyId, leaveForceEnable, leaves, leaveDialogInitialData]);
+    const leaveEditor = useLeaveEditor();
 
     const initializedRef = useRef(false);
     const employeeRef = useRef(employee);
@@ -138,46 +119,7 @@ export function useAttendanceLayoutViewModel() {
         yearRef.current = year;
     }, [year]);
 
-    const {
-        deviceOptions,
-        deviceDialogOpen,
-        setDeviceDialogOpen,
-        deviceDialogMode,
-        deviceDialogTarget,
-        deviceDialogCreateData,
-        deviceServerErrors,
-        onDeviceSaveFailure,
-        pendingBleDevice,
-        removeConfirmOpen,
-        repairConfirmOpen,
-        restoreConfirmOpen,
-        employeesDialogOpen,
-        setEmployeesDialogOpen,
-        preloadedEmployeeIds,
-        setPreloadedEmployeeIds,
-        cachedBleDevice,
-        logDialogOpen,
-        setLogDialogOpen,
-        logDialogTitle,
-        logContent,
-        logDone,
-        logEndRef,
-        handleCreateDevice,
-        handleEditDevice,
-        handleDeviceSave,
-        handleDeviceRestore,
-        handleDeviceEditRestore,
-        handleRemoveDevice,
-        handleConfirmRemove,
-        handleCancelRemove,
-        handleRepairDevice,
-        handleCancelRepair,
-        handleConfirmRepair,
-        handleDeviceEmployees,
-        handleRestoreDevice,
-        handleCancelRestore,
-        handleConfirmRestore,
-    } = useAttendanceDevices({
+    const attendanceDevices = useAttendanceDevices({
         page,
         ownerId: user?.id ?? null,
         currentDeviceIdRef,
@@ -185,6 +127,7 @@ export function useAttendanceLayoutViewModel() {
         enqueue,
         setBusyMode,
     });
+    const { deviceOptions } = attendanceDevices;
 
     useEffect(() => {
         if (page !== 'ATTENDANCE') return;
@@ -196,14 +139,6 @@ export function useAttendanceLayoutViewModel() {
         setHistorySource(tab === 'LEAVES' ? 'LEAVES' : tab === 'DEVICES' ? 'DEVICES' : null);
         return () => setHistorySource(null);
     }, [page, tab, setEnabled, setHintText, setHistorySource]);
-
-    useEffect(() => {
-        return subscribeLeaveCreated((_leave, tempId) => {
-            if (!tempId) return;
-            pendingLeaveAdd.remove(tempId);
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [subscribeLeaveCreated]);
 
     useLayoutEffect(() => {
         if (page !== 'ATTENDANCE') return;
@@ -418,152 +353,6 @@ export function useAttendanceLayoutViewModel() {
     const leaveDialogEmployees = hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : [];
     const leaveTargetEmployee = hasWriteAccess ? (employee ?? selfEmployee) : selfEmployee;
 
-    const handleAddLeave = (entries: EmployeeLeave[]) => {
-        if (entries.length === 0) return;
-        setLeaveDialogOpen(false);
-        setLeaveDialogInitialData(undefined);
-
-        const nowTs = Date.now();
-        const tempItems: LeaveItem[] = entries.map((entry, i) => ({
-            id: `temp_leave_${nowTs + i}`,
-            date: entry.date,
-            note: entry.note,
-            status: entry.status,
-            employee_id: entry.employee_id,
-        }));
-        const tempIds = tempItems.map((t) => t.id);
-
-        setLeaves((prev) => [...tempItems, ...prev]);
-        pendingLeaveAdd.addMany(tempIds);
-
-        enqueue({
-            message: `${entries.length === 1 ? 'Leave' : 'Leaves'} will be created`,
-            undo: true,
-            onCommit: async () => {
-                pendingTempLeaveIdsRef.current.push(...tempIds);
-                try {
-                    await TimetableService.createLeave(
-                        entries.map((l) => ({
-                            employee_id: l.employee_id,
-                            note: l.note,
-                            date: l.date,
-                            status: l.status,
-                        })),
-                    );
-                } catch (e) {
-                    setLeaves((prev) => prev.filter((l) => !tempIds.includes(l.id)));
-                    pendingLeaveAdd.removeMany(tempIds);
-                    pendingTempLeaveIdsRef.current = pendingTempLeaveIdsRef.current.filter(
-                        (id) => !tempIds.includes(id),
-                    );
-                    enqueue({ message: 'Failed to create leave', immediate: true });
-                    throw e;
-                }
-            },
-            onUndo: () => {
-                setLeaves((prev) => prev.filter((l) => !tempIds.includes(l.id)));
-                pendingLeaveAdd.removeMany(tempIds);
-            },
-            restore: () => {
-                setLeaveDialogInitialData({
-                    employee_id: entries[0].employee_id,
-                    note: entries[0].note,
-                    rows: entries.map((e) => ({ date: e.date, status: e.status })),
-                });
-                setLeaveDialogOpen(true);
-                setLeaveForceEnable(true);
-            },
-        });
-    };
-
-    const handleModifyLeave = (id: string) => {
-        const leave = leaves.find((l) => l.id === id);
-        if (!leave) return;
-        setLeaveModifyId(id);
-        setLeaveDialogInitialData(toLeaveFormData(leave));
-        setLeaveDialogOpen(true);
-        setLeaveForceEnable(false);
-    };
-
-    const handleUpdateLeave = (entries: EmployeeLeave[]) => {
-        if (entries.length === 0 || !leaveModifyId) return;
-        const id = leaveModifyId;
-        const entry = entries[0];
-        setLeaveModifyId(null);
-        setLeaveDialogOpen(false);
-        setLeaveDialogInitialData(undefined);
-
-        const prev = leaves.find((l) => l.id === id);
-        if (!prev) return;
-        const updated: LeaveItem = {
-            ...prev,
-            date: entry.date,
-            note: entry.note,
-            status: entry.status,
-            employee_id: entry.employee_id,
-        };
-        setLeaves((ls) => ls.map((l) => (l.id === id ? updated : l)));
-        pendingLeaveAdd.add(id);
-
-        enqueue({
-            message: 'Leave will be updated',
-            undo: true,
-            onCommit: async () => {
-                try {
-                    await TimetableService.updateLeave(id, {
-                        employee_id: entry.employee_id,
-                        note: entry.note,
-                        date: entry.date,
-                        status: entry.status,
-                    });
-                } catch (e) {
-                    setLeaves((ls) => ls.map((l) => (l.id === id ? prev : l)));
-                    enqueue({ message: 'Failed to update leave', immediate: true });
-                    throw e;
-                } finally {
-                    pendingLeaveAdd.remove(id);
-                }
-            },
-            onUndo: () => {
-                setLeaves((ls) => ls.map((l) => (l.id === id ? prev : l)));
-                pendingLeaveAdd.remove(id);
-            },
-            restore: () => {
-                setLeaveModifyId(id);
-                setLeaveDialogInitialData({
-                    employee_id: entry.employee_id,
-                    note: entry.note,
-                    rows: [{ date: entry.date, status: entry.status }],
-                });
-                setLeaveDialogOpen(true);
-                setLeaveForceEnable(true);
-            },
-        });
-    };
-
-    const handleRemoveLeave = (id: string) => {
-        const previous = leaves.find((l) => l.id === id);
-        if (!previous) return;
-        const restore = () => setLeaves((ls) => (ls.some((l) => l.id === id) ? ls : [previous, ...ls]));
-
-        setLeaves((ls) => ls.filter((l) => l.id !== id));
-
-        enqueue({
-            message: 'Leave will be removed',
-            undo: true,
-            onCommit: () =>
-                TimetableService.withdrawLeave(id).catch((e) => {
-                    restore();
-                    enqueue({
-                        message: e instanceof Error ? e.message : 'Failed to withdraw leave',
-                        immediate: true,
-                    });
-                    throw e;
-                }),
-            onUndo: restore,
-        });
-    };
-
     const filterEmployee = hasWriteAccess ? (employee ?? selfEmployee) : selfEmployee;
 
     const monthLabel = dayjs(`${year}-${String(month).padStart(2, '0')}-01`).format('MMMM YYYY');
@@ -626,6 +415,8 @@ export function useAttendanceLayoutViewModel() {
                 : { show: false as const };
 
     return {
+        ...attendanceDevices,
+        ...leaveEditor,
         tabs,
         tab,
         setTab,
@@ -634,7 +425,6 @@ export function useAttendanceLayoutViewModel() {
         writeLocked,
         hasWriteAccess,
         placeholder,
-        deviceOptions,
         filterOpen,
         setFilterOpen,
         handleApply,
@@ -644,62 +434,13 @@ export function useAttendanceLayoutViewModel() {
         year,
         activeEmployees,
         selfEmployee,
-        handleCreateDevice,
-        handleEditDevice,
-        handleDeviceSave,
-        handleRemoveDevice,
-        handleRepairDevice,
-        handleDeviceEmployees,
-        handleRestoreDevice,
-        removeConfirmOpen,
-        handleCancelRemove,
-        handleConfirmRemove,
-        repairConfirmOpen,
-        handleCancelRepair,
-        handleConfirmRepair,
-        restoreConfirmOpen,
-        handleCancelRestore,
-        handleConfirmRestore,
-        logDialogOpen,
-        setLogDialogOpen,
-        logDialogTitle,
-        logContent,
-        logDone,
-        logEndRef,
-        leaveDialogOpen,
-        setLeaveDialogOpen,
-        leaveModifyId,
-        setLeaveModifyId,
-        leaveDialogInitialData: liveLeaveDialogInitialData,
-        setLeaveDialogInitialData,
-        leaveForceEnable,
-        setLeaveForceEnable,
+        leaveDialogInitialData: leaveEditor.liveLeaveDialogInitialData,
         leaveDialogEmployees,
         leaveTargetEmployee,
         leaves,
         closedWeekdays,
         closedDates,
-        handleAddLeave,
-        handleUpdateLeave,
-        handleModifyLeave,
-        handleRemoveLeave,
-        pendingLeaveAddIds: pendingLeaveAdd.ids,
         filteredLeaves,
-        employeesDialogOpen,
-        setEmployeesDialogOpen,
-        cachedBleDevice,
-        preloadedEmployeeIds,
-        setPreloadedEmployeeIds,
-        deviceDialogOpen,
-        setDeviceDialogOpen,
-        deviceDialogMode,
-        deviceDialogTarget,
-        pendingBleDevice,
-        deviceDialogCreateData,
-        deviceServerErrors,
-        onDeviceSaveFailure,
-        handleDeviceRestore,
-        handleDeviceEditRestore,
         employee,
         animKey,
         monthLabel,

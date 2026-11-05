@@ -469,18 +469,12 @@ async function completeLinkedRow(tx: Client, ctx: CascadeContext, state: Cascade
     );
 }
 
-export async function continueChain(tx: Client, ctx: CascadeContext, state: CascadeState): Promise<void> {
-    const nextRow = await tx.chainlistRowTask.findFirst({
-        where: { row_id: ctx.rowId, step: { position: { gt: ctx.position } } },
-        orderBy: { step: { position: 'asc' } },
-        select: { id: true, planned_at: true, step: { select: CHAIN_STEP_SELECT } },
-    });
-    const next = nextRow && withTaskStepSettings(nextRow);
-
-    if (!next) {
-        await completeLinkedRow(tx, ctx, state);
-        return;
-    }
+async function activateNextTask(
+    tx: Client,
+    ctx: CascadeContext,
+    next: { id: string; planned_at: Date | null; step: CascadeStep },
+    state: CascadeState,
+): Promise<void> {
     if (next.planned_at !== null) return;
     if (next.step.setting_choose_doer) return;
 
@@ -499,6 +493,21 @@ export async function continueChain(tx: Client, ctx: CascadeContext, state: Casc
     );
 }
 
+export async function continueChain(tx: Client, ctx: CascadeContext, state: CascadeState): Promise<void> {
+    const nextRow = await tx.chainlistRowTask.findFirst({
+        where: { row_id: ctx.rowId, step: { position: { gt: ctx.position } } },
+        orderBy: { step: { position: 'asc' } },
+        select: { id: true, planned_at: true, step: { select: CHAIN_STEP_SELECT } },
+    });
+    const next = nextRow && withTaskStepSettings(nextRow);
+
+    if (!next) {
+        await completeLinkedRow(tx, ctx, state);
+        return;
+    }
+    await activateNextTask(tx, ctx, next, state);
+}
+
 export async function continueChainToStep(
     tx: Client,
     ctx: CascadeContext,
@@ -515,22 +524,7 @@ export async function continueChainToStep(
         await continueChain(tx, ctx, state);
         return;
     }
-    if (next.planned_at !== null) return;
-    if (next.step.setting_choose_doer) return;
-
-    const plannedAt = await computeNextPlannedAt(next.step, ctx.currentPlannedAt!, ctx.resolvedAt!, ctx.formData);
-    const updatedNext = await tx.chainlistRowTask.update({
-        where: { id: next.id },
-        data: { planned_at: plannedAt },
-        select: TASK_SELECT,
-    });
-    state.updated.push(updatedNext);
-
-    await activateStep(
-        tx,
-        { ...ctx, position: next.step.position, step: next.step, taskId: next.id, plannedAt },
-        state,
-    );
+    await activateNextTask(tx, ctx, next, state);
 }
 
 export async function returnToPreviousStep(tx: Client, ctx: CascadeContext, state: CascadeState): Promise<boolean> {

@@ -1,13 +1,7 @@
-import type { Dayjs } from 'dayjs';
 import type { Employee } from 'providers/EmployeeProvider';
 import type { EmployeeLeave, LeaveItem } from 'features/timetables/shared/utility/types';
 
 export type LeaveStatus = 'HALF_DAY' | 'LEAVE' | 'ON_DUTY';
-
-export interface LeaveRow {
-    date: Dayjs | null;
-    status: LeaveStatus;
-}
 
 export interface LeaveSnapshot {
     employee_id: string | null;

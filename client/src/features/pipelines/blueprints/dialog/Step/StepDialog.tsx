@@ -1,5 +1,5 @@
 import { Box, Collapse, Divider, Stack, TextField, Typography } from '@mui/material';
-import { SectionLabel, SettingToggleRow, StepNumberAvatar } from 'components';
+import { SectionLabel, SettingToggleRow, StepNumberAvatar, stepNameSx } from 'components';
 import { OptionPicker, EmployeePicker, ContentDialog, ContentDialogState, isFieldsValid } from 'components';
 import type { Employee } from 'providers/EmployeeProvider';
 import type { PipelineFileUpload, PipelineStepAction } from 'features/pipelines/blueprints/series/BlueprintItem.types';
@@ -114,22 +114,7 @@ export default function StepDialog(props: StepDialogProps) {
         return (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, width: '100%' }}>
                 <StepNumberAvatar number={step.position + 1} color={step.color} />
-                <Typography
-                    variant="caption"
-                    component="p"
-                    sx={{
-                        m: 0,
-                        flex: 1,
-                        minWidth: 0,
-                        wordBreak: 'break-word',
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        minHeight: (theme) => `calc(${theme.typography.caption.lineHeight} * 2em)`,
-                    }}
-                >
+                <Typography variant="caption" component="p" sx={stepNameSx}>
                     {step.name}
                 </Typography>
             </Box>

@@ -68,6 +68,44 @@ export const fetchLeaves = async (
     };
 };
 
+const purgeAllLeaves = async (ids: string[], found: LeaveRow[]): Promise<PurgeLeavesResult> => {
+    const employeeIds = [...new Set(found.map((l) => l.employee_id))];
+
+    await deleteManyLeaves(ids);
+    await Promise.all([
+        dropLeavesIdsCache(),
+        ...ids.map((id) => redis.del(LEAVE_KEY(id))),
+        ...employeeIds.map((eid) => invalidateLeave(eid)),
+    ]);
+
+    return { purged: found.map(shapeLeave), converted: [] };
+};
+
+const convertAndPurgeLeaves = async (
+    convertIds: string[],
+    purgeIds: string[],
+    toConvert: LeaveRow[],
+    toPurge: LeaveRow[],
+): Promise<PurgeLeavesResult> => {
+    const allEmployeeIds = [...new Set([...toConvert, ...toPurge].map((l) => l.employee_id))];
+
+    await runTransaction(async (tx) => {
+        if (convertIds.length > 0) await updateManyLeaveStatus(convertIds, 'HALF_DAY', tx);
+        if (purgeIds.length > 0) await deleteManyLeaves(purgeIds, tx);
+    });
+
+    const converted = toConvert.map((l) => shapeLeave({ ...l, status: 'HALF_DAY' }));
+
+    await Promise.all([
+        dropLeavesIdsCache(),
+        ...converted.map((leave) => redis.set(LEAVE_KEY(leave.id), JSON.stringify(leave), 'EX', jitter(REDIS_TTL))),
+        ...purgeIds.map((id) => redis.del(LEAVE_KEY(id))),
+        ...allEmployeeIds.map((eid) => invalidateLeave(eid)),
+    ]);
+
+    return { purged: toPurge.map(shapeLeave), converted };
+};
+
 export const purgeLeavesByDate = async (
     dateStr: string,
     parentStatus: 'CLOSED' | 'HALF_DAY',
@@ -84,17 +122,10 @@ export const purgeLeavesByDate = async (
 
         if (found.length === 0) return { purged: [], converted: [] };
 
-        const ids = found.map((l) => l.id);
-        const employeeIds = [...new Set(found.map((l) => l.employee_id))];
-
-        await deleteManyLeaves(ids);
-        await Promise.all([
-            dropLeavesIdsCache(),
-            ...ids.map((id) => redis.del(LEAVE_KEY(id))),
-            ...employeeIds.map((eid) => invalidateLeave(eid)),
-        ]);
-
-        return { purged: found.map(shapeLeave), converted: [] };
+        return purgeAllLeaves(
+            found.map((l) => l.id),
+            found,
+        );
     }
 
     const [toConvert, toPurge] = await Promise.all([
@@ -104,25 +135,12 @@ export const purgeLeavesByDate = async (
 
     if (toConvert.length === 0 && toPurge.length === 0) return { purged: [], converted: [] };
 
-    const convertIds = toConvert.map((l) => l.id);
-    const purgeIds = toPurge.map((l) => l.id);
-    const allEmployeeIds = [...new Set([...toConvert, ...toPurge].map((l) => l.employee_id))];
-
-    await runTransaction(async (tx) => {
-        if (convertIds.length > 0) await updateManyLeaveStatus(convertIds, 'HALF_DAY', tx);
-        if (purgeIds.length > 0) await deleteManyLeaves(purgeIds, tx);
-    });
-
-    const converted = toConvert.map((l) => shapeLeave({ ...l, status: 'HALF_DAY' }));
-
-    await Promise.all([
-        dropLeavesIdsCache(),
-        ...convertIds.map((id, i) => redis.set(LEAVE_KEY(id), JSON.stringify(converted[i]), 'EX', jitter(REDIS_TTL))),
-        ...purgeIds.map((id) => redis.del(LEAVE_KEY(id))),
-        ...allEmployeeIds.map((eid) => invalidateLeave(eid)),
-    ]);
-
-    return { purged: toPurge.map(shapeLeave), converted };
+    return convertAndPurgeLeaves(
+        toConvert.map((l) => l.id),
+        toPurge.map((l) => l.id),
+        toConvert,
+        toPurge,
+    );
 };
 
 export const purgeLeavesByWeekday = async (
@@ -141,17 +159,7 @@ export const purgeLeavesByWeekday = async (
         if (rows.length === 0) return { purged: [], converted: [] };
 
         const ids = rows.map((r) => r.id);
-        const found = await findLeavesByIds(ids);
-        const employeeIds = [...new Set(found.map((l) => l.employee_id))];
-
-        await deleteManyLeaves(ids);
-        await Promise.all([
-            dropLeavesIdsCache(),
-            ...ids.map((id) => redis.del(LEAVE_KEY(id))),
-            ...employeeIds.map((eid) => invalidateLeave(eid)),
-        ]);
-
-        return { purged: found.map(shapeLeave), converted: [] };
+        return purgeAllLeaves(ids, await findLeavesByIds(ids));
     }
 
     const [convertRows, purgeRows] = await Promise.all([
@@ -167,23 +175,7 @@ export const purgeLeavesByWeekday = async (
         convertIds.length > 0 ? findLeavesByIds(convertIds) : Promise.resolve([]),
         purgeIds.length > 0 ? findLeavesByIds(purgeIds) : Promise.resolve([]),
     ]);
-    const allEmployeeIds = [...new Set([...toConvert, ...toPurge].map((l) => l.employee_id))];
-
-    await runTransaction(async (tx) => {
-        if (convertIds.length > 0) await updateManyLeaveStatus(convertIds, 'HALF_DAY', tx);
-        if (purgeIds.length > 0) await deleteManyLeaves(purgeIds, tx);
-    });
-
-    const converted = toConvert.map((l) => shapeLeave({ ...l, status: 'HALF_DAY' }));
-
-    await Promise.all([
-        dropLeavesIdsCache(),
-        ...convertIds.map((id, i) => redis.set(LEAVE_KEY(id), JSON.stringify(converted[i]), 'EX', jitter(REDIS_TTL))),
-        ...purgeIds.map((id) => redis.del(LEAVE_KEY(id))),
-        ...allEmployeeIds.map((eid) => invalidateLeave(eid)),
-    ]);
-
-    return { purged: toPurge.map(shapeLeave), converted };
+    return convertAndPurgeLeaves(convertIds, purgeIds, toConvert, toPurge);
 };
 
 export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeave[]> => {

@@ -1,3 +1,5 @@
+import { alpha } from '@mui/material/styles';
+import type { Theme } from '@mui/material/styles';
 import dayjs, { TIMEZONE } from 'utils/dayjs';
 import { APP_SPACING } from 'config/theme';
 import { SPACING_UNIT_PX } from 'layouts/grid.model';
@@ -11,6 +13,18 @@ import type {
 } from 'features/chainlists/shared/series/BlueprintItem.types';
 
 export const TIMELINE_DATE_FORMAT = 'DD/MM HH:mm';
+
+export const actionIconBoxSx = {
+    width: 56,
+    height: 56,
+    flexShrink: 0,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: '1px solid',
+    borderColor: (theme: Theme) => alpha(theme.palette.text.primary, 0.23),
+    borderRadius: 1,
+} as const;
 
 const OFFSET_SUFFIX = /(Z|[+-]\d{2}:?\d{2})$/;
 

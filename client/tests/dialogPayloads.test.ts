@@ -5,8 +5,8 @@ import {
     toModifyProjectPayload,
     toStepDialogPayload,
 } from 'features/pipelines/layout/Main/PipelinesLayout.model';
-import { toClosureDialogData, toLeaveDialogData } from 'features/timetables/layout/Timetable/TimetableLayout.model';
-import { toLeaveFormData } from 'features/attendance/layout/Main/AttendanceLayout.model';
+import { toClosureDialogData } from 'features/timetables/layout/Timetable/TimetableLayout.model';
+import { toLeaveDialogData } from 'features/timetables/leave/dialog/LeaveDialog.model';
 
 const employees = [
     { id: 'e1', name: 'Asha' },
@@ -110,23 +110,5 @@ describe('timetable dialog payloads', () => {
                 status: 'HALF_DAY',
             } as never),
         ).toEqual({ employee_id: 'e1', note: 'Family', rows: [{ date: '2026-10-14', status: 'HALF_DAY' }] });
-    });
-});
-
-describe('attendance dialog payloads', () => {
-    it('maps a leave to the modify-leave values, identical to the timetables screen', () => {
-        const leave = {
-            id: 'l1',
-            employee_id: 'e1',
-            note: 'Family function',
-            date: '2026-10-12',
-            status: 'LEAVE',
-        } as never;
-        expect(toLeaveFormData(leave)).toEqual({
-            employee_id: 'e1',
-            note: 'Family function',
-            rows: [{ date: '2026-10-12', status: 'LEAVE' }],
-        });
-        expect(toLeaveFormData(leave)).toEqual(toLeaveDialogData(leave));
     });
 });

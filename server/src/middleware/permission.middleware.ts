@@ -4,6 +4,15 @@ import { sendError } from 'util/response.util';
 import { resolvePermissions } from 'util/user.util';
 import type { HttpError } from 'util/errors.util';
 
+const denyPermission = (req: Request, res: Response, e: unknown) => {
+    const error = e as HttpError;
+    logger.warn(`[Permit] ${req.method} ${req.originalUrl} - ${error.message}`);
+    return sendError(res)
+        .message(error.message)
+        .code(error.code || 403)
+        .send();
+};
+
 export const permit =
     (module: string, mode: 'READ' | 'WRITE') => async (req: Request, res: Response, next: NextFunction) => {
         try {
@@ -21,12 +30,7 @@ export const permit =
             req.isWrite = perm.status === 'WRITE';
             next();
         } catch (e) {
-            const error = e as HttpError;
-            logger.warn(`[Permit] ${req.method} ${req.originalUrl} - ${error.message}`);
-            return sendError(res)
-                .message(error.message)
-                .code(error.code || 403)
-                .send();
+            return denyPermission(req, res, e);
         }
     };
 
@@ -42,11 +46,6 @@ export const permitLeave = async (req: Request, res: Response, next: NextFunctio
         req.leaveAnyEmployee = hasTimetablesWrite || hasAttendanceWrite;
         next();
     } catch (e) {
-        const error = e as HttpError;
-        logger.warn(`[Permit] ${req.method} ${req.originalUrl} - ${error.message}`);
-        return sendError(res)
-            .message(error.message)
-            .code(error.code || 403)
-            .send();
+        return denyPermission(req, res, e);
     }
 };

@@ -58,29 +58,20 @@ export const projectDoerListWhere = async (employeeId: string): Promise<Prisma.P
     };
 };
 
-export const findBlueprintDoerIds = async (rootBlueprintId: string): Promise<string[]> => {
-    const edges = await findLinkEdges();
-    const familyBlueprintIds = findReachableIds(buildLinkGraph(edges), rootBlueprintId);
-    return prisma.pipelineBlueprintStepDoer
+const findDoerIdsInBlueprints = (blueprintIds: string[]): Promise<string[]> =>
+    prisma.pipelineBlueprintStepDoer
         .findMany({
-            where: { step: { blueprint_id: { in: familyBlueprintIds } } },
+            where: { step: { blueprint_id: { in: blueprintIds } } },
             select: { doer_id: true },
             distinct: ['doer_id'],
         })
         .then((rows) => rows.map((r) => r.doer_id));
-};
 
-export const findFamilyDoerIds = async (blueprintId: string): Promise<string[]> => {
-    const edges = await findLinkEdges();
-    const familyBlueprintIds = findReachableIds(buildFamilyGraph(edges), blueprintId);
-    return prisma.pipelineBlueprintStepDoer
-        .findMany({
-            where: { step: { blueprint_id: { in: familyBlueprintIds } } },
-            select: { doer_id: true },
-            distinct: ['doer_id'],
-        })
-        .then((rows) => rows.map((r) => r.doer_id));
-};
+export const findBlueprintDoerIds = async (rootBlueprintId: string): Promise<string[]> =>
+    findDoerIdsInBlueprints(findReachableIds(buildLinkGraph(await findLinkEdges()), rootBlueprintId));
+
+export const findFamilyDoerIds = async (blueprintId: string): Promise<string[]> =>
+    findDoerIdsInBlueprints(findReachableIds(buildFamilyGraph(await findLinkEdges()), blueprintId));
 
 export const findChainlistsWriteEmployeeIds = (): Promise<string[]> =>
     prisma.employeePermission

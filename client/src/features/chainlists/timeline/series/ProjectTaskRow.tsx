@@ -1,8 +1,6 @@
 import { Fragment, memo, useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { Box, CircularProgress, Divider, Typography } from '@mui/material';
-import { alpha } from '@mui/material/styles';
-import type { Theme } from '@mui/material/styles';
 import PlannedIcon from '@mui/icons-material/QuestionMarkTwoTone';
 import CheckIcon from '@mui/icons-material/CheckTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
@@ -42,6 +40,7 @@ import {
     START_CARD_ACTION_WIDTH,
     REMARKS_PREVIEW_WIDTH,
     REMARKS_MAX_LENGTH,
+    actionIconBoxSx,
 } from './ProjectTaskRow.model';
 import type { ProjectTaskRowProps } from './ProjectTaskRow.types';
 import { RowGate } from './RowGate';
@@ -54,18 +53,6 @@ import { useFieldsScroll } from './useFieldsScroll';
 import { useRemarksScroll } from './useRemarksScroll';
 import type { DoerChoice, PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
 import type { TaskPoint } from './TimelineView.types';
-
-const actionIconBoxSx = {
-    width: 56,
-    height: 56,
-    flexShrink: 0,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    border: '1px solid',
-    borderColor: (theme: Theme) => alpha(theme.palette.text.primary, 0.23),
-    borderRadius: 1,
-} as const;
 
 const rotatedLinkProgressSx = {
     transform: 'rotate(-90deg)',
@@ -89,7 +76,7 @@ const renderFieldData = (data: string | string[]) => {
     );
 };
 
-function TimelineDot({ color, icon }: { color: string; icon: ReactNode }) {
+export function TimelineDot({ color, icon }: { color: string; icon: ReactNode }) {
     return (
         <Box
             sx={{

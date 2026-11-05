@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { Box, Typography } from '@mui/material';
-import { alpha } from '@mui/material/styles';
-import type { Theme } from '@mui/material/styles';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import DownloadIcon from '@mui/icons-material/DownloadTwoTone';
 import PrintIcon from '@mui/icons-material/PrintTwoTone';
@@ -15,7 +12,7 @@ import BrokenFileIcon from '@mui/icons-material/BrokenImageTwoTone';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { TooltipButton } from 'components';
+import { TooltipButton, OverlayIcon } from 'components';
 import { ContentDialog } from 'components/Dialog/ContentDialog';
 import { ConfirmDialog } from 'components/Dialog/ConfirmDialog';
 import { isPdfFile, isLocationFile } from 'providers/PreviewProvider/PreviewProvider.model';
@@ -119,28 +116,6 @@ function PreviewPdf({ file, pageNumber }: { file: ResolvedPreviewFile; pageNumbe
             }}
         >
             <PdfPageCanvas pdf={file.pdf} pageNumber={pageNumber} />
-        </Box>
-    );
-}
-
-function OverlayIcon({ children }: { children: ReactNode }) {
-    return (
-        <Box
-            component="span"
-            sx={{
-                width: 56,
-                height: 56,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                border: '1px solid',
-                borderColor: (theme: Theme) => alpha(theme.palette.text.primary, 0.23),
-                borderRadius: 1,
-                bgcolor: 'searchBar.background',
-                '&:hover': { borderColor: 'text.primary' },
-            }}
-        >
-            {children}
         </Box>
     );
 }

@@ -26,6 +26,7 @@ import {
     findClosuresInYear,
     updateClosureRow,
 } from './closures.model';
+import type { ClosureRow } from './closures.model';
 import { shapeClosure } from './closures.view';
 
 export const dropClosuresIdsCache = async (): Promise<void> => {
@@ -63,6 +64,12 @@ export const fetchClosures = async (
     };
 };
 
+const purgeClosures = async (ids: string[], found: ClosureRow[]): Promise<ShapedClosure[]> => {
+    await deleteManyClosures(ids);
+    await Promise.all([dropClosuresIdsCache(), ...ids.map((id) => redis.del(CLOSURE_KEY(id))), invalidateOffice()]);
+    return found.map(shapeClosure);
+};
+
 export const purgeClosuresByDate = async (
     dateStr: string,
     parentStatus: 'CLOSED' | 'HALF_DAY',
@@ -80,12 +87,10 @@ export const purgeClosuresByDate = async (
 
     if (found.length === 0) return [];
 
-    const ids = found.map((c) => c.id);
-
-    await deleteManyClosures(ids);
-    await Promise.all([dropClosuresIdsCache(), ...ids.map((id) => redis.del(CLOSURE_KEY(id))), invalidateOffice()]);
-
-    return found.map(shapeClosure);
+    return purgeClosures(
+        found.map((c) => c.id),
+        found,
+    );
 };
 
 export const purgeClosuresByWeekday = async (
@@ -101,12 +106,7 @@ export const purgeClosuresByWeekday = async (
     if (rows.length === 0) return [];
 
     const ids = rows.map((r) => r.id);
-    const found = await findClosuresByIds(ids);
-
-    await deleteManyClosures(ids);
-    await Promise.all([dropClosuresIdsCache(), ...ids.map((id) => redis.del(CLOSURE_KEY(id))), invalidateOffice()]);
-
-    return found.map(shapeClosure);
+    return purgeClosures(ids, await findClosuresByIds(ids));
 };
 
 export const createClosures = async (items: CreateClosureItem[]): Promise<CreateClosuresResult> => {

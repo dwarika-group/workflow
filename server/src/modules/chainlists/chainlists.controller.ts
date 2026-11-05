@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
+import { emitNewRows, emitNewWorkspaceTasks, emitUpdatedTasks } from 'modules/chainlists/timeline/timeline.emit';
 import { emitToAll } from 'core/emitter';
 import { resolveChainlistFile } from 'util/storage.util';
 import { sendStoredFile } from 'util/file.util';
@@ -19,8 +20,6 @@ import type {
     ProjectFormSettingUpdateBody,
     PublicRowCreateBody,
 } from './chainlists.validation';
-import type { ShapedNewRow, ShapedRow, ShapedTask } from './timeline/timeline.types';
-import { broadcastNewWorkspaceTasks } from './workspace/workspace.service';
 import {
     fetchPublicForm,
     addTimelineRow,
@@ -33,23 +32,6 @@ import {
     addTaskAttachments,
     removeTaskAttachment,
 } from './chainlists.service';
-
-const emitNewWorkspaceTasks = (row: ShapedRow) => {
-    void broadcastNewWorkspaceTasks(
-        row.points.filter((p) => p.planned_at !== null && p.resolution === null).map((p) => p.id),
-    );
-};
-
-const emitNewRows = (newRows: ShapedNewRow[] | undefined) => {
-    (newRows ?? []).forEach(({ project_id, blueprint_id, row }) => {
-        emitToAll('chainlists:timeline:row:create', { project_id, blueprint_id, row });
-        emitNewWorkspaceTasks(row);
-    });
-};
-
-const emitUpdatedTasks = (project_id: string, tasks: ShapedTask[] | undefined) => {
-    if (tasks && tasks.length > 0) emitToAll('chainlists:timeline:task:resolve', { project_id, tasks });
-};
 
 export const getPublicForm = async (req: Request, res: Response) => {
     const { project_id, blueprint_id } = req.params as unknown as ProjectBlueprintParam;

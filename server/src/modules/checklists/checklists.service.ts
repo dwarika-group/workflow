@@ -218,6 +218,16 @@ export const completeTask = async (id: string, employeeId: string): Promise<Comp
     return { assigner_id: task.assigner_id, doer_id: employeeId, isSelf };
 };
 
+const dropAssignedTaskCaches = (task: { assigner_id: string; doer_id: string }, employeeId: string, id: string) =>
+    Promise.all([
+        redis.del(UNPLANNED_IDS_KEY(task.doer_id)),
+        redis.del(DELEGATED_IDS_KEY(employeeId)),
+        dropTaskCache(task.assigner_id, task.doer_id, id),
+        dropEmployeeCache(task.doer_id),
+        dropEmployeeCache(employeeId),
+        invalidateAnalyze(task.doer_id),
+    ]);
+
 export const postponeTask = async (
     id: string,
     employeeId: string,
@@ -236,14 +246,7 @@ export const postponeTask = async (
     const count = await updateTaskPlannedAt(id, planned_at, { completed_at: null, verified_at: null });
     if (count === 0) throw err('Cannot postpone a completed or verified task.', 409);
 
-    await Promise.all([
-        redis.del(UNPLANNED_IDS_KEY(task.doer_id)),
-        redis.del(DELEGATED_IDS_KEY(employeeId)),
-        dropTaskCache(task.assigner_id, task.doer_id, id),
-        dropEmployeeCache(task.doer_id),
-        dropEmployeeCache(employeeId),
-        invalidateAnalyze(task.doer_id),
-    ]);
+    await dropAssignedTaskCaches(task, employeeId, id);
 
     return { assigner_id: task.assigner_id, doer_id: task.doer_id, planned_at };
 };
@@ -259,14 +262,7 @@ export const withdrawTask = async (id: string, employeeId: string): Promise<With
     const count = await deleteTask(id, { completed_at: null, verified_at: null });
     if (count === 0) throw err('Cannot withdraw a completed or verified task.', 409);
 
-    await Promise.all([
-        redis.del(UNPLANNED_IDS_KEY(task.doer_id)),
-        redis.del(DELEGATED_IDS_KEY(employeeId)),
-        dropTaskCache(task.assigner_id, task.doer_id, id),
-        dropEmployeeCache(task.doer_id),
-        dropEmployeeCache(employeeId),
-        invalidateAnalyze(task.doer_id),
-    ]);
+    await dropAssignedTaskCaches(task, employeeId, id);
 
     return { assigner_id: task.assigner_id, doer_id: task.doer_id };
 };

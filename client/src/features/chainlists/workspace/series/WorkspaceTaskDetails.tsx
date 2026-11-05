@@ -1,26 +1,15 @@
 import { Fragment, useRef } from 'react';
-import type { ChangeEvent, ReactNode } from 'react';
-import { AccordionDetails, Box, Chip, CircularProgress, Divider, Typography } from '@mui/material';
+import type { ChangeEvent } from 'react';
+import { AccordionDetails, Box, CircularProgress, Divider, Typography } from '@mui/material';
 import PlannedIcon from '@mui/icons-material/QuestionMarkTwoTone';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
 import SkipIcon from '@mui/icons-material/SkipNextTwoTone';
 import EveryoneIcon from '@mui/icons-material/GroupAddTwoTone';
 import RemoveIcon from '@mui/icons-material/DeleteTwoTone';
-import { alpha } from '@mui/material/styles';
-import type { Theme } from '@mui/material/styles';
-import {
-    TooltipButton,
-    DoersChip,
-    MarkdownEditor,
-    useMarkdownEditor,
-    StepNumberAvatar,
-    ConfirmDialog,
-} from 'components';
+import { TooltipButton, MarkdownEditor, useMarkdownEditor, ConfirmDialog, StepSummary } from 'components';
 import { EmployeePicker, OptionPicker } from 'components';
-import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { spaceBetween, APP_SPACING } from 'config/theme';
-import { formatDuration } from 'components/FormEngine/duration';
 import { useTaskAttachmentsViewModel } from 'features/chainlists/timeline/series/TaskAttachments.viewmodel';
 import { useConfirmAction } from 'features/chainlists/shared/hooks/useConfirmAction';
 import {
@@ -36,43 +25,13 @@ import {
     RESOLUTION_OPTIONS,
     getDisabledResolutions,
     REMARKS_MAX_LENGTH,
+    actionIconBoxSx,
 } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
+import { TimelineDot } from 'features/chainlists/timeline/series/ProjectTaskRow';
 import { useRowStartCardViewModel } from 'features/chainlists/timeline/series/RowStartCard.viewmodel';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { WorkspaceTask } from './WorkspaceView.types';
-
-function TimelineDot({ color, icon }: { color: string; icon: ReactNode }) {
-    return (
-        <Box
-            sx={{
-                border: '2px solid',
-                borderColor: color,
-                borderRadius: '50%',
-                p: '3px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                bgcolor: 'searchBar.background',
-                flexShrink: 0,
-            }}
-        >
-            {icon}
-        </Box>
-    );
-}
-
-const actionIconBoxSx = {
-    width: 56,
-    height: 56,
-    flexShrink: 0,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    border: '1px solid',
-    borderColor: (theme: Theme) => alpha(theme.palette.text.primary, 0.23),
-    borderRadius: 1,
-} as const;
 
 interface WorkspaceTaskDetailsProps {
     task: WorkspaceTask;
@@ -104,9 +63,6 @@ export default function WorkspaceTaskDetails({
     onRemoveRow,
 }: WorkspaceTaskDetailsProps) {
     const pendingDoerChoice = task.planned_at === null;
-    const { getEmployeeById } = useEmployeeContext();
-    const stepDoers =
-        step?.doer_ids.map((id) => getEmployeeById(id)).filter((e): e is NonNullable<typeof e> => !!e) ?? [];
     const { textFields, hasAttachments, previewLoading, openPreview, fieldsScrollRef } = useRowStartCardViewModel({
         rowId: task.row_id,
         fields: task.form_data,
@@ -161,61 +117,7 @@ export default function WorkspaceTaskDetails({
                             mb: APP_SPACING,
                         }}
                     >
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
-                            <StepNumberAvatar number={stepNumber} color={step.color} />
-                            <Typography
-                                variant="caption"
-                                component="p"
-                                sx={{
-                                    m: 0,
-                                    flex: 1,
-                                    minWidth: 0,
-                                    wordBreak: 'break-word',
-                                    display: '-webkit-box',
-                                    WebkitLineClamp: 2,
-                                    WebkitBoxOrient: 'vertical',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    minHeight: (theme) => `calc(${theme.typography.caption.lineHeight} * 2em)`,
-                                }}
-                            >
-                                {step.name}
-                            </Typography>
-                        </Box>
-                        <Box sx={{ ...spaceBetween, mx: 1 }}>
-                            <Chip
-                                label={
-                                    step.type === 'LINK'
-                                        ? step.setting_async_mode
-                                            ? 'Async'
-                                            : 'Sync'
-                                        : formatDuration(step.duration)
-                                }
-                                variant="outlined"
-                                color="secondary"
-                                size="small"
-                                sx={{ bgcolor: 'searchBar.background' }}
-                            />
-                            {step.type === 'LINK' ? (
-                                <Chip
-                                    label="System"
-                                    variant="outlined"
-                                    color="secondary"
-                                    size="small"
-                                    sx={{ bgcolor: 'searchBar.background' }}
-                                />
-                            ) : stepDoers.length === 0 ? (
-                                <Chip
-                                    label="Unassigned"
-                                    variant="outlined"
-                                    color="secondary"
-                                    size="small"
-                                    sx={{ bgcolor: 'searchBar.background' }}
-                                />
-                            ) : (
-                                <DoersChip doers={stepDoers} />
-                            )}
-                        </Box>
+                        <StepSummary number={stepNumber} step={step} />
                     </Box>
                 )}
                 <Box

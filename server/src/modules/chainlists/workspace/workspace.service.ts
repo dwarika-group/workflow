@@ -115,6 +115,20 @@ const matchesWorkspaceTerm = (t: WorkspaceTaskRow, term: string): boolean => {
     );
 };
 
+const findPendingWorkspaceRows = async (
+    blueprintId: string,
+    employeeId: string,
+    order: string,
+    year: number | null,
+) => {
+    const blueprintIds = await resolveDescendantBlueprintIds(blueprintId);
+    const [rows, chooseDoerRows] = await Promise.all([
+        findPendingTasksForBlueprints(blueprintIds, employeeId, buildYearWhere(year, 'planned_at'), order),
+        findChooseDoerPendingRows(blueprintIds, employeeId),
+    ]);
+    return [...chooseDoerRows, ...rows];
+};
+
 export const fetchWorkspaceTasks = async (
     blueprintId: string,
     employeeId: string,
@@ -131,12 +145,7 @@ export const fetchWorkspaceTasks = async (
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const blueprintIds = await resolveDescendantBlueprintIds(blueprintId);
-            const [rows, chooseDoerRows] = await Promise.all([
-                findPendingTasksForBlueprints(blueprintIds, employeeId, buildYearWhere(year, 'planned_at'), order),
-                findChooseDoerPendingRows(blueprintIds, employeeId),
-            ]);
-            const allRows = [...chooseDoerRows, ...rows];
+            const allRows = await findPendingWorkspaceRows(blueprintId, employeeId, order, year);
             return { ids: allRows.map((r) => r.id), rows: allRows };
         },
         fetchMissing: findWorkspaceTasksByIds,
@@ -165,12 +174,9 @@ export const queryWorkspaceTasks = async (
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const blueprintIds = await resolveDescendantBlueprintIds(blueprintId);
-            const [rows, chooseDoerRows] = await Promise.all([
-                findPendingTasksForBlueprints(blueprintIds, employeeId, buildYearWhere(year, 'planned_at'), order),
-                findChooseDoerPendingRows(blueprintIds, employeeId),
-            ]);
-            const matched = [...chooseDoerRows, ...rows].filter((r) => matchesWorkspaceTerm(r, term));
+            const matched = (await findPendingWorkspaceRows(blueprintId, employeeId, order, year)).filter((r) =>
+                matchesWorkspaceTerm(r, term),
+            );
             return { ids: matched.map((r) => r.id), rows: matched };
         },
         fetchMissing: findWorkspaceTasksByIds,

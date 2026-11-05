@@ -170,23 +170,16 @@ export function usePipelinesLayoutViewModel() {
     const [modifyProjectDialogForceEnable, setModifyProjectDialogForceEnable] = useState(false);
     const modifyProjectDialogServerErrors = useContentDialogServerErrors();
 
-    const {
-        setRepeatingSearchQuery,
-        setRepeatingSearchResults,
-        repeatingDialogOpen,
-        setRepeatingDialogOpen,
-        repeatingDialogMode,
-        repeatingViewRecord,
-        repeatingDialogCreateData,
-        repeatingDialogServerErrors,
-        openCreateRepeating,
-        openPreviewRepeating,
-        handleSaveRepeating,
-        handleDiscontinueRepeating,
-        currentRepeating,
-        currentRepeatingHasNext,
-        currentLoadMoreRepeating,
-    } = usePipelinesRepeating({ page, filters, projects, ownerIdRef, markPending, clearPending, enqueue });
+    const pipelinesRepeating = usePipelinesRepeating({
+        page,
+        filters,
+        projects,
+        ownerIdRef,
+        markPending,
+        clearPending,
+        enqueue,
+    });
+    const { setRepeatingSearchQuery, setRepeatingSearchResults, openCreateRepeating } = pipelinesRepeating;
 
     useEffect(() => {
         if (!ownerIdRef.current) return;
@@ -2099,6 +2092,7 @@ export function usePipelinesLayoutViewModel() {
     const liveLinkStepDialogNumber = liveLinkStep ? liveLinkStep.position + 1 : linkStepDialogNumber;
 
     return {
+        ...pipelinesRepeating,
         canWrite,
         writeLocked,
         tab,
@@ -2182,18 +2176,6 @@ export function usePipelinesLayoutViewModel() {
         modifyProjectDialogForceEnable,
         modifyProjectDialogServerErrors: modifyProjectDialogServerErrors.serverErrors,
         handleModifyProject,
-        currentRepeating,
-        currentRepeatingHasNext,
-        currentLoadMoreRepeating,
-        repeatingDialogOpen,
-        setRepeatingDialogOpen,
-        repeatingDialogMode,
-        repeatingViewRecord,
-        repeatingDialogCreateData,
-        repeatingDialogServerErrors,
-        openPreviewRepeating,
-        handleSaveRepeating,
-        handleDiscontinueRepeating,
         previewDialogOpen,
         setPreviewDialogOpen,
         previewDialogTitle,

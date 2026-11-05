@@ -144,23 +144,14 @@ export function useTimelineViewModel({
         currentEmployeeId,
     });
 
-    const {
-        formSubmitDialogOpen,
-        setFormSubmitDialogOpen,
-        formSubmitInitialData,
-        setFormSubmitInitialData,
-        openFormSubmitDialog,
-        closeFormSubmitDialog,
-        formSettingsDialogOpen,
-        formSettingsDialogBlueprintId,
-        pendingFormSettingBlueprintIds,
-        openFormSettingsDialog,
-        closeFormSettingsDialog,
-        internalFormEnabled,
-        formSettingsDialogValue,
-        formSettingForceEnable,
-        updateFormSetting,
-    } = useTimelineFormSettings({ selectedProjectId, selectedProject, selectedBlueprintId, setProjects, enqueue });
+    const formSettings = useTimelineFormSettings({
+        selectedProjectId,
+        selectedProject,
+        selectedBlueprintId,
+        setProjects,
+        enqueue,
+    });
+    const { setFormSubmitDialogOpen, setFormSubmitInitialData, formSettingsDialogBlueprintId } = formSettings;
 
     const [rowsByProject, setRowsByProject] = useState<BucketsByProject>({});
     const [searchResults, setSearchResults] = useState<Record<string, RowsBucket> | null>(null);
@@ -1370,6 +1361,7 @@ export function useTimelineViewModel({
     );
 
     return {
+        ...formSettings,
         dialogOpen,
         openDialog,
         closeDialog,
@@ -1401,19 +1393,6 @@ export function useTimelineViewModel({
         getLinkProgress,
         getLinkNodeCount,
         getLinkFormData,
-        formSubmitDialogOpen,
-        formSubmitInitialData,
-        openFormSubmitDialog,
-        closeFormSubmitDialog,
-        formSettingsDialogOpen,
-        formSettingsDialogBlueprintId,
         formSettingsDialogForm,
-        internalFormEnabled,
-        formSettingsDialogValue,
-        formSettingForceEnable,
-        pendingFormSettingBlueprintIds,
-        openFormSettingsDialog,
-        closeFormSettingsDialog,
-        updateFormSetting,
     };
 }

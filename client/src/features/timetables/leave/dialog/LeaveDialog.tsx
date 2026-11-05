@@ -1,84 +1,11 @@
-import type { KeyboardEvent } from 'react';
 import { Stack, TextField } from '@mui/material';
-import dayjs from 'utils/dayjs';
-import type { Dayjs } from 'dayjs';
-import {
-    EmployeePicker,
-    OptionPicker,
-    DatePicker,
-    ContentDialog,
-    ContentDialogRowList,
-    useContentDialogField,
-    ContentDialogState,
-    isFieldsValid,
-} from 'components';
+import { EmployeePicker, ContentDialog, ContentDialogState, isFieldsValid } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
-import type { LeaveStatus, LeaveDialogProps, LeaveRow } from './LeaveDialog.types';
+import { DateStatusRows } from 'features/timetables/shared/dialog/DateStatusRows';
+import type { LeaveDialogProps } from './LeaveDialog.types';
 import { STATUS_OPTIONS, MIN_NOTE_CHARS } from './LeaveDialog.model';
 import { useLeaveDialogViewModel } from './LeaveDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
-
-interface LeaveDialogRowProps {
-    index: number;
-    row: LeaveRow;
-    canRemove: boolean;
-    error: boolean;
-    serverErrors?: Record<string, string>;
-    onDateChange: (index: number, value: Dayjs | null) => void;
-    onStatusChange: (index: number, value: LeaveStatus) => void;
-    onRemove: (index: number) => void;
-    onKeyDown: (e: KeyboardEvent<HTMLDivElement>, index: number) => void;
-    setInputRef: (index: number, el: HTMLInputElement | null) => void;
-    shouldDisableDate: (day: Dayjs) => boolean;
-}
-
-function LeaveDialogRow({
-    index,
-    row,
-    canRemove,
-    error,
-    serverErrors,
-    onDateChange,
-    onStatusChange,
-    onRemove,
-    onKeyDown,
-    setInputRef,
-    shouldDisableDate,
-}: LeaveDialogRowProps) {
-    useContentDialogField(row.date !== null);
-
-    return (
-        <Stack direction="row" spacing={APP_SPACING} sx={{ alignItems: 'flex-start' }}>
-            <OptionPicker<LeaveStatus>
-                sx={{ width: 112, flexShrink: 0 }}
-                options={STATUS_OPTIONS}
-                value={row.status}
-                onChange={(v) => onStatusChange(index, v)}
-                label={`Status ${index + 1}`}
-                required
-                {...fieldErrorProps(serverErrors, 'status', false, '')}
-            />
-            <DatePicker
-                label={`Date ${index + 1}`}
-                value={row.date}
-                disablePast
-                maxDate={dayjs().endOf('year')}
-                onChange={(v) => onDateChange(index, v)}
-                shouldDisableDate={shouldDisableDate}
-                onDelete={() => onRemove(index)}
-                deleteLabel="Remove"
-                deleteDisabled={!canRemove}
-                slotProps={{
-                    textField: {
-                        ...fieldErrorProps(serverErrors, 'date', error, 'Please select a date.'),
-                        inputRef: (el) => setInputRef(index, el),
-                        onKeyDown: (e) => onKeyDown(e as KeyboardEvent<HTMLDivElement>, index),
-                    },
-                }}
-            />
-        </Stack>
-    );
-}
 
 export default function LeaveDialog(props: LeaveDialogProps) {
     const { isOpen, title, employees, singleRow, forceEnable, lockEmployee, onCancel } = props;
@@ -87,18 +14,13 @@ export default function LeaveDialog(props: LeaveDialogProps) {
         setEmployee,
         note,
         setNote,
-        rowsApi,
+        dateRows,
         errors,
         setErrors,
-        rowServerErrors,
         sharedServerErrors,
         clearSharedServerError,
         initialRef,
         currentSnapshot,
-        handleRemoveRow,
-        handleDateChange,
-        handleStatusChange,
-        shouldDisableDateForRow,
         handleConfirm,
     } = useLeaveDialogViewModel(props);
 
@@ -154,28 +76,7 @@ export default function LeaveDialog(props: LeaveDialogProps) {
                         clearSharedServerError('note');
                     }}
                 />
-                <ContentDialogRowList
-                    rows={rowsApi.rows}
-                    scrollRef={rowsApi.scrollRef}
-                    innerRef={rowsApi.innerRef}
-                    renderRow={(row, index) => (
-                        <LeaveDialogRow
-                            index={index}
-                            row={row}
-                            canRemove={!singleRow && rowsApi.rows.length > 1}
-                            error={rowsApi.rowErrors[index]}
-                            serverErrors={rowServerErrors[index]}
-                            onDateChange={handleDateChange}
-                            onStatusChange={handleStatusChange}
-                            onRemove={handleRemoveRow}
-                            onKeyDown={rowsApi.handleRowKeyDown}
-                            setInputRef={(i, el) => {
-                                rowsApi.inputRefs.current[i] = el;
-                            }}
-                            shouldDisableDate={(day) => shouldDisableDateForRow(index, day)}
-                        />
-                    )}
-                />
+                <DateStatusRows dateRows={dateRows} statusOptions={STATUS_OPTIONS} singleRow={singleRow} />
             </Stack>
         </ContentDialog>
     );

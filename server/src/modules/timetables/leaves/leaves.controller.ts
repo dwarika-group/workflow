@@ -32,15 +32,17 @@ export const createLeave = async (req: Request, res: Response) => {
         .send();
 };
 
+const isOthersLeave = async (req: Request, id: string): Promise<boolean> => {
+    if (req.leaveAnyEmployee) return false;
+    const existing = await getLeaveOwner(id);
+    return !existing || existing.employee_id !== req.user!.id;
+};
+
 export const withdrawLeave = async (req: Request, res: Response) => {
     const { leave_id: id } = req.params as unknown as LeaveParam;
 
-    if (!req.leaveAnyEmployee) {
-        const existing = await getLeaveOwner(id);
-
-        if (!existing || existing.employee_id !== req.user!.id) {
-            return sendError(res).message('Only your own leaves allowed.').code(403).send();
-        }
+    if (await isOthersLeave(req, id)) {
+        return sendError(res).message('Only your own leaves allowed.').code(403).send();
     }
 
     await deleteLeave(id);
@@ -52,12 +54,8 @@ export const withdrawLeave = async (req: Request, res: Response) => {
 export const updateLeave = async (req: Request, res: Response) => {
     const { leave_id: id } = req.params as unknown as LeaveParam;
 
-    if (!req.leaveAnyEmployee) {
-        const existing = await getLeaveOwner(id);
-
-        if (!existing || existing.employee_id !== req.user!.id) {
-            return sendError(res).message('Only your own leaves allowed.').code(403).send();
-        }
+    if (await isOthersLeave(req, id)) {
+        return sendError(res).message('Only your own leaves allowed.').code(403).send();
     }
 
     const leave = await modifyLeave(id, req.body as UpdateLeaveBody);

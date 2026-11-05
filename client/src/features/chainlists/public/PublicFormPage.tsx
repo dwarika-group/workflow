@@ -1,83 +1,20 @@
 import type { ReactNode } from 'react';
 import { Avatar, Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from '@mui/material';
-import { alpha } from '@mui/material/styles';
-import type { Theme } from '@mui/material/styles';
-import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import CheckIcon from '@mui/icons-material/CheckCircleTwoTone';
 import CancelIcon from '@mui/icons-material/CancelTwoTone';
 import HourglassIcon from '@mui/icons-material/HourglassFullTwoTone';
 import FormIcon from '@mui/icons-material/DescriptionTwoTone';
-import { TooltipButton } from 'components';
-import { FormEngineRows, usePdfPageThumbnail } from 'components/FormEngine';
+import { FileThumb, FormEngineRows, usePdfPageThumbnail } from 'components/FormEngine';
 import { usePublicFormPageViewModel } from './PublicFormPage.viewmodel';
 import { APP_SPACING } from 'config/theme';
 
-function OverlayIcon({ children }: { children: ReactNode }) {
-    return (
-        <Box
-            component="span"
-            sx={{
-                width: 56,
-                height: 56,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                border: '1px solid',
-                borderColor: (theme: Theme) => alpha(theme.palette.text.primary, 0.23),
-                borderRadius: 1,
-                bgcolor: 'searchBar.background',
-                '&:hover': { borderColor: 'text.primary' },
-            }}
-        >
-            {children}
-        </Box>
-    );
-}
-
-function ThumbBox({ previewUrl, onRemove, label }: { previewUrl?: string; onRemove: () => void; label: string }) {
-    return (
-        <Box sx={{ position: 'relative', width: 112, height: 112, flexShrink: 0 }}>
-            <Box
-                sx={{
-                    width: '100%',
-                    height: '100%',
-                    borderRadius: 1,
-                    overflow: 'hidden',
-                    bgcolor: 'action.hover',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                }}
-            >
-                {previewUrl ? (
-                    <Box
-                        component="img"
-                        src={previewUrl}
-                        alt=""
-                        sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                ) : (
-                    <CircularProgress size={20} />
-                )}
-            </Box>
-            <Box sx={{ position: 'absolute', top: 4, right: 4, transform: 'scale(0.6)', transformOrigin: 'top right' }}>
-                <OverlayIcon>
-                    <TooltipButton label="Delete" aria-label={label} color="error" onClick={onRemove} sx={{ p: 0.5 }}>
-                        <DeleteIcon sx={{ fontSize: '2rem' }} />
-                    </TooltipButton>
-                </OverlayIcon>
-            </Box>
-        </Box>
-    );
-}
-
 function PhotoThumb({ previewUrl, onRemove }: { previewUrl?: string; onRemove: () => void }) {
-    return <ThumbBox previewUrl={previewUrl} onRemove={onRemove} label="remove photo" />;
+    return <FileThumb previewUrl={previewUrl} onRemove={onRemove} label="remove photo" />;
 }
 
 function DocumentItem({ previewUrl, onRemove }: { previewUrl?: string; onRemove: () => void }) {
     const thumbnail = usePdfPageThumbnail(previewUrl);
-    return <ThumbBox previewUrl={thumbnail} onRemove={onRemove} label="remove document" />;
+    return <FileThumb previewUrl={thumbnail} onRemove={onRemove} label="remove document" />;
 }
 
 function PageShell({ children }: { children: ReactNode }) {

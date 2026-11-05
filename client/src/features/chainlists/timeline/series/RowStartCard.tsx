@@ -1,29 +1,20 @@
 import { Fragment, memo } from 'react';
 import { Box, CircularProgress, Divider, Typography } from '@mui/material';
-import { alpha } from '@mui/material/styles';
-import type { Theme } from '@mui/material/styles';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import RemoveIcon from '@mui/icons-material/DeleteTwoTone';
 import { TooltipButton } from 'components';
 import { APP_SPACING } from 'config/theme';
-import { POINT_CARD_HEIGHT, START_CARD_ACTION_WIDTH, formatTimelineDate } from './ProjectTaskRow.model';
+import {
+    POINT_CARD_HEIGHT,
+    START_CARD_ACTION_WIDTH,
+    actionIconBoxSx,
+    formatTimelineDate,
+} from './ProjectTaskRow.model';
 import { useRowStartCardViewModel } from './RowStartCard.viewmodel';
 import type { RowStartCardProps } from './RowStartCard.types';
 
 const rotatedSerialSx = {
     transform: 'rotate(-90deg)',
-} as const;
-
-const actionIconBoxSx = {
-    width: 56,
-    height: 56,
-    flexShrink: 0,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    border: '1px solid',
-    borderColor: (theme: Theme) => alpha(theme.palette.text.primary, 0.23),
-    borderRadius: 1,
 } as const;
 
 export default memo(function RowStartCard({

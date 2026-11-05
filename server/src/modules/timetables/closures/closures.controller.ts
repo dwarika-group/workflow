@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
 import { emitToAll } from 'core/emitter';
-import { resolveListQuery } from 'modules/timetables/timetables.util';
+import { emitLeaveCascade, resolveListQuery } from 'modules/timetables/timetables.util';
 import type { ClosureParam, CreateClosureItem, UpdateClosureBody } from './closures.types';
 import { createClosures, deleteClosure, fetchClosures, modifyClosure } from './closures.service';
 
@@ -19,13 +19,7 @@ export const createClosure = async (req: Request, res: Response) => {
         emitToAll('timetables:closure:create', { closure });
     }
 
-    for (const leave of purgedLeaves) {
-        emitToAll('timetables:leave:withdraw', { id: leave.id });
-    }
-
-    for (const leave of convertedLeaves) {
-        emitToAll('timetables:leave:modify', { leave });
-    }
+    emitLeaveCascade(purgedLeaves, convertedLeaves);
 
     return sendSuccess(res)
         .message(closures.length === 1 ? 'Closure created.' : 'Closures created.')
@@ -49,13 +43,7 @@ export const updateClosure = async (req: Request, res: Response) => {
 
     emitToAll('timetables:closure:modify', { closure });
 
-    for (const leave of purgedLeaves) {
-        emitToAll('timetables:leave:withdraw', { id: leave.id });
-    }
-
-    for (const leave of convertedLeaves) {
-        emitToAll('timetables:leave:modify', { leave });
-    }
+    emitLeaveCascade(purgedLeaves, convertedLeaves);
 
     return sendSuccess(res).message('Closure updated.').data({ closure, purgedLeaves, convertedLeaves }).send();
 };

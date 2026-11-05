@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, startTransition } from 'react';
 import type { SearchFilters } from 'providers/LayoutProvider';
+import type { PaginationMeta } from 'utils/pagination';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
@@ -35,6 +36,12 @@ interface TasksBucket {
     page: number;
     hasNext: boolean;
 }
+
+const toBucket = ({ tasks, pagination }: { tasks: WorkspaceTask[]; pagination: PaginationMeta }): TasksBucket => ({
+    tasks,
+    page: pagination.current_page,
+    hasNext: pagination.has_next,
+});
 
 interface WorkspaceViewModelInput {
     blueprintOptions: BlueprintOption[];
@@ -109,6 +116,21 @@ export function useWorkspaceViewModel({
         if (hasFreshBlueprints && storedBlueprintId && !isStoredBlueprintOffered) forgetBlueprint(storedBlueprintId);
     }, [hasFreshBlueprints, storedBlueprintId, isStoredBlueprintOffered, forgetBlueprint]);
 
+    const applyListedTasks = (blueprintId: string, result: { tasks: WorkspaceTask[]; pagination: PaginationMeta }) => {
+        startTransition(() => setTasksByBlueprint((prev) => ({ ...prev, [blueprintId]: toBucket(result) })));
+        if (ownerIdRef.current) {
+            void reconcileCachedWorkspaceTasks(
+                ownerIdRef.current,
+                collectDescendantIds(blueprintsRef.current, blueprintId),
+                result.tasks,
+            );
+            primeFileCache(
+                result.tasks.flatMap((t) => collectTaskFileUrls(t.attachments)),
+                ownerIdRef.current,
+            );
+        }
+    };
+
     const cachedTasksRef = useRef<WorkspaceTask[]>([]);
     useEffect(() => {
         if (!employeeId) return;
@@ -149,25 +171,7 @@ export function useWorkspaceViewModel({
             );
         }
         ChainlistTimelineService.listWorkspaceTasks(blueprintId, filters.order, filters.year)
-            .then(({ tasks, pagination }) => {
-                startTransition(() =>
-                    setTasksByBlueprint((prev) => ({
-                        ...prev,
-                        [blueprintId]: { tasks, page: pagination.current_page, hasNext: pagination.has_next },
-                    })),
-                );
-                if (ownerIdRef.current) {
-                    void reconcileCachedWorkspaceTasks(
-                        ownerIdRef.current,
-                        collectDescendantIds(blueprintsRef.current, blueprintId),
-                        tasks,
-                    );
-                    primeFileCache(
-                        tasks.flatMap((t) => collectTaskFileUrls(t.attachments)),
-                        ownerIdRef.current,
-                    );
-                }
-            })
+            .then((result) => applyListedTasks(blueprintId, result))
             .catch((error: unknown) => {
                 fetchedBlueprintIdsRef.current.delete(blueprintId);
                 if (error instanceof WorkspaceUnavailableError) forgetBlueprint(blueprintId);
@@ -187,32 +191,12 @@ export function useWorkspaceViewModel({
         const blueprintId = selectedBlueprintId;
         if (searchQuery) {
             ChainlistTimelineService.searchWorkspaceTasks(blueprintId, searchQuery, filters.order, filters.year)
-                .then(({ tasks, pagination }) =>
-                    setSearchResults({ tasks, page: pagination.current_page, hasNext: pagination.has_next }),
-                )
+                .then((result) => setSearchResults(toBucket(result)))
                 .catch(() => enqueue({ message: 'Search failed' }));
             return;
         }
         ChainlistTimelineService.listWorkspaceTasks(blueprintId, filters.order, filters.year)
-            .then(({ tasks, pagination }) => {
-                startTransition(() =>
-                    setTasksByBlueprint((prev) => ({
-                        ...prev,
-                        [blueprintId]: { tasks, page: pagination.current_page, hasNext: pagination.has_next },
-                    })),
-                );
-                if (ownerIdRef.current) {
-                    void reconcileCachedWorkspaceTasks(
-                        ownerIdRef.current,
-                        collectDescendantIds(blueprintsRef.current, blueprintId),
-                        tasks,
-                    );
-                    primeFileCache(
-                        tasks.flatMap((t) => collectTaskFileUrls(t.attachments)),
-                        ownerIdRef.current,
-                    );
-                }
-            })
+            .then((result) => applyListedTasks(blueprintId, result))
             .catch((error: unknown) => {
                 if (error instanceof WorkspaceUnavailableError) forgetBlueprint(blueprintId);
                 enqueue({ message: 'Failed to load tasks' });
@@ -230,9 +214,7 @@ export function useWorkspaceViewModel({
         }
         setSearchQuery(trimmed);
         ChainlistTimelineService.searchWorkspaceTasks(selectedBlueprintId, trimmed, order, year)
-            .then(({ tasks, pagination }) =>
-                setSearchResults({ tasks, page: pagination.current_page, hasNext: pagination.has_next }),
-            )
+            .then((result) => setSearchResults(toBucket(result)))
             .catch(() => enqueue({ message: 'Search failed' }));
     };
 
@@ -308,6 +290,34 @@ export function useWorkspaceViewModel({
         }
     };
 
+    const dropTasks = (matches: (task: WorkspaceTask) => boolean, cachedIds?: string[]) => {
+        const removedIds = new Set<string>();
+        setTasksByBlueprint((prev) => {
+            let changed = false;
+            const next = { ...prev };
+            for (const rootId of Object.keys(next)) {
+                const bucket = next[rootId];
+                const filteredTasks = bucket.tasks.filter((task) => {
+                    if (!matches(task)) return true;
+                    removedIds.add(task.id);
+                    return false;
+                });
+                if (filteredTasks.length !== bucket.tasks.length) {
+                    next[rootId] = { ...bucket, tasks: filteredTasks };
+                    changed = true;
+                }
+            }
+            return changed ? next : prev;
+        });
+        setSearchResults((prev) => {
+            if (!prev) return prev;
+            const filteredTasks = prev.tasks.filter((task) => !matches(task));
+            return filteredTasks.length !== prev.tasks.length ? { ...prev, tasks: filteredTasks } : prev;
+        });
+        const ids = cachedIds ?? [...removedIds];
+        if (ownerIdRef.current && ids.length > 0) void removeCachedWorkspaceTasks(ownerIdRef.current, ids);
+    };
+
     useSocketEvents(
         {
             'chainlists:timeline:task:resolve': ({ tasks }) => {
@@ -328,27 +338,7 @@ export function useWorkspaceViewModel({
                         .map((t) => t.id),
                 );
 
-                setTasksByBlueprint((prev) => {
-                    let changed = false;
-                    const next = { ...prev };
-                    for (const rootId of Object.keys(next)) {
-                        const bucket = next[rootId];
-                        const filteredTasks = bucket.tasks.filter((task) => !resolvedTaskIds.has(task.id));
-                        if (filteredTasks.length !== bucket.tasks.length) {
-                            next[rootId] = { ...bucket, tasks: filteredTasks };
-                            changed = true;
-                        }
-                    }
-                    return changed ? next : prev;
-                });
-                setSearchResults((prev) => {
-                    if (!prev) return prev;
-                    const filteredTasks = prev.tasks.filter((task) => !resolvedTaskIds.has(task.id));
-                    return filteredTasks.length !== prev.tasks.length ? { ...prev, tasks: filteredTasks } : prev;
-                });
-                if (ownerIdRef.current && resolvedTaskIds.size > 0) {
-                    void removeCachedWorkspaceTasks(ownerIdRef.current, [...resolvedTaskIds]);
-                }
+                dropTasks((task) => resolvedTaskIds.has(task.id), [...resolvedTaskIds]);
 
                 const stillActiveById = new Map(tasks.filter((t) => !resolvedTaskIds.has(t.id)).map((t) => [t.id, t]));
                 if (stillActiveById.size > 0) {
@@ -409,60 +399,10 @@ export function useWorkspaceViewModel({
                 }
             },
             'chainlists:timeline:row:remove': ({ id }) => {
-                const removedIds = new Set<string>();
-                setTasksByBlueprint((prev) => {
-                    let changed = false;
-                    const next = { ...prev };
-                    for (const rootId of Object.keys(next)) {
-                        const bucket = next[rootId];
-                        const filteredTasks = bucket.tasks.filter((task) => {
-                            const matches = task.row_id === id;
-                            if (matches) removedIds.add(task.id);
-                            return !matches;
-                        });
-                        if (filteredTasks.length !== bucket.tasks.length) {
-                            next[rootId] = { ...bucket, tasks: filteredTasks };
-                            changed = true;
-                        }
-                    }
-                    return changed ? next : prev;
-                });
-                setSearchResults((prev) => {
-                    if (!prev) return prev;
-                    const filteredTasks = prev.tasks.filter((task) => task.row_id !== id);
-                    return filteredTasks.length !== prev.tasks.length ? { ...prev, tasks: filteredTasks } : prev;
-                });
-                if (ownerIdRef.current && removedIds.size > 0) {
-                    void removeCachedWorkspaceTasks(ownerIdRef.current, [...removedIds]);
-                }
+                dropTasks((task) => task.row_id === id);
             },
             'pipelines:project:remove': ({ id }) => {
-                const removedIds = new Set<string>();
-                setTasksByBlueprint((prev) => {
-                    let changed = false;
-                    const next = { ...prev };
-                    for (const rootId of Object.keys(next)) {
-                        const bucket = next[rootId];
-                        const filteredTasks = bucket.tasks.filter((task) => {
-                            const matches = task.project_id === id;
-                            if (matches) removedIds.add(task.id);
-                            return !matches;
-                        });
-                        if (filteredTasks.length !== bucket.tasks.length) {
-                            next[rootId] = { ...bucket, tasks: filteredTasks };
-                            changed = true;
-                        }
-                    }
-                    return changed ? next : prev;
-                });
-                setSearchResults((prev) => {
-                    if (!prev) return prev;
-                    const filteredTasks = prev.tasks.filter((task) => task.project_id !== id);
-                    return filteredTasks.length !== prev.tasks.length ? { ...prev, tasks: filteredTasks } : prev;
-                });
-                if (ownerIdRef.current && removedIds.size > 0) {
-                    void removeCachedWorkspaceTasks(ownerIdRef.current, [...removedIds]);
-                }
+                dropTasks((task) => task.project_id === id);
             },
             'pipelines:step:modify': ({ step }) => {
                 patchTasks(
@@ -511,6 +451,62 @@ export function useWorkspaceViewModel({
     const tasks = activeBucket?.tasks ?? EMPTY_TASKS;
     const tasksHasNextPage = activeBucket?.hasNext ?? false;
 
+    const updateBucket = useCallback(
+        (blueprintId: string, inSearch: string, apply: (bucket: TasksBucket) => TasksBucket) => {
+            setTasksByBlueprint((prev) =>
+                prev[blueprintId] ? { ...prev, [blueprintId]: apply(prev[blueprintId]) } : prev,
+            );
+            if (inSearch) setSearchResults((prev) => (prev ? apply(prev) : prev));
+        },
+        [],
+    );
+
+    const patchActiveTask = useCallback(
+        (blueprintId: string, taskId: string, patch: (task: WorkspaceTask) => WorkspaceTask) => {
+            let updatedTask: WorkspaceTask | undefined;
+            updateBucket(blueprintId, searchQuery, (bucket) => ({
+                ...bucket,
+                tasks: bucket.tasks.map((t) => {
+                    if (t.id !== taskId) return t;
+                    updatedTask = patch(t);
+                    return updatedTask;
+                }),
+            }));
+            if (ownerIdRef.current && updatedTask) void cacheWorkspaceTask(ownerIdRef.current, updatedTask);
+        },
+        [searchQuery, updateBucket],
+    );
+
+    const removeTaskWithUndo = useCallback(
+        (blueprintId: string, task: WorkspaceTask, commit: () => Promise<unknown>, failureMessage: string) => {
+            const removeTask = (b: TasksBucket) => ({ ...b, tasks: b.tasks.filter((t) => t.id !== task.id) });
+            const restoreTask = (b: TasksBucket) =>
+                b.tasks.some((t) => t.id === task.id) ? b : { ...b, tasks: [task, ...b.tasks] };
+            const restore = () => {
+                updateBucket(blueprintId, searchQuery, restoreTask);
+                if (ownerIdRef.current) void cacheWorkspaceTask(ownerIdRef.current, task);
+            };
+
+            updateBucket(blueprintId, searchQuery, removeTask);
+            if (ownerIdRef.current) void removeCachedWorkspaceTask(ownerIdRef.current, task.id);
+
+            enqueue({
+                message: 'Step will be updated',
+                undo: true,
+                onCommit: () =>
+                    commit().then(
+                        () => {},
+                        () => {
+                            restore();
+                            enqueue({ message: failureMessage, immediate: true });
+                        },
+                    ),
+                onUndo: restore,
+            });
+        },
+        [searchQuery, enqueue, updateBucket],
+    );
+
     const resolveTask = useCallback(
         async (taskId: string, resolution: PointResolution) => {
             if (!selectedBlueprintId) return;
@@ -532,41 +528,14 @@ export function useWorkspaceViewModel({
                 }
             }
 
-            const removeTask = (b: TasksBucket) => ({ ...b, tasks: b.tasks.filter((t) => t.id !== taskId) });
-            const restoreTask = (b: TasksBucket) =>
-                b.tasks.some((t) => t.id === taskId) ? b : { ...b, tasks: [task, ...b.tasks] };
-
-            setTasksByBlueprint((prev) =>
-                prev[blueprintId] ? { ...prev, [blueprintId]: removeTask(prev[blueprintId]) } : prev,
+            removeTaskWithUndo(
+                blueprintId,
+                task,
+                () => ChainlistService.resolveTask(task.project_id, taskId, resolution, lat, lng),
+                'Failed to resolve step',
             );
-            if (searchQuery) setSearchResults((prev) => (prev ? removeTask(prev) : prev));
-            if (ownerIdRef.current) void removeCachedWorkspaceTask(ownerIdRef.current, taskId);
-
-            enqueue({
-                message: 'Step will be updated',
-                undo: true,
-                onCommit: () =>
-                    ChainlistService.resolveTask(task.project_id, taskId, resolution, lat, lng).then(
-                        () => {},
-                        () => {
-                            setTasksByBlueprint((prev) =>
-                                prev[blueprintId] ? { ...prev, [blueprintId]: restoreTask(prev[blueprintId]) } : prev,
-                            );
-                            if (searchQuery) setSearchResults((prev) => (prev ? restoreTask(prev) : prev));
-                            if (ownerIdRef.current) void cacheWorkspaceTask(ownerIdRef.current, task);
-                            enqueue({ message: 'Failed to resolve step', immediate: true });
-                        },
-                    ),
-                onUndo: () => {
-                    setTasksByBlueprint((prev) =>
-                        prev[blueprintId] ? { ...prev, [blueprintId]: restoreTask(prev[blueprintId]) } : prev,
-                    );
-                    if (searchQuery) setSearchResults((prev) => (prev ? restoreTask(prev) : prev));
-                    if (ownerIdRef.current) void cacheWorkspaceTask(ownerIdRef.current, task);
-                },
-            });
         },
-        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue],
+        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue, removeTaskWithUndo],
     );
 
     const chooseDoer = useCallback(
@@ -577,41 +546,14 @@ export function useWorkspaceViewModel({
             const task = bucket?.tasks.find((t) => t.id === taskId);
             if (!task) return;
 
-            const removeTask = (b: TasksBucket) => ({ ...b, tasks: b.tasks.filter((t) => t.id !== taskId) });
-            const restoreTask = (b: TasksBucket) =>
-                b.tasks.some((t) => t.id === taskId) ? b : { ...b, tasks: [task, ...b.tasks] };
-
-            setTasksByBlueprint((prev) =>
-                prev[blueprintId] ? { ...prev, [blueprintId]: removeTask(prev[blueprintId]) } : prev,
+            removeTaskWithUndo(
+                blueprintId,
+                task,
+                () => ChainlistService.chooseTaskDoer(task.project_id, taskId, doerChoice),
+                'Failed to assign doer',
             );
-            if (searchQuery) setSearchResults((prev) => (prev ? removeTask(prev) : prev));
-            if (ownerIdRef.current) void removeCachedWorkspaceTask(ownerIdRef.current, taskId);
-
-            enqueue({
-                message: 'Step will be updated',
-                undo: true,
-                onCommit: () =>
-                    ChainlistService.chooseTaskDoer(task.project_id, taskId, doerChoice).then(
-                        () => {},
-                        () => {
-                            setTasksByBlueprint((prev) =>
-                                prev[blueprintId] ? { ...prev, [blueprintId]: restoreTask(prev[blueprintId]) } : prev,
-                            );
-                            if (searchQuery) setSearchResults((prev) => (prev ? restoreTask(prev) : prev));
-                            if (ownerIdRef.current) void cacheWorkspaceTask(ownerIdRef.current, task);
-                            enqueue({ message: 'Failed to assign doer', immediate: true });
-                        },
-                    ),
-                onUndo: () => {
-                    setTasksByBlueprint((prev) =>
-                        prev[blueprintId] ? { ...prev, [blueprintId]: restoreTask(prev[blueprintId]) } : prev,
-                    );
-                    if (searchQuery) setSearchResults((prev) => (prev ? restoreTask(prev) : prev));
-                    if (ownerIdRef.current) void cacheWorkspaceTask(ownerIdRef.current, task);
-                },
-            });
         },
-        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue],
+        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, removeTaskWithUndo],
     );
 
     const uploadTaskFiles = useCallback(
@@ -628,25 +570,12 @@ export function useWorkspaceViewModel({
                     files,
                     ownerIdRef.current,
                 );
-                let updatedTask: WorkspaceTask | undefined;
-                const applyAttachments = (bucket: TasksBucket) => ({
-                    ...bucket,
-                    tasks: bucket.tasks.map((t) => {
-                        if (t.id !== taskId) return t;
-                        updatedTask = { ...t, attachments: task.attachments };
-                        return updatedTask;
-                    }),
-                });
-                setTasksByBlueprint((prev) =>
-                    prev[blueprintId] ? { ...prev, [blueprintId]: applyAttachments(prev[blueprintId]) } : prev,
-                );
-                if (searchQuery) setSearchResults((prev) => (prev ? applyAttachments(prev) : prev));
-                if (ownerIdRef.current && updatedTask) void cacheWorkspaceTask(ownerIdRef.current, updatedTask);
+                patchActiveTask(blueprintId, taskId, (t) => ({ ...t, attachments: task.attachments }));
             } catch (error) {
                 enqueue({ message: error instanceof Error ? error.message : 'Failed to upload files' });
             }
         },
-        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue],
+        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue, patchActiveTask],
     );
 
     const saveRemarks = useCallback(
@@ -658,25 +587,12 @@ export function useWorkspaceViewModel({
             if (!existingTask) return;
             try {
                 const task = await ChainlistService.updateTaskRemarks(existingTask.project_id, taskId, remarks);
-                let updatedTask: WorkspaceTask | undefined;
-                const applyRemarks = (bucket: TasksBucket) => ({
-                    ...bucket,
-                    tasks: bucket.tasks.map((t) => {
-                        if (t.id !== taskId) return t;
-                        updatedTask = { ...t, remarks: task.remarks };
-                        return updatedTask;
-                    }),
-                });
-                setTasksByBlueprint((prev) =>
-                    prev[blueprintId] ? { ...prev, [blueprintId]: applyRemarks(prev[blueprintId]) } : prev,
-                );
-                if (searchQuery) setSearchResults((prev) => (prev ? applyRemarks(prev) : prev));
-                if (ownerIdRef.current && updatedTask) void cacheWorkspaceTask(ownerIdRef.current, updatedTask);
+                patchActiveTask(blueprintId, taskId, (t) => ({ ...t, remarks: task.remarks }));
             } catch (error) {
                 enqueue({ message: error instanceof Error ? error.message : 'Failed to save remarks' });
             }
         },
-        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue],
+        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue, patchActiveTask],
     );
 
     const removeRow = useCallback(
@@ -691,11 +607,12 @@ export function useWorkspaceViewModel({
             const removeTask = (b: TasksBucket) => ({ ...b, tasks: b.tasks.filter((t) => t.row_id !== rowId) });
             const restoreTask = (b: TasksBucket) =>
                 b.tasks.some((t) => t.row_id === rowId) ? b : { ...b, tasks: [existingTask, ...b.tasks] };
+            const restore = () => {
+                updateBucket(blueprintId, searchQuery, restoreTask);
+                if (ownerIdRef.current) void cacheWorkspaceTask(ownerIdRef.current, existingTask);
+            };
 
-            setTasksByBlueprint((prev) =>
-                prev[blueprintId] ? { ...prev, [blueprintId]: removeTask(prev[blueprintId]) } : prev,
-            );
-            if (searchQuery) setSearchResults((prev) => (prev ? removeTask(prev) : prev));
+            updateBucket(blueprintId, searchQuery, removeTask);
             if (ownerIdRef.current && removedIds.length > 0) {
                 void removeCachedWorkspaceTasks(ownerIdRef.current, removedIds);
             }
@@ -705,27 +622,17 @@ export function useWorkspaceViewModel({
                 undo: true,
                 onCommit: () => {
                     ChainlistTimelineService.removeRow(existingTask.project_id, rowId).catch((error) => {
-                        setTasksByBlueprint((prev) =>
-                            prev[blueprintId] ? { ...prev, [blueprintId]: restoreTask(prev[blueprintId]) } : prev,
-                        );
-                        if (searchQuery) setSearchResults((prev) => (prev ? restoreTask(prev) : prev));
-                        if (ownerIdRef.current) void cacheWorkspaceTask(ownerIdRef.current, existingTask);
+                        restore();
                         enqueue({
                             message: error instanceof Error ? error.message : 'Failed to remove row',
                             immediate: true,
                         });
                     });
                 },
-                onUndo: () => {
-                    setTasksByBlueprint((prev) =>
-                        prev[blueprintId] ? { ...prev, [blueprintId]: restoreTask(prev[blueprintId]) } : prev,
-                    );
-                    if (searchQuery) setSearchResults((prev) => (prev ? restoreTask(prev) : prev));
-                    if (ownerIdRef.current) void cacheWorkspaceTask(ownerIdRef.current, existingTask);
-                },
+                onUndo: restore,
             });
         },
-        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue],
+        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue, updateBucket],
     );
 
     const deleteTaskAttachment = useCallback(
@@ -743,22 +650,8 @@ export function useWorkspaceViewModel({
             );
             if (!target) return;
 
-            const applyAttachments = (attachments: TaskAttachment[]) => {
-                let updatedTask: WorkspaceTask | undefined;
-                const patch = (b: TasksBucket) => ({
-                    ...b,
-                    tasks: b.tasks.map((t) => {
-                        if (t.id !== taskId) return t;
-                        updatedTask = { ...t, attachments };
-                        return updatedTask;
-                    }),
-                });
-                setTasksByBlueprint((prev) =>
-                    prev[blueprintId] ? { ...prev, [blueprintId]: patch(prev[blueprintId]) } : prev,
-                );
-                if (searchQuery) setSearchResults((prev) => (prev ? patch(prev) : prev));
-                if (ownerIdRef.current && updatedTask) void cacheWorkspaceTask(ownerIdRef.current, updatedTask);
-            };
+            const applyAttachments = (attachments: TaskAttachment[]) =>
+                patchActiveTask(blueprintId, taskId, (t) => ({ ...t, attachments }));
 
             applyAttachments(previousAttachments.filter((a) => a.type === 'location' || a.url !== url));
 
@@ -790,7 +683,7 @@ export function useWorkspaceViewModel({
                 onUndo: () => applyAttachments(previousAttachments),
             });
         },
-        [selectedBlueprintId, searchQuery, searchResults, tasksByBlueprint, enqueue],
+        [selectedBlueprintId, searchQuery, searchResults, tasksByBlueprint, enqueue, patchActiveTask],
     );
 
     const deleteFormPhoto = useCallback(
@@ -820,10 +713,7 @@ export function useWorkspaceViewModel({
                         return updated;
                     }),
                 });
-                setTasksByBlueprint((prev) =>
-                    prev[blueprintId] ? { ...prev, [blueprintId]: patch(prev[blueprintId]) } : prev,
-                );
-                if (searchQuery) setSearchResults((prev) => (prev ? patch(prev) : prev));
+                updateBucket(blueprintId, searchQuery, patch);
                 if (ownerIdRef.current && updatedTasks.length > 0) {
                     void cacheWorkspaceTasks(ownerIdRef.current, updatedTasks);
                 }
@@ -857,7 +747,7 @@ export function useWorkspaceViewModel({
                 onUndo: () => applyUrls(previousUrls),
             });
         },
-        [selectedBlueprintId, searchQuery, searchResults, tasksByBlueprint, enqueue],
+        [selectedBlueprintId, searchQuery, searchResults, tasksByBlueprint, enqueue, updateBucket],
     );
 
     return {

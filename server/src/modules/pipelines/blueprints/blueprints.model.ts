@@ -12,7 +12,7 @@ import {
     stepSettingCreates,
     stepSettingUpserts,
 } from 'util/settings.util';
-import type { StepAction, StepFileUpload } from 'util/settings.util';
+import type { StepAction, StepFileUpload, StepSettings } from 'util/settings.util';
 import { BLUEPRINT_SELECT, STEP_SELECT } from './blueprints.constants';
 import type { FormulaField } from './blueprints.validation';
 
@@ -133,38 +133,32 @@ export const findLastStepPosition = (blueprintId: string) =>
         _max: { position: true },
     });
 
+const normalStepSettings = (payload: StepPayload): Partial<StepSettings> => ({
+    setting_async_mode: payload.setting_async_mode,
+    setting_inherit_time: payload.setting_inherit_time,
+    setting_examine_timetable: payload.setting_examine_timetable,
+    setting_notify_doers: payload.setting_notify_doers,
+    setting_choose_doer: payload.setting_choose_doer,
+    setting_remarks: payload.setting_remarks,
+    setting_record_location: payload.setting_record_location,
+    setting_additional_duration: payload.setting_additional_duration,
+    setting_utility_mode: payload.setting_utility_mode,
+    setting_file_upload: payload.setting_file_upload,
+    setting_yes_action: payload.setting_yes_action,
+    setting_yes_jump_step_id: payload.setting_yes_action === 'CONTINUE_JUMP' ? payload.setting_yes_jump_step_id : null,
+    setting_no_action: payload.setting_no_action,
+    setting_no_jump_step_id: payload.setting_no_action === 'CONTINUE_JUMP' ? payload.setting_no_jump_step_id : null,
+    setting_skip_action: payload.setting_skip_action,
+    setting_skip_jump_step_id:
+        payload.setting_skip_action === 'CONTINUE_JUMP' ? payload.setting_skip_jump_step_id : null,
+});
+
 export const createStep = (
-    {
-        blueprint_id,
-        position,
-        name,
-        color,
-        type,
-        duration,
-        doer_ids,
-        setting_async_mode,
-        setting_inherit_time,
-        setting_examine_timetable,
-        setting_notify_doers,
-        setting_choose_doer,
-        setting_file_upload,
-        setting_remarks,
-        setting_record_location,
-        setting_additional_duration,
-        setting_utility_mode,
-        setting_independent_form,
-        formula_data,
-        setting_yes_action,
-        setting_yes_jump_step_id,
-        setting_no_action,
-        setting_no_jump_step_id,
-        setting_skip_action,
-        setting_skip_jump_step_id,
-        link_blueprint_id,
-    }: StepPayload & { blueprint_id: string; position: number },
+    payload: StepPayload & { blueprint_id: string; position: number },
     client: Prisma.TransactionClient | typeof prisma = prisma,
-): Promise<StepRow> =>
-    client.pipelineBlueprintStep.create({
+): Promise<StepRow> => {
+    const { blueprint_id, position, name, color, type, duration, doer_ids, formula_data, link_blueprint_id } = payload;
+    return client.pipelineBlueprintStep.create({
         data:
             type === 'LINK'
                 ? {
@@ -175,7 +169,12 @@ export const createStep = (
                       type,
                       duration: 0,
                       link_blueprint_id,
-                      settings: { create: stepSettingCreates({ setting_async_mode, setting_independent_form }) },
+                      settings: {
+                          create: stepSettingCreates({
+                              setting_async_mode: payload.setting_async_mode,
+                              setting_independent_form: payload.setting_independent_form,
+                          }),
+                      },
                       formula_data: formula_data ?? Prisma.DbNull,
                   }
                 : {
@@ -185,33 +184,12 @@ export const createStep = (
                       color,
                       type,
                       duration: duration!,
-                      settings: {
-                          create: stepSettingCreates({
-                              setting_async_mode,
-                              setting_inherit_time,
-                              setting_examine_timetable,
-                              setting_notify_doers,
-                              setting_choose_doer,
-                              setting_remarks,
-                              setting_record_location,
-                              setting_additional_duration,
-                              setting_utility_mode,
-                              setting_file_upload,
-                              setting_yes_action,
-                              setting_yes_jump_step_id:
-                                  setting_yes_action === 'CONTINUE_JUMP' ? setting_yes_jump_step_id : null,
-                              setting_no_action,
-                              setting_no_jump_step_id:
-                                  setting_no_action === 'CONTINUE_JUMP' ? setting_no_jump_step_id : null,
-                              setting_skip_action,
-                              setting_skip_jump_step_id:
-                                  setting_skip_action === 'CONTINUE_JUMP' ? setting_skip_jump_step_id : null,
-                          }),
-                      },
+                      settings: { create: stepSettingCreates(normalStepSettings(payload)) },
                       doers: { create: (doer_ids ?? []).map((doer_id) => ({ doer_id })) },
                   },
         select: STEP_SELECT,
     });
+};
 
 export const findStepById = (id: string) =>
     prisma.pipelineBlueprintStep.findUnique({
@@ -377,35 +355,11 @@ export const swapStepPositions = async (
 
 export const updateStep = (
     id: string,
-    {
-        name,
-        color,
-        type,
-        duration,
-        doer_ids,
-        setting_async_mode,
-        setting_inherit_time,
-        setting_examine_timetable,
-        setting_notify_doers,
-        setting_choose_doer,
-        setting_file_upload,
-        setting_remarks,
-        setting_record_location,
-        setting_additional_duration,
-        setting_utility_mode,
-        setting_independent_form,
-        formula_data,
-        setting_yes_action,
-        setting_yes_jump_step_id,
-        setting_no_action,
-        setting_no_jump_step_id,
-        setting_skip_action,
-        setting_skip_jump_step_id,
-        link_blueprint_id,
-    }: StepPayload,
+    payload: StepPayload,
     client: Prisma.TransactionClient | typeof prisma = prisma,
-): Promise<StepRow> =>
-    client.pipelineBlueprintStep.update({
+): Promise<StepRow> => {
+    const { name, color, type, duration, doer_ids, formula_data, link_blueprint_id } = payload;
+    return client.pipelineBlueprintStep.update({
         where: { id },
         data:
             type === 'LINK'
@@ -417,8 +371,8 @@ export const updateStep = (
                       link_blueprint_id,
                       settings: {
                           upsert: stepSettingUpserts(id, {
-                              setting_async_mode,
-                              setting_independent_form,
+                              setting_async_mode: payload.setting_async_mode,
+                              setting_independent_form: payload.setting_independent_form,
                               setting_inherit_time: false,
                               setting_examine_timetable: false,
                               setting_notify_doers: false,
@@ -446,26 +400,8 @@ export const updateStep = (
                       duration,
                       settings: {
                           upsert: stepSettingUpserts(id, {
-                              setting_async_mode,
-                              setting_inherit_time,
-                              setting_examine_timetable,
-                              setting_notify_doers,
-                              setting_choose_doer,
-                              setting_remarks,
-                              setting_record_location,
-                              setting_additional_duration,
-                              setting_utility_mode,
+                              ...normalStepSettings(payload),
                               setting_independent_form: false,
-                              setting_file_upload,
-                              setting_yes_action,
-                              setting_yes_jump_step_id:
-                                  setting_yes_action === 'CONTINUE_JUMP' ? setting_yes_jump_step_id : null,
-                              setting_no_action,
-                              setting_no_jump_step_id:
-                                  setting_no_action === 'CONTINUE_JUMP' ? setting_no_jump_step_id : null,
-                              setting_skip_action,
-                              setting_skip_jump_step_id:
-                                  setting_skip_action === 'CONTINUE_JUMP' ? setting_skip_jump_step_id : null,
                           }),
                       },
                       formula_data: Prisma.DbNull,
@@ -474,6 +410,7 @@ export const updateStep = (
                   },
         select: STEP_SELECT,
     });
+};
 
 export const updateStepAndSyncForm = async (
     id: string,

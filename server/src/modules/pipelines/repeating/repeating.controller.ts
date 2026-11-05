@@ -1,8 +1,7 @@
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
+import { emitNewRows } from 'modules/chainlists/timeline/timeline.emit';
 import { emitToAll } from 'core/emitter';
-import type { ShapedNewRow, ShapedRow } from 'modules/chainlists/timeline/timeline.types';
-import { broadcastNewWorkspaceTasks } from 'modules/chainlists/workspace/workspace.service';
 import type {
     RepeatingParam,
     RepeatingCreateBody,
@@ -17,19 +16,6 @@ import {
     scheduleRepeating,
     verifyRepeatingLimit,
 } from './repeating.service';
-
-const emitNewWorkspaceTasks = (row: ShapedRow) => {
-    void broadcastNewWorkspaceTasks(
-        row.points.filter((p) => p.planned_at !== null && p.resolution === null).map((p) => p.id),
-    );
-};
-
-const emitNewRows = (newRows: ShapedNewRow[] | undefined) => {
-    (newRows ?? []).forEach(({ project_id, blueprint_id, row }) => {
-        emitToAll('chainlists:timeline:row:create', { project_id, blueprint_id, row });
-        emitNewWorkspaceTasks(row);
-    });
-};
 
 export const listRepeating = async (req: Request, res: Response) => {
     const { page } = req.query as unknown as RepeatingListQuery;

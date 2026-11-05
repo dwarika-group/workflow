@@ -130,7 +130,7 @@ export function useNoteDrawerViewModel() {
         }
     };
 
-    const applyLineFormat = (prefix: string) => {
+    const transformSelectedLines = (transform: (lines: string[]) => string[]) => {
         const ta = textareaRef.current;
         if (!ta) return;
         const { start, end } = selRef.current;
@@ -138,14 +138,7 @@ export function useNoteDrawerViewModel() {
         const nextNl = content.indexOf('\n', end);
         const lineEnd = nextNl === -1 ? content.length : nextNl;
         const lines = content.substring(lineStart, lineEnd).split('\n');
-        const allSame = lines.every((line) => line.startsWith(prefix));
-        const newLines = allSame
-            ? lines.map((line) => line.slice(prefix.length))
-            : lines.map((line) => {
-                  const cur = getLinePrefix(line);
-                  return prefix + (cur ? line.slice(cur.length) : line);
-              });
-        const newBlock = newLines.join('\n');
+        const newBlock = transform(lines).join('\n');
         setContent(content.substring(0, lineStart) + newBlock + content.substring(lineEnd));
         setTimeout(() => {
             ta.focus();
@@ -153,76 +146,50 @@ export function useNoteDrawerViewModel() {
         }, 0);
     };
 
+    const applyLineFormat = (prefix: string) =>
+        transformSelectedLines((lines) =>
+            lines.every((line) => line.startsWith(prefix))
+                ? lines.map((line) => line.slice(prefix.length))
+                : lines.map((line) => {
+                      const cur = getLinePrefix(line);
+                      return prefix + (cur ? line.slice(cur.length) : line);
+                  }),
+        );
+
     const insertBullet = (newPrefix: string) => {
-        const ta = textareaRef.current;
-        if (!ta) return;
-        const { start, end } = selRef.current;
         const isNewOl = /^\d+\. $/.test(newPrefix);
-        const lineStart = content.lastIndexOf('\n', start - 1) + 1;
-        const nextNl = content.indexOf('\n', end);
-        const lineEnd = nextNl === -1 ? content.length : nextNl;
-        const lines = content.substring(lineStart, lineEnd).split('\n');
-        const infos = lines.map(getBullet);
-        const allSame = infos.every((info) => info && (isNewOl ? info.isOl : !info.isOl && info.prefix === newPrefix));
-        const newLines = allSame
-            ? lines.map((line, i) => {
-                  const info = infos[i];
-                  return info ? line.slice(info.prefix.length) : line;
-              })
-            : lines.map((line, i) => {
-                  const info = infos[i];
-                  const stripped = info ? line.slice(info.prefix.length) : line;
-                  return (isNewOl ? `${i + 1}. ` : newPrefix) + stripped;
-              });
-        const newBlock = newLines.join('\n');
-        setContent(content.substring(0, lineStart) + newBlock + content.substring(lineEnd));
-        setTimeout(() => {
-            ta.focus();
-            ta.setSelectionRange(lineStart, lineStart + newBlock.length);
-        }, 0);
+        transformSelectedLines((lines) => {
+            const infos = lines.map(getBullet);
+            const allSame = infos.every(
+                (info) => info && (isNewOl ? info.isOl : !info.isOl && info.prefix === newPrefix),
+            );
+            return allSame
+                ? lines.map((line, i) => {
+                      const info = infos[i];
+                      return info ? line.slice(info.prefix.length) : line;
+                  })
+                : lines.map((line, i) => {
+                      const info = infos[i];
+                      const stripped = info ? line.slice(info.prefix.length) : line;
+                      return (isNewOl ? `${i + 1}. ` : newPrefix) + stripped;
+                  });
+        });
     };
 
     const INDENT_UNIT = '  ';
 
-    const indentLines = () => {
-        const ta = textareaRef.current;
-        if (!ta) return;
-        const { start, end } = selRef.current;
-        const lineStart = content.lastIndexOf('\n', start - 1) + 1;
-        const nextNl = content.indexOf('\n', end);
-        const lineEnd = nextNl === -1 ? content.length : nextNl;
-        const lines = content.substring(lineStart, lineEnd).split('\n');
-        const newBlock = lines.map((line) => INDENT_UNIT + line).join('\n');
-        setContent(content.substring(0, lineStart) + newBlock + content.substring(lineEnd));
-        setTimeout(() => {
-            ta.focus();
-            ta.setSelectionRange(lineStart, lineStart + newBlock.length);
-        }, 0);
-    };
+    const indentLines = () => transformSelectedLines((lines) => lines.map((line) => INDENT_UNIT + line));
 
-    const outdentLines = () => {
-        const ta = textareaRef.current;
-        if (!ta) return;
-        const { start, end } = selRef.current;
-        const lineStart = content.lastIndexOf('\n', start - 1) + 1;
-        const nextNl = content.indexOf('\n', end);
-        const lineEnd = nextNl === -1 ? content.length : nextNl;
-        const lines = content.substring(lineStart, lineEnd).split('\n');
-        const newBlock = lines
-            .map((line) =>
+    const outdentLines = () =>
+        transformSelectedLines((lines) =>
+            lines.map((line) =>
                 line.startsWith(INDENT_UNIT)
                     ? line.slice(INDENT_UNIT.length)
                     : line.startsWith(' ')
                       ? line.slice(1)
                       : line,
-            )
-            .join('\n');
-        setContent(content.substring(0, lineStart) + newBlock + content.substring(lineEnd));
-        setTimeout(() => {
-            ta.focus();
-            ta.setSelectionRange(lineStart, lineStart + newBlock.length);
-        }, 0);
-    };
+            ),
+        );
 
     const insertTable = () => {
         const ta = textareaRef.current;

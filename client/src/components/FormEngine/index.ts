@@ -9,3 +9,4 @@ export { usePdfPageThumbnail } from './usePdfPageThumbnail';
 export { FormEngineRows } from './FormEngineRows';
 export type { FormEngineRowsProps } from './FormEngineRows';
 export { useFormEnginePreviewState } from './useFormEnginePreviewState';
+export { FileThumb } from './FileThumb';

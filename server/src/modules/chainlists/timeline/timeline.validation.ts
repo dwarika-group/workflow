@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
+import { formDataSchema } from 'modules/chainlists/chainlists.validation';
 
 export { iProjectParam, iRowParam } from 'modules/chainlists/chainlists.validation';
 export type { ProjectParam, RowParam } from 'modules/chainlists/chainlists.validation';
@@ -20,16 +21,6 @@ const rowSearchQuerySchema = z.object({
     year: z.coerce.number().int().min(2026).max(2100).optional(),
 });
 export const iRowSearchQuery: ValidationSchema = { schema: rowSearchQuerySchema, type: 'query' };
-
-const formDataSchema = z
-    .array(
-        z.object({
-            label: z.string().min(1).max(50),
-            data: z.union([z.string().max(500), z.array(z.string().max(500)).max(20)]),
-        }),
-    )
-    .min(1)
-    .max(20);
 
 const rowCreateBodySchema = z.object({
     blueprint_id: z.string().cuid().optional(),

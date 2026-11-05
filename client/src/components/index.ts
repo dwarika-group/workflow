@@ -85,6 +85,7 @@ export { MarkdownEditor, useMarkdownEditor, preloadMarkdown } from './MarkdownEd
 export type { MarkdownEditorProps, UseMarkdownEditorOptions } from './MarkdownEditor';
 
 export { TooltipButton } from './TooltipButton';
+export { OverlayIcon } from './OverlayIcon';
 export type { TooltipButtonProps } from './TooltipButton';
 
 export { SectionLabel } from './SectionLabel';
@@ -98,3 +99,12 @@ export type { StepNumberAvatarProps } from './StepNumberAvatar';
 
 export { DoersChip } from './DoersChip';
 export type { DoersChipProps, DoersChipDoer } from './DoersChip';
+
+export { StepSummary, stepNameSx } from './StepSummary';
+export type { StepSummaryProps } from './StepSummary';
+
+export { AttendanceAveragesCard } from './AttendanceAveragesCard';
+export type { AttendanceAveragesCardProps } from './AttendanceAveragesCard';
+
+export { GaugeCard, GaugeRing } from './GaugeCard';
+export type { GaugeCardProps, GaugeRingProps } from './GaugeCard';

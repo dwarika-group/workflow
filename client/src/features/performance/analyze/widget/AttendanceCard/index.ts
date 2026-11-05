@@ -1,1 +1,0 @@
-export { AttendanceCard } from './AttendanceCard';

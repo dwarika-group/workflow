@@ -33,7 +33,7 @@ export const iFormAttachmentBlueprintFileParam: ValidationSchema = {
     type: 'params',
 };
 
-const formDataSchema = z
+export const formDataSchema = z
     .array(
         z.object({
             label: z.string().min(1).max(50),

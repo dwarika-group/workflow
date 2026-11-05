@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import { emitToAll } from 'core/emitter';
 import { getZonedYear } from 'util/timezone.util';
 import type { ListQuery } from './timetables.validation';
 
@@ -16,4 +17,14 @@ export const resolveListQuery = (
         order,
         year: rawYear ?? getZonedYear(),
     };
+};
+
+export const emitLeaveCascade = (
+    purgedLeaves: { id: string }[],
+    convertedLeaves: unknown[],
+    purgedClosures: { id: string }[] = [],
+): void => {
+    for (const leave of purgedLeaves) emitToAll('timetables:leave:withdraw', { id: leave.id });
+    for (const leave of convertedLeaves) emitToAll('timetables:leave:modify', { leave });
+    for (const closure of purgedClosures) emitToAll('timetables:closure:withdraw', { id: closure.id });
 };

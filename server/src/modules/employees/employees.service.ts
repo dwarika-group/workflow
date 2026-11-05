@@ -351,11 +351,8 @@ export const restore = async (id: string): Promise<void> => {
     await Promise.all([invalidateEmployee(id), invalidateUser(id), dropSearchCache()]);
 };
 
-const removeAvatar = async (id: string): Promise<SocketOnlyResult['socketEmployee']> => {
-    const existing = await findAvatarUrl(id);
-    const employee = await updateAvatarNullRow(id);
-    if (existing?.avatar_url) await deleteAvatarByUrl(id, existing.avatar_url).catch(() => {});
-    await Promise.all([
+const invalidateAvatarCaches = (id: string) =>
+    Promise.all([
         invalidateEmployee(id),
         invalidateUser(id),
         invalidateBroadcastIds(),
@@ -364,6 +361,12 @@ const removeAvatar = async (id: string): Promise<SocketOnlyResult['socketEmploye
         invalidateEmployeeSummary(id),
         invalidateAnalyze(id),
     ]);
+
+const removeAvatar = async (id: string): Promise<SocketOnlyResult['socketEmployee']> => {
+    const existing = await findAvatarUrl(id);
+    const employee = await updateAvatarNullRow(id);
+    if (existing?.avatar_url) await deleteAvatarByUrl(id, existing.avatar_url).catch(() => {});
+    await invalidateAvatarCaches(id);
     return shapeSocketEmployeeWithAvatar(employee);
 };
 
@@ -372,15 +375,7 @@ const updateAvatar = async (id: string, file: Express.Multer.File): Promise<File
     const url = await uploadAvatar(file, id);
     const employee = await updateAvatarUrlRow(id, url);
     if (existing?.avatar_url) await deleteAvatarByUrl(id, existing.avatar_url).catch(() => {});
-    await Promise.all([
-        invalidateEmployee(id),
-        invalidateUser(id),
-        invalidateBroadcastIds(),
-        dropBroadcastSearchCache(),
-        invalidateLeaveIds(),
-        invalidateEmployeeSummary(id),
-        invalidateAnalyze(id),
-    ]);
+    await invalidateAvatarCaches(id);
     return { url, socketEmployee: shapeSocketEmployeeWithAvatar(employee) };
 };
 

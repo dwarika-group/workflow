@@ -63,7 +63,7 @@ export function ToastStack({ queue, exitingKeys, onStartExit, onUndo, onDismiss 
                         }}
                     >
                         <Paper
-                            elevation={6}
+                            elevation={4}
                             onAnimationEnd={(e) => {
                                 if (e.target === e.currentTarget) handleAnimationEnd(item.key);
                             }}
@@ -78,8 +78,7 @@ export function ToastStack({ queue, exitingKeys, onStartExit, onUndo, onDismiss 
                                 py: 1.25,
                                 width: { xs: '100%', md: 'auto' },
                                 minWidth: { xs: 'auto', md: 288 },
-                                bgcolor: 'grey.900',
-                                color: 'common.white',
+                                boxShadow: 6,
                                 borderRadius: 1,
                             }}
                         >

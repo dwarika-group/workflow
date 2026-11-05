@@ -7,7 +7,10 @@ import {
     keepChainlistSlots,
     restoreChainlistSlots,
 } from 'features/chainlists/shared/utility/slots';
-import { removeCachedTimeline } from 'features/chainlists/timeline/series/TimelineView.cache';
+import {
+    removeCachedTimeline,
+    removeCachedTimelinesExcept,
+} from 'features/chainlists/timeline/series/TimelineView.cache';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
@@ -110,6 +113,7 @@ export function useChainlistsLayoutViewModel() {
     }, [isDesktop, isTimelineTab, tab, slotOrder.length, setTab]);
 
     const [blueprints, setBlueprints] = useState<ChainlistBlueprintData[]>([]);
+    const [hasFreshBlueprints, setHasFreshBlueprints] = useState(false);
     const [projects, setProjects] = useState<ChainlistProjectData[]>([]);
     const pendingSteps = useIdSet();
     const fetchedRef = useRef(false);
@@ -318,11 +322,13 @@ export function useChainlistsLayoutViewModel() {
                 hasFreshProjectsRef.current = true;
                 startTransition(() => {
                     setBlueprints((prev) => replaceByIdStable(prev, blueprints, jsonEqual));
+                    setHasFreshBlueprints(true);
                     setProjects((prev) => replaceByIdStable(prev, projects, jsonEqual));
                 });
                 if (ownerIdRef.current) {
                     void reconcileCachedBlueprints(ownerIdRef.current, blueprints);
                     void reconcileCachedProjects(ownerIdRef.current, projects);
+                    void removeCachedTimelinesExcept(ownerIdRef.current, new Set(projects.map((p) => p.id)));
                 }
             })
             .catch(() => {
@@ -522,6 +528,7 @@ export function useChainlistsLayoutViewModel() {
         projects,
         setProjects,
         blueprints,
+        hasFreshBlueprints,
         filters,
         pendingIds: pendingSteps.ids,
         slotOrder,

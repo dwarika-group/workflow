@@ -37,10 +37,14 @@ export async function setCachedWorkspaceTaskExpanded(
     await mergeRecords<WorkspaceTaskRecord>(ownerId, WORKSPACE_STORE, [{ id: taskId, is_expanded: expanded }]);
 }
 
+export async function removeCachedWorkspaceBlueprint(ownerId: string, blueprintIds: Set<string>): Promise<void> {
+    await reconcileCachedWorkspaceTasks(ownerId, blueprintIds, []);
+}
+
 export async function reconcileCachedWorkspaceTasks(
     ownerId: string,
-    blueprintId: string,
+    blueprintIds: Set<string>,
     tasks: WorkspaceTask[],
 ): Promise<void> {
-    await workspaceCache.reconcile(ownerId, tasks, (existing) => existing.blueprint_id === blueprintId);
+    await workspaceCache.reconcile(ownerId, tasks, (existing) => blueprintIds.has(existing.blueprint_id));
 }

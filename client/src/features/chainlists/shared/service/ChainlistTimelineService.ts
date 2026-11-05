@@ -68,6 +68,13 @@ export class TimelineUnavailableError extends Error {
     }
 }
 
+export class WorkspaceUnavailableError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'WorkspaceUnavailableError';
+    }
+}
+
 export const ChainlistTimelineService = {
     async getOptions(): Promise<TimelineOptionsResponse> {
         const res = await apiCall<TimelineOptionsResponse>(ApiEndpoint.chainlist.timelineOptions);
@@ -142,7 +149,12 @@ export const ChainlistTimelineService = {
         const res = await api.get<WorkspaceListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.workspaceListTasks, { blueprintId })}?${workspaceListQuery(order, year)}`,
         );
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load tasks');
+        if (!res.success || !res.data) {
+            if (res.httpStatus === 404 || res.httpStatus === 403) {
+                throw new WorkspaceUnavailableError(res.message || 'Failed to load tasks');
+            }
+            throwOnFailure(res, 'Failed to load tasks');
+        }
         return res.data;
     },
 

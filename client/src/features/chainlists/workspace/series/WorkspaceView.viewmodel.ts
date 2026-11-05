@@ -7,7 +7,10 @@ import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import { ChainlistTimelineService } from 'features/chainlists/shared/service/ChainlistTimelineService';
+import {
+    ChainlistTimelineService,
+    WorkspaceUnavailableError,
+} from 'features/chainlists/shared/service/ChainlistTimelineService';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { collectTaskFileUrls, primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
 import { getCurrentCoordinates } from 'utils/geolocation';
@@ -20,6 +23,7 @@ import {
     cacheWorkspaceTask,
     removeCachedWorkspaceTask,
     removeCachedWorkspaceTasks,
+    removeCachedWorkspaceBlueprint,
     reconcileCachedWorkspaceTasks,
 } from './WorkspaceView.cache';
 import type { BlueprintOption, WorkspaceTask } from './WorkspaceView.types';
@@ -35,10 +39,16 @@ interface TasksBucket {
 interface WorkspaceViewModelInput {
     blueprintOptions: BlueprintOption[];
     blueprints: ChainlistBlueprintData[];
+    hasFreshBlueprints: boolean;
     filters: SearchFilters;
 }
 
-export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }: WorkspaceViewModelInput) {
+export function useWorkspaceViewModel({
+    blueprintOptions,
+    blueprints,
+    hasFreshBlueprints,
+    filters,
+}: WorkspaceViewModelInput) {
     const { page } = useNavigationContext();
     const { user } = useAuthContext();
     const employeeId = user?.id ?? null;
@@ -46,10 +56,8 @@ export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }:
     const [dialogOpen, setDialogOpen] = useState(false);
     const scoped = useScopedStorage();
     const [storedBlueprintId, setStoredBlueprintId] = useState(() => scoped.get(ScopedKey.dialog.blueprint, ''));
-    const selectedBlueprintId =
-        storedBlueprintId && (blueprintOptions.length === 0 || blueprintOptions.some((b) => b.id === storedBlueprintId))
-            ? storedBlueprintId
-            : null;
+    const isStoredBlueprintOffered = !!storedBlueprintId && blueprintOptions.some((b) => b.id === storedBlueprintId);
+    const selectedBlueprintId = isStoredBlueprintOffered ? storedBlueprintId : null;
     const setSelectedBlueprintId = (id: string | null) => {
         const next = id ?? '';
         setStoredBlueprintId(next);
@@ -72,6 +80,35 @@ export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }:
     useEffect(() => {
         ownerIdRef.current = employeeId;
     }, [employeeId]);
+    const blueprintsRef = useRef(blueprints);
+    useEffect(() => {
+        blueprintsRef.current = blueprints;
+    }, [blueprints]);
+
+    const forgetBlueprint = useCallback(
+        (blueprintId: string) => {
+            setStoredBlueprintId((current) => (current === blueprintId ? '' : current));
+            if (scoped.get(ScopedKey.dialog.blueprint, '') === blueprintId) scoped.set(ScopedKey.dialog.blueprint, '');
+            fetchedBlueprintIdsRef.current.delete(blueprintId);
+            setTasksByBlueprint((prev) => {
+                if (!(blueprintId in prev)) return prev;
+                const { [blueprintId]: _forgotten, ...rest } = prev;
+                return rest;
+            });
+            if (ownerIdRef.current) {
+                void removeCachedWorkspaceBlueprint(
+                    ownerIdRef.current,
+                    collectDescendantIds(blueprintsRef.current, blueprintId),
+                );
+            }
+        },
+        [scoped],
+    );
+
+    useEffect(() => {
+        if (hasFreshBlueprints && storedBlueprintId && !isStoredBlueprintOffered) forgetBlueprint(storedBlueprintId);
+    }, [hasFreshBlueprints, storedBlueprintId, isStoredBlueprintOffered, forgetBlueprint]);
+
     const cachedTasksRef = useRef<WorkspaceTask[]>([]);
     useEffect(() => {
         if (!employeeId) return;
@@ -120,15 +157,20 @@ export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }:
                     })),
                 );
                 if (ownerIdRef.current) {
-                    void reconcileCachedWorkspaceTasks(ownerIdRef.current, blueprintId, tasks);
+                    void reconcileCachedWorkspaceTasks(
+                        ownerIdRef.current,
+                        collectDescendantIds(blueprintsRef.current, blueprintId),
+                        tasks,
+                    );
                     primeFileCache(
                         tasks.flatMap((t) => collectTaskFileUrls(t.attachments)),
                         ownerIdRef.current,
                     );
                 }
             })
-            .catch(() => {
+            .catch((error: unknown) => {
                 fetchedBlueprintIdsRef.current.delete(blueprintId);
+                if (error instanceof WorkspaceUnavailableError) forgetBlueprint(blueprintId);
                 enqueue({ message: 'Failed to load tasks' });
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -160,14 +202,21 @@ export function useWorkspaceViewModel({ blueprintOptions, blueprints, filters }:
                     })),
                 );
                 if (ownerIdRef.current) {
-                    void reconcileCachedWorkspaceTasks(ownerIdRef.current, blueprintId, tasks);
+                    void reconcileCachedWorkspaceTasks(
+                        ownerIdRef.current,
+                        collectDescendantIds(blueprintsRef.current, blueprintId),
+                        tasks,
+                    );
                     primeFileCache(
                         tasks.flatMap((t) => collectTaskFileUrls(t.attachments)),
                         ownerIdRef.current,
                     );
                 }
             })
-            .catch(() => enqueue({ message: 'Failed to load tasks' }));
+            .catch((error: unknown) => {
+                if (error instanceof WorkspaceUnavailableError) forgetBlueprint(blueprintId);
+                enqueue({ message: 'Failed to load tasks' });
+            });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.order, filters.year]);
 

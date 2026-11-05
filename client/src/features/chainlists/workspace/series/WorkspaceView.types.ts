@@ -50,6 +50,7 @@ export interface WorkspaceViewOwnProps {
     writeLocked: boolean;
     blueprintOptions: BlueprintOption[];
     blueprints: ChainlistBlueprintData[];
+    hasFreshBlueprints: boolean;
     filters: SearchFilters;
     onStateChange: (state: WorkspaceSlotState) => void;
 }

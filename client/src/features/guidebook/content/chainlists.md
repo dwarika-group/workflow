@@ -533,6 +533,7 @@ Good to know:
 - Access to a blueprint's Workspace depends only on being a doer somewhere in its family. Write access to Chainlists does not matter.
 - If you are not a doer anywhere, the list is empty.
 - The app remembers your last selected blueprint.
+- If you are no longer a doer anywhere in its chain, or it is deleted, the app forgets it. Pick another one with **+**.
 
 | When | The tab reads |
 | --- | --- |

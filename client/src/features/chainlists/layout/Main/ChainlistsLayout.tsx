@@ -34,6 +34,7 @@ export default function ChainlistsLayout() {
         projects,
         setProjects,
         blueprints,
+        hasFreshBlueprints,
         filters,
         pendingIds,
         slotOrder,
@@ -135,6 +136,7 @@ export default function ChainlistsLayout() {
                     writeLocked={writeLocked}
                     blueprintOptions={blueprintOptions}
                     blueprints={blueprints}
+                    hasFreshBlueprints={hasFreshBlueprints}
                     filters={filters}
                     onStateChange={handleWorkspaceStateChange}
                 />

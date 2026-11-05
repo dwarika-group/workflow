@@ -7,10 +7,10 @@ import { WORKSPACE_TASK_GRID_MIN } from './WorkspaceView.model';
 import type { WorkspaceSlotHandle, WorkspaceTask, WorkspaceViewOwnProps } from './WorkspaceView.types';
 
 const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(function WorkspaceView(
-    { canWrite, writeLocked, blueprintOptions, blueprints, filters, onStateChange },
+    { canWrite, writeLocked, blueprintOptions, blueprints, hasFreshBlueprints, filters, onStateChange },
     ref,
 ) {
-    const vm = useWorkspaceViewModel({ blueprintOptions, blueprints, filters });
+    const vm = useWorkspaceViewModel({ blueprintOptions, blueprints, hasFreshBlueprints, filters });
     const {
         dialogOpen,
         openDialog,

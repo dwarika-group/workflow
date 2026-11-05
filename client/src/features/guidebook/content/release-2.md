@@ -1,6 +1,6 @@
 # Chapter 1 — About This Release
 
-Release 2 is the next release. It is **not live yet**. It includes every change made after Release 1, up to **4 November 2026**.
+Release 2 is the next release. It is **not live yet**. It includes every change made after Release 1, up to **5 November 2026**.
 
 Highlights:
 
@@ -58,6 +58,10 @@ Only whoever did the step before can pick the doer. Write access does not grant 
 - The order holds during the undo window, after saving, when someone else adds an entry, and after a refresh.
 - A Timeline tab whose project was deleted, or that you can no longer open, now closes the next time it loads. It no longer comes back after every refresh.
 - Read users no longer see an empty gap where the **Remove** button would be on an entry's start card.
+
+**Workspace**
+
+- If you are no longer a doer on the blueprint you last picked, or it was deleted, the Workspace now forgets it. Before, it showed "Failed to load tasks" every time you opened it.
 
 ---
 

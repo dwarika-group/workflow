@@ -165,6 +165,12 @@ export async function removeCachedTimeline(employeeId: string, projectId: string
     );
 }
 
+export async function removeCachedTimelinesExcept(employeeId: string, projectIds: Set<string>): Promise<void> {
+    const all = await getAllRecords<TimelineTabRecord | TimelineRowRecord>(employeeId, TIMELINE_STORE);
+    const stale = all.filter((r) => !projectIds.has(r.project_id)).map((r) => r.id);
+    if (stale.length > 0) await deleteRecords(employeeId, TIMELINE_STORE, stale);
+}
+
 export async function reconcileCachedTimelineRows(
     employeeId: string,
     projectId: string,

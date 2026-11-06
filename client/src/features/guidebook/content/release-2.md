@@ -110,3 +110,4 @@ Only whoever did the step before can pick the doer. Write access does not grant 
 # Chapter 6 — Fixes
 
 - Fixed a rare problem that could briefly take the app offline when an entry was removed just as it was created.
+- Tapping **Continue** twice on the sign-in screen no longer sends two codes. Only one code is sent, and it stays valid.

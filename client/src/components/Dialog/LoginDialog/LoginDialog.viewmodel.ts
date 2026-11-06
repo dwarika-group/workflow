@@ -36,6 +36,8 @@ export function useLoginDialogViewModel({
     const [otp, setOtp] = useState<string[]>(EMPTY_OTP);
     const [otpErrors, setOtpErrors] = useState<boolean[]>(NO_ERRORS);
     const [isVerifying, setIsVerifying] = useState(false);
+    const sendingOtpRef = useRef(false);
+    const verifyingOtpRef = useRef(false);
     const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
     const phoneInputRef = useRef<HTMLInputElement>(null);
@@ -115,6 +117,8 @@ export function useLoginDialogViewModel({
     }, [secondsLeft, otpStage, onExpire, onBack]);
 
     const verifyOtp = async (code: string) => {
+        if (verifyingOtpRef.current) return;
+        verifyingOtpRef.current = true;
         setIsVerifying(true);
         let refocus = false;
         try {
@@ -125,6 +129,7 @@ export function useLoginDialogViewModel({
                 setOtpErrors(ALL_ERRORS);
             }
         } finally {
+            verifyingOtpRef.current = false;
             setIsVerifying(false);
         }
         if (refocus) {
@@ -141,10 +146,13 @@ export function useLoginDialogViewModel({
                 setPhoneError(true);
                 return;
             }
+            if (sendingOtpRef.current) return;
+            sendingOtpRef.current = true;
             setIsSendingOtp(true);
             try {
                 await onLogin(phoneValue);
             } finally {
+                sendingOtpRef.current = false;
                 setIsSendingOtp(false);
             }
             return;

@@ -17,7 +17,7 @@ const guides: GuideDefinition[] = [
         title: 'Account',
         description:
             'Sign in and manage your session. Access your personal note from here — a private space to jot down quick reminders and keep important information within reach.',
-        date: '04-11-2026',
+        date: '06-11-2026',
         file: 'account.md',
         chapters: 5,
         type: 'basics',

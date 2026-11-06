@@ -46,6 +46,7 @@ About the code:
 - It works for **5 minutes** after it is sent.
 - After that it expires. Request a new one (see 4.3).
 - A new code cancels the old one. Always use the latest message.
+- Asking again within 30 seconds does not send another code. The one already sent stays valid.
 
 ## 1.3 Step Three — Enter the Code
 
@@ -219,6 +220,7 @@ You can request a code **3 times** in a row.
 - The fourth request is refused. **Too many OTP requests made.** appears in a **Just a moment** window with a countdown.
 - Further requests are blocked for **5 minutes**.
 - The count starts over after 5 minutes without a request.
+- A request made within 30 seconds of the last one, such as a double tap, does not count and sends nothing.
 - Like the cooldown in 4.4, the block applies to your phone number, not to one device.
 
 Wait for the countdown to end, then try again.

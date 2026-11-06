@@ -9,12 +9,14 @@ const MAX_ATTEMPTS = 3;
 
 const GEN_WINDOW_SECONDS = 5 * 60;
 const MAX_GEN = 3;
+const REQUEST_COOLDOWN_SECONDS = 30;
 
 const otpKey = (phone: string) => `otp:code:${phone}`;
 const attemptsKey = (phone: string) => `otp:verify:count:${phone}`;
 const quotaKey = (phone: string) => `otp:verify:block:${phone}`;
 const genCountKey = (phone: string) => `otp:request:count:${phone}`;
 const genQuotaKey = (phone: string) => `otp:request:block:${phone}`;
+const requestLockKey = (phone: string) => `otp:request:lock:${phone}`;
 
 export const generate = (): string =>
     crypto
@@ -39,8 +41,7 @@ export const verify = async (phone: string, input: string): Promise<void> => {
         await redis.expire(attemptsKey(phone), ATTEMPTS_TTL_SECONDS);
 
         if (attempts >= MAX_ATTEMPTS) {
-            await redis.del(otpKey(phone));
-            await redis.del(attemptsKey(phone));
+            await redis.del(otpKey(phone), attemptsKey(phone), requestLockKey(phone));
             const releaseAt = Math.floor(Date.now() / 1000) + OTP_TTL_SECONDS;
             await redis.set(quotaKey(phone), String(releaseAt), 'EX', OTP_TTL_SECONDS);
             throw err('Too many incorrect attempts made.', 429, { releaseAt });
@@ -49,7 +50,19 @@ export const verify = async (phone: string, input: string): Promise<void> => {
         throw err('Incorrect OTP, try again.', 401);
     }
 
-    await redis.del(otpKey(phone));
+    await redis.del(otpKey(phone), requestLockKey(phone));
+};
+
+export const claimRequest = async (phone: string): Promise<{ claimed: boolean; expiresAt: number }> => {
+    const expiresAt = Math.floor(Date.now() / 1000) + OTP_TTL_SECONDS;
+    const claimed = await redis.set(requestLockKey(phone), String(expiresAt), 'EX', REQUEST_COOLDOWN_SECONDS, 'NX');
+    if (claimed) return { claimed: true, expiresAt };
+    const held = parseInt((await redis.get(requestLockKey(phone))) ?? '', 10);
+    return Number.isNaN(held) ? claimRequest(phone) : { claimed: false, expiresAt: held };
+};
+
+export const releaseRequest = async (phone: string): Promise<void> => {
+    await redis.del(requestLockKey(phone));
 };
 
 export const checkQuota = async (phone: string): Promise<number | null> => {

@@ -1,11 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDialogSourceSync } from 'components';
 import { useModuleMode } from 'providers/AuthProvider';
+import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useToastContext } from 'providers/ToastProvider';
 import { API_ORIGIN } from 'services/apiOrigin';
-import { buildExamplePayload, isFormSettingEdited, rebaseFormSetting } from './FormSettingsDialog.model';
+import {
+    FORM_PASSWORD_HEADER,
+    FORM_PASSWORD_MAX_CHARS,
+    FORM_PASSWORD_REQUIRED,
+    generateFormPassword,
+    isValidFormPassword,
+} from 'features/chainlists/shared/utility/formPassword';
+import {
+    buildExamplePayload,
+    formPasswordOf,
+    isFormSettingEdited,
+    rebaseFormSetting,
+} from './FormSettingsDialog.model';
 import type { FormSettingsDialogProps } from './FormSettingsDialog.types';
-import type { ChainlistFormSetting } from 'features/chainlists/shared/series/ProjectItem.types';
 
 export function useFormSettingsDialogViewModel({
     isOpen,
@@ -20,6 +32,7 @@ export function useFormSettingsDialogViewModel({
     'isOpen' | 'canEdit' | 'projectId' | 'blueprintId' | 'form' | 'formSetting' | 'onSaveSettings'
 >) {
     const [formSettingDraft, setFormSettingDraft] = useState(formSetting);
+    const [showPassword, setShowPassword] = useState(false);
     const initialFormSettingRef = useRef(formSetting);
     const { enqueue } = useToastContext();
     useDialogSourceSync({
@@ -36,6 +49,7 @@ export function useFormSettingsDialogViewModel({
     useEffect(() => {
         if (isOpen) {
             setFormSettingDraft(formSetting);
+            setShowPassword(false);
             initialFormSettingRef.current = formSetting;
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,10 +73,40 @@ export function useFormSettingsDialogViewModel({
         }
     };
 
-    const handleToggle = (key: keyof ChainlistFormSetting) => (checked: boolean) => {
+    const handleToggle =
+        (key: 'setting_internal_form_enabled' | 'setting_external_form_enabled') => (checked: boolean) => {
+            if (!canEdit) return;
+            setFormSettingDraft((prev) => ({ ...prev, [key]: checked }));
+        };
+
+    const handlePasswordProtectToggle = (checked: boolean) => {
         if (!canEdit) return;
-        setFormSettingDraft((prev) => ({ ...prev, [key]: checked }));
+        const password = checked ? generateFormPassword() : null;
+        setFormSettingDraft((prev) => ({ ...prev, setting_password_protect_form: password }));
     };
+
+    const handlePasswordChange = (value: string) => {
+        if (!canEdit) return;
+        setFormSettingDraft((prev) => ({
+            ...prev,
+            setting_password_protect_form: value.slice(0, FORM_PASSWORD_MAX_CHARS),
+        }));
+    };
+
+    const password = formPasswordOf(formSettingDraft);
+    const passwordProtected = password !== null;
+    const passwordError =
+        password === ''
+            ? FORM_PASSWORD_REQUIRED
+            : password && !isValidFormPassword(password)
+              ? 'Use letters, numbers or symbols, without spaces.'
+              : '';
+    const passwordValid = password === null || isValidFormPassword(password);
+    const shownPassword = useFrozenWhileOpen(password ?? '', passwordProtected);
+    const passwordHeader = `${FORM_PASSWORD_HEADER}: ${shownPassword}`;
+    const displayedPasswordHeader = showPassword
+        ? passwordHeader
+        : `${FORM_PASSWORD_HEADER}: ${'•'.repeat(shownPassword.length)}`;
 
     const handleSave = () => onSaveSettings(formSettingDraft);
 
@@ -76,6 +120,16 @@ export function useFormSettingsDialogViewModel({
         formSettingDraft,
         initialFormSettingRef,
         handleToggle,
+        handlePasswordProtectToggle,
+        handlePasswordChange,
+        shownPassword,
+        passwordProtected,
+        passwordError,
+        passwordValid,
+        passwordHeader,
+        displayedPasswordHeader,
+        showPassword,
+        setShowPassword,
         handleSave,
         canViewIntegrationDetails,
     };

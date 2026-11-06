@@ -16,12 +16,30 @@ export interface PublicFormData {
     next_serial_number: number;
 }
 
-export type PublicFormResult = { kind: 'form'; form: PublicFormData } | { kind: 'gone' };
+export interface PublicFormNames {
+    project_name: string;
+    blueprint_name: string;
+}
+
+export type PublicFormResult =
+    { kind: 'form'; form: PublicFormData } | { kind: 'gone' } | { kind: 'locked'; names: PublicFormNames | null };
 
 export interface PublicFormPresentation {
-    state: 'ready' | 'message';
+    state: 'ready' | 'message' | 'password';
     message: StateMessage | null;
 }
+
+export const INCORRECT_PASSWORD = 'Incorrect password.';
+
+export const isPasswordRejection = (res: { httpStatus?: number; error?: unknown }): boolean =>
+    res.httpStatus === 401 && typeof (res.error as { form_password?: unknown } | null)?.form_password === 'string';
+
+export const publicFormNamesOf = (value: unknown): PublicFormNames | null => {
+    const { project_name, blueprint_name } = (value ?? {}) as Record<string, unknown>;
+    return typeof project_name === 'string' && typeof blueprint_name === 'string'
+        ? { project_name, blueprint_name }
+        : null;
+};
 
 const MAX_ROWS_PER_PROJECT_BLUEPRINT = 100_000;
 
@@ -34,6 +52,7 @@ export const MAX_ENTRIES_MESSAGE = errorMessage(
 );
 
 export const presentPublicForm = (result: PublicFormResult): PublicFormPresentation => {
+    if (result.kind === 'locked') return { state: 'password', message: null };
     if (result.kind === 'gone') return { state: 'message', message: NOT_FOUND_MESSAGE };
     if (!result.form.setting_external_form_enabled) return { state: 'message', message: NOT_ACCEPTING_MESSAGE };
     if (result.form.max_entries_reached) return { state: 'message', message: MAX_ENTRIES_MESSAGE };

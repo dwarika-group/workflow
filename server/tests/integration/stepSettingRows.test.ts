@@ -329,6 +329,7 @@ describe('pipeline setting rows', () => {
         expect(await findProjectFormSetting(project.id, blueprint.id)).toEqual({
             setting_internal_form_enabled: true,
             setting_external_form_enabled: false,
+            setting_password_protect_form: null,
         });
 
         await upsertProjectFormSetting(project.id, blueprint.id, {
@@ -339,6 +340,33 @@ describe('pipeline setting rows', () => {
         expect(await findProjectFormSetting(project.id, blueprint.id)).toEqual({
             setting_internal_form_enabled: false,
             setting_external_form_enabled: true,
+            setting_password_protect_form: null,
         });
+    });
+
+    it('keeps a password row only while the form is password protected', async () => {
+        const [doer] = await pickEmployees(1);
+        const blueprint = await createBlueprint(scope, 'rows password', [{}], doer!.id);
+        const project = await createProject(scope, blueprint.id, 'rows password');
+        const rowCount = () =>
+            prisma.pipelineProjectSetting.count({ where: { project_id: project.id, blueprint_id: blueprint.id } });
+        const save = (external: boolean, password?: string | null) =>
+            upsertProjectFormSetting(project.id, blueprint.id, {
+                setting_internal_form_enabled: false,
+                setting_external_form_enabled: external,
+                ...(password !== undefined ? { setting_password_protect_form: password } : {}),
+            });
+
+        await save(true, 'Open#25');
+        expect(await rowCount()).toBe(3);
+        await save(true, 'Changed');
+        expect(await rowCount()).toBe(3);
+        await save(true, null);
+        expect(await rowCount()).toBe(2);
+        await save(true, 'Open#25');
+        await save(false);
+        expect(await rowCount()).toBe(3);
+        await save(false, null);
+        expect(await rowCount()).toBe(2);
     });
 });

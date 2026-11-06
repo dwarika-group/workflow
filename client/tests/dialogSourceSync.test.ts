@@ -79,32 +79,51 @@ describe('dialog source tracker', () => {
 });
 
 describe('form setting rebase', () => {
-    const off = { setting_internal_form_enabled: false, setting_external_form_enabled: false };
+    const setting = (internal: boolean, external: boolean, password: string | null = null) => ({
+        setting_internal_form_enabled: internal,
+        setting_external_form_enabled: external,
+        setting_password_protect_form: password,
+    });
+    const off = setting(false, false);
 
     it('takes the other device change when nothing was edited here', () => {
-        const incoming = { setting_internal_form_enabled: true, setting_external_form_enabled: false };
+        const incoming = setting(true, false);
         expect(rebaseFormSetting(off, off, incoming)).toEqual(incoming);
     });
 
     it('keeps the toggle edited here and takes the one changed elsewhere', () => {
-        const draft = { setting_internal_form_enabled: false, setting_external_form_enabled: true };
-        const incoming = { setting_internal_form_enabled: true, setting_external_form_enabled: false };
-        expect(rebaseFormSetting(draft, off, incoming)).toEqual({
-            setting_internal_form_enabled: true,
-            setting_external_form_enabled: true,
-        });
+        expect(rebaseFormSetting(setting(false, true), off, setting(true, false))).toEqual(setting(true, true));
     });
 
     it('keeps the edit when both sides changed the same toggle', () => {
-        const draft = { setting_internal_form_enabled: true, setting_external_form_enabled: false };
-        const incoming = { setting_internal_form_enabled: false, setting_external_form_enabled: false };
-        const previous = { setting_internal_form_enabled: false, setting_external_form_enabled: true };
+        const draft = setting(true, false);
+        const incoming = setting(false, false);
+        const previous = setting(false, true);
         expect(rebaseFormSetting(draft, previous, incoming).setting_internal_form_enabled).toBe(true);
+    });
+
+    it('keeps a password typed here and takes a password set elsewhere when it was not edited here', () => {
+        const previous = setting(false, true);
+        expect(rebaseFormSetting(setting(false, true, 'Mine'), previous, setting(true, true))).toEqual(
+            setting(true, true, 'Mine'),
+        );
+        expect(rebaseFormSetting(previous, previous, setting(false, true, 'Theirs'))).toEqual(
+            setting(false, true, 'Theirs'),
+        );
+    });
+
+    it('keeps the password apart from external responses', () => {
+        const previous = setting(false, true, 'Shared');
+        expect(rebaseFormSetting(setting(false, true, 'Mine'), previous, setting(false, false, 'Shared'))).toEqual(
+            setting(false, false, 'Mine'),
+        );
     });
 
     it('knows whether the draft differs from its baseline', () => {
         expect(isFormSettingEdited(off, off)).toBe(false);
         expect(isFormSettingEdited({ ...off, setting_external_form_enabled: true }, off)).toBe(true);
         expect(isFormSettingEdited({ ...off, setting_internal_form_enabled: true }, off)).toBe(true);
+        expect(isFormSettingEdited(setting(false, true, 'New'), setting(false, true, 'Old'))).toBe(true);
+        expect(isFormSettingEdited(setting(false, true, ''), setting(false, true))).toBe(true);
     });
 });

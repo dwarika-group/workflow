@@ -6,8 +6,15 @@ import {
     carriedFieldIndexes,
     isCarriedValueValid,
     isFormReshaped,
+    isPasswordRejection,
     presentPublicForm,
+    publicFormNamesOf,
 } from 'features/chainlists/public/PublicFormPage.model';
+import {
+    formPasswordHeaders,
+    generateFormPassword,
+    isValidFormPassword,
+} from 'features/chainlists/shared/utility/formPassword';
 import type { PublicFormData } from 'features/chainlists/public/PublicFormPage.model';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 
@@ -122,5 +129,62 @@ describe('isCarriedValueValid', () => {
 
     it('keeps an empty selection', () => {
         expect(isCarriedValueValid(picker, '')).toBe(true);
+    });
+});
+
+describe('password protected forms', () => {
+    it('shows the password prompt instead of the form while locked', () => {
+        expect(presentPublicForm({ kind: 'locked', names: null })).toEqual({ state: 'password', message: null });
+        expect(
+            presentPublicForm({ kind: 'locked', names: { project_name: 'Project', blueprint_name: 'Blueprint' } }),
+        ).toEqual({ state: 'password', message: null });
+    });
+
+    it('reads the project and blueprint names sent with a locked answer', () => {
+        expect(
+            publicFormNamesOf({ form_password: 'required', project_name: 'Project', blueprint_name: 'Blueprint' }),
+        ).toEqual({ project_name: 'Project', blueprint_name: 'Blueprint' });
+        expect(publicFormNamesOf({ form_password: 'required' })).toBeNull();
+        expect(publicFormNamesOf({ project_name: 'Project' })).toBeNull();
+        expect(publicFormNamesOf(null)).toBeNull();
+        expect(publicFormNamesOf(undefined)).toBeNull();
+    });
+
+    it('treats only a 401 that names the form password as a password rejection', () => {
+        expect(isPasswordRejection({ httpStatus: 401, error: { form_password: 'required' } })).toBe(true);
+        expect(isPasswordRejection({ httpStatus: 401, error: { form_password: 'incorrect' } })).toBe(true);
+        expect(isPasswordRejection({ httpStatus: 401 })).toBe(false);
+        expect(isPasswordRejection({ httpStatus: 401, error: null })).toBe(false);
+        expect(isPasswordRejection({ httpStatus: 403, error: { form_password: 'incorrect' } })).toBe(false);
+        expect(isPasswordRejection({})).toBe(false);
+    });
+
+    it('sends the header only when there is a password', () => {
+        expect(formPasswordHeaders('Open#25')).toEqual({ 'X-Form-Password': 'Open#25' });
+        expect(formPasswordHeaders(null)).toBeUndefined();
+        expect(formPasswordHeaders('')).toBeUndefined();
+    });
+
+    it('accepts the same passwords as the server: 1 to 25 printable characters without spaces', () => {
+        expect(isValidFormPassword('Open#25!~{}')).toBe(true);
+        expect(isValidFormPassword('x'.repeat(25))).toBe(true);
+        expect(isValidFormPassword('')).toBe(false);
+        expect(isValidFormPassword('x'.repeat(26))).toBe(false);
+        expect(isValidFormPassword('two words')).toBe(false);
+        expect(isValidFormPassword('café')).toBe(false);
+    });
+
+    it('generates random 10-character passwords with small and capital letters and a number', () => {
+        const passwords = Array.from({ length: 200 }, () => generateFormPassword());
+        for (const password of passwords) {
+            expect(password).toHaveLength(10);
+            expect(isValidFormPassword(password)).toBe(true);
+            expect(password).toMatch(/^[A-HJ-NP-Za-km-np-z2-9]+$/);
+            expect(password).toMatch(/[A-Z]/);
+            expect(password).toMatch(/[a-z]/);
+            expect(password).toMatch(/[0-9]/);
+        }
+        expect(new Set(passwords).size).toBe(200);
+        expect(generateFormPassword(16)).toHaveLength(16);
     });
 });

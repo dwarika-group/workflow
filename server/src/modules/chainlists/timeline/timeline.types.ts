@@ -1,6 +1,7 @@
 import type { CascadeRow, CascadeStep, CascadeTask, NewRowEvent } from './timeline.cascade';
 import type { shapeBlueprint, shapeProject, shapeTask, shapeRow } from './timeline.view';
 import type { shapeStep } from 'modules/pipelines/blueprints/blueprints.view';
+import type { ProjectFormSettings } from 'util/settings.util';
 
 export type {
     ProjectParam,
@@ -39,10 +40,11 @@ export interface SpawnRowProject {
     };
 }
 
-export interface ProjectFormSettings {
-    setting_internal_form_enabled: boolean;
-    setting_external_form_enabled: boolean;
-}
+export type { ProjectFormSettings };
+
+export type ProjectFormSettingInput = Omit<ProjectFormSettings, 'setting_password_protect_form'> & {
+    setting_password_protect_form?: string | null;
+};
 
 export interface ResolvedProject extends ProjectFormSettings {
     id: string;
@@ -92,6 +94,8 @@ export interface PublicFormResult {
     max_entries_reached: boolean;
     next_serial_number: number;
 }
+
+export type PublicFormNames = Pick<PublicFormResult, 'project_name' | 'blueprint_name'>;
 
 export interface CreateTimelineRowResult {
     project_id: string;

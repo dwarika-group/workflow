@@ -7,6 +7,7 @@ Highlights:
 - Live updates no longer stop after a while.
 - Changing your own permissions shows the result straight away.
 - Chainlists Write users can submit a project's form from the timeline.
+- A project's form link can be protected with a password.
 - Clearer rules for who picks the doer on **Choose Doer** steps.
 - Timeline entries that share a serial number keep the newest on top.
 - A new **Changelog** tab in the Guidebook lists what changed in each release.
@@ -38,6 +39,16 @@ As with every update, you will need to sign in again once it is released.
 
 - Write users can now use **Form submit**, even if they are not a doer on any step.
 - **Accept Internal Responses** must still be on for that form.
+
+**Password protected form links**
+
+- **Form settings** has a new toggle, **Password Protect Responses**, under **Accept External Responses**. The two work independently.
+- Turning it on fills in a random 10-character password above the **Form Link**, with small letters, capital letters and numbers. The eye icon shows or hides it, and the copy icon copies it.
+- You can type your own instead: up to 25 letters, numbers or symbols, with no spaces. An empty password shows "Password is required.".
+- Each form has its own password. A linked blueprint with its own form gets a separate one.
+- The public form page asks for the password before it opens. A wrong one shows "Incorrect password.".
+- Tools that use the API send it in the `X-Form-Password` header, shown in **Form settings** as **Header**.
+- **Form submit** inside the app never asks for it.
 
 **Choose Doer**
 

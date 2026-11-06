@@ -25,6 +25,7 @@ import {
     addTimelineRow,
     uploadPublicFormFiles,
     setProjectFormSetting,
+    emitFormSettingChange,
     removeRowAttachment,
     resolveTaskSubmission,
     assignTaskDoer,
@@ -78,11 +79,7 @@ export const updateProjectFormSetting = async (req: Request, res: Response) => {
         req.user!.id,
         blueprint_id ?? null,
     );
-    emitToAll('chainlists:project:form-setting:modify', {
-        project_id,
-        blueprint_id: targetBlueprintId,
-        ...settings,
-    });
+    await emitFormSettingChange(project_id, targetBlueprintId, req.user!.id);
     if (targetBlueprintId === project.blueprint.id) {
         const { broadcastProjectUpdate } = require('modules/pipelines/projects/projects.service') as {
             broadcastProjectUpdate: (id: string) => Promise<void>;

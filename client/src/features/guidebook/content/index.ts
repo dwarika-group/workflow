@@ -48,7 +48,7 @@ const guides: GuideDefinition[] = [
         title: 'Chainlists',
         description:
             'Track live progress on a project’s timeline, resolve steps as they come due, and choose doers when needed. Work pending tasks from Workspace, or accept submissions through a public link or API.',
-        date: '04-11-2026',
+        date: '06-11-2026',
         file: 'chainlists.md',
         chapters: 9,
         type: 'others',
@@ -124,7 +124,7 @@ const guides: GuideDefinition[] = [
         key: 'release-2',
         title: 'Release 2',
         description:
-            'Upcoming release with every change after Release 1. Live updates that no longer stop, an instant preview of your own permission changes, Form submit for Chainlists Write users, timeline fixes and a new Changelog tab.',
+            'Upcoming release with every change after Release 1. Live updates that no longer stop, an instant preview of your own permission changes, Form submit for Chainlists Write users, password-protected form links, timeline fixes and a new Changelog tab.',
         date: '06-11-2026',
         file: 'release-2.md',
         chapters: 6,

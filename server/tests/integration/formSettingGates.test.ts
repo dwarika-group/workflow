@@ -68,7 +68,54 @@ describe('form setting gates', () => {
         expect(project.form_settings[blueprintId]).toEqual({
             setting_internal_form_enabled: true,
             setting_external_form_enabled: false,
+            setting_password_protect_form: null,
         });
         expect(project).toMatchObject({ setting_internal_form_enabled: true, setting_external_form_enabled: false });
+    });
+});
+
+describe('form password setting', () => {
+    const withPassword = (projectId: string, blueprintId: string, external: boolean, password?: string | null) =>
+        upsertProjectFormSetting(projectId, blueprintId, {
+            setting_internal_form_enabled: true,
+            setting_external_form_enabled: external,
+            ...(password !== undefined ? { setting_password_protect_form: password } : {}),
+        });
+
+    it('stores the password, keeps it when a save leaves it out and clears it when set to null', async () => {
+        const { blueprintId, projectId } = await setupProject();
+
+        expect(await withPassword(projectId, blueprintId, true, 'Open#25')).toMatchObject({
+            setting_password_protect_form: 'Open#25',
+        });
+        expect(await withPassword(projectId, blueprintId, true)).toMatchObject({ setting_password_protect_form: 'Open#25' });
+        expect(await withPassword(projectId, blueprintId, true, null)).toMatchObject({ setting_password_protect_form: null });
+    });
+
+    it('keeps the password on its own, whether external responses are on or off', async () => {
+        const { blueprintId, projectId } = await setupProject();
+        await withPassword(projectId, blueprintId, true, 'Open#25');
+
+        expect(await withPassword(projectId, blueprintId, false)).toMatchObject({
+            setting_external_form_enabled: false,
+            setting_password_protect_form: 'Open#25',
+        });
+        expect(await withPassword(projectId, blueprintId, false, 'Closed#9')).toMatchObject({
+            setting_external_form_enabled: false,
+            setting_password_protect_form: 'Closed#9',
+        });
+    });
+
+    it('keeps each form of a project on its own password', async () => {
+        const [doer] = await pickEmployees(1);
+        const child = await createBlueprint(scope, 'form password child', [{}], doer!.id);
+        const { blueprintId, projectId } = await setupProject();
+        await withPassword(projectId, blueprintId, true, 'RootOnly');
+        await withPassword(projectId, child.id, true);
+
+        const project = shapeProject((await findProjectById(projectId))!);
+
+        expect(project.form_settings[blueprintId]).toMatchObject({ setting_password_protect_form: 'RootOnly' });
+        expect(project.form_settings[child.id]).toMatchObject({ setting_password_protect_form: null });
     });
 });

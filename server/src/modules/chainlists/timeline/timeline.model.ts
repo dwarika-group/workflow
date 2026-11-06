@@ -14,17 +14,24 @@ import { propagateStartCardToParents, reverseStartCardFromParents } from './time
 import {
     INDEPENDENT_FORM_ROWS_SELECT,
     PROJECT_SETTING_ROWS_SELECT,
+    PROJECT_SETTING_TYPE,
     SETTING_ROWS_SELECT,
     STEP_SETTING_TYPE,
     projectSettingRows,
-    readProjectFlags,
+    readProjectFormSettings,
     stepFlagIs,
     stepJumpsTo,
     withBlueprintStepSettings,
     withTaskStepSettings,
 } from 'util/settings.util';
 import type { PropagatedTask } from './timeline.propagate';
-import type { TaskAttachment, ProjectFormSettings, DoerChoice } from './timeline.types';
+import type {
+    TaskAttachment,
+    ProjectFormSettings,
+    ProjectFormSettingInput,
+    PublicFormNames,
+    DoerChoice,
+} from './timeline.types';
 
 export type BlueprintRow = Prisma.PipelineBlueprintGetPayload<{ select: typeof BLUEPRINT_SELECT }>;
 export type ProjectRow = Prisma.PipelineProjectGetPayload<{ select: typeof PROJECT_SELECT }>;
@@ -130,24 +137,36 @@ export const findProjectFormSetting = (projectId: string, blueprintId: string): 
             where: { project_id: projectId, blueprint_id: blueprintId },
             select: PROJECT_SETTING_ROWS_SELECT.select,
         })
-        .then((rows) => (rows.length === 0 ? null : readProjectFlags(rows)));
+        .then((rows) => (rows.length === 0 ? null : readProjectFormSettings(rows)));
 
 export const upsertProjectFormSetting = async (
     projectId: string,
     blueprintId: string,
-    settings: ProjectFormSettings,
+    settings: ProjectFormSettingInput,
 ): Promise<ProjectFormSettings> => {
-    const rows = await prisma.$transaction(
-        projectSettingRows(settings).map(({ name, status }) =>
+    const password = settings.setting_password_protect_form;
+    const key = { project_id: projectId, blueprint_id: blueprintId };
+    const passwordKey = { ...key, name: PROJECT_SETTING_TYPE.PASSWORD_PROTECT_FORM };
+    await prisma.$transaction([
+        ...projectSettingRows(settings).map(({ name, status }) =>
             prisma.pipelineProjectSetting.upsert({
-                where: { project_id_blueprint_id_name: { project_id: projectId, blueprint_id: blueprintId, name } },
-                create: { project_id: projectId, blueprint_id: blueprintId, name, status },
+                where: { project_id_blueprint_id_name: { ...key, name } },
+                create: { ...key, name, status },
                 update: { status },
-                select: PROJECT_SETTING_ROWS_SELECT.select,
             }),
         ),
-    );
-    return readProjectFlags(rows);
+        ...(password === null ? [prisma.pipelineProjectSetting.deleteMany({ where: passwordKey })] : []),
+        ...(typeof password === 'string'
+            ? [
+                  prisma.pipelineProjectSetting.upsert({
+                      where: { project_id_blueprint_id_name: passwordKey },
+                      create: { ...passwordKey, password },
+                      update: { password },
+                  }),
+              ]
+            : []),
+    ]);
+    return (await findProjectFormSetting(projectId, blueprintId))!;
 };
 
 export const isProjectAccessible = (id: string, where: Prisma.PipelineProjectWhereInput): Promise<boolean> =>
@@ -164,6 +183,16 @@ export const findBlueprintPublicFormData = (id: string) =>
             linked_by_steps: { select: { settings: INDEPENDENT_FORM_ROWS_SELECT } },
         },
     });
+
+export const findPublicFormNames = async (projectId: string, blueprintId: string): Promise<PublicFormNames | null> => {
+    const project = await findPublicFormData(projectId);
+    if (!project) return null;
+    if (project.blueprint_id === blueprintId) {
+        return { project_name: project.name, blueprint_name: project.blueprint.name };
+    }
+    const blueprint = await findBlueprintPublicFormData(blueprintId);
+    return blueprint ? { project_name: project.name, blueprint_name: blueprint.name } : null;
+};
 
 export const findBlueprintSteps = (id: string) =>
     prisma.pipelineBlueprint

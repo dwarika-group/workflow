@@ -1,14 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { api, apiUpload, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import { API_ORIGIN } from 'services/apiOrigin';
 import { validateFillField, defaultValue } from 'components/FormEngine';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
-import { carriedFieldIndexes, isCarriedValueValid, isFormReshaped, presentPublicForm } from './PublicFormPage.model';
-import type { PublicFormData, PublicFormResult, StateMessage } from './PublicFormPage.model';
+import {
+    FORM_PASSWORD_REQUIRED,
+    formPasswordHeaders,
+    isValidFormPassword,
+} from 'features/chainlists/shared/utility/formPassword';
+import {
+    INCORRECT_PASSWORD,
+    carriedFieldIndexes,
+    isCarriedValueValid,
+    isFormReshaped,
+    isPasswordRejection,
+    presentPublicForm,
+    publicFormNamesOf,
+} from './PublicFormPage.model';
+import type { PublicFormData, PublicFormNames, PublicFormResult, StateMessage } from './PublicFormPage.model';
 
 type FieldValue = string | string[];
-type LoadState = 'ready' | 'message';
+type LoadState = 'ready' | 'message' | 'password';
 
 const defaultFieldValue = (field: FormFieldConfig): FieldValue => (field.type === 'serial' ? '' : defaultValue(field));
 
@@ -21,6 +35,11 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
     const [uploadErrors, setUploadErrors] = useState<string[]>([]);
     const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
     const [submitting, setSubmitting] = useState(false);
+    const [passwordInput, setPasswordInput] = useState('');
+    const [passwordError, setPasswordError] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [unlocking, setUnlocking] = useState(false);
+    const [lockedNames, setLockedNames] = useState<PublicFormNames | null>(null);
     const [message, setMessage] = useState<StateMessage | null>({
         variant: 'loading',
         title: 'Loading',
@@ -31,6 +50,8 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
     const hasLoadedRef = useRef(false);
     const hasSubmittedRef = useRef(false);
     const pendingFilesRef = useRef<Record<string, Map<string, File>>>({});
+    const passwordRef = useRef<string | null>(null);
+    const socketRef = useRef<Socket | null>(null);
 
     const revokePendingFor = useCallback((label: string) => {
         pendingFilesRef.current[label]?.forEach((_file, url) => URL.revokeObjectURL(url));
@@ -72,6 +93,11 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
     const present = useCallback(
         (result: PublicFormResult) => {
             if (result.kind === 'form') applyForm(result.form);
+            if (result.kind === 'locked') {
+                if (result.names) setLockedNames(result.names);
+                setPasswordError(passwordRef.current ? INCORRECT_PASSWORD : '');
+                passwordRef.current = null;
+            }
             const presentation = presentPublicForm(result);
             if (presentation.message) setMessage(presentation.message);
             setState(presentation.state);
@@ -88,7 +114,11 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
             if (cancelled) return;
             hasLoadedRef.current = true;
             const fetched: PublicFormResult =
-                res.success && res.data ? { kind: 'form', form: res.data } : { kind: 'gone' };
+                res.success && res.data
+                    ? { kind: 'form', form: res.data }
+                    : isPasswordRejection(res)
+                      ? { kind: 'locked', names: publicFormNamesOf(res.error) }
+                      : { kind: 'gone' };
             present(liveResultRef.current ?? fetched);
         });
         return () => {
@@ -98,17 +128,24 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
 
     useEffect(() => {
         const publicSocket = io(`${API_ORIGIN}/public-forms`, { path: '/api/v1/ws', withCredentials: false });
+        socketRef.current = publicSocket;
         const receive = (result: PublicFormResult) => {
             liveResultRef.current = result;
             if (!hasLoadedRef.current || hasSubmittedRef.current) return;
             present(result);
         };
-        publicSocket.on('connect', () => publicSocket.emit('join', { projectId, blueprintId }));
+        publicSocket.on('connect', () =>
+            publicSocket.emit('join', { projectId, blueprintId, password: passwordRef.current }),
+        );
         publicSocket.on('chainlists:public-form:update', (payload: PublicFormData) =>
             receive({ kind: 'form', form: payload }),
         );
         publicSocket.on('chainlists:public-form:unavailable', () => receive({ kind: 'gone' }));
+        publicSocket.on('chainlists:public-form:locked', (payload: unknown) =>
+            receive({ kind: 'locked', names: publicFormNamesOf(payload) }),
+        );
         return () => {
+            socketRef.current = null;
             publicSocket.disconnect();
         };
     }, [projectId, blueprintId, present]);
@@ -116,6 +153,8 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
     useEffect(() => () => Object.keys(pendingFilesRef.current).forEach(revokePendingFor), [revokePendingFor]);
 
     const fields = form?.form ?? [];
+    const promptNames: PublicFormNames | null =
+        lockedNames ?? (form ? { project_name: form.project_name, blueprint_name: form.blueprint_name } : null);
 
     const serialFieldIndex = fields.findIndex((field) => field.type === 'serial');
     const serialNumberLabel =
@@ -179,6 +218,46 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         });
     };
 
+    const handlePasswordInput = (value: string) => {
+        setPasswordInput(value);
+        setPasswordError('');
+    };
+
+    const handleUnlock = async () => {
+        if (unlocking) return;
+        const attempt = passwordInput;
+        if (!attempt) {
+            setPasswordError(FORM_PASSWORD_REQUIRED);
+            return;
+        }
+        if (!isValidFormPassword(attempt)) {
+            setPasswordError(INCORRECT_PASSWORD);
+            return;
+        }
+
+        setUnlocking(true);
+        const res = await api.get<PublicFormData>(`${basePath}/form/show`, false, formPasswordHeaders(attempt));
+        setUnlocking(false);
+        if (res.success && res.data) {
+            passwordRef.current = attempt;
+            setPasswordInput('');
+            setShowPassword(false);
+            socketRef.current?.emit('join', { projectId, blueprintId, password: attempt });
+            present({ kind: 'form', form: res.data });
+            return;
+        }
+        if (isPasswordRejection(res)) {
+            setPasswordError(INCORRECT_PASSWORD);
+            return;
+        }
+        if (res.httpStatus === 404) {
+            present({ kind: 'gone' });
+            return;
+        }
+        setMessage({ variant: 'error', title: 'Error', subtitle: res.message || 'Failed to open the form.' });
+        setState('message');
+    };
+
     const handleSubmit = async () => {
         if (submitting) return;
         const newErrors = fields.map((field, i) => validateFillField(field, values[i]));
@@ -207,7 +286,9 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
                         formData,
                         { projectId, blueprintId, type },
                         false,
+                        formPasswordHeaders(passwordRef.current),
                     );
+                    if (isPasswordRejection(res)) return { value: current, error: '', locked: true };
                     if (!res.success || !res.data) {
                         throwOnFailure(res, `Failed to upload ${isDocument ? 'documents' : 'photos'}`);
                     }
@@ -226,6 +307,11 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
             }),
         );
 
+        if (uploadResults.some((r) => 'locked' in r)) {
+            setSubmitting(false);
+            present({ kind: 'locked', names: null });
+            return;
+        }
         if (uploadResults.some((r) => r.error)) {
             setSubmitting(false);
             setUploadErrors(uploadResults.map((r) => r.error));
@@ -237,8 +323,17 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         setValues(resolvedValues);
 
         const items = fields.map((field, i) => ({ label: field.label, data: resolvedValues[i] }));
-        const res = await api.post<{ row: { serial_number: number } }>(`${basePath}/form/create`, items, false);
+        const res = await api.post<{ row: { serial_number: number } }>(
+            `${basePath}/form/create`,
+            items,
+            false,
+            formPasswordHeaders(passwordRef.current),
+        );
         setSubmitting(false);
+        if (isPasswordRejection(res)) {
+            present({ kind: 'locked', names: null });
+            return;
+        }
         if (!res.success || !res.data) {
             setMessage({ variant: 'error', title: 'Error', subtitle: res.message || 'Failed to submit form.' });
             setState('message');
@@ -265,6 +360,14 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         previewUrls,
         submitting,
         message,
+        promptNames,
+        passwordInput,
+        passwordError,
+        showPassword,
+        setShowPassword,
+        unlocking,
+        handlePasswordInput,
+        handleUnlock,
         handleChange,
         handleFilesAdd,
         handleFileRemove,

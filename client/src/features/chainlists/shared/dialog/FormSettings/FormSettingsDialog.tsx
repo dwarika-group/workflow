@@ -1,8 +1,11 @@
 import { useRef } from 'react';
-import { Box, Divider, InputAdornment, Stack, TextField } from '@mui/material';
+import { Box, Collapse, Divider, InputAdornment, Stack, TextField } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopyTwoTone';
+import VisibilityIcon from '@mui/icons-material/VisibilityTwoTone';
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOffTwoTone';
 import { TooltipButton, SectionLabel, SettingToggleRow } from 'components';
 import { ContentDialog, ContentDialogState } from 'components';
+import { FORM_PASSWORD_MAX_CHARS } from 'features/chainlists/shared/utility/formPassword';
 import { FORM_SETTINGS } from './FormSettingsDialog.model';
 import type { FormSettingKey } from './FormSettingsDialog.model';
 import type { FormSettingsDialogProps } from './FormSettingsDialog.types';
@@ -57,6 +60,16 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
         formSettingDraft,
         initialFormSettingRef,
         handleToggle,
+        handlePasswordProtectToggle,
+        handlePasswordChange,
+        shownPassword,
+        passwordProtected,
+        passwordError,
+        passwordValid,
+        passwordHeader,
+        displayedPasswordHeader,
+        showPassword,
+        setShowPassword,
         handleSave,
         canViewIntegrationDetails,
     } = useFormSettingsDialogViewModel(props);
@@ -70,6 +83,10 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
             checked: formSettingDraft.setting_external_form_enabled,
             onChange: handleToggle('setting_external_form_enabled'),
         },
+        passwordProtectResponses: {
+            checked: passwordProtected,
+            onChange: handlePasswordProtectToggle,
+        },
     };
 
     return (
@@ -81,9 +98,49 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
             onCancel={onCancel}
             onConfirm={handleSave}
         >
-            <ContentDialogState valid={true} current={formSettingDraft} initialRef={initialFormSettingRef} />
+            <ContentDialogState valid={passwordValid} current={formSettingDraft} initialRef={initialFormSettingRef} />
             <Stack sx={{ gap: { xs: 1.5, sm: 3 } }} divider={<Divider sx={{ mx: { xs: -1.5, sm: -3 } }} />}>
                 <Stack spacing={APP_SPACING}>
+                    <Collapse in={passwordProtected} unmountOnExit>
+                        <TextField
+                            fullWidth
+                            required
+                            label="Password"
+                            placeholder="Enter form password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            value={shownPassword}
+                            onChange={(e) => handlePasswordChange(e.target.value)}
+                            error={!!passwordError}
+                            helperText={passwordError}
+                            slotProps={{
+                                htmlInput: { maxLength: FORM_PASSWORD_MAX_CHARS, readOnly: !canEdit },
+                                input: {
+                                    endAdornment: (
+                                        <InputAdornment position="end" sx={{ mr: -0.6 }}>
+                                            <TooltipButton
+                                                label={showPassword ? 'Hide' : 'Show'}
+                                                onClick={() => setShowPassword((v) => !v)}
+                                            >
+                                                {showPassword ? (
+                                                    <VisibilityOffIcon fontSize="inherit" />
+                                                ) : (
+                                                    <VisibilityIcon fontSize="inherit" />
+                                                )}
+                                            </TooltipButton>
+                                            <TooltipButton
+                                                label="Copy"
+                                                aria-label="Copy Password"
+                                                onClick={() => copyToClipboard(shownPassword, 'Password')}
+                                            >
+                                                <ContentCopyIcon fontSize="inherit" />
+                                            </TooltipButton>
+                                        </InputAdornment>
+                                    ),
+                                },
+                            }}
+                        />
+                    </Collapse>
                     <CopyField label="Form Link" value={link} onCopy={() => copyToClipboard(link, 'Link')} />
                     {canViewIntegrationDetails && (
                         <>
@@ -102,6 +159,13 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                                 value={documentUploadEndpoint}
                                 onCopy={() => copyToClipboard(documentUploadEndpoint, 'Document upload endpoint')}
                             />
+                            <Collapse in={passwordProtected} unmountOnExit>
+                                <CopyField
+                                    label="Header"
+                                    value={displayedPasswordHeader}
+                                    onCopy={() => copyToClipboard(passwordHeader, 'Header')}
+                                />
+                            </Collapse>
                             <TextField
                                 fullWidth
                                 multiline

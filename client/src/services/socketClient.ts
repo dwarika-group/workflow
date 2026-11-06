@@ -153,6 +153,7 @@ export interface SocketChainlistProject {
 export interface SocketChainlistFormSetting {
     setting_internal_form_enabled: boolean;
     setting_external_form_enabled: boolean;
+    setting_password_protect_form: string | null;
 }
 
 export interface SocketGrantedChainlistProject extends SocketChainlistProject {
@@ -297,6 +298,7 @@ export interface ServerToClientEvents {
         blueprint_id: string;
         setting_internal_form_enabled: boolean;
         setting_external_form_enabled: boolean;
+        setting_password_protect_form?: string | null;
     }) => void;
     'chainlists:timeline:row:create': (data: {
         project_id: string;

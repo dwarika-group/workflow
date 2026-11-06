@@ -8,15 +8,22 @@ import {
 } from 'features/chainlists/timeline/series/TimelineView.model';
 import type { ChainlistFormSetting } from 'features/chainlists/shared/series/ProjectItem.types';
 
-const bothOff: ChainlistFormSetting = { setting_internal_form_enabled: false, setting_external_form_enabled: false };
+const bothOff: ChainlistFormSetting = {
+    setting_internal_form_enabled: false,
+    setting_external_form_enabled: false,
+    setting_password_protect_form: null,
+};
 const internalOnly: ChainlistFormSetting = {
     setting_internal_form_enabled: true,
     setting_external_form_enabled: false,
+    setting_password_protect_form: null,
 };
 const externalOnly: ChainlistFormSetting = {
     setting_internal_form_enabled: false,
     setting_external_form_enabled: true,
+    setting_password_protect_form: null,
 };
+const externalLocked: ChainlistFormSetting = { ...externalOnly, setting_password_protect_form: 'Open#25' };
 
 describe('getFormSettingsDialogValue', () => {
     it('reads the committed server value for the dialog-bound blueprint, not the viewed tab', () => {
@@ -52,6 +59,16 @@ describe('isSameFormSetting', () => {
         expect(isSameFormSetting(internalOnly, externalOnly)).toBe(false);
         expect(isSameFormSetting(bothOff, internalOnly)).toBe(false);
         expect(isSameFormSetting(bothOff, externalOnly)).toBe(false);
+    });
+
+    it('also compares the form password, treating a missing one as no password', () => {
+        expect(isSameFormSetting(externalLocked, { ...externalLocked })).toBe(true);
+        expect(isSameFormSetting(externalLocked, externalOnly)).toBe(false);
+        expect(isSameFormSetting(externalLocked, { ...externalLocked, setting_password_protect_form: 'open#25' })).toBe(
+            false,
+        );
+        const cached = { setting_internal_form_enabled: false, setting_external_form_enabled: true };
+        expect(isSameFormSetting(cached as ChainlistFormSetting, externalOnly)).toBe(true);
     });
 });
 

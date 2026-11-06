@@ -5,6 +5,7 @@ import { csrf } from 'middleware/csrf.middleware';
 import { access } from 'middleware/token.middleware';
 import { permit } from 'middleware/permission.middleware';
 import { chainlistUpload } from 'middleware/upload.middleware';
+import { formPassword } from 'middleware/formPassword.middleware';
 import timeline from './timeline/timeline.routes';
 import workspace from './workspace/workspace.routes';
 import {
@@ -40,13 +41,18 @@ import {
 
 const router = safeRouter();
 
-router.get('/project/:project_id/blueprint/:blueprint_id/form/show', getPublicForm, [validate(iProjectBlueprintParam)]);
+router.get('/project/:project_id/blueprint/:blueprint_id/form/show', getPublicForm, [
+    validate(iProjectBlueprintParam),
+    formPassword,
+]);
 router.post('/project/:project_id/blueprint/:blueprint_id/form/create', submitPublicForm, [
     validate(iProjectBlueprintParam),
+    formPassword,
     validate(iPublicRowCreate),
 ]);
 router.post('/project/:project_id/blueprint/:blueprint_id/form/upload/:type/create', uploadPublicFormFilesController, [
     validate(iFormUploadBlueprintParam),
+    formPassword,
     chainlistUpload,
 ]);
 

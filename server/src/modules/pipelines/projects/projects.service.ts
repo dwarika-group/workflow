@@ -22,6 +22,7 @@ import {
 import {
     refreshPublicForms,
     setProjectFormSetting,
+    emitFormSettingChange,
     syncProjectAccessOnDoerListChange,
 } from 'modules/chainlists/chainlists.service';
 import { emitToAll } from 'core/emitter';
@@ -95,11 +96,7 @@ export const updateProjectFormSetting = async (
     if (!project) throw err('Project could not be found.', 404);
     const shaped = shapeProject(project);
     emitToAll('pipelines:project:modify', { project: shaped });
-    emitToAll('chainlists:project:form-setting:modify', {
-        project_id: id,
-        blueprint_id,
-        ...settings,
-    });
+    await emitFormSettingChange(id, blueprint_id);
     return shaped;
 };
 

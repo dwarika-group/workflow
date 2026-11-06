@@ -25,7 +25,14 @@ app.use(
     cors({
         origin: clientOrigin(),
         credentials: true,
-        allowedHeaders: ['Content-Type', 'certificate', 'X-CSRF-Token', 'X-Client-Time', 'X-Device-Id'],
+        allowedHeaders: [
+            'Content-Type',
+            'certificate',
+            'X-CSRF-Token',
+            'X-Client-Time',
+            'X-Device-Id',
+            'X-Form-Password',
+        ],
         exposedHeaders: ['X-RateLimit-Reset'],
         maxAge: 7200,
     }),

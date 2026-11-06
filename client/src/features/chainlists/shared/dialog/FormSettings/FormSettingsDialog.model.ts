@@ -15,20 +15,29 @@ export const FORM_SETTINGS = [
         name: 'Accept External Responses',
         description: 'Allow this project’s form link to accept new submissions',
     },
+    {
+        key: 'passwordProtectResponses',
+        name: 'Password Protect Responses',
+        description: 'Ask for a password to open or submit this form externally',
+    },
 ] as const satisfies readonly SettingDef[];
 
 export type FormSettingKey = (typeof FORM_SETTINGS)[number]['key'];
 
-const keepEditOrTake = (
-    key: keyof ChainlistFormSetting,
+export const formPasswordOf = (setting: ChainlistFormSetting): string | null =>
+    setting.setting_password_protect_form ?? null;
+
+const keepEditOrTake = <K extends keyof ChainlistFormSetting>(
+    key: K,
     draft: ChainlistFormSetting,
     previous: ChainlistFormSetting,
     incoming: ChainlistFormSetting,
-): boolean => (draft[key] === previous[key] ? incoming[key] : draft[key]);
+): ChainlistFormSetting[K] => (draft[key] === previous[key] ? incoming[key] : draft[key]);
 
 export const isFormSettingEdited = (draft: ChainlistFormSetting, baseline: ChainlistFormSetting): boolean =>
     draft.setting_internal_form_enabled !== baseline.setting_internal_form_enabled ||
-    draft.setting_external_form_enabled !== baseline.setting_external_form_enabled;
+    draft.setting_external_form_enabled !== baseline.setting_external_form_enabled ||
+    formPasswordOf(draft) !== formPasswordOf(baseline);
 
 export const rebaseFormSetting = (
     draft: ChainlistFormSetting,
@@ -37,6 +46,8 @@ export const rebaseFormSetting = (
 ): ChainlistFormSetting => ({
     setting_internal_form_enabled: keepEditOrTake('setting_internal_form_enabled', draft, previous, incoming),
     setting_external_form_enabled: keepEditOrTake('setting_external_form_enabled', draft, previous, incoming),
+    setting_password_protect_form:
+        formPasswordOf(draft) === formPasswordOf(previous) ? formPasswordOf(incoming) : formPasswordOf(draft),
 });
 
 const exampleUploadFilename = (ext: string): string => {

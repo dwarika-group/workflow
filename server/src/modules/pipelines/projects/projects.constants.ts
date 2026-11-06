@@ -21,7 +21,7 @@ export const PROJECT_SELECT = {
     name: true,
     start_number: true,
     form_settings: {
-        select: { blueprint_id: true, name: true, status: true },
+        select: { blueprint_id: true, name: true, status: true, password: true },
     },
     created_at: true,
     updated_at: true,

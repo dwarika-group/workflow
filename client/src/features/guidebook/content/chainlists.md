@@ -424,8 +424,16 @@ The dialog opens for the blueprint tab you are on. Each blueprint that has a for
 | --- | --- |
 | **Accept Internal Responses** | Off by default. Its text reads "Allow doers to submit this project's form from the timeline". It controls **Form submit** (Chapter 7). While it is off, the menu item is greyed out and submissions from the timeline are rejected. |
 | **Accept External Responses** | Off by default. Its text reads "Allow this project's form link to accept new submissions". It controls every outside submission path: the public form page and the API endpoint below. Turn it off to stop collecting outside submissions without deleting the form. |
+| **Password Protect Responses** | Off by default. Its text reads "Ask for a password to open or submit this form externally". When it is on, the public form page and the API endpoints only work with the password. |
 
-The two switches are independent. You can keep collecting through the public link while **Form submit** stays off, or the other way round.
+The three switches are independent. You can keep collecting through the public link while **Form submit** stays off, or the other way round.
+
+About **Password Protect Responses**:
+
+- Turning it on fills in a random 10-character password with small letters, capital letters and numbers. Keep it or type your own.
+- Clearing the password shows "Password is required." under the box, and **Save** stays off until you type one.
+- Turning it off removes the password.
+- Switching external responses off or on does not change it.
 
 When you save a change:
 
@@ -434,14 +442,16 @@ When you save a change:
 
 At the top of the dialog, above the toggles, you find what you need to share the form or connect it to another system.
 
-- Everyone who can open **Form settings** sees the **Form Link** and can flip the toggles.
+- Everyone who can open **Form settings** sees the **Password** (while the form is protected) and the **Form Link**, and can flip the toggles.
 - The rest is shown only to people with write access to Chainlists.
 
 | Item | What it is |
 | --- | --- |
-| **Form Link** | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in. It is ideal for sharing with people outside the app. |
+| **Password** | Shown while **Password Protect Responses** is on. It starts as a random 10-character password with small letters, capital letters and numbers. You can type your own: up to 25 letters, numbers or symbols, with no spaces. Tap the eye icon to show or hide it, or the copy icon to copy it. |
+| **Form Link** | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in, unless it is password protected. It is ideal for sharing with people outside the app. |
 | **Submission Endpoint POST** | A read-only URL for the same submission, offered as a plain `POST` endpoint with no sign-in. Use it to connect the form to an external tool, script or app that should submit entries by itself. |
 | **Photo Upload Endpoint POST** and **Document Upload Endpoint POST** | Read-only URLs for sending files to a `photos` or `documents` field. |
+| **Header** | Shown while the form is password protected. The header every request must carry, in the form `X-Form-Password: <password>`, with a copy button. The eye icon on **Password** hides or shows the password here too. Copying always copies the real password. |
 | **Body JSON** | A read-only example of the data the endpoint expects. It is generated from the blueprint's current form. Copy it as a starting template for an integration. |
 
 **Using the Submission Endpoint**
@@ -450,6 +460,8 @@ At the top of the dialog, above the toggles, you find what you need to share the
 - Each item's `label` must match the field's label exactly.
 - The same **Required**, length and pattern rules apply.
 - A rejected submission comes back with a message that lists what is wrong.
+- If the form is password protected, send the password in the `X-Form-Password` header. The upload endpoints need it too.
+- Without it, the request is refused with "Password is required.". With a wrong one, it is refused with "Incorrect password.".
 
 **Using the upload endpoints**
 
@@ -496,6 +508,15 @@ Also:
 - The same "not found" message replaces an open form the moment it is taken down. For example, when the project is deleted or the blueprint is left without steps. The form returns on its own if it becomes available again.
 - In each case the message replaces the form. It is not shown beside it.
 - A submission the server rejects also shows its reason in place of the form.
+
+**Password protected forms**
+
+- The page asks for the password before it shows the form. Its header shows the project and blueprint names, above a **Password** box with an eye icon to show or hide what you type.
+- Tap **Unlock**, or press Enter. The right password opens the form. A wrong one shows "Incorrect password." under the box.
+- The page keeps using the password while it stays open, for file uploads and for submitting.
+- If the password is set or changed while the page is open, the page asks for it again. Anything already typed is kept.
+- If the password is removed, the form opens again on its own.
+- Doers who use **Form submit** inside the app never need the password.
 
 **File fields on the public form**
 

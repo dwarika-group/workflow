@@ -245,6 +245,7 @@ async function uploadFile<T>(
     formData: FormData,
     method = 'POST',
     includeAuth = true,
+    extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
         return { success: false, message: 'Session expired.' };
@@ -261,6 +262,7 @@ async function uploadFile<T>(
                 certificate: import.meta.env.VITE_APP_KEY,
                 'X-Client-Time': String(Date.now()),
                 ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+                ...extraHeaders,
             },
             body: formData,
         });
@@ -284,7 +286,13 @@ async function uploadFile<T>(
     }
 }
 
-async function request<T>(path: string, method: string, body?: unknown, includeAuth = true): Promise<ApiResponse<T>> {
+async function request<T>(
+    path: string,
+    method: string,
+    body?: unknown,
+    includeAuth = true,
+    extraHeaders?: Record<string, string>,
+): Promise<ApiResponse<T>> {
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
         return { success: false, message: 'Session expired.' };
     }
@@ -296,6 +304,7 @@ async function request<T>(path: string, method: string, body?: unknown, includeA
             'Content-Type': 'application/json',
             certificate: import.meta.env.VITE_APP_KEY,
             'X-Client-Time': String(Date.now()),
+            ...extraHeaders,
         };
         if (method !== 'GET' && method !== 'HEAD') {
             const csrf = getCsrfToken();
@@ -336,13 +345,20 @@ async function request<T>(path: string, method: string, body?: unknown, includeA
 }
 
 export const api = {
-    get: <T>(path: string, includeAuth = true) => request<T>(path, 'GET', undefined, includeAuth),
-    post: <T>(path: string, body: unknown, includeAuth = true) => request<T>(path, 'POST', body, includeAuth),
+    get: <T>(path: string, includeAuth = true, headers?: Record<string, string>) =>
+        request<T>(path, 'GET', undefined, includeAuth, headers),
+    post: <T>(path: string, body: unknown, includeAuth = true, headers?: Record<string, string>) =>
+        request<T>(path, 'POST', body, includeAuth, headers),
     put: <T>(path: string, body: unknown, includeAuth = true) => request<T>(path, 'PUT', body, includeAuth),
     patch: <T>(path: string, body: unknown, includeAuth = true) => request<T>(path, 'PATCH', body, includeAuth),
     delete: <T>(path: string, includeAuth = true) => request<T>(path, 'DELETE', undefined, includeAuth),
-    upload: <T>(path: string, formData: FormData, method = 'POST', includeAuth = true) =>
-        uploadFile<T>(path, formData, method, includeAuth),
+    upload: <T>(
+        path: string,
+        formData: FormData,
+        method = 'POST',
+        includeAuth = true,
+        headers?: Record<string, string>,
+    ) => uploadFile<T>(path, formData, method, includeAuth, headers),
     file: (path: string) => fetchFile(path),
 };
 
@@ -633,9 +649,10 @@ export async function apiUpload<T = unknown>(
     formData: FormData,
     params?: Record<string, string>,
     includeAuth = true,
+    headers?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
     const { method, path: rawPath } = resolveEndpoint(endpoint);
-    return api.upload<T>(resolvePath(rawPath, params), formData, method, includeAuth);
+    return api.upload<T>(resolvePath(rawPath, params), formData, method, includeAuth, headers);
 }
 
 interface StoredOp {

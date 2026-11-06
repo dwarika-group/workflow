@@ -465,6 +465,7 @@ export function useChainlistsLayoutViewModel() {
                 blueprint_id,
                 setting_internal_form_enabled,
                 setting_external_form_enabled,
+                setting_password_protect_form,
             }) => {
                 let updatedProject: ChainlistProjectData | undefined;
                 setProjects((prev) =>
@@ -474,7 +475,11 @@ export function useChainlistsLayoutViewModel() {
                             ...p,
                             form_settings: {
                                 ...p.form_settings,
-                                [blueprint_id]: { setting_internal_form_enabled, setting_external_form_enabled },
+                                [blueprint_id]: {
+                                    setting_internal_form_enabled,
+                                    setting_external_form_enabled,
+                                    setting_password_protect_form: setting_password_protect_form ?? null,
+                                },
                             },
                         };
                         return updatedProject;

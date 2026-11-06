@@ -3,8 +3,14 @@ import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
 import logger from 'util/logger.util';
 import { isResolutionBlocked } from 'util/fileUpload.util';
-import { isIndependentFormStep } from 'util/settings.util';
-import { emitToPublicProject, emitToUser, listPublicFormTargets } from 'core/emitter';
+import { isFormPasswordAccepted, isIndependentFormStep } from 'util/settings.util';
+import {
+    emitToPublicProject,
+    emitToPublicProjectSockets,
+    emitToUser,
+    emitToUsers,
+    listPublicFormTargets,
+} from 'core/emitter';
 import type { PublicFormMessage, PublicFormTarget } from 'core/socket';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { broadcastNewWorkspaceTasks } from './workspace/workspace.service';
@@ -69,9 +75,10 @@ import {
 } from './timeline/timeline.constants';
 import type {
     ShapedProject,
-    ProjectFormSettings,
+    ProjectFormSettingInput,
     CreateTimelineRowResult,
     PublicFormResult,
+    PublicFormNames,
     CascadeFinalizeResult,
     TaskFileResult,
     RowAttachmentResult,
@@ -87,6 +94,10 @@ type AttachmentType = 'photo' | 'document';
 
 const PUBLIC_FORM_UPDATE_EVENT = 'chainlists:public-form:update';
 const PUBLIC_FORM_UNAVAILABLE_EVENT = 'chainlists:public-form:unavailable';
+const lockedPublicFormMessage = (names: PublicFormNames | null): PublicFormMessage => ({
+    event: 'chainlists:public-form:locked',
+    data: names ?? {},
+});
 
 const requireStepDoer = async (
     stepId: string,
@@ -141,6 +152,7 @@ const resolveProjectForBlueprint = async (projectId: string, blueprintId: string
         blueprint_id: blueprintId,
         setting_internal_form_enabled: formSetting?.setting_internal_form_enabled ?? false,
         setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
+        setting_password_protect_form: formSetting?.setting_password_protect_form ?? null,
         blueprint: { name: blueprint.name, steps: blueprint.steps, form: blueprint.form },
     };
 };
@@ -197,10 +209,10 @@ const finalizeCascadeResult = async (
     };
 };
 
-export const fetchPublicForm = async (
+const loadPublicForm = async (
     projectId: string,
-    blueprintId: string | null = null,
-): Promise<PublicFormResult> => {
+    blueprintId: string | null,
+): Promise<{ form: PublicFormResult; password: string | null }> => {
     const project = await findPublicFormData(projectId);
     if (!project) throw err('Form could not be found.', 404);
 
@@ -233,32 +245,90 @@ export const fetchPublicForm = async (
             : (_max.serial_number ?? 0) + 1;
 
     return {
-        project_name: project.name,
-        blueprint_id: targetBlueprintId,
-        blueprint_name: targetBlueprintName,
-        form: targetForm,
-        setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
-        max_entries_reached: rowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT,
-        next_serial_number: nextSerialNumber,
+        form: {
+            project_name: project.name,
+            blueprint_id: targetBlueprintId,
+            blueprint_name: targetBlueprintName,
+            form: targetForm,
+            setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
+            max_entries_reached: rowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT,
+            next_serial_number: nextSerialNumber,
+        },
+        password: formSetting?.setting_password_protect_form ?? null,
     };
 };
 
-export const resolvePublicFormMessage = async ({
+export const fetchPublicForm = async (
+    projectId: string,
+    blueprintId: string | null = null,
+): Promise<PublicFormResult> => (await loadPublicForm(projectId, blueprintId)).form;
+
+const resolvePublicForm = async ({
     projectId,
     blueprintId,
-}: PublicFormTarget): Promise<PublicFormMessage | null> => {
+}: PublicFormTarget): Promise<{
+    message: PublicFormMessage;
+    password: string | null;
+    names: PublicFormNames | null;
+} | null> => {
     try {
-        return { event: PUBLIC_FORM_UPDATE_EVENT, data: await fetchPublicForm(projectId, blueprintId) };
+        const { form, password } = await loadPublicForm(projectId, blueprintId);
+        return {
+            message: { event: PUBLIC_FORM_UPDATE_EVENT, data: form },
+            password,
+            names: { project_name: form.project_name, blueprint_name: form.blueprint_name },
+        };
     } catch (e) {
-        if ((e as HttpError).code === 404) return { event: PUBLIC_FORM_UNAVAILABLE_EVENT, data: {} };
+        if ((e as HttpError).code === 404) {
+            return { message: { event: PUBLIC_FORM_UNAVAILABLE_EVENT, data: {} }, password: null, names: null };
+        }
         logger.warn(`[PublicForm] Could not resolve ${projectId}/${blueprintId}: ${(e as Error).message}`);
         return null;
     }
 };
 
+export const resolvePublicFormMessage = async (
+    target: PublicFormTarget,
+    password: string | null = null,
+): Promise<PublicFormMessage | null> => {
+    const resolved = await resolvePublicForm(target);
+    if (!resolved) return null;
+    return isFormPasswordAccepted(resolved.password, password)
+        ? resolved.message
+        : lockedPublicFormMessage(resolved.names);
+};
+
 export const broadcastPublicFormUpdate = async (projectId: string, blueprintId: string): Promise<void> => {
-    const message = await resolvePublicFormMessage({ projectId, blueprintId });
-    if (message) emitToPublicProject(projectId, blueprintId, message.event, message.data);
+    const resolved = await resolvePublicForm({ projectId, blueprintId });
+    if (!resolved) return;
+    const { message, password, names } = resolved;
+    if (password === null) return emitToPublicProject(projectId, blueprintId, message.event, message.data);
+    await emitToPublicProjectSockets(projectId, blueprintId, (given) =>
+        isFormPasswordAccepted(password, given) ? message : lockedPublicFormMessage(names),
+    );
+};
+
+export const emitFormSettingChange = async (
+    projectId: string,
+    blueprintId: string,
+    actorId: string | null = null,
+): Promise<void> => {
+    const [[project], writerIds] = await Promise.all([
+        findProjectsByIds([projectId]),
+        findChainlistsWriteEmployeeIds(),
+    ]);
+    const settings = project ? shapeFormSettings(project.form_settings)[blueprintId] : undefined;
+    if (!project || !settings) return;
+    const doerIds = computeEffectiveDoerIds(
+        project.doer_mode,
+        project.doer_list.map((d) => d.doer_id),
+        await findBlueprintDoerIds(project.blueprint.id),
+    );
+    emitToUsers([...writerIds, ...doerIds, ...(actorId ? [actorId] : [])], 'chainlists:project:form-setting:modify', {
+        project_id: projectId,
+        blueprint_id: blueprintId,
+        ...settings,
+    });
 };
 
 export const refreshPublicForms = async ({
@@ -516,7 +586,7 @@ const buildTaskAttachmentShowUrl = (
 
 export const setProjectFormSetting = async (
     id: string,
-    settings: ProjectFormSettings,
+    settings: ProjectFormSettingInput,
     isWrite: boolean = true,
     employeeId: string | null = null,
     blueprintId: string | null = null,

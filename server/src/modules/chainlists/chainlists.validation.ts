@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
+import { FORM_PASSWORD_MAX_CHARS, FORM_PASSWORD_PATTERN } from './timeline/timeline.constants';
 
 const attachmentFilename = z.string().regex(/^\d{26}\.(webp|pdf)$/);
 
@@ -47,6 +48,13 @@ export const iPublicRowCreate: ValidationSchema = { schema: formDataSchema, type
 const projectFormSettingUpdateSchema = z.object({
     setting_internal_form_enabled: z.boolean(),
     setting_external_form_enabled: z.boolean(),
+    setting_password_protect_form: z
+        .string()
+        .min(1)
+        .max(FORM_PASSWORD_MAX_CHARS)
+        .regex(FORM_PASSWORD_PATTERN, 'Password can only use letters, numbers and symbols, without spaces.')
+        .nullable()
+        .optional(),
     blueprint_id: z.string().cuid().optional(),
 });
 export const iProjectFormSettingUpdate: ValidationSchema = { schema: projectFormSettingUpdateSchema, type: 'body' };

@@ -1,5 +1,5 @@
 import { getIo, getPublicNamespace, parsePublicFormRoom, publicFormRoom } from './socket';
-import type { PublicFormTarget } from './socket';
+import type { PublicFormMessage, PublicFormTarget } from './socket';
 
 export const emitToUser = (userId: string, event: string, data: unknown): void => {
     const io = getIo();
@@ -25,6 +25,20 @@ export const emitToPublicProject = (projectId: string, blueprintId: string, even
     const ns = getPublicNamespace();
     if (!ns) return;
     ns.to(publicFormRoom(projectId, blueprintId)).emit(event, data);
+};
+
+export const emitToPublicProjectSockets = async (
+    projectId: string,
+    blueprintId: string,
+    messageFor: (password: string | null) => PublicFormMessage,
+): Promise<void> => {
+    const ns = getPublicNamespace();
+    if (!ns) return;
+    const sockets = await ns.in(publicFormRoom(projectId, blueprintId)).fetchSockets();
+    sockets.forEach((socket) => {
+        const { event, data } = messageFor((socket.data as { formPassword?: string | null }).formPassword ?? null);
+        socket.emit(event, data);
+    });
 };
 
 export const listPublicFormTargets = (): PublicFormTarget[] => {

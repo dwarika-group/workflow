@@ -626,6 +626,7 @@ enum PipelineBlueprintStepSettingType {
 enum PipelineProjectSettingType {
     INTERNAL_FORM_ENABLED
     EXTERNAL_FORM_ENABLED
+    PASSWORD_PROTECT_FORM
 }
 
 enum PipelineSettingStatus {
@@ -805,6 +806,7 @@ model PipelineProjectSetting {
     project PipelineProject @relation(fields: [project_id], references: [id], onDelete: Cascade)
     blueprint_id String
     blueprint PipelineBlueprint @relation(fields: [blueprint_id], references: [id], onDelete: Cascade)
+    password String? @db.VarChar(25)
     name PipelineProjectSettingType
     status Boolean @default(false)
     created_at DateTime @default(now())

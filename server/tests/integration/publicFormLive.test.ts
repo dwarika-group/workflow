@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import http from 'http';
 import Module from 'node:module';
-import { getPublicNamespace, publicFormRoom, setPublicFormResolver, setup } from 'core/socket';
+import { getIo, getPublicNamespace, publicFormRoom, setPublicFormResolver, setup } from 'core/socket';
 import { prisma } from 'config/database.config';
 import {
     addTimelineRow,
     broadcastPublicFormUpdate,
+    emitFormSettingChange,
     refreshPublicForms,
     resolvePublicFormMessage,
     setProjectFormSetting,
@@ -20,10 +21,16 @@ import {
 } from 'modules/pipelines/blueprints/blueprints.service';
 import { deleteProject, updateProject } from 'modules/pipelines/projects/projects.service';
 import { scheduleRepeating } from 'modules/pipelines/repeating/repeating.service';
-import { createScope, createBlueprint, createProject, pickEmployees } from '../fixtures';
+import { createScope, createBlueprint, createEmployee, createProject, pickEmployees } from '../fixtures';
 
 const UPDATE = 'chainlists:public-form:update';
 const UNAVAILABLE = 'chainlists:public-form:unavailable';
+const LOCKED = 'chainlists:public-form:locked';
+const PASSWORD = 'Open#25';
+const LOCKED_NAMES = {
+    project_name: expect.stringMatching(/^Test public form live project /),
+    blueprint_name: expect.stringMatching(/^Test public form live /),
+};
 const LAZY_PROJECTS_SERVICE = 'modules/pipelines/projects/projects.service';
 const SOCKET_ID = 'public-form-test-listener';
 
@@ -57,6 +64,7 @@ const connectSocket = () => {
     const socket = {
         id: 'fake-socket',
         connected: true,
+        data: {} as Record<string, unknown>,
         on: vi.fn((event: string, handler: (payload: unknown) => Promise<void>) => handlers.set(event, handler)),
         join: vi.fn(),
         emit: vi.fn(),
@@ -318,5 +326,94 @@ describe('what live forms are told', () => {
 
         await removeBlueprintStep(link.step.id);
         expect(lastTo(room)?.event).toBe(UNAVAILABLE);
+    });
+});
+
+describe('password protected forms', () => {
+    const protect = (projectId: string, password: string | null) =>
+        setProjectFormSetting(projectId, { ...settings(true, true), setting_password_protect_form: password });
+
+    it('sends the form only to a join that brings the right password', async () => {
+        const { projectId, blueprintId } = await setupProject();
+        await upsertProjectFormSetting(projectId, blueprintId, {
+            ...settings(true, true),
+            setting_password_protect_form: PASSWORD,
+        });
+
+        const missing = connectSocket();
+        await missing.join({ projectId, blueprintId });
+        const wrong = connectSocket();
+        await wrong.join({ projectId, blueprintId, password: 'open#25' });
+        const right = connectSocket();
+        await right.join({ projectId, blueprintId, password: PASSWORD });
+
+        for (const locked of [missing, wrong]) {
+            expect(locked.socket.emit).toHaveBeenCalledWith(LOCKED, LOCKED_NAMES);
+            expect(Object.keys(locked.socket.emit.mock.calls[0]![1] as object).sort()).toEqual([
+                'blueprint_name',
+                'project_name',
+            ]);
+            expect(locked.socket.emit).not.toHaveBeenCalledWith(UPDATE, expect.anything());
+        }
+        expect(right.socket.emit).toHaveBeenCalledWith(UPDATE, expect.objectContaining({ blueprint_id: blueprintId }));
+        expect(right.socket.data.formPassword).toBe(PASSWORD);
+    });
+
+    it('delivers live updates per socket while a password is set, and to the whole room once it is removed', async () => {
+        const { projectId, blueprintId, room } = await setupProject();
+        const holder = { data: { formPassword: PASSWORD }, emit: vi.fn() };
+        const stranger = { data: { formPassword: null }, emit: vi.fn() };
+        const inSpy = vi
+            .spyOn(namespace(), 'in')
+            .mockReturnValue({ fetchSockets: async () => [holder, stranger] } as never);
+        try {
+            await protect(projectId, PASSWORD);
+
+            expect(holder.emit).toHaveBeenCalledWith(UPDATE, expect.objectContaining({ blueprint_id: blueprintId }));
+            expect(stranger.emit).toHaveBeenCalledWith(LOCKED, LOCKED_NAMES);
+            expect(stranger.emit).not.toHaveBeenCalledWith(UPDATE, expect.anything());
+            expect(lastTo(room, UPDATE)).toBeUndefined();
+
+            await protect(projectId, null);
+            expect(lastTo(room, UPDATE)?.data).toMatchObject({ blueprint_id: blueprintId });
+        } finally {
+            inSpy.mockRestore();
+        }
+    });
+
+    it('never puts the password in the public form payload', async () => {
+        const { projectId, blueprintId, room } = await setupProject();
+        await protect(projectId, null);
+
+        expect(JSON.stringify(lastTo(room, UPDATE)?.data)).not.toContain('password');
+        expect(Object.keys((await resolvePublicFormMessage({ projectId, blueprintId }))!.data as object)).not.toContain(
+            'setting_password_protect_form',
+        );
+    });
+
+    it('tells only the people who can see the project about a new password', async () => {
+        const { doerId, projectId, blueprintId } = await setupProject();
+        const outsider = await createEmployee(scope, 'form password outsider');
+        await upsertProjectFormSetting(projectId, blueprintId, {
+            ...settings(true, true),
+            setting_password_protect_form: PASSWORD,
+        });
+        const sent: { rooms: string[]; event: string; data: Record<string, unknown> }[] = [];
+        const toSpy = vi.spyOn(getIo()!, 'to').mockImplementation(((rooms: string | string[]) => ({
+            emit: (event: string, data: Record<string, unknown>) => sent.push({ rooms: [rooms].flat(), event, data }),
+        })) as never);
+        try {
+            await emitFormSettingChange(projectId, blueprintId);
+        } finally {
+            toSpy.mockRestore();
+        }
+
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toMatchObject({
+            event: 'chainlists:project:form-setting:modify',
+            data: { project_id: projectId, blueprint_id: blueprintId, setting_password_protect_form: PASSWORD },
+        });
+        expect(sent[0]!.rooms).toContain(`user:${doerId}`);
+        expect(sent[0]!.rooms).not.toContain(`user:${outsider.id}`);
     });
 });

@@ -25,7 +25,7 @@ export interface PublicFormMessage {
     data: unknown;
 }
 
-type PublicFormResolver = (target: PublicFormTarget) => Promise<PublicFormMessage | null>;
+type PublicFormResolver = (target: PublicFormTarget, password: string | null) => Promise<PublicFormMessage | null>;
 
 let io: Server | undefined;
 let resolvePublicForm: PublicFormResolver | undefined;
@@ -39,6 +39,11 @@ const parsePublicFormTarget = (payload: unknown): PublicFormTarget | null => {
     if (typeof projectId !== 'string' || !PUBLIC_FORM_ID.test(projectId)) return null;
     if (typeof blueprintId !== 'string' || !PUBLIC_FORM_ID.test(blueprintId)) return null;
     return { projectId, blueprintId };
+};
+
+const parsePublicFormPassword = (payload: unknown): string | null => {
+    const { password } = (payload ?? {}) as { password?: unknown };
+    return typeof password === 'string' && password !== '' ? password : null;
 };
 
 export const setup = (httpServer: HttpServer): Server => {
@@ -75,9 +80,11 @@ export const setup = (httpServer: HttpServer): Server => {
         socket.on('join', async (payload: unknown) => {
             const target = parsePublicFormTarget(payload);
             if (!target) return;
+            const password = parsePublicFormPassword(payload);
+            socket.data.formPassword = password;
             socket.join(publicFormRoom(target.projectId, target.blueprintId));
             try {
-                const message = await resolvePublicForm?.(target);
+                const message = await resolvePublicForm?.(target, password);
                 if (message && socket.connected) socket.emit(message.event, message.data);
             } catch (error) {
                 logger.warn(`[Socket] ${socket.id} public form sync failed: ${(error as Error).message}`);

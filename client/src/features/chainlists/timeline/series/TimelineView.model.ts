@@ -43,6 +43,7 @@ export const canSafelyExpand = (el: HTMLElement): boolean => {
 export const DEFAULT_FORM_SETTING: ChainlistFormSetting = {
     setting_internal_form_enabled: false,
     setting_external_form_enabled: false,
+    setting_password_protect_form: null,
 };
 
 export const getFormSettingsDialogValue = (
@@ -61,7 +62,8 @@ export const getFormSettingForceEnable = (
 
 export const isSameFormSetting = (a: ChainlistFormSetting, b: ChainlistFormSetting): boolean =>
     a.setting_internal_form_enabled === b.setting_internal_form_enabled &&
-    a.setting_external_form_enabled === b.setting_external_form_enabled;
+    a.setting_external_form_enabled === b.setting_external_form_enabled &&
+    (a.setting_password_protect_form ?? null) === (b.setting_password_protect_form ?? null);
 
 export const isFormSettingPending = (blueprintId: string | null, pendingBlueprintIds: Set<string>): boolean =>
     !!blueprintId && pendingBlueprintIds.has(blueprintId);

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { PipelineBlueprintStepSettingType, PipelineProjectSettingType, PipelineSettingStatus } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 
@@ -26,9 +27,10 @@ export const SETTING_ROWS_SELECT = {
 export interface ProjectSettingRow {
     name: string;
     status: boolean;
+    password?: string | null;
 }
 
-export const PROJECT_SETTING_ROWS_SELECT = { select: { name: true, status: true } } as const;
+export const PROJECT_SETTING_ROWS_SELECT = { select: { name: true, status: true, password: true } } as const;
 
 type StepValueName = 'FILE_UPLOAD' | 'YES_ACTION' | 'NO_ACTION' | 'SKIP_ACTION';
 type StepFlagName = Exclude<PipelineBlueprintStepSettingType, StepValueName>;
@@ -71,14 +73,18 @@ export interface StepValues {
 
 export type StepSettings = StepFlags & StepValues;
 
+type ProjectFlagName = Exclude<PipelineProjectSettingType, 'PASSWORD_PROTECT_FORM'>;
+
 export const PROJECT_SETTING_KEYS = {
     INTERNAL_FORM_ENABLED: 'setting_internal_form_enabled',
     EXTERNAL_FORM_ENABLED: 'setting_external_form_enabled',
-} as const satisfies Record<PipelineProjectSettingType, string>;
+} as const satisfies Record<ProjectFlagName, string>;
 
-export const PROJECT_SETTING_NAMES = Object.keys(PROJECT_SETTING_KEYS) as PipelineProjectSettingType[];
+export const PROJECT_SETTING_NAMES = Object.keys(PROJECT_SETTING_KEYS) as ProjectFlagName[];
 
 export type ProjectFlags = { [N in keyof typeof PROJECT_SETTING_KEYS as (typeof PROJECT_SETTING_KEYS)[N]]: boolean };
+
+export type ProjectFormSettings = ProjectFlags & { setting_password_protect_form: string | null };
 
 const findRow = (rows: readonly SettingRow[], name: string): SettingRow | undefined =>
     rows.find((row) => row.name === name);
@@ -285,12 +291,25 @@ export const clearFirstPositionSettings = {
     },
 } satisfies Prisma.PipelineBlueprintStepUpdateInput;
 
+export const readProjectFormSettings = (rows: readonly ProjectSettingRow[]): ProjectFormSettings => ({
+    ...readProjectFlags(rows),
+    setting_password_protect_form:
+        rows.find((row) => row.name === PipelineProjectSettingType.PASSWORD_PROTECT_FORM)?.password ?? null,
+});
+
+const passwordDigest = (value: string): Buffer => crypto.createHash('sha256').update(value).digest();
+
+export const isFormPasswordAccepted = (expected: string | null, given: string | null): boolean =>
+    expected === null || (given !== null && crypto.timingSafeEqual(passwordDigest(expected), passwordDigest(given)));
+
 export const shapeFormSettings = (
     rows: readonly (ProjectSettingRow & { blueprint_id: string })[],
-): Record<string, ProjectFlags> => {
+): Record<string, ProjectFormSettings> => {
     const byBlueprint = new Map<string, ProjectSettingRow[]>();
     for (const row of rows) byBlueprint.set(row.blueprint_id, [...(byBlueprint.get(row.blueprint_id) ?? []), row]);
-    return Object.fromEntries([...byBlueprint].map(([blueprintId, list]) => [blueprintId, readProjectFlags(list)]));
+    return Object.fromEntries(
+        [...byBlueprint].map(([blueprintId, list]) => [blueprintId, readProjectFormSettings(list)]),
+    );
 };
 
 export const projectSettingRows = (flags: ProjectFlags): { name: PipelineProjectSettingType; status: boolean }[] =>

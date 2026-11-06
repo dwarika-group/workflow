@@ -43,11 +43,13 @@ As with every update, you will need to sign in again once it is released.
 **Password protected form links**
 
 - **Form settings** has a new toggle, **Password Protect Responses**, under **Accept External Responses**. The two work independently.
-- Turning it on fills in a random 10-character password above the **Form Link**, with small letters, capital letters and numbers. The eye icon shows or hides it, and the copy icon copies it.
+- Turning it on fills in a random 10-character password above the **Form Link**, with small letters, capital letters and numbers.
 - You can type your own instead: up to 25 letters, numbers or symbols, with no spaces. An empty password shows "Password is required.".
+- The eye icon shows or hides the password, and the copy icon copies it.
 - Each form has its own password. A linked blueprint with its own form gets a separate one.
-- The public form page asks for the password before it opens. A wrong one shows "Incorrect password.".
-- Tools that use the API send it in the `X-Form-Password` header, shown in **Form settings** as **Header**.
+- The public form page shows the project and blueprint names, then asks for the password. A wrong one shows "Incorrect password.".
+- If the password changes while the page is open, it asks for the new one and keeps what was typed.
+- Tools that use the API send it in the `X-Form-Password` header, shown in **Form settings** as **Header**. The eye icon hides the password there too, and copying always copies the real one.
 - **Form submit** inside the app never asks for it.
 
 **Choose Doer**

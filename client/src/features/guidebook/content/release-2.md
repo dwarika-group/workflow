@@ -1,6 +1,6 @@
 # Chapter 1 — About This Release
 
-Release 2 is the next release. It is **not live yet**. It includes every change made after Release 1, up to **5 November 2026**.
+Release 2 is the next release. It is **not live yet**. It includes every change made after Release 1, up to **6 November 2026**.
 
 Highlights:
 
@@ -9,6 +9,7 @@ Highlights:
 - Chainlists Write users can submit a project's form from the timeline.
 - Clearer rules for who picks the doer on **Choose Doer** steps.
 - Timeline entries that share a serial number keep the newest on top.
+- A new **Changelog** tab in the Guidebook lists what changed in each release.
 
 As with every update, you will need to sign in again once it is released.
 
@@ -76,6 +77,22 @@ Only whoever did the step before can pick the doer. Write access does not grant 
 
 ---
 
-# Chapter 5 — Fixes
+# Chapter 5 — Guidebook and Toasts
+
+**Guidebook**
+
+- A new **Changelog** tab lists what changed in each release, newest first.
+- Open a release with **Preview** in its card's options menu, the same way as a guide.
+- The **Basics** and **Others** tabs have new icons.
+
+**Toasts**
+
+- Toasts are the messages at the bottom of the screen, such as an **Undo** countdown.
+- They now have the same color as the list of past searches under the search bar. Before, they were near-black in both modes.
+- In light mode they are light, with dark text. In dark mode they are dark, with white text.
+
+---
+
+# Chapter 6 — Fixes
 
 - Fixed a rare problem that could briefly take the app offline when an entry was removed just as it was created.

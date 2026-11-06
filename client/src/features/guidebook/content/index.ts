@@ -124,10 +124,10 @@ const guides: GuideDefinition[] = [
         key: 'release-2',
         title: 'Release 2',
         description:
-            'Upcoming release with every change after Release 1. Live updates that no longer stop, an instant preview of your own permission changes, Form submit for Chainlists Write users, and timeline fixes.',
-        date: '05-11-2026',
+            'Upcoming release with every change after Release 1. Live updates that no longer stop, an instant preview of your own permission changes, Form submit for Chainlists Write users, timeline fixes and a new Changelog tab.',
+        date: '06-11-2026',
         file: 'release-2.md',
-        chapters: 5,
+        chapters: 6,
         type: 'changelog',
     },
     {

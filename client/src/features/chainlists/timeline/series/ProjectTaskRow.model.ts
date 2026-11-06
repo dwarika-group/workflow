@@ -175,6 +175,7 @@ export const getStepCardTraits = (
     index: number,
     currentEmployeeId: string | null,
     isStepSwapPending: boolean,
+    rowCreatedAt?: string,
 ): StepCardTraits => {
     const { step, point } = orderedPoints[index]!;
     let previousIndex = index - 1;
@@ -229,11 +230,19 @@ export const getStepCardTraits = (
                 (getEffectiveJumpTargetPosition(earlierStep, earlierPoint, stepById) ?? -Infinity) > step.position,
         );
 
-    const isPendingAssignment = traits.chooseDoer && isFuture && previousReachedNext && !isSkipped && !isJumpSkipped;
+    const lastReached = [...earlierPoints]
+        .reverse()
+        .find(({ point: earlierPoint }) => earlierPoint.planned_at !== null || earlierPoint.resolution !== null);
+    const movedOnAt = lastReached ? lastReached.point.resolved_at : (rowCreatedAt ?? null);
+    const isAddedLater =
+        isFuture && point.resolution === null && !!movedOnAt && isAfterInstant(step.created_at, movedOnAt);
+
+    const isPendingAssignment =
+        traits.chooseDoer && isFuture && previousReachedNext && !isSkipped && !isJumpSkipped && !isAddedLater;
 
     const variant: StepCardVariant = isPendingAssignment
         ? 'pendingAssignment'
-        : isSkipped || isJumpSkipped
+        : isSkipped || isJumpSkipped || isAddedLater
           ? 'skipped'
           : isFuture
             ? 'future'

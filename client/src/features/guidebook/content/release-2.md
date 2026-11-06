@@ -72,6 +72,7 @@ Only whoever did the step before can pick the doer. Write access does not grant 
 - The order holds during the undo window, after saving, when someone else adds an entry, and after a refresh.
 - A Timeline tab whose project was deleted, or that you can no longer open, now closes the next time it loads. It no longer comes back after every refresh.
 - Read users no longer see an empty gap where the **Remove** button would be on an entry's start card.
+- A step added to a blueprint after an entry had already moved past it, or finished, now shows as skipped instead of an empty card.
 
 **Workspace**
 

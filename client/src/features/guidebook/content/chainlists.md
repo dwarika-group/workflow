@@ -107,7 +107,7 @@ A row created by a repeating schedule has two answers of its own: **Frequency** 
 | **Utility** | A step with Utility Mode on (see the Pipelines guide). It shows only a remarks box and **Preview** / **Upload** buttons, as the step allows. It has no timestamps and no **Status** field. It completes itself and never blocks the chain. Its doers can still add remarks and files afterwards. |
 | **Link** | Stands for a Link step (see the Pipelines guide). Details are below. |
 | **Pending Assignment** | A Choose Doer step that the chain has just reached. It still needs a doer to be picked (Chapter 5). |
-| **Skipped** | A Choose Doer step that was skipped instead of assigned. Also any step that a **Continue (Jump)** bypassed on its way to a later step (Chapter 4). |
+| **Skipped** | A Choose Doer step that was skipped instead of assigned. Also any step that a **Continue (Jump)** bypassed on its way to a later step (Chapter 4). Also a step added to the blueprint after the entry had already moved past it or finished. |
 
 **The Link card**
 

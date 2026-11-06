@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { usePreviewContext } from 'providers/PreviewProvider';
+import { useMemo, useState } from 'react';
+import { usePreviewSource } from 'providers/PreviewProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import type { PreviewFile } from 'providers/PreviewProvider';
 import type { TaskAttachment } from 'features/chainlists/shared/series/Task.types';
+import { taskFilesPreviewKey } from './ProjectTaskRow.model';
 
 const MAX_STEP_FILES = 10;
 
@@ -32,21 +33,16 @@ export function useTaskAttachmentsViewModel({
     removeDisabled,
 }: UseTaskAttachmentsArgs) {
     const { enqueue } = useToastContext();
-    const { open: openPreviewDialog, update: updatePreviewDialog } = usePreviewContext();
     const [uploading, setUploading] = useState(false);
     const [previewLoading, setPreviewLoading] = useState(false);
-    const isFirstRender = useRef(true);
 
     const fileCount = fileAttachmentsOf(attachments).length;
     const atMax = fileCount >= MAX_STEP_FILES;
-
-    useEffect(() => {
-        if (isFirstRender.current) {
-            isFirstRender.current = false;
-            return;
-        }
-        updatePreviewDialog(taskId, buildPreviewFiles(attachments));
-    }, [taskId, attachments, updatePreviewDialog]);
+    const previewFiles = useMemo(() => buildPreviewFiles(attachments), [attachments]);
+    const openPreviewDialog = usePreviewSource(taskFilesPreviewKey(taskId), previewFiles, {
+        onRemove: onDeleteAttachment && ((file: PreviewFile) => onDeleteAttachment(taskId, file.url ?? '')),
+        removeDisabled,
+    });
 
     const handleFilesSelected = (files: File[]) => {
         if (files.length === 0) return;
@@ -60,11 +56,7 @@ export function useTaskAttachmentsViewModel({
 
     const openPreview = () => {
         setPreviewLoading(true);
-        openPreviewDialog(buildPreviewFiles(attachments), {
-            key: taskId,
-            onRemove: onDeleteAttachment && ((file) => onDeleteAttachment(taskId, file.url ?? '')),
-            removeDisabled,
-        })
+        openPreviewDialog()
             .catch(() => enqueue({ message: 'Failed to load preview' }))
             .finally(() => setPreviewLoading(false));
     };

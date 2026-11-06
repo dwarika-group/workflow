@@ -242,7 +242,7 @@ More about files:
 
 - If a selection would take the step past 10 files, none of it is uploaded. A message tells you.
 - You can keep adding files after answering **Yes**, but not after **No**.
-- To delete an uploaded file, open the preview. You are asked "Do you really want to remove this file?" Deleting needs write access to Chainlists. Uploading only needed you to be the doer.
+- To delete an uploaded file, open the preview and choose **Remove** from the file's **Options** button. You are asked "Do you really want to remove this file?" Deleting needs write access to Chainlists. Uploading only needed you to be the doer.
 
 **Remarks**
 

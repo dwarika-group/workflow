@@ -92,7 +92,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Create and manage employee records, roles, permissions, and documents in one place. Keep each profile current with designations and access levels, and onboard or offboard team members as needed.',
-        date: '04-11-2026',
+        date: '06-11-2026',
         file: 'employees.md',
         chapters: 7,
         type: 'basics',

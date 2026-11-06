@@ -381,11 +381,41 @@ export const findRowForAttachment = (id: string) =>
         },
     });
 
-export const updateRowFormData = (id: string, formData: Prisma.JsonValue): Promise<RowRow> =>
-    prisma.chainlistRow.update({
+const lockRow = (tx: Prisma.TransactionClient, id: string) =>
+    tx.$queryRaw`SELECT 1 FROM "ChainlistRow" WHERE id = ${id} FOR UPDATE`;
+
+const lockTask = (tx: Prisma.TransactionClient, id: string) =>
+    tx.$queryRaw`SELECT 1 FROM "ChainlistRowTask" WHERE id = ${id} FOR UPDATE`;
+
+const readLockedTask = async (tx: Prisma.TransactionClient, id: string) => {
+    await lockTask(tx, id);
+    return tx.chainlistRowTask.findUnique({
         where: { id },
-        data: { form_data: formData as Prisma.InputJsonValue },
-        select: ROW_SELECT,
+        select: { attachments: true, completed_at: true, cancelled_at: true },
+    });
+};
+
+const attachmentsOf = (task: { attachments: Prisma.JsonValue }): TaskAttachment[] =>
+    (task.attachments as TaskAttachment[] | null) ?? [];
+
+export const changeRowFormData = (
+    id: string,
+    change: (formData: Prisma.JsonValue) => Prisma.JsonValue | undefined,
+): Promise<{ row: RowRow; changed: boolean }> =>
+    prisma.$transaction(async (tx) => {
+        await lockRow(tx, id);
+        const locked = await tx.chainlistRow.findUnique({ where: { id }, select: { form_data: true } });
+        if (!locked) throw err('Row could not be found.', 404);
+        const next = change(locked.form_data);
+        const row =
+            next !== undefined
+                ? await tx.chainlistRow.update({
+                      where: { id },
+                      data: { form_data: next as Prisma.InputJsonValue },
+                      select: ROW_SELECT,
+                  })
+                : await tx.chainlistRow.findUniqueOrThrow({ where: { id }, select: ROW_SELECT });
+        return { row, changed: next !== undefined };
     });
 
 export const findTaskForResolve = (id: string) =>
@@ -433,11 +463,23 @@ export const findTaskForFileUpload = (id: string) =>
         })
         .then((task) => task && withTaskStepSettings(task));
 
-export const appendTaskAttachments = (id: string, attachments: TaskAttachment[]): Promise<TaskRow> =>
-    prisma.chainlistRowTask.update({
-        where: { id },
-        data: { attachments: attachments as unknown as Prisma.InputJsonValue },
-        select: TASK_SELECT,
+export const changeTaskAttachments = (
+    id: string,
+    change: (attachments: TaskAttachment[]) => TaskAttachment[] | undefined,
+): Promise<{ task: TaskRow; changed: boolean }> =>
+    prisma.$transaction(async (tx) => {
+        const locked = await readLockedTask(tx, id);
+        if (!locked) throw err('Task could not be found.', 404);
+        const next = change(attachmentsOf(locked));
+        const task =
+            next !== undefined
+                ? await tx.chainlistRowTask.update({
+                      where: { id },
+                      data: { attachments: next as unknown as Prisma.InputJsonValue },
+                      select: TASK_SELECT,
+                  })
+                : await tx.chainlistRowTask.findUniqueOrThrow({ where: { id }, select: TASK_SELECT });
+        return { task, changed: next !== undefined };
     });
 
 export const findRowForRemove = (id: string) =>
@@ -489,9 +531,14 @@ export const resolveTaskWithCascade = (
     field: 'completed_at' | 'cancelled_at',
     at: Date,
     ctx: CascadeContext,
-    attachments?: TaskAttachment[],
+    settleAttachments: (attachments: TaskAttachment[]) => TaskAttachment[] | undefined,
 ) =>
     prisma.$transaction(async (tx) => {
+        const locked = await readLockedTask(tx, id);
+        const attachments =
+            locked && !locked.completed_at && !locked.cancelled_at
+                ? settleAttachments(attachmentsOf(locked))
+                : undefined;
         const result = await tx.chainlistRowTask.updateMany({
             where: { id, completed_at: null, cancelled_at: null },
             data: {

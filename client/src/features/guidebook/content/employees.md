@@ -59,7 +59,7 @@ The profile uses the same tabs as the create form (Chapter 3):
 
 **Photo and ID card**
 
-- Click the employee's photo to see it full size in a **Preview** window. It has **Download** and **Print** buttons.
+- Click the employee's photo to see it full size in a **Preview** window. Its **Options** button (top right) has **Download**.
 - Beside the photo, a **Preview ID** button appears once the employee has a photo, phone number, email address and blood group on file.
 - It makes an identity card as a PNG image. The card shows the photo, name, designation, contact number, email address and blood group. You can download or print it from the same window.
 - On the **Records** tab, the eye icon on a row opens that row's PDF the same way.
@@ -182,7 +182,7 @@ Files:
 
 - A PDF added to a new row is uploaded after the employee is saved. The retry behaviour is the same as for the photo (3.1).
 - When you modify an employee, choosing a PDF for a row that is already saved uploads it straight away.
-- Opening a saved file's preview offers **Remove**. After you confirm, a **Record will be removed** notice appears with a 30-second **Undo**.
+- Opening a saved file's preview offers **Remove** in its **Options** button. After you confirm, a **Record will be removed** notice appears with a 30-second **Undo**.
 - The row's red **Remove** icon deletes the whole row when you save.
 
 ## 3.6 Members

@@ -14,6 +14,9 @@ import type {
 
 export const TIMELINE_DATE_FORMAT = 'DD/MM HH:mm';
 
+export const rowFilesPreviewKey = (rowId: string): string => `row-files:${rowId}`;
+export const taskFilesPreviewKey = (taskId: string): string => `task-files:${taskId}`;
+
 export const actionIconBoxSx = {
     width: 56,
     height: 56,

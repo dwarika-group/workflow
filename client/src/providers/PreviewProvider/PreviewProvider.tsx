@@ -1,16 +1,23 @@
 import { createContext, useContext, useMemo, useState, lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { usePreviewViewModel } from './PreviewProvider.viewmodel';
-import type { PreviewContextValue } from './PreviewProvider.types';
+import type { PreviewActionsValue, PreviewContextValue } from './PreviewProvider.types';
 
 const PreviewDialog = lazy(() => import('components/Dialog/PreviewDialog').then((m) => ({ default: m.PreviewDialog })));
 
-const PreviewContext = createContext<PreviewContextValue | null>(null);
+const PreviewActionsContext = createContext<PreviewActionsValue | null>(null);
+const PreviewOpenContext = createContext(false);
 
-export function usePreviewContext() {
-    const ctx = useContext(PreviewContext);
-    if (!ctx) throw new Error('usePreviewContext must be used within PreviewProvider');
+export function usePreviewActions(): PreviewActionsValue {
+    const ctx = useContext(PreviewActionsContext);
+    if (!ctx) throw new Error('usePreviewActions must be used within PreviewProvider');
     return ctx;
+}
+
+export function usePreviewContext(): PreviewContextValue {
+    const actions = usePreviewActions();
+    const isOpen = useContext(PreviewOpenContext);
+    return useMemo(() => ({ ...actions, isOpen }), [actions, isOpen]);
 }
 
 export function PreviewProvider({ children }: { children: ReactNode }) {
@@ -18,10 +25,12 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
         files,
         isOpen,
         confirmTarget,
-        onRemove,
+        canRemove,
         removeDisabled,
         open,
-        update,
+        publish,
+        withdraw,
+        rekey,
         close,
         handleWheel,
         requestRemove,
@@ -29,20 +38,20 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
         confirmRemove,
         handleDownload,
     } = usePreviewViewModel();
-    const value = useMemo(() => ({ isOpen, open, update, close }), [isOpen, open, update, close]);
+    const actions = useMemo(() => ({ open, publish, withdraw, rekey, close }), [open, publish, withdraw, rekey, close]);
 
     const [everOpened, setEverOpened] = useState(isOpen);
     if (isOpen && !everOpened) setEverOpened(true);
 
     return (
-        <PreviewContext.Provider value={value}>
-            {children}
+        <PreviewActionsContext.Provider value={actions}>
+            <PreviewOpenContext.Provider value={isOpen}>{children}</PreviewOpenContext.Provider>
             {everOpened && (
                 <Suspense fallback={null}>
                     <PreviewDialog
                         isOpen={isOpen}
                         files={files}
-                        onRemove={onRemove}
+                        canRemove={canRemove}
                         removeDisabled={removeDisabled}
                         confirmTarget={confirmTarget}
                         onClose={close}
@@ -54,6 +63,6 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
                     />
                 </Suspense>
             )}
-        </PreviewContext.Provider>
+        </PreviewActionsContext.Provider>
     );
 }

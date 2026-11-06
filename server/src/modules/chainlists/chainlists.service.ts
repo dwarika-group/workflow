@@ -60,11 +60,11 @@ import {
     resolveTaskWithCascade,
     resolveChooseDoor,
     findTaskForFileUpload,
-    appendTaskAttachments,
+    changeTaskAttachments,
     findTaskForRemarks,
     saveTaskRemarks,
     findRowForAttachment,
-    updateRowFormData,
+    changeRowFormData,
 } from './timeline/timeline.model';
 import type { TaskRow } from './timeline/timeline.model';
 import {
@@ -633,10 +633,12 @@ export const resolveTaskSubmission = async (
     if (existing.step.setting_utility_mode) throw err('Utility steps cannot be resolved.', 409);
     if (existing.completed_at || existing.cancelled_at) throw err('Task has already been resolved.', 409);
     if (existing.planned_at === null) throw err('Task not active yet.', 409);
-    const currentAttachments = (existing.attachments as TaskAttachment[] | null) ?? [];
-    if (isResolutionBlocked(existing.step.setting_file_upload, resolution, currentAttachments.length > 0)) {
-        throw err(`File required to ${resolution === 'COMPLETED' ? 'complete' : 'cancel'}.`, 422);
-    }
+    const requireFilesIfNeeded = (attachments: TaskAttachment[]) => {
+        if (isResolutionBlocked(existing.step.setting_file_upload, resolution, attachments.length > 0)) {
+            throw err(`File required to ${resolution === 'COMPLETED' ? 'complete' : 'cancel'}.`, 422);
+        }
+    };
+    requireFilesIfNeeded((existing.attachments as TaskAttachment[] | null) ?? []);
     if (existing.step.setting_record_location && (lat === undefined || lng === undefined)) {
         throw err('Location required for step.', 422);
     }
@@ -659,11 +661,12 @@ export const resolveTaskSubmission = async (
         formData: existing.row.form_data,
         serialNumber: existing.row.serial_number,
     };
-    const attachments =
-        lat !== undefined && lng !== undefined
-            ? [...currentAttachments.filter((a) => a.type !== 'location'), { type: 'location' as const, lat, lng }]
+    const cascadeResult = await resolveTaskWithCascade(taskId, field, at, ctx, (attachments) => {
+        requireFilesIfNeeded(attachments);
+        return lat !== undefined && lng !== undefined
+            ? [...attachments.filter((a) => a.type !== 'location'), { type: 'location' as const, lat, lng }]
             : undefined;
-    const cascadeResult = await resolveTaskWithCascade(taskId, field, at, ctx, attachments);
+    });
 
     return finalizeCascadeResult(existing.project_id, cascadeResult);
 };
@@ -764,7 +767,10 @@ export const addTaskAttachments = async (
 
     let task: TaskRow;
     try {
-        task = await appendTaskAttachments(taskId, [...currentAttachments, ...uploaded]);
+        ({ task } = await changeTaskAttachments(taskId, (attachments) => {
+            if (attachments.length + uploaded.length > MAX_STEP_FILES) throw err('File limit has been reached.', 409);
+            return [...attachments, ...uploaded];
+        }));
     } catch (e) {
         await Promise.all(uploaded.map((a) => deleteChainlistFile('task', a.type, parseChainlistFilename(a.url))));
         throw e;
@@ -782,16 +788,13 @@ export const removeTaskAttachment = async (
     const existing = await findTaskForFileUpload(taskId);
     if (!existing) throw err('Task could not be found.', 404);
 
-    const currentAttachments = (existing.attachments as TaskAttachment[] | null) ?? [];
-    const target = currentAttachments.find((a) => a.type !== 'location' && a.url === url);
-    if (!target) throw err('File could not be found.', 404);
-    if (target.type !== type) throw err('File type does not match.', 400);
-
-    const task = await appendTaskAttachments(
-        taskId,
-        currentAttachments.filter((a) => a.type === 'location' || a.url !== url),
-    );
-    await deleteChainlistFile('task', type, parseChainlistFilename(url));
+    const { task, changed } = await changeTaskAttachments(taskId, (attachments) => {
+        const target = attachments.find((a) => a.type !== 'location' && a.url === url);
+        if (!target) return undefined;
+        if (target.type !== type) throw err('File type does not match.', 400);
+        return attachments.filter((a) => a.type === 'location' || a.url !== url);
+    });
+    if (changed) await deleteChainlistFile('task', type, parseChainlistFilename(url));
     await redis.del(WORKSPACE_TASK_KEY(taskId));
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
@@ -814,14 +817,14 @@ export const removeRowAttachment = async (
     const field = findAttachmentField(form, type);
     if (!field) throw err('Field could not be found.', 404);
 
-    const formData = (existing.form_data as FormDataEntry[] | null) ?? [];
-    const dataField = formData.find((f) => f.label === field.label);
-    const urls = dataField && Array.isArray(dataField.data) ? dataField.data : [];
-    if (!urls.includes(url)) throw err(`${type === 'photo' ? 'Photo' : 'Document'} could not be found.`, 404);
-
-    const updatedFormData = formData.map((f) => (f === dataField ? { ...f, data: urls.filter((u) => u !== url) } : f));
-    const row = await updateRowFormData(rowId, updatedFormData);
-    await deleteChainlistFile('form', type, parseChainlistFilename(url));
+    const { row, changed } = await changeRowFormData(rowId, (stored) => {
+        const formData = (stored as FormDataEntry[] | null) ?? [];
+        const dataField = formData.find((f) => f.label === field.label);
+        const urls = dataField && Array.isArray(dataField.data) ? dataField.data : [];
+        if (!urls.includes(url)) return undefined;
+        return formData.map((f) => (f === dataField ? { ...f, data: urls.filter((u) => u !== url) } : f));
+    });
+    if (changed) await deleteChainlistFile('form', type, parseChainlistFilename(url));
     if (row.tasks.length > 0) await redis.del(...row.tasks.map((t) => WORKSPACE_TASK_KEY(t.id)));
     return { project_id: existing.project_id, blueprint_id: row.blueprint_id, row: shapeRow(row) };
 };

@@ -111,3 +111,6 @@ Only whoever did the step before can pick the doer. Write access does not grant 
 
 - Fixed a rare problem that could briefly take the app offline when an entry was removed just as it was created.
 - Tapping **Continue** twice on the sign-in screen no longer sends two codes. Only one code is sent, and it stays valid.
+- The attachment preview was rebuilt. It always shows the current files, even while someone else adds or removes them. After a **Form submit**, **Remove** turns on as soon as the entry is saved.
+- You can remove several files one after another. Each removed file stays gone, **Undo** brings back only that file, and the "File could not be found." error no longer appears.
+- In the preview, **Download** and **Remove** moved into each file's **Options** button. **Print** was removed. A PDF's page arrows now sit on its left and right edges, halfway down.

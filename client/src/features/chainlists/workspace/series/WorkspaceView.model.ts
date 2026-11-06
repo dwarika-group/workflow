@@ -1,4 +1,6 @@
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
+import { withoutRemovedAttachments, withoutRemovedFormFiles } from 'features/chainlists/shared/utility/removedFiles';
+import type { WorkspaceTask } from './WorkspaceView.types';
 
 export const WORKSPACE_TASK_GRID_MIN = 560;
 
@@ -35,4 +37,17 @@ export const isEligibleForNewTask = (
         .filter((s) => s.position < step.position)
         .sort((a, b) => b.position - a.position)[0];
     return previousStep ? (previousStep.doer_ids ?? []).includes(employeeId) : false;
+};
+
+export const withoutRemovedTaskFiles = (tasks: WorkspaceTask[], removed: ReadonlySet<string>): WorkspaceTask[] => {
+    if (removed.size === 0) return tasks;
+    let changed = false;
+    const next = tasks.map((task) => {
+        const attachments = withoutRemovedAttachments(task.attachments, removed);
+        const formData = withoutRemovedFormFiles(task.form_data, removed);
+        if (attachments === task.attachments && formData === task.form_data) return task;
+        changed = true;
+        return { ...task, attachments, form_data: formData };
+    });
+    return changed ? next : tasks;
 };

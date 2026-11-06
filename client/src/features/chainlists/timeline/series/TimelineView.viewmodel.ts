@@ -11,6 +11,8 @@ import {
 } from './TimelineView.cache';
 import type { CachedTimelineRow } from './TimelineView.cache';
 import { useToastContext } from 'providers/ToastProvider';
+import { usePreviewActions } from 'providers/PreviewProvider';
+import { rowFilesPreviewKey } from './ProjectTaskRow.model';
 import { useHasWriteAccess } from 'providers/AuthProvider';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
@@ -23,6 +25,8 @@ import {
 } from 'features/chainlists/shared/service/ChainlistTimelineService';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { syncFileCache, primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
+import { queueFileRemoval } from 'features/chainlists/shared/utility/removedFiles';
+import { useRemovedFiles } from 'features/chainlists/shared/hooks/useRemovedFiles';
 import { collectRowFileUrls } from 'features/chainlists/timeline/utility/rowAttachments';
 import { mergeLinkFormData, negateFormFields } from 'features/chainlists/timeline/utility/formulaFields';
 import { getCurrentCoordinates } from 'utils/geolocation';
@@ -39,7 +43,7 @@ import type {
 } from 'features/chainlists/shared/series/Task.types';
 import { useTimelineSelection } from './useTimelineSelection';
 import { useTimelineFormSettings } from './useTimelineFormSettings';
-import { estimateChosenDoerPlannedAt } from './TimelineView.model';
+import { estimateChosenDoerPlannedAt, withoutRemovedRowFiles } from './TimelineView.model';
 import type { OfficeCalendarInput } from 'utils/officeCalendar';
 
 interface RowsBucket {
@@ -115,6 +119,8 @@ export function useTimelineViewModel({
     const { page } = useNavigationContext();
     const hasWriteAccess = useHasWriteAccess('CHAINLISTS');
     const { enqueue } = useToastContext();
+    const { rekey: rekeyPreview } = usePreviewActions();
+    const removedFiles = useRemovedFiles();
     const { closedWeekdays, closedDates, leaveDates } = useCalendarContext();
     const { getEmployeeById } = useEmployeeContext();
     const officeCalendar = useMemo<OfficeCalendarInput>(
@@ -339,6 +345,7 @@ export function useTimelineViewModel({
                     const tempId = rows.some((r) => r.id === row.id)
                         ? undefined
                         : pendingTempIds.find((id) => rows.some((r) => r.id === id));
+                    if (tempId) rekeyPreview(rowFilesPreviewKey(tempId), rowFilesPreviewKey(row.id));
                     return tempId
                         ? replaceTempRow(prev, { project_id, blueprint_id, row }, tempId, filtersRef.current.order)
                         : applyRowUpsert(prev, { project_id, blueprint_id, row }, filtersRef.current.order);
@@ -626,7 +633,10 @@ export function useTimelineViewModel({
               ? rowsByProject[selectedProjectId]?.[selectedBlueprintId]
               : undefined
         : undefined;
-    const rows = activeBucket?.rows ?? EMPTY_ROWS;
+    const rows = useMemo(
+        () => withoutRemovedRowFiles(activeBucket?.rows ?? EMPTY_ROWS, removedFiles),
+        [activeBucket, removedFiles],
+    );
     const rowsLoaded = activeBucket !== undefined;
     const rowsHasNextPage = activeBucket?.hasNext ?? false;
 
@@ -710,6 +720,7 @@ export function useTimelineViewModel({
                     return ChainlistTimelineService.createRow(projectId, blueprintId, formData).then(
                         ({ row }) => {
                             pendingRowTempIdsRef.current = pendingRowTempIdsRef.current.filter((t) => t !== tempId);
+                            rekeyPreview(rowFilesPreviewKey(tempId), rowFilesPreviewKey(row.id));
                             setRowsByProject((prev) =>
                                 replaceTempRow(
                                     prev,
@@ -752,6 +763,7 @@ export function useTimelineViewModel({
             selectBlueprintTab,
             setFormSubmitInitialData,
             setFormSubmitDialogOpen,
+            rekeyPreview,
         ],
     );
 
@@ -1178,146 +1190,42 @@ export function useTimelineViewModel({
 
     const deleteTaskAttachment = useCallback(
         (taskId: string, url: string) => {
-            if (!selectedProjectId || !selectedBlueprintId) return;
+            if (!selectedProjectId) return;
             const projectId = selectedProjectId;
-            const blueprintId = selectedBlueprintId;
-            const previousAttachments = (rowsByProject[projectId]?.[blueprintId]?.rows ?? [])
+            const target = rows
                 .flatMap((row) => row.points)
-                .find((point) => point.id === taskId)?.attachments;
-            if (!previousAttachments) return;
-
-            const target = previousAttachments.find(
-                (a): a is Extract<TaskAttachment, { type: 'photo' | 'document' }> =>
-                    a.type !== 'location' && a.url === url,
-            );
+                .find((point) => point.id === taskId)
+                ?.attachments.find(
+                    (a): a is Extract<TaskAttachment, { type: 'photo' | 'document' }> =>
+                        a.type !== 'location' && a.url === url,
+                );
             if (!target) return;
-
-            const applyAttachments = (attachments: TaskAttachment[]) => {
-                let updatedRow: TaskRow | undefined;
-                setRowsByProject((prev) => {
-                    const buckets = prev[projectId];
-                    const bucket = buckets?.[blueprintId];
-                    if (!bucket) return prev;
-                    return {
-                        ...prev,
-                        [projectId]: {
-                            ...buckets,
-                            [blueprintId]: {
-                                ...bucket,
-                                rows: bucket.rows.map((row) => {
-                                    if (!row.points.some((point) => point.id === taskId)) return row;
-                                    updatedRow = {
-                                        ...row,
-                                        points: row.points.map((point) =>
-                                            point.id === taskId ? { ...point, attachments } : point,
-                                        ),
-                                    };
-                                    return updatedRow;
-                                }),
-                            },
-                        },
-                    };
-                });
-                if (ownerIdRef.current && updatedRow)
-                    void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, updatedRow);
-            };
-
-            applyAttachments(previousAttachments.filter((a) => a.type === 'location' || a.url !== url));
-
-            const isDocument = target.type === 'document';
-            const type = target.type;
-            enqueue({
-                message: isDocument ? 'Document will be removed' : 'Photo will be removed',
-                undo: true,
-                onCommit: () => {
-                    ChainlistService.removeTaskAttachment(projectId, taskId, type, url, ownerIdRef.current).catch(
-                        (error: unknown) => {
-                            applyAttachments(previousAttachments);
-                            enqueue({
-                                message:
-                                    error instanceof Error
-                                        ? error.message
-                                        : isDocument
-                                          ? 'Failed to remove document'
-                                          : 'Failed to remove photo',
-                                immediate: true,
-                            });
-                        },
-                    );
-                },
-                onUndo: () => applyAttachments(previousAttachments),
+            queueFileRemoval({
+                url,
+                type: target.type,
+                remove: () =>
+                    ChainlistService.removeTaskAttachment(projectId, taskId, target.type, url, ownerIdRef.current),
+                enqueue,
             });
         },
-        [selectedProjectId, selectedBlueprintId, rowsByProject, enqueue],
+        [selectedProjectId, rows, enqueue],
     );
 
     const deleteFormPhoto = useCallback(
         (rowId: string, type: 'photo' | 'document', url: string) => {
-            if (!selectedProjectId || !selectedBlueprintId) return;
+            if (!selectedProjectId) return;
             const projectId = selectedProjectId;
-            const blueprintId = selectedBlueprintId;
             const formFieldType = type === 'document' ? 'documents' : 'photos';
-            const field = (rowsByProject[projectId]?.[blueprintId]?.rows ?? [])
-                .find((row) => row.id === rowId)
-                ?.form_data.find((f) => f.type === formFieldType);
-            const previousUrls = Array.isArray(field?.data) ? field.data : [];
-            if (!previousUrls.includes(url)) return;
-
-            const applyUrls = (urls: string[]) => {
-                let updatedRow: TaskRow | undefined;
-                setRowsByProject((prev) => {
-                    const buckets = prev[projectId];
-                    const bucket = buckets?.[blueprintId];
-                    if (!bucket) return prev;
-                    return {
-                        ...prev,
-                        [projectId]: {
-                            ...buckets,
-                            [blueprintId]: {
-                                ...bucket,
-                                rows: bucket.rows.map((row) => {
-                                    if (row.id !== rowId) return row;
-                                    updatedRow = {
-                                        ...row,
-                                        form_data: row.form_data.map((f) =>
-                                            f.type === formFieldType ? { ...f, data: urls } : f,
-                                        ),
-                                    };
-                                    return updatedRow;
-                                }),
-                            },
-                        },
-                    };
-                });
-                if (ownerIdRef.current && updatedRow)
-                    void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, updatedRow);
-            };
-
-            applyUrls(previousUrls.filter((u) => u !== url));
-
-            enqueue({
-                message: type === 'document' ? 'Document will be removed' : 'Photo will be removed',
-                undo: true,
-                onCommit: () => {
-                    ChainlistService.removeRowAttachment(projectId, rowId, type, url, ownerIdRef.current).catch(
-                        (error: unknown) => {
-                            applyUrls(previousUrls);
-                            enqueue({
-                                message:
-                                    error instanceof Error
-                                        ? error.message
-                                        : type === 'document'
-                                          ? 'Failed to remove document'
-                                          : 'Failed to remove photo',
-                                immediate: true,
-                            });
-                        },
-                    );
-                },
-                onUndo: () => applyUrls(previousUrls),
+            const field = rows.find((row) => row.id === rowId)?.form_data.find((f) => f.type === formFieldType);
+            if (!Array.isArray(field?.data) || !field.data.includes(url)) return;
+            queueFileRemoval({
+                url,
+                type,
+                remove: () => ChainlistService.removeRowAttachment(projectId, rowId, type, url, ownerIdRef.current),
+                enqueue,
             });
         },
-        [selectedProjectId, selectedBlueprintId, rowsByProject, enqueue],
+        [selectedProjectId, rows, enqueue],
     );
 
     const getLinkProgress = useCallback(

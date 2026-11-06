@@ -7,7 +7,8 @@ import { useProtectedFile, cacheProtectedBlob, evictProtectedBlob } from 'hooks/
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useOptionalAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { usePreviewContext } from 'providers/PreviewProvider';
+import { usePreviewContext, usePreviewSource } from 'providers/PreviewProvider';
+import type { PreviewFile } from 'providers/PreviewProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { EmployeeService } from 'services/EmployeeService';
 import type { Permission } from 'providers/AuthProvider';
@@ -51,6 +52,8 @@ import {
     firstErrorTab,
     renderIdCard,
     parseServerFieldErrors,
+    photoPreviewKey,
+    recordPreviewKey,
 } from './EmployeeDialog.model';
 import type { EmployeeDialogProps, TabId } from './EmployeeDialog.types';
 
@@ -73,6 +76,7 @@ export function useEmployeeDialogViewModel({
     const ownerId = useOptionalAuthContext()?.user?.id ?? null;
     const { enqueue } = useToastContext();
     const { isOpen: isPreviewOpen, open: openPreviewDialog, close: closePreviewDialog } = usePreviewContext();
+    const [previewRecordId, setPreviewRecordId] = useState<string | null>(null);
     const [form, setForm] = useState<EmployeeFormData>(EMPTY_FORM);
     const [activeTab, setActiveTab] = useState<TabId>('general');
     const [errors, setErrors] = useState({
@@ -462,11 +466,23 @@ export function useEmployeeDialogViewModel({
         commitRemoveAvatar();
     };
 
+    const avatarPreviewFiles = useMemo<PreviewFile[]>(
+        () =>
+            form.avatar_url
+                ? [{ url: avatarUrlToPhotoUrl(form.avatar_url), label: 'Profile photo', type: 'photo' }]
+                : [],
+        [form.avatar_url],
+    );
+    const openAvatarPreviewDialog = usePreviewSource(
+        frozenEmployeeId ? photoPreviewKey(frozenEmployeeId) : null,
+        avatarPreviewFiles,
+    );
+
     const openAvatarPreview = () => {
         if (!form.avatar_url || !frozenEmployeeId || avatarPreviewLoading) return;
         scrollPositionRef.current = contentRef.current?.scrollTop ?? 0;
         setAvatarPreviewLoading(true);
-        openPreviewDialog([{ url: avatarUrlToPhotoUrl(form.avatar_url), label: 'Profile photo', type: 'photo' }])
+        openAvatarPreviewDialog()
             .catch(() => enqueue({ message: 'Failed to load preview' }))
             .finally(() => setAvatarPreviewLoading(false));
     };
@@ -478,7 +494,7 @@ export function useEmployeeDialogViewModel({
         try {
             const blob = await renderIdCard(form, photoUrl, ownerId);
             scrollPositionRef.current = contentRef.current?.scrollTop ?? 0;
-            await openPreviewDialog([{ blob, label: 'ID card', type: 'photo' }]);
+            await openPreviewDialog({ files: [{ blob, label: 'ID card', type: 'photo' }] });
         } catch {
             enqueue({ message: 'Failed to generate ID card' });
         } finally {
@@ -597,6 +613,17 @@ export function useEmployeeDialogViewModel({
         recordFileInputRef.current?.click();
     };
 
+    const previewRecord = previewRecordId ? recordsRowsApi.rows.find((row) => row.id === previewRecordId) : undefined;
+    const previewRecordUrl = previewRecord?.url;
+    const previewRecordLabel = previewRecord?.name || 'Record';
+    const recordPreviewFiles = useMemo<PreviewFile[]>(
+        () => (previewRecordUrl ? [{ url: previewRecordUrl, label: previewRecordLabel, type: 'document' }] : []),
+        [previewRecordUrl, previewRecordLabel],
+    );
+    usePreviewSource(previewRecordId ? recordPreviewKey(previewRecordId) : null, recordPreviewFiles, {
+        onRemove: !isView && previewRecordId ? () => handleRecordFileDelete(previewRecordId) : undefined,
+    });
+
     const openRecordPreview = (index: number) => {
         const entry = recordsRowsApi.rows[index];
         if (!entry || recordPreviewLoading[index]) return;
@@ -606,7 +633,8 @@ export function useEmployeeDialogViewModel({
         if (!entry.url && pendingFile) {
             scrollPositionRef.current = contentRef.current?.scrollTop ?? 0;
             setRecordPreviewLoading((prev) => ({ ...prev, [index]: true }));
-            openPreviewDialog([{ blob: pendingFile, label, type: 'document' }], {
+            openPreviewDialog({
+                files: [{ blob: pendingFile, label, type: 'document' }],
                 onRemove: !isView
                     ? () => {
                           clearPendingRecordFile(index);
@@ -623,15 +651,15 @@ export function useEmployeeDialogViewModel({
         if (!url) return;
         scrollPositionRef.current = contentRef.current?.scrollTop ?? 0;
         setRecordPreviewLoading((prev) => ({ ...prev, [index]: true }));
-        openPreviewDialog([{ url, label, type: 'document' }], {
-            onRemove:
-                !isView && entry.id
-                    ? () => {
-                          handleRecordFileDelete(entry.id!);
-                          closePreviewDialog();
-                      }
-                    : undefined,
-        })
+        const recordId = entry.id ?? null;
+        setPreviewRecordId(recordId);
+        openPreviewDialog(
+            {
+                files: [{ url, label, type: 'document' }],
+                onRemove: !isView && recordId ? () => handleRecordFileDelete(recordId) : undefined,
+            },
+            recordId ? { key: recordPreviewKey(recordId) } : undefined,
+        )
             .catch(() => enqueue({ message: 'Failed to load preview' }))
             .finally(() => setRecordPreviewLoading((prev) => ({ ...prev, [index]: false })));
     };

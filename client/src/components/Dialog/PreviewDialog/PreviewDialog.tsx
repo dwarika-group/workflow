@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Typography } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import DownloadIcon from '@mui/icons-material/DownloadTwoTone';
-import PrintIcon from '@mui/icons-material/PrintTwoTone';
+import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import ZoomInIcon from '@mui/icons-material/AddTwoTone';
 import ZoomOutIcon from '@mui/icons-material/RemoveTwoTone';
 import RecenterIcon from '@mui/icons-material/MyLocationTwoTone';
@@ -12,12 +10,12 @@ import BrokenFileIcon from '@mui/icons-material/BrokenImageTwoTone';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { TooltipButton, OverlayIcon } from 'components';
+import { OptionMenu, TooltipButton, OverlayIcon } from 'components';
 import { ContentDialog } from 'components/Dialog/ContentDialog';
 import { ConfirmDialog } from 'components/Dialog/ConfirmDialog';
 import { isPdfFile, isLocationFile } from 'providers/PreviewProvider/PreviewProvider.model';
 import type { ResolvedPreviewFile, PreviewLocation } from 'providers/PreviewProvider/PreviewProvider.types';
-import { PDF_TARGET_HEIGHT, MAP_ZOOM, printFile } from './PreviewDialog.model';
+import { PDF_TARGET_HEIGHT, MAP_ZOOM, PAGE_ARROW_SX, previewFileKey } from './PreviewDialog.model';
 import { usePreviewDialogViewModel } from './PreviewDialog.viewmodel';
 import type { PreviewDialogProps } from './PreviewDialog.types';
 import { APP_SPACING } from 'config/theme';
@@ -77,17 +75,19 @@ function PdfPageCanvas({ pdf, pageNumber }: { pdf: PDFDocumentProxy; pageNumber:
         let cancelled = false;
         let renderTask: ReturnType<import('pdfjs-dist').PDFPageProxy['render']> | null = null;
 
-        pdf.getPage(pageNumber).then((page) => {
-            if (cancelled) return;
-            const canvas = canvasRef.current;
-            if (!canvas) return;
-            const unscaled = page.getViewport({ scale: 1 });
-            const viewport = page.getViewport({ scale: PDF_TARGET_HEIGHT / unscaled.height });
-            canvas.width = viewport.width;
-            canvas.height = viewport.height;
-            renderTask = page.render({ canvas, viewport });
-            renderTask.promise.catch(() => {});
-        });
+        pdf.getPage(pageNumber)
+            .then((page) => {
+                if (cancelled) return;
+                const canvas = canvasRef.current;
+                if (!canvas) return;
+                const unscaled = page.getViewport({ scale: 1 });
+                const viewport = page.getViewport({ scale: PDF_TARGET_HEIGHT / unscaled.height });
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                renderTask = page.render({ canvas, viewport });
+                renderTask.promise.catch(() => {});
+            })
+            .catch(() => {});
 
         return () => {
             cancelled = true;
@@ -210,7 +210,7 @@ function PreviewMap({ location }: { location: PreviewLocation }) {
 export default function PreviewDialog({
     isOpen,
     files,
-    onRemove,
+    canRemove,
     removeDisabled,
     confirmTarget,
     onClose,
@@ -220,7 +220,8 @@ export default function PreviewDialog({
     onConfirmRemove,
     onDownload,
 }: PreviewDialogProps) {
-    const { pageFor, setPageFor } = usePreviewDialogViewModel();
+    const { pageFor, setPageFor, menuItemsFor, openMenu, menuAnchor, menuItems, setMenuAnchor, handleMenuClick } =
+        usePreviewDialogViewModel({ files, canRemove, removeDisabled, onDownload, onRequestRemove });
 
     return (
         <>
@@ -237,7 +238,9 @@ export default function PreviewDialog({
                     }}
                 >
                     {files.map((file, index) => {
-                        const fileKey = file.url ?? file.src ?? String(index);
+                        const fileKey = previewFileKey(file, index);
+                        const pageCount = isPdfFile(file) ? (file.pdf?.numPages ?? 0) : 0;
+                        const hasMenu = !isLocationFile(file) && menuItemsFor(file).length > 0;
                         return (
                             <Box
                                 key={fileKey}
@@ -257,76 +260,45 @@ export default function PreviewDialog({
                                 ) : (
                                     <PreviewImage file={file} />
                                 )}
-                                {!isLocationFile(file) && (
-                                    <Box
-                                        sx={{
-                                            position: 'absolute',
-                                            top: 8,
-                                            right: 8,
-                                            display: 'flex',
-                                            gap: 1,
-                                            zIndex: 10,
-                                        }}
-                                    >
-                                        {isPdfFile(file) && file.pdf && file.pdf.numPages > 1 && (
-                                            <>
-                                                <OverlayIcon>
-                                                    <TooltipButton
-                                                        label="Previous"
-                                                        aria-label="previous"
-                                                        disabled={pageFor(fileKey) <= 1}
-                                                        onClick={() => setPageFor(fileKey, pageFor(fileKey) - 1)}
-                                                    >
-                                                        <PrevPageIcon />
-                                                    </TooltipButton>
-                                                </OverlayIcon>
-                                                <OverlayIcon>
-                                                    <TooltipButton
-                                                        label="Next"
-                                                        aria-label="next"
-                                                        disabled={pageFor(fileKey) >= file.pdf.numPages}
-                                                        onClick={() => setPageFor(fileKey, pageFor(fileKey) + 1)}
-                                                    >
-                                                        <NextPageIcon />
-                                                    </TooltipButton>
-                                                </OverlayIcon>
-                                            </>
-                                        )}
-                                        {!file.error && (
+                                {pageCount > 1 && (
+                                    <>
+                                        <Box sx={{ ...PAGE_ARROW_SX, left: 8 }}>
                                             <OverlayIcon>
                                                 <TooltipButton
-                                                    label="Download"
-                                                    aria-label="download file"
-                                                    onClick={() => onDownload(file)}
+                                                    label="Previous"
+                                                    aria-label="previous"
+                                                    disabled={pageFor(fileKey) <= 1}
+                                                    onClick={() => setPageFor(fileKey, pageFor(fileKey) - 1)}
                                                 >
-                                                    <DownloadIcon />
+                                                    <PrevPageIcon />
                                                 </TooltipButton>
                                             </OverlayIcon>
-                                        )}
-                                        {!file.error && (
+                                        </Box>
+                                        <Box sx={{ ...PAGE_ARROW_SX, right: 8 }}>
                                             <OverlayIcon>
                                                 <TooltipButton
-                                                    label="Print"
-                                                    aria-label="print file"
-                                                    onClick={() => printFile(file)}
+                                                    label="Next"
+                                                    aria-label="next"
+                                                    disabled={pageFor(fileKey) >= pageCount}
+                                                    onClick={() => setPageFor(fileKey, pageFor(fileKey) + 1)}
                                                 >
-                                                    <PrintIcon />
+                                                    <NextPageIcon />
                                                 </TooltipButton>
                                             </OverlayIcon>
-                                        )}
-                                        {onRemove && (
-                                            <OverlayIcon>
-                                                <TooltipButton
-                                                    label="Remove"
-                                                    aria-label="remove file"
-                                                    color="error"
-                                                    disabled={removeDisabled}
-                                                    onClick={() => onRequestRemove(index)}
-                                                >
-                                                    <DeleteIcon />
-                                                </TooltipButton>
-                                            </OverlayIcon>
-                                        )}
+                                        </Box>
+                                    </>
+                                )}
+                                {hasMenu && (
+                                    <Box sx={{ position: 'absolute', top: 8, right: 8, zIndex: 10 }}>
+                                        <OverlayIcon>
+                                            <TooltipButton
+                                                label="Options"
+                                                aria-label="file options"
+                                                onClick={(e) => openMenu(fileKey, e.currentTarget)}
+                                            >
+                                                <MoreVertIcon />
+                                            </TooltipButton>
+                                        </OverlayIcon>
                                     </Box>
                                 )}
                             </Box>
@@ -334,6 +306,7 @@ export default function PreviewDialog({
                     })}
                 </Box>
             </ContentDialog>
+            <OptionMenu anchor={menuAnchor} setAnchor={setMenuAnchor} items={menuItems} onClick={handleMenuClick} />
             <ConfirmDialog
                 isOpen={confirmTarget !== null}
                 description="Do you really want to remove this file?"

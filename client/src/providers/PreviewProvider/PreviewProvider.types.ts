@@ -21,15 +21,28 @@ export interface ResolvedPreviewFile extends PreviewFile {
     error?: boolean;
 }
 
-export interface PreviewOpenOptions {
-    key?: string;
+export interface PreviewActions {
     onRemove?: (file: PreviewFile) => void;
     removeDisabled?: boolean;
 }
 
-export interface PreviewContextValue {
-    isOpen: boolean;
-    open: (files: PreviewFile[], options?: PreviewOpenOptions) => Promise<void>;
-    update: (key: string, files: PreviewFile[]) => void;
+export interface PreviewSource extends PreviewActions {
+    files: PreviewFile[];
+}
+
+export interface PreviewBinding {
+    key: string;
+    owner?: string;
+}
+
+export interface PreviewActionsValue {
+    open: (source: PreviewSource, binding?: PreviewBinding) => Promise<void>;
+    publish: (binding: Required<PreviewBinding>, source: PreviewSource) => void;
+    withdraw: (binding: Required<PreviewBinding>) => void;
+    rekey: (fromKey: string, toKey: string) => void;
     close: () => void;
+}
+
+export interface PreviewContextValue extends PreviewActionsValue {
+    isOpen: boolean;
 }

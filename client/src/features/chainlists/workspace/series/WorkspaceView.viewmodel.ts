@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, startTransition } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { PaginationMeta } from 'utils/pagination';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -14,10 +14,12 @@ import {
 } from 'features/chainlists/shared/service/ChainlistTimelineService';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { collectTaskFileUrls, primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
+import { queueFileRemoval } from 'features/chainlists/shared/utility/removedFiles';
+import { useRemovedFiles } from 'features/chainlists/shared/hooks/useRemovedFiles';
 import { getCurrentCoordinates } from 'utils/geolocation';
 import type { DoerChoice, PointResolution, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
-import { collectDescendantIds, isEligibleForNewTask } from './WorkspaceView.model';
+import { collectDescendantIds, isEligibleForNewTask, withoutRemovedTaskFiles } from './WorkspaceView.model';
 import {
     getCachedWorkspaceTasks,
     cacheWorkspaceTasks,
@@ -351,6 +353,12 @@ export function useWorkspaceViewModel({
                     );
                 }
             },
+            'chainlists:timeline:row:modify': ({ row }) => {
+                patchTasks(
+                    (task) => task.row_id === row.id,
+                    (task) => ({ ...task, form_data: row.form_data }),
+                );
+            },
             'chainlists:workspace:task:create': ({ task }) => {
                 const blueprint = blueprints.find((b) => b.id === task.blueprint_id);
                 if (!isEligibleForNewTask(blueprint, task.step_id, task.chosen_doer_id, task.planned_at, employeeId))
@@ -448,7 +456,11 @@ export function useWorkspaceViewModel({
         : selectedBlueprintId
           ? tasksByBlueprint[selectedBlueprintId]
           : undefined;
-    const tasks = activeBucket?.tasks ?? EMPTY_TASKS;
+    const removedFiles = useRemovedFiles();
+    const tasks = useMemo(
+        () => withoutRemovedTaskFiles(activeBucket?.tasks ?? EMPTY_TASKS, removedFiles),
+        [activeBucket, removedFiles],
+    );
     const tasksHasNextPage = activeBucket?.hasNext ?? false;
 
     const updateBucket = useCallback(
@@ -637,117 +649,44 @@ export function useWorkspaceViewModel({
 
     const deleteTaskAttachment = useCallback(
         (taskId: string, url: string) => {
-            if (!selectedBlueprintId) return;
-            const blueprintId = selectedBlueprintId;
-            const bucket = searchQuery ? searchResults : tasksByBlueprint[blueprintId];
-            const existingTask = bucket?.tasks.find((t) => t.id === taskId);
-            const previousAttachments = existingTask?.attachments;
-            if (!existingTask || !previousAttachments) return;
-
-            const target = previousAttachments.find(
+            const task = tasks.find((t) => t.id === taskId);
+            const target = task?.attachments.find(
                 (a): a is Extract<TaskAttachment, { type: 'photo' | 'document' }> =>
                     a.type !== 'location' && a.url === url,
             );
-            if (!target) return;
-
-            const applyAttachments = (attachments: TaskAttachment[]) =>
-                patchActiveTask(blueprintId, taskId, (t) => ({ ...t, attachments }));
-
-            applyAttachments(previousAttachments.filter((a) => a.type === 'location' || a.url !== url));
-
-            const isDocument = target.type === 'document';
-            const type = target.type;
-            enqueue({
-                message: isDocument ? 'Document will be removed' : 'Photo will be removed',
-                undo: true,
-                onCommit: () => {
+            if (!task || !target) return;
+            queueFileRemoval({
+                url,
+                type: target.type,
+                remove: () =>
                     ChainlistService.removeTaskAttachment(
-                        existingTask.project_id,
+                        task.project_id,
                         taskId,
-                        type,
+                        target.type,
                         url,
                         ownerIdRef.current,
-                    ).catch((error: unknown) => {
-                        applyAttachments(previousAttachments);
-                        enqueue({
-                            message:
-                                error instanceof Error
-                                    ? error.message
-                                    : isDocument
-                                      ? 'Failed to remove document'
-                                      : 'Failed to remove photo',
-                            immediate: true,
-                        });
-                    });
-                },
-                onUndo: () => applyAttachments(previousAttachments),
+                    ),
+                enqueue,
             });
         },
-        [selectedBlueprintId, searchQuery, searchResults, tasksByBlueprint, enqueue, patchActiveTask],
+        [tasks, enqueue],
     );
 
     const deleteFormPhoto = useCallback(
         (rowId: string, type: 'photo' | 'document', url: string) => {
-            if (!selectedBlueprintId) return;
-            const blueprintId = selectedBlueprintId;
-            const bucket = searchQuery ? searchResults : tasksByBlueprint[blueprintId];
-            const existingTask = bucket?.tasks.find((t) => t.row_id === rowId);
-            if (!existingTask) return;
-
+            const task = tasks.find((t) => t.row_id === rowId);
             const formFieldType = type === 'document' ? 'documents' : 'photos';
-            const field = existingTask.form_data.find((f) => f.type === formFieldType);
-            const previousUrls = Array.isArray(field?.data) ? field.data : [];
-            if (!previousUrls.includes(url)) return;
-
-            const applyUrls = (urls: string[]) => {
-                const updatedTasks: WorkspaceTask[] = [];
-                const patch = (b: TasksBucket) => ({
-                    ...b,
-                    tasks: b.tasks.map((t) => {
-                        if (t.row_id !== rowId) return t;
-                        const updated = {
-                            ...t,
-                            form_data: t.form_data.map((f) => (f.type === formFieldType ? { ...f, data: urls } : f)),
-                        };
-                        updatedTasks.push(updated);
-                        return updated;
-                    }),
-                });
-                updateBucket(blueprintId, searchQuery, patch);
-                if (ownerIdRef.current && updatedTasks.length > 0) {
-                    void cacheWorkspaceTasks(ownerIdRef.current, updatedTasks);
-                }
-            };
-
-            applyUrls(previousUrls.filter((u) => u !== url));
-
-            enqueue({
-                message: type === 'document' ? 'Document will be removed' : 'Photo will be removed',
-                undo: true,
-                onCommit: () => {
-                    ChainlistService.removeRowAttachment(
-                        existingTask.project_id,
-                        rowId,
-                        type,
-                        url,
-                        ownerIdRef.current,
-                    ).catch((error: unknown) => {
-                        applyUrls(previousUrls);
-                        enqueue({
-                            message:
-                                error instanceof Error
-                                    ? error.message
-                                    : type === 'document'
-                                      ? 'Failed to remove document'
-                                      : 'Failed to remove photo',
-                            immediate: true,
-                        });
-                    });
-                },
-                onUndo: () => applyUrls(previousUrls),
+            const field = task?.form_data.find((f) => f.type === formFieldType);
+            if (!task || !Array.isArray(field?.data) || !field.data.includes(url)) return;
+            queueFileRemoval({
+                url,
+                type,
+                remove: () =>
+                    ChainlistService.removeRowAttachment(task.project_id, rowId, type, url, ownerIdRef.current),
+                enqueue,
             });
         },
-        [selectedBlueprintId, searchQuery, searchResults, tasksByBlueprint, enqueue, updateBucket],
+        [tasks, enqueue],
     );
 
     return {

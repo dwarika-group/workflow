@@ -4,12 +4,12 @@ import type { ResolvedPreviewFile } from 'providers/PreviewProvider/PreviewProvi
 export interface PreviewDialogProps {
     isOpen: boolean;
     files: ResolvedPreviewFile[];
-    onRemove?: (file: ResolvedPreviewFile) => void;
-    removeDisabled?: boolean;
+    canRemove: boolean;
+    removeDisabled: boolean;
     confirmTarget: ResolvedPreviewFile | null;
     onClose: () => void;
     onWheel: (e: WheelEvent<HTMLDivElement>) => void;
-    onRequestRemove: (index: number) => void;
+    onRequestRemove: (file: ResolvedPreviewFile) => void;
     onCancelRemove: () => void;
     onConfirmRemove: () => void;
     onDownload: (file: ResolvedPreviewFile) => void;

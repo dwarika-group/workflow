@@ -15,7 +15,8 @@ import {
     nextAvailableForAll,
     zonedDateAtMinutes,
 } from 'utils/officeCalendar';
-import type { TaskPoint } from './TimelineView.types';
+import { withoutRemovedAttachments, withoutRemovedFormFiles } from 'features/chainlists/shared/utility/removedFiles';
+import type { TaskPoint, TaskRow } from './TimelineView.types';
 
 export const FORM_SUBMIT_ITEM: OptionMenuItem = { id: 'form-submit', label: 'Form submit', icon: AssignmentIcon };
 export const FORM_SETTINGS_ITEM: OptionMenuItem = { id: 'form-settings', label: 'Form settings', icon: SettingsIcon };
@@ -184,4 +185,23 @@ export const estimateChosenDoerPlannedAt = ({
 
     const avgMinutes = Math.round(startMinutes.reduce((a, b) => a + b, 0) / startMinutes.length);
     return zonedDateAtMinutes(availableFrom, avgMinutes).toISOString();
+};
+
+export const withoutRemovedRowFiles = (rows: TaskRow[], removed: ReadonlySet<string>): TaskRow[] => {
+    if (removed.size === 0) return rows;
+    let changed = false;
+    const next = rows.map((row) => {
+        let pointsChanged = false;
+        const points = row.points.map((point) => {
+            const attachments = withoutRemovedAttachments(point.attachments, removed);
+            if (attachments === point.attachments) return point;
+            pointsChanged = true;
+            return { ...point, attachments };
+        });
+        const formData = withoutRemovedFormFiles(row.form_data, removed);
+        if (!pointsChanged && formData === row.form_data) return row;
+        changed = true;
+        return { ...row, form_data: formData, points: pointsChanged ? points : row.points };
+    });
+    return changed ? next : rows;
 };

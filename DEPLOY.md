@@ -647,7 +647,7 @@ The image holds no configuration. A container gets its variables from these plac
 | GitHub `STAGING_` and `PRODUCTION_` secrets and variables  | every other setting, per environment: database, JWT, Redis, Upstash, WhatsApp, Gmail, domain, ports and limits | editing the entry, then running the workflow |
 | The pipeline, every deploy                                 | `APP_KEY` (and `VITE_APP_KEY` in the web build)                                                                | nothing: it is new on every deploy           |
 
-`server/fly.staging.toml` and `redis/fly.staging.toml` are copies of the production files that differ only in the app names (and, for the API, the staging API sleeping when idle). When you change one file, make the same change in its twin.
+`server/fly.staging.toml` and `redis/fly.staging.toml` are copies of the production files that differ only in the app names. When you change one file, make the same change in its twin.
 
 Before every API deploy the `api` job runs `flyctl secrets set --stage` with the values of those entries plus `CLIENT_HOST` and `COOKIE_DOMAIN` (derived from the web address) and a new `APP_KEY`, and the deploy that follows starts the new machine with them in its environment. It stops with a message naming every secret or variable that is empty or missing. A value you remove from GitHub stays in Fly until you run `fly secrets unset`. If a step that sets secrets is refused, the deploy token cannot set secrets: create the tokens with `fly tokens create org` instead (the Redis ones too).
 
@@ -690,7 +690,7 @@ Expected monthly bill of **production** for 100 users working 12 hours a day, wi
 | Firebase, GitHub, Actions | $0         |                                                                               |
 | **Total**                 | **$19.98** | about $21.81 after a year and $25.81 after three years (300 GB of files)      |
 
-**Staging** is meant for 5 to 10 testers, while production is sized for about 50 users, so it is kept cheap: about $3 to $4 a month. The Redis machine and its 1 GB volume (Fly's smallest size) cost about $2.93 and run all the time, because the API needs Redis whenever it wakes. The staging API sleeps when nobody uses it (`auto_stop_machines = 'stop'` and `min_machines_running = 0` in `server/fly.staging.toml`) and is billed only while awake, which is under $1 for a few days of testing. The first request after a sleep takes a few seconds longer, and the API's scheduled jobs only run while it is awake. Neon and Upstash add cents for staging. To keep the staging API always on, set `auto_stop_machines = 'off'` and `min_machines_running = 1` (about $7.60 a month in all).
+**Staging** is meant for 5 to 10 testers, while production is sized for about 50 users, so it is kept small: about $9 a month. Its API and Redis machines are the same sizes as production's and run all the time, like production (`auto_stop_machines = 'off'` and `min_machines_running = 1` in `server/fly.staging.toml`): about $4.68 for the API and $2.93 for Redis with its 1 GB volume (Fly's smallest size). The API's hourly jobs wake the staging database every hour, so Neon adds about $1.60 even on days nobody tests. Upstash adds cents.
 
 The numbers are estimates from the price pages. Heavy file downloads add Fly traffic costs: about $5.50 a month if 150 GB of files are downloaded.
 

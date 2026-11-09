@@ -3,6 +3,7 @@ import { execFile } from 'child_process';
 import sharp from 'sharp';
 import { err } from 'util/errors.util';
 import { copyStoredFile, deleteStoredFile, putStoredFile } from 'util/file.util';
+import logger from 'util/logger.util';
 import type { StoredFile } from 'util/file.util';
 
 type UploadedFile = Express.Multer.File;
@@ -10,6 +11,7 @@ type ChainlistFileType = 'photo' | 'document';
 type ChainlistCategory = 'form' | 'task';
 
 const CHAINLISTS_DIR = path.join(__dirname, '../../uploads/chainlists');
+const FILE_DELETES_AT_ONCE = 25;
 
 const CHAINLIST_TYPE_FOLDER: Record<ChainlistFileType, string> = { photo: 'photos', document: 'documents' };
 const CHAINLIST_CATEGORY_FOLDER: Record<ChainlistCategory, string> = { form: 'form', task: 'tasks' };
@@ -117,6 +119,25 @@ export const chainlistFileTypeFromUrl = (url: string): ChainlistFileType =>
 
 export const deleteChainlistFileByUrl = (category: ChainlistCategory, url: string): Promise<void> =>
     deleteChainlistFile(category, chainlistFileTypeFromUrl(url), parseChainlistFilename(url));
+
+export const deleteAllChainlistFiles = async (category: ChainlistCategory, urls: string[]): Promise<void> => {
+    const unique = [...new Set(urls)];
+    if (unique.length === 0) return;
+    let failed = 0;
+    for (let start = 0; start < unique.length; start += FILE_DELETES_AT_ONCE) {
+        await Promise.all(
+            unique.slice(start, start + FILE_DELETES_AT_ONCE).map(async (url) => {
+                try {
+                    await deleteChainlistFileByUrl(category, url);
+                } catch (e) {
+                    failed += 1;
+                    logger.error(`[Storage] Failed to delete ${category} file ${url}: ${(e as Error).message}`);
+                }
+            }),
+        );
+    }
+    logger.info(`[Storage] Deleted ${unique.length - failed} of ${unique.length} ${category} files.`);
+};
 
 export const copyChainlistFileByUrl = async (category: ChainlistCategory, url: string): Promise<string> => {
     const sourceFilename = parseChainlistFilename(url);

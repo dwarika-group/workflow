@@ -1,13 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [ "${GITHUB_REF_TYPE:-branch}" = tag ] && ! git merge-base --is-ancestor "$TARGET_SHA" origin/development; then
+    echo "::error::$GITHUB_REF_NAME is not on the development branch. Push development first, then re-run this workflow."
+    exit 1
+fi
+
 all=false
 base=""
 
 if [ "$FORCE_ALL" = true ]; then
     all=true
 else
-    base=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_FILE/runs?branch=$BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
+    deployed=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_FILE/runs?status=success&per_page=100" --jq '.workflow_runs[] | select((.head_branch // "") | test("^(development|Release-[0-9]+)$")) | .head_sha' || true)
+    base=$(head -n 1 <<<"$deployed")
+    target=$(git rev-parse "$TARGET_SHA^{commit}")
+    if [ "$SKIP_IF_DEPLOYED" = true ] && grep -qx "$target" <<<"$deployed"; then
+        echo "Commit $target is already deployed."
+        base=$target
+    fi
     if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
         all=true
     fi

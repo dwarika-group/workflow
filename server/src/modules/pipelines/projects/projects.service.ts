@@ -52,12 +52,7 @@ import {
     updateProjectRow,
 } from './projects.model';
 import { shapeProject } from './projects.view';
-import {
-    deleteChainlistFileByUrl,
-    deleteChainlistFile,
-    parseChainlistFilename,
-    formAttachmentUrls,
-} from 'util/storage.util';
+import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
 import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 
 const dropProjectSearchCache = async (): Promise<void> => {
@@ -233,18 +228,16 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult> =>
         return rows;
     });
 
-    const taskAttachments = rows
+    const taskFileUrls = rows
         .flatMap((row) => row.tasks.flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? []))
-        .filter((a) => a.type !== 'location');
-    const attachmentUrls = rows.flatMap((row) => formAttachmentUrls(row.form_data));
+        .filter((a) => a.type !== 'location')
+        .map((a) => a.url);
+    const formFileUrls = rows.flatMap((row) => formAttachmentUrls(row.form_data));
 
     const taskIds = rows.flatMap((row) => row.tasks.map((t) => t.id));
     const blueprintIds = [...new Set(rows.map((row) => row.blueprint_id))];
 
-    await Promise.all([
-        ...taskAttachments.map((a) => deleteChainlistFile('task', a.type, parseChainlistFilename(a.url))),
-        ...attachmentUrls.map((url) => deleteChainlistFileByUrl('form', url)),
-    ]);
+    await Promise.all([deleteAllChainlistFiles('task', taskFileUrls), deleteAllChainlistFiles('form', formFileUrls)]);
 
     const remaining = await countProjectsByBlueprint(existing.blueprint_id);
     await Promise.all([

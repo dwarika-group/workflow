@@ -121,10 +121,20 @@ const guides: GuideDefinition[] = [
         permission: 'TIMETABLES',
     },
     {
+        key: 'release-3',
+        title: 'Release 3',
+        description:
+            'The next release, with every change after Release 2. Deleting a project, an entry or a step now removes the files attached to it, even if one file has a problem.',
+        date: '09-11-2026',
+        file: 'release-3.md',
+        chapters: 2,
+        type: 'changelog',
+    },
+    {
         key: 'release-2',
         title: 'Release 2',
         description:
-            'The next release, with every change after Release 1. Live updates that no longer stop, password-protected form links, Form submit for Write users and timeline fixes.',
+            'The second release, with every change after Release 1. Live updates that no longer stop, password-protected form links, Form submit for Write users and timeline fixes.',
         date: '06-11-2026',
         file: 'release-2.md',
         chapters: 6,

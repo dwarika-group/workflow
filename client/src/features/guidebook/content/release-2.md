@@ -1,6 +1,6 @@
 # Chapter 1 — About This Release
 
-Release 2 is the next release. It is **not live yet**. It includes every change made after Release 1, up to **6 November 2026**.
+Release 2 is the second release of the app. It includes every change made after Release 1, up to **6 November 2026**.
 
 Highlights:
 
@@ -11,8 +11,6 @@ Highlights:
 - Clearer rules for who picks the doer on **Choose Doer** steps.
 - Timeline entries that share a serial number keep the newest on top.
 - A new **Changelog** tab in the Guidebook lists what changed in each release.
-
-As with every update, you will need to sign in again once it is released.
 
 ---
 

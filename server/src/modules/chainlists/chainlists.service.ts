@@ -88,7 +88,12 @@ import type {
     TaskAttachment,
     DoerChoice,
 } from './timeline/timeline.types';
-import { uploadChainlistFile, deleteChainlistFile, parseChainlistFilename } from 'util/storage.util';
+import {
+    uploadChainlistFile,
+    deleteChainlistFile,
+    deleteAllChainlistFiles,
+    parseChainlistFilename,
+} from 'util/storage.util';
 
 type AttachmentType = 'photo' | 'document';
 
@@ -170,12 +175,10 @@ const finalizeCascadeResult = async (
     { tasks, notifications, newRows, modifiedRow, removedAttachments }: RawCascadeResult,
 ): Promise<CascadeFinalizeResult> => {
     notifications.forEach(sendLinkNotification);
-    const filesToRemove = removedAttachments.filter(
-        (a): a is Exclude<TaskAttachment, { type: 'location' }> => a.type !== 'location',
+    await deleteAllChainlistFiles(
+        'task',
+        removedAttachments.filter((a) => a.type !== 'location').map((a) => a.url),
     );
-    if (filesToRemove.length > 0) {
-        await Promise.all(filesToRemove.map((a) => deleteChainlistFile('task', a.type, parseChainlistFilename(a.url))));
-    }
 
     const shapedTasks = tasks.map(shapeTask);
     const shapedNewRows = newRows.map(shapeNewRow);

@@ -11,12 +11,7 @@ import {
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
 } from './timeline.constants';
 import { err } from 'util/errors.util';
-import {
-    deleteChainlistFileByUrl,
-    deleteChainlistFile,
-    parseChainlistFilename,
-    formAttachmentUrls,
-} from 'util/storage.util';
+import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
 import { FREQUENCY_LABEL } from 'util/repeating.util';
 import { buildLinkGraph, buildFamilyGraph, isReachable, findReachableIds } from './timeline.reachability';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
@@ -181,31 +176,17 @@ export const removeRow = async (
     if (!row) throw err('Row could not be found.', 404);
 
     const formUrls = formAttachmentUrls(row.form_data);
-    const taskAttachments = row.tasks
+    const taskFileUrls = row.tasks
         .flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? [])
-        .filter((a) => a.type !== 'location');
+        .filter((a) => a.type !== 'location')
+        .map((a) => a.url);
     const taskIds = row.tasks.map((t) => t.id);
 
     const updatedTasks = await deleteTimelineRowWithReversal(row);
 
-    const removeFormFile = async (url: string) => {
-        try {
-            await deleteChainlistFileByUrl('form', url);
-        } catch (e) {
-            logger.error(`[ChainlistRow] Failed to delete form file for row ${id}: ${(e as Error).message}`);
-        }
-    };
-    const removeTaskAttachment = async (a: Exclude<TaskAttachment, { type: 'location' }>) => {
-        try {
-            await deleteChainlistFile('task', a.type, parseChainlistFilename(a.url));
-        } catch (e) {
-            logger.error(`[ChainlistRow] Failed to delete task attachment for row ${id}: ${(e as Error).message}`);
-        }
-    };
-
     await Promise.all([
-        ...formUrls.map(removeFormFile),
-        ...taskAttachments.map(removeTaskAttachment),
+        deleteAllChainlistFiles('form', formUrls),
+        deleteAllChainlistFiles('task', taskFileUrls),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
         invalidateWorkspaceCaches([row.blueprint_id]),
     ]);

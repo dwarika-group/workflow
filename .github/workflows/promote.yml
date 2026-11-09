@@ -1,6 +1,9 @@
 name: Promote to production
 
 on:
+    push:
+        tags:
+            - 'Release-[0-9]+'
     workflow_dispatch:
         inputs:
             everything:
@@ -18,22 +21,24 @@ permissions:
 
 jobs:
     source:
-        if: github.ref == 'refs/heads/development'
+        if: github.event_name == 'push' || github.ref == 'refs/heads/development'
         runs-on: ubuntu-24.04
+        timeout-minutes: 45
         outputs:
             sha: ${{ steps.staging.outputs.sha }}
 
         steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
             - name: Find the commit that is on staging
               id: staging
               env:
                   GH_TOKEN: ${{ github.token }}
                   REPO: ${{ github.repository }}
-              run: |
-                  sha=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?branch=development&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
-                  test -n "$sha" || { echo "::error::No successful staging deploy was found. Deploy to staging first."; exit 1; }
-                  echo "sha=$sha" >> "$GITHUB_OUTPUT"
-                  echo "Promoting the commit that is on staging: $sha" >> "$GITHUB_STEP_SUMMARY"
+              run: bash .github/scripts/find-commit-to-promote.sh
 
     production:
         needs: source
@@ -43,5 +48,5 @@ jobs:
             prefix: PRODUCTION
             workflow_file: promote.yml
             sha: ${{ needs.source.outputs.sha }}
-            everything: ${{ inputs.everything }}
+            everything: ${{ inputs.everything == true }}
         secrets: inherit

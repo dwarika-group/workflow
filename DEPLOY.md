@@ -2,7 +2,7 @@
 
 Work from the top to the bottom. Tick a box (change `[ ]` to `[x]`) only when the step is done and its **Check** passes. Every step that creates a value also says where to save it, so you never look anything up twice. Nothing secret is ever saved in a file on your computer: each secret goes straight into GitHub, and the pipeline passes it on.
 
-There are two environments, built side by side. **Staging** is a complete copy of the app for testing. **Production** is the live app. Every push to `development` deploys to staging by itself. After you have tested it, you click one button in GitHub (**Promote to production**) and the same commit goes live.
+There are two environments, built side by side. **Staging** is a complete copy of the app for testing. **Production** is the live app. Every push to `development` deploys to staging by itself. After you have tested it, you click one button in GitHub (**Promote to production**) and the same commit goes live. You can also push a `Release-N` tag (for example `Release-3`): the tagged commit goes to staging first, unless it is already there, and then goes live by itself.
 
 You need these before you start:
 
@@ -39,17 +39,17 @@ Neither Neon nor Fly has an Indian region, so everything sits in Singapore. The 
 
 The two environments use these names. The domains in this guide are examples: use your own.
 
-|                          | Staging                                                     | Production                                             |
-| ------------------------ | ----------------------------------------------------------- | ------------------------------------------------------ |
-| Web address              | `staging.workflow.example.com`                              | `production.workflow.example.com`                      |
-| API address              | `api.staging.workflow.example.com`                          | `api.production.workflow.example.com`                  |
-| Firebase project         | your staging project                                        | your production project                                |
-| Neon branch              | `staging`                                                   | `production` (one project, two branches)               |
-| Upstash bucket           | `workflow-staging`                                          | `workflow-production`                                  |
-| Fly API app              | `dwarika-workflow-api-staging` (`server/fly.staging.toml`)  | `dwarika-workflow-api-production` (`server/fly.toml`)  |
-| Fly Redis app            | `dwarika-workflow-redis-staging` (`redis/fly.staging.toml`) | `dwarika-workflow-redis-production` (`redis/fly.toml`) |
-| GitHub names that differ | start with `STAGING_`                                       | start with `PRODUCTION_`                               |
-| Deployed                 | by itself on every push to `development`                    | by the **Promote to production** button                |
+|                          | Staging                                                     | Production                                                   |
+| ------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------ |
+| Web address              | `staging.workflow.example.com`                              | `production.workflow.example.com`                            |
+| API address              | `api.staging.workflow.example.com`                          | `api.production.workflow.example.com`                        |
+| Firebase project         | your staging project                                        | your production project                                      |
+| Neon branch              | `staging`                                                   | `production` (one project, two branches)                     |
+| Upstash bucket           | `workflow-staging`                                          | `workflow-production`                                        |
+| Fly API app              | `dwarika-workflow-api-staging` (`server/fly.staging.toml`)  | `dwarika-workflow-api-production` (`server/fly.toml`)        |
+| Fly Redis app            | `dwarika-workflow-redis-staging` (`redis/fly.staging.toml`) | `dwarika-workflow-redis-production` (`redis/fly.toml`)       |
+| GitHub names that differ | start with `STAGING_`                                       | start with `PRODUCTION_`                                     |
+| Deployed                 | by itself on every push to `development`                    | by a `Release-N` tag or the **Promote to production** button |
 
 ## Part 1: GitHub
 
@@ -523,7 +523,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
 
 ## Part 11: Promote to production
 
-Production is only ever deployed by the **Promote to production** workflow. It takes the commit of the newest green **Deploy to staging** run, so you release exactly what you tested, and it builds that commit again with the production values.
+Production is only ever deployed by the **Promote to production** workflow. When you start it by hand, it takes the commit of the newest green **Deploy to staging** run, so you release exactly what you tested, and it builds that commit again with the production values. A `Release-N` tag starts it too (see _How releases work_ in the Reference).
 
 - [ ] **Check what you are releasing.** Open **Actions** → **Deploy to staging** and look at the newest green run: its commit is the one the promotion will use. Make sure you tested that commit on staging (Part 10).
 
@@ -581,7 +581,7 @@ Production is only ever deployed by the **Promote to production** workflow. It t
     - upload a photo or PDF, reload and open it again (Upstash Blob)
     - `fly logs -a dwarika-workflow-api-production` shows no errors
 
-From now on every release is the same: merge to `development`, test on staging, click **Promote to production** (see _How releases work_ in the Reference).
+From now on every release is the same: merge to `development`, test on staging, then click **Promote to production** or push a `Release-N` tag (see _How releases work_ in the Reference).
 
 ## Part 12: Afterwards
 
@@ -621,7 +621,14 @@ There are three workflows in `.github/workflows/`. `deploy-target.yml` does the 
 
 1. **Merge to `development`.** Every push (a merge is one) runs **Deploy to staging**. It works out which folders changed since its last successful run and deploys only those.
 2. **Test on staging.** Open the staging web address and try what you changed.
-3. **Click Promote to production.** It takes the commit of the newest green **Deploy to staging** run (not necessarily the newest commit), builds it again with the production names and deploys the folders that changed since the last release. Tick **everything** to deploy all three parts again, for example after changing a secret.
+3. **Click Promote to production, or push a release tag.** The button takes the commit of the newest green **Deploy to staging** run (not necessarily the newest commit), builds it again with the production names and deploys the folders that changed since the last release. Tick **everything** to deploy all three parts again, for example after changing a secret.
+
+A release tag is named `Release-` and a number, for example `Release-3`. Other spellings, such as `release-3` or `Release-3a`, start nothing. Pushing one starts two runs for the tagged commit:
+
+- **Deploy to staging** deploys that commit. If that commit already had a green staging run, it deploys nothing and finishes green.
+- **Promote to production** waits for a green staging run of that commit, then deploys it to production. If staging fails or is cancelled, production is left alone.
+
+The tagged commit must be on `development` and must already contain this release-tag setup, because GitHub runs the workflow files of the tagged commit.
 
 | Changed                | Job   | What it does                                                                         |
 | ---------------------- | ----- | ------------------------------------------------------------------------------------ |
@@ -711,6 +718,9 @@ The numbers are estimates from the price pages. Heavy file downloads add Fly tra
 | Google refuses to create the JSON key                              | an organization policy blocks service account keys                                  | ask your Google Cloud admin to allow keys for this project                                                   |
 | The `api` job stops and lists names                                | a secret or variable is empty or missing (the message names it)                     | add it under Secrets or Variables, then run the workflow                                                     |
 | Promote says no successful staging deploy was found                | **Deploy to staging** never finished green                                          | run **Deploy to staging** by hand and wait for it to pass                                                    |
+| Promote says staging was not deployed for a commit                 | that commit's **Deploy to staging** run failed or was cancelled                     | fix the cause and re-run that run; when it is green, re-run **Promote to production**                        |
+| A run says the tag is not on the development branch                | the tagged commit has not been pushed to `development`                              | push `development`, then re-run **Deploy to staging** and **Promote to production** for the tag              |
+| Pushing a tag started nothing                                      | the name is not `Release-` and a number, or the commit is older than this setup     | use a name like `Release-3`, on a commit that contains the release-tag workflows                             |
 | Production does not show my newest commit                          | Promote releases the commit of the newest green staging run, not the newest commit  | wait for staging to deploy and pass, then promote again                                                      |
 | Nothing deployed after a push                                      | only changed folders deploy                                                         | run **Deploy to staging** by hand                                                                            |
 | `fly status` lists two machines                                    | the app was deployed by hand without `--ha=false`                                   | run `fly scale count 1 -a <app>`                                                                             |

@@ -80,12 +80,7 @@ import {
     updateStepAndSyncForm,
 } from './blueprints.model';
 import { shapeBlueprint, shapeStep } from './blueprints.view';
-import {
-    deleteChainlistFile,
-    deleteChainlistFileByUrl,
-    parseChainlistFilename,
-    formAttachmentUrls,
-} from 'util/storage.util';
+import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
 import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 
 interface DirectedEdge {
@@ -1045,9 +1040,11 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
     await deleteStep(id);
     if (descendantRows.length > 0) await deleteRowsByIds(descendantRows.map((row) => row.id));
     await Promise.all([
-        ...attachments.map((a) => deleteChainlistFile('task', a.type, parseChainlistFilename(a.url))),
-        ...descendantAttachments.map((a) => deleteChainlistFile('task', a.type, parseChainlistFilename(a.url))),
-        ...descendantFormUrls.map((url) => deleteChainlistFileByUrl('form', url)),
+        deleteAllChainlistFiles(
+            'task',
+            [...attachments, ...descendantAttachments].map((a) => a.url),
+        ),
+        deleteAllChainlistFiles('form', descendantFormUrls),
     ]);
 
     const nextForm = await syncDurationField(existing.blueprint_id, existing.blueprint.form);

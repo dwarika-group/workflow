@@ -23,6 +23,10 @@ on:
                 description: deploy web, api and redis even if they did not change
                 type: boolean
                 default: false
+            skip_if_deployed:
+                description: deploy nothing when this commit already had a successful deploy here
+                type: boolean
+                default: false
 
 jobs:
     changes:
@@ -47,10 +51,10 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
                   REPO: ${{ github.repository }}
-                  BRANCH: ${{ github.ref_name }}
                   WORKFLOW_FILE: ${{ inputs.workflow_file }}
                   TARGET_SHA: ${{ inputs.sha || github.sha }}
                   FORCE_ALL: ${{ inputs.everything }}
+                  SKIP_IF_DEPLOYED: ${{ inputs.skip_if_deployed }}
               run: bash .github/scripts/deploy-targets.sh
 
             - name: Generate the app key for this build

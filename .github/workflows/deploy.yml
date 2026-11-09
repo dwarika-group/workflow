@@ -4,6 +4,8 @@ on:
     push:
         branches:
             - development
+        tags:
+            - 'Release-[0-9]+'
     workflow_dispatch:
 
 concurrency:
@@ -16,11 +18,12 @@ permissions:
 
 jobs:
     staging:
-        if: github.ref == 'refs/heads/development'
+        if: github.event_name == 'push' || github.ref == 'refs/heads/development'
         uses: ./.github/workflows/deploy-target.yml
         with:
             target: staging
             prefix: STAGING
             workflow_file: deploy.yml
             everything: ${{ github.event_name != 'push' }}
+            skip_if_deployed: ${{ github.ref_type == 'tag' }}
         secrets: inherit

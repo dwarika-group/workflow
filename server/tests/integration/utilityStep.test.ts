@@ -225,7 +225,7 @@ describe('utility step exclusions', () => {
         expect(inRange.has(pending.tasks[1]!.id)).toBe(false);
         expect(inRange.has(done.tasks[1]!.id)).toBe(false);
 
-        const pendingIds = new Set((await findPendingChainlistTasks(doer!.id, start, end)).map((t) => t.id));
+        const pendingIds = new Set((await findPendingChainlistTasks(doer!.id, { start, end })).map((t) => t.id));
         expect(pendingIds.has(pending.tasks[0]!.id)).toBe(true);
         expect(pendingIds.has(pending.tasks[1]!.id)).toBe(false);
     });

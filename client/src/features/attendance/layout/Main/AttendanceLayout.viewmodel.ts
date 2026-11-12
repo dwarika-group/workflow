@@ -186,7 +186,6 @@ export function useAttendanceLayoutViewModel() {
                         startTransition(() => {
                             setRows(cachedMonth.rows);
                             setAverages(cachedMonth.averages);
-                            setAnimKey((k) => k + 1);
                         });
                     }
                 });

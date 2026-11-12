@@ -36,7 +36,7 @@ import { checkInPasses, officeHrsPasses, oooMinutesPasses } from 'features/perfo
 import type { DiscreditInput } from 'features/performance/discredit/dialog';
 import type { Discredit } from 'features/performance/discredit/record';
 import { readTabId } from 'utils/tabs';
-import { TABS, genId } from './AnalyzeLayout.model';
+import { TABS, tempDiscreditId, withCreatedDiscredit } from './AnalyzeLayout.model';
 import type { DiscreditDialogTarget, DiscreditSearchState, DetailsState } from './AnalyzeLayout.types';
 
 export function useAnalyzeLayoutViewModel() {
@@ -74,7 +74,6 @@ export function useAnalyzeLayoutViewModel() {
     const filterEmployeeOptions = hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : [];
     const autoFetchedRef = useRef(false);
     const fetchedDiscreditIdsRef = useRef<Set<string>>(new Set());
-    const pendingTempDiscreditIdsRef = useRef<string[]>([]);
     const ownerIdRef = useRef(user?.id ?? null);
     useEffect(() => {
         ownerIdRef.current = user?.id ?? null;
@@ -305,53 +304,58 @@ export function useAnalyzeLayoutViewModel() {
         if (ownerIdRef.current) void cacheBaseDiscredits(ownerIdRef.current, empId, rows);
     };
 
+    const setEmployeeDiscredits = (empId: string, update: (list: Discredit[]) => Discredit[], cache: boolean) =>
+        setDiscredits((prev) => {
+            const current = prev[empId] ?? [];
+            const next = update(current);
+            if (next === current) return prev;
+            if (cache) cacheBaseBucket(empId, next);
+            return { ...prev, [empId]: next };
+        });
+
+    const setSearchedDiscredits = (empId: string, update: (list: Discredit[]) => Discredit[]) => {
+        if (empId !== stateRef.current.employee?.id) return;
+        setDiscreditSearch((prev) => (prev ? { ...prev, discredits: update(prev.discredits) } : prev));
+    };
+
+    const applyCreatedDiscredit = (mapped: Discredit) =>
+        setEmployeeDiscredits(mapped.employee_id, (current) => withCreatedDiscredit(current, mapped), true);
+
+    const applyModifiedDiscredit = (mapped: Discredit, cache = true) => {
+        const swap = (list: Discredit[]) =>
+            list.some((d) => d.id === mapped.id) ? list.map((d) => (d.id === mapped.id ? mapped : d)) : list;
+        setEmployeeDiscredits(mapped.employee_id, swap, cache);
+        setSearchedDiscredits(mapped.employee_id, swap);
+    };
+
+    const applyWithdrawnDiscredit = (id: string, empId: string, cache = true) => {
+        const drop = (list: Discredit[]) => (list.some((d) => d.id === id) ? list.filter((d) => d.id !== id) : list);
+        setEmployeeDiscredits(empId, drop, cache);
+        setSearchedDiscredits(empId, drop);
+    };
+
+    const restoreDiscredit = (item: Discredit, listIndex: number, searchIndex: number) => {
+        const putBack = (index: number) => (list: Discredit[]) =>
+            list.some((d) => d.id === item.id)
+                ? list
+                : [...list.slice(0, Math.max(0, index)), item, ...list.slice(Math.max(0, index))];
+        if (listIndex !== -1) setEmployeeDiscredits(item.employee_id, putBack(listIndex), false);
+        if (searchIndex !== -1) setSearchedDiscredits(item.employee_id, putBack(searchIndex));
+    };
+
     useSocketEvents(
         {
             'performance:discredit:create': ({ discredit }) => {
-                const empId = discredit.employee_id;
-                if (!fetchedDiscreditIdsRef.current.has(empId)) return;
-                const mapped = mapDiscredit(discredit);
-                let tempId: string | null = null;
-                if (pendingTempDiscreditIdsRef.current.length > 0) {
-                    tempId = pendingTempDiscreditIdsRef.current.shift()!;
-                }
-                setDiscredits((prev) => {
-                    const current = prev[empId] ?? [];
-                    if (current.some((d) => d.id === mapped.id)) return prev;
-                    const next = tempId ? current.map((d) => (d.id === tempId ? mapped : d)) : [mapped, ...current];
-                    cacheBaseBucket(empId, next);
-                    return { ...prev, [empId]: next };
-                });
+                if (!fetchedDiscreditIdsRef.current.has(discredit.employee_id)) return;
+                applyCreatedDiscredit(mapDiscredit(discredit));
             },
             'performance:discredit:modify': ({ discredit }) => {
-                const empId = discredit.employee_id;
-                if (!fetchedDiscreditIdsRef.current.has(empId)) return;
-                const mapped = mapDiscredit(discredit);
-                setDiscredits((prev) => {
-                    const next = (prev[empId] ?? []).map((d) => (d.id === mapped.id ? mapped : d));
-                    cacheBaseBucket(empId, next);
-                    return { ...prev, [empId]: next };
-                });
-                if (empId === stateRef.current.employee?.id) {
-                    setDiscreditSearch((prev) =>
-                        prev
-                            ? { ...prev, discredits: prev.discredits.map((d) => (d.id === mapped.id ? mapped : d)) }
-                            : prev,
-                    );
-                }
+                if (!fetchedDiscreditIdsRef.current.has(discredit.employee_id)) return;
+                applyModifiedDiscredit(mapDiscredit(discredit));
             },
             'performance:discredit:withdraw': ({ id, employee_id }) => {
                 if (!fetchedDiscreditIdsRef.current.has(employee_id)) return;
-                setDiscredits((prev) => {
-                    const next = (prev[employee_id] ?? []).filter((d) => d.id !== id);
-                    cacheBaseBucket(employee_id, next);
-                    return { ...prev, [employee_id]: next };
-                });
-                if (employee_id === stateRef.current.employee?.id) {
-                    setDiscreditSearch((prev) =>
-                        prev ? { ...prev, discredits: prev.discredits.filter((d) => d.id !== id) } : prev,
-                    );
-                }
+                applyWithdrawnDiscredit(id, employee_id);
             },
         },
         [],
@@ -382,7 +386,7 @@ export function useAnalyzeLayoutViewModel() {
         const empId = employee.id;
         const capturedInputs = items;
         const tempItems: Discredit[] = items.map((inp) => ({
-            id: genId(),
+            id: tempDiscreditId(),
             employee_id: empId,
             text: inp.text.trim(),
             points: inp.points,
@@ -390,45 +394,35 @@ export function useAnalyzeLayoutViewModel() {
         }));
         const tempIdList = tempItems.map((i) => i.id);
         const tempIds = new Set(tempIdList);
-        setDiscredits((prev) => ({ ...prev, [empId]: [...(prev[empId] ?? []), ...tempItems] }));
+        const dropTemps = () => setEmployeeDiscredits(empId, (list) => list.filter((d) => !tempIds.has(d.id)), false);
+        setEmployeeDiscredits(empId, (list) => [...[...tempItems].reverse(), ...list], false);
         pendingDiscredits.addMany(tempIdList);
         setDiscreditDialogTarget(null);
         enqueue({
             message: `${items.length === 1 ? 'Discredit' : 'Discredits'} will be created`,
             undo: true,
-            onCommit: () => {
-                pendingDiscredits.removeMany(tempIdList);
-                pendingTempDiscreditIdsRef.current.push(...tempIdList);
-                return PerformanceService.createDiscredit(
+            onCommit: () =>
+                PerformanceService.createDiscredit(
                     items.map((inp) => ({
                         employee_id: empId,
                         text: inp.text.trim(),
                         points: inp.points,
                     })),
                 )
-                    .then(() => {})
+                    .then((created) => created.forEach(applyCreatedDiscredit))
                     .catch((err) => {
-                        pendingTempDiscreditIdsRef.current = pendingTempDiscreditIdsRef.current.filter(
-                            (id) => !tempIds.has(id),
-                        );
-                        setDiscredits((prev) => ({
-                            ...prev,
-                            [empId]: (prev[empId] ?? []).filter((d) => !tempIds.has(d.id)),
-                        }));
+                        dropTemps();
                         discreditServerErrors.captureFailure(err);
                         enqueue({
                             message: err instanceof Error ? err.message : 'Failed to add discredits',
                             immediate: true,
                         });
                         throw err;
-                    });
-            },
+                    })
+                    .finally(() => pendingDiscredits.removeMany(tempIdList)),
             onUndo: () => {
                 pendingDiscredits.removeMany(tempIdList);
-                setDiscredits((prev) => ({
-                    ...prev,
-                    [empId]: (prev[empId] ?? []).filter((d) => !tempIds.has(d.id)),
-                }));
+                dropTemps();
             },
             restore: () => {
                 setDiscreditDialogTarget({ mode: 'create', initialInputs: capturedInputs });
@@ -455,101 +449,79 @@ export function useAnalyzeLayoutViewModel() {
         const empId = employee.id;
         const oldItem = discreditDialogTarget.editTarget;
         const capturedInputs = items;
-
         const primaryUpdated: Discredit = {
             ...oldItem,
             text: items[0].text.trim(),
             points: items[0].points,
         };
         const extraItems: Discredit[] = items.slice(1).map((inp) => ({
-            id: genId(),
+            id: tempDiscreditId(),
             employee_id: empId,
             text: inp.text.trim(),
             points: inp.points,
             timestamp: new Date().toISOString(),
         }));
         const extraTempIds = new Set(extraItems.map((i) => i.id));
+        const lockedIds = [oldItem.id, ...extraTempIds];
+        const dropExtras = () =>
+            setEmployeeDiscredits(empId, (list) => list.filter((d) => !extraTempIds.has(d.id)), false);
 
-        setDiscredits((prev) => {
-            const existing = prev[empId] ?? [];
-            const idx = existing.findIndex((d) => d.id === oldItem.id);
-            const replacements = [primaryUpdated, ...extraItems];
-            if (idx === -1) return { ...prev, [empId]: [...existing, ...replacements] };
-            return {
-                ...prev,
-                [empId]: [...existing.slice(0, idx), ...replacements, ...existing.slice(idx + 1)],
-            };
-        });
-        if (extraItems.length > 0) {
-            pendingDiscredits.addMany([...extraTempIds]);
-        }
+        applyModifiedDiscredit(primaryUpdated, false);
+        if (extraItems.length > 0)
+            setEmployeeDiscredits(empId, (list) => [...[...extraItems].reverse(), ...list], false);
+        pendingDiscredits.addMany(lockedIds);
         setDiscreditDialogTarget(null);
 
         enqueue({
             message: 'Discredit will be updated',
             undo: true,
             onCommit: () => {
-                if (extraItems.length > 0) {
-                    pendingDiscredits.removeMany([...extraTempIds]);
-                }
                 const primaryPromise = PerformanceService.modifyDiscredit(oldItem.id, {
                     text: items[0].text.trim(),
                     points: items[0].points,
-                }).catch((err) => {
-                    setDiscredits((prev) => ({
-                        ...prev,
-                        [empId]: (prev[empId] ?? []).map((d) => (d.id === primaryUpdated.id ? oldItem : d)),
-                    }));
-                    discreditServerErrors.captureFailure(err);
-                    enqueue({
-                        message: err instanceof Error ? err.message : 'Failed to update discredit',
-                        immediate: true,
-                    });
-                    throw err;
-                });
+                }).then(
+                    (saved) => applyModifiedDiscredit(saved),
+                    (err) => {
+                        applyModifiedDiscredit(oldItem, false);
+                        discreditServerErrors.captureFailure(err);
+                        enqueue({
+                            message: err instanceof Error ? err.message : 'Failed to update discredit',
+                            immediate: true,
+                        });
+                        throw err;
+                    },
+                );
 
                 const extraPromise =
                     extraItems.length === 0
                         ? Promise.resolve()
-                        : (() => {
-                              pendingTempDiscreditIdsRef.current.push(...extraItems.map((i) => i.id));
-                              return PerformanceService.createDiscredit(
-                                  items.slice(1).map((inp) => ({
-                                      employee_id: empId,
-                                      text: inp.text.trim(),
-                                      points: inp.points,
-                                  })),
-                              ).catch((err) => {
-                                  pendingTempDiscreditIdsRef.current = pendingTempDiscreditIdsRef.current.filter(
-                                      (id) => !extraTempIds.has(id),
-                                  );
-                                  setDiscredits((prev) => ({
-                                      ...prev,
-                                      [empId]: (prev[empId] ?? []).filter((d) => !extraTempIds.has(d.id)),
-                                  }));
+                        : PerformanceService.createDiscredit(
+                              items.slice(1).map((inp) => ({
+                                  employee_id: empId,
+                                  text: inp.text.trim(),
+                                  points: inp.points,
+                              })),
+                          ).then(
+                              (created) => created.forEach(applyCreatedDiscredit),
+                              (err) => {
+                                  dropExtras();
                                   enqueue({
                                       message:
                                           err instanceof Error ? err.message : 'Failed to create additional discredits',
                                       immediate: true,
                                   });
                                   throw err;
-                              });
-                          })();
+                              },
+                          );
 
-                return Promise.all([primaryPromise, extraPromise]).then(() => {});
+                return Promise.all([primaryPromise, extraPromise])
+                    .then(() => {})
+                    .finally(() => pendingDiscredits.removeMany(lockedIds));
             },
             onUndo: () => {
-                if (extraItems.length > 0) {
-                    pendingDiscredits.removeMany([...extraTempIds]);
-                }
-                setDiscredits((prev) => {
-                    const existing = prev[empId] ?? [];
-                    const filtered = existing.filter((d) => !extraTempIds.has(d.id));
-                    return {
-                        ...prev,
-                        [empId]: filtered.map((d) => (d.id === primaryUpdated.id ? oldItem : d)),
-                    };
-                });
+                pendingDiscredits.removeMany(lockedIds);
+                dropExtras();
+                applyModifiedDiscredit(oldItem, false);
             },
             restore: () => {
                 setDiscreditDialogTarget({
@@ -564,32 +536,25 @@ export function useAnalyzeLayoutViewModel() {
     };
 
     const handleWithdrawDiscredit = (empId: string, discreditId: string) => {
-        const item = discredits[empId]?.find((d) => d.id === discreditId);
+        const listed = discredits[empId] ?? [];
+        const searched = empId === employee?.id ? (discreditSearch?.discredits ?? []) : [];
+        const item = listed.find((d) => d.id === discreditId) ?? searched.find((d) => d.id === discreditId);
         if (!item) return;
-        setDiscredits((prev) => ({
-            ...prev,
-            [empId]: (prev[empId] ?? []).filter((d) => d.id !== discreditId),
-        }));
+        const listIndex = listed.findIndex((d) => d.id === discreditId);
+        const searchIndex = searched.findIndex((d) => d.id === discreditId);
+        applyWithdrawnDiscredit(discreditId, empId, false);
         enqueue({
             message: 'Discredit will be withdrawn',
             undo: true,
-            onCommit: () => {
-                PerformanceService.withdrawDiscredit(discreditId).catch(() => {
-                    setDiscredits((prev) => {
-                        const current = prev[empId] ?? [];
-                        if (current.some((d) => d.id === item.id)) return prev;
-                        return { ...prev, [empId]: [...current, item] };
-                    });
-                    enqueue({ message: 'Failed to withdraw discredit', immediate: true });
-                });
-            },
-            onUndo: () => {
-                setDiscredits((prev) => {
-                    const current = prev[empId] ?? [];
-                    if (current.some((d) => d.id === item.id)) return prev;
-                    return { ...prev, [empId]: [...current, item] };
-                });
-            },
+            onCommit: () =>
+                PerformanceService.withdrawDiscredit(discreditId).then(
+                    () => applyWithdrawnDiscredit(discreditId, empId),
+                    () => {
+                        restoreDiscredit(item, listIndex, searchIndex);
+                        enqueue({ message: 'Failed to withdraw discredit', immediate: true });
+                    },
+                ),
+            onUndo: () => restoreDiscredit(item, listIndex, searchIndex),
         });
     };
 

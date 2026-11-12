@@ -38,6 +38,8 @@ export default function AttendanceLayout() {
         handleCreateDevice,
         handleEditDevice,
         handleDeviceSave,
+        handleDevicePending,
+        pendingDeviceIds,
         handleRemoveDevice,
         handleRepairDevice,
         handleDeviceEmployees,
@@ -230,6 +232,7 @@ export default function AttendanceLayout() {
                         onRestore={handleDeviceRestore}
                         onRestoreEdit={handleDeviceEditRestore}
                         onSaveFailure={onDeviceSaveFailure}
+                        onPending={handleDevicePending}
                     />
                 </>
             }
@@ -289,6 +292,7 @@ export default function AttendanceLayout() {
                 <DeviceItemRecord
                     items={displayDevices}
                     hasFab={hasAttendance && managedDevices.length < 100}
+                    pendingIds={pendingDeviceIds}
                     onEdit={handleEditDevice}
                     onEmployees={handleDeviceEmployees}
                     onRepair={handleRepairDevice}

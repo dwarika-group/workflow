@@ -255,8 +255,9 @@ A row with an empty Address is not saved.
 | System Owner | Gives the employee full Write access to every module. Off by default. See the rules below. |
 | Generate Attendance | Builds the employee's daily attendance automatically from their activity in the app — see Chapter 7. Off by default. |
 | Birthday Wish | Sends the employee a birthday message on their birthday — see Chapter 6. On by default. |
+| Task Reminders | Sends the employee reminders about their pending Checklists and Chainlists tasks — see Checklists, Chapter 7. On by default. |
 
-Anyone with Write access to Employees can change Generate Attendance and Birthday Wish.
+Anyone with Write access to Employees can change Generate Attendance, Birthday Wish and Task Reminders.
 
 **System Owner rules**
 
@@ -398,7 +399,7 @@ They can sign in again with the permissions they had before. Their earlier sessi
 
 # Chapter 6 — Birthday Wish
 
-**Birthday Wish** is one of the three toggles in an employee's **Settings** section (3.9). It is on by default for new employees.
+**Birthday Wish** is one of the four toggles in an employee's **Settings** section (3.9). It is on by default for new employees.
 
 When it is on and the employee has a **Date of Birth** on file:
 
@@ -417,7 +418,7 @@ Rules:
 
 # Chapter 7 — Generate Attendance
 
-**Generate Attendance** is the second of the three toggles in an employee's **Settings** section (3.9). It is off by default.
+**Generate Attendance** is the second of the four toggles in an employee's **Settings** section (3.9). It is off by default.
 
 Turn it on for employees who do not punch in on a physical attendance device. The app then builds their attendance from how they use the app.
 

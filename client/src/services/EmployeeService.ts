@@ -128,6 +128,7 @@ interface ServerDetailItem extends ServerListItem {
     religion: Religion | null;
     setting_birthday_wish: boolean;
     setting_generate_attendance: boolean;
+    setting_task_reminders?: boolean;
 }
 
 function mapMember(m: ServerMember): NonNullable<Employee['members']>[number] {
@@ -225,6 +226,7 @@ function fromServer(row: ServerListItem | ServerDetailItem): Employee {
             religion: detail.religion ?? undefined,
             setting_birthday_wish: detail.setting_birthday_wish,
             setting_generate_attendance: detail.setting_generate_attendance,
+            setting_task_reminders: detail.setting_task_reminders ?? true,
         }),
     };
 }
@@ -250,6 +252,7 @@ function toServer(emp: CreateEmployeePayload | UpdateEmployeePayload) {
         religion: emp.religion ?? null,
         setting_birthday_wish: emp.setting_birthday_wish ?? true,
         setting_generate_attendance: emp.setting_generate_attendance ?? false,
+        setting_task_reminders: emp.setting_task_reminders ?? true,
         is_owner: emp.is_owner ?? false,
         records: (emp.records ?? [])
             .filter((d) => d.name.trim() || d.number.trim())

@@ -44,6 +44,7 @@ export function useBroadcastLayoutViewModel() {
     const [currentPage, setCurrentPage] = useState(1);
     const [hasNextPage, setHasNextPage] = useState(false);
     const pendingAdd = useIdSet();
+    const pendingChange = useIdSet();
     const employeeIdRef = useRef(employeeId);
     const hasFreshDataRef = useRef(false);
 
@@ -299,7 +300,6 @@ export function useBroadcastLayoutViewModel() {
             message: 'Broadcast will be scheduled',
             undo: true,
             onCommit: () => {
-                pendingAdd.remove(tempId);
                 if (!payload.scheduled_at) {
                     setBroadcasts((prev) =>
                         prev.map((b) =>
@@ -318,6 +318,7 @@ export function useBroadcastLayoutViewModel() {
                     frequency: payload.frequency,
                 }).then(
                     (created) => {
+                        pendingAdd.remove(tempId);
                         pendingTempIdsRef.current = pendingTempIdsRef.current.filter((id) => id !== tempId);
                         setBroadcasts((prev) => {
                             if (prev.some((b) => b.id === created.id)) return prev.filter((b) => b.id !== tempId);
@@ -327,6 +328,7 @@ export function useBroadcastLayoutViewModel() {
                         });
                     },
                     (err) => {
+                        pendingAdd.remove(tempId);
                         pendingTempIdsRef.current = pendingTempIdsRef.current.filter((id) => id !== tempId);
                         setBroadcasts((prev) => prev.filter((b) => b.id !== tempId));
                         composeServerErrors.captureFailure(err);
@@ -352,38 +354,53 @@ export function useBroadcastLayoutViewModel() {
         });
     };
 
-    const handleWithdraw = (id: string) => {
-        const target = broadcasts.find((b) => b.id === id);
-        if (!target) return;
+    const findBroadcast = (id: string) =>
+        broadcasts.find((b) => b.id === id) ?? searchResults?.broadcasts.find((b) => b.id === id);
 
-        setBroadcasts((prev) => prev.filter((b) => b.id !== id));
-        if (employeeIdRef.current) void removeCachedBroadcast(employeeIdRef.current, id);
+    const updateEverywhere = (update: (list: BroadcastItemData[]) => BroadcastItemData[]) => {
+        setBroadcasts(update);
+        setSearchResults((prev) => (prev ? { ...prev, broadcasts: update(prev.broadcasts) } : prev));
+    };
+
+    const handleWithdraw = (id: string) => {
+        const target = findBroadcast(id);
+        if (!target) return;
+        const listIndex = broadcasts.findIndex((b) => b.id === id);
+        const searchIndex = searchResults?.broadcasts.findIndex((b) => b.id === id) ?? -1;
+        const putBack = (index: number) => (list: BroadcastItemData[]) =>
+            list.some((b) => b.id === id) ? list : [...list.slice(0, index), target, ...list.slice(index)];
+        const restore = () => {
+            if (listIndex !== -1) setBroadcasts(putBack(listIndex));
+            if (searchIndex !== -1)
+                setSearchResults((prev) =>
+                    prev ? { ...prev, broadcasts: putBack(searchIndex)(prev.broadcasts) } : prev,
+                );
+        };
+
+        updateEverywhere((list) => (list.some((b) => b.id === id) ? list.filter((b) => b.id !== id) : list));
 
         enqueue({
             message: 'Broadcast will be withdrawn',
             undo: true,
-            onCommit: () => {
+            onCommit: () =>
                 BroadcastService.withdraw(id).then(
-                    () => {},
+                    () => {
+                        if (employeeIdRef.current) void removeCachedBroadcast(employeeIdRef.current, id);
+                    },
                     (err) => {
-                        setBroadcasts((prev) => [target, ...prev]);
-                        if (employeeIdRef.current) void cacheBroadcast(employeeIdRef.current, target);
+                        restore();
                         enqueue({
                             message: err instanceof Error ? err.message : 'Failed to withdraw broadcast',
                             immediate: true,
                         });
                     },
-                );
-            },
-            onUndo: () => {
-                setBroadcasts((prev) => [target, ...prev]);
-                if (employeeIdRef.current) void cacheBroadcast(employeeIdRef.current, target);
-            },
+                ),
+            onUndo: restore,
         });
     };
 
     const handleDiscontinue = (id: string) => {
-        const target = broadcasts.find((b) => b.id === id);
+        const target = findBroadcast(id);
         if (!target) return;
 
         if (target.broadcast.is_scheduled) {
@@ -400,28 +417,31 @@ export function useBroadcastLayoutViewModel() {
         const restoreFrequency = (b: BroadcastItemData) =>
             b.id === id ? { ...b, broadcast: { ...b.broadcast, frequency: previousFrequency } } : b;
 
-        setBroadcasts((prev) => prev.map(clearFrequency));
-        if (employeeIdRef.current) void cacheBroadcast(employeeIdRef.current, clearFrequency(target));
+        updateEverywhere((list) => list.map(clearFrequency));
+        pendingChange.add(id);
 
         enqueue({
             message: 'Broadcast repeat will be discontinued',
             undo: true,
-            onCommit: () => {
-                BroadcastService.discontinue(id).then(
-                    () => {},
-                    (err) => {
-                        setBroadcasts((prev) => prev.map(restoreFrequency));
-                        if (employeeIdRef.current) void cacheBroadcast(employeeIdRef.current, restoreFrequency(target));
-                        enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to discontinue broadcast',
-                            immediate: true,
-                        });
-                    },
-                );
-            },
+            onCommit: () =>
+                BroadcastService.discontinue(id)
+                    .then(
+                        () => {
+                            if (employeeIdRef.current)
+                                void cacheBroadcast(employeeIdRef.current, clearFrequency(target));
+                        },
+                        (err) => {
+                            updateEverywhere((list) => list.map(restoreFrequency));
+                            enqueue({
+                                message: err instanceof Error ? err.message : 'Failed to discontinue broadcast',
+                                immediate: true,
+                            });
+                        },
+                    )
+                    .finally(() => pendingChange.remove(id)),
             onUndo: () => {
-                setBroadcasts((prev) => prev.map(restoreFrequency));
-                if (employeeIdRef.current) void cacheBroadcast(employeeIdRef.current, restoreFrequency(target));
+                updateEverywhere((list) => list.map(restoreFrequency));
+                pendingChange.remove(id);
             },
         });
     };
@@ -461,6 +481,11 @@ export function useBroadcastLayoutViewModel() {
         composeServerErrors.clear();
     };
 
+    const lockedIds = useMemo(
+        () => (pendingChange.ids.size === 0 ? pendingAdd.ids : new Set([...pendingAdd.ids, ...pendingChange.ids])),
+        [pendingAdd.ids, pendingChange.ids],
+    );
+
     return {
         canWrite,
         writeLocked,
@@ -479,7 +504,7 @@ export function useBroadcastLayoutViewModel() {
         setComposeData,
         composeServerErrors: composeServerErrors.serverErrors,
         clearComposeServerErrors: composeServerErrors.clear,
-        pendingAddIds: pendingAdd.ids,
+        pendingAddIds: lockedIds,
         handleSend,
         handleWithdraw,
         handleDiscontinue,

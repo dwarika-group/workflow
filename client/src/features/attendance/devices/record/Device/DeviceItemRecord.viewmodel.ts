@@ -11,6 +11,7 @@ export function useDeviceItemRecordViewModel(
     onRepair: (id: string) => Promise<void>,
     onRestore: (id: string) => Promise<void>,
     onRemove: (id: string) => Promise<void>,
+    pendingIds?: Set<string>,
 ) {
     const { menu, setMenu, setAnchor } = useRowMenu();
     const [previewSnapshot, setPreviewTarget] = useState<AttendanceDevice | null>(null);
@@ -26,9 +27,9 @@ export function useDeviceItemRecordViewModel(
 
     const handleMenuOpen = useCallback(
         (id: string, anchor: HTMLElement) => {
-            if (!isTempDeviceId(id)) setMenu({ id, anchor });
+            if (!isTempDeviceId(id) && !pendingIds?.has(id)) setMenu({ id, anchor });
         },
-        [setMenu],
+        [setMenu, pendingIds],
     );
 
     const runAction = (actionId: string, task: () => Promise<void>) => {

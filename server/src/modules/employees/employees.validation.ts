@@ -309,6 +309,7 @@ const createSchema = z.object({
     break_duration: z.number().int().min(0).max(999),
     setting_birthday_wish: z.boolean().optional(),
     setting_generate_attendance: z.boolean().optional(),
+    setting_task_reminders: z.boolean().optional(),
     is_owner: z.boolean().optional(),
     permissions: z.array(permissionSchema).optional(),
 });

@@ -17,6 +17,7 @@ export const shapeEmployee = (e: DetailEmployeeRowWithDeleted) => {
         is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
         setting_birthday_wish: readSetting(settings, EMPLOYEE_SETTING_TYPE.BIRTHDAY_WISH, true),
         setting_generate_attendance: readSetting(settings, EMPLOYEE_SETTING_TYPE.GENERATE_ATTENDANCE),
+        setting_task_reminders: readSetting(settings, EMPLOYEE_SETTING_TYPE.TASK_REMINDERS, true),
         is_deleted: deleted_at != null,
         ...compact(optional),
         birth_date,

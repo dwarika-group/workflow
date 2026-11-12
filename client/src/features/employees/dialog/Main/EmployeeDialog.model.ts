@@ -45,6 +45,11 @@ export const EMPLOYEE_SETTINGS = [
         name: 'Birthday Wish',
         description: 'Send a birthday greeting email on their birthday',
     },
+    {
+        key: 'taskReminders',
+        name: 'Task Reminders',
+        description: 'Remind them of pending Checklists and Chainlists',
+    },
 ] as const satisfies readonly SettingDef[];
 
 export type EmployeeSettingKey = (typeof EMPLOYEE_SETTINGS)[number]['key'];
@@ -548,6 +553,7 @@ export const EMPTY_FORM: EmployeeFormData = {
     religion: '',
     setting_birthday_wish: true,
     setting_generate_attendance: false,
+    setting_task_reminders: true,
     is_owner: false,
     start_time: '10:00',
     working_hours: 9,

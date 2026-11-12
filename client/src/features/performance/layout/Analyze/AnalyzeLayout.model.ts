@@ -12,3 +12,18 @@ export const genId = () =>
     typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+export const tempDiscreditId = () => `temp_discredit_${genId()}`;
+
+export const isTempDiscreditId = (id: string) => id.startsWith('temp_discredit_');
+
+export const withCreatedDiscredit = <T extends { id: string; text: string; points: number }>(
+    list: T[],
+    created: T,
+): T[] => {
+    if (list.some((d) => d.id === created.id)) return list;
+    const tempIndex = list.findIndex(
+        (d) => isTempDiscreditId(d.id) && d.text === created.text && d.points === created.points,
+    );
+    return tempIndex === -1 ? [created, ...list] : list.map((d, i) => (i === tempIndex ? created : d));
+};

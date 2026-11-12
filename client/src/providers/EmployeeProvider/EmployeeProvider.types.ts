@@ -84,6 +84,7 @@ export interface Employee {
     religion?: Religion;
     setting_birthday_wish?: boolean;
     setting_generate_attendance?: boolean;
+    setting_task_reminders?: boolean;
     start_time?: string;
     working_hours?: number;
     break_duration?: number;
@@ -110,6 +111,7 @@ export interface EmployeeFormData {
     religion: Religion | '';
     setting_birthday_wish: boolean;
     setting_generate_attendance: boolean;
+    setting_task_reminders: boolean;
     is_owner: boolean;
     start_time: string;
     working_hours: number | '';
@@ -128,6 +130,8 @@ export interface EmployeeContextValue {
     addEmployee: (employee: Employee) => void;
     removeEmployee: (id: string) => void;
     patchEmployee: (id: string, patch: Partial<Employee>) => void;
+    applyCreatedEmployee: (employee: Employee) => void;
+    applyUpdatedEmployee: (employee: Employee) => void;
     subscribeEmployeeUpdated: (handler: EmployeeUpdateHandler) => () => void;
     subscribeSessionInvalidated: (handler: SessionInvalidatedHandler) => () => void;
     getEmployeeById: (id: string) => Employee | undefined;

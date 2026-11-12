@@ -4,5 +4,6 @@ export interface DeviceItemProps {
     item: AttendanceDevice;
     isMenuOpen: boolean;
     index?: number;
+    pending?: boolean;
     onMenuOpen: (id: string, anchor: HTMLElement) => void;
 }

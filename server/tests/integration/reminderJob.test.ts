@@ -1,6 +1,13 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
-import { buildReminderText, run } from 'modules/checklists/reminder.job';
+import {
+    buildReminderMessages,
+    countTasksToRemind,
+    isLaterTaskReminderHour,
+    run,
+} from 'modules/checklists/reminder.job';
+import { getZonedMinutesSinceMidnight, toZonedUTCDay } from 'util/timezone.util';
+import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { findPendingTasks } from 'modules/performance/details/details.model';
 import { listDetails } from 'modules/performance/details/details.service';
 import { createScope, createEmployee, createBlueprint, createProject, createRow } from '../fixtures';
@@ -72,13 +79,28 @@ describe('hourly reminder', () => {
         const bothPhone = await phoneOf(both.id);
         const stepsPhone = await phoneOf(stepsOnly.id);
         const idlePhone = await phoneOf(nothing.id);
-        expect(sent.find((m) => m.phone === bothPhone)?.text).toBe(
-            "Reminder: you have 2 pending tasks (1 in Checklists, 1 in Chainlists), don't forget to complete them before time.",
-        );
-        expect(sent.find((m) => m.phone === stepsPhone)?.text).toBe(
+        expect(sent.filter((m) => m.phone === bothPhone).map((m) => m.text)).toEqual([
+            "Reminder: you have 1 pending task in Checklists, don't forget to complete it before time.",
             "Reminder: you have 1 pending task in Chainlists, don't forget to complete it before time.",
-        );
+        ]);
+        expect(sent.filter((m) => m.phone === stepsPhone).map((m) => m.text)).toEqual([
+            "Reminder: you have 1 pending task in Chainlists, don't forget to complete it before time.",
+        ]);
         expect(sent.some((m) => m.phone === idlePhone)).toBe(false);
+    });
+
+    it('sends nothing to someone who turned Task Reminders off', async () => {
+        const muted = await createEmployee(scope, 'reminder muted');
+        await giveChecklistTask(muted.id);
+        await giveActiveStep(muted.id, 'reminder muted');
+        await prisma.employeeSetting.create({
+            data: { employee_id: muted.id, name: EMPLOYEE_SETTING_TYPE.TASK_REMINDERS, status: false },
+        });
+
+        await run();
+
+        const mutedPhone = await phoneOf(muted.id);
+        expect(sent.some((m) => m.phone === mutedPhone)).toBe(false);
     });
 
     it('lists exactly the pending work that Performance details shows', async () => {
@@ -119,12 +141,12 @@ describe('hourly reminder', () => {
 
         const doerPhone = await phoneOf(doer.id);
         const assignerPhone = await phoneOf(assigner.id);
-        expect(sent.find((m) => m.phone === doerPhone)?.text).toBe(
-            'Reminder: you have 1 task awaiting verification from your assigner.',
-        );
-        expect(sent.find((m) => m.phone === assignerPhone)?.text).toBe(
-            'Reminder: you have 1 task waiting for your verification.',
-        );
+        expect(sent.filter((m) => m.phone === doerPhone).map((m) => m.text)).toEqual([
+            'Reminder: you have 1 task in Checklists awaiting verification from your assigner.',
+        ]);
+        expect(sent.filter((m) => m.phone === assignerPhone).map((m) => m.text)).toEqual([
+            'Reminder: you have 1 task in Checklists waiting for your verification.',
+        ]);
     });
 
     it('counts work planned for later days in both lists, like Checklists always has', async () => {
@@ -180,28 +202,71 @@ describe('reminder wording', () => {
         ...c,
     });
 
-    it('keeps the old wording for the doer when only verification is left', () => {
-        expect(buildReminderText(counts({ awaiting: 2 }))).toBe(
-            'Reminder: you have 2 tasks awaiting verification from your assigner.',
-        );
+    it('sends Checklists and Chainlists as two separate messages', () => {
+        expect(buildReminderMessages(counts({ checklist: 2, chainlist: 3 }))).toEqual([
+            "Reminder: you have 2 pending tasks in Checklists, don't forget to complete them before time.",
+            "Reminder: you have 3 pending tasks in Chainlists, don't forget to complete them before time.",
+        ]);
     });
 
-    it('names both lists and the verification count', () => {
-        expect(buildReminderText(counts({ checklist: 1, chainlist: 2, awaiting: 1 }))).toBe(
-            "Reminder: you have 3 pending tasks (1 in Checklists, 2 in Chainlists) and 1 awaiting verification, don't forget to complete them before time.",
-        );
+    it('keeps verification in the Checklists message', () => {
+        expect(buildReminderMessages(counts({ checklist: 1, chainlist: 2, awaiting: 1 }))).toEqual([
+            "Reminder: you have 1 pending task in Checklists and 1 awaiting verification, don't forget to complete it before time.",
+            "Reminder: you have 2 pending tasks in Chainlists, don't forget to complete them before time.",
+        ]);
+        expect(buildReminderMessages(counts({ awaiting: 2 }))).toEqual([
+            'Reminder: you have 2 tasks in Checklists awaiting verification from your assigner.',
+        ]);
     });
 
     it('tells the assigner what is waiting for their verification', () => {
-        expect(buildReminderText(counts({ toVerify: 1 }))).toBe(
-            'Reminder: you have 1 task waiting for your verification.',
-        );
-        expect(buildReminderText(counts({ checklist: 1, toVerify: 3 }))).toBe(
+        expect(buildReminderMessages(counts({ toVerify: 1 }))).toEqual([
+            'Reminder: you have 1 task in Checklists waiting for your verification.',
+        ]);
+        expect(buildReminderMessages(counts({ checklist: 1, toVerify: 3 }))).toEqual([
             "Reminder: you have 1 pending task in Checklists, don't forget to complete it before time. You also have 3 tasks waiting for your verification.",
-        );
+        ]);
     });
 
     it('sends nothing when there is nothing to do', () => {
-        expect(buildReminderText(counts({}))).toBeNull();
+        expect(buildReminderMessages(counts({}))).toEqual([]);
+    });
+});
+
+describe('how often a task is reminded', () => {
+    const base = new Date('2026-11-12T06:30:00Z');
+    const atZoned = (hour: number, minute: number) =>
+        new Date(base.getTime() + (hour * 60 + minute - getZonedMinutesSinceMidnight(base)) * 60000);
+
+    it('includes work due later only every 3 hours from the start of the shift', () => {
+        expect(isLaterTaskReminderHour('09:00', atZoned(9, 30))).toBe(true);
+        expect(isLaterTaskReminderHour('09:00', atZoned(10, 30))).toBe(false);
+        expect(isLaterTaskReminderHour('09:00', atZoned(11, 30))).toBe(false);
+        expect(isLaterTaskReminderHour('09:00', atZoned(12, 30))).toBe(true);
+        expect(isLaterTaskReminderHour('09:00', atZoned(8, 30))).toBe(false);
+    });
+
+    it('counts work due today or overdue every hour, and later work only when it is its hour', () => {
+        const today = toZonedUTCDay(base);
+        const day = (offset: number) => new Date(today.getTime() + offset * 86400000);
+        const deadlines = {
+            checklist: [day(-1), day(0), day(2)],
+            chainlist: [new Date(base.getTime() - 3600000), new Date(day(3).getTime() + 12 * 3600000)],
+            awaiting: [day(0), day(1)],
+            toVerify: [day(5)],
+        };
+
+        expect(countTasksToRemind(deadlines, today, false)).toEqual({
+            checklist: 2,
+            chainlist: 1,
+            awaiting: 1,
+            toVerify: 0,
+        });
+        expect(countTasksToRemind(deadlines, today, true)).toEqual({
+            checklist: 3,
+            chainlist: 2,
+            awaiting: 2,
+            toVerify: 1,
+        });
     });
 });

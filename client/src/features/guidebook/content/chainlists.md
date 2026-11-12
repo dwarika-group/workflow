@@ -15,6 +15,7 @@ Chainlists has a tab bar along the bottom with two tabs: **Workspace** and **Tim
 
 - The app remembers the tab you opened last.
 - The first time, you land on Workspace.
+- While steps wait for you, you also get reminders on WhatsApp and email. When and how often is explained in the Checklists guide, section 7.2.
 
 A count badge on a tab shows what is waiting for you:
 

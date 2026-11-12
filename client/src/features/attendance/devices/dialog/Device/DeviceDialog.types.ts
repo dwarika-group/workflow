@@ -7,7 +7,8 @@ export interface DeviceDialogProps {
     initialDevice?: BluetoothDevice | null;
     initialCreateData?: DeviceInitialForm | null;
     serverFieldErrors?: Record<string, string[]>;
-    onSave?: (device: AttendanceDevice) => void;
+    onSave?: (device: AttendanceDevice, replacingId?: string) => void;
+    onPending?: (change: DevicePendingChange) => void;
     onCancel: () => void;
     onRestore?: (payload: DeviceInitialForm) => void;
     onRestoreEdit?: (device: AttendanceDevice, payload: DeviceInitialForm) => void;
@@ -20,3 +21,8 @@ export interface DeviceInitialForm {
     wifiPassword: string;
     country_code: string;
 }
+
+export type DevicePendingChange =
+    | { kind: 'show'; device: AttendanceDevice }
+    | { kind: 'restore'; device: AttendanceDevice }
+    | { kind: 'drop'; id: string };

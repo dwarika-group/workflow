@@ -292,6 +292,7 @@ enum EmployeeSettingType {
   IS_OWNER
   BIRTHDAY_WISH
   GENERATE_ATTENDANCE
+  TASK_REMINDERS
 }
 
 enum EmployeeAddressType {

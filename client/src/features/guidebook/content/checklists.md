@@ -490,14 +490,26 @@ So new occurrences of a repeating task appear in your **Repeating** tab automati
 
 ## 7.2 Pending-Task Reminders
 
-A second job runs every hour, on the hour. It sends reminders about open tasks.
+A second job runs every hour, on the hour. It reminds you about open tasks in **Checklists** and steps waiting for you in **Chainlists**.
 
-You get a reminder when you have open tasks and **all** of these are true:
+You get a reminder only when **all** of these are true:
 
 - the office is open today;
 - you are not on a full-day leave today;
 - the current time is within your duty hours (the **Start Time** and **Working Hours** on your employee profile);
+- **Task Reminders** is on in your employee settings (it is on by default);
 - your profile has a phone number.
+
+How often a task is counted:
+
+| Task | Counted |
+| --- | --- |
+| Due today or overdue | Every hour |
+| Due on a later day | Every 3 hours, starting with your first reminder of the day |
+
+So in the hours between, the reminder counts only what is due today or overdue. If nothing is due, no reminder is sent that hour.
+
+On a half day, reminders go out only in the first half of your duty hours. This applies to an office half day and to your own half-day leave. For example, with a 10:00 start and 8 working hours, they stop after 14:00.
 
 Where it goes:
 
@@ -506,14 +518,16 @@ Where it goes:
 
 What it says:
 
-- How many tasks you still have pending.
-- If there are any, how many you completed that are still waiting for their assigner to verify.
-- For example: "Reminder: you have 3 pending tasks and 1 awaiting verification, don't forget to complete them before time."
+- **Checklists** and **Chainlists** come as two separate messages.
+- The Checklists message also says how many tasks you completed are still waiting for their assigner to verify.
+- If you assigned tasks, it says how many are waiting for **your** verification.
+- For example: "Reminder: you have 2 pending tasks in Checklists, don't forget to complete them before time."
+- And: "Reminder: you have 3 pending tasks in Chainlists, don't forget to complete them before time."
 
 Also:
 
 - Counts above 99 show as 99+.
-- "Pending" counts every task of yours that you have not completed yet. This includes overdue tasks, tasks due today and tasks planned for a later date.
+- A reminder that could not be sent before the next hourly one is dropped, so you never get an old count late.
 - Deactivated employees are not sent reminders.
 
 ---

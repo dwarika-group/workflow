@@ -25,6 +25,7 @@ export function fromFormData(data: EmployeeFormData, id: string): Employee {
         religion: data.religion || undefined,
         setting_birthday_wish: data.setting_birthday_wish,
         setting_generate_attendance: data.setting_generate_attendance,
+        setting_task_reminders: data.setting_task_reminders,
         is_owner: data.is_owner,
         start_time: data.start_time || undefined,
         working_hours: data.working_hours === '' ? undefined : data.working_hours,

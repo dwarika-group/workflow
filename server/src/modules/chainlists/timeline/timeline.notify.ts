@@ -1,6 +1,6 @@
 import logger from 'util/logger.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
-import { createCalendar, loadSchedule } from 'util/office.util';
+import { createCalendar, dutyHoursToday, loadHalfDays, loadSchedule } from 'util/office.util';
 import { toZonedUTCDay, isWithinWorkingHours } from 'util/timezone.util';
 
 interface NotifyMessageInput {
@@ -31,13 +31,15 @@ export const notifyDoers = async ({
     if (cal.isOfficeClosed(today)) return;
 
     const text = buildNotifyMessage({ blueprintName, projectName, stepName });
+    const halfDays = await loadHalfDays(today);
 
     await Promise.all(
         doerIds.map(async (doerId) => {
             try {
                 const schedule = await loadSchedule(doerId);
                 if (!schedule?.phone || !schedule.start_time || !schedule.working_hours) return;
-                if (!isWithinWorkingHours(schedule.start_time, schedule.working_hours)) return;
+                const dutyHours = dutyHoursToday(doerId, schedule.working_hours, halfDays);
+                if (!isWithinWorkingHours(schedule.start_time, dutyHours)) return;
                 if (await cal.isOnLeave(doerId, today)) return;
 
                 await enqueueNotification({

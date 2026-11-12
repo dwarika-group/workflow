@@ -96,72 +96,73 @@ export function useEmployeeViewModel(): EmployeeContextValue {
         return () => clearTimeout(retryTimer);
     }, [employeeId]);
 
+    const applyCreatedEmployee = useCallback((mapped: Employee) => {
+        setEmployees((prev) => {
+            if (prev.some((e) => e.id === mapped.id)) return prev;
+            const idx = prev.findIndex((e) => e.phone === mapped.phone);
+            if (idx !== -1)
+                return prev.map((e, i) =>
+                    i === idx
+                        ? { ...e, ...mapped, avatar_url: mapped.avatar_url ?? e.avatar_url, is_pending: false }
+                        : e,
+                );
+            return [...prev, mapped];
+        });
+        if (employeeIdRef.current) {
+            void cacheEmployee(employeeIdRef.current, mapped);
+            if (mapped.avatar_url) void fetchProtectedBlob(mapped.avatar_url, employeeIdRef.current);
+        }
+    }, []);
+
+    const applyUpdatedEmployee = useCallback(
+        (mapped: Employee) => {
+            const patch = Object.fromEntries(
+                Object.entries(mapped).filter(([, v]) => v !== undefined),
+            ) as Partial<Employee>;
+            const previous = employeesRef.current.find((e) => e.id === mapped.id);
+            const { avatar_url: avatarUrl, ...otherFields } = patch;
+            const avatarChanged = avatarUrl !== undefined && previous?.avatar_url !== avatarUrl;
+            if (avatarUrl !== undefined) latestAvatarUrlsRef.current.set(mapped.id, avatarUrl);
+            const applyPatch = (fields: Partial<Employee>) => {
+                setEmployees((prev) =>
+                    prev.map((e) => (e.id !== mapped.id ? e : { ...e, ...fields, is_detailed: false })),
+                );
+                if (mapped.id === employeeIdRef.current) updateUser(fields);
+            };
+            if (employeeIdRef.current) {
+                const ownerId = employeeIdRef.current;
+                if (avatarChanged && previous?.avatar_url) evictProtectedBlob(previous.avatar_url, ownerId);
+                if (patch.records !== undefined) {
+                    const previousUrls = new Set((previous?.records ?? []).map((r) => r.url).filter(Boolean));
+                    const nextUrls = new Set((patch.records ?? []).map((r) => r.url).filter(Boolean));
+                    previousUrls.forEach((url) => {
+                        if (url && !nextUrls.has(url)) evictProtectedBlob(url, ownerId);
+                    });
+                    nextUrls.forEach((url) => {
+                        if (url && !previousUrls.has(url)) void fetchProtectedBlob(url, ownerId);
+                    });
+                }
+            }
+            if (avatarChanged && avatarUrl && employeeIdRef.current) {
+                const applyLatestAvatar = () => {
+                    if (latestAvatarUrlsRef.current.get(mapped.id) === avatarUrl) applyPatch({ avatar_url: avatarUrl });
+                };
+                applyPatch(otherFields);
+                void getProtectedFileUrl(avatarUrl, employeeIdRef.current).then(applyLatestAvatar, applyLatestAvatar);
+            } else {
+                applyPatch(patch);
+            }
+            updateHandlersRef.current.forEach((h) => h(mapped));
+            if (employeeIdRef.current)
+                void cacheEmployee(employeeIdRef.current, { ...patch, id: mapped.id, is_detailed: false });
+        },
+        [updateUser],
+    );
+
     useSocketEvents(
         {
-            'employees:create': ({ employee }) => {
-                const mapped = fromSocketEmployee(employee);
-                setEmployees((prev) => {
-                    if (prev.some((e) => e.id === mapped.id)) return prev;
-                    const idx = prev.findIndex((e) => e.phone === mapped.phone);
-                    if (idx !== -1)
-                        return prev.map((e, i) =>
-                            i === idx
-                                ? { ...e, ...mapped, avatar_url: mapped.avatar_url ?? e.avatar_url, is_pending: false }
-                                : e,
-                        );
-                    return [...prev, mapped];
-                });
-                if (employeeIdRef.current) {
-                    void cacheEmployee(employeeIdRef.current, mapped);
-                    if (mapped.avatar_url) void fetchProtectedBlob(mapped.avatar_url, employeeIdRef.current);
-                }
-            },
-            'employees:modify': ({ employee }) => {
-                const mapped = fromSocketEmployee(employee);
-                const patch = Object.fromEntries(
-                    Object.entries(mapped).filter(([, v]) => v !== undefined),
-                ) as Partial<Employee>;
-                const previous = employeesRef.current.find((e) => e.id === mapped.id);
-                const { avatar_url: avatarUrl, ...otherFields } = patch;
-                const avatarChanged = avatarUrl !== undefined && previous?.avatar_url !== avatarUrl;
-                if (avatarUrl !== undefined) latestAvatarUrlsRef.current.set(mapped.id, avatarUrl);
-                const applyPatch = (fields: Partial<Employee>) => {
-                    setEmployees((prev) =>
-                        prev.map((e) => (e.id !== mapped.id ? e : { ...e, ...fields, is_detailed: false })),
-                    );
-                    if (mapped.id === employeeIdRef.current) updateUser(fields);
-                };
-                if (employeeIdRef.current) {
-                    const ownerId = employeeIdRef.current;
-                    if (avatarChanged && previous?.avatar_url) evictProtectedBlob(previous.avatar_url, ownerId);
-                    if (patch.records !== undefined) {
-                        const previousUrls = new Set((previous?.records ?? []).map((r) => r.url).filter(Boolean));
-                        const nextUrls = new Set((patch.records ?? []).map((r) => r.url).filter(Boolean));
-                        previousUrls.forEach((url) => {
-                            if (url && !nextUrls.has(url)) evictProtectedBlob(url, ownerId);
-                        });
-                        nextUrls.forEach((url) => {
-                            if (url && !previousUrls.has(url)) void fetchProtectedBlob(url, ownerId);
-                        });
-                    }
-                }
-                if (avatarChanged && avatarUrl && employeeIdRef.current) {
-                    const applyLatestAvatar = () => {
-                        if (latestAvatarUrlsRef.current.get(mapped.id) === avatarUrl)
-                            applyPatch({ avatar_url: avatarUrl });
-                    };
-                    applyPatch(otherFields);
-                    void getProtectedFileUrl(avatarUrl, employeeIdRef.current).then(
-                        applyLatestAvatar,
-                        applyLatestAvatar,
-                    );
-                } else {
-                    applyPatch(patch);
-                }
-                updateHandlersRef.current.forEach((h) => h(mapped));
-                if (employeeIdRef.current)
-                    void cacheEmployee(employeeIdRef.current, { ...patch, id: mapped.id, is_detailed: false });
-            },
+            'employees:create': ({ employee }) => applyCreatedEmployee(fromSocketEmployee(employee)),
+            'employees:modify': ({ employee }) => applyUpdatedEmployee(fromSocketEmployee(employee)),
             'employees:deactivate': ({ id }) => {
                 setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, is_deleted: true } : e)));
                 if (employeeIdRef.current) void cacheEmployee(employeeIdRef.current, { id, is_deleted: true });
@@ -174,7 +175,7 @@ export function useEmployeeViewModel(): EmployeeContextValue {
                 sessionHandlersRef.current.forEach((h) => h());
             },
         },
-        [updateUser],
+        [applyCreatedEmployee, applyUpdatedEmployee],
     );
 
     const employeesById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
@@ -187,6 +188,8 @@ export function useEmployeeViewModel(): EmployeeContextValue {
             addEmployee,
             removeEmployee,
             patchEmployee,
+            applyCreatedEmployee,
+            applyUpdatedEmployee,
             subscribeEmployeeUpdated,
             subscribeSessionInvalidated,
             getEmployeeById,
@@ -197,6 +200,8 @@ export function useEmployeeViewModel(): EmployeeContextValue {
             addEmployee,
             removeEmployee,
             patchEmployee,
+            applyCreatedEmployee,
+            applyUpdatedEmployee,
             subscribeEmployeeUpdated,
             subscribeSessionInvalidated,
             getEmployeeById,

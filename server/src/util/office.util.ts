@@ -170,3 +170,24 @@ export const isHolidayOrWeekClosed = async (
 export const invalidateOffice = (): Promise<number> => redis.del(OFFICE_KEY);
 export const invalidateLeave = (employeeId: string): Promise<number> => redis.del(LEAVE_KEY(employeeId));
 export const invalidateSchedule = (employeeId: string): Promise<number> => redis.del(SCHEDULE_KEY(employeeId));
+
+export interface HalfDays {
+    officeHalfDay: boolean;
+    halfDayLeaveIds: Set<string>;
+}
+
+export const loadHalfDays = async (day: Date): Promise<HalfDays> => {
+    const [week, holiday, closure, leaves] = await Promise.all([
+        prisma.timetableWeek.findFirst({ where: { day: day.getUTCDay(), status: 'HALF_DAY' }, select: { id: true } }),
+        prisma.timetableHoliday.findFirst({ where: { date: day, status: 'HALF_DAY' }, select: { id: true } }),
+        prisma.timetableClosure.findFirst({ where: { date: day, status: 'HALF_DAY' }, select: { id: true } }),
+        prisma.timetableLeave.findMany({ where: { date: day, status: 'HALF_DAY' }, select: { employee_id: true } }),
+    ]);
+    return {
+        officeHalfDay: !!(week || holiday || closure),
+        halfDayLeaveIds: new Set(leaves.map((l) => l.employee_id)),
+    };
+};
+
+export const dutyHoursToday = (employeeId: string, workingHours: number, halfDays: HalfDays): number =>
+    halfDays.officeHalfDay || halfDays.halfDayLeaveIds.has(employeeId) ? workingHours / 2 : workingHours;

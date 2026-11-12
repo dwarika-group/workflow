@@ -34,6 +34,7 @@ export function useDeviceDialogViewModel({
     onRestore,
     onRestoreEdit,
     onSaveFailure,
+    onPending,
 }: DeviceDialogProps) {
     const { enqueue } = useToastContext();
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -252,8 +253,20 @@ export function useDeviceDialogViewModel({
             const selectedTimezone = countries.find((c) => c.code === countryCode)?.timezones[0];
             const gmtOffset = selectedTimezone?.offset;
 
+            const tempDevice: AttendanceDevice = {
+                id: `temp_device_${Date.now()}`,
+                name: payload.deviceName,
+                serial_number: capturedSerialNumber,
+                mac_address: capturedMacAddress,
+                wifi_ssid: payload.wifiSsid,
+                wifi_password: payload.wifiPassword,
+                timezone: selectedTimezone?.name ?? '',
+                created_at: new Date().toISOString(),
+            };
+
             bgSaveActiveRef.current = true;
             onCancel();
+            onPending?.({ kind: 'show', device: tempDevice });
 
             enqueue({
                 message: 'Device will be created',
@@ -294,7 +307,7 @@ export function useDeviceDialogViewModel({
                             initialDevice?.gatt?.disconnect();
                         } catch {}
                         bgSaveActiveRef.current = false;
-                        onSave?.(createdDevice);
+                        onSave?.(createdDevice, tempDevice.id);
                     } catch (e) {
                         if (createdDevice) {
                             try {
@@ -306,6 +319,7 @@ export function useDeviceDialogViewModel({
                             initialDevice?.gatt?.disconnect();
                         } catch {}
                         bgSaveActiveRef.current = false;
+                        onPending?.({ kind: 'drop', id: tempDevice.id });
                         const isRegistered =
                             !createdDevice &&
                             e instanceof Error &&
@@ -321,6 +335,7 @@ export function useDeviceDialogViewModel({
                 onUndo: () => {
                     activeRef.current = false;
                     bgSaveActiveRef.current = false;
+                    onPending?.({ kind: 'drop', id: tempDevice.id });
                 },
                 restore: () => onRestore?.(payload),
             });
@@ -334,9 +349,20 @@ export function useDeviceDialogViewModel({
             country_code: countryCode,
         };
         const targetDevice = initialData!;
+        const timezone = countries.find((c) => c.code === payload.country_code)?.timezones[0]?.name ?? '';
 
         bgSaveActiveRef.current = true;
         onCancel();
+        onPending?.({
+            kind: 'show',
+            device: {
+                ...targetDevice,
+                name: payload.deviceName,
+                wifi_ssid: payload.wifiSsid,
+                wifi_password: payload.wifiPassword,
+                timezone,
+            },
+        });
 
         enqueue({
             message: 'Device will be updated',
@@ -353,7 +379,7 @@ export function useDeviceDialogViewModel({
                         name: payload.deviceName,
                         wifi_ssid: payload.wifiSsid,
                         wifi_password: payload.wifiPassword,
-                        timezone: countries.find((c) => c.code === payload.country_code)?.timezones[0]?.name ?? '',
+                        timezone,
                     });
                     activeRef.current = false;
                     bgSaveActiveRef.current = false;
@@ -361,6 +387,7 @@ export function useDeviceDialogViewModel({
                 } catch (e) {
                     activeRef.current = false;
                     bgSaveActiveRef.current = false;
+                    onPending?.({ kind: 'restore', device: targetDevice });
                     onSaveFailure?.(e);
                     enqueue({
                         message: e instanceof Error ? e.message : 'Failed to connect to device',
@@ -372,6 +399,7 @@ export function useDeviceDialogViewModel({
             onUndo: () => {
                 activeRef.current = false;
                 bgSaveActiveRef.current = false;
+                onPending?.({ kind: 'restore', device: targetDevice });
             },
             restore: () => onRestoreEdit?.(targetDevice, payload),
         });

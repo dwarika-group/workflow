@@ -71,6 +71,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
             onChange: (v) => set('setting_generate_attendance', v),
         },
         birthdayWish: { checked: form.setting_birthday_wish, onChange: (v) => set('setting_birthday_wish', v) },
+        taskReminders: { checked: form.setting_task_reminders, onChange: (v) => set('setting_task_reminders', v) },
     };
 
     const hiddenPermissionTypePicker = (

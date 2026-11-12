@@ -2,10 +2,12 @@ import { useState, useEffect, useLayoutEffect, useMemo, useRef, startTransition 
 import type { RefObject } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
+import { useIdSet } from 'hooks/useIdSet';
 import { useContentDialogServerErrors } from 'components';
-import { AttendanceService } from 'features/attendance/shared/service/AttendanceService';
+import { AttendanceService, isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
+import { withCreatedDevice, withPendingDevice, withSavedDevice } from 'features/attendance/devices/deviceList.model';
 import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
-import type { DeviceInitialForm } from 'features/attendance/devices/dialog/Device';
+import type { DeviceInitialForm, DevicePendingChange } from 'features/attendance/devices/dialog/Device';
 import { jsonEqual, replaceByIdStable } from 'utils/pagination';
 import {
     getCachedDevices,
@@ -33,6 +35,7 @@ export function useAttendanceDevices({
     setBusyMode: () => () => void;
 }) {
     const [deviceOptions, setDeviceOptions] = useState<AttendanceDevice[]>([]);
+    const pendingDevices = useIdSet();
     const hasFreshDevicesRef = useRef(false);
     const ownerIdRef = useRef(ownerId);
     useEffect(() => {
@@ -115,7 +118,7 @@ export function useAttendanceDevices({
     useSocketEvents(
         {
             'attendance:device:create': ({ device: dev }) => {
-                setDeviceOptions((prev) => (prev.some((d) => d.id === dev.id) ? prev : [...prev, dev]));
+                setDeviceOptions((prev) => withCreatedDevice(prev, dev));
                 if (ownerIdRef.current) void cacheDevice(ownerIdRef.current, dev);
             },
             'attendance:device:modify': ({ device: dev }) => {
@@ -261,14 +264,20 @@ export function useAttendanceDevices({
         }
     };
 
-    const handleDeviceSave = (device: AttendanceDevice) => {
+    const handleDeviceSave = (device: AttendanceDevice, replacingId?: string) => {
         setDeviceDialogOpen(false);
-        if (deviceDialogMode === 'create') {
-            setDeviceOptions((prev) => (prev.some((d) => d.id === device.id) ? prev : [...prev, device]));
-        } else {
-            setDeviceOptions((prev) => prev.map((d) => (d.id === device.id ? device : d)));
-        }
+        setDeviceOptions((prev) => withSavedDevice(prev, device, replacingId));
+        pendingDevices.remove(device.id);
         if (ownerIdRef.current) void cacheDevice(ownerIdRef.current, device);
+    };
+
+    const handleDevicePending = (change: DevicePendingChange) => {
+        setDeviceOptions((prev) => withPendingDevice(prev, change));
+        if (change.kind === 'drop') return;
+        const { device } = change;
+        if (isTempDeviceId(device.id)) return;
+        if (change.kind === 'show') pendingDevices.add(device.id);
+        else pendingDevices.remove(device.id);
     };
 
     const handleDeviceRestore = (payload: DeviceInitialForm) => {
@@ -725,6 +734,8 @@ export function useAttendanceDevices({
 
     return {
         deviceOptions,
+        pendingDeviceIds: pendingDevices.ids,
+        handleDevicePending,
         deviceDialogOpen,
         setDeviceDialogOpen,
         deviceDialogMode,

@@ -94,7 +94,7 @@ const splitOffFields = <T extends Record<string, unknown>>(
 };
 
 const LIST_FIELDS = ['records', 'members', 'addresses', 'accounts'];
-const SETTING_FIELDS = ['setting_birthday_wish', 'setting_generate_attendance', 'is_owner'];
+const SETTING_FIELDS = ['setting_birthday_wish', 'setting_generate_attendance', 'setting_task_reminders', 'is_owner'];
 
 const isNonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 
@@ -185,6 +185,7 @@ export const createEmployee = async (
     const accountCreates = asList<AccountEntry>(listRaw, 'accounts', nonEmptyAccount);
     const settingBirthdayWish = (settingRaw.setting_birthday_wish as boolean | undefined) ?? true;
     const settingGenerateAttendance = (settingRaw.setting_generate_attendance as boolean | undefined) ?? false;
+    const settingTaskReminders = (settingRaw.setting_task_reminders as boolean | undefined) ?? true;
 
     const wantsOwner = (settingRaw.is_owner as boolean | undefined) ?? false;
     if (wantsOwner && !actingIsOwner) throw err('Only an owner can grant or refuse owner status.', 403);
@@ -201,6 +202,7 @@ export const createEmployee = async (
                 create: [
                     { name: EMPLOYEE_SETTING_TYPE.BIRTHDAY_WISH, status: settingBirthdayWish },
                     { name: EMPLOYEE_SETTING_TYPE.GENERATE_ATTENDANCE, status: settingGenerateAttendance },
+                    { name: EMPLOYEE_SETTING_TYPE.TASK_REMINDERS, status: settingTaskReminders },
                     { name: EMPLOYEE_SETTING_TYPE.IS_OWNER, status: wantsOwner },
                 ],
             },
@@ -253,6 +255,12 @@ export const updateEmployee = async (
         settingUpserts.push({
             name: EMPLOYEE_SETTING_TYPE.GENERATE_ATTENDANCE,
             status: settingRaw.setting_generate_attendance as boolean,
+        });
+    }
+    if ('setting_task_reminders' in settingRaw) {
+        settingUpserts.push({
+            name: EMPLOYEE_SETTING_TYPE.TASK_REMINDERS,
+            status: settingRaw.setting_task_reminders as boolean,
         });
     }
     if ('is_owner' in settingRaw) settingUpserts.push({ name: EMPLOYEE_SETTING_TYPE.IS_OWNER, status: nextIsOwner });

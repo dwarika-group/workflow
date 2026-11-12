@@ -9,6 +9,7 @@ import { useDeviceItemRecordViewModel } from './DeviceItemRecord.viewmodel';
 export default function DeviceItemRecord({
     items,
     hasFab,
+    pendingIds,
     onEdit,
     onEmployees,
     onRepair,
@@ -16,7 +17,7 @@ export default function DeviceItemRecord({
     onRemove,
 }: DeviceItemRecordProps) {
     const { menu, setAnchor, previewTarget, setPreviewTarget, menuItems, handleMenuClick, handleMenuOpen } =
-        useDeviceItemRecordViewModel(items, onEdit, onEmployees, onRepair, onRestore, onRemove);
+        useDeviceItemRecordViewModel(items, onEdit, onEmployees, onRepair, onRestore, onRemove, pendingIds);
 
     if (items.length === 0) return null;
 
@@ -45,6 +46,7 @@ export default function DeviceItemRecord({
                         item={item}
                         isMenuOpen={menu?.id === item.id}
                         index={index}
+                        pending={pendingIds?.has(item.id) ?? false}
                         onMenuOpen={handleMenuOpen}
                     />
                 )}

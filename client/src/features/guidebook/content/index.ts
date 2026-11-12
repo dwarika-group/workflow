@@ -37,7 +37,7 @@ const guides: GuideDefinition[] = [
         title: 'Checklists',
         description:
             'Create, assign, and track tasks across three distinct checklist types, each designed for different workflows. Set due dates and monitor progress to ensure every item gets completed on schedule.',
-        date: '04-11-2026',
+        date: '12-11-2026',
         file: 'checklists.md',
         chapters: 8,
         type: 'basics',
@@ -48,7 +48,7 @@ const guides: GuideDefinition[] = [
         title: 'Chainlists',
         description:
             'Track live progress on a project’s timeline, resolve steps as they come due, and choose doers when needed. Work pending tasks from Workspace, or accept submissions through a public link or API.',
-        date: '06-11-2026',
+        date: '12-11-2026',
         file: 'chainlists.md',
         chapters: 9,
         type: 'others',
@@ -92,7 +92,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Create and manage employee records, roles, permissions, and documents in one place. Keep each profile current with designations and access levels, and onboard or offboard team members as needed.',
-        date: '06-11-2026',
+        date: '12-11-2026',
         file: 'employees.md',
         chapters: 7,
         type: 'basics',
@@ -124,7 +124,7 @@ const guides: GuideDefinition[] = [
         key: 'release-3',
         title: 'Release 3',
         description:
-            'The next release, with every change after Release 2. Deleting a project, an entry or a step now removes the files attached to it, even if one file has a problem.',
+            'The next release, with every change after Release 2. Sign-in codes arrive faster, task reminders are smarter, and Undo shows the full effect of a change straight away.',
         date: '12-11-2026',
         file: 'release-3.md',
         chapters: 3,

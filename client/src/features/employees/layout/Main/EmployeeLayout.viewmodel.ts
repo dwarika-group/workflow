@@ -26,6 +26,8 @@ export function useEmployeeLayoutViewModel() {
         addEmployee,
         removeEmployee,
         patchEmployee,
+        applyCreatedEmployee,
+        applyUpdatedEmployee,
         subscribeEmployeeUpdated,
     } = useEmployeeContext();
     const { user, updateUser, setPermissions, setPendingPermissions } = useAuthContext();
@@ -208,6 +210,7 @@ export function useEmployeeLayoutViewModel() {
                     clearPendingAdd(employee.id);
                     return EmployeeService.createEmployee(employee).then(
                         (created) => {
+                            applyCreatedEmployee(avatarFile ? { ...created, avatar_url: undefined } : created);
                             const realId = created.id;
                             const idMap = matchNewRecordIds(employee.records ?? [], created.records ?? []);
                             void retryFailedUploads(realId, avatarFile, recordFiles, idMap, (failed) => {
@@ -251,7 +254,16 @@ export function useEmployeeLayoutViewModel() {
             const isSelfPermissionChange =
                 targetId === user?.id &&
                 JSON.stringify(employee.permissions) !== JSON.stringify(previousEmployee.permissions);
+            const isSelf = targetId === user?.id;
+            const showSelf = (shown: typeof employee) =>
+                updateUser({
+                    name: shown.name,
+                    phone: shown.phone,
+                    designation: shown.designation ?? '',
+                    avatar_url: shown.avatar_url,
+                });
             patchEmployee(targetId, { ...employee, is_detailed: false });
+            if (isSelf) showSelf(employee);
             pendingUpdate.add(targetId);
             setDialogTarget(null);
             if (isSelfPermissionChange) setPendingPermissions(employee.permissions);
@@ -262,13 +274,7 @@ export function useEmployeeLayoutViewModel() {
                     clearPendingUpdate(targetId);
                     return EmployeeService.updateEmployee(employee).then(
                         (updated) => {
-                            if (employee.id === user?.id) {
-                                updateUser({
-                                    name: employee.name,
-                                    phone: employee.phone,
-                                    designation: employee.designation ?? '',
-                                });
-                            }
+                            applyUpdatedEmployee(avatarFile ? { ...updated, avatar_url: undefined } : updated);
                             const idMap = matchNewRecordIds(employee.records ?? [], updated.records ?? []);
                             void retryFailedUploads(targetId, avatarFile, recordFiles, idMap, (failed) => {
                                 if (failed.avatarFile) patchEmployee(targetId, { avatar_url: updated.avatar_url });
@@ -283,6 +289,7 @@ export function useEmployeeLayoutViewModel() {
                         },
                         (err) => {
                             patchEmployee(targetId, previousEmployee);
+                            if (isSelf) showSelf(previousEmployee);
                             releaseAvatarPreview();
                             if (isSelfPermissionChange) setPendingPermissions(null);
                             pendingServerErrors.captureFailure(err);
@@ -297,6 +304,7 @@ export function useEmployeeLayoutViewModel() {
                 onUndo: () => {
                     clearPendingUpdate(targetId);
                     patchEmployee(targetId, previousEmployee);
+                    if (isSelf) showSelf(previousEmployee);
                     releaseAvatarPreview();
                     if (isSelfPermissionChange) setPendingPermissions(null);
                 },

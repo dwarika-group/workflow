@@ -21,6 +21,8 @@ const init = (): void => {
     }, millis());
 };
 
+export const secondsUntilNextRun = (): number => Math.max(1, Math.floor(millis() / 1000));
+
 export const register = (fn: SubscriberFn): (() => void) => {
     init();
     subscribers.add(fn);

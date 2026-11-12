@@ -2,7 +2,11 @@ import DeviceHubTwoToneIcon from '@mui/icons-material/DeviceHubTwoTone';
 import ArchitectureTwoToneIcon from '@mui/icons-material/ArchitectureTwoTone';
 import RepeatTwoToneIcon from '@mui/icons-material/RepeatTwoTone';
 import type { Employee } from 'providers/EmployeeProvider';
-import type { PipelineBlueprintData, PipelineStep } from 'features/pipelines/blueprints/series/BlueprintItem.types';
+import type {
+    BlueprintRef,
+    PipelineBlueprintData,
+    PipelineStep,
+} from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import type { PipelineProjectData } from 'features/pipelines/projects/series/ProjectItem.types';
 import type { BlueprintDialogPayload } from 'features/pipelines/blueprints/dialog/Blueprint';
 import type { StepDialogPayload } from 'features/pipelines/blueprints/dialog/Step';
@@ -85,3 +89,75 @@ export const toLinkStepDialogPayload = (step: PipelineStep): LinkStepDialogPaylo
     setting_independent_form: step.setting_independent_form,
     formula_data: step.formula_data,
 });
+
+const parentsKey = (parents: BlueprintRef[]): string =>
+    parents
+        .map((parent) => `${parent.id}:${parent.name}`)
+        .sort()
+        .join('|');
+
+const withLiveLinkNames = (blueprint: PipelineBlueprintData, nameById: Map<string, string>): PipelineBlueprintData => {
+    const isStale = (step: PipelineStep) =>
+        !!step.link_blueprint &&
+        nameById.has(step.link_blueprint.id) &&
+        nameById.get(step.link_blueprint.id) !== step.link_blueprint.name;
+    if (!blueprint.steps.some(isStale)) return blueprint;
+    return {
+        ...blueprint,
+        steps: blueprint.steps.map((step) =>
+            isStale(step)
+                ? { ...step, link_blueprint: { ...step.link_blueprint!, name: nameById.get(step.link_blueprint!.id)! } }
+                : step,
+        ),
+    };
+};
+
+export const withLiveBlueprintNames = (
+    projects: PipelineProjectData[],
+    blueprints: PipelineBlueprintData[],
+): PipelineProjectData[] => {
+    const nameById = new Map(blueprints.map((blueprint) => [blueprint.id, blueprint.name]));
+    return projects.map((project) => {
+        const name = nameById.get(project.blueprint.id);
+        return name !== undefined && name !== project.blueprint.name
+            ? { ...project, blueprint: { ...project.blueprint, name } }
+            : project;
+    });
+};
+
+export const withLinkedParents = (blueprints: PipelineBlueprintData[]): PipelineBlueprintData[] => {
+    const nameById = new Map(blueprints.map((blueprint) => [blueprint.id, blueprint.name]));
+    const linksByTarget = new Map<string, { parent: BlueprintRef; independent: boolean }[]>();
+    for (const blueprint of blueprints) {
+        for (const step of blueprint.steps) {
+            if (step.type !== 'LINK' || !step.link_blueprint) continue;
+            const links = linksByTarget.get(step.link_blueprint.id) ?? [];
+            links.push({
+                parent: { id: blueprint.id, name: blueprint.name },
+                independent: step.setting_independent_form,
+            });
+            linksByTarget.set(step.link_blueprint.id, links);
+        }
+    }
+    return blueprints.map((stored) => {
+        const blueprint = withLiveLinkNames(stored, nameById);
+        const links = linksByTarget.get(blueprint.id) ?? [];
+        const parents = links.map((link) => link.parent);
+        const independent = links.some((link) => link.independent);
+        return parentsKey(parents) === parentsKey(blueprint.parents) &&
+            independent === blueprint.setting_independent_form
+            ? blueprint
+            : { ...blueprint, parents, setting_independent_form: independent };
+    });
+};
+
+export const withPendingNewProjects = (
+    blueprints: PipelineBlueprintData[],
+    pendingProjectsByBlueprint: Record<string, Set<string>>,
+    isTemporary: (projectId: string) => boolean,
+): PipelineBlueprintData[] =>
+    blueprints.map((blueprint) =>
+        !blueprint.has_projects && [...(pendingProjectsByBlueprint[blueprint.id] ?? [])].some(isTemporary)
+            ? { ...blueprint, has_projects: true }
+            : blueprint,
+    );

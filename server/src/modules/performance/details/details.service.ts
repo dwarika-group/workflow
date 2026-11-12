@@ -2,7 +2,7 @@ import { redis, jitter, singleFlight, dropByPattern } from 'config/cache.config'
 import { err } from 'util/errors.util';
 import { toZonedUTCDay, toZonedUTCDayEnd } from 'util/timezone.util';
 import { REDIS_TTL, PAGE_SIZE, DETAILS_KEY, DETAILS_EMPLOYEE_PATTERN } from './details.constants';
-import { findEmployeeBasic, findPendingChainlistTasks, findPendingChecklistTasks } from './details.model';
+import { findEmployeeBasic, findPendingTasks } from './details.model';
 import { shapeChainlistDetail, shapeChecklistDetail } from './details.view';
 import type { DetailsListResult, ShapedDetail } from './details.types';
 
@@ -10,10 +10,7 @@ const buildDetails = async (employeeId: string, start: Date, endOfDay: Date): Pr
     const employee = await findEmployeeBasic(employeeId);
     if (!employee) throw err('Employee could not be found.', 404);
 
-    const [checklistTasks, chainlistTasks] = await Promise.all([
-        findPendingChecklistTasks(employeeId, start, endOfDay),
-        findPendingChainlistTasks(employeeId, start, endOfDay),
-    ]);
+    const { checklistTasks, chainlistTasks } = await findPendingTasks(employeeId, { start, end: endOfDay });
 
     const now = new Date();
     const todayStart = toZonedUTCDay(now);

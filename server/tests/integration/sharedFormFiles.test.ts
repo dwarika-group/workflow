@@ -1,0 +1,86 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { prisma } from 'config/database.config';
+import { deleteAllChainlistFiles } from 'util/storage.util';
+import { removeRow } from 'modules/chainlists/timeline/timeline.service';
+import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
+
+const deleted = vi.hoisted(() => [] as string[]);
+
+vi.mock('util/file.util', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('util/file.util')>()),
+    deleteStoredFile: async (file: { key: string }) => {
+        deleted.push(file.key);
+    },
+}));
+
+let scope = createScope();
+afterEach(async () => {
+    deleted.length = 0;
+    await scope.cleanup();
+    scope = createScope();
+});
+
+const photoName = () => `${String(Math.floor(Math.random() * 1e13)).padStart(13, '0')}${Date.now()}.webp`;
+const photoUrl = (projectId: string, blueprintId: string, name: string) =>
+    `/api/v1/chainlists/project/${projectId}/blueprint/${blueprintId}/form/upload/photo/${name}/show`;
+
+const setup = async (label: string) => {
+    const employee = await createEmployee(scope, label);
+    const blueprint = await createBlueprint(scope, label, [{}], employee.id);
+    const project = await createProject(scope, blueprint.id, label);
+    const name = photoName();
+    const formData = [{ label: 'Photos', type: 'photos', data: [photoUrl(project.id, blueprint.id, name)] }];
+    const entry = (serial: number) =>
+        prisma.chainlistRow.create({
+            data: { project_id: project.id, blueprint_id: blueprint.id, serial_number: serial, form_data: formData },
+            select: { id: true },
+        });
+    return { blueprint, project, name, entry, key: `chainlists/form/photos/${name}` };
+};
+
+describe('form files shared by linked entries', () => {
+    it('keeps a photo while another entry still shows it, and deletes it with the last one', async () => {
+        const { entry, key } = await setup('shared files');
+        const parent = await entry(1);
+        const child = await entry(2);
+
+        await removeRow(child.id);
+        expect(deleted).not.toContain(key);
+
+        await removeRow(parent.id);
+        expect(deleted).toContain(key);
+    });
+
+    it('keeps a photo that a parent card still shows from its linked entry', async () => {
+        const { blueprint, project, name, key } = await setup('link card');
+        const holder = await prisma.chainlistRow.create({
+            data: {
+                project_id: project.id,
+                blueprint_id: blueprint.id,
+                serial_number: 1,
+                form_data: [],
+                tasks: {
+                    create: { project_id: project.id, blueprint_id: blueprint.id, step_id: blueprint.steps[0]!.id },
+                },
+            },
+            select: { tasks: { select: { id: true } } },
+        });
+        await prisma.chainlistRowTaskLink.create({
+            data: {
+                row_task_id: holder.tasks[0]!.id,
+                form_data: [{ label: 'Photos', type: 'photos', data: [photoUrl(project.id, blueprint.id, name)] }],
+            },
+        });
+
+        await deleteAllChainlistFiles('form', [photoUrl(project.id, blueprint.id, name)]);
+        expect(deleted).not.toContain(key);
+    });
+
+    it('deletes a photo nobody uses any more', async () => {
+        const { project, blueprint, name, key } = await setup('unused file');
+
+        await deleteAllChainlistFiles('form', [photoUrl(project.id, blueprint.id, name)]);
+
+        expect(deleted).toContain(key);
+    });
+});

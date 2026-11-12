@@ -1,6 +1,7 @@
 import path from 'path';
 import { execFile } from 'child_process';
 import sharp from 'sharp';
+import { prisma } from 'config/database.config';
 import { err } from 'util/errors.util';
 import { copyStoredFile, deleteStoredFile, putStoredFile } from 'util/file.util';
 import logger from 'util/logger.util';
@@ -120,8 +121,37 @@ export const chainlistFileTypeFromUrl = (url: string): ChainlistFileType =>
 export const deleteChainlistFileByUrl = (category: ChainlistCategory, url: string): Promise<void> =>
     deleteChainlistFile(category, chainlistFileTypeFromUrl(url), parseChainlistFilename(url));
 
+const filenameOf = (url: string): string | null => {
+    try {
+        return parseChainlistFilename(url);
+    } catch {
+        return null;
+    }
+};
+
+const formFilenamesStillUsed = async (filenames: string[]): Promise<Set<string>> => {
+    if (filenames.length === 0) return new Set();
+    const rows = await prisma.$queryRaw<{ name: string }[]>`
+        SELECT name FROM unnest(${filenames}::text[]) AS name
+        WHERE EXISTS (SELECT 1 FROM "ChainlistRow" r WHERE r.form_data::text LIKE '%' || name || '%')
+           OR EXISTS (SELECT 1 FROM "ChainlistRowTaskLink" l WHERE l.form_data::text LIKE '%' || name || '%')`;
+    return new Set(rows.map((r) => r.name));
+};
+
 export const deleteAllChainlistFiles = async (category: ChainlistCategory, urls: string[]): Promise<void> => {
-    const unique = [...new Set(urls)];
+    const requested = [...new Set(urls)];
+    if (requested.length === 0) return;
+    const stillUsed =
+        category === 'form'
+            ? await formFilenamesStillUsed(requested.map(filenameOf).filter((n): n is string => n !== null))
+            : new Set<string>();
+    const unique = requested.filter((url) => {
+        const name = filenameOf(url);
+        return !name || !stillUsed.has(name);
+    });
+    if (stillUsed.size > 0) {
+        logger.info(`[Storage] Kept ${stillUsed.size} ${category} files that another entry still uses.`);
+    }
     if (unique.length === 0) return;
     let failed = 0;
     for (let start = 0; start < unique.length; start += FILE_DELETES_AT_ONCE) {

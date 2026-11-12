@@ -1,11 +1,51 @@
 import { prisma } from 'config/database.config';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import logger from 'util/logger.util';
-import { register } from 'job/manager.job';
+import { register, secondsUntilNextRun } from 'job/manager.job';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import { toZonedUTCDay, isWithinWorkingHours } from 'util/timezone.util';
+import { findPendingTasks } from 'modules/performance/details/details.model';
+import { awaitingVerificationWhere, toVerifyWhere } from 'modules/checklists/checklists.model';
 
 const formatCount = (n: number): string => (n > 99 ? '99+' : String(n));
+
+const pendingPhrase = (checklist: number, chainlist: number): string => {
+    const total = checklist + chainlist;
+    const tasks = `${formatCount(total)} pending task${total > 1 ? 's' : ''}`;
+    if (checklist > 0 && chainlist > 0) {
+        return `${tasks} (${formatCount(checklist)} in Checklists, ${formatCount(chainlist)} in Chainlists)`;
+    }
+    return `${tasks} in ${checklist > 0 ? 'Checklists' : 'Chainlists'}`;
+};
+
+export interface ReminderCounts {
+    checklist: number;
+    chainlist: number;
+    awaiting: number;
+    toVerify: number;
+}
+
+const doerSentence = ({ checklist, chainlist, awaiting }: ReminderCounts): string | null => {
+    const pending = checklist + chainlist;
+    const them = pending > 1 ? 'them' : 'it';
+    if (pending > 0 && awaiting > 0) {
+        return `Reminder: you have ${pendingPhrase(checklist, chainlist)} and ${formatCount(awaiting)} awaiting verification, don't forget to complete ${them} before time.`;
+    }
+    if (pending > 0) {
+        return `Reminder: you have ${pendingPhrase(checklist, chainlist)}, don't forget to complete ${them} before time.`;
+    }
+    if (awaiting > 0) {
+        return `Reminder: you have ${formatCount(awaiting)} task${awaiting > 1 ? 's' : ''} awaiting verification from your assigner.`;
+    }
+    return null;
+};
+
+export const buildReminderText = (counts: ReminderCounts): string | null => {
+    const forDoer = doerSentence(counts);
+    if (counts.toVerify === 0) return forDoer;
+    const toVerify = `${formatCount(counts.toVerify)} task${counts.toVerify > 1 ? 's' : ''} waiting for your verification.`;
+    return forDoer ? `${forDoer} You also have ${toVerify}` : `Reminder: you have ${toVerify}`;
+};
 
 export const run = async (): Promise<void> => {
     const today = toZonedUTCDay(new Date());
@@ -16,59 +56,39 @@ export const run = async (): Promise<void> => {
         return;
     }
 
-    const [pendingTasks, unverifiedTasks] = await Promise.all([
-        prisma.checklistTask.findMany({
-            where: { completed_at: null, doer: { deleted_at: null } },
-            select: { doer_id: true },
-        }),
-        prisma.checklistTask.findMany({
-            where: { completed_at: { not: null }, verified_at: null, doer: { deleted_at: null } },
-            select: { doer_id: true },
-        }),
-    ]);
+    const employees = await prisma.employee.findMany({ where: { deleted_at: null }, select: { id: true } });
 
-    const pendingCounts = new Map<string, number>();
-    for (const { doer_id } of pendingTasks) {
-        pendingCounts.set(doer_id, (pendingCounts.get(doer_id) ?? 0) + 1);
-    }
-
-    const unverifiedCounts = new Map<string, number>();
-    for (const { doer_id } of unverifiedTasks) {
-        unverifiedCounts.set(doer_id, (unverifiedCounts.get(doer_id) ?? 0) + 1);
-    }
-
-    const allDoerIds = new Set([...pendingCounts.keys(), ...unverifiedCounts.keys()]);
-    if (allDoerIds.size === 0) return;
-
-    for (const doer_id of allDoerIds) {
-        const schedule = await loadSchedule(doer_id);
-        if (!schedule?.phone || !schedule.start_time || !schedule.working_hours) continue;
-        if (!isWithinWorkingHours(schedule.start_time, schedule.working_hours)) continue;
-        if (await cal.isOnLeave(doer_id, today)) continue;
-
-        const pending = pendingCounts.get(doer_id) ?? 0;
-        const unverified = unverifiedCounts.get(doer_id) ?? 0;
-
-        let text: string;
-        if (pending > 0 && unverified > 0) {
-            text = `Reminder: you have ${formatCount(pending)} pending task${pending > 1 ? 's' : ''} and ${formatCount(unverified)} awaiting verification, don't forget to complete ${pending > 1 ? 'them' : 'it'} before time.`;
-        } else if (pending > 0) {
-            text = `Reminder: you have ${formatCount(pending)} pending task${pending > 1 ? 's' : ''}, don't forget to complete ${pending > 1 ? 'them' : 'it'} before time.`;
-        } else {
-            text = `Reminder: you have ${formatCount(unverified)} task${unverified > 1 ? 's' : ''} awaiting verification from your assigner.`;
-        }
-
+    for (const { id } of employees) {
         try {
+            const schedule = await loadSchedule(id);
+            if (!schedule?.phone || !schedule.start_time || !schedule.working_hours) continue;
+            if (!isWithinWorkingHours(schedule.start_time, schedule.working_hours)) continue;
+            if (await cal.isOnLeave(id, today)) continue;
+
+            const [{ checklistTasks, chainlistTasks }, awaiting, toVerify] = await Promise.all([
+                findPendingTasks(id),
+                prisma.checklistTask.count({ where: awaitingVerificationWhere(id) }),
+                prisma.checklistTask.count({ where: toVerifyWhere(id) }),
+            ]);
+            const text = buildReminderText({
+                checklist: checklistTasks.length,
+                chainlist: chainlistTasks.length,
+                awaiting,
+                toVerify,
+            });
+            if (!text) continue;
+
             await enqueueNotification({
                 text,
                 phone: toWhatsappNumber(schedule.phone_code, schedule.phone),
                 email: schedule.email || undefined,
+                expiresInSeconds: secondsUntilNextRun(),
             });
             logger.info(
-                `[ReminderJob] Notified ${schedule.name} (${schedule.phone}) — ${pending} pending, ${unverified} awaiting verification`,
+                `[ReminderJob] Notified ${schedule.name} (${schedule.phone}) — ${checklistTasks.length} checklist and ${chainlistTasks.length} chainlist pending, ${awaiting} awaiting verification, ${toVerify} to verify`,
             );
         } catch (e) {
-            logger.error(`[ReminderJob] Failed to notify ${schedule.name}: ${(e as Error).message}`);
+            logger.error(`[ReminderJob] Failed to notify ${id}: ${(e as Error).message}`);
         }
     }
 };

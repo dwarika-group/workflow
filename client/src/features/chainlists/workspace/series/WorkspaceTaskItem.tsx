@@ -8,6 +8,7 @@ import WorkspaceTaskDetails from './WorkspaceTaskDetails';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { WorkspaceTask } from './WorkspaceView.types';
+import { isTemporaryRowId } from 'features/chainlists/shared/utility/removedRows';
 
 interface WorkspaceTaskItemProps {
     task: WorkspaceTask;
@@ -45,7 +46,8 @@ export default memo(function WorkspaceTaskItem({
     return (
         <ContentCard index={index} contentSx={{ p: 0, '&:last-child': { pb: 0 } }}>
             <Accordion
-                expanded={expanded}
+                expanded={expanded && !isTemporaryRowId(task.row_id)}
+                disabled={isTemporaryRowId(task.row_id)}
                 onChange={(_, isExpanded) => setExpanded(isExpanded)}
                 disableGutters
                 elevation={0}

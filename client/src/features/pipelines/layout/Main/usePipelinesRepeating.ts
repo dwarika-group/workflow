@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, startTransition } from 'react';
+import { useState, useEffect, useMemo, useRef, startTransition } from 'react';
 import type { RefObject } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
@@ -24,6 +24,7 @@ export function usePipelinesRepeating({
     page,
     filters,
     projects,
+    projectIdsBeingRemoved,
     ownerIdRef,
     markPending,
     clearPending,
@@ -32,6 +33,7 @@ export function usePipelinesRepeating({
     page: ModuleId;
     filters: SearchFilters;
     projects: PipelineProjectData[];
+    projectIdsBeingRemoved: ReadonlySet<string>;
     ownerIdRef: RefObject<string | null>;
     markPending: (id: string) => void;
     clearPending: (id: string) => void;
@@ -305,7 +307,23 @@ export function usePipelinesRepeating({
         });
     };
 
-    const currentRepeating = repeatingSearchResults !== null ? repeatingSearchResults.repeating : repeating;
+    const forgetRepeatingOfProject = (projectId: string) => {
+        setRepeating((prev) => prev.filter((r) => r.project.id !== projectId));
+        setRepeatingSearchResults((prev) =>
+            prev ? { ...prev, repeating: prev.repeating.filter((r) => r.project.id !== projectId) } : prev,
+        );
+    };
+
+    const currentRepeating = useMemo(() => {
+        const listed = repeatingSearchResults !== null ? repeatingSearchResults.repeating : repeating;
+        const nameById = new Map(projects.map((project) => [project.id, project.name]));
+        return listed
+            .filter((r) => !projectIdsBeingRemoved.has(r.project.id))
+            .map((r) => {
+                const name = nameById.get(r.project.id);
+                return name !== undefined && name !== r.project.name ? { ...r, project: { ...r.project, name } } : r;
+            });
+    }, [repeatingSearchResults, repeating, projectIdsBeingRemoved, projects]);
     const currentRepeatingHasNext = repeatingSearchResults !== null ? repeatingSearchResults.hasNext : repeatingHasNext;
     const currentLoadMoreRepeating =
         repeatingSearchResults !== null ? handleSearchLoadMoreRepeating : handleLoadMoreRepeating;
@@ -324,6 +342,7 @@ export function usePipelinesRepeating({
         handleSaveRepeating,
         handleDiscontinueRepeating,
         currentRepeating,
+        forgetRepeatingOfProject,
         currentRepeatingHasNext,
         currentLoadMoreRepeating,
     };

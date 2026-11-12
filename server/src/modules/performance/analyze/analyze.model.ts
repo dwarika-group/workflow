@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { projectDoerAuthorizedWhere } from 'modules/chainlists/chainlists.model';
+import { projectDoerAuthorizedWhere, stepTaskAssigneeWhere } from 'modules/chainlists/chainlists.model';
 import { STEP_SETTING_TYPE, stepFlagIs } from 'util/settings.util';
 
 const TASK_RANGE_SELECT = { id: true, planned_at: true, completed_at: true };
@@ -34,13 +34,7 @@ export const findChainlistRowTasksInRange = (
 ): Promise<ChainlistRangeRow[]> =>
     prisma.chainlistRowTask.findMany({
         where: {
-            OR: [
-                { doer_id: employeeId },
-                {
-                    doer_id: null,
-                    step: { doers: { some: { doer_id: employeeId } } },
-                },
-            ],
+            ...stepTaskAssigneeWhere(employeeId),
             step: stepFlagIs(STEP_SETTING_TYPE.UTILITY_MODE, false),
             planned_at: { gte: start, lte: end },
             cancelled_at: null,

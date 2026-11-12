@@ -32,11 +32,18 @@ export const issueOtp = async (phone: string): Promise<RequestOtpResult> => {
 
     const otp = generate();
     await store(phone, otp);
-    enqueueNotification({
-        text: `Your OTP is ${otp}, valid for 5 minutes - do not share it with anyone.`,
-        phone: toWhatsappNumber(user.phone_code, phone),
-        email: user.email || undefined,
-    });
+    try {
+        await enqueueNotification({
+            text: `Your OTP is ${otp}, valid for 5 minutes - do not share it with anyone.`,
+            phone: toWhatsappNumber(user.phone_code, phone),
+            email: user.email || undefined,
+            expiresInSeconds: claim.expiresAt - Math.floor(Date.now() / 1000),
+            urgent: true,
+        });
+    } catch (e) {
+        await releaseRequest(phone);
+        throw e;
+    }
     return { expiresAt: claim.expiresAt };
 };
 

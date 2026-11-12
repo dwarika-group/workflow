@@ -18,6 +18,7 @@ import { FormSettingsDialog } from 'features/chainlists/shared/dialog/FormSettin
 import { DRAWER_WIDTH } from 'layouts/MainDrawerLayout/MainDrawerLayout.model';
 import ProjectTaskRow, { FutureCard } from './ProjectTaskRow';
 import ProgressiveRow from './ProgressiveRow';
+import { isTemporaryRowId } from 'features/chainlists/shared/utility/removedRows';
 import { RowGate } from './RowGate';
 import { START_UNIT, rowUnitCount } from './ProgressiveRow.model';
 import RowStartCard from './RowStartCard';
@@ -188,7 +189,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                             created_at={row.created_at}
                             onDeleteFormPhoto={canWrite ? deleteFormPhoto : undefined}
                             onRemoveRow={canWrite ? handleRequestRemoveRow : undefined}
-                            writeDisabled={writeLocked || pendingRowIds.has(row.id)}
+                            writeDisabled={writeLocked || pendingRowIds.has(row.id) || isTemporaryRowId(row.id)}
                         />
                     </RowGate>
                 </ProgressiveRow>

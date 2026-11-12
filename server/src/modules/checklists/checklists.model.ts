@@ -7,6 +7,28 @@ export type TaskRow = Prisma.ChecklistTaskGetPayload<{ select: typeof SEARCH_TAS
 
 type Client = Prisma.TransactionClient;
 
+export const pendingChecklistTaskWhere = (employeeId: string): Prisma.ChecklistTaskWhereInput => ({
+    doer_id: employeeId,
+    completed_at: null,
+});
+
+export const delegatedChecklistTaskWhere = (employeeId: string): Prisma.ChecklistTaskWhereInput => ({
+    assigner_id: employeeId,
+    doer_id: { not: employeeId },
+    verified_at: null,
+});
+
+export const awaitingVerificationWhere = (employeeId: string): Prisma.ChecklistTaskWhereInput => ({
+    doer_id: employeeId,
+    completed_at: { not: null },
+    verified_at: null,
+});
+
+export const toVerifyWhere = (employeeId: string): Prisma.ChecklistTaskWhereInput => ({
+    ...delegatedChecklistTaskWhere(employeeId),
+    completed_at: { not: null },
+});
+
 export const runTransaction = <T>(fn: (tx: Client) => Promise<T>): Promise<T> => prisma.$transaction(fn);
 
 export const findTaskById = (id: string): Promise<TaskRow | null> =>

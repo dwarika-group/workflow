@@ -10,19 +10,30 @@ export interface NotificationItem {
     text: string;
     sent_at: string | null;
     fail_count: number;
+    queued_at?: number;
 }
 
-type Channel = 'phone' | 'email';
+export type NotificationChannel = 'phone' | 'email';
+
+export interface NotificationPayload {
+    text: string;
+    phone?: string;
+    email?: string;
+    expiresInSeconds?: number;
+    urgent?: boolean;
+}
+
+type SendFn = (item: NotificationItem) => Promise<void>;
 
 const MAX_FAILURES = 5;
 const QUEUE_TTL_SECONDS = 24 * 60 * 60;
 
-const DATA_KEY_PREFIX: Record<Channel, string> = {
-    phone: 'notifications:phone:data:',
-    email: 'notifications:email:data:',
+const KEY_PREFIX: Record<NotificationChannel, { urgent: string; regular: string }> = {
+    phone: { urgent: 'notifications:phone:urgent:', regular: 'notifications:phone:data:' },
+    email: { urgent: 'notifications:email:urgent:', regular: 'notifications:email:data:' },
 };
 
-const dataKeyPattern = (channel: Channel): string => `${DATA_KEY_PREFIX[channel]}*`;
+const urgentWaiting: Record<NotificationChannel, boolean> = { phone: false, email: false };
 
 const enqueueListeners = new Set<() => void>();
 
@@ -31,21 +42,33 @@ export const onEnqueue = (fn: () => void): (() => void) => {
     return () => enqueueListeners.delete(fn);
 };
 
-const enqueueOne = async (channel: Channel, to: string, text: string): Promise<void> => {
-    const id = Date.now().toString() + Math.random().toString(36).substring(2, 9);
-    const item: NotificationItem = { id, to, text, sent_at: null, fail_count: 0 };
+const enqueueOne = async (
+    channel: NotificationChannel,
+    to: string,
+    text: string,
+    expiresInSeconds: number,
+    urgent: boolean,
+): Promise<void> => {
+    const queuedAt = Date.now();
+    const id = queuedAt.toString() + Math.random().toString(36).substring(2, 9);
+    const item: NotificationItem = { id, to, text, sent_at: null, fail_count: 0, queued_at: queuedAt };
+    const prefix = urgent ? KEY_PREFIX[channel].urgent : KEY_PREFIX[channel].regular;
 
-    await redis.set(`${DATA_KEY_PREFIX[channel]}${id}`, JSON.stringify(item), 'EX', QUEUE_TTL_SECONDS);
+    await redis.set(`${prefix}${id}`, JSON.stringify(item), 'EX', expiresInSeconds);
+    if (urgent) urgentWaiting[channel] = true;
 };
 
-export const enqueueNotification = async (payload: {
-    text: string;
-    phone?: string;
-    email?: string;
-}): Promise<boolean> => {
+export const enqueueNotification = async ({
+    text,
+    phone,
+    email,
+    expiresInSeconds = QUEUE_TTL_SECONDS,
+    urgent = false,
+}: NotificationPayload): Promise<boolean> => {
+    const ttl = Math.max(1, Math.min(Math.floor(expiresInSeconds), QUEUE_TTL_SECONDS));
     const tasks: Promise<void>[] = [];
-    if (payload.phone) tasks.push(enqueueOne('phone', payload.phone, payload.text));
-    if (payload.email) tasks.push(enqueueOne('email', payload.email, payload.text));
+    if (phone) tasks.push(enqueueOne('phone', phone, text, ttl, urgent));
+    if (email) tasks.push(enqueueOne('email', email, text, ttl, urgent));
     if (tasks.length === 0) return false;
 
     await Promise.all(tasks);
@@ -53,48 +76,67 @@ export const enqueueNotification = async (payload: {
     return true;
 };
 
-export const processPendingNotifications = async (
-    channel: Channel,
-    sendFn: (item: NotificationItem) => Promise<void>,
-): Promise<void> => {
-    const keys = await scanKeys(dataKeyPattern(channel));
+const queuedKeys = async (prefix: string): Promise<string[]> => (await scanKeys(`${prefix}*`)).sort();
 
-    for (const key of keys) {
-        const raw = await redis.get(key);
-        if (!raw) continue;
+const deliver = async (channel: NotificationChannel, key: string, sendFn: SendFn): Promise<void> => {
+    const raw = await redis.get(key);
+    if (!raw) return;
 
-        const item: NotificationItem = JSON.parse(raw);
+    const item: NotificationItem = JSON.parse(raw);
 
-        if (item.sent_at || item.fail_count >= MAX_FAILURES) {
-            await redis.del(key);
-            continue;
-        }
+    if (item.sent_at || item.fail_count >= MAX_FAILURES) {
+        await redis.del(key);
+        return;
+    }
 
-        try {
-            await sendFn(item);
-            await redis.del(key);
-        } catch (e) {
-            item.fail_count += 1;
-            logger.error(
-                `[NotificationQueue] ${channel} task failed (attempt ${item.fail_count}/${MAX_FAILURES}): ${(e as Error).message}`,
+    try {
+        await sendFn(item);
+        await redis.del(key);
+        if (item.queued_at) {
+            logger.info(
+                `[NotificationQueue] ${channel} message sent ${Math.round((Date.now() - item.queued_at) / 1000)} s after it was queued.`,
             );
+        }
+    } catch (e) {
+        item.fail_count += 1;
+        logger.error(
+            `[NotificationQueue] ${channel} task failed (attempt ${item.fail_count}/${MAX_FAILURES}): ${(e as Error).message}`,
+        );
 
-            if (item.fail_count >= MAX_FAILURES) {
-                logger.error(
-                    `[NotificationQueue] ${channel} task ${item.id} dropped after ${MAX_FAILURES} failed attempts.`,
-                );
-                await redis.del(key);
-            } else {
-                await redis.set(key, JSON.stringify(item), 'KEEPTTL');
-            }
+        if (item.fail_count >= MAX_FAILURES) {
+            logger.error(
+                `[NotificationQueue] ${channel} task ${item.id} dropped after ${MAX_FAILURES} failed attempts.`,
+            );
+            await redis.del(key);
+        } else {
+            await redis.set(key, JSON.stringify(item), 'KEEPTTL', 'XX');
         }
     }
 };
 
+const deliverUrgent = async (channel: NotificationChannel, sendFn: SendFn, force = false): Promise<void> => {
+    if (!force && !urgentWaiting[channel]) return;
+    urgentWaiting[channel] = false;
+    for (const key of await queuedKeys(KEY_PREFIX[channel].urgent)) await deliver(channel, key, sendFn);
+    if (urgentWaiting[channel]) await deliverUrgent(channel, sendFn);
+};
+
+export const processPendingNotifications = async (channel: NotificationChannel, sendFn: SendFn): Promise<void> => {
+    await deliverUrgent(channel, sendFn, true);
+
+    for (const key of await queuedKeys(KEY_PREFIX[channel].regular)) {
+        await deliver(channel, key, sendFn);
+        await deliverUrgent(channel, sendFn);
+    }
+};
+
 export const queueLength = async (): Promise<number> => {
-    const [phoneKeys, emailKeys] = await Promise.all([
-        scanKeys(dataKeyPattern('phone')),
-        scanKeys(dataKeyPattern('email')),
-    ]);
-    return phoneKeys.length + emailKeys.length;
+    const counts = await Promise.all(
+        (Object.keys(KEY_PREFIX) as NotificationChannel[]).flatMap((channel) =>
+            [KEY_PREFIX[channel].urgent, KEY_PREFIX[channel].regular].map((prefix) =>
+                scanKeys(`${prefix}*`).then((keys) => keys.length),
+            ),
+        ),
+    );
+    return counts.reduce((sum, count) => sum + count, 0);
 };

@@ -827,7 +827,7 @@ export const removeRowAttachment = async (
         if (!urls.includes(url)) return undefined;
         return formData.map((f) => (f === dataField ? { ...f, data: urls.filter((u) => u !== url) } : f));
     });
-    if (changed) await deleteChainlistFile('form', type, parseChainlistFilename(url));
+    if (changed) await deleteAllChainlistFiles('form', [url]);
     if (row.tasks.length > 0) await redis.del(...row.tasks.map((t) => WORKSPACE_TASK_KEY(t.id)));
     return { project_id: existing.project_id, blueprint_id: row.blueprint_id, row: shapeRow(row) };
 };

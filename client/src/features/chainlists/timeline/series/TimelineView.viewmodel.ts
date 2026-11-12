@@ -18,7 +18,7 @@ import { useCalendarContext } from 'providers/CalendarProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import { socket } from 'services/socketClient';
-import type { SocketChainlistTask } from 'services/socketClient';
+import type { SocketChainlistTask, SocketChainlistTimelineRow, SocketWorkspaceTask } from 'services/socketClient';
 import {
     ChainlistTimelineService,
     TimelineUnavailableError,
@@ -26,7 +26,9 @@ import {
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { syncFileCache, primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
 import { queueFileRemoval } from 'features/chainlists/shared/utility/removedFiles';
+import { queueRowRemoval } from 'features/chainlists/shared/utility/removedRows';
 import { useRemovedFiles } from 'features/chainlists/shared/hooks/useRemovedFiles';
+import { useRemovedRows } from 'features/chainlists/shared/hooks/useRemovedRows';
 import { collectRowFileUrls } from 'features/chainlists/timeline/utility/rowAttachments';
 import { mergeLinkFormData, negateFormFields } from 'features/chainlists/timeline/utility/formulaFields';
 import { getCurrentCoordinates } from 'utils/geolocation';
@@ -43,7 +45,12 @@ import type {
 } from 'features/chainlists/shared/series/Task.types';
 import { useTimelineSelection } from './useTimelineSelection';
 import { useTimelineFormSettings } from './useTimelineFormSettings';
-import { estimateChosenDoerPlannedAt, withoutRemovedRowFiles } from './TimelineView.model';
+import {
+    effectiveStepDuration,
+    estimateChosenDoerPlannedAt,
+    withoutRemovedRowFiles,
+    withoutRemovedRows,
+} from './TimelineView.model';
 import type { OfficeCalendarInput } from 'utils/officeCalendar';
 
 interface RowsBucket {
@@ -159,7 +166,12 @@ export function useTimelineViewModel({
     });
     const { setFormSubmitDialogOpen, setFormSubmitInitialData, formSettingsDialogBlueprintId } = formSettings;
 
-    const [rowsByProject, setRowsByProject] = useState<BucketsByProject>({});
+    const [storedRowsByProject, setRowsByProject] = useState<BucketsByProject>({});
+    const removedRows = useRemovedRows();
+    const rowsByProject = useMemo(
+        () => withoutRemovedRows(storedRowsByProject, removedRows),
+        [storedRowsByProject, removedRows],
+    );
     const [searchResults, setSearchResults] = useState<Record<string, RowsBucket> | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const pendingRows = useIdSet();
@@ -169,7 +181,6 @@ export function useTimelineViewModel({
     const markDoerChoicePending = pendingDoerChoices.add;
     const clearDoerChoicePending = pendingDoerChoices.remove;
     const pendingRowTempIdsRef = useRef<string[]>([]);
-    const pendingDeletedRowsRef = useRef<Map<string, { blueprintId: string; row: TaskRow }>>(new Map());
     const pendingResolvesRef = useRef<Map<string, { cancelled: boolean; settle: () => void }>>(new Map());
     const fetchedProjectIdsRef = useRef<Set<string>>(new Set());
     const filtersRef = useRef(filters);
@@ -199,7 +210,10 @@ export function useTimelineViewModel({
     }, [selectedProjectId]);
 
     const reconnectTick = useSocketReconnectTick();
+    const handledReconnectTickRef = useRef(reconnectTick);
     useEffect(() => {
+        if (handledReconnectTickRef.current === reconnectTick) return;
+        handledReconnectTickRef.current = reconnectTick;
         fetchedProjectIdsRef.current.clear();
     }, [reconnectTick]);
 
@@ -248,12 +262,11 @@ export function useTimelineViewModel({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, selectedProjectId, enqueue, reconnectTick]);
 
-    const filtersInitializedRef = useRef(false);
+    const appliedFiltersRef = useRef({ order: filters.order, year: filters.year });
     useEffect(() => {
-        if (!filtersInitializedRef.current) {
-            filtersInitializedRef.current = true;
-            return;
-        }
+        const applied = appliedFiltersRef.current;
+        if (applied.order === filters.order && applied.year === filters.year) return;
+        appliedFiltersRef.current = { order: filters.order, year: filters.year };
         if (page !== 'CHAINLISTS' || !selectedProjectId || !fetchedProjectIdsRef.current.has(selectedProjectId)) return;
         const projectId = selectedProjectId;
         if (searchQuery) {
@@ -633,10 +646,11 @@ export function useTimelineViewModel({
               ? rowsByProject[selectedProjectId]?.[selectedBlueprintId]
               : undefined
         : undefined;
-    const rows = useMemo(
-        () => withoutRemovedRowFiles(activeBucket?.rows ?? EMPTY_ROWS, removedFiles),
-        [activeBucket, removedFiles],
-    );
+    const rows = useMemo(() => {
+        const listed = activeBucket?.rows ?? EMPTY_ROWS;
+        const shown = removedRows.size === 0 ? listed : listed.filter((row) => !removedRows.has(row.id));
+        return withoutRemovedRowFiles(shown, removedFiles);
+    }, [activeBucket, removedRows, removedFiles]);
     const rowsLoaded = activeBucket !== undefined;
     const rowsHasNextPage = activeBucket?.hasNext ?? false;
 
@@ -648,6 +662,11 @@ export function useTimelineViewModel({
 
             const removeOptimisticRow = (tempId: string) => {
                 pendingRowTempIdsRef.current = pendingRowTempIdsRef.current.filter((t) => t !== tempId);
+                socket.emitLocal('chainlists:timeline:row:remove', {
+                    id: tempId,
+                    project_id: projectId,
+                    blueprint_id: blueprintId,
+                });
                 setRowsByProject((prev) => {
                     const buckets = prev[projectId];
                     const bucket = buckets?.[blueprintId];
@@ -711,6 +730,39 @@ export function useTimelineViewModel({
             pendingRowTempIdsRef.current.push(tempId);
             markRowPending(tempId);
             if (ownerIdRef.current) void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, optimisticRow);
+            socket.emitLocal('chainlists:timeline:row:create', {
+                project_id: projectId,
+                blueprint_id: blueprintId,
+                row: optimisticRow as unknown as SocketChainlistTimelineRow,
+            });
+            const firstStep = steps[0]!;
+            if (firstStep.type === 'STEP' && !firstStep.setting_utility_mode && !firstStep.setting_choose_doer) {
+                const duration = effectiveStepDuration(firstStep, optimisticRow.form_data);
+                socket.emitLocal('chainlists:workspace:task:create', {
+                    task: {
+                        id: optimisticRow.points[0]!.id,
+                        step_id: firstStep.id,
+                        step_name: firstStep.name,
+                        planned_at: new Date(Date.now() + duration * 60000).toISOString(),
+                        duration,
+                        setting_file_upload: firstStep.setting_file_upload,
+                        setting_remarks: firstStep.setting_remarks,
+                        setting_record_location: firstStep.setting_record_location,
+                        attachments: [],
+                        remarks: null,
+                        location: null,
+                        row_id: tempId,
+                        serial_number: nextSerial,
+                        form_data: optimisticRow.form_data as SocketWorkspaceTask['form_data'],
+                        row_created_at: optimisticRow.created_at,
+                        project_id: projectId,
+                        project_name: selectedProject?.name ?? '',
+                        blueprint_id: blueprintId,
+                        blueprint_name: blueprints.find((b) => b.id === blueprintId)?.name ?? '',
+                        chosen_doer_id: null,
+                    },
+                });
+            }
 
             enqueue({
                 message: 'Form will be submitted',
@@ -730,6 +782,11 @@ export function useTimelineViewModel({
                                 ),
                             );
                             if (ownerIdRef.current) void removeCachedTimelineRow(ownerIdRef.current, tempId);
+                            socket.emitLocal('chainlists:timeline:row:remove', {
+                                id: tempId,
+                                project_id: projectId,
+                                blueprint_id: blueprintId,
+                            });
                         },
                         (err) => {
                             removeOptimisticRow(tempId);
@@ -756,6 +813,8 @@ export function useTimelineViewModel({
             steps,
             form,
             rowsByProject,
+            blueprints,
+            selectedProject?.name,
             enqueue,
             markRowPending,
             clearRowPending,
@@ -836,68 +895,19 @@ export function useTimelineViewModel({
 
     const removeRow = useCallback(
         (rowId: string) => {
-            if (!selectedProjectId || !selectedBlueprintId) return;
+            if (!selectedProjectId) return;
             const projectId = selectedProjectId;
             const blueprintId = selectedBlueprintId;
-            const previousRow = rowsByProject[projectId]?.[blueprintId]?.rows.find((r) => r.id === rowId);
-            if (!previousRow) return;
-
-            const applyRemoval = () => {
-                setRowsByProject((prev) => {
-                    const buckets = prev[projectId];
-                    const bucket = buckets?.[blueprintId];
-                    if (!bucket) return prev;
-                    return {
-                        ...prev,
-                        [projectId]: {
-                            ...buckets,
-                            [blueprintId]: { ...bucket, rows: bucket.rows.filter((r) => r.id !== rowId) },
-                        },
-                    };
-                });
-                setSearchResults((prev) => {
-                    if (!prev) return prev;
-                    const bucket = prev[blueprintId];
-                    if (!bucket) return prev;
-                    return { ...prev, [blueprintId]: { ...bucket, rows: bucket.rows.filter((r) => r.id !== rowId) } };
-                });
-                if (ownerIdRef.current) void removeCachedTimelineRow(ownerIdRef.current, rowId);
-            };
-            const restoreRow = () => {
-                pendingDeletedRowsRef.current.delete(rowId);
-                setRowsByProject((prev) =>
-                    applyRowUpsert(
-                        prev,
-                        { project_id: projectId, blueprint_id: blueprintId, row: previousRow },
-                        filtersRef.current.order,
-                    ),
-                );
-                setSearchResults((prev) =>
-                    prev ? applySearchRowUpsert(prev, blueprintId, previousRow, filtersRef.current.order) : prev,
-                );
-                if (ownerIdRef.current) void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, previousRow);
-            };
-
-            pendingDeletedRowsRef.current.set(rowId, { blueprintId, row: previousRow });
-            applyRemoval();
-
-            enqueue({
-                message: 'Entry will be deleted',
-                undo: true,
-                onCommit: () => {
-                    pendingDeletedRowsRef.current.delete(rowId);
-                    ChainlistTimelineService.removeRow(projectId, rowId).catch((error) => {
-                        restoreRow();
-                        enqueue({
-                            message: error instanceof Error ? error.message : 'Failed to remove row',
-                            immediate: true,
-                        });
-                    });
-                },
-                onUndo: restoreRow,
+            const row = rows.find((r) => r.id === rowId);
+            if (!row || !blueprintId) return;
+            queueRowRemoval({
+                rowId,
+                row: { blueprintId, serialNumber: row.serial_number, formData: row.form_data },
+                remove: () => ChainlistTimelineService.removeRow(projectId, rowId),
+                enqueue,
             });
         },
-        [selectedProjectId, selectedBlueprintId, rowsByProject, enqueue],
+        [selectedProjectId, selectedBlueprintId, rows, enqueue],
     );
 
     const resolvePoint = useCallback(
@@ -1257,15 +1267,16 @@ export function useTimelineViewModel({
         (targetBlueprintId: string, serialNumber: number, confirmed: RowFormField[]): RowFormField[] => {
             const rows = selectedProjectId ? (rowsByProject[selectedProjectId]?.[targetBlueprintId]?.rows ?? []) : [];
             const pendingAdds = rows.filter((r) => r.serial_number === serialNumber && pendingRows.ids.has(r.id));
-            const pendingRemoves = [...pendingDeletedRowsRef.current.values()]
-                .filter(
-                    ({ blueprintId, row }) => blueprintId === targetBlueprintId && row.serial_number === serialNumber,
-                )
-                .map(({ row }) => row);
+            const pendingRemoves = [...removedRows.values()].filter(
+                (removed) =>
+                    !removed.settled &&
+                    removed.blueprintId === targetBlueprintId &&
+                    removed.serialNumber === serialNumber,
+            );
             const withAdds = pendingAdds.reduce((acc, r) => mergeLinkFormData(acc, r.form_data), confirmed);
-            return pendingRemoves.reduce((acc, r) => mergeLinkFormData(acc, negateFormFields(r.form_data)), withAdds);
+            return pendingRemoves.reduce((acc, r) => mergeLinkFormData(acc, negateFormFields(r.formData)), withAdds);
         },
-        [selectedProjectId, rowsByProject, pendingRows.ids],
+        [selectedProjectId, rowsByProject, pendingRows.ids, removedRows],
     );
 
     return {

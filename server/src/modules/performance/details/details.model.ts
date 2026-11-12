@@ -1,11 +1,23 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { projectDoerAuthorizedWhere } from 'modules/chainlists/chainlists.model';
-import { STEP_SETTING_TYPE, stepFlagIs } from 'util/settings.util';
+import { pendingStepTaskWhere } from 'modules/chainlists/chainlists.model';
+import { pendingChecklistTaskWhere } from 'modules/checklists/checklists.model';
 import { CHECKLIST_TASK_SELECT, CHAINLIST_TASK_SELECT } from './details.constants';
 
 export type ChecklistDetailRow = Prisma.ChecklistTaskGetPayload<{ select: typeof CHECKLIST_TASK_SELECT }>;
 export type ChainlistDetailRow = Prisma.ChainlistRowTaskGetPayload<{ select: typeof CHAINLIST_TASK_SELECT }>;
+
+export interface PlannedRange {
+    start: Date;
+    end: Date;
+}
+
+export interface PendingTasks {
+    checklistTasks: ChecklistDetailRow[];
+    chainlistTasks: ChainlistDetailRow[];
+}
+
+const plannedWithin = (range?: PlannedRange) => (range ? { planned_at: { gte: range.start, lte: range.end } } : {});
 
 export const findEmployeeBasic = (employeeId: string) =>
     prisma.employee.findUnique({
@@ -13,25 +25,25 @@ export const findEmployeeBasic = (employeeId: string) =>
         select: { id: true, deleted_at: true },
     });
 
-export const findPendingChecklistTasks = (employeeId: string, start: Date, end: Date): Promise<ChecklistDetailRow[]> =>
+export const findPendingChecklistTasks = (employeeId: string, range?: PlannedRange): Promise<ChecklistDetailRow[]> =>
     prisma.checklistTask.findMany({
-        where: {
-            doer_id: employeeId,
-            completed_at: null,
-            planned_at: { gte: start, lte: end },
-        },
+        where: { ...pendingChecklistTaskWhere(employeeId), ...plannedWithin(range) },
         select: CHECKLIST_TASK_SELECT,
     });
 
-export const findPendingChainlistTasks = (employeeId: string, start: Date, end: Date): Promise<ChainlistDetailRow[]> =>
+export const findPendingChainlistTasks = async (
+    employeeId: string,
+    range?: PlannedRange,
+): Promise<ChainlistDetailRow[]> =>
     prisma.chainlistRowTask.findMany({
-        where: {
-            OR: [{ doer_id: employeeId }, { doer_id: null, step: { doers: { some: { doer_id: employeeId } } } }],
-            step: stepFlagIs(STEP_SETTING_TYPE.UTILITY_MODE, false),
-            completed_at: null,
-            cancelled_at: null,
-            planned_at: { gte: start, lte: end },
-            project: projectDoerAuthorizedWhere(employeeId),
-        },
+        where: { ...(await pendingStepTaskWhere(employeeId)), ...plannedWithin(range) },
         select: CHAINLIST_TASK_SELECT,
     });
+
+export const findPendingTasks = async (employeeId: string, range?: PlannedRange): Promise<PendingTasks> => {
+    const [checklistTasks, chainlistTasks] = await Promise.all([
+        findPendingChecklistTasks(employeeId, range),
+        findPendingChainlistTasks(employeeId, range),
+    ]);
+    return { checklistTasks, chainlistTasks };
+};

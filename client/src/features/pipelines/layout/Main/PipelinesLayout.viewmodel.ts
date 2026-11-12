@@ -59,6 +59,9 @@ import {
     toLinkStepDialogPayload,
     toModifyProjectPayload,
     toStepDialogPayload,
+    withLinkedParents,
+    withPendingNewProjects,
+    withLiveBlueprintNames,
 } from './PipelinesLayout.model';
 import type {
     StepDialogContext,
@@ -94,7 +97,17 @@ export function usePipelinesLayoutViewModel() {
         scoped.set(ScopedKey.tab.pipeline, id);
     };
 
-    const [blueprints, setBlueprints] = useState<PipelineBlueprintData[]>([]);
+    const [storedBlueprints, setBlueprints] = useState<PipelineBlueprintData[]>([]);
+    const [pendingProjectsByBlueprint, setPendingProjectsByBlueprint] = useState<Record<string, Set<string>>>({});
+    const blueprints = useMemo(
+        () =>
+            withPendingNewProjects(
+                hasWriteAccess ? withLinkedParents(storedBlueprints) : storedBlueprints,
+                pendingProjectsByBlueprint,
+                isTempId,
+            ),
+        [storedBlueprints, hasWriteAccess, pendingProjectsByBlueprint],
+    );
     const blueprintsRef = useRef(blueprints);
     useEffect(() => {
         blueprintsRef.current = blueprints;
@@ -105,11 +118,34 @@ export function usePipelinesLayoutViewModel() {
     }, [hasWriteAccess]);
     const pendingSteps = useIdSet();
     const pendingForm = useIdSet();
-    const markPending = pendingSteps.add;
-    const clearPending = pendingSteps.remove;
+    const [pendingChainTargets, setPendingChainTargets] = useState<Record<string, string[]>>({});
+    const { add: addPendingId, remove: removePendingId } = pendingSteps;
+    const markPending = useCallback(
+        (id: string, linkedBlueprintIds: (string | null | undefined)[] = []) => {
+            addPendingId(id);
+            const targets = linkedBlueprintIds.filter((target): target is string => !!target);
+            if (targets.length > 0) setPendingChainTargets((prev) => ({ ...prev, [id]: targets }));
+        },
+        [addPendingId],
+    );
+    const clearPending = useCallback(
+        (id: string) => {
+            removePendingId(id);
+            setPendingChainTargets((prev) => {
+                if (!(id in prev)) return prev;
+                const next = { ...prev };
+                delete next[id];
+                return next;
+            });
+        },
+        [removePendingId],
+    );
+    const pendingIds = useMemo(
+        () => new Set([...pendingSteps.ids, ...Object.values(pendingChainTargets).flat()]),
+        [pendingSteps.ids, pendingChainTargets],
+    );
     const markFormPending = pendingForm.add;
     const clearFormPending = pendingForm.remove;
-    const [pendingProjectsByBlueprint, setPendingProjectsByBlueprint] = useState<Record<string, Set<string>>>({});
     const fetchedRef = useRef(false);
     const pendingTempIdsRef = useRef<string[]>([]);
     const importFileInputRef = useRef<HTMLInputElement>(null);
@@ -152,7 +188,8 @@ export function usePipelinesLayoutViewModel() {
     const [linkStepDialogNumber, setLinkStepDialogNumber] = useState(1);
     const linkStepDialogServerErrors = useContentDialogServerErrors();
 
-    const [projects, setProjects] = useState<PipelineProjectData[]>([]);
+    const [storedProjects, setProjects] = useState<PipelineProjectData[]>([]);
+    const projects = useMemo(() => withLiveBlueprintNames(storedProjects, blueprints), [storedProjects, blueprints]);
     const [projectsPage, setProjectsPage] = useState(1);
     const [projectsHasNext, setProjectsHasNext] = useState(false);
     const projectsFetchedRef = useRef(false);
@@ -170,16 +207,28 @@ export function usePipelinesLayoutViewModel() {
     const [modifyProjectDialogForceEnable, setModifyProjectDialogForceEnable] = useState(false);
     const modifyProjectDialogServerErrors = useContentDialogServerErrors();
 
+    const projectIdsBeingRemoved = useMemo(
+        () =>
+            new Set(
+                Object.values(pendingProjectsByBlueprint)
+                    .flatMap((ids) => [...ids])
+                    .filter((id) => !isTempId(id)),
+            ),
+        [pendingProjectsByBlueprint],
+    );
+
     const pipelinesRepeating = usePipelinesRepeating({
         page,
         filters,
         projects,
+        projectIdsBeingRemoved,
         ownerIdRef,
         markPending,
         clearPending,
         enqueue,
     });
-    const { setRepeatingSearchQuery, setRepeatingSearchResults, openCreateRepeating } = pipelinesRepeating;
+    const { setRepeatingSearchQuery, setRepeatingSearchResults, openCreateRepeating, forgetRepeatingOfProject } =
+        pipelinesRepeating;
 
     useEffect(() => {
         if (!ownerIdRef.current) return;
@@ -858,7 +907,10 @@ export function usePipelinesLayoutViewModel() {
 
         setBlueprints((prev) => prev.filter((b) => b.id !== id));
         socket.emitLocal('pipelines:blueprint:remove', { id });
-        markPending(id);
+        markPending(
+            id,
+            target.steps.map((s) => s.link_blueprint?.id),
+        );
 
         enqueue({
             message: 'Blueprint will be removed',
@@ -1131,6 +1183,7 @@ export function usePipelinesLayoutViewModel() {
             onCommit: () => {
                 PipelineService.removeProject(id).then(
                     () => {
+                        forgetRepeatingOfProject(id);
                         clearPending(id);
                         clearProjectPending(id, blueprintId);
                     },
@@ -1571,7 +1624,7 @@ export function usePipelinesLayoutViewModel() {
             setLinkStepDialogOpen(false);
             setLinkStepDialogContext(null);
             setLinkStepDialogData(null);
-            markPending(stepId);
+            markPending(stepId, [previous.link_blueprint?.id, payload.linkBlueprintId]);
 
             enqueue({
                 message: 'Step will be updated',
@@ -1691,7 +1744,7 @@ export function usePipelinesLayoutViewModel() {
                 return next;
             }),
         );
-        markPending(tempId);
+        markPending(tempId, [payload.linkBlueprintId]);
         setLinkStepDialogOpen(false);
         setLinkStepDialogContext(null);
         setLinkStepDialogData(null);
@@ -1760,7 +1813,7 @@ export function usePipelinesLayoutViewModel() {
             ),
         );
         socket.emitLocal('pipelines:step:remove', { blueprint_id: blueprintId, id: stepId });
-        markPending(stepId);
+        markPending(stepId, [target.link_blueprint?.id]);
 
         const restoreStep = () => {
             setBlueprints((prev) =>
@@ -1914,7 +1967,7 @@ export function usePipelinesLayoutViewModel() {
                 steps: changedNextSteps,
                 pending: true,
             });
-            changedIds.forEach(markPending);
+            changedIds.forEach((id) => markPending(id));
 
             enqueue({
                 message: 'Step will be moved',
@@ -1998,9 +2051,19 @@ export function usePipelinesLayoutViewModel() {
         [pendingProjectsByBlueprint],
     );
 
-    const currentBlueprints = blueprintSearchResults !== null ? blueprintSearchResults : blueprints;
+    const currentBlueprints = useMemo(() => {
+        if (blueprintSearchResults === null) return blueprints;
+        const liveById = new Map(blueprints.map((b) => [b.id, b]));
+        return blueprintSearchResults.map((b) => liveById.get(b.id) ?? b);
+    }, [blueprintSearchResults, blueprints]);
 
-    const currentProjects = projectSearchResults !== null ? projectSearchResults.projects : projects;
+    const currentProjects = useMemo(
+        () =>
+            projectSearchResults !== null
+                ? withLiveBlueprintNames(projectSearchResults.projects, blueprints)
+                : projects,
+        [projectSearchResults, blueprints, projects],
+    );
     const currentProjectsHasNext = projectSearchResults !== null ? projectSearchResults.hasNext : projectsHasNext;
     const currentLoadMoreProjects =
         projectSearchResults !== null ? handleSearchLoadMoreProjects : handleLoadMoreProjects;
@@ -2098,7 +2161,7 @@ export function usePipelinesLayoutViewModel() {
         tab,
         setTab,
         blueprints,
-        pendingIds: pendingSteps.ids,
+        pendingIds,
         pendingFormIds: pendingForm.ids,
         pendingProjectBlueprintIds,
         blueprintDialogOpen,

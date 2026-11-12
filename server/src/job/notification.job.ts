@@ -1,9 +1,11 @@
 import logger from 'util/logger.util';
 import { processPendingNotifications, NotificationItem, queueLength, onEnqueue } from 'util/notification.util';
+import type { NotificationChannel } from 'util/notification.util';
 import { register, interval } from './manager.job';
 import nodemailer from 'nodemailer';
 
 const FAST = 5 * 1000;
+const SEND_TIMEOUT_MS = 15 * 1000;
 
 const transporter = nodemailer.createTransport({
     service: 'gmail',
@@ -11,9 +13,12 @@ const transporter = nodemailer.createTransport({
         user: process.env.GMAIL_EMAIL_ID,
         pass: process.env.GMAIL_APP_KEY,
     },
+    connectionTimeout: SEND_TIMEOUT_MS,
+    greetingTimeout: SEND_TIMEOUT_MS,
+    socketTimeout: SEND_TIMEOUT_MS,
 });
 
-const sendGmailMessage = async (item: NotificationItem): Promise<void> => {
+export const sendGmailMessage = async (item: NotificationItem): Promise<void> => {
     try {
         await transporter.sendMail({
             from: process.env.APP_NAME,
@@ -29,7 +34,15 @@ const sendGmailMessage = async (item: NotificationItem): Promise<void> => {
 const maytapiUrl =
     `https://api.maytapi.com/api/${process.env.MAYTAPI_PRODUCT_ID}` + `/${process.env.MAYTAPI_PHONE_ID}/sendMessage`;
 
-const sendMaytapiMessage = async (item: NotificationItem): Promise<void> => {
+const readMaytapiResult = (body: string): { success?: boolean; message?: string } | null => {
+    try {
+        return JSON.parse(body) as { success?: boolean; message?: string };
+    } catch {
+        return null;
+    }
+};
+
+export const sendMaytapiMessage = async (item: NotificationItem): Promise<void> => {
     const res = await fetch(maytapiUrl, {
         method: 'POST',
         headers: {
@@ -41,37 +54,43 @@ const sendMaytapiMessage = async (item: NotificationItem): Promise<void> => {
             type: 'text',
             message: item.text,
         }),
+        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
 
-    if (!res.ok) {
-        const body = await res.text();
-        throw new Error(`Maytapi responded ${res.status}: ${body}`);
-    }
+    const body = await res.text();
+    if (!res.ok) throw new Error(`Maytapi responded ${res.status}: ${body}`);
+    const result = readMaytapiResult(body);
+    if (result?.success === false) throw new Error(`Maytapi refused the message: ${result.message ?? body}`);
+};
+
+const SENDERS: Record<NotificationChannel, (item: NotificationItem) => Promise<void>> = {
+    email: sendGmailMessage,
+    phone: sendMaytapiMessage,
 };
 
 let cancelHourly: (() => void) | null = null;
 let fastCancel: (() => void) | null = null;
 let isFast = false;
-let isRunning = false;
+const running: Record<NotificationChannel, boolean> = { phone: false, email: false };
 
 const poll = () => run().catch((e: Error) => logger.error(`[NotificationJob] Run failed: ${e.message}`));
 
-const run = async (): Promise<void> => {
-    if (isRunning) return;
-    isRunning = true;
-
+const runChannel = async (channel: NotificationChannel): Promise<void> => {
+    if (running[channel]) return;
+    running[channel] = true;
     try {
-        await Promise.all([
-            processPendingNotifications('email', sendGmailMessage),
-            processPendingNotifications('phone', sendMaytapiMessage),
-        ]);
+        await processPendingNotifications(channel, SENDERS[channel]);
     } catch (e) {
-        logger.error(`[NotificationJob] Polling error: ${(e as Error).message}`);
+        logger.error(`[NotificationJob] Polling error (${channel}): ${(e as Error).message}`);
     } finally {
-        isRunning = false;
+        running[channel] = false;
     }
+};
 
-    if (isFast) {
+const run = async (): Promise<void> => {
+    await Promise.all([runChannel('email'), runChannel('phone')]);
+
+    if (isFast && !running.email && !running.phone) {
         const remaining = await queueLength();
         if (remaining === 0) {
             logger.info('[NotificationJob] Queue drained, slowing down.');
@@ -94,8 +113,8 @@ export const accelerate = (): void => {
         }
         isFast = true;
         fastCancel = interval(FAST, poll);
-        run().catch((e: Error) => logger.error(`[NotificationJob] Accelerated run failed: ${e.message}`));
     }
+    poll();
 };
 
 export const start = (): void => {

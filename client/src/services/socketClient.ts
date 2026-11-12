@@ -67,7 +67,7 @@ export interface SocketWeek {
     status: 'OPEN' | 'HALF_DAY' | 'CLOSED';
 }
 
-interface SocketTask {
+export interface SocketTask {
     id: string;
     repeating_id?: string;
     frequency?: string;

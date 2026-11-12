@@ -187,6 +187,27 @@ export const estimateChosenDoerPlannedAt = ({
     return zonedDateAtMinutes(availableFrom, avgMinutes).toISOString();
 };
 
+export const withoutRemovedRows = <Bucket extends { rows: TaskRow[] }>(
+    bucketsByProject: Record<string, Record<string, Bucket>>,
+    removed: ReadonlyMap<string, unknown>,
+): Record<string, Record<string, Bucket>> => {
+    if (removed.size === 0) return bucketsByProject;
+    let anyProjectChanged = false;
+    const nextProjects = Object.entries(bucketsByProject).map(([projectId, buckets]) => {
+        let projectChanged = false;
+        const nextBuckets = Object.entries(buckets).map(([blueprintId, bucket]) => {
+            const rows = bucket.rows.filter((row) => !removed.has(row.id));
+            if (rows.length === bucket.rows.length) return [blueprintId, bucket] as const;
+            projectChanged = true;
+            return [blueprintId, { ...bucket, rows }] as const;
+        });
+        if (!projectChanged) return [projectId, buckets] as const;
+        anyProjectChanged = true;
+        return [projectId, Object.fromEntries(nextBuckets)] as const;
+    });
+    return anyProjectChanged ? Object.fromEntries(nextProjects) : bucketsByProject;
+};
+
 export const withoutRemovedRowFiles = (rows: TaskRow[], removed: ReadonlySet<string>): TaskRow[] => {
     if (removed.size === 0) return rows;
     let changed = false;

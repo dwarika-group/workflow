@@ -28,6 +28,10 @@ import type {
 import type { TaskData } from 'features/checklists/dialog/Main/ChecklistDialog.types';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
 import { useChecklistTabs } from './useChecklistTabs';
+import { socket } from 'services/socketClient';
+import type { SocketTask } from 'services/socketClient';
+import { findSearchedTask, restoreById, restoreSearchedTask } from './ChecklistLayout.model';
+import type { ChecklistTaskSnapshot } from './ChecklistLayout.model';
 import { useChecklistSearch } from './useChecklistSearch';
 
 const toLocalDateStr = (d: Parameters<typeof dayjs>[0]): string => dayjs(d).format('YYYY-MM-DD');
@@ -74,6 +78,10 @@ export function useChecklistLayoutViewModel() {
         activeTabKind: activeTabConfig.kind,
         canWrite,
     });
+    const searchResultsRef = useRef(searchResults);
+    useEffect(() => {
+        searchResultsRef.current = searchResults;
+    }, [searchResults]);
 
     const disabled = useIdSet();
     const pendingAdd = useIdSet();
@@ -721,156 +729,46 @@ export function useChecklistLayoutViewModel() {
         });
     };
 
+    const snapshotTask = useCallback(
+        (id: string): ChecklistTaskSnapshot => ({
+            unplanned: unplannedRef.current.find((t) => t.id === id),
+            delegated: delegatedRef.current.find((t) => t.id === id),
+            repeating: repeatingRef.current.find((t) => t.id === id),
+            searched: searchResultsRef.current ? findSearchedTask(searchResultsRef.current, id) : {},
+        }),
+        [],
+    );
+
+    const restoreTasks = useCallback(
+        (snapshots: ChecklistTaskSnapshot[]) => {
+            setUnplanned((prev) => snapshots.reduce((list, { unplanned: task }) => restoreById(list, task), prev));
+            setDelegated((prev) => snapshots.reduce((list, { delegated: task }) => restoreById(list, task), prev));
+            setRepeating((prev) => snapshots.reduce((list, { repeating: task }) => restoreById(list, task), prev));
+            setSearchResults((prev) =>
+                prev ? snapshots.reduce((results, { searched }) => restoreSearchedTask(results, searched), prev) : prev,
+            );
+            const ownerId = employeeIdRef.current;
+            if (!ownerId) return;
+            snapshots.forEach(({ unplanned: task }) => task && void cacheChecklistItem(ownerId, 'unplanned', task));
+            snapshots.forEach(({ delegated: task }) => task && void cacheChecklistItem(ownerId, 'delegated', task));
+            snapshots.forEach(({ repeating: task }) => task && void cacheChecklistItem(ownerId, 'repeating', task));
+        },
+        [setSearchResults],
+    );
+
     const handleCheck = useCallback(
         (id: string) => {
             disable(id);
             const tabKind = activeTabConfig.kind;
+            const snapshot = snapshotTask(id);
+            const undo = () => {
+                restoreTasks([snapshot]);
+                enable(id);
+            };
 
-            const now = new Date().toISOString();
-
-            if (tabKind === 'unplanned') {
-                const task = unplanned.find((t) => t.id === id);
-                const isSelf = task?.assigner_id === user?.id;
-
-                const applyCompleted = (completedAt: string | null) => {
-                    if (isSelf) {
-                        setUnplanned((prev) =>
-                            completedAt === null
-                                ? task && !prev.some((t) => t.id === id)
-                                    ? [task, ...prev]
-                                    : prev
-                                : prev.filter((t) => t.id !== id),
-                        );
-                        if (employeeIdRef.current) {
-                            if (completedAt === null && task)
-                                void cacheChecklistItem(employeeIdRef.current, 'unplanned', task);
-                            else if (completedAt !== null)
-                                void removeCachedChecklistItem(employeeIdRef.current, 'unplanned', id);
-                        }
-                    } else {
-                        setUnplanned((prev) =>
-                            prev.map((t) => (t.id === id ? { ...t, completed_at: completedAt } : t)),
-                        );
-                        if (task && employeeIdRef.current)
-                            void cacheChecklistItem(employeeIdRef.current, 'unplanned', {
-                                ...task,
-                                completed_at: completedAt,
-                            });
-                    }
-                    setSearchResults((prev) =>
-                        !prev
-                            ? prev
-                            : {
-                                  ...prev,
-                                  unplanned: {
-                                      ...prev.unplanned,
-                                      tasks: prev.unplanned.tasks.map((t) =>
-                                          t.id === id ? { ...t, completed_at: completedAt } : t,
-                                      ),
-                                  },
-                              },
-                    );
-                };
-
-                applyCompleted(now);
-
-                enqueue({
-                    message: 'Task will be completed',
-                    undo: true,
-                    onCommit: () =>
-                        ChecklistService.complete(id).then(
-                            () => enable(id),
-                            (err) => {
-                                applyCompleted(null);
-                                enable(id);
-                                enqueue({ message: err.message || 'Failed to complete task', immediate: true });
-                            },
-                        ),
-                    onUndo: () => {
-                        applyCompleted(null);
-                        enable(id);
-                    },
-                });
-            } else if (tabKind === 'repeating') {
-                const original = repeating.find((t) => t.id === id);
-                const applyCompleted = (completed: boolean) => {
-                    setRepeating((prev) =>
-                        completed
-                            ? prev.filter((t) => t.id !== id)
-                            : original && !prev.some((t) => t.id === id)
-                              ? [original, ...prev]
-                              : prev,
-                    );
-                    if (employeeIdRef.current) {
-                        if (completed) void removeCachedChecklistItem(employeeIdRef.current, 'repeating', id);
-                        else if (original) void cacheChecklistItem(employeeIdRef.current, 'repeating', original);
-                    }
-                };
-
-                applyCompleted(true);
-                setSearchResults((prev) =>
-                    !prev
-                        ? prev
-                        : {
-                              ...prev,
-                              repeating: {
-                                  ...prev.repeating,
-                                  tasks: prev.repeating.tasks.map((t) =>
-                                      t.id === id ? { ...t, completed_at: now } : t,
-                                  ),
-                              },
-                          },
-                );
-
-                enqueue({
-                    message: 'Task will be completed',
-                    undo: true,
-                    onCommit: () =>
-                        ChecklistService.complete(id).then(
-                            () => enable(id),
-                            (err) => {
-                                applyCompleted(false);
-                                enable(id);
-                                enqueue({ message: err.message || 'Failed to complete task', immediate: true });
-                            },
-                        ),
-                    onUndo: () => {
-                        applyCompleted(false);
-                        enable(id);
-                    },
-                });
-            } else if (tabKind === 'delegated') {
-                const original = delegated.find((t) => t.id === id);
-                const willVerify = original?.completed_at != null;
-                const applyVerified = (verified: boolean) => {
-                    setDelegated((prev) =>
-                        verified
-                            ? prev.filter((t) => t.id !== id)
-                            : original && !prev.some((t) => t.id === id)
-                              ? [original, ...prev]
-                              : prev,
-                    );
-                    if (employeeIdRef.current) {
-                        if (verified) void removeCachedChecklistItem(employeeIdRef.current, 'delegated', id);
-                        else if (original) void cacheChecklistItem(employeeIdRef.current, 'delegated', original);
-                    }
-                };
-
-                applyVerified(true);
-                setSearchResults((prev) =>
-                    !prev
-                        ? prev
-                        : {
-                              ...prev,
-                              delegated: {
-                                  ...prev.delegated,
-                                  tasks: prev.delegated.tasks.map((t) =>
-                                      t.id === id ? { ...t, verified_at: now } : t,
-                                  ),
-                              },
-                          },
-                );
-
+            if (tabKind === 'delegated') {
+                const willVerify = snapshot.delegated?.completed_at != null;
+                socket.emitLocal('checklists:verify', { id });
                 enqueue({
                     message: willVerify ? 'Task will be verified' : 'Task will be completed',
                     undo: true,
@@ -878,183 +776,99 @@ export function useChecklistLayoutViewModel() {
                         ChecklistService.verify(id).then(
                             () => enable(id),
                             (err) => {
-                                applyVerified(false);
-                                enable(id);
+                                undo();
                                 enqueue({ message: err.message || 'Failed to verify task', immediate: true });
                             },
                         ),
-                    onUndo: () => {
-                        applyVerified(false);
-                        enable(id);
-                    },
+                    onUndo: undo,
                 });
+                return;
             }
+
+            socket.emitLocal('checklists:complete', {
+                id,
+                isSelf: tabKind === 'repeating' || snapshot.unplanned?.assigner_id === user?.id,
+            });
+            enqueue({
+                message: 'Task will be completed',
+                undo: true,
+                onCommit: () =>
+                    ChecklistService.complete(id).then(
+                        () => enable(id),
+                        (err) => {
+                            undo();
+                            enqueue({ message: err.message || 'Failed to complete task', immediate: true });
+                        },
+                    ),
+                onUndo: undo,
+            });
         },
-        [disable, enable, activeTabConfig, unplanned, user, delegated, repeating, enqueue, setSearchResults],
+        [disable, enable, activeTabConfig, user, enqueue, restoreTasks, snapshotTask],
     );
 
     const discontinueRepeating = useCallback(
         (id: string, onRestore?: () => void) => {
-            const siblings = repeating.filter((t) => t.repeating_id === id);
-            const siblingIds = siblings.map((t) => t.id);
-            setRepeating((prev) => prev.filter((t) => t.repeating_id !== id));
-            if (employeeIdRef.current) void removeCachedChecklistItems(employeeIdRef.current, 'repeating', siblingIds);
-
+            const snapshots = repeatingRef.current.filter((t) => t.repeating_id === id).map((t) => snapshotTask(t.id));
+            const undo = () => {
+                restoreTasks(snapshots);
+                onRestore?.();
+            };
+            socket.emitLocal('checklists:discontinue', { id });
             enqueue({
                 message: 'Task will be discontinued',
                 undo: true,
                 onCommit: () => {
                     ChecklistService.discontinue(id).catch((err) => {
-                        setRepeating((prev) => [...siblings, ...prev]);
-                        if (employeeIdRef.current)
-                            void cacheChecklistItems(employeeIdRef.current, 'repeating', siblings);
-                        onRestore?.();
-                        enqueue({
-                            message: err.message || 'Failed to discontinue task',
-                            immediate: true,
-                        });
+                        undo();
+                        enqueue({ message: err.message || 'Failed to discontinue task', immediate: true });
                     });
                 },
-                onUndo: () => {
-                    setRepeating((prev) => [...siblings, ...prev]);
-                    if (employeeIdRef.current) void cacheChecklistItems(employeeIdRef.current, 'repeating', siblings);
-                    onRestore?.();
-                },
+                onUndo: undo,
             });
         },
-        [repeating, enqueue],
+        [enqueue, restoreTasks, snapshotTask],
     );
 
     const handleMenuAction = (payload: MenuActionPayload) => {
+        const snapshot = snapshotTask(payload.id);
+        const undo = () => restoreTasks([snapshot]);
+        const queue = (message: string, send: () => Promise<unknown>, failure: string) =>
+            enqueue({
+                message,
+                undo: true,
+                onCommit: () => {
+                    send().catch((err: Error) => {
+                        undo();
+                        enqueue({ message: err.message || failure, immediate: true });
+                    });
+                },
+                onUndo: undo,
+            });
+
         if (payload.type === 'postpone') {
-            const originalUnplanned = unplanned.find((t) => t.id === payload.id);
-            const originalDelegated = delegated.find((t) => t.id === payload.id);
             const newDate = payload.date!;
-
-            if (originalUnplanned) {
-                setUnplanned((prev) => prev.map((t) => (t.id === payload.id ? { ...t, planned_at: newDate } : t)));
-                if (employeeIdRef.current)
-                    void cacheChecklistItem(employeeIdRef.current, 'unplanned', {
-                        ...originalUnplanned,
-                        planned_at: newDate,
-                    });
-            }
-            if (originalDelegated) {
-                setDelegated((prev) => prev.map((t) => (t.id === payload.id ? { ...t, planned_at: newDate } : t)));
-                if (employeeIdRef.current)
-                    void cacheChecklistItem(employeeIdRef.current, 'delegated', {
-                        ...originalDelegated,
-                        planned_at: newDate,
-                    });
-            }
-
-            enqueue({
-                message: 'Task will be postponed',
-                undo: true,
-                onCommit: () => {
-                    ChecklistService.postpone(payload.id, newDate).catch((err) => {
-                        if (originalUnplanned) {
-                            setUnplanned((prev) => prev.map((t) => (t.id === payload.id ? originalUnplanned : t)));
-                            if (employeeIdRef.current)
-                                void cacheChecklistItem(employeeIdRef.current, 'unplanned', originalUnplanned);
-                        }
-                        if (originalDelegated) {
-                            setDelegated((prev) => prev.map((t) => (t.id === payload.id ? originalDelegated : t)));
-                            if (employeeIdRef.current)
-                                void cacheChecklistItem(employeeIdRef.current, 'delegated', originalDelegated);
-                        }
-                        enqueue({
-                            message: err.message || 'Failed to postpone task',
-                            immediate: true,
-                        });
-                    });
-                },
-                onUndo: () => {
-                    if (originalUnplanned) {
-                        setUnplanned((prev) => prev.map((t) => (t.id === payload.id ? originalUnplanned : t)));
-                        if (employeeIdRef.current)
-                            void cacheChecklistItem(employeeIdRef.current, 'unplanned', originalUnplanned);
-                    }
-                    if (originalDelegated) {
-                        setDelegated((prev) => prev.map((t) => (t.id === payload.id ? originalDelegated : t)));
-                        if (employeeIdRef.current)
-                            void cacheChecklistItem(employeeIdRef.current, 'delegated', originalDelegated);
-                    }
-                },
-            });
+            socket.emitLocal('checklists:postpone', { id: payload.id, planned_at: newDate });
+            queue(
+                'Task will be postponed',
+                () => ChecklistService.postpone(payload.id, newDate),
+                'Failed to postpone task',
+            );
         } else if (payload.type === 'withdraw') {
-            const originalUnplanned = unplanned.find((t) => t.id === payload.id);
-            const originalDelegated = delegated.find((t) => t.id === payload.id);
-
-            if (originalUnplanned) setUnplanned((prev) => prev.filter((t) => t.id !== payload.id));
-            if (originalDelegated) setDelegated((prev) => prev.filter((t) => t.id !== payload.id));
-            if (employeeIdRef.current) {
-                if (originalUnplanned) void removeCachedChecklistItem(employeeIdRef.current, 'unplanned', payload.id);
-                if (originalDelegated) void removeCachedChecklistItem(employeeIdRef.current, 'delegated', payload.id);
-            }
-
-            enqueue({
-                message: 'Task will be withdrawn',
-                undo: true,
-                onCommit: () => {
-                    ChecklistService.withdraw(payload.id).catch((err) => {
-                        if (originalUnplanned) {
-                            setUnplanned((prev) => [originalUnplanned, ...prev]);
-                            if (employeeIdRef.current)
-                                void cacheChecklistItem(employeeIdRef.current, 'unplanned', originalUnplanned);
-                        }
-                        if (originalDelegated) {
-                            setDelegated((prev) => [originalDelegated, ...prev]);
-                            if (employeeIdRef.current)
-                                void cacheChecklistItem(employeeIdRef.current, 'delegated', originalDelegated);
-                        }
-                        enqueue({
-                            message: err.message || 'Failed to withdraw task',
-                            immediate: true,
-                        });
-                    });
-                },
-                onUndo: () => {
-                    if (originalUnplanned) {
-                        setUnplanned((prev) => [originalUnplanned, ...prev]);
-                        if (employeeIdRef.current)
-                            void cacheChecklistItem(employeeIdRef.current, 'unplanned', originalUnplanned);
-                    }
-                    if (originalDelegated) {
-                        setDelegated((prev) => [originalDelegated, ...prev]);
-                        if (employeeIdRef.current)
-                            void cacheChecklistItem(employeeIdRef.current, 'delegated', originalDelegated);
-                    }
-                },
-            });
+            socket.emitLocal('checklists:withdraw', { id: payload.id });
+            queue('Task will be withdrawn', () => ChecklistService.withdraw(payload.id), 'Failed to withdraw task');
         } else if (payload.type === 'discontinue') {
             discontinueRepeating(payload.id);
         } else if (payload.type === 'revision') {
-            const original = delegated.find((t) => t.id === payload.id);
+            const original = snapshot.delegated;
             if (!original) return;
-            setDelegated((prev) => prev.map((t) => (t.id === payload.id ? { ...t, completed_at: null } : t)));
-            if (employeeIdRef.current)
-                void cacheChecklistItem(employeeIdRef.current, 'delegated', { ...original, completed_at: null });
-
-            enqueue({
-                message: 'Revision will be requested',
-                undo: true,
-                onCommit: () => {
-                    ChecklistService.revision(payload.id).catch((err) => {
-                        setDelegated((prev) => prev.map((t) => (t.id === payload.id ? original : t)));
-                        if (employeeIdRef.current)
-                            void cacheChecklistItem(employeeIdRef.current, 'delegated', original);
-                        enqueue({
-                            message: err.message || 'Failed to request revision',
-                            immediate: true,
-                        });
-                    });
-                },
-                onUndo: () => {
-                    setDelegated((prev) => prev.map((t) => (t.id === payload.id ? original : t)));
-                    if (employeeIdRef.current) void cacheChecklistItem(employeeIdRef.current, 'delegated', original);
-                },
+            socket.emitLocal('checklists:revision', {
+                task: { ...original, assigner_id: user?.id ?? null } as unknown as SocketTask,
             });
+            queue(
+                'Revision will be requested',
+                () => ChecklistService.revision(payload.id),
+                'Failed to request revision',
+            );
         }
     };
 

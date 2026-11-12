@@ -9,6 +9,8 @@ interface NotifyMessageInput {
     stepName: string;
 }
 
+const NOTIFY_EXPIRY_SECONDS = 60 * 60;
+
 const buildNotifyMessage = ({ blueprintName, projectName, stepName }: NotifyMessageInput): string =>
     `Reminder: ${blueprintName} of ${projectName} requires attention for: ${stepName}`;
 
@@ -42,6 +44,7 @@ export const notifyDoers = async ({
                     text,
                     phone: toWhatsappNumber(schedule.phone_code, schedule.phone),
                     email: schedule.email || undefined,
+                    expiresInSeconds: NOTIFY_EXPIRY_SECONDS,
                 });
             } catch (e) {
                 logger.error(`[ChainlistJob] Failed to notify ${doerId}: ${(e as Error).message}`);

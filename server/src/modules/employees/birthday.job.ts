@@ -46,6 +46,7 @@ export const run = async (): Promise<void> => {
             const sent = await enqueueNotification({
                 email: emp.email || undefined,
                 phone: toWhatsappNumber(emp.phone_code, emp.phone),
+                expiresInSeconds: secondsUntilNextZonedMidnight(),
                 text: `Happy Birthday, ${emp.name}! Wishing you a wonderful year ahead from all of us at ${process.env.APP_NAME}.`,
             });
             if (!sent) await redis.del(WISHED_KEY(emp.id, dateKey));

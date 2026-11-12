@@ -125,9 +125,9 @@ const guides: GuideDefinition[] = [
         title: 'Release 3',
         description:
             'The next release, with every change after Release 2. Deleting a project, an entry or a step now removes the files attached to it, even if one file has a problem.',
-        date: '09-11-2026',
+        date: '12-11-2026',
         file: 'release-3.md',
-        chapters: 2,
+        chapters: 3,
         type: 'changelog',
     },
     {

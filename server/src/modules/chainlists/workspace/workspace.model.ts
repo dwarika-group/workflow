@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { WORKSPACE_TASK_SELECT } from './workspace.constants';
-import { projectDoerListWhere } from 'modules/chainlists/chainlists.model';
+import { pendingStepTaskWhere, projectDoerListWhere } from 'modules/chainlists/chainlists.model';
 import { STEP_SETTING_TYPE, stepFlagIs } from 'util/settings.util';
 
 export type WorkspaceTaskRow = Prisma.ChainlistRowTaskGetPayload<{ select: typeof WORKSPACE_TASK_SELECT }>;
@@ -15,12 +15,7 @@ export const findPendingTasksForBlueprints = async (
     prisma.chainlistRowTask.findMany({
         where: {
             blueprint_id: { in: blueprintIds },
-            step: { type: { not: 'LINK' }, ...stepFlagIs(STEP_SETTING_TYPE.UTILITY_MODE, false) },
-            planned_at: { not: null },
-            completed_at: null,
-            cancelled_at: null,
-            OR: [{ doer_id: employeeId }, { doer_id: null, step: { doers: { some: { doer_id: employeeId } } } }],
-            project: await projectDoerListWhere(employeeId),
+            ...(await pendingStepTaskWhere(employeeId)),
             ...extraWhere,
         },
         select: WORKSPACE_TASK_SELECT,

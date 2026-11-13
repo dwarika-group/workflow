@@ -1,26 +1,28 @@
 #include <network.h>
 
-class _BLEServerCallbacks : public BLEServerCallbacks {
+class _BLEServerCallbacks : public NimBLEServerCallbacks {
     Network* _network;
 public:
     _BLEServerCallbacks(Network* n) : _network(n) {}
-    void onConnect(BLEServer*) override { _network->_onBLEConnect(); }
-    void onDisconnect(BLEServer*) override { _network->_onBLEDisconnect(); }
+    void onConnect(NimBLEServer*) override { _network->_onBLEConnect(); }
+    void onDisconnect(NimBLEServer*) override { _network->_onBLEDisconnect(); }
 };
 
-class _BLERXCallbacks : public BLECharacteristicCallbacks {
+class _BLERXCallbacks : public NimBLECharacteristicCallbacks {
     Network* _network;
 public:
     _BLERXCallbacks(Network* n) : _network(n) {}
-    void onWrite(BLECharacteristic* c) override {
+    void onWrite(NimBLECharacteristic* c) override {
         _network->_onBLEReceive(String(c->getValue().c_str()));
     }
 };
 
-Network::Network() : bleClientConnected(false), _bleServer(nullptr), _txChar(nullptr), _rxChar(nullptr), _sendLock(nullptr) {}
+Network::Network() : bleClientConnected(false), _bleServer(nullptr), _txChar(nullptr), _rxChar(nullptr), _sendLock(nullptr), _inbox(nullptr) {}
 
 void Network::begin(Storage& storage) {
     _sendLock = xSemaphoreCreateMutex();
+    _inbox = xQueueCreate(BLE_INBOX_LENGTH, sizeof(String*));
+    xTaskCreatePinnedToCore(_processInbox, "ble", BLE_INBOX_STACK_SIZE, this, 1, NULL, 0);
     uint64_t chipId = ESP.getEfuseMac();
     char id[8];
     snprintf(id, sizeof(id), "%07llx", chipId & 0xFFFFFFFULL);
@@ -87,14 +89,21 @@ void Network::onMessage(
 void Network::send(String message) {
     if (_txChar && bleClientConnected) {
         if (_sendLock) xSemaphoreTake(_sendLock, portMAX_DELAY);
-        _txChar->setValue(message.c_str());
-        _txChar->notify();
+        unsigned long startedAt = millis();
+        while (bleClientConnected && os_msys_num_free() < BLE_SEND_MIN_FREE_BUFFERS && millis() - startedAt < BLE_SEND_WAIT_MS) {
+            vTaskDelay(pdMS_TO_TICKS(5));
+        }
+        _txChar->notify((const uint8_t*)message.c_str(), message.length());
         if (_sendLock) xSemaphoreGive(_sendLock);
     }
 }
 
+bool Network::canSend() {
+    return _txChar && bleClientConnected && os_msys_num_free() >= BLE_SEND_MIN_FREE_BUFFERS;
+}
+
 String Network::getMacAddress() {
-    String mac = String(BLEDevice::getAddress().toString().c_str());
+    String mac = String(NimBLEDevice::getAddress().toString().c_str());
     mac.toUpperCase();
     return mac;
 }
@@ -105,39 +114,48 @@ void Network::_onBLEConnect() {
 
 void Network::_onBLEDisconnect() {
     bleClientConnected = false;
-    BLEDevice::startAdvertising();
 }
 
 void Network::_onBLEReceive(String message) {
-    if (_messageCallback) _messageCallback(message);
+    String* queued = new String(message);
+    xQueueSend(_inbox, &queued, portMAX_DELAY);
+}
+
+void Network::_processInbox(void* network) {
+    Network* self = static_cast<Network*>(network);
+    String* message = nullptr;
+    while (true) {
+        if (xQueueReceive(self->_inbox, &message, portMAX_DELAY) != pdTRUE) continue;
+        if (self->_messageCallback) self->_messageCallback(*message);
+        delete message;
+    }
 }
 
 void Network::_startBLE(String name) {
-    BLEDevice::setMTU(517);
-    BLEDevice::init(name.c_str());
-    _bleServer = BLEDevice::createServer();
+    NimBLEDevice::init(name.c_str());
+    NimBLEDevice::setMTU(517);
+    _bleServer = NimBLEDevice::createServer();
     _bleServer->setCallbacks(new _BLEServerCallbacks(this));
 
-    BLEService* service = _bleServer->createService(BLE_SERVICE_UUID);
+    NimBLEService* service = _bleServer->createService(BLE_SERVICE_UUID);
 
     _rxChar = service->createCharacteristic(
         BLE_RX_UUID,
-        BLECharacteristic::PROPERTY_WRITE
+        NIMBLE_PROPERTY::WRITE
     );
     _rxChar->setCallbacks(new _BLERXCallbacks(this));
 
     _txChar = service->createCharacteristic(
         BLE_TX_UUID,
-        BLECharacteristic::PROPERTY_NOTIFY
+        NIMBLE_PROPERTY::NOTIFY
     );
-    _txChar->addDescriptor(new BLE2902());
 
     service->start();
 
-    BLEAdvertising* advertising = BLEDevice::getAdvertising();
+    NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
     advertising->addServiceUUID(BLE_SERVICE_UUID);
     advertising->setScanResponse(true);
-    BLEDevice::startAdvertising();
+    NimBLEDevice::startAdvertising();
 }
 
 void Network::_connectWiFi(String ssid, String password) {

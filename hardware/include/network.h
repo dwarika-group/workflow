@@ -4,18 +4,19 @@
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <freertos/queue.h>
 #include <WiFi.h>
-#include <BLEDevice.h>
-#include <BLEServer.h>
-#include <BLECharacteristic.h>
-#include <BLEUtils.h>
-#include <BLE2902.h>
+#include <NimBLEDevice.h>
 
 #include <storage.h>
 
 #define BLE_SERVICE_UUID "ab12cd34-0000-0000-0000-000000000001"
 #define BLE_RX_UUID "ab12cd34-0000-0000-0000-000000000002"
 #define BLE_TX_UUID "ab12cd34-0000-0000-0000-000000000003"
+#define BLE_INBOX_LENGTH 8
+#define BLE_INBOX_STACK_SIZE 8192
+#define BLE_SEND_MIN_FREE_BUFFERS 4
+#define BLE_SEND_WAIT_MS 1000
 
 class Network {
     public:
@@ -57,6 +58,8 @@ class Network {
 
         void send(String message);
 
+        bool canSend();
+
         String getMacAddress();
 
         void _onBLEConnect();
@@ -64,13 +67,15 @@ class Network {
         void _onBLEReceive(String message);
 
     private:
-        BLEServer* _bleServer;
-        BLECharacteristic* _txChar;
-        BLECharacteristic* _rxChar;
+        NimBLEServer* _bleServer;
+        NimBLECharacteristic* _txChar;
+        NimBLECharacteristic* _rxChar;
         std::function<void(String)> _messageCallback;
         String _serialNumber;
         SemaphoreHandle_t _sendLock;
+        QueueHandle_t _inbox;
 
+        static void _processInbox(void* network);
         void _startBLE(String name);
         void _connectWiFi(String ssid, String password);
         void _updateDetails(std::function<void()> callback);

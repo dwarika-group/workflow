@@ -165,20 +165,19 @@ void flushLogs() {
     }
     if (millis() - logFlushedAt < LOG_FLUSH_INTERVAL_MS) return;
     logFlushedAt = millis();
-    std::vector<String> lines;
-    lines.reserve(LOG_FLUSH_BATCH);
-    xSemaphoreTake(logLock, portMAX_DELAY);
-    while (logCursor != logHead && lines.size() < LOG_FLUSH_BATCH) {
-        uint32_t end = logCursor;
-        while (logRing[end % LOG_RING_BYTES] != '\0') end++;
-        lines.emplace_back();
-        String& line = lines.back();
-        line.reserve(end - logCursor);
-        for (; logCursor != end; logCursor++) line += logRing[logCursor % LOG_RING_BYTES];
-        logCursor++;
-    }
-    xSemaphoreGive(logLock);
-    for (const String& line : lines) {
+    for (int sent = 0; sent < LOG_FLUSH_BATCH && network.canSend(); sent++) {
+        String line;
+        xSemaphoreTake(logLock, portMAX_DELAY);
+        bool hasLine = logCursor != logHead;
+        if (hasLine) {
+            uint32_t end = logCursor;
+            while (logRing[end % LOG_RING_BYTES] != '\0') end++;
+            line.reserve(end - logCursor);
+            for (; logCursor != end; logCursor++) line += logRing[logCursor % LOG_RING_BYTES];
+            logCursor++;
+        }
+        xSemaphoreGive(logLock);
+        if (!hasLine) return;
         for (unsigned int start = 0; start == 0 || start < line.length(); start += LOG_CHUNK_CHARS) {
             String part = line.substring(start, start + LOG_CHUNK_CHARS);
             bool more = start + LOG_CHUNK_CHARS < line.length();
@@ -197,6 +196,7 @@ bool httpRequest(
     JsonDocument requestBody
 ) {
     watch.log("httpRequest(): url: " + url);
+    watch.log("httpRequest(): free heap: " + String(ESP.getFreeHeap()) + ", largest block: " + String(ESP.getMaxAllocHeap()));
     if (network.details.connected) {
         int httpCode;
         bool isSuccess;

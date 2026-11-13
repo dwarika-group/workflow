@@ -1,5 +1,6 @@
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 import type { RowFormField, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
+import { failureMessage } from 'services/apiClient';
 
 type Listener = () => void;
 
@@ -74,12 +75,7 @@ export const queueFileRemoval = ({ url, type, remove, enqueue }: FileRemoval): v
             remove().catch((error: unknown) => {
                 restoreRemovedFile(url);
                 enqueue({
-                    message:
-                        error instanceof Error
-                            ? error.message
-                            : isDocument
-                              ? 'Failed to remove document'
-                              : 'Failed to remove photo',
+                    message: failureMessage(error, isDocument ? 'Failed to remove document' : 'Failed to remove photo'),
                     immediate: true,
                 });
             }),

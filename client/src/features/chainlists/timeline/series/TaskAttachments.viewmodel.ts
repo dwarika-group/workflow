@@ -4,6 +4,7 @@ import { useToastContext } from 'providers/ToastProvider';
 import type { PreviewFile } from 'providers/PreviewProvider';
 import type { TaskAttachment } from 'features/chainlists/shared/series/Task.types';
 import { taskFilesPreviewKey } from './ProjectTaskRow.model';
+import { failureMessage } from 'services/apiClient';
 
 const MAX_STEP_FILES = 10;
 
@@ -47,7 +48,7 @@ export function useTaskAttachmentsViewModel({
     const handleFilesSelected = (files: File[]) => {
         if (files.length === 0) return;
         if (fileCount + files.length > MAX_STEP_FILES) {
-            enqueue({ message: `You can attach up to ${MAX_STEP_FILES} files per step.` });
+            enqueue({ message: 'File limit has been reached.' });
             return;
         }
         setUploading(true);
@@ -57,7 +58,7 @@ export function useTaskAttachmentsViewModel({
     const openPreview = () => {
         setPreviewLoading(true);
         openPreviewDialog()
-            .catch(() => enqueue({ message: 'Failed to load preview' }))
+            .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load preview') }))
             .finally(() => setPreviewLoading(false));
     };
 

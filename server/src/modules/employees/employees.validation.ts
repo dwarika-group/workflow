@@ -281,7 +281,7 @@ const memberEntrySchema = z
         anniversary_date: optionalDate,
     })
     .refine((data) => data.type !== 'SPOUSE' || !!data.anniversary_date, {
-        message: 'Anniversary date is required for a spouse.',
+        message: 'Anniversary date is required.',
         path: ['anniversary_date'],
     });
 const membersSchema = z.array(memberEntrySchema).max(10).optional();

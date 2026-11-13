@@ -4,6 +4,7 @@ import type { SearchFilters } from 'providers/LayoutProvider';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
 import type { SearchResults } from './ChecklistLayout.types';
 import { TABS } from './ChecklistLayout.model';
+import { failureMessage } from 'services/apiClient';
 
 type TabKind = (typeof TABS)[number]['kind'];
 
@@ -49,7 +50,7 @@ export function useChecklistSearch({
                         : { tasks: [], page: 1, hasNext: false },
                 });
             })
-            .catch(() => enqueue({ message: 'Search failed' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
     });
 
     useEffect(() => {
@@ -70,7 +71,7 @@ export function useChecklistSearch({
                         : { tasks: [], page: 1, hasNext: false },
                 });
             })
-            .catch(() => enqueue({ message: 'Search failed' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.order, filters.year]);
 

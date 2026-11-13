@@ -7,6 +7,7 @@ import { TimetableService } from 'features/timetables/shared/service/TimetableSe
 import type { LeaveItem, EmployeeLeave } from 'features/timetables/shared/utility/types';
 import type { LeaveFormData } from 'features/timetables/leave/dialog';
 import { toLeaveDialogData } from 'features/timetables/leave/dialog/LeaveDialog.model';
+import { failureMessage } from 'services/apiClient';
 
 export function useLeaveEditor(serverErrors?: ContentDialogServerErrors) {
     const { enqueue } = useToastContext();
@@ -30,9 +31,6 @@ export function useLeaveEditor(serverErrors?: ContentDialogServerErrors) {
         const leave = leaves.find((l) => l.id === leaveModifyId);
         return leave ? toLeaveDialogData(leave) : leaveDialogInitialData;
     }, [leaveDialogOpen, leaveModifyId, leaveForceEnable, leaves, leaveDialogInitialData]);
-
-    const failureMessage = (e: unknown, fallback: string) =>
-        serverErrors && e instanceof Error ? e.message : fallback;
 
     const handleAddLeave = (entries: EmployeeLeave[]) => {
         if (entries.length === 0) return;
@@ -176,7 +174,7 @@ export function useLeaveEditor(serverErrors?: ContentDialogServerErrors) {
                 TimetableService.withdrawLeave(id).catch((e) => {
                     restore();
                     enqueue({
-                        message: e instanceof Error ? e.message : 'Failed to withdraw leave',
+                        message: failureMessage(e, 'Failed to withdraw leave'),
                         immediate: true,
                     });
                     throw e;

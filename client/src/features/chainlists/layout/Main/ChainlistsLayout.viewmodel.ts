@@ -53,6 +53,7 @@ import {
     closeTimelineTab,
     dropTimelineTab,
 } from './ChainlistsLayout.model';
+import { failureMessage } from 'services/apiClient';
 
 export function useChainlistsLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -331,9 +332,9 @@ export function useChainlistsLayoutViewModel() {
                     void removeCachedTimelinesExcept(ownerIdRef.current, new Set(projects.map((p) => p.id)));
                 }
             })
-            .catch(() => {
+            .catch((error) => {
                 fetchedRef.current = false;
-                enqueue({ message: 'Failed to load timeline options' });
+                enqueue({ message: failureMessage(error, 'Failed to load timeline options') });
             });
     }, [page, enqueue, reconnectTick]);
 

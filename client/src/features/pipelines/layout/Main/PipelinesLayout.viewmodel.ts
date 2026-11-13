@@ -71,6 +71,7 @@ import type {
     BlueprintSearchState,
 } from './PipelinesLayout.types';
 import { usePipelinesRepeating } from './usePipelinesRepeating';
+import { failureMessage } from 'services/apiClient';
 
 export function usePipelinesLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -288,7 +289,7 @@ export function usePipelinesLayoutViewModel() {
         try {
             parsed = await parseBlueprintImportFile(file);
         } catch (error) {
-            enqueue({ message: error instanceof Error ? error.message : 'Failed to read file', immediate: true });
+            enqueue({ message: failureMessage(error, 'Failed to read file'), immediate: true });
             return;
         }
 
@@ -346,7 +347,7 @@ export function usePipelinesLayoutViewModel() {
                     (err) => {
                         clearTemps();
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to import blueprints',
+                            message: failureMessage(err, 'Failed to import blueprints'),
                             immediate: true,
                         });
                         throw err;
@@ -392,7 +393,7 @@ export function usePipelinesLayoutViewModel() {
                 .then((result) => {
                     setBlueprintSearchResults(result.blueprints);
                 })
-                .catch(() => enqueue({ message: 'Search failed' }));
+                .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
             return;
         }
 
@@ -411,7 +412,7 @@ export function usePipelinesLayoutViewModel() {
                         hasNext: result.pagination.has_next,
                     });
                 })
-                .catch(() => enqueue({ message: 'Search failed' }));
+                .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
             return;
         }
 
@@ -429,7 +430,7 @@ export function usePipelinesLayoutViewModel() {
                     hasNext: result.pagination.has_next,
                 });
             })
-            .catch(() => enqueue({ message: 'Search failed' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
     });
 
     useEffect(() => {
@@ -438,7 +439,7 @@ export function usePipelinesLayoutViewModel() {
             .then((result) => {
                 setBlueprintSearchResults(result.blueprints);
             })
-            .catch(() => enqueue({ message: 'Search failed' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.order, filters.year]);
 
@@ -448,7 +449,7 @@ export function usePipelinesLayoutViewModel() {
             .then((result) => {
                 setProjectSearchResults({ projects: result.projects, page: 1, hasNext: result.pagination.has_next });
             })
-            .catch(() => enqueue({ message: 'Search failed' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.order, filters.year]);
 
@@ -478,7 +479,7 @@ export function usePipelinesLayoutViewModel() {
                 startTransition(() => setBlueprints((prev) => replaceByIdStable(prev, list, jsonEqual)));
                 if (ownerIdRef.current) void reconcileCachedBlueprints(ownerIdRef.current, list);
             })
-            .catch(() => enqueue({ message: 'Failed to load blueprints' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load blueprints') }));
     }, [page, enqueue, reconnectTick]);
 
     useEffect(() => {
@@ -495,9 +496,9 @@ export function usePipelinesLayoutViewModel() {
                 });
                 if (ownerIdRef.current) void reconcileCachedProjects(ownerIdRef.current, result.projects);
             })
-            .catch(() => {
+            .catch((error) => {
                 projectsFetchedRef.current = false;
-                enqueue({ message: 'Failed to load projects' });
+                enqueue({ message: failureMessage(error, 'Failed to load projects') });
             });
     }, [page, enqueue, reconnectTick]);
 
@@ -808,7 +809,7 @@ export function usePipelinesLayoutViewModel() {
                             clearPending(id);
                             blueprintDialogServerErrors.captureFailure(err);
                             enqueue({
-                                message: err instanceof Error ? err.message : 'Failed to update blueprint',
+                                message: failureMessage(err, 'Failed to update blueprint'),
                                 immediate: true,
                             });
                             throw err;
@@ -880,7 +881,7 @@ export function usePipelinesLayoutViewModel() {
                         if (ownerIdRef.current) void removeCachedBlueprint(ownerIdRef.current, tempId);
                         blueprintDialogServerErrors.captureFailure(err);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to create blueprint',
+                            message: failureMessage(err, 'Failed to create blueprint'),
                             immediate: true,
                         });
                         throw err;
@@ -923,7 +924,7 @@ export function usePipelinesLayoutViewModel() {
                         socket.emitLocal('pipelines:blueprint:create', { blueprint: target });
                         clearPending(id);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to remove blueprint',
+                            message: failureMessage(err, 'Failed to remove blueprint'),
                             immediate: true,
                         });
                     },
@@ -960,7 +961,7 @@ export function usePipelinesLayoutViewModel() {
                         socket.emitLocal('pipelines:blueprint:modify', { blueprint: previous });
                         clearFormPending(id);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to update form',
+                            message: failureMessage(err, 'Failed to update form'),
                             immediate: true,
                         });
                         throw err;
@@ -1018,7 +1019,7 @@ export function usePipelinesLayoutViewModel() {
                         clearPending(id);
                         modifyProjectDialogServerErrors.captureFailure(err);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to update project',
+                            message: failureMessage(err, 'Failed to update project'),
                             immediate: true,
                         });
                         throw err;
@@ -1130,7 +1131,7 @@ export function usePipelinesLayoutViewModel() {
                             tempIds.forEach((tempId) => void removeCachedProject(ownerIdRef.current!, tempId));
                         projectDialogServerErrors.captureFailure(err);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to create project',
+                            message: failureMessage(err, 'Failed to create project'),
                             immediate: true,
                         });
                         throw err;
@@ -1192,7 +1193,7 @@ export function usePipelinesLayoutViewModel() {
                         clearPending(id);
                         clearProjectPending(id, blueprintId);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to remove project',
+                            message: failureMessage(err, 'Failed to remove project'),
                             immediate: true,
                         });
                     },
@@ -1450,7 +1451,7 @@ export function usePipelinesLayoutViewModel() {
                             clearPending(stepId);
                             stepDialogServerErrors.captureFailure(err);
                             enqueue({
-                                message: err instanceof Error ? err.message : 'Failed to update step',
+                                message: failureMessage(err, 'Failed to update step'),
                                 immediate: true,
                             });
                             throw err;
@@ -1552,7 +1553,7 @@ export function usePipelinesLayoutViewModel() {
                         clearPending(tempId);
                         stepDialogServerErrors.captureFailure(err);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to add step',
+                            message: failureMessage(err, 'Failed to add step'),
                             immediate: true,
                         });
                         throw err;
@@ -1668,7 +1669,7 @@ export function usePipelinesLayoutViewModel() {
                             clearPending(stepId);
                             linkStepDialogServerErrors.captureFailure(err);
                             enqueue({
-                                message: err instanceof Error ? err.message : 'Failed to update step',
+                                message: failureMessage(err, 'Failed to update step'),
                                 immediate: true,
                             });
                             throw err;
@@ -1770,7 +1771,7 @@ export function usePipelinesLayoutViewModel() {
                         clearPending(tempId);
                         linkStepDialogServerErrors.captureFailure(err);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to add step',
+                            message: failureMessage(err, 'Failed to add step'),
                             immediate: true,
                         });
                         throw err;
@@ -1839,7 +1840,7 @@ export function usePipelinesLayoutViewModel() {
                         restoreStep();
                         clearPending(stepId);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to remove step',
+                            message: failureMessage(err, 'Failed to remove step'),
                             immediate: true,
                         });
                     },
@@ -1905,7 +1906,7 @@ export function usePipelinesLayoutViewModel() {
                             clearPending(stepAId);
                             clearPending(stepBId);
                             enqueue({
-                                message: err instanceof Error ? err.message : 'Failed to swap steps',
+                                message: failureMessage(err, 'Failed to swap steps'),
                                 immediate: true,
                             });
                         },
@@ -1993,7 +1994,7 @@ export function usePipelinesLayoutViewModel() {
                             });
                             changedIds.forEach(clearPending);
                             enqueue({
-                                message: err instanceof Error ? err.message : 'Failed to move step',
+                                message: failureMessage(err, 'Failed to move step'),
                                 immediate: true,
                             });
                         },

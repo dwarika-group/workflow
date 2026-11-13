@@ -431,17 +431,16 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
         const fail = (message: string) => failures.push(field.error || message);
 
         if (field.type === 'photos' || field.type === 'documents') {
-            const noun = field.type === 'photos' ? 'photos' : 'documents';
             const urls = Array.isArray(entry.data) ? entry.data : null;
             if (urls === null) {
-                fail(`${field.label} must be valid ${noun}.`);
+                fail(`${field.label} has invalid files.`);
                 continue;
             }
             if (isFieldRequired(field) && urls.length === 0) {
-                fail(`${field.label} field is required.`);
+                fail(`${field.label} is required.`);
                 continue;
             }
-            if (field.max !== undefined && urls.length > field.max) fail(`${field.label} has too many ${noun}.`);
+            if (field.max !== undefined && urls.length > field.max) fail(`${field.label} exceeds file limit.`);
             continue;
         }
 
@@ -452,20 +451,20 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
         const value = entry.data.trim();
 
         if (isFieldRequired(field) && value.length === 0) {
-            fail(`${field.label} field is required.`);
+            fail(`${field.label} is required.`);
             continue;
         }
         if (value.length === 0) continue;
 
         if (field.type === 'options') {
             const allowed = (field.options ?? []).map((o) => String(o));
-            if (!allowed.includes(value)) fail(`${field.label} not a valid option.`);
+            if (!allowed.includes(value)) fail(`${field.label} option is invalid.`);
             continue;
         }
 
         if (field.type === 'duration' || field.type === 'number' || field.type === 'serial') {
             if (!/^\d+$/.test(value)) {
-                fail(`${field.label} must be a number.`);
+                fail(`${field.label} must be numeric.`);
                 continue;
             }
             if (field.type === 'number') {
@@ -475,8 +474,8 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
                     fail(`${field.label} is too long.`);
             }
             const num = Number(value);
-            if (field.min !== undefined && num < field.min) fail(`${field.label} value is too low.`);
-            if (field.max !== undefined && num > field.max) fail(`${field.label} value is too high.`);
+            if (field.min !== undefined && num < field.min) fail(`${field.label} is too low.`);
+            if (field.max !== undefined && num > field.max) fail(`${field.label} is too high.`);
             continue;
         }
 
@@ -493,11 +492,11 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
 
     for (const field of form) {
         if (isFieldRequired(field) && !seenLabels.has(field.label)) {
-            failures.push(`${field.label} field is required.`);
+            failures.push(`${field.label} is required.`);
         }
     }
 
-    if (failures.length > 0) throw err(failures.join(' '), 400);
+    if (failures.length > 0) throw err(failures[0]!, 400);
 
     return formData.map((entry) => ({
         type: fieldByLabel.get(entry.label)!.type,
@@ -528,10 +527,7 @@ export const addTimelineRow = async (
     if (!formEnabled) throw err('Form not accepting responses.', 403);
     if (project.blueprint.steps.length === 0) throw err('Blueprint has no steps.', 409);
     if ((await countProjectBlueprintRows(projectId, targetBlueprintId)) >= MAX_ROWS_PER_PROJECT_BLUEPRINT) {
-        throw err(
-            `This project has reached the maximum of ${MAX_ROWS_PER_PROJECT_BLUEPRINT.toLocaleString()} entries for this blueprint.`,
-            409,
-        );
+        throw err('Blueprint entry limit reached.', 409);
     }
 
     const normalizedFormData = validateFormData(project.blueprint.form as unknown as FormField[], formData);

@@ -21,6 +21,7 @@ import {
 import type { DeviceDialogProps, DeviceInitialForm } from './DeviceDialog.types';
 import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
 import type { BleMessage } from 'features/attendance/layout/Main/AttendanceLayout.types';
+import { failureMessage } from 'services/apiClient';
 
 export function useDeviceDialogViewModel({
     isOpen,
@@ -390,7 +391,7 @@ export function useDeviceDialogViewModel({
                     onPending?.({ kind: 'restore', device: targetDevice });
                     onSaveFailure?.(e);
                     enqueue({
-                        message: e instanceof Error ? e.message : 'Failed to connect to device',
+                        message: failureMessage(e, 'Failed to connect to device'),
                         immediate: true,
                     });
                     throw e;

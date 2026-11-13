@@ -210,7 +210,7 @@ describe('blueprint import jump targets', () => {
             {},
         ]);
         expect(validateBlueprintImport(buildBlueprintExport('jumps', [clashing], [DOER]), [], [DOER])).toEqual([
-            'Blueprint 1 ("Clashing jump targets"), step 2: No Step target is already used as a jump target by another step.',
+            'Blueprint 1: duplicate jump target.',
         ]);
     });
 });
@@ -234,13 +234,11 @@ describe('blueprint import doers', () => {
 
     it('rejects a step with no doer who is an active employee', () => {
         const file = fileWithDoers([UNKNOWN_PHONE, DEACTIVATED.phone]);
-        expect(validateBlueprintImport(file, [], [DOER, DEACTIVATED])).toEqual([
-            'Blueprint 1 ("Doer matching"), step 2: no doer matches an active employee.',
-        ]);
+        expect(validateBlueprintImport(file, [], [DOER, DEACTIVATED])).toEqual(['Blueprint 1: no active doer.']);
     });
 
     it('still rejects a phone number that is not 10 digits', () => {
         const file = fileWithDoers([DOER.phone, '12345']);
-        expect(validateBlueprintImport(file, [], [DOER])).toEqual(['Invalid doer phone number(s): 12345.']);
+        expect(validateBlueprintImport(file, [], [DOER])).toEqual(['Doer phone numbers are invalid.']);
     });
 });

@@ -29,7 +29,7 @@ export interface PublicFormPresentation {
     message: StateMessage | null;
 }
 
-export const INCORRECT_PASSWORD = 'Incorrect password.';
+export const INCORRECT_PASSWORD = 'Password is incorrect.';
 
 export const isPasswordRejection = (res: { httpStatus?: number; error?: unknown }): boolean =>
     res.httpStatus === 401 && typeof (res.error as { form_password?: unknown } | null)?.form_password === 'string';
@@ -41,15 +41,11 @@ export const publicFormNamesOf = (value: unknown): PublicFormNames | null => {
         : null;
 };
 
-const MAX_ROWS_PER_PROJECT_BLUEPRINT = 100_000;
-
 const errorMessage = (subtitle: string): StateMessage => ({ variant: 'error', title: 'Error', subtitle });
 
 export const NOT_FOUND_MESSAGE = errorMessage('Form was not found in our system.');
 export const NOT_ACCEPTING_MESSAGE = errorMessage('Form is not accepting responses.');
-export const MAX_ENTRIES_MESSAGE = errorMessage(
-    `This project has reached the maximum of ${MAX_ROWS_PER_PROJECT_BLUEPRINT.toLocaleString()} entries for this blueprint.`,
-);
+export const MAX_ENTRIES_MESSAGE = errorMessage('Blueprint entry limit reached.');
 
 export const presentPublicForm = (result: PublicFormResult): PublicFormPresentation => {
     if (result.kind === 'locked') return { state: 'password', message: null };

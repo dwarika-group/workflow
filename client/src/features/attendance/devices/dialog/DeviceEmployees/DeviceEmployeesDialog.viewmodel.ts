@@ -151,7 +151,7 @@ export function useDeviceEmployeesDialogViewModel({
                 } catch {
                     if (!activeRef.current) return;
                     if (!hasPreloaded) {
-                        enqueue({ message: 'Failed to fetch employees from device', immediate: true });
+                        enqueue({ message: 'Failed to fetch device employees', immediate: true });
                         onClose();
                     }
                 } finally {
@@ -193,7 +193,7 @@ export function useDeviceEmployeesDialogViewModel({
                 const ids = await sendChunked({ action: 'delete_employee', employee_id: employeeId });
                 rowsApi.setRows(ids);
             } catch {
-                enqueue({ message: 'Failed to delete employee from device', immediate: true });
+                enqueue({ message: 'Failed to delete device employee', immediate: true });
             } finally {
                 setDeletingId(null);
             }

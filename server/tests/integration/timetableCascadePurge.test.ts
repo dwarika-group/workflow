@@ -188,7 +188,7 @@ describe('the creation guard and the cascade purge chain into each other', () =>
 
         await expect(
             createLeaves([{ employee_id: emp!.id, note: 'second attempt, now blocked', date, status: 'LEAVE' }]),
-        ).rejects.toThrow(/office is closed/i);
+        ).rejects.toThrow(/office closed on/i);
     });
 
     it('a holiday that purges an existing closure also blocks any further closure on that date', async () => {
@@ -214,7 +214,7 @@ describe('the creation guard and the cascade purge chain into each other', () =>
         expect(holidayResult.purgedClosures.map((c) => c.id)).toContain(closureResult.closures[0]!.id);
 
         await expect(createClosures([{ note: 'second attempt, now blocked', date, status: 'CLOSED' }])).rejects.toThrow(
-            /office already has/i,
+            /office already closed on/i,
         );
     });
 });

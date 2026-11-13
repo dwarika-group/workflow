@@ -50,7 +50,7 @@ Good to know:
 - Once a project is loaded, the **+** button goes away. To switch, use **Select project** in the project card's options menu (Chapter 7).
 - A project that is already open in another Timeline tab is not offered again.
 - The app remembers the last project you viewed in each Timeline tab.
-- If that project is deleted, or you can no longer open it, its tab closes the next time it tries to load. A toast says "Failed to load timeline". The other tabs stay as they are.
+- If that project is deleted, or you can no longer open it, its tab closes the next time it tries to load. A toast gives the reason, for example "Project could not be found.". The other tabs stay as they are.
 - It also remembers which linked-blueprint tab you had open. When you reopen the project, you return to the same tab, at the same horizontal scroll position. It does not reset to the main blueprint tab.
 - Timelines work only on a desktop-width screen. On a narrow (mobile) screen you see only Workspace (Chapter 9).
 
@@ -300,7 +300,7 @@ You have a **30-second undo window**.
 If the server refuses the change (for example because of the entry limit in 7.1):
 
 - The change is rolled back and a toast explains why.
-- In Workspace, resolving a step or choosing a doer shows a general message instead: "Failed to resolve step" or "Failed to assign doer".
+- This works the same way in Timeline and in Workspace.
 
 Uploading files and saving remarks happen immediately. They cannot be undone.
 
@@ -408,9 +408,9 @@ What you see depends on where it happens:
 
 | Where | What you see |
 | --- | --- |
-| **Form submit** | The new row disappears again. A toast shows "This project has reached the maximum of 100,000 entries for this blueprint." The form reopens with your answers kept. |
+| **Form submit** | The new row disappears again. A toast shows "Blueprint entry limit reached." The form reopens with your answers kept. |
 | **Public form page** | The form is replaced by an error with that same message. The form comes back on its own if entries are removed. Anything posting to the endpoint gets the same message back. |
-| **Resolving a step** that would add an entry to a full blueprint | This covers a Link step's linked entry and a Restart (Duplicate). The step is not resolved. It keeps its previous state, and a toast gives the reason. For a Link step, the message names the linked blueprint. In Workspace, the card returns with a general "Failed to resolve step" toast. Remove entries from the full blueprint (3.4) and try again. |
+| **Resolving a step** that would add an entry to a full blueprint | This covers a Link step's linked entry and a Restart (Duplicate). The step is not resolved. It keeps its previous state, and a toast gives the reason. In Workspace, the card returns with the same toast. Remove entries from the full blueprint (3.4) and try again. |
 | **Repeating schedules** | A schedule cannot add entries to a full blueprint. Its daily check skips it until there is room. |
 
 ---
@@ -462,7 +462,7 @@ At the top of the dialog, above the toggles, you find what you need to share the
 - The same **Required**, length and pattern rules apply.
 - A rejected submission comes back with a message that lists what is wrong.
 - If the form is password protected, send the password in the `X-Form-Password` header. The upload endpoints need it too.
-- Without it, the request is refused with "Password is required.". With a wrong one, it is refused with "Incorrect password.".
+- Without it, the request is refused with "Password is required.". With a wrong one, it is refused with "Password is incorrect.".
 
 **Using the upload endpoints**
 
@@ -513,7 +513,7 @@ Also:
 **Password protected forms**
 
 - The page asks for the password before it shows the form. Its header shows the project and blueprint names, above a **Password** box with an eye icon to show or hide what you type.
-- Tap **Unlock**, or press Enter. The right password opens the form. A wrong one shows "Incorrect password." under the box.
+- Tap **Unlock**, or press Enter. The right password opens the form. A wrong one shows "Password is incorrect." under the box.
 - The page keeps using the password while it stays open, for file uploads and for submitting.
 - If the password is set or changed while the page is open, the page asks for it again. Anything already typed is kept.
 - If the password is removed, the form opens again on its own.

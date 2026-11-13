@@ -31,6 +31,7 @@ import {
 import { TABS, buildDisplayRows, buildAttendanceCsv, summarizeAttendance } from './AttendanceLayout.model';
 import { useAttendanceDevices } from './useAttendanceDevices';
 import { useAttendanceCalendar } from './useAttendanceCalendar';
+import { failureMessage } from 'services/apiClient';
 
 export function useAttendanceLayoutViewModel() {
     const { user } = useAuthContext();
@@ -159,7 +160,7 @@ export function useAttendanceLayoutViewModel() {
                     });
                     if (ownerIdRef.current) void cacheAttendanceMonth(ownerIdRef.current, emp.id, dev.id, m, y, data);
                 })
-                .catch(() => enqueue({ message: 'Failed to load attendance' }));
+                .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load attendance') }));
         },
         [enqueue],
     );

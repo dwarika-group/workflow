@@ -15,7 +15,7 @@ export const formPassword = async (req: Request, res: Response, next: NextFuncti
     if (given !== null) logger.warn(`[FormPassword] ${req.method} ${req.originalUrl} - Incorrect password.`);
     const names = await findPublicFormNames(project_id, blueprint_id);
     return sendError(res)
-        .message(given === null ? 'Password is required.' : 'Incorrect password.')
+        .message(given === null ? 'Password is required.' : 'Password is incorrect.')
         .error({ form_password: given === null ? 'required' : 'incorrect', ...names })
         .code(401)
         .send();

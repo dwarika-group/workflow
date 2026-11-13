@@ -74,13 +74,13 @@ const formFieldSchema = z
         path: ['maxLength'],
     })
     .refine((field) => !(field.min !== undefined && field.max !== undefined && field.min > field.max), {
-        message: 'Min cannot be greater than max.',
+        message: 'Min cannot exceed max.',
         path: ['min'],
     })
     .refine(
         (field) =>
             !(field.minLength !== undefined && field.maxLength !== undefined && field.minLength > field.maxLength),
-        { message: 'Min length cannot be greater than max length.', path: ['minLength'] },
+        { message: 'Min length cannot exceed max.', path: ['minLength'] },
     )
     .refine(
         (field) =>
@@ -272,21 +272,21 @@ const stepCreateSchema = z
         { message: 'Computed columns require Independent Form.', path: ['formula_data'] },
     )
     .refine((step) => step.type !== 'STEP' || hasStepDuration(step), {
-        message: 'Duration must be at least 1 minute.',
+        message: 'Minimum duration is 1 minute.',
         path: ['duration'],
     })
     .refine((step) => step.type !== 'STEP' || hasUtilityOutput(step), {
-        message: 'Enable Doer Remarks or File Upload for a utility step.',
+        message: 'Enable remarks or file upload.',
         path: ['setting_remarks'],
     })
     .refine(
         (step) =>
             step.type !== 'STEP' || step.setting_yes_action !== 'CONTINUE_JUMP' || !!step.setting_yes_jump_step_id,
-        { message: 'Yes Step is required for Continue (Jump).', path: ['setting_yes_jump_step_id'] },
+        { message: 'Yes Step is required.', path: ['setting_yes_jump_step_id'] },
     )
     .refine(
         (step) => step.type !== 'STEP' || step.setting_no_action !== 'CONTINUE_JUMP' || !!step.setting_no_jump_step_id,
-        { message: 'No Step is required for Continue (Jump).', path: ['setting_no_jump_step_id'] },
+        { message: 'No Step is required.', path: ['setting_no_jump_step_id'] },
     )
     .refine(
         (step) =>
@@ -294,7 +294,7 @@ const stepCreateSchema = z
             !step.setting_choose_doer ||
             step.setting_skip_action !== 'CONTINUE_JUMP' ||
             !!step.setting_skip_jump_step_id,
-        { message: 'Skip Step is required for Continue (Jump).', path: ['setting_skip_jump_step_id'] },
+        { message: 'Skip Step is required.', path: ['setting_skip_jump_step_id'] },
     );
 export const iStepCreate: ValidationSchema = { schema: stepCreateSchema, type: 'body' };
 export const iStepUpdate: ValidationSchema = iStepCreate;
@@ -345,11 +345,11 @@ const importStepSchema = z
         { message: 'Computed columns require Independent Form.', path: ['formula_data'] },
     )
     .refine((step) => step.type !== 'STEP' || hasStepDuration(step), {
-        message: 'Duration must be at least 1 minute.',
+        message: 'Minimum duration is 1 minute.',
         path: ['duration'],
     })
     .refine((step) => step.type !== 'STEP' || hasUtilityOutput(step), {
-        message: 'Enable Doer Remarks or File Upload for a utility step.',
+        message: 'Enable remarks or file upload.',
         path: ['setting_remarks'],
     });
 

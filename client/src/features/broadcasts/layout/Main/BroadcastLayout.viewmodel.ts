@@ -29,6 +29,7 @@ import { useContentDialogServerErrors } from 'components';
 import { readTabId } from 'utils/tabs';
 import { TABS, API_TAB_KEY } from './BroadcastLayout.model';
 import type { DialogMode, SearchState } from './BroadcastLayout.types';
+import { failureMessage } from 'services/apiClient';
 
 export function useBroadcastLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -108,7 +109,7 @@ export function useBroadcastLayoutViewModel() {
             .then((result) =>
                 setSearchResults({ broadcasts: result.broadcasts, page: 1, hasNext: result.pagination.has_next }),
             )
-            .catch(() => enqueue({ message: 'Search failed' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
     });
 
     useEffect(() => {
@@ -148,7 +149,7 @@ export function useBroadcastLayoutViewModel() {
                 setCurrentPage(result.pagination.current_page);
                 setHasNextPage(result.pagination.has_next);
             })
-            .catch(() => enqueue({ message: 'Failed to load broadcasts' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load broadcasts') }));
     }, [page, filters, enqueue, reconnectTick]);
 
     const handleReachedEnd = useCallback(async () => {
@@ -168,8 +169,8 @@ export function useBroadcastLayoutViewModel() {
                 'append',
             );
             if (employeeIdRef.current) void cacheBroadcasts(employeeIdRef.current, result.broadcasts);
-        } catch {
-            enqueue({ message: 'Failed to load more broadcasts' });
+        } catch (error) {
+            enqueue({ message: failureMessage(error, 'Failed to load more broadcasts') });
         }
     }, [hasNextPage, currentPage, filters, enqueue]);
 
@@ -333,7 +334,7 @@ export function useBroadcastLayoutViewModel() {
                         setBroadcasts((prev) => prev.filter((b) => b.id !== tempId));
                         composeServerErrors.captureFailure(err);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to create broadcast',
+                            message: failureMessage(err, 'Failed to create broadcast'),
                             immediate: true,
                         });
                         throw err;
@@ -390,7 +391,7 @@ export function useBroadcastLayoutViewModel() {
                     (err) => {
                         restore();
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to withdraw broadcast',
+                            message: failureMessage(err, 'Failed to withdraw broadcast'),
                             immediate: true,
                         });
                     },
@@ -433,7 +434,7 @@ export function useBroadcastLayoutViewModel() {
                         (err) => {
                             updateEverywhere((list) => list.map(restoreFrequency));
                             enqueue({
-                                message: err instanceof Error ? err.message : 'Failed to discontinue broadcast',
+                                message: failureMessage(err, 'Failed to discontinue broadcast'),
                                 immediate: true,
                             });
                         },

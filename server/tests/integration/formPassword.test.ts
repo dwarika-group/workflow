@@ -80,7 +80,7 @@ describe('form password gate', () => {
             expect(result.next).not.toHaveBeenCalled();
             expect(result.status).toBe(401);
             expect(result.body).toMatchObject({
-                message: 'Incorrect password.',
+                message: 'Password is incorrect.',
                 error: { form_password: 'incorrect', ...NAMES },
             });
         }

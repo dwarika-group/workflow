@@ -193,10 +193,7 @@ export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeav
             if (data.status !== 'ON_DUTY') {
                 const closeReason = calendar.officeCloseReason(data.date);
                 if (closeReason) {
-                    throw err(
-                        `Office is closed on ${toZonedDateKey(data.date)} (${closeReason}); leave cannot be created for this date.`,
-                        409,
-                    );
+                    throw err(`Office closed on ${toZonedDateKey(data.date)}.`, 409);
                 }
             }
 

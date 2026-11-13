@@ -207,7 +207,7 @@ Blank and partly filled rows:
 
 - A completely blank row is not saved.
 - Once you start filling a row in, every field on it becomes required.
-- **Save** shows *Fill in all fields for each family member.* until the row is complete.
+- **Save** shows *Fill in all family fields.* until the row is complete.
 
 A member's phone number is what a broadcast sent with **Send to family members** uses to message the family. Their email address is not used for that.
 
@@ -229,7 +229,7 @@ Blank and partly filled rows:
 
 - A completely blank row is not saved.
 - Once you start filling a row in, every field on it becomes required.
-- **Save** shows *Fill in all fields for each bank account.* until the row is complete.
+- **Save** shows *Fill in all bank fields.* until the row is complete.
 
 Duplicate account numbers:
 

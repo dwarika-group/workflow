@@ -154,11 +154,11 @@ export async function parseBlueprintImportFile(file: File): Promise<BlueprintExp
     try {
         parsed = JSON.parse(await file.text());
     } catch {
-        throw new Error('This file is not valid JSON.');
+        throw new Error('File is not valid JSON.');
     }
     const blueprints = (parsed as Partial<BlueprintExportFile> | null)?.blueprints;
     if (!Array.isArray(blueprints) || blueprints.length === 0 || !blueprints.every((b) => Array.isArray(b?.form))) {
-        throw new Error('This file is not a valid blueprint export.');
+        throw new Error('Not a valid blueprint export.');
     }
     return parsed as BlueprintExportFile;
 }
@@ -177,10 +177,10 @@ export function validateBlueprintImport(
     const items = file.blueprints;
 
     if (items.length > MAX_BLUEPRINTS) {
-        errors.push(`A single import can contain at most ${MAX_BLUEPRINTS} blueprints.`);
+        errors.push('Too many blueprints to import.');
     }
     if (existingBlueprints.length + items.length > MAX_BLUEPRINTS) {
-        errors.push(`Importing ${items.length} blueprint(s) would exceed the ${MAX_BLUEPRINTS}-blueprint limit.`);
+        errors.push('Blueprint limit would be exceeded.');
     }
 
     const activePhones = new Set(employees.filter(isActiveEmployee).map((e) => e.phone));
@@ -208,23 +208,23 @@ export function validateBlueprintImport(
     };
 
     items.forEach((item, index) => {
-        const prefix = `Blueprint ${index + 1} ("${item.name || '—'}")`;
+        const prefix = `Blueprint ${index + 1}`;
         if (typeof item.name !== 'string' || item.name.trim().length < 5 || item.name.length > 100) {
-            errors.push(`${prefix}: name must be 5-100 characters.`);
+            errors.push(`${prefix}: invalid name.`);
         }
         if (
             typeof item.description !== 'string' ||
             item.description.trim().length < 10 ||
             item.description.length > 250
         ) {
-            errors.push(`${prefix}: description must be 10-250 characters.`);
+            errors.push(`${prefix}: invalid description.`);
         }
         if (!Array.isArray(item.steps) || item.steps.length === 0) {
-            errors.push(`${prefix}: must have at least one step.`);
+            errors.push(`${prefix}: no steps found.`);
             return;
         }
         if (item.steps.length > MAX_STEPS_PER_BLUEPRINT) {
-            errors.push(`${prefix}: at most ${MAX_STEPS_PER_BLUEPRINT} steps allowed.`);
+            errors.push(`${prefix}: too many steps.`);
         }
 
         const requiresDuration = item.steps.some((s) => s.type === 'STEP' && s.setting_additional_duration);
@@ -234,15 +234,10 @@ export function validateBlueprintImport(
                 other.steps.some((s) => s.type === 'LINK' && s.link_index === index && s.setting_independent_form),
         );
         const formResult = validateForm(item.form, requiresDuration, requiresSerial);
-        if (formResult.error) errors.push(`${prefix}: ${formResult.error}`);
+        if (formResult.error) errors.push(`${prefix}: invalid form.`);
 
         const jumpTargetClaimedBy = new Map<number, number>();
-        const checkJumpPosition = (
-            stepPrefix: string,
-            label: 'Yes' | 'No' | 'Skip',
-            stepIndex: number,
-            position: number | null | undefined,
-        ) => {
+        const checkJumpPosition = (stepIndex: number, position: number | null | undefined) => {
             if (position === null || position === undefined) return;
             if (
                 !Number.isInteger(position) ||
@@ -250,71 +245,68 @@ export function validateBlueprintImport(
                 position >= item.steps.length ||
                 position === stepIndex + 1
             ) {
-                errors.push(`${stepPrefix}: invalid ${label} Step jump target.`);
+                errors.push(`${prefix}: invalid jump target.`);
                 return;
             }
             const claimedBy = jumpTargetClaimedBy.get(position);
             if (claimedBy !== undefined && claimedBy !== stepIndex) {
-                errors.push(`${stepPrefix}: ${label} Step target is already used as a jump target by another step.`);
+                errors.push(`${prefix}: duplicate jump target.`);
                 return;
             }
             jumpTargetClaimedBy.set(position, stepIndex);
         };
 
         item.steps.forEach((step, stepIndex) => {
-            const stepPrefix = `${prefix}, step ${stepIndex + 1}`;
             if (typeof step.name !== 'string' || step.name.trim().length < 10 || step.name.length > 100) {
-                errors.push(`${stepPrefix}: name must be 10-100 characters.`);
+                errors.push(`${prefix}: invalid step name.`);
             }
             if (step.color !== null && !COLOR_REGEX.test(step.color)) {
-                errors.push(`${stepPrefix}: invalid color.`);
+                errors.push(`${prefix}: invalid step color.`);
             }
             if (step.type === 'LINK') {
                 if (!Number.isInteger(step.link_index) || step.link_index < 0 || step.link_index >= items.length) {
-                    errors.push(`${stepPrefix}: invalid link reference.`);
+                    errors.push(`${prefix}: invalid link reference.`);
                     return;
                 }
                 if (step.link_index === index) {
-                    errors.push(`${stepPrefix}: a step cannot link to its own blueprint.`);
+                    errors.push(`${prefix}: links to itself.`);
                     return;
                 }
                 if (isReachable(index, step.link_index)) {
-                    errors.push(
-                        `${stepPrefix}: these blueprints are already connected through another link in the same family.`,
-                    );
+                    errors.push(`${prefix}: already linked elsewhere.`);
                     return;
                 }
                 addEdge(index, step.link_index);
                 addEdge(step.link_index, index);
             } else {
                 if (!step.setting_utility_mode && (!Number.isInteger(step.duration) || step.duration < 1)) {
-                    errors.push(`${stepPrefix}: duration must be at least 1.`);
+                    errors.push(`${prefix}: invalid step duration.`);
                 }
                 if (!Array.isArray(step.doer_phones) || step.doer_phones.length === 0 || step.doer_phones.length > 10) {
-                    errors.push(`${stepPrefix}: must have 1-10 doers.`);
+                    errors.push(`${prefix}: needs 1-10 doers.`);
                 } else {
                     step.doer_phones.forEach((phone) => {
                         if (!PHONE_REGEX.test(phone)) malformedPhones.add(phone);
                     });
                     if (!step.doer_phones.some((phone) => activePhones.has(phone))) {
-                        errors.push(`${stepPrefix}: no doer matches an active employee.`);
+                        errors.push(`${prefix}: no active doer.`);
                     }
                 }
                 if (step.setting_yes_action === 'CONTINUE_JUMP') {
-                    checkJumpPosition(stepPrefix, 'Yes', stepIndex, step.setting_yes_jump_step_position);
+                    checkJumpPosition(stepIndex, step.setting_yes_jump_step_position);
                 }
                 if (step.setting_no_action === 'CONTINUE_JUMP') {
-                    checkJumpPosition(stepPrefix, 'No', stepIndex, step.setting_no_jump_step_position);
+                    checkJumpPosition(stepIndex, step.setting_no_jump_step_position);
                 }
                 if (step.setting_choose_doer && step.setting_skip_action === 'CONTINUE_JUMP') {
-                    checkJumpPosition(stepPrefix, 'Skip', stepIndex, step.setting_skip_jump_step_position);
+                    checkJumpPosition(stepIndex, step.setting_skip_jump_step_position);
                 }
             }
         });
     });
 
     if (malformedPhones.size > 0) {
-        errors.push(`Invalid doer phone number(s): ${[...malformedPhones].join(', ')}.`);
+        errors.push('Doer phone numbers are invalid.');
     }
 
     return errors;

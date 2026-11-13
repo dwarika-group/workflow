@@ -149,7 +149,14 @@ export interface ApiResponse<T = unknown> {
     httpStatus?: number;
 }
 
-export class ServerValidationError extends Error {
+export class ApiError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'ApiError';
+    }
+}
+
+export class ServerValidationError extends ApiError {
     readonly fieldErrors: Record<string, string[]>;
     constructor(message: string, fieldErrors: Record<string, string[]>) {
         super(message);
@@ -177,7 +184,14 @@ export function throwOnFailure(
 ): never {
     const fieldErrors = parseFieldErrors(res);
     if (fieldErrors) throw new ServerValidationError(res.message || fallbackMessage, fieldErrors);
-    throw new Error(res.message || fallbackMessage);
+    throw new ApiError(res.message || fallbackMessage);
+}
+
+export function failureMessage(error: unknown, fallback: string): string {
+    if (error instanceof ApiError || (error instanceof Error && error.constructor === Error)) {
+        return error.message || fallback;
+    }
+    return fallback;
 }
 
 function reportClockSkew(json: { data?: unknown; message?: string }): void {
@@ -248,7 +262,7 @@ async function uploadFile<T>(
     extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
-        return { success: false, message: 'Session expired.' };
+        return { success: false, message: 'Your login has expired.' };
     }
 
     const release = busySignal.push();
@@ -271,7 +285,7 @@ async function uploadFile<T>(
     try {
         const json = await withNetworkRetry(async (): Promise<ApiResponse<T>> => {
             const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
-            if (!res) return { success: false, message: 'Session expired.' };
+            if (!res) return { success: false, message: 'Your login has expired.' };
             const body = (await res.json()) as ApiResponse<T>;
             return { ...body, httpStatus: res.status };
         });
@@ -294,7 +308,7 @@ async function request<T>(
     extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
-        return { success: false, message: 'Session expired.' };
+        return { success: false, message: 'Your login has expired.' };
     }
 
     const release = busySignal.push();
@@ -321,7 +335,7 @@ async function request<T>(
     try {
         const json = await withNetworkRetry(async (): Promise<ApiResponse<T>> => {
             const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
-            if (!res) return { success: false, message: 'Session expired.' };
+            if (!res) return { success: false, message: 'Your login has expired.' };
             const parsed = (await res.json()) as ApiResponse<T>;
             if (res.status === 429) {
                 const resetHeader = res.headers.get('X-RateLimit-Reset');

@@ -8,7 +8,7 @@ import { useModuleMode } from 'providers/AuthProvider';
 export function PublicItemRecord(props: PublicItemRecordProps) {
     const { items, canWrite, onModify, pendingIds } = props;
     const { writeLocked } = useModuleMode('TIMETABLES');
-    const { menu, openMenu, setAnchor, runModify, menuItems } = usePublicItemRecordViewModel(props);
+    const { menu, openMenu, setAnchor, runModify, menuItems, isPast } = usePublicItemRecordViewModel(props);
 
     if (items.length === 0) return null;
 
@@ -35,7 +35,7 @@ export function PublicItemRecord(props: PublicItemRecordProps) {
                         dateLabel={formatShortDate(h.date)}
                         statusLabel={STATUS_LABEL[h.status]}
                         isMenuOpen={menu?.id === h.id}
-                        disabled={!canWrite || writeLocked || (pendingIds?.has(h.id) ?? false)}
+                        disabled={!canWrite || writeLocked || (pendingIds?.has(h.id) ?? false) || isPast(h.date)}
                         index={index}
                         onMenuOpen={openMenu}
                     />

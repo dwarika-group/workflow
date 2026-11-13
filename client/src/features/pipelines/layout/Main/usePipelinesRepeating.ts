@@ -19,6 +19,7 @@ import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { ModuleId } from 'routes/NavigationContext';
 import type { RepeatingSearchState } from './PipelinesLayout.types';
+import { failureMessage } from 'services/apiClient';
 
 export function usePipelinesRepeating({
     page,
@@ -87,9 +88,9 @@ export function usePipelinesRepeating({
                 });
                 if (ownerIdRef.current) void reconcileCachedRepeating(ownerIdRef.current, result.repeating);
             })
-            .catch(() => {
+            .catch((error) => {
                 repeatingFetchedRef.current = false;
-                enqueue({ message: 'Failed to load repeating chaintasks' });
+                enqueue({ message: failureMessage(error, 'Failed to load repeating chaintasks') });
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, enqueue, reconnectTick]);
@@ -104,7 +105,7 @@ export function usePipelinesRepeating({
                     hasNext: result.pagination.has_next,
                 });
             })
-            .catch(() => enqueue({ message: 'Search failed' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.order, filters.year]);
 
@@ -254,7 +255,7 @@ export function usePipelinesRepeating({
                         if (ownerIdRef.current) void removeCachedRepeating(ownerIdRef.current, tempId);
                         repeatingDialogServerErrors.captureFailure(err);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to create repeating chaintask',
+                            message: failureMessage(err, 'Failed to create repeating chaintask'),
                             immediate: true,
                         });
                         throw err;
@@ -293,7 +294,7 @@ export function usePipelinesRepeating({
                         clearPending(id);
                         if (ownerIdRef.current) void cacheRepeatingItem(ownerIdRef.current, target);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to discontinue repeating chaintask',
+                            message: failureMessage(err, 'Failed to discontinue repeating chaintask'),
                             immediate: true,
                         });
                     },

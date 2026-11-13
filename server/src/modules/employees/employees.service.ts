@@ -188,7 +188,7 @@ export const createEmployee = async (
     const settingTaskReminders = (settingRaw.setting_task_reminders as boolean | undefined) ?? true;
 
     const wantsOwner = (settingRaw.is_owner as boolean | undefined) ?? false;
-    if (wantsOwner && !actingIsOwner) throw err('Only an owner can grant or refuse owner status.', 403);
+    if (wantsOwner && !actingIsOwner) throw err('Only owners can change ownership.', 403);
 
     try {
         const employee = await createEmployeeRow({
@@ -236,7 +236,7 @@ export const updateEmployee = async (
     if ('is_owner' in settingRaw) {
         nextIsOwner = settingRaw.is_owner as boolean;
         if (nextIsOwner !== existingIsOwner) {
-            if (!actingIsOwner) throw err('Only an owner can grant or refuse owner status.', 403);
+            if (!actingIsOwner) throw err('Only owners can change ownership.', 403);
             if (existingIsOwner && !nextIsOwner) {
                 const otherOwners = await countOtherOwners(id);
                 if (otherOwners === 0) throw err('Cannot remove last owner.', 403);

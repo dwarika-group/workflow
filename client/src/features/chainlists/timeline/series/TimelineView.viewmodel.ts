@@ -52,6 +52,7 @@ import {
     withoutRemovedRows,
 } from './TimelineView.model';
 import type { OfficeCalendarInput } from 'utils/officeCalendar';
+import { failureMessage } from 'services/apiClient';
 
 interface RowsBucket {
     rows: TaskRow[];
@@ -222,7 +223,7 @@ export function useTimelineViewModel({
             if (selectedProjectIdRef.current === projectId) clearSelectedProject();
             onTimelineUnavailable(projectId);
         }
-        enqueue({ message: 'Failed to load timeline' });
+        enqueue({ message: failureMessage(error, 'Failed to load timeline') });
     };
 
     useEffect(() => {
@@ -272,7 +273,7 @@ export function useTimelineViewModel({
         if (searchQuery) {
             ChainlistTimelineService.searchRows(projectId, searchQuery, filters.order, filters.year)
                 .then((blueprints) => setSearchResults(toBucketMap(blueprints)))
-                .catch(() => enqueue({ message: 'Search failed' }));
+                .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
             return;
         }
         ChainlistTimelineService.listRows(projectId, filters.order, filters.year)
@@ -301,7 +302,7 @@ export function useTimelineViewModel({
         setSearchQuery(trimmed);
         ChainlistTimelineService.searchRows(selectedProjectId, trimmed, order, year)
             .then((blueprints) => setSearchResults(toBucketMap(blueprints)))
-            .catch(() => enqueue({ message: 'Search failed' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
     };
 
     const loadMoreForBlueprint = async (projectId: string, blueprintId: string) => {
@@ -337,8 +338,8 @@ export function useTimelineViewModel({
                     primeFileCache(result.rows.flatMap(collectRowFileUrls), ownerIdRef.current);
                 }
             }
-        } catch {
-            enqueue({ message: 'Failed to load more rows' });
+        } catch (error) {
+            enqueue({ message: failureMessage(error, 'Failed to load more rows') });
         }
     };
 
@@ -791,7 +792,7 @@ export function useTimelineViewModel({
                         (err) => {
                             removeOptimisticRow(tempId);
                             enqueue({
-                                message: err instanceof Error ? err.message : 'Failed to create row',
+                                message: failureMessage(err, 'Failed to create row'),
                                 immediate: true,
                             });
                             throw err;
@@ -856,7 +857,7 @@ export function useTimelineViewModel({
                 if (ownerIdRef.current && updatedRow)
                     void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, updatedRow);
             } catch (error) {
-                enqueue({ message: error instanceof Error ? error.message : 'Failed to upload files' });
+                enqueue({ message: failureMessage(error, 'Failed to upload files') });
             }
         },
         [selectedProjectId, selectedBlueprintId, enqueue],
@@ -887,7 +888,7 @@ export function useTimelineViewModel({
                 if (ownerIdRef.current && updatedRow)
                     void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, updatedRow);
             } catch (error) {
-                enqueue({ message: error instanceof Error ? error.message : 'Failed to save remarks' });
+                enqueue({ message: failureMessage(error, 'Failed to save remarks') });
             }
         },
         [selectedProjectId, selectedBlueprintId, enqueue],
@@ -927,7 +928,7 @@ export function useTimelineViewModel({
                     lat = coords.lat;
                     lng = coords.lng;
                 } catch (error) {
-                    enqueue({ message: error instanceof Error ? error.message : 'Failed to get your location' });
+                    enqueue({ message: failureMessage(error, 'Failed to get your location') });
                     return;
                 }
             }
@@ -1025,7 +1026,7 @@ export function useTimelineViewModel({
                             applyResolution(previousTask.resolution);
                             broadcastResolution(previousTask);
                             enqueue({
-                                message: error instanceof Error ? error.message : 'Failed to resolve step',
+                                message: failureMessage(error, 'Failed to resolve step'),
                                 immediate: true,
                             });
                         },
@@ -1174,7 +1175,7 @@ export function useTimelineViewModel({
                             clearDoerChoicePending(task.id);
                             applyChosenDoer(previousChosenDoerId, previousPlannedAt, previousResolution);
                             enqueue({
-                                message: error instanceof Error ? error.message : 'Failed to assign doer',
+                                message: failureMessage(error, 'Failed to assign doer'),
                                 immediate: true,
                             });
                         },

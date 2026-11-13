@@ -227,7 +227,7 @@ const validateJumpTarget = async (
     if (!jumpStepId) return;
     const target = await findStepById(jumpStepId);
     if (!target || target.blueprint_id !== blueprintId || target.position <= ownPosition) {
-        throw err(`${label} Step must be a later step in the same blueprint.`, 422);
+        throw err(`${label} Step must come later.`, 422);
     }
 
     const siblingSteps = await findStepsForJumpFixup(blueprintId);
@@ -236,7 +236,7 @@ const validateJumpTarget = async (
         .filter((position) => position > ownPosition)
         .sort((a, b) => a - b)[0];
     if (target.position === nextPosition) {
-        throw err(`${label} Step cannot be the very next step — use Continue (Next) instead.`, 422);
+        throw err(`${label} Step cannot be next.`, 422);
     }
 
     const isTaken = siblingSteps.some(
@@ -247,7 +247,7 @@ const validateJumpTarget = async (
                 (s.setting_skip_action === 'CONTINUE_JUMP' && s.setting_skip_jump_step_id === jumpStepId)),
     );
     if (isTaken) {
-        throw err(`${label} Step is already used as a jump target by another step.`, 422);
+        throw err(`${label} Step already used elsewhere.`, 422);
     }
 };
 
@@ -480,14 +480,11 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
         ) => {
             if (action !== 'CONTINUE_JUMP' || position === null) return;
             if (position <= stepIndex || position >= item.steps.length || position === stepIndex + 1) {
-                throw err(`Blueprint ${index + 1}: invalid ${label} Step jump target.`, 422);
+                throw err(`Blueprint ${index + 1}: invalid jump target.`, 422);
             }
             const claimedBy = jumpTargetClaimedBy.get(position);
             if (claimedBy !== undefined && claimedBy !== stepIndex) {
-                throw err(
-                    `Blueprint ${index + 1}: ${label} Step target is already used as a jump target by another step.`,
-                    422,
-                );
+                throw err(`Blueprint ${index + 1}: duplicate jump target.`, 422);
             }
             jumpTargetClaimedBy.set(position, stepIndex);
         };
@@ -509,7 +506,7 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
     items.forEach((item, index) => {
         item.steps.forEach((step, stepIndex) => {
             if (step.type === 'STEP' && activeDoerIds(step.doer_phones).length === 0) {
-                throw err(`Blueprint ${index + 1}, step ${stepIndex + 1}: no doer matches an active employee.`, 422);
+                throw err(`Blueprint ${index + 1}: no active doer.`, 422);
             }
         });
     });
@@ -693,7 +690,7 @@ export const updateForm = async (id: string, { form }: FormUpdateBody): Promise<
     );
     const collidingField = (form as FormField[]).find((f) => reservedLabels.has(f.label));
     if (collidingField) {
-        throw err(`Label "${collidingField.label}" is already used by a linked step's computed column.`, 422);
+        throw err(`Label "${collidingField.label}" already exists.`, 422);
     }
 
     const blueprint = await updateBlueprint(id, { form });
@@ -759,7 +756,7 @@ const assertNoLabelCollision = (formula_data: FormulaField[] | null | undefined,
     const formLabels = new Set(form.map((f) => f.label));
     const colliding = formula_data.find((f) => formLabels.has(f.label));
     if (colliding) {
-        throw err(`Label "${colliding.label}" is already used by the linked blueprint's form.`, 422);
+        throw err(`Label "${colliding.label}" already exists.`, 422);
     }
 };
 

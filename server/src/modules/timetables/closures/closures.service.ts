@@ -113,11 +113,7 @@ export const createClosures = async (items: CreateClosureItem[]): Promise<Create
     const checks = await Promise.all(items.map((item) => isHolidayOrWeekClosed(item.date)));
     const conflictIndex = checks.findIndex((c) => c.closed);
     if (conflictIndex !== -1) {
-        const { reason } = checks[conflictIndex]!;
-        throw err(
-            `Office already has ${reason} on ${toZonedDateKey(items[conflictIndex]!.date)}; closure cannot be created for this date.`,
-            409,
-        );
+        throw err(`Office already closed on ${toZonedDateKey(items[conflictIndex]!.date)}.`, 409);
     }
 
     const closures = await createClosuresTx(items);

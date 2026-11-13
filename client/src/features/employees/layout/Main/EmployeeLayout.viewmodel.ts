@@ -14,6 +14,7 @@ import { fromFormData, toFormData, matchNewRecordIds } from 'features/employees/
 import { readTabId } from 'utils/tabs';
 import { TABS } from './EmployeeLayout.model';
 import type { DialogTarget } from './EmployeeLayout.types';
+import { failureMessage } from 'services/apiClient';
 
 export function useEmployeeLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -109,8 +110,8 @@ export function useEmployeeLayoutViewModel() {
                 patchEmployee(id, full);
                 return full;
             })
-            .catch(() => {
-                if (!cached) enqueue({ message: 'Failed to load employee details' });
+            .catch((error) => {
+                if (!cached) enqueue({ message: failureMessage(error, 'Failed to load employee details') });
                 return cached ?? null;
             });
         return Promise.all([fetch, minDelay]).then(([full]) => {
@@ -156,7 +157,7 @@ export function useEmployeeLayoutViewModel() {
                     () => {},
                     (err: Error) => {
                         failedAvatarFile = avatarFile;
-                        enqueue({ message: err.message || 'Failed to upload photo', immediate: true });
+                        enqueue({ message: failureMessage(err, 'Failed to upload photo'), immediate: true });
                     },
                 ),
             );
@@ -170,7 +171,7 @@ export function useEmployeeLayoutViewModel() {
                         () => {},
                         (err: Error) => {
                             failedRecordFiles[Number(indexStr)] = file;
-                            enqueue({ message: err.message || 'Failed to upload record', immediate: true });
+                            enqueue({ message: failureMessage(err, 'Failed to upload record'), immediate: true });
                         },
                     ),
                 );
@@ -225,7 +226,7 @@ export function useEmployeeLayoutViewModel() {
                             releaseAvatarPreview();
                             pendingServerErrors.captureFailure(err);
                             enqueue({
-                                message: err.message || 'Failed to create employee',
+                                message: failureMessage(err, 'Failed to create employee'),
                                 immediate: true,
                             });
                             throw err;
@@ -294,7 +295,7 @@ export function useEmployeeLayoutViewModel() {
                             if (isSelfPermissionChange) setPendingPermissions(null);
                             pendingServerErrors.captureFailure(err);
                             enqueue({
-                                message: err.message || 'Failed to update employee',
+                                message: failureMessage(err, 'Failed to update employee'),
                                 immediate: true,
                             });
                             throw err;
@@ -344,7 +345,7 @@ export function useEmployeeLayoutViewModel() {
                     () => {},
                     (err) => {
                         patchEmployee(id, { is_deleted: false });
-                        enqueue({ message: err.message || 'Failed to deactivate employee', immediate: true });
+                        enqueue({ message: failureMessage(err, 'Failed to deactivate employee'), immediate: true });
                     },
                 );
             },
@@ -367,7 +368,7 @@ export function useEmployeeLayoutViewModel() {
                     () => {},
                     (err) => {
                         patchEmployee(id, { is_deleted: true });
-                        enqueue({ message: err.message || 'Failed to reactivate employee', immediate: true });
+                        enqueue({ message: failureMessage(err, 'Failed to reactivate employee'), immediate: true });
                     },
                 );
             },

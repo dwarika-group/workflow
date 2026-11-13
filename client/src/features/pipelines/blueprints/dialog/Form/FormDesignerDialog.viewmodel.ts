@@ -28,6 +28,7 @@ import {
 } from './FormDesignerDialog.model';
 import type { FormDesignerDialogProps, AppendableFieldType } from './FormDesignerDialog.types';
 import type { FormFieldConfig } from 'features/pipelines/blueprints/series/BlueprintItem.types';
+import { failureMessage } from 'services/apiClient';
 
 const APPEND_LABEL: Record<AppendableFieldType, string> = {
     text: 'Text Input',
@@ -298,13 +299,13 @@ export function useFormDesignerDialogViewModel({
             const merged = applyImportedForm(parsed.fields, fields, requiresDuration, requiresSerial);
             const result = validateForm(merged, requiresDuration, requiresSerial, reservedLabels);
             if (result.error) {
-                enqueue({ message: result.error, immediate: true });
+                enqueue({ message: 'Imported form is invalid.', immediate: true });
                 return;
             }
             setFields(merged);
             setError('');
         } catch (error) {
-            enqueue({ message: error instanceof Error ? error.message : 'Failed to import form', immediate: true });
+            enqueue({ message: failureMessage(error, 'Failed to import form'), immediate: true });
         } finally {
             setImporting(false);
         }

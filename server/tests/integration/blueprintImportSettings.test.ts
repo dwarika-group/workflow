@@ -183,7 +183,7 @@ describe('blueprint import jump targets', () => {
 
         await expect(importBlueprintFamily(file)).rejects.toMatchObject({
             code: 422,
-            message: 'Blueprint 1: No Step target is already used as a jump target by another step.',
+            message: 'Blueprint 1: duplicate jump target.',
         });
     });
 });
@@ -223,7 +223,7 @@ describe('blueprint import doers', () => {
 
         await expect(importBlueprintFamily(file)).rejects.toMatchObject({
             code: 422,
-            message: 'Blueprint 1, step 2: no doer matches an active employee.',
+            message: 'Blueprint 1: no active doer.',
         });
     });
 });

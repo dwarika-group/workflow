@@ -1,5 +1,6 @@
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 import type { RowFormField } from 'features/chainlists/shared/series/Task.types';
+import { failureMessage } from 'services/apiClient';
 
 type Listener = () => void;
 
@@ -66,7 +67,7 @@ export const queueRowRemoval = ({ rowId, row, remove, enqueue }: RowRemoval): vo
                 (error: unknown) => {
                     restoreRemovedRow(rowId);
                     enqueue({
-                        message: error instanceof Error ? error.message : 'Failed to remove row',
+                        message: failureMessage(error, 'Failed to remove row'),
                         immediate: true,
                     });
                 },

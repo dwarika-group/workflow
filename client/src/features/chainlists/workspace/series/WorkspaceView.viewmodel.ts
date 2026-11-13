@@ -32,6 +32,7 @@ import {
     reconcileCachedWorkspaceTasks,
 } from './WorkspaceView.cache';
 import type { BlueprintOption, WorkspaceTask } from './WorkspaceView.types';
+import { failureMessage } from 'services/apiClient';
 
 const EMPTY_TASKS: WorkspaceTask[] = [];
 
@@ -182,7 +183,7 @@ export function useWorkspaceViewModel({
             .catch((error: unknown) => {
                 fetchedBlueprintIdsRef.current.delete(blueprintId);
                 if (error instanceof WorkspaceUnavailableError) forgetBlueprint(blueprintId);
-                enqueue({ message: 'Failed to load tasks' });
+                enqueue({ message: failureMessage(error, 'Failed to load tasks') });
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, selectedBlueprintId, enqueue, reconnectTick]);
@@ -198,14 +199,14 @@ export function useWorkspaceViewModel({
         if (searchQuery) {
             ChainlistTimelineService.searchWorkspaceTasks(blueprintId, searchQuery, filters.order, filters.year)
                 .then((result) => setSearchResults(toBucket(result)))
-                .catch(() => enqueue({ message: 'Search failed' }));
+                .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
             return;
         }
         ChainlistTimelineService.listWorkspaceTasks(blueprintId, filters.order, filters.year)
             .then((result) => applyListedTasks(blueprintId, result))
             .catch((error: unknown) => {
                 if (error instanceof WorkspaceUnavailableError) forgetBlueprint(blueprintId);
-                enqueue({ message: 'Failed to load tasks' });
+                enqueue({ message: failureMessage(error, 'Failed to load tasks') });
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.order, filters.year]);
@@ -221,7 +222,7 @@ export function useWorkspaceViewModel({
         setSearchQuery(trimmed);
         ChainlistTimelineService.searchWorkspaceTasks(selectedBlueprintId, trimmed, order, year)
             .then((result) => setSearchResults(toBucket(result)))
-            .catch(() => enqueue({ message: 'Search failed' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
     };
 
     const loadMoreTasks = async () => {
@@ -260,8 +261,8 @@ export function useWorkspaceViewModel({
                     );
                 }
             }
-        } catch {
-            enqueue({ message: 'Failed to load more tasks' });
+        } catch (error) {
+            enqueue({ message: failureMessage(error, 'Failed to load more tasks') });
         }
     };
 
@@ -496,7 +497,7 @@ export function useWorkspaceViewModel({
     );
 
     const removeTaskWithUndo = useCallback(
-        (blueprintId: string, task: WorkspaceTask, commit: () => Promise<unknown>, failureMessage: string) => {
+        (blueprintId: string, task: WorkspaceTask, commit: () => Promise<unknown>, fallback: string) => {
             const removeTask = (b: TasksBucket) => ({ ...b, tasks: b.tasks.filter((t) => t.id !== task.id) });
             const restoreTask = (b: TasksBucket) =>
                 b.tasks.some((t) => t.id === task.id) ? b : { ...b, tasks: [task, ...b.tasks] };
@@ -514,9 +515,9 @@ export function useWorkspaceViewModel({
                 onCommit: () =>
                     commit().then(
                         () => {},
-                        () => {
+                        (error: unknown) => {
                             restore();
-                            enqueue({ message: failureMessage, immediate: true });
+                            enqueue({ message: failureMessage(error, fallback), immediate: true });
                         },
                     ),
                 onUndo: restore,
@@ -541,7 +542,7 @@ export function useWorkspaceViewModel({
                     lat = coords.lat;
                     lng = coords.lng;
                 } catch (error) {
-                    enqueue({ message: error instanceof Error ? error.message : 'Failed to get your location' });
+                    enqueue({ message: failureMessage(error, 'Failed to get your location') });
                     return;
                 }
             }
@@ -590,7 +591,7 @@ export function useWorkspaceViewModel({
                 );
                 patchActiveTask(blueprintId, taskId, (t) => ({ ...t, attachments: task.attachments }));
             } catch (error) {
-                enqueue({ message: error instanceof Error ? error.message : 'Failed to upload files' });
+                enqueue({ message: failureMessage(error, 'Failed to upload files') });
             }
         },
         [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue, patchActiveTask],
@@ -607,7 +608,7 @@ export function useWorkspaceViewModel({
                 const task = await ChainlistService.updateTaskRemarks(existingTask.project_id, taskId, remarks);
                 patchActiveTask(blueprintId, taskId, (t) => ({ ...t, remarks: task.remarks }));
             } catch (error) {
-                enqueue({ message: error instanceof Error ? error.message : 'Failed to save remarks' });
+                enqueue({ message: failureMessage(error, 'Failed to save remarks') });
             }
         },
         [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, enqueue, patchActiveTask],

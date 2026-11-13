@@ -33,6 +33,7 @@ import type { SocketTask } from 'services/socketClient';
 import { findSearchedTask, restoreById, restoreSearchedTask } from './ChecklistLayout.model';
 import type { ChecklistTaskSnapshot } from './ChecklistLayout.model';
 import { useChecklistSearch } from './useChecklistSearch';
+import { failureMessage } from 'services/apiClient';
 
 const toLocalDateStr = (d: Parameters<typeof dayjs>[0]): string => dayjs(d).format('YYYY-MM-DD');
 
@@ -274,7 +275,7 @@ export function useChecklistLayoutViewModel() {
                 }),
             );
         }
-        Promise.all(tasks).catch(() => enqueue({ message: 'Failed to load tasks' }));
+        Promise.all(tasks).catch((error) => enqueue({ message: failureMessage(error, 'Failed to load tasks') }));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, user?.id, canWrite, reconnectTick, enqueue, loadUnplanned, loadDelegated, loadRepeating]);
 
@@ -703,7 +704,7 @@ export function useChecklistLayoutViewModel() {
                         clearPendingTempIds(tabKind, tempIds);
                         dialogServerErrors.captureFailure(err);
                         enqueue({
-                            message: err.message || 'Failed to create tasks',
+                            message: failureMessage(err, 'Failed to create tasks'),
                             immediate: true,
                         });
                         throw err;
@@ -777,7 +778,7 @@ export function useChecklistLayoutViewModel() {
                             () => enable(id),
                             (err) => {
                                 undo();
-                                enqueue({ message: err.message || 'Failed to verify task', immediate: true });
+                                enqueue({ message: failureMessage(err, 'Failed to verify task'), immediate: true });
                             },
                         ),
                     onUndo: undo,
@@ -797,7 +798,7 @@ export function useChecklistLayoutViewModel() {
                         () => enable(id),
                         (err) => {
                             undo();
-                            enqueue({ message: err.message || 'Failed to complete task', immediate: true });
+                            enqueue({ message: failureMessage(err, 'Failed to complete task'), immediate: true });
                         },
                     ),
                 onUndo: undo,
@@ -820,7 +821,7 @@ export function useChecklistLayoutViewModel() {
                 onCommit: () => {
                     ChecklistService.discontinue(id).catch((err) => {
                         undo();
-                        enqueue({ message: err.message || 'Failed to discontinue task', immediate: true });
+                        enqueue({ message: failureMessage(err, 'Failed to discontinue task'), immediate: true });
                     });
                 },
                 onUndo: undo,
@@ -839,7 +840,7 @@ export function useChecklistLayoutViewModel() {
                 onCommit: () => {
                     send().catch((err: Error) => {
                         undo();
-                        enqueue({ message: err.message || failure, immediate: true });
+                        enqueue({ message: failureMessage(err, failure), immediate: true });
                     });
                 },
                 onUndo: undo,

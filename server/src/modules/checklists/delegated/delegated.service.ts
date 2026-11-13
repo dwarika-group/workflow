@@ -71,7 +71,7 @@ export const requestRevision = async (id: string, employeeId: string): Promise<R
     if (task.verified_at) throw err('Cannot revise verified task.', 409);
 
     const count = await updateTask(id, { completed_at: null }, { completed_at: { not: null }, verified_at: null });
-    if (count === 0) throw err('Cannot revise a task that is no longer pending verification.', 409);
+    if (count === 0) throw err('Task no longer awaits verification.', 409);
 
     await Promise.all([
         redis.del(UNPLANNED_IDS_KEY(task.doer_id)),

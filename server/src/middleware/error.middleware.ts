@@ -2,7 +2,6 @@ import express from 'express';
 import type { Request, Response, NextFunction, RequestHandler, Router } from 'express';
 import { sendError } from 'util/response.util';
 import logger from 'util/logger.util';
-import type { HttpError } from 'util/errors.util';
 
 type AnyHandler = RequestHandler | Router | ((req: Request, res: Response, next: NextFunction) => unknown);
 
@@ -64,16 +63,42 @@ const httpStatus = (code: unknown): number => {
     return n >= 100 && n <= 599 ? n : 500;
 };
 
-export const errorHandler = (err: HttpError, req: Request, res: Response, _next: NextFunction) => {
+type ThrownError = Error & { code?: unknown; status?: unknown; type?: unknown; error?: unknown };
+
+interface ErrorReply {
+    code: number;
+    message: string;
+}
+
+const UNEXPECTED_ERROR: ErrorReply = { code: 500, message: 'Unexpected server error.' };
+
+const PRISMA_ERRORS: Record<string, ErrorReply> = {
+    P2002: { code: 409, message: 'Record already exists.' },
+    P2025: { code: 404, message: 'Record could not be found.' },
+};
+
+const REQUEST_ERRORS: Record<string, string> = {
+    'entity.parse.failed': 'Request body is invalid.',
+    'entity.too.large': 'Request body is too large.',
+};
+
+const describeError = (err: ThrownError): ErrorReply => {
+    if (typeof err.code === 'number') return { code: httpStatus(err.code), message: err.message };
+    if (typeof err.code === 'string' && PRISMA_ERRORS[err.code]) return PRISMA_ERRORS[err.code]!;
+    if (typeof err.status === 'number' && err.status >= 400 && err.status < 500) {
+        return { code: err.status, message: REQUEST_ERRORS[String(err.type)] ?? 'Request is not valid.' };
+    }
+    return UNEXPECTED_ERROR;
+};
+
+export const errorHandler = (err: ThrownError, req: Request, res: Response, _next: NextFunction) => {
     logger.error(`[${req.method}] ${req.originalUrl} - ${err.message}`);
 
     if (err.stack) {
         logger.error(err.stack);
     }
 
-    return sendError(res)
-        .message(err.message)
-        .error((err as HttpError & { error?: unknown }).error)
-        .code(httpStatus(err.code))
-        .send();
+    const { code, message } = describeError(err);
+
+    return sendError(res).message(message).error(err.error).code(code).send();
 };

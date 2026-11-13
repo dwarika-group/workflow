@@ -11,7 +11,7 @@ import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import { useIsBusy } from 'services/apiClient';
+import { useIsBusy, failureMessage } from 'services/apiClient';
 import { useContentDialogServerErrors } from 'components';
 import { mergeById } from 'utils/pagination';
 import type { Employee } from 'providers/EmployeeProvider';
@@ -151,7 +151,7 @@ export function useAnalyzeLayoutViewModel() {
                     if (ownerIdRef.current)
                         void cacheAnalyze(ownerIdRef.current, emp.id, rng.value, dt.toISOString(), r);
                 })
-                .catch(() => enqueue({ message: 'Failed to load performance data' }));
+                .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load performance data') }));
         },
         [enqueue],
     );
@@ -181,9 +181,9 @@ export function useAnalyzeLayoutViewModel() {
                     );
                     if (ownerIdRef.current) void cacheBaseDiscredits(ownerIdRef.current, empId, items);
                 })
-                .catch(() => {
+                .catch((error) => {
                     fetchedDiscreditIdsRef.current.delete(empId);
-                    enqueue({ message: 'Failed to load discredits' });
+                    enqueue({ message: failureMessage(error, 'Failed to load discredits') });
                 });
         },
         [enqueue],
@@ -204,7 +204,7 @@ export function useAnalyzeLayoutViewModel() {
                         hasNext: result.pagination.has_next,
                     }));
                 })
-                .catch(() => enqueue({ message: 'Failed to load pending tasks' }));
+                .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load pending tasks') }));
         },
         [enqueue],
     );
@@ -414,7 +414,7 @@ export function useAnalyzeLayoutViewModel() {
                         dropTemps();
                         discreditServerErrors.captureFailure(err);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to add discredits',
+                            message: failureMessage(err, 'Failed to add discredits'),
                             immediate: true,
                         });
                         throw err;
@@ -485,7 +485,7 @@ export function useAnalyzeLayoutViewModel() {
                         applyModifiedDiscredit(oldItem, false);
                         discreditServerErrors.captureFailure(err);
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to update discredit',
+                            message: failureMessage(err, 'Failed to update discredit'),
                             immediate: true,
                         });
                         throw err;
@@ -506,8 +506,7 @@ export function useAnalyzeLayoutViewModel() {
                               (err) => {
                                   dropExtras();
                                   enqueue({
-                                      message:
-                                          err instanceof Error ? err.message : 'Failed to create additional discredits',
+                                      message: failureMessage(err, 'Failed to create additional discredits'),
                                       immediate: true,
                                   });
                                   throw err;
@@ -549,9 +548,9 @@ export function useAnalyzeLayoutViewModel() {
             onCommit: () =>
                 PerformanceService.withdrawDiscredit(discreditId).then(
                     () => applyWithdrawnDiscredit(discreditId, empId),
-                    () => {
+                    (err) => {
                         restoreDiscredit(item, listIndex, searchIndex);
-                        enqueue({ message: 'Failed to withdraw discredit', immediate: true });
+                        enqueue({ message: failureMessage(err, 'Failed to withdraw discredit'), immediate: true });
                     },
                 ),
             onUndo: () => restoreDiscredit(item, listIndex, searchIndex),
@@ -630,7 +629,7 @@ export function useAnalyzeLayoutViewModel() {
                     );
                 }
             })
-            .catch(() => enqueue({ message: 'Search failed' }));
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
     });
 
     useEffect(() => {

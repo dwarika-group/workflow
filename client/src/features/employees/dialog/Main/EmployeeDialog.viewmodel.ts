@@ -56,6 +56,7 @@ import {
     recordPreviewKey,
 } from './EmployeeDialog.model';
 import type { EmployeeDialogProps, TabId } from './EmployeeDialog.types';
+import { failureMessage } from 'services/apiClient';
 
 export function useEmployeeDialogViewModel({
     isOpen,
@@ -446,7 +447,7 @@ export function useEmployeeDialogViewModel({
                         initialFormRef.current = { ...initialFormRef.current, avatar_url: previousInitialUrl };
                         patchEmployee(frozenEmployeeId, { avatar_url: previousListUrl });
                         enqueue({
-                            message: error instanceof Error ? error.message : 'Failed to remove photo',
+                            message: failureMessage(error, 'Failed to remove photo'),
                             immediate: true,
                         });
                     }),
@@ -483,7 +484,7 @@ export function useEmployeeDialogViewModel({
         scrollPositionRef.current = contentRef.current?.scrollTop ?? 0;
         setAvatarPreviewLoading(true);
         openAvatarPreviewDialog()
-            .catch(() => enqueue({ message: 'Failed to load preview' }))
+            .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load preview') }))
             .finally(() => setAvatarPreviewLoading(false));
     };
 
@@ -530,7 +531,9 @@ export function useEmployeeDialogViewModel({
                 };
                 cacheProtectedBlob(url, file, ownerId);
             })
-            .catch((err: Error) => enqueue({ message: err.message || 'Failed to upload record', immediate: true }))
+            .catch((err: Error) =>
+                enqueue({ message: failureMessage(err, 'Failed to upload record'), immediate: true }),
+            )
             .finally(() => setRecordUploading((prev) => ({ ...prev, [index]: false })));
     };
 
@@ -563,7 +566,7 @@ export function useEmployeeDialogViewModel({
                     .catch((error: unknown) => {
                         restore();
                         enqueue({
-                            message: error instanceof Error ? error.message : 'Failed to remove record',
+                            message: failureMessage(error, 'Failed to remove record'),
                             immediate: true,
                         });
                     }),
@@ -642,7 +645,7 @@ export function useEmployeeDialogViewModel({
                       }
                     : undefined,
             })
-                .catch(() => enqueue({ message: 'Failed to load preview' }))
+                .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load preview') }))
                 .finally(() => setRecordPreviewLoading((prev) => ({ ...prev, [index]: false })));
             return;
         }
@@ -660,7 +663,7 @@ export function useEmployeeDialogViewModel({
             },
             recordId ? { key: recordPreviewKey(recordId) } : undefined,
         )
-            .catch(() => enqueue({ message: 'Failed to load preview' }))
+            .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load preview') }))
             .finally(() => setRecordPreviewLoading((prev) => ({ ...prev, [index]: false })));
     };
 
@@ -724,25 +727,25 @@ export function useEmployeeDialogViewModel({
         );
         if (recordsIncomplete(prunedRecords) || recordHasPendingFileButBlank) {
             setActiveTab('records');
-            enqueue({ message: 'Fill in both type and number for each record.', immediate: true });
+            enqueue({ message: 'Fill in all record fields.', immediate: true });
             return;
         }
 
         if (accountsIncomplete(prunedAccounts)) {
             setActiveTab('account');
-            enqueue({ message: 'Fill in all fields for each bank account.', immediate: true });
+            enqueue({ message: 'Fill in all bank fields.', immediate: true });
             return;
         }
 
         if (membersIncomplete(prunedMembers)) {
             setActiveTab('members');
-            enqueue({ message: 'Fill in all fields for each family member.', immediate: true });
+            enqueue({ message: 'Fill in all family fields.', immediate: true });
             return;
         }
 
         if (addressesIncomplete(prunedAddresses)) {
             setActiveTab('address');
-            enqueue({ message: 'Fill in both type and address for each address.', immediate: true });
+            enqueue({ message: 'Fill in all address fields.', immediate: true });
             return;
         }
 

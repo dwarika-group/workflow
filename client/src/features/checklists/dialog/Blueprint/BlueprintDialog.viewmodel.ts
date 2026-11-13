@@ -10,6 +10,7 @@ import { useContentDialogRows } from 'components';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
 import type { BlueprintRule } from 'features/checklists/service/ChecklistService';
 import type { Frequency } from 'components';
+import { failureMessage } from 'services/apiClient';
 
 const createRow = (): BlueprintRule => ({ id: '', name: '', frequency: '' });
 
@@ -60,7 +61,7 @@ export function useBlueprintDialogViewModel(
                 cacheRef.current.set(freq, result.rules);
                 if (frequencyRef.current === freq) rowsApi.setRows(result.rules);
             } catch (err: unknown) {
-                enqueue({ message: err instanceof Error ? err.message : 'Failed to load blueprint' });
+                enqueue({ message: failureMessage(err, 'Failed to load blueprint') });
             }
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps

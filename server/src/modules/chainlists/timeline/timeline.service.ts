@@ -417,10 +417,7 @@ export const spawnRow = async (
 
     const rowCount = await countProjectBlueprintRows(project.id, project.blueprint_id);
     if (rowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT) {
-        throw err(
-            `This project has reached the maximum of ${MAX_ROWS_PER_PROJECT_BLUEPRINT.toLocaleString()} entries for this blueprint.`,
-            409,
-        );
+        throw err('Blueprint entry limit reached.', 409);
     }
 
     const { row, notifications, newRows, startNumberPopped, updatedTasks } = await createTimelineRowWithCascade({

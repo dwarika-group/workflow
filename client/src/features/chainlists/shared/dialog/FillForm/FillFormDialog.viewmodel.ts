@@ -6,6 +6,7 @@ import { validateFillField, defaultValue } from 'components/FormEngine';
 import type { FieldValue } from 'components/FormEngine';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { FillFormDialogProps } from './FillFormDialog.types';
+import { failureMessage } from 'services/apiClient';
 
 export function useFillFormDialogViewModel({
     isOpen,
@@ -147,7 +148,7 @@ export function useFillFormDialogViewModel({
             onSave(form.map((field, i) => ({ label: field.label, data: resolvedValues[i] })));
         } catch (error) {
             enqueue({
-                message: error instanceof Error ? error.message : 'Failed to upload files',
+                message: failureMessage(error, 'Failed to upload files'),
                 immediate: true,
             });
         } finally {

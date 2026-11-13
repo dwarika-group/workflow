@@ -239,7 +239,7 @@ After you submit:
 
 - The leave appears in the list at once. It also colors its date in Records.
 - A **30-second undo window** opens. Tap **Undo** to take it back. The form reopens with what you entered.
-- If saving fails, you see *Failed to create leave*. The entries disappear from the list and the form reopens the same way.
+- If saving fails, a message gives the reason, for example *Office closed on 2026-12-25.* The entries disappear from the list and the form reopens the same way.
 - If you have moved to another module by then, the app brings you back to Attendance first.
 
 ## 3.3 Editing a Leave
@@ -253,7 +253,7 @@ After you save:
 
 - The change shows at once.
 - A **30-second undo window** opens. Tap **Undo** to revert it. The form reopens with what you entered.
-- If saving fails, you see *Failed to update leave*. The old values come back and the form reopens the same way.
+- If saving fails, a message gives the reason. The old values come back and the form reopens the same way.
 
 ## 3.4 Withdrawing a Leave
 

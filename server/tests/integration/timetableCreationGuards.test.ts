@@ -46,11 +46,11 @@ describe('leave creation is blocked on a fully-closed office date (holiday)', ()
 
         await expect(
             createLeaves([{ employee_id: emp!.id, note: 'leave on a closed holiday', date, status: 'LEAVE' }]),
-        ).rejects.toThrow(/office is closed/i);
+        ).rejects.toThrow(/office closed on/i);
 
         await expect(
             createLeaves([{ employee_id: emp!.id, note: 'half day on a closed holiday', date, status: 'HALF_DAY' }]),
-        ).rejects.toThrow(/office is closed/i);
+        ).rejects.toThrow(/office closed on/i);
 
         const onDuty = await createLeaves([
             { employee_id: emp!.id, note: 'worked through the holiday', date, status: 'ON_DUTY' },
@@ -83,7 +83,7 @@ describe('closure creation is blocked when a holiday or week-off already covers 
         await invalidateOffice();
 
         await expect(createClosures([{ note: 'closure on top of a holiday', date, status: 'CLOSED' }])).rejects.toThrow(
-            /office already has/i,
+            /office already closed on/i,
         );
     });
 
@@ -100,7 +100,7 @@ describe('closure creation is blocked when a holiday or week-off already covers 
 
         await expect(
             createClosures([{ note: 'closure on a closed weekday', date: probe, status: 'CLOSED' }]),
-        ).rejects.toThrow(/office already has/i);
+        ).rejects.toThrow(/office already closed on/i);
     });
 
     it('does not block a closure just because another closure already exists on that date', async () => {

@@ -52,7 +52,7 @@ const projectFormSettingUpdateSchema = z.object({
         .string()
         .min(1)
         .max(FORM_PASSWORD_MAX_CHARS)
-        .regex(FORM_PASSWORD_PATTERN, 'Password can only use letters, numbers and symbols, without spaces.')
+        .regex(FORM_PASSWORD_PATTERN, 'Password has invalid characters.')
         .nullable()
         .optional(),
     blueprint_id: z.string().cuid().optional(),

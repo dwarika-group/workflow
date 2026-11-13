@@ -1,4 +1,4 @@
-import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, ApiError, throwOnFailure } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
@@ -61,14 +61,14 @@ interface RowCreateResponse {
     newRows: NewRowEvent[];
 }
 
-export class TimelineUnavailableError extends Error {
+export class TimelineUnavailableError extends ApiError {
     constructor(message: string) {
         super(message);
         this.name = 'TimelineUnavailableError';
     }
 }
 
-export class WorkspaceUnavailableError extends Error {
+export class WorkspaceUnavailableError extends ApiError {
     constructor(message: string) {
         super(message);
         this.name = 'WorkspaceUnavailableError';

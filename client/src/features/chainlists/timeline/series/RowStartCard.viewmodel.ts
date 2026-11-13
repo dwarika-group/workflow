@@ -5,6 +5,7 @@ import type { PreviewFile } from 'providers/PreviewProvider';
 import { deriveTextFields, rowFilesPreviewKey } from './ProjectTaskRow.model';
 import { useFieldsScroll } from './useFieldsScroll';
 import type { RowFormField } from 'features/chainlists/shared/series/Task.types';
+import { failureMessage } from 'services/apiClient';
 
 interface UseRowStartCardArgs {
     rowId: string;
@@ -43,7 +44,7 @@ export function useRowStartCardViewModel({ rowId, fields, onDeleteFormPhoto, rem
     const openPreview = () => {
         setPreviewLoading(true);
         openPreviewDialog()
-            .catch(() => enqueue({ message: 'Failed to load preview' }))
+            .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load preview') }))
             .finally(() => setPreviewLoading(false));
     };
 

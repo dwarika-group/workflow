@@ -367,10 +367,7 @@ async function spawnLinkedRow(tx: Client, ctx: CascadeContext, state: CascadeSta
         where: { project_id: ctx.projectId!, blueprint_id: target.id },
     });
     if (linkedRowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT) {
-        throw err(
-            `This project has reached the maximum of ${MAX_ROWS_PER_PROJECT_BLUEPRINT.toLocaleString()} entries for the "${target.name}" blueprint.`,
-            409,
-        );
+        throw err('Blueprint entry limit reached.', 409);
     }
 
     const firstStep = target.steps[0]!;
@@ -693,10 +690,7 @@ export async function restartRow(
             tx.chainlistRow.count({ where: { project_id: ctx.projectId!, blueprint_id: ctx.blueprintId! } }),
         ]);
         if (duplicateRowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT) {
-            throw err(
-                `This project has reached the maximum of ${MAX_ROWS_PER_PROJECT_BLUEPRINT.toLocaleString()} entries for this blueprint.`,
-                409,
-            );
+            throw err('Blueprint entry limit reached.', 409);
         }
         row = await tx.chainlistRow.create({
             data: {

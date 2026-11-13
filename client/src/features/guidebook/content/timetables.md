@@ -107,7 +107,7 @@ This allows your organisation to decide which public holidays are observed and w
 
 To change a holiday's status:
 
-1. Open the options menu on that holiday's card.
+1. Open the options menu on that holiday's card. This works for today's and upcoming holidays (see below).
 2. Select **Modify**. The **Modify holiday** dialog opens.
 3. Choose the new value in the **Status** field.
 4. Tap **Save**.
@@ -123,8 +123,8 @@ A **30-second undo window** opens, exactly as on the Weeks tab.
 **Changing a holiday late**
 
 - A holiday can still be changed on the day itself.
-- It cannot be changed once its date has passed.
-- If you try, the change is rejected when the undo window ends. The card goes back to its previous status, and you see **Failed to update holiday**.
+- Once its date has passed, it cannot be changed. Its card's options menu is disabled.
+- The Holidays tab lists only the current year. Next year's dates can be changed once that year begins.
 
 **Other effects**
 
@@ -186,8 +186,7 @@ When the closure is saved, the server checks the dates again.
 
 - Suppose a Closed public holiday or a Closed weekly day off already covers one of the dates. For example, someone changed the schedule while you were filling in the form.
 - Then none of the entries are created.
-- You see a message such as *Office already has Weekend on 2026-10-04; closure cannot be created for this date.*
-- A closed weekday is reported as *Weekend*. A holiday is reported by its name.
+- You see a message such as *Office already closed on 2026-10-04.*
 - The form reopens with your entries.
 
 After submitting:
@@ -282,8 +281,7 @@ When the leave is saved, the server checks the dates again.
 
 - A **Leave** or **Half Day** entry is refused for a date on which the office is fully closed. The closure can come from the weekly schedule, a public holiday or a closure. For example, someone changed the schedule while you were filling in the form.
 - None of the entries are created.
-- You see a message such as *Office is closed on 2026-12-25 (Christmas Day); leave cannot be created for this date.*
-- The reason in brackets is the holiday's name, the closure's note, or *Weekend* for a closed weekday.
+- You see a message such as *Office closed on 2026-12-25.*
 - The form reopens with your entries.
 - Days that are only **Half Day** never block an entry.
 - **On Duty** entries are exempt from this check, because they record someone working through a closure.

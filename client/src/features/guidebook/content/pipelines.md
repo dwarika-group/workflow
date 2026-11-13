@@ -857,7 +857,7 @@ Once a project is full, nothing more can be added for that blueprint. These are 
 - a Link step that would spawn an entry;
 - a Restart (Duplicate).
 
-The message reads, for example: "This project has reached the maximum of 100,000 entries for this blueprint."
+The message reads: "Blueprint entry limit reached."
 
 **Accepting submissions**
 

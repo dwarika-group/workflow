@@ -19,25 +19,43 @@ const getAtPath = (input: unknown, path: ZodIssue['path']): unknown => {
     return cur;
 };
 
-const describeIssue = (issue: ZodIssue, input: unknown, type: ValidationTarget): string => {
-    const key = issue.path.length > 0 ? issue.path.join('.') : type;
-    const rawValue = getAtPath(input, issue.path);
+const DEFAULT_MESSAGE = /^(Invalid\b|Too (big|small):|Unrecognized key)/;
 
-    if (issue.code === 'invalid_type' && rawValue === undefined) {
-        return `Missing required field ${key}.`;
+const toLabel = (path: ZodIssue['path'], type: ValidationTarget): string => {
+    const name = [...path].reverse().find((segment): segment is string => typeof segment === 'string');
+    if (!name) return `Request ${type}`;
+    if (name === 'id') return 'ID';
+    const words = name
+        .replace(/([a-z])([A-Z])/g, '$1_$2')
+        .replace(/_ids$/, 's')
+        .replace(/_id$/, '')
+        .replace(/_at$/, '_date')
+        .split('_')
+        .filter(Boolean);
+    if (words.length === 0 || words.length > 2) return 'Field';
+    const text = words.join(' ').toLowerCase();
+    return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+const describeIssue = (issue: ZodIssue, input: unknown, type: ValidationTarget): string => {
+    if (!DEFAULT_MESSAGE.test(issue.message)) return issue.message;
+    const label = toLabel(issue.path, type);
+
+    switch (issue.code) {
+        case 'invalid_type':
+            return getAtPath(input, issue.path) === undefined ? `${label} is required.` : `${label} is invalid.`;
+        case 'too_big':
+            if (issue.origin === 'array' || issue.origin === 'set') return `Too many ${label.toLowerCase()}.`;
+            return `${label} is too ${issue.origin === 'string' ? 'long' : issue.origin === 'date' ? 'late' : 'large'}.`;
+        case 'too_small':
+            if (issue.origin === 'array' || issue.origin === 'set') return `Too few ${label.toLowerCase()}.`;
+            if (issue.origin === 'string') {
+                return Number(issue.minimum) <= 1 ? `${label} is required.` : `${label} is too short.`;
+            }
+            return `${label} is too ${issue.origin === 'date' ? 'early' : 'small'}.`;
+        default:
+            return `${label} is invalid.`;
     }
-    if (issue.code === 'too_big') {
-        if (!issue.message.startsWith('Too big:')) return issue.message;
-        return `Field ${key} is too long.`;
-    }
-    if (issue.code === 'too_small') {
-        if (!issue.message.startsWith('Too small:')) return issue.message;
-        return `Field ${key} is too short.`;
-    }
-    if (issue.code === 'custom' && issue.message) {
-        return issue.message;
-    }
-    return `Invalid value for field ${key}.`;
 };
 
 const run = (req: Request, res: Response, next: NextFunction, schema: ZodType, type: ValidationTarget) => {
@@ -57,7 +75,7 @@ const run = (req: Request, res: Response, next: NextFunction, schema: ZodType, t
         });
 
         const primaryIssue = result.error.issues[0];
-        const message = primaryIssue ? describeIssue(primaryIssue, req[type], type) : `Invalid data in ${type}.`;
+        const message = primaryIssue ? describeIssue(primaryIssue, req[type], type) : `Request ${type} is invalid.`;
 
         return sendError(res).message(message).error(errors).code(422).send();
     }

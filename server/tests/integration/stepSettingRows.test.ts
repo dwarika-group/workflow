@@ -163,7 +163,7 @@ describe('pipeline setting rows', () => {
                 first!.id,
                 stepBody(doer!.id, { setting_yes_action: 'CONTINUE_JUMP', setting_yes_jump_step_id: target!.id }),
             ),
-        ).rejects.toMatchObject({ message: 'Yes Step is already used as a jump target by another step.' });
+        ).rejects.toMatchObject({ message: 'Yes Step already used elsewhere.' });
 
         await removeBlueprintStep(target!.id);
         expect((await values(chooser!.id)).SKIP_ACTION).toEqual({ status_enum: 'CONTINUE_NEXT', step_jump_id: null });

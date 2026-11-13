@@ -22,17 +22,17 @@ import {
     endpointPath,
     operationQueue,
     ApiEndpoint,
-    parseFieldErrors,
+    ApiError,
     ServerValidationError,
     throwOnFailure,
 } from 'services/apiClient';
 
 export { ServerValidationError };
 
-export class DuplicateFieldError extends Error {
+export class DuplicateFieldError extends ApiError {
     readonly fields: (keyof EmployeeFormData)[];
     constructor(fields: (keyof EmployeeFormData)[]) {
-        super('Some values are already in use.');
+        super('Values already in use.');
         this.name = 'DuplicateFieldError';
         this.fields = fields;
     }
@@ -335,9 +335,7 @@ export const EmployeeService = {
         if (!res.success || !res.data) {
             const dupes = parseDuplicateFields(res);
             if (dupes?.length) throw new DuplicateFieldError(dupes);
-            const fieldErrors = parseFieldErrors(res);
-            if (fieldErrors) throw new ServerValidationError(res.message || 'Failed to create employee', fieldErrors);
-            throw new Error(res.message || 'Failed to create employee');
+            throwOnFailure(res, 'Failed to create employee');
         }
         return fromServer(res.data);
     },
@@ -351,9 +349,7 @@ export const EmployeeService = {
         if (!res.success || !res.data) {
             const dupes = parseDuplicateFields(res);
             if (dupes?.length) throw new DuplicateFieldError(dupes);
-            const fieldErrors = parseFieldErrors(res);
-            if (fieldErrors) throw new ServerValidationError(res.message || 'Failed to update employee', fieldErrors);
-            throw new Error(res.message || 'Failed to update employee');
+            throwOnFailure(res, 'Failed to update employee');
         }
         return fromServer(res.data);
     },

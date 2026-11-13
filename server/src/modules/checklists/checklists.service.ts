@@ -42,7 +42,7 @@ const validatePlannedAt = async (planned_at: Date, doer_id: string): Promise<voi
 
     const cal = await createCalendar();
     const closedReason = cal.officeCloseReason(planned_at);
-    if (closedReason) throw err(`Date unavailable due to ${closedReason}.`, 422);
+    if (closedReason) throw err('Office is closed that day.', 422);
     if (await cal.isOnLeave(doer_id, planned_at)) throw err('Doer is on leave.', 422);
 
     const isToday = toZonedUTCDay(planned_at).getTime() === today.getTime();
@@ -244,7 +244,7 @@ export const postponeTask = async (
     await validatePlannedAt(planned_at, task.doer_id);
 
     const count = await updateTaskPlannedAt(id, planned_at, { completed_at: null, verified_at: null });
-    if (count === 0) throw err('Cannot postpone a completed or verified task.', 409);
+    if (count === 0) throw err('Task is already finished.', 409);
 
     await dropAssignedTaskCaches(task, employeeId, id);
 
@@ -260,7 +260,7 @@ export const withdrawTask = async (id: string, employeeId: string): Promise<With
     if (task.verified_at) throw err('Cannot withdraw verified task.', 409);
 
     const count = await deleteTask(id, { completed_at: null, verified_at: null });
-    if (count === 0) throw err('Cannot withdraw a completed or verified task.', 409);
+    if (count === 0) throw err('Task is already finished.', 409);
 
     await dropAssignedTaskCaches(task, employeeId, id);
 

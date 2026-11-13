@@ -11,6 +11,7 @@ import {
 import type { RowFormFieldInput } from 'features/chainlists/shared/series/Task.types';
 import type { ChainlistFormSetting, ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
+import { failureMessage } from 'services/apiClient';
 
 export function useTimelineFormSettings({
     selectedProjectId,
@@ -92,7 +93,7 @@ export function useTimelineFormSettings({
                     (err) => {
                         clearPendingFormSetting();
                         enqueue({
-                            message: err instanceof Error ? err.message : 'Failed to update form setting',
+                            message: failureMessage(err, 'Failed to update form setting'),
                             immediate: true,
                         });
                         throw err;

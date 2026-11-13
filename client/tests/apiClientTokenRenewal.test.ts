@@ -61,7 +61,7 @@ describe('api token renewal', () => {
         const { api, apiInterceptor, fetchMock } = await setup();
         apiInterceptor.forceExpire();
         const res = await api.upload('/things/upload', new FormData());
-        expect(res).toEqual({ success: false, message: 'Session expired.' });
+        expect(res).toEqual({ success: false, message: 'Your login has expired.' });
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -70,7 +70,7 @@ describe('api token renewal', () => {
         const onExpired = vi.fn();
         apiInterceptor.subscribeSessionExpired(onExpired);
         const res = await api.upload('/things/upload', new FormData());
-        expect(res).toEqual({ success: false, message: 'Session expired.' });
+        expect(res).toEqual({ success: false, message: 'Your login has expired.' });
         expect(refresher).toHaveBeenCalledTimes(1);
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(onExpired).toHaveBeenCalledTimes(1);

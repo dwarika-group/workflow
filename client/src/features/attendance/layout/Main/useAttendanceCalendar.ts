@@ -4,6 +4,7 @@ import { useToastContext } from 'providers/ToastProvider';
 import { TimetableService } from 'features/timetables/shared';
 import { loadYearCalendar } from './AttendanceCalendar.model';
 import type { YearCalendar } from './AttendanceCalendar.model';
+import { failureMessage } from 'services/apiClient';
 
 const NOT_READY: YearCalendar & { ready: boolean } = { holidays: [], closures: [], leaves: [], ready: false };
 
@@ -20,8 +21,8 @@ export function useAttendanceCalendar(year: number): Readonly<YearCalendar & { r
             .then((calendar) => {
                 if (!stale) setLoaded({ year, ...calendar });
             })
-            .catch(() => {
-                if (!stale) enqueue({ message: `Failed to load the ${year} calendar` });
+            .catch((error) => {
+                if (!stale) enqueue({ message: failureMessage(error, `Failed to load ${year} calendar`) });
             });
         return () => {
             stale = true;

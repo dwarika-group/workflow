@@ -18,6 +18,7 @@ import {
 import { BMP_URLS, CHUNK_SIZE, waitOutMinDuration } from './AttendanceLayout.model';
 import type { PendingRemove, PendingBleTarget, BleMessage } from './AttendanceLayout.types';
 import type { ModuleId } from 'routes/NavigationContext';
+import { failureMessage } from 'services/apiClient';
 
 export function useAttendanceDevices({
     page,
@@ -138,7 +139,7 @@ export function useAttendanceDevices({
         const serviceUuid = import.meta.env.VITE_BLE_SERVICE_UUID as string;
         const rxUuid = import.meta.env.VITE_BLE_RX_UUID as string;
         const txUuid = import.meta.env.VITE_BLE_TX_UUID as string;
-        if (!bleDevice.gatt) throw new Error('Bluetooth is not available on this device.');
+        if (!bleDevice.gatt) throw new Error('Bluetooth is not available.');
         const server = await bleDevice.gatt.connect();
         const service = await server.getPrimaryService(serviceUuid);
         const txChar = await service.getCharacteristic(txUuid);
@@ -195,7 +196,7 @@ export function useAttendanceDevices({
             const err = e as DOMException;
             if (err.name === 'NotFoundError' || err.name === 'AbortError') return;
             console.error('[BLE] requestDevice failed:', e);
-            enqueue({ message: err.message || 'Bluetooth scan failed' });
+            enqueue({ message: failureMessage(err, 'Bluetooth scan failed') });
         }
     };
 
@@ -210,7 +211,7 @@ export function useAttendanceDevices({
         }
         const bt = navigator.bluetooth;
         if (!bt) {
-            enqueue({ message: 'Bluetooth is not available in this browser' });
+            enqueue({ message: 'Browser does not support Bluetooth' });
             return null;
         }
         try {
@@ -224,7 +225,7 @@ export function useAttendanceDevices({
             const err = e as DOMException;
             if (err.name !== 'NotFoundError' && err.name !== 'AbortError') {
                 console.error('[BLE] requestDevice failed:', e);
-                enqueue({ message: err.message || 'Bluetooth scan failed' });
+                enqueue({ message: failureMessage(err, 'Bluetooth scan failed') });
             }
             return null;
         }
@@ -630,7 +631,7 @@ export function useAttendanceDevices({
             setPreloadedEmployeeIds(ids);
             setEmployeesDialogOpen(true);
         } catch {
-            enqueue({ message: 'Failed to fetch employees from device', immediate: true });
+            enqueue({ message: 'Failed to fetch device employees', immediate: true });
             throw new Error('fetch failed');
         } finally {
             release();

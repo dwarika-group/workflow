@@ -371,11 +371,11 @@ export async function parseFormImportFile(file: File): Promise<FormExportFile> {
     try {
         parsed = JSON.parse(await file.text());
     } catch {
-        throw new Error('This file is not valid JSON.');
+        throw new Error('File is not valid JSON.');
     }
     const fields = (parsed as Partial<FormExportFile> | null)?.fields;
     if (!Array.isArray(fields) || fields.length === 0) {
-        throw new Error('This file is not a valid form export.');
+        throw new Error('Not a valid form export.');
     }
     return parsed as FormExportFile;
 }

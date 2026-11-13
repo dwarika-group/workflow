@@ -23,6 +23,7 @@ import type { WeekDay, DayStatus, ClosureItem, CustomTimetable } from 'features/
 import { readTabId } from 'utils/tabs';
 import { TABS, WEEK_DAY_LABELS, toClosureDialogData } from './TimetableLayout.model';
 import type { ClosureDialogView, LeaveDialogView } from './TimetableLayout.types';
+import { failureMessage } from 'services/apiClient';
 
 export function useTimetableLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -235,7 +236,7 @@ export function useTimetableLayoutViewModel() {
                 } catch (e) {
                     showHolidays(true);
                     undoOfficeDayCascade(cascade);
-                    enqueue({ message: 'Failed to update holiday', immediate: true });
+                    enqueue({ message: failureMessage(e, 'Failed to update holiday'), immediate: true });
                     throw e;
                 } finally {
                     pendingHoliday.remove(id);
@@ -294,7 +295,7 @@ export function useTimetableLayoutViewModel() {
                 } catch (e) {
                     showWeek(prevStatus);
                     undoOfficeDayCascade(cascade);
-                    enqueue({ message: 'Failed to update week schedule', immediate: true });
+                    enqueue({ message: failureMessage(e, 'Failed to update week schedule'), immediate: true });
                     throw e;
                 } finally {
                     pendingWeek.remove(String(day));
@@ -363,7 +364,7 @@ export function useTimetableLayoutViewModel() {
                         (id) => !tempIds.includes(id),
                     );
                     closureServerErrors.captureFailure(e);
-                    enqueue({ message: e instanceof Error ? e.message : 'Failed to create closure', immediate: true });
+                    enqueue({ message: failureMessage(e, 'Failed to create closure'), immediate: true });
                     throw e;
                 }
             },
@@ -399,7 +400,7 @@ export function useTimetableLayoutViewModel() {
                 TimetableService.withdrawClosure(id).catch((e) => {
                     restore();
                     enqueue({
-                        message: e instanceof Error ? e.message : 'Failed to withdraw closure',
+                        message: failureMessage(e, 'Failed to withdraw closure'),
                         immediate: true,
                     });
                     throw e;
@@ -459,7 +460,7 @@ export function useTimetableLayoutViewModel() {
                     setClosures((cs) => cs.map((c) => (c.id === id ? prev : c)));
                     undoOfficeDayCascade(updateCascade);
                     closureServerErrors.captureFailure(e);
-                    enqueue({ message: e instanceof Error ? e.message : 'Failed to update closure', immediate: true });
+                    enqueue({ message: failureMessage(e, 'Failed to update closure'), immediate: true });
                     throw e;
                 } finally {
                     pendingClosureAdd.remove(id);

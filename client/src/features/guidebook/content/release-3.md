@@ -10,6 +10,7 @@ Highlights:
 - The hourly reminder now counts steps waiting for you in Chainlists too.
 - Tasks due today or overdue are reminded every hour, tasks due later every 3 hours.
 - A new **Task Reminders** setting turns an employee's task reminders on or off.
+- When something fails, the message now says why in a few words.
 
 As with every update, you need to sign in again after updating.
 
@@ -27,6 +28,9 @@ As with every update, you need to sign in again after updating.
 - A new employee no longer stays greyed out when the live update is late.
 - New discredits now show at the top of the list, where they stay after saving. Before, they showed at the bottom first.
 - Performance **Details** now lists the same pending steps you see in Workspace. Before, it could also list link steps, which nobody can act on.
+- A failed change now shows the reason it was refused, for example *Office closed on 2026-12-25.* Before, most failures only said *Failed to …*.
+- Error messages are now short and to the point.
+- The options menu on a holiday whose date has passed is now disabled. Before, you could pick a new status, and it was refused only when Undo ended.
 
 ---
 

@@ -17,9 +17,9 @@ void setup() {
         isFirstBoot = true;
         storage.setEnv("LAST_BOOT", today);
         watch.log("setup(): First boot of the day.");
-        String dates[] = {"01", "04", "07", "10"};
-        for (String date : dates) {
-            if (today.startsWith("01/" + date)) {
+        String months[] = {"01", "04", "07", "10"};
+        for (String month : months) {
+            if (today.endsWith("-" + month + "-01")) {
                 storage.removeFileContent(CSV_DIR "/history.csv");
                 watch.log("setup(): Deleted history of last month.");
                 break;
@@ -140,7 +140,7 @@ bool httpRequest(
             serializeJson(requestBody, requestString);
             _httpClient.addHeader("Content-Type", "application/json");
             httpCode = _httpClient.POST(requestString);
-            isSuccess = httpCode == HTTP_CODE_OK || httpCode == HTTP_CODE_FOUND || httpCode == HTTPC_ERROR_READ_TIMEOUT;
+            isSuccess = (httpCode >= 200 && httpCode < 300) || httpCode == HTTP_CODE_FOUND || httpCode == HTTPC_ERROR_READ_TIMEOUT;
             watch.log("httpRequest(): Requested in POST method.");
             watch.log("httpRequest(): requestString: " + requestString);
         }

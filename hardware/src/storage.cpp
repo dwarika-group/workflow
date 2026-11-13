@@ -337,7 +337,7 @@ void Storage::processScan(
         callback(SCAN_FAILED);
     } else {
         String datetime = getColumn(row, 3);
-        int index = datetime.indexOf(' ');
+        int index = datetime.indexOf('T');
         String date = datetime.substring(0, index);
         String status = getColumn(row, 2);
         if (!((date != today) && (status == "IN"))) {

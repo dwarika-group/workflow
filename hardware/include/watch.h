@@ -27,7 +27,7 @@ class Watch {
         /**
          * @brief Updates the watch's date and time.
          * 
-         * @param datetime String representing the new date and time in format "YY-MM-DDTHH:MM:SS".
+         * @param datetime String representing the new date and time in format "YYYY-MM-DDTHH:MM:SS".
          * @param dayOfWeek The day of the week (1-7) corresponding to the provided date.
          */
         void calibrate(

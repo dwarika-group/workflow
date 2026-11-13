@@ -9,7 +9,7 @@ Watch::Watch() {}
 /**
  * @brief Updates the watch's date and time.
  * 
- * @param datetime String representing the new date and time in format "YY-MM-DDTHH:MM:SS".
+ * @param datetime String representing the new date and time in format "YYYY-MM-DDTHH:MM:SS".
  * @param dayOfWeek The day of the week (1-7) corresponding to the provided date.
  */
 void Watch::calibrate(
@@ -44,26 +44,26 @@ String Watch::now(
         unsigned long ms = millis();
         String buffer = ""; bool x;
         if (format == DATE_TIME || format == DATE_ONLY) {
-            String space = (format == DATE_TIME ? " " : "");
+            String separator = (format == DATE_TIME ? "T" : "");
             if (_cache.msDate && ((ms - _cache.msDate) <= 1000)) {
-                buffer = _cache.date + space;
+                buffer = _cache.date + separator;
             } else {
-                String d = _parse(_watch.getDate(), 1, 31, "/");
-                if (d.length() != 3) {
+                String d = "20" + _parse(_watch.getYear(), 24, 99, "-");
+                if (d.length() != 5) {
                     _resetCache();
                     continue;
                 }
-                d += _parse(_watch.getMonth(x), 1, 12, "/");
-                if (d.length() != 6) {
+                d += _parse(_watch.getMonth(x), 1, 12, "-");
+                if (d.length() != 8) {
                     _resetCache();
                     continue;
                 }
-                d += "20" + _parse(_watch.getYear(), 24, 99, "");
+                d += _parse(_watch.getDate(), 1, 31, "");
                 if (d.length() != 10) {
                     _resetCache();
                     continue;
                 }
-                buffer = d + space; _cache.date = d; _cache.msDate = ms;
+                buffer = d + separator; _cache.date = d; _cache.msDate = ms;
             }
         }
         if (format == DATE_TIME || format == TIME_ONLY) {

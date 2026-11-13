@@ -7,6 +7,7 @@ export interface BleMessage {
     employee_id?: string;
     message?: string;
     line?: string;
+    more?: boolean;
     error?: string;
     content?: string;
     success?: boolean;

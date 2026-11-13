@@ -130,22 +130,23 @@ int scanTask(Storage::ScanStatus status) {
 
 void recordLog(String line) {
     if (!logLock) return;
+    uint32_t length = min((uint32_t)line.length(), (uint32_t)(LOG_RING_BYTES - 1));
+    const char* text = line.c_str();
     xSemaphoreTake(logLock, portMAX_DELAY);
-    for (unsigned int start = 0; start == 0 || start < line.length(); start += LOG_LINE_MAX_CHARS) {
-        String part = line.substring(start, start + LOG_LINE_MAX_CHARS);
-        logBacklog.push_back(part);
-        if (logBacklog.size() > LOG_BACKLOG_LINES) logBacklog.pop_front();
-        if (logStreaming) {
-            logOutbox.push_back(part);
-            if (logOutbox.size() > LOG_OUTBOX_LINES) logOutbox.pop_front();
-        }
+    while (LOG_RING_BYTES - (logHead - logTail) < length + 1) {
+        while (logRing[logTail % LOG_RING_BYTES] != '\0') logTail++;
+        logTail++;
     }
+    if (logCursor - logTail > logHead - logTail) logCursor = logTail;
+    for (uint32_t i = 0; i < length; i++) logRing[(logHead + i) % LOG_RING_BYTES] = text[i];
+    logRing[(logHead + length) % LOG_RING_BYTES] = '\0';
+    logHead += length + 1;
     xSemaphoreGive(logLock);
 }
 
 void startLogStream() {
     xSemaphoreTake(logLock, portMAX_DELAY);
-    logOutbox.assign(logBacklog.begin(), logBacklog.end());
+    logCursor = logTail;
     logStreaming = true;
     xSemaphoreGive(logLock);
 }
@@ -153,7 +154,6 @@ void startLogStream() {
 void stopLogStream() {
     xSemaphoreTake(logLock, portMAX_DELAY);
     logStreaming = false;
-    logOutbox.clear();
     xSemaphoreGive(logLock);
 }
 
@@ -166,17 +166,28 @@ void flushLogs() {
     if (millis() - logFlushedAt < LOG_FLUSH_INTERVAL_MS) return;
     logFlushedAt = millis();
     std::vector<String> lines;
+    lines.reserve(LOG_FLUSH_BATCH);
     xSemaphoreTake(logLock, portMAX_DELAY);
-    while (!logOutbox.empty() && lines.size() < LOG_FLUSH_BATCH) {
-        lines.push_back(logOutbox.front());
-        logOutbox.pop_front();
+    while (logCursor != logHead && lines.size() < LOG_FLUSH_BATCH) {
+        uint32_t end = logCursor;
+        while (logRing[end % LOG_RING_BYTES] != '\0') end++;
+        lines.emplace_back();
+        String& line = lines.back();
+        line.reserve(end - logCursor);
+        for (; logCursor != end; logCursor++) line += logRing[logCursor % LOG_RING_BYTES];
+        logCursor++;
     }
     xSemaphoreGive(logLock);
     for (const String& line : lines) {
-        sendJson([&line](JsonDocument& d) {
-            d["action"] = "log";
-            d["line"] = line;
-        });
+        for (unsigned int start = 0; start == 0 || start < line.length(); start += LOG_CHUNK_CHARS) {
+            String part = line.substring(start, start + LOG_CHUNK_CHARS);
+            bool more = start + LOG_CHUNK_CHARS < line.length();
+            sendJson([&part, more](JsonDocument& d) {
+                d["action"] = "log";
+                d["line"] = part;
+                if (more) d["more"] = true;
+            });
+        }
     }
 }
 

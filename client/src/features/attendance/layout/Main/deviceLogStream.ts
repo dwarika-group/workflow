@@ -17,14 +17,19 @@ export async function startDeviceLogStream({
     log: (line: string) => void;
 }): Promise<() => void> {
     let active = true;
+    let partial = '';
 
     const onMessage = (e: Event) => {
         try {
             const msg: BleMessage = JSON.parse(
                 new TextDecoder().decode((e.target as BluetoothRemoteGATTCharacteristic).value),
             );
-            if (msg.action === 'log' && typeof msg.line === 'string') log(msg.line);
-            else if (msg.error === 'unknown_action') log(LOG_STREAM_OUTDATED);
+            if (msg.action === 'log' && typeof msg.line === 'string') {
+                partial += msg.line;
+                if (msg.more) return;
+                log(partial);
+                partial = '';
+            } else if (msg.error === 'unknown_action') log(LOG_STREAM_OUTDATED);
         } catch {}
     };
     const detach = () => {

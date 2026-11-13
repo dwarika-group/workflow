@@ -172,7 +172,9 @@ export default function AttendanceLayout() {
                                     flex: 1,
                                     p: 2,
                                     overflowY: 'auto',
+                                    overflowX: 'hidden',
                                     whiteSpace: 'pre-wrap',
+                                    overflowWrap: 'anywhere',
                                 }}
                             >
                                 {logContent.map((line, i) => (

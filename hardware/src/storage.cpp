@@ -362,7 +362,8 @@ void Storage::processScan(
             updateRow(CSV_DIR "/employees.csv", id, values1);
             setRow(CSV_DIR "/queue.csv", timestamp, values2);
             _watch.log("parsePunch(): id: " + id);
-            _watch.log("parsePunch(): previous punch: " + (datetime == "NaN" ? String("none") : datetime) + ", new punch: " + timestamp + " " + status);
+            _watch.log("parsePunch(): previous punch: " + (datetime == "NaN" ? String("none") : datetime));
+            _watch.log("parsePunch(): new punch: " + timestamp + " " + status);
         }
     }
 }

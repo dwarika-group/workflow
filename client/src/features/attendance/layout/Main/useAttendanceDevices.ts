@@ -745,42 +745,41 @@ export function useAttendanceDevices({
     };
 
     const handleDebugDevice = async (id: string) => {
+        const dev = deviceOptions.find((d) => d.id === id);
+        if (!dev) return;
+        stopDebugStream();
         const bleDevice = await getBleDevice(id);
         if (!bleDevice) return;
-        const dev = deviceOptions.find((d) => d.id === id);
-        stopDebugStream();
-        setLogContent([]);
-        setLogDone(false);
-        setLogDialogTitle('Debug device');
-        setLogDialogOpen(true);
 
-        const log = (line: string) => setLogContent((prev) => appendLogLine(prev, line));
+        const startedAt = Date.now();
         const release = setBusyMode();
-
         try {
-            log('> connecting...');
             const { txChar, rxChar } = await connectDeviceBle(bleDevice);
-
-            log('> connected — ' + bleDevice.name);
-
             const ping = await pingDevice(txChar, rxChar);
+            await waitOutMinDuration(startedAt, 1000);
+
             if (!identityMatches(ping, dev)) {
                 try {
                     bleDevice.gatt?.disconnect();
                 } catch {}
-                log('! device identity mismatch');
                 enqueue({ message: 'Device ID did not match', immediate: true });
                 return;
             }
 
-            log('> identity verified');
-            debugStopRef.current = await startDeviceLogStream({ bleDevice, txChar, rxChar, log });
-            log('> streaming device logs...');
-        } catch (err) {
-            const e = err as Error;
-            log('! error: ' + (e.message || 'Debug failed.'));
-        } finally {
+            setLogContent([]);
+            debugStopRef.current = await startDeviceLogStream({
+                bleDevice,
+                txChar,
+                rxChar,
+                log: (line) => setLogContent((prev) => appendLogLine(prev, line)),
+            });
             setLogDone(true);
+            setLogDialogTitle('Debug device');
+            setLogDialogOpen(true);
+        } catch {
+            await waitOutMinDuration(startedAt, 1000);
+            enqueue({ message: 'Failed to connect to device', immediate: true });
+        } finally {
             release();
         }
     };

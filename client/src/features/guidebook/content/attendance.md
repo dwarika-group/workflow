@@ -391,9 +391,10 @@ When an action finishes, the device restarts.
 **Debug** shows the device's own log, live, in the same terminal-style view.
 
 1. Open the device's options menu and select **Debug**.
-2. Choose the device in your browser's Bluetooth picker. The app checks that it is the right device.
-3. The **Debug device** dialog opens. It first shows the device's most recent log lines, then each new line as it happens.
-4. Close the dialog to stop. The app disconnects from the device.
+2. Choose the device in your browser's Bluetooth picker.
+3. The app connects and checks the device's identity before it opens the log. If it does not match, you see *Device ID did not match*. The device must be on and in range.
+4. The **Debug device** dialog opens. It first shows the device's most recent log lines, then each new line as it happens. Long lines wrap to fit the dialog.
+5. Close the dialog to stop. The app disconnects from the device.
 
 - Nothing on the device changes. It keeps recording attendance as usual.
 - The lines are the ones the device prints on its serial port, such as *2026-11-13T09:30:00 @ Debug -> …*.

@@ -62,6 +62,21 @@ describe('device log stream', () => {
         ]);
     });
 
+    it('joins a long line the device sends in parts back into one line', async () => {
+        const { txChar, lines, start } = setup();
+        await start();
+
+        txChar.notify({ action: 'log', line: '2026-11-13T09:30:00 @ Debug -> httpRequest(): requestString: [{', more: true });
+        txChar.notify({ action: 'log', line: '"employee_id":"cmvj53lq3001dncija4spu7as",', more: true });
+        txChar.notify({ action: 'log', line: '"status":"IN"}]' });
+        txChar.notify({ action: 'log', line: '2026-11-13T09:30:01 @ Debug -> httpRequest(): httpCode: 201' });
+
+        expect(lines).toEqual([
+            '2026-11-13T09:30:00 @ Debug -> httpRequest(): requestString: [{"employee_id":"cmvj53lq3001dncija4spu7as","status":"IN"}]',
+            '2026-11-13T09:30:01 @ Debug -> httpRequest(): httpCode: 201',
+        ]);
+    });
+
     it('tells the user when the device firmware has no live logs', async () => {
         const { txChar, lines, start } = setup();
         await start();

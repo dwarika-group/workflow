@@ -1,6 +1,7 @@
 import LogoutIcon from '@mui/icons-material/LogoutTwoTone';
 import NoteIcon from '@mui/icons-material/StickyNote2TwoTone';
 import { APP_SPACING } from 'config/theme';
+import { shortenText } from 'utils/name';
 import type { OptionMenuItem } from 'components';
 import type { SearchFilters } from './LayoutProvider.types';
 
@@ -18,9 +19,6 @@ export const FAB_HEIGHT_PX = 56;
 
 const APPBAR_TITLE_MAX_CHARS = 14;
 const APPBAR_SUBTITLE_MAX_CHARS = 18;
-
-const shortenText = (text: string, maxChars: number): string =>
-    text.length > maxChars ? `${text.slice(0, maxChars).trimEnd()}…` : text;
 
 export const shortenAppBarTitle = (text = ''): string => shortenText(text, APPBAR_TITLE_MAX_CHARS);
 

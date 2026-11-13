@@ -15,6 +15,13 @@ export const BMP_URLS = import.meta.glob('../../shared/assets/bmp/*.bmp', {
 
 export const CHUNK_SIZE = 300;
 
+export const LOG_LINES_MAX = 1000;
+
+export const appendLogLine = (lines: string[], line: string): string[] => {
+    const next = [...lines, line];
+    return next.length > LOG_LINES_MAX ? next.slice(next.length - LOG_LINES_MAX) : next;
+};
+
 export const TABS = [
     { id: 'RECORDS', label: 'Records', icon: DatasetIcon },
     { id: 'LEAVES', label: 'Leaves', icon: FlightIcon },

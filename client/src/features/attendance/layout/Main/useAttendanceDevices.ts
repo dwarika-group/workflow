@@ -15,7 +15,8 @@ import {
     removeCachedDevice,
     reconcileCachedDevices,
 } from 'features/attendance/devices/Device.cache';
-import { BMP_URLS, CHUNK_SIZE, waitOutMinDuration } from './AttendanceLayout.model';
+import { BMP_URLS, CHUNK_SIZE, appendLogLine, waitOutMinDuration } from './AttendanceLayout.model';
+import { startDeviceLogStream } from './deviceLogStream';
 import type { PendingRemove, PendingBleTarget, BleMessage } from './AttendanceLayout.types';
 import type { ModuleId } from 'routes/NavigationContext';
 import { failureMessage } from 'services/apiClient';
@@ -81,6 +82,16 @@ export function useAttendanceDevices({
     useLayoutEffect(() => {
         logEndRef.current?.scrollIntoView({ behavior: 'instant' });
     }, [logContent]);
+
+    const debugStopRef = useRef<(() => void) | null>(null);
+
+    const stopDebugStream = () => {
+        const stop = debugStopRef.current;
+        debugStopRef.current = null;
+        stop?.();
+    };
+
+    useEffect(() => () => stopDebugStream(), []);
 
     useEffect(() => {
         if (!ownerId) return;
@@ -733,6 +744,52 @@ export function useAttendanceDevices({
         }
     };
 
+    const handleDebugDevice = async (id: string) => {
+        const bleDevice = await getBleDevice(id);
+        if (!bleDevice) return;
+        const dev = deviceOptions.find((d) => d.id === id);
+        stopDebugStream();
+        setLogContent([]);
+        setLogDone(false);
+        setLogDialogTitle('Debug device');
+        setLogDialogOpen(true);
+
+        const log = (line: string) => setLogContent((prev) => appendLogLine(prev, line));
+        const release = setBusyMode();
+
+        try {
+            log('> connecting...');
+            const { txChar, rxChar } = await connectDeviceBle(bleDevice);
+
+            log('> connected — ' + bleDevice.name);
+
+            const ping = await pingDevice(txChar, rxChar);
+            if (!identityMatches(ping, dev)) {
+                try {
+                    bleDevice.gatt?.disconnect();
+                } catch {}
+                log('! device identity mismatch');
+                enqueue({ message: 'Device ID did not match', immediate: true });
+                return;
+            }
+
+            log('> identity verified');
+            debugStopRef.current = await startDeviceLogStream({ bleDevice, txChar, rxChar, log });
+            log('> streaming device logs...');
+        } catch (err) {
+            const e = err as Error;
+            log('! error: ' + (e.message || 'Debug failed.'));
+        } finally {
+            setLogDone(true);
+            release();
+        }
+    };
+
+    const handleCloseLogDialog = () => {
+        stopDebugStream();
+        setLogDialogOpen(false);
+    };
+
     return {
         deviceOptions,
         pendingDeviceIds: pendingDevices.ids,
@@ -774,5 +831,7 @@ export function useAttendanceDevices({
         handleRestoreDevice,
         handleCancelRestore,
         handleConfirmRestore,
+        handleDebugDevice,
+        handleCloseLogDialog,
     };
 }

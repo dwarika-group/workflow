@@ -13,11 +13,12 @@ export default function DeviceItemRecord({
     onEdit,
     onEmployees,
     onRepair,
+    onDebug,
     onRestore,
     onRemove,
 }: DeviceItemRecordProps) {
     const { menu, setAnchor, previewTarget, setPreviewTarget, menuItems, handleMenuClick, handleMenuOpen } =
-        useDeviceItemRecordViewModel(items, onEdit, onEmployees, onRepair, onRestore, onRemove, pendingIds);
+        useDeviceItemRecordViewModel(items, onEdit, onEmployees, onRepair, onDebug, onRestore, onRemove, pendingIds);
 
     if (items.length === 0) return null;
 

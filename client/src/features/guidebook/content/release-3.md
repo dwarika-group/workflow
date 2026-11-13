@@ -12,6 +12,7 @@ Highlights:
 - A new **Task Reminders** setting turns an employee's task reminders on or off.
 - When something fails, the message now says why in a few words.
 - The sign-in screen now fades through photos of the office, a new one every 3 seconds.
+- A new **Debug** option shows an attendance device's live log over Bluetooth. The device needs the latest firmware for it.
 
 As with every update, you need to sign in again after updating.
 
@@ -32,6 +33,7 @@ As with every update, you need to sign in again after updating.
 - A failed change now shows the reason it was refused, for example *Office closed on 2026-12-25.* Before, most failures only said *Failed to …*.
 - Error messages are now short and to the point.
 - The options menu on a holiday whose date has passed is now disabled. Before, you could pick a new status, and it was refused only when Undo ended.
+- A device card in Attendance now shows its country's name. Before, it showed the dialling code, such as +91. Long names are shortened on the card. The **Country** list shows names only.
 
 ---
 

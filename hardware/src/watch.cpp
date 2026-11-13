@@ -4,7 +4,12 @@
  * @brief Default constructor for Watch class.
  * Initializes the watch object.
  */
-Watch::Watch() {}
+std::function<void(String)> Watch::_logSink = nullptr;
+SemaphoreHandle_t Watch::_rtcLock = nullptr;
+
+Watch::Watch() {
+    if (!_rtcLock) _rtcLock = xSemaphoreCreateMutex();
+}
 
 /**
  * @brief Updates the watch's date and time.
@@ -21,6 +26,7 @@ void Watch::calibrate(
     int tPos = datetime.indexOf('T');
     int colon1 = datetime.indexOf(':', tPos + 1);
     int colon2 = datetime.indexOf(':', colon1 + 1);
+    if (_rtcLock) xSemaphoreTake(_rtcLock, portMAX_DELAY);
     _watch.setClockMode(false);
     _watch.setDoW(dayOfWeek);
     _watch.setYear(datetime.substring(2, dash1).toInt());
@@ -29,6 +35,8 @@ void Watch::calibrate(
     _watch.setHour(datetime.substring(tPos + 1, colon1).toInt());
     _watch.setMinute(datetime.substring(colon1 + 1, colon2).toInt());
     _watch.setSecond(datetime.substring(colon2 + 1).toInt());
+    _resetCache();
+    if (_rtcLock) xSemaphoreGive(_rtcLock);
 }
 
 /**
@@ -41,56 +49,68 @@ String Watch::now(
     Format format
 ) {
     for (int threshold = 0; threshold < 10; threshold++) {
-        unsigned long ms = millis();
-        String buffer = ""; bool x;
-        if (format == DATE_TIME || format == DATE_ONLY) {
-            String separator = (format == DATE_TIME ? "T" : "");
-            if (_cache.msDate && ((ms - _cache.msDate) <= 1000)) {
-                buffer = _cache.date + separator;
-            } else {
-                String d = "20" + _parse(_watch.getYear(), 24, 99, "-");
-                if (d.length() != 5) {
-                    _resetCache();
-                    continue;
-                }
-                d += _parse(_watch.getMonth(x), 1, 12, "-");
-                if (d.length() != 8) {
-                    _resetCache();
-                    continue;
-                }
-                d += _parse(_watch.getDate(), 1, 31, "");
-                if (d.length() != 10) {
-                    _resetCache();
-                    continue;
-                }
-                buffer = d + separator; _cache.date = d; _cache.msDate = ms;
-            }
-        }
-        if (format == DATE_TIME || format == TIME_ONLY) {
-            if (_cache.msTime && ((ms - _cache.msTime) <= 1000)) {
-                buffer += _cache.time;
-            } else {
-                String t = _parse(_watch.getHour(x, x), 0, 23, ":");
-                if (t.length() != 3) {
-                    _resetCache();
-                    continue;
-                }
-                t += _parse(_watch.getMinute(), 0, 59, ":");
-                if (t.length() != 6) {
-                    _resetCache();
-                    continue;
-                }
-                t += _parse(_watch.getSecond(), 0, 59, "");
-                if (t.length() != 8) {
-                    _resetCache();
-                    continue;
-                }
-                buffer += t; _cache.time = t; _cache.msTime = ms;
-            }
-        }
-        return buffer;
+        String buffer = "";
+        if (_rtcLock) xSemaphoreTake(_rtcLock, portMAX_DELAY);
+        bool read = _read(format, buffer);
+        if (_rtcLock) xSemaphoreGive(_rtcLock);
+        if (read) return buffer;
+        delay(5);
     }
     return "NaN";
+}
+
+bool Watch::_read(
+    Format format,
+    String& buffer
+) {
+    unsigned long ms = millis();
+    bool x;
+    if (format == DATE_TIME || format == DATE_ONLY) {
+        String separator = (format == DATE_TIME ? "T" : "");
+        if (_cache.msDate && ((ms - _cache.msDate) <= 1000)) {
+            buffer = _cache.date + separator;
+        } else {
+            String d = "20" + _parse(_watch.getYear(), 24, 99, "-");
+            if (d.length() != 5) {
+                _resetCache();
+                return false;
+            }
+            d += _parse(_watch.getMonth(x), 1, 12, "-");
+            if (d.length() != 8) {
+                _resetCache();
+                return false;
+            }
+            d += _parse(_watch.getDate(), 1, 31, "");
+            if (d.length() != 10) {
+                _resetCache();
+                return false;
+            }
+            buffer = d + separator; _cache.date = d; _cache.msDate = ms;
+        }
+    }
+    if (format == DATE_TIME || format == TIME_ONLY) {
+        if (_cache.msTime && ((ms - _cache.msTime) <= 1000)) {
+            buffer += _cache.time;
+        } else {
+            String t = _parse(_watch.getHour(x, x), 0, 23, ":");
+            if (t.length() != 3) {
+                _resetCache();
+                return false;
+            }
+            t += _parse(_watch.getMinute(), 0, 59, ":");
+            if (t.length() != 6) {
+                _resetCache();
+                return false;
+            }
+            t += _parse(_watch.getSecond(), 0, 59, "");
+            if (t.length() != 8) {
+                _resetCache();
+                return false;
+            }
+            buffer += t; _cache.time = t; _cache.msTime = ms;
+        }
+    }
+    return true;
 }
 
 /**
@@ -103,16 +123,23 @@ String Watch::now(
  *                 to be called when the temperature changes.
  */
 void Watch::log(String message, bool success) {
-    String timestamp = now();
-    Serial.println(
-        timestamp + " @ " + (success ? "Debug" : "Error") + " -> " + message
-    );
+    String line = now() + " @ " + (success ? "Debug" : "Error") + " -> " + message;
+    Serial.println(line);
+    if (_logSink) _logSink(line);
+}
+
+void Watch::onLog(
+    std::function<void(String)> sink
+) {
+    _logSink = sink;
 }
 
 void Watch::onTemperatureChange(
     std::function<void(float)> callback
 ) {
+    if (_rtcLock) xSemaphoreTake(_rtcLock, portMAX_DELAY);
     float temperature = _watch.getTemperature();
+    if (_rtcLock) xSemaphoreGive(_rtcLock);
     if (temperature >= -100 && temperature <= 100) {
         if (_oldTemperature != temperature) {
             _oldTemperature = temperature;

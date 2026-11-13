@@ -42,6 +42,8 @@ export default function AttendanceLayout() {
         pendingDeviceIds,
         handleRemoveDevice,
         handleRepairDevice,
+        handleDebugDevice,
+        handleCloseLogDialog,
         handleDeviceEmployees,
         handleRestoreDevice,
         removeConfirmOpen,
@@ -54,7 +56,6 @@ export default function AttendanceLayout() {
         handleCancelRestore,
         handleConfirmRestore,
         logDialogOpen,
-        setLogDialogOpen,
         logDialogTitle,
         logContent,
         logDone,
@@ -148,9 +149,7 @@ export default function AttendanceLayout() {
                     <ContentDialog
                         isOpen={logDialogOpen}
                         title={logDialogTitle}
-                        onCancel={() => {
-                            setLogDialogOpen(false);
-                        }}
+                        onCancel={handleCloseLogDialog}
                         cancelDisabled={!logDone}
                     >
                         <Box
@@ -296,6 +295,7 @@ export default function AttendanceLayout() {
                     onEdit={handleEditDevice}
                     onEmployees={handleDeviceEmployees}
                     onRepair={handleRepairDevice}
+                    onDebug={handleDebugDevice}
                     onRestore={handleRestoreDevice}
                     onRemove={handleRemoveDevice}
                 />

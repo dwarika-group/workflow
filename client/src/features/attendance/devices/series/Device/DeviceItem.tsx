@@ -5,6 +5,7 @@ import { formatShortDate } from 'components';
 import { ContentCard } from 'components';
 import { isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
 import { findCountryForTimezone } from 'features/attendance/devices/dialog/Device';
+import { countryChip } from './DeviceItem.model';
 
 export default memo(function DeviceItem({ item, isMenuOpen, index, pending, onMenuOpen }: DeviceItemProps) {
     const dateLabel = item.created_at ? formatShortDate(item.created_at) : '—';
@@ -23,7 +24,7 @@ export default memo(function DeviceItem({ item, isMenuOpen, index, pending, onMe
             onMenuOpen={onMenuOpen}
             menuDisabled={!hasMenuOptions || !!pending}
             leftChip={{ label: dateLabel }}
-            rightChip={country ? { label: country.code, tooltip: country.name } : undefined}
+            rightChip={country ? countryChip(country.name) : undefined}
         />
     );
 });

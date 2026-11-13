@@ -282,12 +282,12 @@ Each device card shows:
 - the device's name;
 - its MAC address (hover to see the serial number);
 - the date it was added;
-- a chip with the dialling code of its country (hover for the country name).
+- a chip with the name of its country. A name longer than 10 characters is shortened; hover over it to see the full name.
 
 Other things to know:
 
 - Use the search bar to find a device by name, MAC address, serial number, Wi-Fi network name or country.
-- The options menu on each card lists **Employees**, **Preview**, **Modify**, **Restore**, **Repair** and **Remove**.
+- The options menu on each card lists **Employees**, **Preview**, **Modify**, **Restore**, **Repair**, **Debug** and **Remove**.
 - The **System** entry from Chapter 2 is not listed here. It cannot be removed.
 - When no device has been added yet, the tab reads *Nothing here yet*.
 
@@ -328,7 +328,7 @@ If anything fails, the registration is rolled back. You see *Failed to connect t
 **Preview**
 
 - Open the device's options menu and select **Preview**.
-- You see its **Device details**, read-only.
+- The **Preview device** dialog opens, read-only.
 - No Bluetooth connection is made.
 
 **Modify**
@@ -336,7 +336,7 @@ If anything fails, the registration is rolled back. You see *Failed to connect t
 1. Open the device's options menu and select **Modify**.
 2. Choose the device in your browser's Bluetooth picker.
 3. The app connects and checks the device's identity before it lets you edit. If it does not match, you see *Device ID did not match*. The device must be on and in range.
-4. Change the **Name**, **Country**, **Wi-Fi SSID** or **Wi-Fi Password**.
+4. In the **Modify device** dialog, change the **Name**, **Country**, **Wi-Fi SSID** or **Wi-Fi Password**.
 5. Save. A **30-second undo window** opens.
 6. When the window ends, the new name and Wi-Fi details are sent to the device over Bluetooth. The record is updated on the server.
 
@@ -385,3 +385,17 @@ When an action finishes, the device restarts.
 
 - A successful run ends with a line such as *$ repair complete ✓*.
 - If something goes wrong, the log ends with *! error: …* instead. The device keeps its place in the list.
+
+## 4.5 Debug
+
+**Debug** shows the device's own log, live, in the same terminal-style view.
+
+1. Open the device's options menu and select **Debug**.
+2. Choose the device in your browser's Bluetooth picker. The app checks that it is the right device.
+3. The **Debug device** dialog opens. It first shows the device's most recent log lines, then each new line as it happens.
+4. Close the dialog to stop. The app disconnects from the device.
+
+- Nothing on the device changes. It keeps recording attendance as usual.
+- The lines are the ones the device prints on its serial port, such as *2026-11-13T09:30:00 @ Debug -> …*.
+- If the device's firmware is older than this feature, the log says *! device firmware has no live logs, update it first*.
+- If the device switches off or goes out of range, the log ends with *! device disconnected*.

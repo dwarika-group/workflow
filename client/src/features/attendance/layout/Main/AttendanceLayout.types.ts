@@ -6,6 +6,8 @@ export interface BleMessage {
     wifi_ssid_suggestion?: string;
     employee_id?: string;
     message?: string;
+    line?: string;
+    error?: string;
     content?: string;
     success?: boolean;
     done?: boolean;

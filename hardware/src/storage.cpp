@@ -332,6 +332,11 @@ void Storage::processScan(
     String id,
     std::function<void(ScanStatus)> callback
 ) {
+    if (today == "NaN" || timestamp == "NaN") {
+        _watch.log("processScan(): Clock is not set, punch not recorded.", false);
+        callback(SCAN_FAILED);
+        return;
+    }
     String row = getRow(CSV_DIR "/employees.csv", id);
     if (row.isEmpty()) {
         callback(SCAN_FAILED);
@@ -357,7 +362,7 @@ void Storage::processScan(
             updateRow(CSV_DIR "/employees.csv", id, values1);
             setRow(CSV_DIR "/queue.csv", timestamp, values2);
             _watch.log("parsePunch(): id: " + id);
-            _watch.log("parsePunch(): row: " + row);
+            _watch.log("parsePunch(): previous punch: " + (datetime == "NaN" ? String("none") : datetime) + ", new punch: " + timestamp + " " + status);
         }
     }
 }

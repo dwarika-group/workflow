@@ -2,6 +2,8 @@
 
 void setup() {
     Serial.begin(57600);
+    logLock = xSemaphoreCreateMutex();
+    Watch::onLog(recordLog);
     buzzer.begin();
     connections["STORAGE"] = storage.begin();
     network.begin(storage);
@@ -13,7 +15,10 @@ void setup() {
 
     String today = watch.now(watch.DATE_ONLY);
 
-    if (today != "NaN" && today != storage.env("LAST_BOOT")) {
+    if (today == "NaN") {
+        isFirstBoot = true;
+        watch.log("setup(): Clock is not set, time will sync once WiFi connects.", false);
+    } else if (today != storage.env("LAST_BOOT")) {
         isFirstBoot = true;
         storage.setEnv("LAST_BOOT", today);
         watch.log("setup(): First boot of the day.");
@@ -54,12 +59,12 @@ void setup() {
 }
 
 void loop() {
-    if (!(defer.occupied(2) || defer.occupied(3) || defer.occupied(4))) {
+    if (!(defer.occupied(scanTask(storage.SCAN_SUCCESS)) || defer.occupied(scanTask(storage.SCAN_ABORTED)) || defer.occupied(scanTask(storage.SCAN_FAILED)))) {
         if (scanInterrupts[0] && scanInterrupts[1] && scanInterrupts[2]) {
             scanner.scan([](String id) {
                 storage.processScan(watch.now(watch.DATE_ONLY), watch.now(), id,
                     [](Storage::ScanStatus status) {
-                        defer.queue(status + 2, [status]() {
+                        defer.queue(scanTask(status), [status]() {
                             display.render(storage, watch, scanIcons[status]);
                             buzzer.buzz();
                         });
@@ -84,7 +89,7 @@ void loop() {
         watch.log("loop(): defer.execute(1): Rendered vendor logo.");
     });
 
-    defer.execute(storage.SCAN_SUCCESS, 1000, []() {
+    defer.execute(scanTask(storage.SCAN_SUCCESS), 1000, []() {
         display.write(storage, watch, watch.now(watch.TIME_ONLY).substring(0, 5), 3);
         delay(1500);
         display.render(storage, watch, "verified");
@@ -93,14 +98,14 @@ void loop() {
         watch.log("loop(): defer.execute(2): Attendance recorded.");
     });
 
-    defer.execute(storage.SCAN_ABORTED, 2500, []() {
+    defer.execute(scanTask(storage.SCAN_ABORTED), 2500, []() {
         display.render(storage, watch, "verified");
         delay(500);
         display.render(storage, watch, "vendor");
         watch.log("loop(): defer.execute(3): Skipped duplicate punch.");
     });
 
-    defer.execute(storage.SCAN_FAILED, 2500, []() {
+    defer.execute(scanTask(storage.SCAN_FAILED), 2500, []() {
         watch.log("loop(): defer.execute(4): Restarting Megatron...");
         ESP.restart();
     });
@@ -116,6 +121,63 @@ void loop() {
 
     buzzer.async();
     display.tickScroll();
+    flushLogs();
+}
+
+int scanTask(Storage::ScanStatus status) {
+    return status + 2;
+}
+
+void recordLog(String line) {
+    if (!logLock) return;
+    xSemaphoreTake(logLock, portMAX_DELAY);
+    for (unsigned int start = 0; start == 0 || start < line.length(); start += LOG_LINE_MAX_CHARS) {
+        String part = line.substring(start, start + LOG_LINE_MAX_CHARS);
+        logBacklog.push_back(part);
+        if (logBacklog.size() > LOG_BACKLOG_LINES) logBacklog.pop_front();
+        if (logStreaming) {
+            logOutbox.push_back(part);
+            if (logOutbox.size() > LOG_OUTBOX_LINES) logOutbox.pop_front();
+        }
+    }
+    xSemaphoreGive(logLock);
+}
+
+void startLogStream() {
+    xSemaphoreTake(logLock, portMAX_DELAY);
+    logOutbox.assign(logBacklog.begin(), logBacklog.end());
+    logStreaming = true;
+    xSemaphoreGive(logLock);
+}
+
+void stopLogStream() {
+    xSemaphoreTake(logLock, portMAX_DELAY);
+    logStreaming = false;
+    logOutbox.clear();
+    xSemaphoreGive(logLock);
+}
+
+void flushLogs() {
+    if (!logStreaming) return;
+    if (!network.bleClientConnected) {
+        stopLogStream();
+        return;
+    }
+    if (millis() - logFlushedAt < LOG_FLUSH_INTERVAL_MS) return;
+    logFlushedAt = millis();
+    std::vector<String> lines;
+    xSemaphoreTake(logLock, portMAX_DELAY);
+    while (!logOutbox.empty() && lines.size() < LOG_FLUSH_BATCH) {
+        lines.push_back(logOutbox.front());
+        logOutbox.pop_front();
+    }
+    xSemaphoreGive(logLock);
+    for (const String& line : lines) {
+        sendJson([&line](JsonDocument& d) {
+            d["action"] = "log";
+            d["line"] = line;
+        });
+    }
 }
 
 bool httpRequest(
@@ -127,7 +189,11 @@ bool httpRequest(
     if (network.details.connected) {
         int httpCode;
         bool isSuccess;
-        _httpClient.begin(url);
+        if (!_httpClient.begin(url)) {
+            watch.log("httpRequest(): Invalid URL.", false);
+            onSuccess(false, 0, "");
+            return false;
+        }
         _httpClient.setReuse(true);
         _httpClient.setTimeout(60000);
         _httpClient.addHeader("User-Agent", "ESP32HTTPClient");
@@ -149,6 +215,9 @@ bool httpRequest(
         onSuccess(isSuccess, httpCode, response);
         watch.log("httpRequest(): isSuccess: " + sBool(isSuccess), isSuccess);
         watch.log("httpRequest(): httpCode: " + String(httpCode));
+        if (httpCode < 0) {
+            watch.log("httpRequest(): " + HTTPClient::errorToString(httpCode) + ", free heap: " + String(ESP.getFreeHeap()) + ", largest block: " + String(ESP.getMaxAllocHeap()), false);
+        }
         return isSuccess;
     }
     watch.log("httpRequest(): Failed because WiFi is not connected.", false);
@@ -187,10 +256,10 @@ void submitData(void* _) {
                         if (isFirstBoot) {
                             if (updateWatch()) {
                                 watch.log("submitData(): Time synced via API.");
+                                isFirstBoot = false;
                             } else {
-                                watch.log("submitData(): Time sync failed.", false);
+                                watch.log("submitData(): Time sync failed, will retry.", false);
                             }
-                            isFirstBoot = false;
                         }
                         String apiUrl = storage.env("api_url");
                         String deviceId = storage.env("device_id");
@@ -281,7 +350,7 @@ bool updateWatch() {
 }
 
 bool restartDevice() {
-    defer.queue(4, []() {
+    defer.queue(scanTask(storage.SCAN_FAILED), []() {
         display.render(storage, watch, "restart");
         buzzer.buzz();
         watch.log("restartDevice(): Megatron restart queued.");
@@ -606,6 +675,14 @@ void registerHandlers() {
                 });
             });
             sendJson([](JsonDocument& d) { d["success"] = true; d["action"] = "restore"; d["done"] = true; });
+
+        } else if (action == "logs_start") {
+            startLogStream();
+            sendJson([](JsonDocument& d) { d["success"] = true; d["action"] = "logs_start"; });
+
+        } else if (action == "logs_stop") {
+            stopLogStream();
+            sendJson([](JsonDocument& d) { d["success"] = true; d["action"] = "logs_stop"; });
 
         } else {
             watch.log("registerHandlers(): unknown action: " + action, false);

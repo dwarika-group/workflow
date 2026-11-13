@@ -2,6 +2,8 @@
 #define watch_h
 
 #include <Arduino.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <DS3231.h>
 
 /**
@@ -60,7 +62,14 @@ class Watch {
 
         void log(String message, bool success = true);
 
+        static void onLog(
+            std::function<void(String)> sink
+        );
+
     private:
+        static std::function<void(String)> _logSink;
+        static SemaphoreHandle_t _rtcLock;
+
         struct Cache {
             String date; ///< Cached date.
             String time; ///< Cached time.
@@ -95,6 +104,8 @@ class Watch {
          *         Returns an empty string if `w` is out of the range.
          */
         String _parse(byte w, byte x, byte y, String z);
+
+        bool _read(Format format, String& buffer);
 };
 
 #endif

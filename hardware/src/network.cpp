@@ -17,9 +17,10 @@ public:
     }
 };
 
-Network::Network() : bleClientConnected(false), _bleServer(nullptr), _txChar(nullptr), _rxChar(nullptr) {}
+Network::Network() : bleClientConnected(false), _bleServer(nullptr), _txChar(nullptr), _rxChar(nullptr), _sendLock(nullptr) {}
 
 void Network::begin(Storage& storage) {
+    _sendLock = xSemaphoreCreateMutex();
     uint64_t chipId = ESP.getEfuseMac();
     char id[8];
     snprintf(id, sizeof(id), "%07llx", chipId & 0xFFFFFFFULL);
@@ -85,8 +86,10 @@ void Network::onMessage(
 
 void Network::send(String message) {
     if (_txChar && bleClientConnected) {
+        if (_sendLock) xSemaphoreTake(_sendLock, portMAX_DELAY);
         _txChar->setValue(message.c_str());
         _txChar->notify();
+        if (_sendLock) xSemaphoreGive(_sendLock);
     }
 }
 

@@ -2,6 +2,8 @@
 #define network_h
 
 #include <Arduino.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <WiFi.h>
 #include <BLEDevice.h>
 #include <BLEServer.h>
@@ -67,6 +69,7 @@ class Network {
         BLECharacteristic* _rxChar;
         std::function<void(String)> _messageCallback;
         String _serialNumber;
+        SemaphoreHandle_t _sendLock;
 
         void _startBLE(String name);
         void _connectWiFi(String ssid, String password);

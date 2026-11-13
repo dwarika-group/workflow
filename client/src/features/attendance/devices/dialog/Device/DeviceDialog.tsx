@@ -38,7 +38,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
         <ContentDialog
             isOpen={isOpen}
             title={
-                frozenMode === 'view' ? 'Device details' : frozenMode === 'create' ? 'Create device' : 'Modify device'
+                frozenMode === 'view' ? 'Preview device' : frozenMode === 'create' ? 'Create device' : 'Modify device'
             }
             type={frozenMode === 'edit' ? 'modify' : 'create'}
             confirmLabel="Save"
@@ -78,7 +78,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                         required={!isView}
                         disabled={isView}
                         label="Country"
-                        options={countries.map((c) => ({ label: `${c.name} (${c.code})`, value: c.code }))}
+                        options={countries.map((c) => ({ label: c.name, value: c.code }))}
                         value={countryCode}
                         onChange={(v) => {
                             setCountryCode(v);

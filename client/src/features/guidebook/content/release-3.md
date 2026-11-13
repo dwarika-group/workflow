@@ -11,6 +11,7 @@ Highlights:
 - Tasks due today or overdue are reminded every hour, tasks due later every 3 hours.
 - A new **Task Reminders** setting turns an employee's task reminders on or off.
 - When something fails, the message now says why in a few words.
+- The sign-in screen now fades through photos of the office, a new one every 3 seconds.
 
 As with every update, you need to sign in again after updating.
 

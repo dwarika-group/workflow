@@ -15,7 +15,15 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForwardTwoTone';
 import { TooltipButton } from 'components';
 import { hiddenDialogSx } from 'components/Dialog/stack';
 import { APP_SPACING } from 'config/theme';
-import { OTP_BOX_SIZE, PHONE_MAX_LENGTH, CONTENT_WIDTH, DIALOG_WIDTH, APP_SPACING_PX } from './LoginDialog.model';
+import {
+    OTP_BOX_SIZE,
+    PHONE_MAX_LENGTH,
+    CONTENT_WIDTH,
+    DIALOG_WIDTH,
+    APP_SPACING_PX,
+    BACKDROP_PHOTOS,
+    backdropAnimation,
+} from './LoginDialog.model';
 import { useLoginDialogViewModel } from './LoginDialog.viewmodel';
 import type { LoginDialogProps } from './LoginDialog.types';
 import { PhoneNumberPicker } from 'components';
@@ -67,9 +75,7 @@ export function LoginDialog(props: LoginDialogProps) {
         >
             <Box
                 sx={{
-                    backgroundImage: 'url(/backdrop.png)',
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
+                    bgcolor: 'common.black',
                     px: 4,
                     pt: 3,
                     pb: 3,
@@ -88,6 +94,22 @@ export function LoginDialog(props: LoginDialogProps) {
                     },
                 }}
             >
+                {BACKDROP_PHOTOS.map((url, index) => (
+                    <Box
+                        key={url}
+                        aria-hidden
+                        sx={{
+                            position: 'absolute',
+                            inset: 0,
+                            backgroundImage: `url(${url})`,
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center',
+                            opacity: index === 0 ? 1 : 0,
+                            animation: backdropAnimation(index),
+                            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+                        }}
+                    />
+                ))}
                 <Avatar
                     src="/favicon.svg"
                     sx={{

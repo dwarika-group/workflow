@@ -1,6 +1,6 @@
 # Chapter 1 — About This Release
 
-Release 3 is the next release. It is **not live yet**. It includes every change made after Release 2, up to **12 November 2026**.
+Release 3 is the third release of the app. It includes every change made after Release 2.
 
 Highlights:
 
@@ -11,7 +11,7 @@ Highlights:
 - Tasks due today or overdue are reminded every hour, tasks due later every 3 hours.
 - A new **Task Reminders** setting turns an employee's task reminders on or off.
 
-As with every update, you will need to sign in again once it is released.
+As with every update, you need to sign in again after updating.
 
 ---
 

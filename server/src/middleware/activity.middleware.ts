@@ -7,9 +7,8 @@ export const trackActivity = (req: Request, res: Response, next: NextFunction): 
         const employeeId = req.user?.id;
         if (!employeeId) return;
 
-        const route = req.originalUrl.split('?')[0]!;
-        createActivity(employeeId, route).catch((e: Error) =>
-            logger.error(`[ActivityTracking] Failed to record ${route} for ${employeeId}: ${e.message}`),
+        createActivity(employeeId).catch((e: Error) =>
+            logger.error(`[ActivityTracking] Failed to record activity for ${employeeId}: ${e.message}`),
         );
     });
     next();

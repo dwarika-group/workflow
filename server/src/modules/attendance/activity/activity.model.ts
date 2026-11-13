@@ -1,8 +1,8 @@
 import { prisma } from 'config/database.config';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 
-export const createActivity = (employeeId: string, route: string): Promise<void> =>
-    prisma.employeeActivity.create({ data: { employee_id: employeeId, route } }).then(() => undefined);
+export const createActivity = (employeeId: string): Promise<void> =>
+    prisma.employeeActivity.create({ data: { employee_id: employeeId } }).then(() => undefined);
 
 export const findUnexecutedBefore = (cutoff: Date) =>
     prisma.employeeActivity.findMany({

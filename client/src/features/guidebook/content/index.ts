@@ -124,7 +124,7 @@ const guides: GuideDefinition[] = [
         key: 'release-3',
         title: 'Release 3',
         description:
-            'The next release, with every change after Release 2. Sign-in codes arrive faster, task reminders are smarter, and Undo shows the full effect of a change straight away.',
+            'The third release, with every change after Release 2. Sign-in codes arrive faster, task reminders are smarter, and Undo shows the full effect of a change straight away.',
         date: '12-11-2026',
         file: 'release-3.md',
         chapters: 3,

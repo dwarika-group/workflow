@@ -85,7 +85,7 @@ describe('attendance made overnight from app activity', () => {
         const activity = await Promise.all(
             [9, 18].map((hour) =>
                 prisma.employeeActivity.create({
-                    data: { employee_id: employee.id, route: '/checklists', created_at: yesterdayAt(hour) },
+                    data: { employee_id: employee.id, created_at: yesterdayAt(hour) },
                     select: { id: true, created_at: true },
                 }),
             ),

@@ -878,7 +878,6 @@ model EmployeeActivity {
   id          String    @id() @default(cuid())
   employee_id String
   employee    Employee  @relation(fields: [employee_id], references: [id])
-  route       String    @db.VarChar(250)
   executed_at DateTime?
   created_at  DateTime  @default(now())
   updated_at  DateTime  @default(now()) @updatedAt()

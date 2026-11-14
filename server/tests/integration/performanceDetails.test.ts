@@ -2,7 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
 import { stepSettingCreates } from 'util/settings.util';
 import { invalidateDetails, listDetails } from 'modules/performance/details/details.service';
-import { createScope, pickEmployees } from '../fixtures';
+import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
+import { createBlueprint, createEmployee, createProject, createRow, createScope, pickEmployees } from '../fixtures';
 
 let scope = createScope();
 let checklistTaskIds: string[] = [];
@@ -16,9 +17,10 @@ afterEach(async () => {
 });
 
 const inDays = (n: number) => new Date(Date.now() + n * 86400000);
+const inHours = (n: number) => new Date(Date.now() + n * 3600000);
 
 describe('performance details', () => {
-    it('classifies checklist tasks as unplanned, delegated or repeating, and splits pending from delayed', async () => {
+    it('classifies checklist tasks as unplanned, delegated or repeating, and marks undone ones pending and late ones delayed', async () => {
         const [self, other] = await pickEmployees(2);
 
         const rule = await prisma.checklistTaskRepeating.create({
@@ -65,9 +67,17 @@ describe('performance details', () => {
                 {
                     assigner_id: self!.id,
                     doer_id: self!.id,
-                    name: 'Already completed task',
+                    name: 'Completed after its date',
                     priority: 'LOW',
                     planned_at: inDays(-1),
+                    completed_at: new Date(),
+                },
+                {
+                    assigner_id: self!.id,
+                    doer_id: self!.id,
+                    name: 'Completed on time',
+                    priority: 'LOW',
+                    planned_at: inDays(1),
                     completed_at: new Date(),
                 },
             ],
@@ -85,7 +95,7 @@ describe('performance details', () => {
         });
         expect(byName.get('Self-assigned overdue task')).toMatchObject({
             source: 'Checklists/Unplanned',
-            status: 'DELAYED',
+            status: 'PENDING',
         });
         expect(byName.get('Assigned by someone else')).toMatchObject({
             source: 'Checklists/Delegated',
@@ -95,9 +105,75 @@ describe('performance details', () => {
             source: 'Checklists/Repeating',
             status: 'PENDING',
         });
-        expect(byName.has('Already completed task')).toBe(false);
+        expect(byName.get('Completed after its date')).toMatchObject({
+            source: 'Checklists/Unplanned',
+            status: 'DELAYED',
+        });
+        expect(byName.has('Completed on time')).toBe(false);
 
         await prisma.checklistTaskRepeating.delete({ where: { id: rule.id } });
+    });
+
+    it('lists exactly the tasks the report counts as incomplete', async () => {
+        const employee = await createEmployee(scope, 'details report');
+
+        const checklist = await prisma.checklistTask.createManyAndReturn({
+            data: [
+                { name: 'Not done, due later', planned_at: inDays(1) },
+                { name: 'Not done, overdue', planned_at: inDays(-2) },
+                { name: 'Done on time', planned_at: inDays(1), completed_at: new Date() },
+                { name: 'Done late', planned_at: inDays(-2), completed_at: new Date() },
+            ].map((t) => ({ ...t, assigner_id: employee.id, doer_id: employee.id, priority: 'LOW' as const })),
+            select: { id: true, name: true },
+        });
+        checklistTaskIds = checklist.map((r) => r.id);
+
+        const target = await createBlueprint(scope, 'details link target', [{}], employee.id);
+        const blueprint = await createBlueprint(
+            scope,
+            'details report',
+            [{}, {}, {}, { utility: true }, { type: 'LINK', linkBlueprintId: target.id }],
+            employee.id,
+        );
+        await prisma.pipelineBlueprintStepDoer.create({
+            data: { step_id: blueprint.steps[4]!.id, doer_id: employee.id },
+        });
+        const project = await createProject(scope, blueprint.id, 'details report');
+        const states = [
+            { planned: inHours(-1) },
+            { planned: inHours(1), completed: new Date() },
+            { planned: inHours(-2), completed: new Date() },
+            { planned: inHours(-1) },
+            { planned: inHours(-1) },
+        ];
+        const row = await createRow(
+            project.id,
+            blueprint.id,
+            blueprint.steps.map((s) => s.id),
+            (i) => states[i]!,
+        );
+        const chainlist = row.tasks;
+
+        const checklistId = (name: string) => checklist.find((t) => t.name === name)!.id;
+        await invalidateAnalyze(employee.id);
+        const from = inDays(-7);
+        const to = inDays(7);
+        const report = await analyzeEmployee(employee.id, { from, to });
+        const { details } = await listDetails(employee.id, from, to, 1);
+
+        expect(new Map(details.map((d) => [d.id, d.status]))).toEqual(
+            new Map([
+                [checklistId('Not done, due later'), 'PENDING'],
+                [checklistId('Not done, overdue'), 'PENDING'],
+                [checklistId('Done late'), 'DELAYED'],
+                [chainlist[0]!.id, 'PENDING'],
+                [chainlist[2]!.id, 'DELAYED'],
+            ]),
+        );
+        expect(report.assignments).toEqual({ assigned: 7, completed: 4, incomplete: 3 });
+        expect(report.deadlines).toEqual({ assigned: 4, completed: 2, incomplete: 2 });
+        expect(details.filter((d) => d.status === 'PENDING')).toHaveLength(report.assignments.incomplete);
+        expect(details.filter((d) => d.status === 'DELAYED')).toHaveLength(report.deadlines.incomplete);
     });
 
     it('names and sources a chainlist task by its step, blueprint and project', async () => {

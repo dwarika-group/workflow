@@ -63,13 +63,17 @@ export const stepTaskAssigneeWhere = (employeeId: string): Prisma.ChainlistRowTa
     OR: [{ doer_id: employeeId }, { doer_id: null, step: { doers: { some: { doer_id: employeeId } } } }],
 });
 
-export const pendingStepTaskWhere = async (employeeId: string): Promise<Prisma.ChainlistRowTaskWhereInput> => ({
+export const actionableStepTaskWhere = async (employeeId: string): Promise<Prisma.ChainlistRowTaskWhereInput> => ({
     ...stepTaskAssigneeWhere(employeeId),
     step: { type: { not: 'LINK' }, ...stepFlagIs(STEP_SETTING_TYPE.UTILITY_MODE, false) },
     planned_at: { not: null },
-    completed_at: null,
     cancelled_at: null,
     project: await projectDoerListWhere(employeeId),
+});
+
+export const pendingStepTaskWhere = async (employeeId: string): Promise<Prisma.ChainlistRowTaskWhereInput> => ({
+    ...(await actionableStepTaskWhere(employeeId)),
+    completed_at: null,
 });
 
 const findDoerIdsInBlueprints = (blueprintIds: string[]): Promise<string[]> =>

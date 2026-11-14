@@ -1,7 +1,7 @@
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 
 export const DETAILS_KEY = (employeeId: string, from: string, to: string): string =>
-    `performance:details:${employeeId}:v2:${from}:${to}`;
+    `performance:details:${employeeId}:v3:${from}:${to}`;
 export const DETAILS_EMPLOYEE_PATTERN = (employeeId: string): string => `performance:details:${employeeId}:*`;
 
 export { REDIS_TTL, PAGE_SIZE };
@@ -22,3 +22,7 @@ export const CHAINLIST_TASK_SELECT = {
     project: { select: { name: true } },
     blueprint: { select: { name: true } },
 };
+
+export const CHECKLIST_REPORT_TASK_SELECT = { ...CHECKLIST_TASK_SELECT, completed_at: true };
+
+export const CHAINLIST_REPORT_TASK_SELECT = { ...CHAINLIST_TASK_SELECT, completed_at: true };

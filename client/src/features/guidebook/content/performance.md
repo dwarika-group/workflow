@@ -9,7 +9,7 @@ The Performance section has three tabs. The app remembers the tab you used last 
 | Tab | What it does |
 | --- | --- |
 | **Analyze** | Creates a performance report for an employee over a chosen period. The report breaks their work into assignments, deadlines and attendance. It combines all three into one score and one grade. |
-| **Details** | Lists the tasks from the same period that the employee has not completed yet. These are the tasks counted as **Incomplete** on the Assignments card. Each one is marked **Pending** or **Delayed**. See Chapter 5. |
+| **Details** | Lists the tasks from the same period that the report counts as **Incomplete**. Tasks not done yet are marked **Pending**. Tasks done after their deadline are marked **Delayed**. See Chapter 5. |
 | **Discredits** | A log of penalty entries raised against an employee. Each entry takes points off their score. See Chapter 6. |
 
 Assignments and deadlines are counted for two kinds of work:
@@ -180,6 +180,7 @@ How to read the score:
 **These steps are never counted:**
 
 - Utility steps (steps with Utility Mode on).
+- Link steps. The work happens in the blueprint they link to, not in the link step itself.
 - Steps that have not been reached yet (no planned time).
 - Steps in projects the employee is not allowed to work on. This is decided by the project's whitelist or blacklist.
 
@@ -305,7 +306,12 @@ Scores are not rounded before the grade is chosen. So the bands run without gaps
 
 # Chapter 5 — Details
 
-The **Details** tab lists the tasks the employee has not completed yet in the period of the current report. These are exactly the tasks counted as **Incomplete** on the Assignments card.
+The **Details** tab lists every task the current report counts as **Incomplete**:
+
+- tasks not done yet, marked **Pending**. These are the **Incomplete** count on the Assignments card;
+- tasks done after their deadline, marked **Delayed**. These are the **Incomplete** count on the Deadlines card.
+
+So the number of Pending entries matches the Assignments card, and the number of Delayed entries matches the Deadlines card.
 
 - It always follows the report. Generate a new report and the list changes with it.
 - The tab is read-only.
@@ -333,15 +339,15 @@ For example, a chainlist step in the Onboarding blueprint, for the project Acme 
 
 | Status | Meaning |
 | --- | --- |
-| Pending | Not done yet, but not overdue. A checklist task due today or later, or a chainlist step whose planned time has not passed. |
-| Delayed | Not done and overdue. A checklist task whose date is before today, or a chainlist step whose planned time has passed. |
+| Pending | Not done yet. This includes tasks that are already overdue. |
+| Delayed | Done, but after its deadline. A checklist task completed after its date, or a chainlist step completed after its planned time. |
 
 The list:
 
 - Entries are ordered by planned date, earliest first.
 - More entries load as you scroll.
 - A badge on the tab counts the entries loaded so far.
-- When nothing is outstanding, the tab shows **No pending tasks**.
+- When there is nothing pending or delayed, the tab shows **No pending tasks**.
 
 ---
 

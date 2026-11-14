@@ -70,7 +70,7 @@ const guides: GuideDefinition[] = [
         title: 'Performance',
         description:
             'Generate performance reports, review scores and grades per employee, then issue discredits where needed. Track how individuals perform over time and maintain a complete record of all assessments.',
-        date: '04-11-2026',
+        date: '14-11-2026',
         file: 'performance.md',
         chapters: 6,
         type: 'others',
@@ -125,7 +125,7 @@ const guides: GuideDefinition[] = [
         title: 'Release 3',
         description:
             'The third release, with every change after Release 2. Sign-in codes arrive faster, task reminders are smarter, and Undo shows the full effect of a change straight away.',
-        date: '13-11-2026',
+        date: '14-11-2026',
         file: 'release-3.md',
         chapters: 3,
         type: 'changelog',

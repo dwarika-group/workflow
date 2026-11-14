@@ -3,6 +3,7 @@ import { err } from 'util/errors.util';
 import { summarizeAttendance } from 'modules/attendance/records/records.service';
 import { toZonedUTCDay, toZonedUTCDayEnd } from 'util/timezone.util';
 import { invalidateDetails } from 'modules/performance/details/details.service';
+import { isChainlistTaskLate, isChecklistTaskLate } from 'modules/performance/performance.model';
 import { REDIS_TTL, ANALYZE_KEY, ANALYZE_EMPLOYEE_PATTERN } from './analyze.constants';
 import type { AnalyzeResult } from './analyze.types';
 import { findChainlistRowTasksInRange, findEmployeeBasic, findTasksInRange } from './analyze.model';
@@ -30,11 +31,8 @@ const buildAnalysis = async (
     const completed = completedTasks.length;
     const incomplete = total - completed;
 
-    const completedChecklist = checklistTasks.filter((t) => t.completed_at);
-    const completedChainlist = chainlistRowTasks.filter((t) => t.completed_at);
     const delayed =
-        completedChecklist.filter((t) => t.completed_at! > toZonedUTCDayEnd(t.planned_at)).length +
-        completedChainlist.filter((t) => t.completed_at! > t.planned_at!).length;
+        checklistTasks.filter(isChecklistTaskLate).length + chainlistRowTasks.filter(isChainlistTaskLate).length;
     const ontime = completed - delayed;
 
     return {

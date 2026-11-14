@@ -1,7 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { projectDoerAuthorizedWhere, stepTaskAssigneeWhere } from 'modules/chainlists/chainlists.model';
-import { STEP_SETTING_TYPE, stepFlagIs } from 'util/settings.util';
+import { reportChainlistTasksWhere, reportChecklistTasksWhere } from 'modules/performance/performance.model';
 
 const TASK_RANGE_SELECT = { id: true, planned_at: true, completed_at: true };
 
@@ -20,25 +19,16 @@ export const findEmployeeBasic = (employeeId: string) =>
 
 export const findTasksInRange = (employeeId: string, start: Date, end: Date): Promise<ChecklistRangeRow[]> =>
     prisma.checklistTask.findMany({
-        where: {
-            doer_id: employeeId,
-            planned_at: { gte: start, lte: end },
-        },
+        where: reportChecklistTasksWhere(employeeId, start, end),
         select: TASK_RANGE_SELECT,
     });
 
-export const findChainlistRowTasksInRange = (
+export const findChainlistRowTasksInRange = async (
     employeeId: string,
     start: Date,
     end: Date,
 ): Promise<ChainlistRangeRow[]> =>
     prisma.chainlistRowTask.findMany({
-        where: {
-            ...stepTaskAssigneeWhere(employeeId),
-            step: stepFlagIs(STEP_SETTING_TYPE.UTILITY_MODE, false),
-            planned_at: { gte: start, lte: end },
-            cancelled_at: null,
-            project: projectDoerAuthorizedWhere(employeeId),
-        },
+        where: await reportChainlistTasksWhere(employeeId, start, end),
         select: TASK_RANGE_SELECT,
     });

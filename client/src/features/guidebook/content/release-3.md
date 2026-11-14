@@ -30,6 +30,8 @@ As with every update, you need to sign in again after updating.
 - A new employee no longer stays greyed out when the live update is late.
 - New discredits now show at the top of the list, where they stay after saving. Before, they showed at the bottom first.
 - Performance **Details** now lists the same pending steps you see in Workspace. Before, it could also list link steps, which nobody can act on.
+- Performance **Details** now matches the report. Tasks not done yet show as **Pending**, and tasks done after their deadline show as **Delayed**. Before, late tasks were missing, so the list could be shorter than the **Incomplete** counts on the Assignments and Deadlines cards.
+- Link steps no longer count in a performance report. Before, a link step with doers counted as their task, although nobody can act on a link step.
 - A failed change now shows the reason it was refused, for example *Office closed on 2026-12-25.* Before, most failures only said *Failed to …*.
 - Error messages are now short and to the point.
 - The options menu on a holiday whose date has passed is now disabled. Before, you could pick a new status, and it was refused only when Undo ended.

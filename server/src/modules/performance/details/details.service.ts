@@ -1,8 +1,9 @@
 import { redis, jitter, singleFlight, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { toZonedUTCDay, toZonedUTCDayEnd } from 'util/timezone.util';
+import { isChainlistTaskLate, isChecklistTaskLate } from 'modules/performance/performance.model';
 import { REDIS_TTL, PAGE_SIZE, DETAILS_KEY, DETAILS_EMPLOYEE_PATTERN } from './details.constants';
-import { findEmployeeBasic, findPendingTasks } from './details.model';
+import { findEmployeeBasic, findReportTasks } from './details.model';
 import { shapeChainlistDetail, shapeChecklistDetail } from './details.view';
 import type { DetailsListResult, ShapedDetail } from './details.types';
 
@@ -10,14 +11,11 @@ const buildDetails = async (employeeId: string, start: Date, endOfDay: Date): Pr
     const employee = await findEmployeeBasic(employeeId);
     if (!employee) throw err('Employee could not be found.', 404);
 
-    const { checklistTasks, chainlistTasks } = await findPendingTasks(employeeId, { start, end: endOfDay });
-
-    const now = new Date();
-    const todayStart = toZonedUTCDay(now);
+    const { checklistTasks, chainlistTasks } = await findReportTasks(employeeId, { start, end: endOfDay });
 
     const items = [
-        ...checklistTasks.map((t) => shapeChecklistDetail(t, todayStart)),
-        ...chainlistTasks.map((t) => shapeChainlistDetail(t, now)),
+        ...checklistTasks.filter((t) => !t.completed_at || isChecklistTaskLate(t)).map(shapeChecklistDetail),
+        ...chainlistTasks.filter((t) => !t.completed_at || isChainlistTaskLate(t)).map(shapeChainlistDetail),
     ];
 
     items.sort((a, b) => new Date(a.planned_at).getTime() - new Date(b.planned_at).getTime());

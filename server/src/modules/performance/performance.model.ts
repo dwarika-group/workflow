@@ -1,0 +1,27 @@
+import type { Prisma } from '@prisma/client';
+import { actionableStepTaskWhere } from 'modules/chainlists/chainlists.model';
+import { toZonedUTCDayEnd } from 'util/timezone.util';
+
+export const reportChecklistTasksWhere = (
+    employeeId: string,
+    start: Date,
+    end: Date,
+): Prisma.ChecklistTaskWhereInput => ({
+    doer_id: employeeId,
+    planned_at: { gte: start, lte: end },
+});
+
+export const reportChainlistTasksWhere = async (
+    employeeId: string,
+    start: Date,
+    end: Date,
+): Promise<Prisma.ChainlistRowTaskWhereInput> => ({
+    ...(await actionableStepTaskWhere(employeeId)),
+    planned_at: { gte: start, lte: end },
+});
+
+export const isChecklistTaskLate = (task: { planned_at: Date; completed_at: Date | null }): boolean =>
+    task.completed_at !== null && task.completed_at > toZonedUTCDayEnd(task.planned_at);
+
+export const isChainlistTaskLate = (task: { planned_at: Date | null; completed_at: Date | null }): boolean =>
+    task.completed_at !== null && task.planned_at !== null && task.completed_at > task.planned_at;

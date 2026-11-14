@@ -204,7 +204,7 @@ export function useAnalyzeLayoutViewModel() {
                         hasNext: result.pagination.has_next,
                     }));
                 })
-                .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load pending tasks') }));
+                .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load details') }));
         },
         [enqueue],
     );

@@ -7,7 +7,8 @@ type CardContentLayout = 'row';
 type CardAnimation = 'fadeUp' | 'none';
 
 export type ContentCardLeading =
-    | { kind: 'avatar'; avatarUrl?: string; icon?: ReactNode }
+    | { kind: 'employee'; employeeId: string | undefined; avatarUrl?: string }
+    | { kind: 'avatar'; icon: ReactNode }
     | {
           kind: 'checkbox';
           checked: boolean;

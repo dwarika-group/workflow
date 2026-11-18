@@ -69,6 +69,7 @@ import {
     updateNoteRow,
 } from './employees.model';
 import { shapeEmployee, shapeListEmployee, shapeSocketEmployee, shapeSocketEmployeeWithAvatar } from './employees.view';
+import { withLatestEmployeeActivity } from './employees.activity';
 
 const buildPermissions = (
     permissions: PermissionInput[] | undefined,
@@ -152,12 +153,16 @@ export const listEmployees = async (page: number = 1): Promise<EmployeeListResul
         fetchMissing: findByIds,
         shape: shapeListEmployee,
     });
-    return { employees: items, pagination };
+    // Presence changes independently of the cached directory fields.
+    return { employees: await withLatestEmployeeActivity(items), pagination };
 };
 
 export const read = async (id: string): Promise<ShapedEmployee> => {
     const cached = await redis.get(DETAIL_KEY(id));
-    if (cached) return JSON.parse(cached) as ShapedEmployee;
+    if (cached) {
+        const [employee] = await withLatestEmployeeActivity([JSON.parse(cached) as ShapedEmployee]);
+        return employee!;
+    }
 
     return singleFlight(DETAIL_KEY(id), async () => {
         const employee = await findDetailById(id);
@@ -477,5 +482,5 @@ export const searchEmployees = async (
         fetchMissing: findByIdsForSearch,
         shape: shapeListEmployee,
     });
-    return { employees: items, pagination };
+    return { employees: await withLatestEmployeeActivity(items), pagination };
 };

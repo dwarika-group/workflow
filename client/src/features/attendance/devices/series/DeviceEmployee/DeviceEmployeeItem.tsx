@@ -1,8 +1,8 @@
 import { memo } from 'react';
-import { Avatar, Box, CircularProgress, Stack, Typography } from '@mui/material';
+import { Box, CircularProgress, Stack, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import { TooltipButton } from 'components';
+import { EmployeeAvatar, TooltipButton } from 'components';
 import type { DeviceEmployeeItemProps } from './DeviceEmployeeItem.types';
 
 export default memo(function DeviceEmployeeItem({
@@ -29,7 +29,8 @@ export default memo(function DeviceEmployeeItem({
                     minWidth: 0,
                 }}
             >
-                <Avatar
+                <EmployeeAvatar
+                    employeeId={employeeId}
                     src={avatarSrc}
                     sx={{
                         width: 34,

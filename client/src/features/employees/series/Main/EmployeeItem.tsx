@@ -10,7 +10,7 @@ export default memo(function EmployeeItem({ item, isMenuOpen, index, onMenuOpen 
         <ContentCard
             id={item.id}
             index={index}
-            leading={{ kind: 'avatar', avatarUrl: item.avatar_url }}
+            leading={{ kind: 'employee', employeeId: item.id, avatarUrl: item.avatar_url }}
             primaryText={item.name}
             secondaryText={item.designation ?? '—'}
             isMenuOpen={isMenuOpen}

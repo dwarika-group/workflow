@@ -1,4 +1,6 @@
 export { EmployeeProvider, useEmployeeContext } from './EmployeeProvider';
+export { useEmployeePresence } from './EmployeePresenceProvider';
+export type { EmployeePresence } from './employeePresence';
 export type {
     Employee,
     BloodGroup,

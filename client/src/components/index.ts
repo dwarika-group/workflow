@@ -97,6 +97,9 @@ export type { SettingToggleRowProps, SettingDef } from './SettingToggleRow';
 export { StepNumberAvatar } from './StepNumberAvatar';
 export type { StepNumberAvatarProps } from './StepNumberAvatar';
 
+export { EmployeeAvatar } from './EmployeeAvatar';
+export type { EmployeeAvatarProps } from './EmployeeAvatar';
+
 export { DoersChip } from './DoersChip';
 export type { DoersChipProps, DoersChipDoer } from './DoersChip';
 

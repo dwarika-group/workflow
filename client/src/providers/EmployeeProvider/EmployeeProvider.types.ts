@@ -1,6 +1,7 @@
 import type { Permission } from 'providers/AuthProvider';
 import type { Nationality } from 'components/Picker/NationalityPicker';
 import type { RELIGIONS } from './EmployeeProvider.model';
+import type { EmployeeActivity } from './employeePresence';
 
 export type { Nationality } from 'components/Picker/NationalityPicker';
 
@@ -66,6 +67,7 @@ export interface Employee {
     name: string;
     designation?: string;
     avatar_url?: string;
+    activity?: EmployeeActivity;
     phone_code: string;
     phone: string;
     permissions: Permission[];

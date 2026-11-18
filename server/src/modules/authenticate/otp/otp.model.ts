@@ -1,5 +1,6 @@
 import { prisma } from 'config/database.config';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
+import { LATEST_ACTIVITY_SELECT } from 'util/activity.util';
 
 export const findEmployeeByPhone = (phone: string) =>
     prisma.employee.findUnique({
@@ -11,6 +12,7 @@ export const findEmployeeWithPermissionsByPhone = (phone: string) =>
     prisma.employee.findUnique({
         where: { phone },
         include: {
+            ...LATEST_ACTIVITY_SELECT,
             permissions: { select: { name: true, status: true } },
             settings: { where: { name: EMPLOYEE_SETTING_TYPE.IS_OWNER }, select: { name: true, status: true } },
         },

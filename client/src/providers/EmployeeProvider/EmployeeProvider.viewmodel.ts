@@ -1,9 +1,16 @@
 import { useState, useCallback, useRef, useEffect, useMemo, startTransition } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { jsonEqual, replaceByIdStable } from 'utils/pagination';
 import { fetchProtectedBlob, evictProtectedBlob, getProtectedFileUrl } from 'hooks/useProtectedFile';
-import { getCachedEmployees, cacheEmployee, reconcileCachedEmployees } from './EmployeeProvider.cache';
+import {
+    getCachedEmployees,
+    cacheEmployee,
+    cacheEmployeeActivities,
+    reconcileCachedEmployees,
+} from './EmployeeProvider.cache';
+import { applyEmployeeActivities, preserveEmployeeActivities } from './employeePresence';
 import { EmployeeService, fromSocketEmployee } from 'services/EmployeeService';
 import type {
     Employee,
@@ -15,7 +22,12 @@ import type {
 export function useEmployeeViewModel(): EmployeeContextValue {
     const { user, updateUser } = useAuthContext();
     const employeeId = user?.id ?? null;
-    const [employees, setEmployees] = useState<Employee[]>([]);
+    const [employees, setEmployeeState] = useState<Employee[]>([]);
+    const setEmployees = useCallback<Dispatch<SetStateAction<Employee[]>>>((action) => {
+        setEmployeeState((previous) =>
+            preserveEmployeeActivities(previous, typeof action === 'function' ? action(previous) : action),
+        );
+    }, []);
     const employeesRef = useRef<Employee[]>(employees);
     const employeeIdRef = useRef<string | null>(employeeId);
     const hasFreshDataRef = useRef(false);
@@ -45,18 +57,27 @@ export function useEmployeeViewModel(): EmployeeContextValue {
         };
     }, []);
 
-    const addEmployee = useCallback((employee: Employee) => {
-        setEmployees((prev) => [...prev, { ...employee, is_pending: true }]);
-    }, []);
+    const addEmployee = useCallback(
+        (employee: Employee) => {
+            setEmployees((prev) => [...prev, { ...employee, is_pending: true }]);
+        },
+        [setEmployees],
+    );
 
-    const removeEmployee = useCallback((id: string) => {
-        setEmployees((prev) => prev.filter((e) => e.id !== id));
-    }, []);
+    const removeEmployee = useCallback(
+        (id: string) => {
+            setEmployees((prev) => prev.filter((e) => e.id !== id));
+        },
+        [setEmployees],
+    );
 
-    const patchEmployee = useCallback((id: string, patch: Partial<Employee>) => {
-        setEmployees((prev) => prev.map((e) => (e.id !== id ? e : { ...e, ...patch })));
-        if (employeeIdRef.current) void cacheEmployee(employeeIdRef.current, { ...patch, id });
-    }, []);
+    const patchEmployee = useCallback(
+        (id: string, patch: Partial<Employee>) => {
+            setEmployees((prev) => prev.map((e) => (e.id !== id ? e : { ...e, ...patch })));
+            if (employeeIdRef.current) void cacheEmployee(employeeIdRef.current, { ...patch, id });
+        },
+        [setEmployees],
+    );
 
     useEffect(() => {
         if (!employeeId) return;
@@ -68,7 +89,7 @@ export function useEmployeeViewModel(): EmployeeContextValue {
         return () => {
             cancelled = true;
         };
-    }, [employeeId]);
+    }, [employeeId, setEmployees]);
 
     useEffect(() => {
         if (!employeeId) {
@@ -77,10 +98,12 @@ export function useEmployeeViewModel(): EmployeeContextValue {
             setEmployees([]);
             return;
         }
+        let cancelled = false;
         let retryTimer: ReturnType<typeof setTimeout>;
         const sync = () => {
             void EmployeeService.getList()
                 .then((list) => {
+                    if (cancelled) return;
                     hasFreshDataRef.current = true;
                     startTransition(() => setEmployees((prev) => replaceByIdStable(prev, list, jsonEqual)));
                     void reconcileCachedEmployees(employeeId, list);
@@ -89,30 +112,37 @@ export function useEmployeeViewModel(): EmployeeContextValue {
                     });
                 })
                 .catch(() => {
+                    if (cancelled) return;
                     retryTimer = setTimeout(sync, 3000);
                 });
         };
         sync();
-        return () => clearTimeout(retryTimer);
-    }, [employeeId]);
+        return () => {
+            cancelled = true;
+            clearTimeout(retryTimer);
+        };
+    }, [employeeId, setEmployees]);
 
-    const applyCreatedEmployee = useCallback((mapped: Employee) => {
-        setEmployees((prev) => {
-            if (prev.some((e) => e.id === mapped.id)) return prev;
-            const idx = prev.findIndex((e) => e.phone === mapped.phone);
-            if (idx !== -1)
-                return prev.map((e, i) =>
-                    i === idx
-                        ? { ...e, ...mapped, avatar_url: mapped.avatar_url ?? e.avatar_url, is_pending: false }
-                        : e,
-                );
-            return [...prev, mapped];
-        });
-        if (employeeIdRef.current) {
-            void cacheEmployee(employeeIdRef.current, mapped);
-            if (mapped.avatar_url) void fetchProtectedBlob(mapped.avatar_url, employeeIdRef.current);
-        }
-    }, []);
+    const applyCreatedEmployee = useCallback(
+        (mapped: Employee) => {
+            setEmployees((prev) => {
+                if (prev.some((e) => e.id === mapped.id)) return prev;
+                const idx = prev.findIndex((e) => e.phone === mapped.phone);
+                if (idx !== -1)
+                    return prev.map((e, i) =>
+                        i === idx
+                            ? { ...e, ...mapped, avatar_url: mapped.avatar_url ?? e.avatar_url, is_pending: false }
+                            : e,
+                    );
+                return [...prev, mapped];
+            });
+            if (employeeIdRef.current) {
+                void cacheEmployee(employeeIdRef.current, mapped);
+                if (mapped.avatar_url) void fetchProtectedBlob(mapped.avatar_url, employeeIdRef.current);
+            }
+        },
+        [setEmployees],
+    );
 
     const applyUpdatedEmployee = useCallback(
         (mapped: Employee) => {
@@ -156,13 +186,18 @@ export function useEmployeeViewModel(): EmployeeContextValue {
             if (employeeIdRef.current)
                 void cacheEmployee(employeeIdRef.current, { ...patch, id: mapped.id, is_detailed: false });
         },
-        [updateUser],
+        [updateUser, setEmployees],
     );
 
     useSocketEvents(
         {
             'employees:create': ({ employee }) => applyCreatedEmployee(fromSocketEmployee(employee)),
             'employees:modify': ({ employee }) => applyUpdatedEmployee(fromSocketEmployee(employee)),
+            'employees:activity': ({ employees: updates }) => {
+                if (!employeeIdRef.current) return;
+                setEmployees((prev) => applyEmployeeActivities(prev, updates));
+                void cacheEmployeeActivities(employeeIdRef.current, updates);
+            },
             'employees:deactivate': ({ id }) => {
                 setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, is_deleted: true } : e)));
                 if (employeeIdRef.current) void cacheEmployee(employeeIdRef.current, { id, is_deleted: true });
@@ -175,7 +210,7 @@ export function useEmployeeViewModel(): EmployeeContextValue {
                 sessionHandlersRef.current.forEach((h) => h());
             },
         },
-        [applyCreatedEmployee, applyUpdatedEmployee],
+        [applyCreatedEmployee, applyUpdatedEmployee, setEmployees],
     );
 
     const employeesById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);

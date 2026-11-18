@@ -2,6 +2,7 @@ import { compact } from 'util/response.util';
 import type { DetailEmployeeRowWithDeleted } from './employees.model';
 import type { ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
+import { employeePresence } from 'util/activity.util';
 
 interface PermissionRow {
     name: ModuleName;
@@ -11,9 +12,22 @@ interface PermissionRow {
 type SettingRow = { name: string; status: boolean }[];
 
 export const shapeEmployee = (e: DetailEmployeeRowWithDeleted) => {
-    const { id, settings, deleted_at, permissions, records, members, addresses, accounts, birth_date, ...optional } = e;
+    const {
+        id,
+        settings,
+        deleted_at,
+        permissions,
+        records,
+        members,
+        addresses,
+        accounts,
+        birth_date,
+        activities,
+        ...optional
+    } = e;
     return {
         id,
+        ...employeePresence(activities),
         is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
         setting_birthday_wish: readSetting(settings, EMPLOYEE_SETTING_TYPE.BIRTHDAY_WISH, true),
         setting_generate_attendance: readSetting(settings, EMPLOYEE_SETTING_TYPE.GENERATE_ATTENDANCE),
@@ -33,15 +47,23 @@ export const shapeEmployee = (e: DetailEmployeeRowWithDeleted) => {
 };
 
 export const shapeListEmployee = <
-    T extends { id: string; settings: SettingRow; deleted_at: Date | null; permissions?: PermissionRow[] | null },
+    T extends {
+        id: string;
+        settings: SettingRow;
+        deleted_at: Date | null;
+        permissions?: PermissionRow[] | null;
+        activities?: { created_at: Date }[];
+    },
 >({
     id,
     settings,
     deleted_at,
     permissions,
+    activities,
     ...rest
 }: T) => ({
     id,
+    ...employeePresence(activities),
     is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
     is_deleted: deleted_at != null,
     ...compact(rest),
@@ -53,6 +75,7 @@ export const shapeListEmployee = <
 
 interface SocketEmployeeInput {
     id: string;
+    activities?: { created_at: Date }[];
     settings: SettingRow;
     deleted_at?: Date | null;
     name?: string;
@@ -74,6 +97,7 @@ interface SocketEmployeeInput {
 export const shapeSocketEmployee = (emp: SocketEmployeeInput) =>
     shapeListEmployee({
         id: emp.id,
+        activities: emp.activities,
         settings: emp.settings,
         deleted_at: emp.deleted_at ?? null,
         name: emp.name,

@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import {
+    applyEmployeeActivities,
+    getEmployeePresence,
+    latestEmployeeActivity,
+    preserveEmployeeActivities,
+} from 'providers/EmployeeProvider/employeePresence';
+import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
+import type { Employee } from 'providers/EmployeeProvider';
+
+const at = Date.parse('2026-11-18T10:00:00.000Z');
+const presence = (status: EmployeeActivity['status'], lastActivity = at): EmployeeActivity => ({
+    status,
+    expires_at: lastActivity / 1000 + (status === 'ONLINE' ? 300 : 900),
+});
+const employee = (id: string, activity?: EmployeeActivity): Employee => ({
+    id,
+    name: id,
+    phone_code: '+91',
+    phone: '1234567890',
+    permissions: [],
+    activity,
+});
+
+describe('employee presence expiration', () => {
+    it.each([
+        [0, 'online'],
+        [5 * 60_000, 'online'],
+        [5 * 60_000 + 1, 'idle'],
+        [15 * 60_000, 'idle'],
+        [15 * 60_000 + 1, 'offline'],
+    ] as const)('ages an online snapshot after %i ms to %s even without more socket messages', (elapsed, status) => {
+        expect(getEmployeePresence(presence('ONLINE'), at + elapsed)).toBe(status);
+    });
+
+    it('ages an idle snapshot at its expiry without going back online', () => {
+        expect(getEmployeePresence(presence('IDLE'), at)).toBe('idle');
+        expect(getEmployeePresence(presence('IDLE'), at + 15 * 60_000)).toBe('idle');
+        expect(getEmployeePresence(presence('IDLE'), at + 15 * 60_000 + 1)).toBe('offline');
+    });
+
+    it('shows missing activity, invalid expiry, and offline snapshots as offline', () => {
+        expect(getEmployeePresence(undefined, at)).toBe('offline');
+        expect(getEmployeePresence({ status: 'OFFLINE', expires_at: null }, at)).toBe('offline');
+        expect(getEmployeePresence({ status: 'ONLINE', expires_at: NaN }, at)).toBe('offline');
+        expect(getEmployeePresence(presence('OFFLINE'), at)).toBe('offline');
+    });
+});
+
+describe('central employee activity updates', () => {
+    it('keeps a newer socket activity when a stale HTTP response arrives', () => {
+        const live = employee('a', presence('ONLINE', at + 60_000));
+        const delayed = { ...employee('a', presence('ONLINE')), name: 'Fresh profile fields' };
+        expect(preserveEmployeeActivities([live], [delayed])).toEqual([{ ...delayed, activity: live.activity }]);
+    });
+
+    it('does not regress a status for the same last activity', () => {
+        const idle = presence('IDLE');
+        const offline = presence('OFFLINE');
+        expect(latestEmployeeActivity(idle, presence('ONLINE'))).toBe(idle);
+        expect(latestEmployeeActivity(offline, presence('IDLE'))).toBe(offline);
+        expect(latestEmployeeActivity(idle, offline)).toBe(offline);
+    });
+
+    it('accepts renewed online activity even though its expiry is earlier than the old idle expiry', () => {
+        const renewed = presence('ONLINE', at + 60_000);
+        for (const status of ['IDLE', 'OFFLINE'] as const) {
+            const current = presence(status);
+            expect(renewed.expires_at).toBeLessThan(current.expires_at!);
+            expect(latestEmployeeActivity(current, renewed)).toBe(renewed);
+        }
+    });
+
+    it('does not erase activity when a partial profile update omits it', () => {
+        const current = employee('a', presence('ONLINE'));
+        expect(preserveEmployeeActivities([current], [employee('a')])[0]!.activity).toBe(current.activity);
+    });
+
+    it('updates only known employees, preserving all their profile fields', () => {
+        const current = [employee('a'), employee('b')];
+        const activity = presence('ONLINE');
+        const next = applyEmployeeActivities(current, [
+            { id: 'a', activity },
+            { id: 'unknown', activity },
+        ]);
+        expect(next).toEqual([{ ...current[0], activity }, current[1]]);
+        expect(next[1]).toBe(current[1]);
+        expect(current[0]!.activity).toBeUndefined();
+    });
+
+    it('avoids replacing employee objects for repeated or stale snapshots', () => {
+        const current = [employee('a', presence('ONLINE', at + 60_000))];
+        expect(applyEmployeeActivities(current, [{ id: 'a', activity: presence('ONLINE') }])).toBe(current);
+        expect(applyEmployeeActivities(current, [{ id: 'a', activity: { ...current[0]!.activity! } }])).toBe(current);
+    });
+});

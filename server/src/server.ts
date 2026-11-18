@@ -18,6 +18,10 @@ import { start as startChainlistJob } from 'modules/pipelines/repeating/repeatin
 import { start as startNotificationJob } from 'job/notification.job';
 import { start as startEmployeeActivityJob } from 'modules/attendance/activity/activity.job';
 import { start as startEmployeeBirthdayJob } from 'modules/employees/birthday.job';
+import {
+    start as startEmployeePresenceJob,
+    stop as stopEmployeePresenceJob,
+} from 'modules/employees/employees.activity.job';
 
 let server: http.Server | undefined;
 
@@ -38,6 +42,7 @@ const startServer = async (): Promise<void> => {
             startNotificationJob();
             startEmployeeActivityJob();
             startEmployeeBirthdayJob();
+            startEmployeePresenceJob();
         });
     } catch (error) {
         logger.error(`❌ Startup Error: ${(error as Error).message}`);
@@ -49,6 +54,7 @@ process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
 function shutdown() {
+    stopEmployeePresenceJob();
     logger.warn('⚠️ Shutting down server...');
     if (server) {
         server.close(() => {

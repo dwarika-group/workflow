@@ -1,11 +1,21 @@
-import { AppBar, Avatar, Box, InputAdornment, InputBase, LinearProgress, Toolbar, Typography } from '@mui/material';
+import {
+    AppBar,
+    Avatar,
+    Box,
+    IconButton,
+    InputAdornment,
+    InputBase,
+    LinearProgress,
+    Toolbar,
+    Typography,
+} from '@mui/material';
 import { useTheme, styled } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import MenuIcon from '@mui/icons-material/MenuTwoTone';
 import SearchIcon from '@mui/icons-material/SearchTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import TuneIcon from '@mui/icons-material/TuneTwoTone';
-import { TooltipButton } from 'components';
+import { EmployeeAvatar, TooltipButton } from 'components';
 import { SearchFilterDialog } from './SearchFilterDialog';
 import { SearchHistoryDropdown } from './SearchHistoryDropdown';
 import { avatarSx, shortenAppBarTitle, shortenAppBarSubtitle } from './LayoutProvider.model';
@@ -232,13 +242,17 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
                             }}
                         >
                             {userIdentity && <Box sx={{ minWidth: 0, textAlign: 'right' }}>{userIdentity}</Box>}
-                            <TooltipButton
-                                label="Account"
+                            <IconButton
+                                aria-label="Account"
                                 onClick={(e) => onAvatarClick(e.currentTarget)}
                                 sx={{ p: 0, ml: 0.5, mr: 0.5 }}
                             >
-                                <Avatar src={avatarSrc} sx={{ ...avatarSx, flexShrink: 0 }} />
-                            </TooltipButton>
+                                <EmployeeAvatar
+                                    employeeId={user?.id}
+                                    src={avatarSrc}
+                                    sx={{ ...avatarSx, flexShrink: 0 }}
+                                />
+                            </IconButton>
                             <TooltipButton
                                 label={`${noteMenuOpen ? 'Close' : 'Open'} note`}
                                 color="inherit"
@@ -271,13 +285,13 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
                             </>
                         )}
 
-                        <TooltipButton
-                            label="Account"
+                        <IconButton
+                            aria-label="Account"
                             onClick={(e) => onAvatarClick(e.currentTarget)}
                             sx={{ p: 0, ml: 1, mr: -0.5 }}
                         >
-                            <Avatar src={avatarSrc} sx={{ ...avatarSx, flexShrink: 0 }} />
-                        </TooltipButton>
+                            <EmployeeAvatar employeeId={user?.id} src={avatarSrc} sx={{ ...avatarSx, flexShrink: 0 }} />
+                        </IconButton>
                     </>
                 )}
             </Toolbar>

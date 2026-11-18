@@ -4,6 +4,7 @@ import { compact } from './response.util';
 import type { AuthUser, Permission } from './types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from './types.util';
 import { cachePermissions, cacheUser, getCachedPermissions, getCachedUser } from './token.util';
+import { employeePresence } from './activity.util';
 
 export const EMPLOYEE_SELECT = {
     id: true,
@@ -15,6 +16,7 @@ export const EMPLOYEE_SELECT = {
 
 interface DbUser {
     id: string;
+    activities?: { created_at: Date }[];
     name: string;
     phone: string;
     designation: string;
@@ -25,15 +27,18 @@ interface DbUser {
 }
 
 export const buildUserShape = (dbUser: DbUser): AuthUser =>
-    compact({
-        id: dbUser.id,
-        name: dbUser.name,
-        phone: dbUser.phone,
-        designation: dbUser.designation,
-        avatar_url: dbUser.avatar_url ?? undefined,
-        note: dbUser.note ?? '',
-        is_owner: readSetting(dbUser.settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
-        deleted_at: dbUser.deleted_at,
+    ({
+        ...compact({
+            id: dbUser.id,
+            name: dbUser.name,
+            phone: dbUser.phone,
+            designation: dbUser.designation,
+            avatar_url: dbUser.avatar_url ?? undefined,
+            note: dbUser.note ?? '',
+            is_owner: readSetting(dbUser.settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
+            deleted_at: dbUser.deleted_at,
+        }),
+        ...employeePresence(dbUser.activities),
     }) as AuthUser;
 
 export const resolveUser = async (userId: string): Promise<AuthUser | null> => {

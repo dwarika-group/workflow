@@ -2,6 +2,7 @@ import { forwardRef, memo } from 'react';
 import { Avatar, Box, Card, CardContent, Checkbox, Chip, Tooltip, Typography } from '@mui/material';
 import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import { TooltipButton } from 'components';
+import { EmployeeAvatar } from 'components/EmployeeAvatar';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { spaceBetween } from 'config/theme';
 import {
@@ -78,7 +79,7 @@ export const ContentCard = memo(
         },
         ref,
     ) {
-        const avatarSrc = useProtectedFile(leading?.kind === 'avatar' ? leading.avatarUrl : undefined);
+        const avatarSrc = useProtectedFile(leading?.kind === 'employee' ? leading.avatarUrl : undefined);
         const leftChips = normalizeChips(leftChip);
         const rightChips = normalizeChips(rightChip);
         const resolvedBody = children ?? body;
@@ -131,10 +132,15 @@ export const ContentCard = memo(
                                 mb: resolvedBody || leftChips.length || rightChips.length ? 1.5 : 0,
                             }}
                         >
+                            {leading?.kind === 'employee' && (
+                                <EmployeeAvatar
+                                    employeeId={leading.employeeId}
+                                    src={avatarSrc}
+                                    sx={{ ...AVATAR_SX, cursor: 'default' }}
+                                />
+                            )}
                             {leading?.kind === 'avatar' && (
-                                <Avatar src={avatarSrc} sx={{ ...AVATAR_SX, cursor: 'default' }}>
-                                    {leading.icon}
-                                </Avatar>
+                                <Avatar sx={{ ...AVATAR_SX, cursor: 'default' }}>{leading.icon}</Avatar>
                             )}
                             {leading?.kind === 'checkbox' && (
                                 <Tooltip title={leading.tooltip ?? ''} enterDelay={500}>

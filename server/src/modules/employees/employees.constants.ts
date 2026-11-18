@@ -1,5 +1,6 @@
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
+import { LATEST_ACTIVITY_SELECT } from 'util/activity.util';
 
 export const IDS_KEY = 'employees:list';
 export const EMPLOYEE_KEY = (id: string): string => `employees:${id}:v2`;
@@ -7,6 +8,7 @@ export const DETAIL_KEY = (id: string): string => `employees:detail:${id}:v2`;
 export { REDIS_TTL, PAGE_SIZE };
 
 const BASIC_SELECT = {
+    ...LATEST_ACTIVITY_SELECT,
     id: true,
     settings: { where: { name: EMPLOYEE_SETTING_TYPE.IS_OWNER }, select: { name: true, status: true } },
     deleted_at: true,

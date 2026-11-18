@@ -1,5 +1,12 @@
 import { prisma } from 'config/database.config';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
+import { LATEST_ACTIVITY_SELECT } from 'util/activity.util';
+
+export const findLatestEmployeeActivities = (ids?: string[]) =>
+    prisma.employee.findMany({
+        ...(ids ? { where: { id: { in: ids } } } : {}),
+        select: { id: true, ...LATEST_ACTIVITY_SELECT },
+    });
 
 export const createActivity = (employeeId: string): Promise<void> =>
     prisma.employeeActivity.create({ data: { employee_id: employeeId } }).then(() => undefined);

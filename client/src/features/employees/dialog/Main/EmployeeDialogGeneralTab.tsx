@@ -1,4 +1,4 @@
-import { Avatar, Box, CircularProgress, Divider, InputAdornment, Stack, TextField, Typography } from '@mui/material';
+import { Box, CircularProgress, Divider, InputAdornment, Stack, TextField, Typography } from '@mui/material';
 import CameraIcon from '@mui/icons-material/CameraAltTwoTone';
 import BadgeIcon from '@mui/icons-material/BadgeTwoTone';
 import DeleteDocIcon from '@mui/icons-material/DeleteTwoTone';
@@ -6,7 +6,7 @@ import { LocalizationProvider, TimeField } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs, { TIMEZONE } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
-import { TooltipButton, SectionLabel, SettingToggleRow } from 'components';
+import { EmployeeAvatar, TooltipButton, SectionLabel, SettingToggleRow } from 'components';
 import { OptionPicker, PhoneNumberPicker, NationalityPicker, DatePicker } from 'components';
 import type { Permission } from 'providers/AuthProvider';
 import type { BloodGroup, MaritalStatus, Religion } from 'providers/EmployeeProvider';
@@ -86,6 +86,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                 <Box
                     sx={{
                         position: 'relative',
+                        display: 'inline-flex',
                         cursor: isView ? (form.avatar_url ? 'pointer' : 'default') : 'pointer',
                         flexShrink: 0,
                     }}
@@ -97,7 +98,8 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                         fileInputRef.current?.click();
                     }}
                 >
-                    <Avatar
+                    <EmployeeAvatar
+                        employeeId={frozenEmployeeId || undefined}
                         src={profileAvatarSrc}
                         sx={{
                             width: 64,
@@ -107,7 +109,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                             fontWeight: 700,
                             fontSize: '1.4rem',
                         }}
-                    ></Avatar>
+                    />
                     {isView && avatarPreviewLoading && (
                         <Box
                             sx={{
@@ -128,7 +130,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                             sx={{
                                 position: 'absolute',
                                 bottom: 0,
-                                right: 0,
+                                left: 0,
                                 bgcolor: 'background.paper',
                                 borderRadius: '50%',
                                 width: 22,

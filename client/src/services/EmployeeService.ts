@@ -14,6 +14,7 @@ import type {
 } from 'providers/EmployeeProvider/EmployeeProvider.types';
 import type { SocketEmployee } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
+import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 import { mapPermissions } from 'providers/AuthProvider';
 import {
     api,
@@ -71,6 +72,7 @@ export interface ServerListItem {
     designation: string;
     department: string;
     avatar_url: string | null;
+    activity: EmployeeActivity;
     start_time: string;
     working_hours: number;
     break_duration: number;
@@ -181,6 +183,7 @@ export function fromSocketEmployee(emp: SocketEmployee): Employee {
         designation: emp.designation || undefined,
         department: emp.department || undefined,
         avatar_url: emp.avatar_url === null ? '' : emp.avatar_url,
+        activity: emp.activity,
         permissions: mapPermissions(emp.permissions ?? []),
         email: emp.email ?? undefined,
         start_time: emp.start_time ?? '',
@@ -207,6 +210,7 @@ function fromServer(row: ServerListItem | ServerDetailItem): Employee {
         designation: row.designation || undefined,
         department: row.department || undefined,
         avatar_url: row.avatar_url ?? undefined,
+        activity: row.activity,
         start_time: row.start_time ?? '',
         working_hours: row.working_hours ?? 9,
         break_duration: row.break_duration ?? 60,

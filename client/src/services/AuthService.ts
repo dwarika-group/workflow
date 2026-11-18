@@ -10,6 +10,7 @@ import {
 import { apiUrl } from './apiOrigin';
 import type { AuthUser, Permission } from 'providers/AuthProvider/AuthProvider.types';
 import { mapPermissions } from 'providers/AuthProvider/AuthProvider.model';
+import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 
 export interface AuthSession {
     employee: AuthUser;
@@ -32,6 +33,7 @@ function mapUser(data: {
     phone: string;
     designation: string;
     avatar_url?: string | null;
+    activity?: EmployeeActivity;
     note: string;
     is_owner?: boolean;
 }): AuthUser {
@@ -41,6 +43,7 @@ function mapUser(data: {
         phone: data.phone,
         designation: data.designation,
         avatar_url: data.avatar_url ?? undefined,
+        activity: data.activity,
         note: data.note,
         is_owner: data.is_owner ?? false,
     };
@@ -65,6 +68,7 @@ export const AuthService = {
                 phone: string;
                 designation: string;
                 avatar_url?: string;
+                activity?: EmployeeActivity;
                 note: string;
                 is_owner: boolean;
             };

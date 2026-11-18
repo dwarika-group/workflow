@@ -25,7 +25,7 @@ export default memo(function BroadcastItem({ record, isMenuOpen, index, onMenuOp
         <ContentCard
             id={record.id}
             index={index}
-            leading={{ kind: 'avatar', avatarUrl: employee?.avatar_url }}
+            leading={{ kind: 'employee', employeeId: record.employee_id, avatarUrl: employee?.avatar_url }}
             primaryText={employee?.name ?? ''}
             secondaryText={employee?.designation}
             body={broadcast.message}

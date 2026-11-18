@@ -1,3 +1,5 @@
+import type { EmployeeActivity } from './activity.util';
+
 export const MODULES = [
     'CHECKLISTS',
     'CHAINLISTS',
@@ -22,6 +24,7 @@ export const readSetting = (
 
 export interface AuthUser {
     id: string;
+    activity: EmployeeActivity;
     name: string;
     phone: string;
     designation: string;

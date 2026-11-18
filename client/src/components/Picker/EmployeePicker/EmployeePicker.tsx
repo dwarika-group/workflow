@@ -1,8 +1,8 @@
 import { forwardRef, memo } from 'react';
 import type { ComponentProps } from 'react';
-import { Autocomplete, Avatar, Box, Checkbox, Chip, IconButton, TextField, Typography } from '@mui/material';
+import { Autocomplete, Box, Checkbox, Chip, IconButton, TextField, Typography } from '@mui/material';
 import type { AutocompleteRenderGroupParams } from '@mui/material/Autocomplete';
-import { TooltipButton } from 'components';
+import { EmployeeAvatar, TooltipButton } from 'components';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import type { Employee } from 'providers/EmployeeProvider';
 import { useEmployeePickerViewModel } from './EmployeePicker.viewmodel';
@@ -32,10 +32,11 @@ const SINGLE_AC_SLOTS = {
     popupIndicator: OptionsBtn,
 } as const;
 
-function EmployeeOptionAvatar({ avatarUrl }: { avatarUrl?: string }) {
+function EmployeeOptionAvatar({ employee }: { employee: Employee }) {
     return (
-        <Avatar
-            src={useProtectedFile(avatarUrl)}
+        <EmployeeAvatar
+            employeeId={employee.id}
+            src={useProtectedFile(employee.avatar_url)}
             sx={{
                 width: 34,
                 height: 34,
@@ -54,7 +55,7 @@ function renderEmployeeOption(props: React.HTMLAttributes<HTMLLIElement> & { key
     return (
         <li key={key} {...liProps}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, width: '100%', py: 0.25 }}>
-                <EmployeeOptionAvatar avatarUrl={option.avatar_url} />
+                <EmployeeOptionAvatar employee={option} />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography variant="body2" noWrap>
                         {option.name}

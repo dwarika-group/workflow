@@ -1,6 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import { API_ORIGIN } from 'services/apiOrigin';
 import type { Frequency } from 'components';
+import type { EmployeeActivity, EmployeeActivityUpdate } from 'providers/EmployeeProvider/employeePresence';
 
 export interface SocketEmployee {
     id: string;
@@ -20,6 +21,7 @@ export interface SocketEmployee {
     blood_group: string;
     email?: string;
     avatar_url?: string | null;
+    activity?: EmployeeActivity;
 }
 
 interface SocketBroadcast {
@@ -255,6 +257,7 @@ export interface ServerToClientEvents {
     'employees:note:modify': (data: { content: string }) => void;
     'employees:create': (data: { employee: SocketEmployee }) => void;
     'employees:modify': (data: { employee: SocketEmployee }) => void;
+    'employees:activity': (data: { employees: EmployeeActivityUpdate[] }) => void;
     'employees:deactivate': (data: { id: string }) => void;
     'employees:reactivate': (data: { id: string }) => void;
     'employees:session:invalidate': (data: Record<string, never>) => void;

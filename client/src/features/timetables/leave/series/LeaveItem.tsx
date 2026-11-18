@@ -15,6 +15,7 @@ export const LeaveItem = memo(function LeaveItem({ item, isMenuOpen, disabled, i
             title={employee?.name ?? ''}
             subtitle={employee?.designation}
             body={item.note}
+            employeeId={item.employee_id}
             avatarUrl={employee?.avatar_url}
             showAvatar
             dateLabel={formatShortDate(item.date)}

@@ -1,4 +1,5 @@
 import type { PERMISSIONS } from './AuthProvider.model';
+import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 
 export interface Permission {
     module: (typeof PERMISSIONS)[number]['id'];
@@ -11,6 +12,7 @@ export interface AuthUser {
     phone: string;
     designation: string;
     avatar_url?: string;
+    activity?: EmployeeActivity;
     note: string;
     is_owner: boolean;
 }

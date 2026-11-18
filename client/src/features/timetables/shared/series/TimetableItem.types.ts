@@ -3,6 +3,7 @@ export interface TimetableItemProps {
     title: string;
     subtitle?: string;
     body?: string;
+    employeeId?: string;
     avatarUrl?: string;
     showAvatar?: boolean;
     dateLabel: string;

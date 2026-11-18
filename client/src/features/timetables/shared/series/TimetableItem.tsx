@@ -7,6 +7,7 @@ export const TimetableItem = memo(function TimetableItem({
     title,
     subtitle,
     body,
+    employeeId,
     avatarUrl,
     showAvatar,
     dateLabel,
@@ -20,7 +21,7 @@ export const TimetableItem = memo(function TimetableItem({
         <ContentCard
             id={id}
             index={index}
-            leading={showAvatar ? { kind: 'avatar', avatarUrl } : undefined}
+            leading={showAvatar ? { kind: 'employee', employeeId, avatarUrl } : undefined}
             primaryText={title}
             secondaryText={subtitle}
             body={body}

@@ -35,7 +35,7 @@ export const createLeaveRow = (
 export const findLeaveForWithdraw = (id: string) =>
     prisma.timetableLeave.findUnique({
         where: { id },
-        select: { id: true, employee_id: true },
+        select: { id: true, employee_id: true, date: true },
     });
 
 export const deleteLeaveRow = (id: string) => prisma.timetableLeave.delete({ where: { id } });
@@ -43,7 +43,7 @@ export const deleteLeaveRow = (id: string) => prisma.timetableLeave.delete({ whe
 export const findLeaveExists = (id: string) =>
     prisma.timetableLeave.findUnique({
         where: { id },
-        select: { id: true, employee_id: true },
+        select: { id: true, employee_id: true, date: true },
     });
 
 export const updateLeaveRow = (id: string, data: Prisma.TimetableLeaveUncheckedUpdateInput): Promise<LeaveRow> =>

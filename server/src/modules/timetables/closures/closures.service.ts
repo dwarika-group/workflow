@@ -2,7 +2,7 @@ import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateOffice, isHolidayOrWeekClosed } from 'util/office.util';
-import { getZonedYear, toZonedDateKey } from 'util/timezone.util';
+import { getZonedYear, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
 import { CLOSURES_IDS_KEY, CLOSURES_IDS_ALL_PATTERN, CLOSURE_KEY } from './closures.constants';
 import { purgeLeavesByDate, EMPTY_PURGE } from 'modules/timetables/leaves/leaves.service';
 import type {
@@ -140,6 +140,7 @@ export const deleteClosure = async (id: string): Promise<void> => {
     const exists = await findClosureExists(id);
 
     if (!exists) throw err('Closure could not be found.', 404);
+    if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot withdraw past closure.', 409);
 
     await deleteClosureRow(id);
     await Promise.all([dropClosuresIdsCache(), redis.del(CLOSURE_KEY(id)), invalidateOffice()]);
@@ -149,6 +150,7 @@ export const modifyClosure = async (id: string, data: UpdateClosureBody): Promis
     const exists = await findClosureExists(id);
 
     if (!exists) throw err('Closure could not be found.', 404);
+    if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot modify past closure.', 409);
 
     const closure = await updateClosureRow(id, data);
     const shaped = shapeClosure(closure);

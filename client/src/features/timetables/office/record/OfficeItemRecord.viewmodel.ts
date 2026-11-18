@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import dayjs from 'utils/dayjs';
 import { useTimetableMenu, MODIFY_WITHDRAW_ACTIONS_MENU } from 'features/timetables/shared/series';
 import type { OfficeItemRecordProps } from './OfficeItemRecord.types';
 
@@ -8,6 +9,8 @@ export function useOfficeItemRecordViewModel({
 }: Pick<OfficeItemRecordProps, 'canWrite' | 'pendingAddIds'>) {
     const { menu, loadingId, openMenu, closeMenu, setAnchor, runModify } = useTimetableMenu(pendingAddIds);
     const [withdrawTarget, setWithdrawTarget] = useState<string | null>(null);
+    const today = dayjs().format('YYYY-MM-DD');
+    const isPast = (date: string) => date < today;
 
     const menuItems = !canWrite
         ? []
@@ -25,6 +28,7 @@ export function useOfficeItemRecordViewModel({
         runModify,
         withdrawTarget,
         setWithdrawTarget,
+        isPast,
         menuItems,
     };
 }

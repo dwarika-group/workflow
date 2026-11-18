@@ -8,7 +8,7 @@ import { useModuleMode } from 'providers/AuthProvider';
 export function OfficeItemRecord(props: OfficeItemRecordProps) {
     const { items, canWrite, onModify, onRemove, pendingAddIds } = props;
     const { writeLocked } = useModuleMode('TIMETABLES');
-    const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawTarget, setWithdrawTarget, menuItems } =
+    const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawTarget, setWithdrawTarget, isPast, menuItems } =
         useOfficeItemRecordViewModel(props);
 
     if (items.length === 0) return null;
@@ -51,7 +51,9 @@ export function OfficeItemRecord(props: OfficeItemRecordProps) {
                         dateLabel={formatShortDate(item.date)}
                         statusLabel={STATUS_LABEL[item.status]}
                         isMenuOpen={menu?.id === item.id}
-                        disabled={!canWrite || writeLocked || (pendingAddIds?.has(item.id) ?? false)}
+                        disabled={
+                            !canWrite || writeLocked || (pendingAddIds?.has(item.id) ?? false) || isPast(item.date)
+                        }
                         index={index}
                         onMenuOpen={openMenu}
                     />

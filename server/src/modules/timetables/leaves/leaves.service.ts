@@ -2,7 +2,7 @@ import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateLeave, createCalendar } from 'util/office.util';
-import { getZonedYear, toZonedDateKey } from 'util/timezone.util';
+import { getZonedYear, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
 import { LEAVES_IDS_KEY, LEAVES_IDS_ALL_PATTERN, LEAVE_KEY } from './leaves.constants';
 import type { LeaveRow } from './leaves.model';
 import type {
@@ -224,6 +224,7 @@ export const deleteLeave = async (id: string): Promise<void> => {
     const exists = await findLeaveForWithdraw(id);
 
     if (!exists) throw err('Leave could not be found.', 404);
+    if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot withdraw past leave.', 409);
 
     await deleteLeaveRow(id);
     await Promise.all([dropLeavesIdsCache(), redis.del(LEAVE_KEY(id)), invalidateLeave(exists.employee_id)]);
@@ -233,6 +234,7 @@ export const modifyLeave = async (id: string, data: UpdateLeaveBody): Promise<Sh
     const exists = await findLeaveExists(id);
 
     if (!exists) throw err('Leave could not be found.', 404);
+    if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot modify past leave.', 409);
 
     const leave = await updateLeaveRow(id, {
         employee_id: data.employee_id,

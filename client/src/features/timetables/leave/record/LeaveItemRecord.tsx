@@ -6,8 +6,18 @@ import { useLeaveItemRecordViewModel } from './LeaveItemRecord.viewmodel';
 
 export function LeaveItemRecord(props: LeaveItemRecordProps) {
     const { items, canWrite, writeLocked = false, onModify, onRemove } = props;
-    const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawTarget, setWithdrawTarget, isPending, menuItems } =
-        useLeaveItemRecordViewModel(props);
+    const {
+        menu,
+        openMenu,
+        closeMenu,
+        setAnchor,
+        runModify,
+        withdrawTarget,
+        setWithdrawTarget,
+        isPending,
+        isPast,
+        menuItems,
+    } = useLeaveItemRecordViewModel(props);
 
     if (items.length === 0) return null;
 
@@ -46,7 +56,7 @@ export function LeaveItemRecord(props: LeaveItemRecordProps) {
                         key={item.id}
                         item={item}
                         isMenuOpen={menu?.id === item.id}
-                        disabled={!canWrite || writeLocked || isPending(item.id)}
+                        disabled={!canWrite || writeLocked || isPending(item.id) || isPast(item.date)}
                         index={index}
                         onMenuOpen={openMenu}
                     />

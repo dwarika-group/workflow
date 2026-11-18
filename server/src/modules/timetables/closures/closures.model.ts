@@ -23,7 +23,7 @@ export const createClosuresTx = (items: Prisma.TimetableClosureCreateInput[]): P
 export const findClosureExists = (id: string) =>
     prisma.timetableClosure.findUnique({
         where: { id },
-        select: { id: true },
+        select: { id: true, date: true },
     });
 
 export const deleteClosureRow = (id: string) => prisma.timetableClosure.delete({ where: { id } });

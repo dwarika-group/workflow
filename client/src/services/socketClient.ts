@@ -250,6 +250,7 @@ interface SocketAttendanceDevice {
 }
 
 export interface ServerToClientEvents {
+    'employees:pin:modify': (data: { pin_enabled: boolean; pin_updated_at: string | null }) => void;
     'attendance:records:create': (data: { record: SocketAttendanceRecord }) => void;
     'attendance:device:create': (data: { device: SocketAttendanceDevice }) => void;
     'attendance:device:modify': (data: { device: SocketAttendanceDevice }) => void;

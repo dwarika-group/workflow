@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     applyEmployeeActivities,
     getEmployeePresence,
+    getEmployeePresenceLabel,
     latestEmployeeActivity,
     preserveEmployeeActivities,
 } from 'providers/EmployeeProvider/employeePresence';
@@ -12,6 +13,47 @@ const at = Date.parse('2026-11-18T10:00:00.000Z');
 const presence = (status: EmployeeActivity['status'], lastActivity = at): EmployeeActivity => ({
     status,
     expires_at: lastActivity / 1000 + (status === 'ONLINE' ? 300 : 900),
+});
+
+describe('employee presence tooltip', () => {
+    it('keeps online and idle labels concise and missing activity honest', () => {
+        expect(getEmployeePresenceLabel(presence('ONLINE'), at)).toBe('Online');
+        expect(getEmployeePresenceLabel(presence('IDLE'), at + 10 * 60_000)).toBe('Idle');
+        expect(getEmployeePresenceLabel(undefined, at)).toBe('Offline');
+        expect(getEmployeePresenceLabel({ status: 'OFFLINE', expires_at: null }, at)).toBe('Offline');
+    });
+
+    it.each(['ONLINE', 'IDLE', 'OFFLINE'] as const)(
+        'measures offline duration from the same cutoff for a %s snapshot',
+        (status) => {
+            expect(getEmployeePresenceLabel(presence(status), at + 15 * 60_000 + 5_000)).toBe(
+                'Offline since 5 seconds',
+            );
+        },
+    );
+
+    it.each([
+        ['second', 1_000],
+        ['minute', 60_000],
+        ['hour', 3_600_000],
+        ['day', 86_400_000],
+        ['week', 7 * 86_400_000],
+        ['fortnight', 14 * 86_400_000],
+        ['month', (365.25 / 12) * 86_400_000],
+        ['year', 365.25 * 86_400_000],
+        ['decade', 365.25 * 10 * 86_400_000],
+    ] as const)('uses singular and plural %s units', (unit, duration) => {
+        const activity = { status: 'OFFLINE', expires_at: at / 1000 } as const;
+        expect(getEmployeePresenceLabel(activity, at + duration)).toBe(`Offline since 1 ${unit}`);
+        // Three seconds/hours/days/weeks/months/years and two decades remain in their original unit.
+        const count = unit === 'decade' ? 2 : unit === 'week' ? 1 : unit === 'fortnight' ? 1 : 3;
+        const label = getEmployeePresenceLabel(activity, at + duration * count);
+        expect(label).toBe(`Offline since ${count} ${unit}${count === 1 ? '' : 's'}`);
+    });
+
+    it('never reports negative offline duration for a future server cutoff', () => {
+        expect(getEmployeePresenceLabel(presence('OFFLINE'), at)).toBe('Offline since 0 seconds');
+    });
 });
 const employee = (id: string, activity?: EmployeeActivity): Employee => ({
     id,

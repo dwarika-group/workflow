@@ -1,20 +1,19 @@
 import { memo } from 'react';
 import { Avatar, Badge, Tooltip } from '@mui/material';
 import type { AvatarProps } from '@mui/material';
-import { useEmployeePresence } from 'providers/EmployeeProvider';
+import { useEmployeePresenceDetails } from 'providers/EmployeeProvider';
 
 export interface EmployeeAvatarProps extends AvatarProps {
     employeeId: string | undefined;
 }
 
-const PRESENCE_LABELS = { online: 'Online', idle: 'Idle', offline: 'Offline' } as const;
 const PRESENCE_COLORS = { online: 'success.main', idle: 'warning.main', offline: 'offline.main' } as const;
 
 export const EmployeeAvatar = memo(function EmployeeAvatar({ employeeId, ...props }: EmployeeAvatarProps) {
-    const presence = useEmployeePresence(employeeId);
+    const { status: presence, label } = useEmployeePresenceDetails(employeeId);
 
     return (
-        <Tooltip title={PRESENCE_LABELS[presence]} enterDelay={300}>
+        <Tooltip title={label} enterDelay={300}>
             <Badge
                 variant="dot"
                 overlap="circular"
@@ -23,6 +22,8 @@ export const EmployeeAvatar = memo(function EmployeeAvatar({ employeeId, ...prop
                 sx={{
                     flexShrink: 0,
                     verticalAlign: 'middle',
+                    // Keep the stock badge's z-index inside the avatar, below sticky picker headings.
+                    zIndex: 0,
                     '& .MuiBadge-badge': {
                         width: 10,
                         height: 10,

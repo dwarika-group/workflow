@@ -1,11 +1,15 @@
 import { memo } from 'react';
-import { Chip, Tooltip } from '@mui/material';
+import { Box, Chip, Tooltip, Typography } from '@mui/material';
+import { EmployeeAvatar } from 'components/EmployeeAvatar/EmployeeAvatar';
+import { useProtectedFile } from 'hooks/useProtectedFile';
 import { useAuthContext } from 'providers/AuthProvider';
 import { getFirstName } from 'utils/name';
 
 export interface DoersChipDoer {
     id: string;
     name: string;
+    designation?: string;
+    avatar_url?: string;
 }
 
 export interface DoersChipProps {
@@ -16,6 +20,21 @@ const MAX_NAME_CHARS = 5;
 
 const shortenName = (name: string): string =>
     name.length > MAX_NAME_CHARS ? `${name.slice(0, MAX_NAME_CHARS)}…` : name;
+
+function DoerTooltipEntry({ doer }: { doer: DoersChipDoer }) {
+    const avatar = useProtectedFile(doer.avatar_url);
+    return (
+        <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <EmployeeAvatar employeeId={doer.id} src={avatar} alt={doer.name} sx={{ width: 34, height: 34 }} />
+            <Box sx={{ minWidth: 0 }}>
+                <Typography variant="body2">{doer.name}</Typography>
+                <Typography variant="caption" component="p" sx={{ m: 0 }}>
+                    {doer.designation || '—'}
+                </Typography>
+            </Box>
+        </Box>
+    );
+}
 
 export const DoersChip = memo(function DoersChip({ doers }: DoersChipProps) {
     const { user } = useAuthContext();
@@ -39,7 +58,18 @@ export const DoersChip = memo(function DoersChip({ doers }: DoersChipProps) {
         />
     );
 
-    if (doers.length === 1) return chip;
-
-    return <Tooltip title={doers.map((d) => getFirstName(d.name)).join(', ')}>{chip}</Tooltip>;
+    return (
+        <Tooltip
+            title={
+                <Box component="ul" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, m: 0, p: 0 }}>
+                    {doers.map((doer) => (
+                        <DoerTooltipEntry key={doer.id} doer={doer} />
+                    ))}
+                </Box>
+            }
+            slotProps={{ tooltip: { sx: { maxWidth: 320, p: 1.5 } } }}
+        >
+            {chip}
+        </Tooltip>
+    );
 });

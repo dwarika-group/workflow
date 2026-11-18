@@ -1,0 +1,56 @@
+import type { Request, Response } from 'express';
+import { emitToUser } from 'core/emitter';
+import { sendError, sendSuccess } from 'util/response.util';
+import type { HttpError } from 'util/errors.util';
+import type { PinMetadata } from 'util/pin.util';
+import { changePin, pinStatus, removePin, requestPinOtp, setupPin, verifyPin, verifyPinOtp } from './pin.service';
+
+const respond = async (res: Response, perform: () => Promise<unknown>, message: string) => {
+    try {
+        return sendSuccess(res)
+            .message(message)
+            .data(await perform())
+            .send();
+    } catch (failure) {
+        const error = failure as HttpError & { releaseAt?: number; expired?: boolean };
+        if (error.releaseAt)
+            return sendError(res).message(error.message).code(429).data({ release_at: error.releaseAt }).send();
+        if (error.expired) return sendError(res).message(error.message).code(422).data({ expired: true }).send();
+        throw failure;
+    }
+};
+
+const publish = async (req: Request, change: () => Promise<PinMetadata>) => {
+    const metadata = await change();
+    emitToUser(req.user!.id, 'employees:pin:modify', metadata);
+    return metadata;
+};
+
+export const status = (req: Request, res: Response) =>
+    respond(res, () => pinStatus(req.user!.id), 'PIN settings loaded.');
+export const setup = (req: Request, res: Response) =>
+    respond(res, () => publish(req, () => setupPin(req.user!.id, req.body.pin)), 'PIN set.');
+export const unlock = (req: Request, res: Response) =>
+    respond(res, () => verifyPin(req.user!.id, req.body.pin), 'PIN verified.');
+export const requestOtp = (req: Request, res: Response) =>
+    respond(res, () => requestPinOtp(req.user!.id, req.decoded!.device, req.body.action), 'Enter the code sent.');
+export const verifyOtp = (req: Request, res: Response) =>
+    respond(res, () => verifyPinOtp(req.user!.id, req.decoded!.device, req.body.action, req.body.otp), 'OTP verified.');
+export const change = (req: Request, res: Response) =>
+    respond(
+        res,
+        () => publish(req, () => changePin(req.user!.id, req.decoded!.device, 'change', req.body.pin, req.body.proof)),
+        'PIN changed.',
+    );
+export const reset = (req: Request, res: Response) =>
+    respond(
+        res,
+        () => publish(req, () => changePin(req.user!.id, req.decoded!.device, 'reset', req.body.pin, req.body.proof)),
+        'PIN reset.',
+    );
+export const remove = (req: Request, res: Response) =>
+    respond(
+        res,
+        () => publish(req, () => removePin(req.user!.id, req.decoded!.device, req.body.proof)),
+        'PIN removed.',
+    );

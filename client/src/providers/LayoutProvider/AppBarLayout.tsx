@@ -87,13 +87,13 @@ export default function AppBarLayout() {
 
     const searchInput = (
         <Search>
-            <SearchIconWrapper>
+            <SearchIconWrapper sx={{ color: searchEnabled ? 'inherit' : 'action.disabled' }}>
                 <SearchIcon sx={{ fontSize: '1.1rem' }} />
             </SearchIconWrapper>
             <StyledInputBase
                 inputRef={inputRef}
                 disabled={!searchEnabled}
-                placeholder={searchEnabled ? hint : 'Search…'}
+                placeholder={searchEnabled ? hint : 'Search is unavailable…'}
                 value={searchEnabled ? query : ''}
                 onChange={(e) => {
                     setQuery(e.target.value.slice(0, 50));
@@ -261,13 +261,14 @@ export default function AppBarLayout() {
                     </>
                 ) : (
                     <>
-                        <TooltipButton
-                            label={`${mainMenuOpen ? 'Close' : 'Open'} menu`}
+                        <IconButton
+                            aria-label={`${mainMenuOpen ? 'Close' : 'Open'} menu`}
+                            aria-expanded={mainMenuOpen}
                             onClick={handleToggleMain}
                             sx={{ p: 0, ml: -0.5, mr: 1 }}
                         >
                             <Avatar src="/favicon.svg" sx={{ ...avatarSx, bgcolor: 'transparent', flexShrink: 0 }} />
-                        </TooltipButton>
+                        </IconButton>
 
                         <Box sx={{ flex: 1, minWidth: 0, mx: 0.5 }}>{searchInput}</Box>
 

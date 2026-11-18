@@ -295,6 +295,7 @@ export function useAuthViewModel() {
                 setLoginMode(LoginMode.OTP_INVALID);
                 return false;
             }
+            storage.remove(LocalKey.auth.pinUnlock);
             applySession(res.session);
             setLoginOpen(false);
             setOtpExpiresAt(undefined);

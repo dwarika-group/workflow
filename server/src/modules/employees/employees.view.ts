@@ -3,6 +3,7 @@ import type { DetailEmployeeRowWithDeleted } from './employees.model';
 import type { ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
 import { employeePresence } from 'util/activity.util';
+import { shapePinMetadata } from 'util/pin.util';
 
 interface PermissionRow {
     name: ModuleName;
@@ -23,11 +24,14 @@ export const shapeEmployee = (e: DetailEmployeeRowWithDeleted) => {
         accounts,
         birth_date,
         activities,
+        pin_hash,
+        pin_updated_at,
         ...optional
     } = e;
     return {
         id,
         ...employeePresence(activities),
+        ...shapePinMetadata({ pin_hash, pin_updated_at }),
         is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
         setting_birthday_wish: readSetting(settings, EMPLOYEE_SETTING_TYPE.BIRTHDAY_WISH, true),
         setting_generate_attendance: readSetting(settings, EMPLOYEE_SETTING_TYPE.GENERATE_ATTENDANCE),
@@ -53,6 +57,8 @@ export const shapeListEmployee = <
         deleted_at: Date | null;
         permissions?: PermissionRow[] | null;
         activities?: { created_at: Date }[];
+        pin_hash?: string | null;
+        pin_updated_at?: Date | null;
     },
 >({
     id,
@@ -60,10 +66,13 @@ export const shapeListEmployee = <
     deleted_at,
     permissions,
     activities,
+    pin_hash,
+    pin_updated_at,
     ...rest
 }: T) => ({
     id,
     ...employeePresence(activities),
+    ...shapePinMetadata({ pin_hash, pin_updated_at }),
     is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
     is_deleted: deleted_at != null,
     ...compact(rest),
@@ -75,6 +84,8 @@ export const shapeListEmployee = <
 
 interface SocketEmployeeInput {
     id: string;
+    pin_hash?: string | null;
+    pin_updated_at?: Date | null;
     activities?: { created_at: Date }[];
     settings: SettingRow;
     deleted_at?: Date | null;
@@ -98,6 +109,8 @@ export const shapeSocketEmployee = (emp: SocketEmployeeInput) =>
     shapeListEmployee({
         id: emp.id,
         activities: emp.activities,
+        pin_hash: emp.pin_hash,
+        pin_updated_at: emp.pin_updated_at,
         settings: emp.settings,
         deleted_at: emp.deleted_at ?? null,
         name: emp.name,

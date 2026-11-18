@@ -1,14 +1,24 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Employee } from './EmployeeProvider.types';
-import { getEmployeePresence, PRESENCE_REFRESH_MS } from './employeePresence';
+import { getEmployeePresence, getEmployeePresenceLabel, PRESENCE_REFRESH_MS } from './employeePresence';
 import type { EmployeePresence } from './employeePresence';
 
-const PresenceContext = createContext<ReadonlyMap<string, EmployeePresence>>(new Map());
+interface EmployeePresenceDetails {
+    status: EmployeePresence;
+    label: string;
+}
+
+const OFFLINE_PRESENCE: EmployeePresenceDetails = { status: 'offline', label: 'Offline' };
+const PresenceContext = createContext<ReadonlyMap<string, EmployeePresenceDetails>>(new Map());
+
+export function useEmployeePresenceDetails(employeeId: string | undefined): EmployeePresenceDetails {
+    const presence = useContext(PresenceContext);
+    return (employeeId && presence.get(employeeId)) || OFFLINE_PRESENCE;
+}
 
 export function useEmployeePresence(employeeId: string | undefined): EmployeePresence {
-    const presence = useContext(PresenceContext);
-    return (employeeId && presence.get(employeeId)) || 'offline';
+    return useEmployeePresenceDetails(employeeId).status;
 }
 
 export function EmployeePresenceProvider({ employees, children }: { employees: Employee[]; children: ReactNode }) {
@@ -28,7 +38,16 @@ export function EmployeePresenceProvider({ employees, children }: { employees: E
     }, []);
 
     const presence = useMemo(
-        () => new Map(employees.map((employee) => [employee.id, getEmployeePresence(employee.activity, now)])),
+        () =>
+            new Map(
+                employees.map((employee) => [
+                    employee.id,
+                    {
+                        status: getEmployeePresence(employee.activity, now),
+                        label: getEmployeePresenceLabel(employee.activity, now),
+                    },
+                ]),
+            ),
         [employees, now],
     );
 

@@ -56,6 +56,9 @@ vi.mock('modules/attendance/records/records.service', () => ({}));
 vi.mock('modules/performance/analyze/analyze.service', () => ({}));
 vi.mock('modules/employees/employees.storage', () => ({}));
 vi.mock('util/file.util', () => ({}));
+vi.mock('modules/authenticate/pin/pin.service', () => ({
+    pinStatus: async () => ({ pin_enabled: false, pin_updated_at: null }),
+}));
 
 import { employeePresence, getActivityStatus, LATEST_ACTIVITY_SELECT } from 'util/activity.util';
 import { findLatestEmployeeActivities } from 'modules/attendance/activity/activity.model';
@@ -85,7 +88,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     mocks.findMany.mockResolvedValue(latestRows());
     mocks.createActivity.mockResolvedValue({ created_at: at });
-    mocks.getCachedUser.mockResolvedValue({ id: 'recent', deleted_at: null });
+    mocks.getCachedUser.mockResolvedValue({ id: 'recent', deleted_at: null, pin_enabled: false, pin_updated_at: null });
 });
 
 afterEach(() => {
@@ -139,6 +142,8 @@ describe('employee presence data', () => {
                 marital_status: null,
                 nationality: null,
                 religion: null,
+                pin_hash: null,
+                pin_updated_at: null,
             };
             const presence = activities.length
                 ? { activity: { status: 'ONLINE', expires_at: at.getTime() / 1000 + 300 } }
@@ -188,6 +193,8 @@ describe('employee presence data', () => {
         expect(shapeAuthEmployee(user)).toMatchObject(expected[0]!);
         expect(shapeAuthEmployee({ ...user, activities: [] })).toMatchObject({
             activity: { status: 'OFFLINE', expires_at: null },
+            pin_enabled: false,
+            pin_updated_at: null,
         });
         const result = await refreshAccessToken('device', {
             id: 'recent',
@@ -197,6 +204,8 @@ describe('employee presence data', () => {
             note: '',
             is_owner: false,
             activity: { status: 'OFFLINE', expires_at: null },
+            pin_enabled: false,
+            pin_updated_at: null,
         });
         expect(result.employee).toMatchObject(expected[0]!);
     });

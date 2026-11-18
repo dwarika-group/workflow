@@ -5,6 +5,7 @@ import type { AuthUser, Permission } from './types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from './types.util';
 import { cachePermissions, cacheUser, getCachedPermissions, getCachedUser } from './token.util';
 import { employeePresence } from './activity.util';
+import { shapePinMetadata } from './pin.util';
 
 export const EMPLOYEE_SELECT = {
     id: true,
@@ -16,6 +17,8 @@ export const EMPLOYEE_SELECT = {
 
 interface DbUser {
     id: string;
+    pin_hash?: string | null;
+    pin_updated_at?: Date | null;
     activities?: { created_at: Date }[];
     name: string;
     phone: string;
@@ -39,17 +42,20 @@ export const buildUserShape = (dbUser: DbUser): AuthUser =>
             deleted_at: dbUser.deleted_at,
         }),
         ...employeePresence(dbUser.activities),
+        ...shapePinMetadata(dbUser),
     }) as AuthUser;
 
 export const resolveUser = async (userId: string): Promise<AuthUser | null> => {
     const cached = await getCachedUser(userId);
-    if (cached) return cached;
+    if (cached && typeof cached.pin_enabled === 'boolean' && 'pin_updated_at' in cached) return cached;
 
     const user = await singleFlight(`user:${userId}`, async () => {
         const dbUser = await prisma.employee.findUnique({
             where: { id: userId },
             select: {
                 id: true,
+                pin_hash: true,
+                pin_updated_at: true,
                 name: true,
                 phone: true,
                 designation: true,

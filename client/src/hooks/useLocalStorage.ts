@@ -4,6 +4,7 @@ const localRegistry = {
     auth: {
         phone: null,
         restrict: null,
+        pinUnlock: null,
     },
 } as const;
 

@@ -1,5 +1,5 @@
 export { EmployeeProvider, useEmployeeContext } from './EmployeeProvider';
-export { useEmployeePresence } from './EmployeePresenceProvider';
+export { useEmployeePresence, useEmployeePresenceDetails } from './EmployeePresenceProvider';
 export type { EmployeePresence } from './employeePresence';
 export type {
     Employee,

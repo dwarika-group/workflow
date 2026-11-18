@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
     searchEnabled: false,
     noteMenuOpen: false,
     toggleNote: vi.fn(),
+    tooltipLabels: [] as string[],
+    styledSx: [] as unknown[],
     iconButtons: [] as Array<{ label?: string; expanded?: boolean | 'true' | 'false'; onClick?: () => void }>,
     listButtons: [] as Array<{ label?: string; disabled?: boolean; onClick?: () => void }>,
 }));
@@ -41,13 +43,15 @@ vi.mock('@mui/icons-material/SearchTwoTone', () => ({ default: () => null }));
 vi.mock('@mui/icons-material/CloseTwoTone', () => ({ default: () => null }));
 vi.mock('@mui/icons-material/TuneTwoTone', () => ({ default: () => null }));
 vi.mock('@mui/icons-material/LogoutTwoTone', () => ({ default: () => null }));
-vi.mock('@mui/icons-material/AccountCircleTwoTone', () => ({ default: () => null }));
+vi.mock('@mui/icons-material/VisibilityTwoTone', () => ({ default: () => null }));
 vi.mock('@mui/icons-material/InfoTwoTone', () => ({ default: () => null }));
 vi.mock('@mui/material/styles', async () => {
     const { createElement } = await import('react');
     return {
-        styled: (component: import('react').ElementType) => () => (props: Record<string, unknown>) =>
-            createElement(component, props),
+        styled: (component: import('react').ElementType) => () => (props: Record<string, unknown>) => {
+            if (props.sx) state.styledSx.push(props.sx);
+            return createElement(component, props);
+        },
         useTheme: () => ({
             breakpoints: { up: () => '(min-width:900px)' },
             zIndex: { drawer: 1200, snackbar: 1400 },
@@ -122,8 +126,10 @@ vi.mock('components', async () => {
         },
         EmployeeAvatar: ({ employeeId }: { employeeId: string }) =>
             createElement('span', { 'data-employee-avatar': employeeId }),
-        TooltipButton: ({ label, children }: { label: string; children: ReactNode }) =>
-            createElement('button', { 'aria-label': label }, children),
+        TooltipButton: ({ label, children }: { label: string; children: ReactNode }) => {
+            state.tooltipLabels.push(label);
+            return createElement('button', { 'aria-label': label }, children);
+        },
     };
 });
 vi.mock('providers/LayoutProvider/SearchFilterDialog', () => ({
@@ -170,6 +176,8 @@ beforeEach(() => {
     state.iconButtons.length = 0;
     state.listButtons.length = 0;
     state.toggleNote.mockClear();
+    state.tooltipLabels.length = 0;
+    state.styledSx.length = 0;
     vi.stubEnv('VITE_APP_NAME', 'Company Title');
     vi.stubEnv('VITE_COMMIT_ID', 'abc1234');
 });
@@ -182,7 +190,8 @@ describe('persistent app bar search', () => {
             const html = renderAppBar();
             const input = searchInput(html);
             expect(input).toContain('disabled=""');
-            expect(input).toContain('placeholder="Search…"');
+            expect(input).toContain('placeholder="Search is unavailable…"');
+            expect(state.styledSx).toContainEqual({ color: 'action.disabled' });
             expect(input).toContain('value=""');
             expect(html).not.toContain('previous module query');
             expect(html).not.toContain('Filter results');
@@ -200,6 +209,7 @@ describe('persistent app bar search', () => {
         expect(input).not.toContain('disabled=""');
         expect(input).toContain('placeholder="Search employees…"');
         expect(input).toContain('value="previous module query"');
+        expect(state.styledSx).toContainEqual({ color: 'inherit' });
     });
 });
 
@@ -213,6 +223,8 @@ describe('profile and logout actions', () => {
         button?.onClick?.();
         expect(state.toggleNote).toHaveBeenCalledOnce();
         expect(html).not.toContain('aria-label="Account"');
+        expect(state.iconButtons.some((entry) => entry.label === 'Open menu')).toBe(true);
+        expect(state.tooltipLabels).not.toContain('Open menu');
     });
 
     it('keeps the desktop profile static with its avatar intact', () => {
@@ -220,21 +232,27 @@ describe('profile and logout actions', () => {
         const html = renderAppBar();
         expect(html).toContain('data-employee-avatar="self"');
         expect(state.iconButtons).toHaveLength(0);
+        expect(state.tooltipLabels).toContain('Open menu');
     });
 
     it.each([false, true])(
-        'shows the own-profile footer and exactly three account options without module access (pending: %s)',
-        (disabled) => {
+        'shows the own-profile footer and four account options without module access (pending: %s)',
+        async (disabled) => {
             const onLogout = vi.fn();
-            const onAccount = vi.fn();
+            const onAccount = vi.fn().mockResolvedValue(undefined);
             const html = renderToStaticMarkup(
-                createElement(MainDrawerLayout, { onLogout, logoutDisabled: disabled, onAccount }),
+                createElement(MainDrawerLayout, {
+                    onLogout,
+                    logoutDisabled: disabled,
+                    onAccount,
+                    accountLoading: false,
+                }),
             );
             expect(html).not.toContain('Checklists');
             const modules = html.match(/<ul aria-label="Modules">([\s\S]*?)<\/ul>/)?.[1];
             expect(modules).toContain('Guidebook');
             expect(modules).not.toContain('Person Name');
-            expect(html).toContain('</ul><hr/><button aria-label="Account options">');
+            expect(html).toContain('</ul><hr/><div><button aria-label="Account options">');
             const accountRow = html.match(/<button aria-label="Account options">([\s\S]*?)<\/button>/)?.[1];
             expect(accountRow).toContain('Person Name');
             expect(accountRow).toContain('Role');
@@ -246,16 +264,18 @@ describe('profile and logout actions', () => {
             expect(state.iconButtons).toHaveLength(0);
             expect(state.listButtons.at(-1)?.label).toBe('Account options');
             const menu = state.accountMenus.at(-1)!;
-            expect(menu.items.map((item) => item.label)).toEqual(['Build No: ABC1234', 'Account', 'Logout']);
+            expect(menu.items.map((item) => item.label)).toEqual(['ABC1234', 'Preview', 'Locking', 'Logout']);
             expect(menu.items[0]?.disabled).toBe(true);
-            expect(menu.items[2]?.disabled).toBe(disabled);
+            expect(menu.items[3]?.disabled).toBe(disabled);
+            expect(menu.items[3]?.color).toBe('warning');
             menu.onClick(menu.items[0]!);
             expect(onLogout).not.toHaveBeenCalled();
             expect(onAccount).not.toHaveBeenCalled();
             menu.onClick(menu.items[1]!);
+            await onAccount.mock.results[0]!.value;
             expect(onAccount).toHaveBeenCalledOnce();
             expect(state.navigate).not.toHaveBeenCalled();
-            menu.onClick({ ...menu.items[2]!, disabled: false });
+            menu.onClick({ ...menu.items[3]!, disabled: false });
             expect(onLogout).toHaveBeenCalledTimes(disabled ? 0 : 1);
         },
     );
@@ -263,19 +283,94 @@ describe('profile and logout actions', () => {
     it('shows a build dash when no commit is configured', () => {
         vi.stubEnv('VITE_COMMIT_ID', '');
         renderToStaticMarkup(
-            createElement(MainDrawerLayout, { onLogout: vi.fn(), logoutDisabled: false, onAccount: vi.fn() }),
+            createElement(MainDrawerLayout, {
+                onLogout: vi.fn(),
+                logoutDisabled: false,
+                onAccount: vi.fn().mockResolvedValue(undefined),
+                accountLoading: false,
+            }),
         );
-        expect(state.accountMenus.at(-1)?.items[0]?.label).toBe('Build No: —');
+        expect(state.accountMenus.at(-1)?.items[0]?.label).toBe('—');
     });
 
-    it('closes the mobile menu and opens the own-account preview without navigating', () => {
+    it('keeps the mobile menu open until the own-account preview is ready, without navigating', async () => {
         state.drawerDesktop = false;
-        const onAccount = vi.fn();
-        renderToStaticMarkup(createElement(MainDrawerLayout, { onLogout: vi.fn(), logoutDisabled: false, onAccount }));
+        let ready!: () => void;
+        const onAccount = vi.fn(() => new Promise<void>((resolve) => (ready = resolve)));
+        renderToStaticMarkup(
+            createElement(MainDrawerLayout, {
+                onLogout: vi.fn(),
+                logoutDisabled: false,
+                onAccount,
+                accountLoading: false,
+            }),
+        );
         const menu = state.accountMenus.at(-1)!;
         menu.onClick(menu.items[1]!);
         expect(onAccount).toHaveBeenCalledOnce();
+        expect(state.closeMain).not.toHaveBeenCalled();
+        ready();
+        await onAccount.mock.results[0]!.value;
         expect(state.closeMain).toHaveBeenCalledOnce();
         expect(state.navigate).not.toHaveBeenCalled();
+    });
+
+    it('shows Preview loading on its menu option and prevents duplicate actions while it loads', () => {
+        const onAccount = vi.fn().mockResolvedValue(undefined);
+        const onLogout = vi.fn();
+        renderToStaticMarkup(
+            createElement(MainDrawerLayout, { onLogout, logoutDisabled: false, onAccount, accountLoading: true }),
+        );
+        const menu = state.accountMenus.at(-1)!;
+        expect(menu.items[1]).toMatchObject({ label: 'Preview', loading: true });
+        menu.onClick(menu.items[1]!);
+        menu.onClick(menu.items[2]!);
+        expect(onAccount).not.toHaveBeenCalled();
+        expect(onLogout).not.toHaveBeenCalled();
+    });
+
+    it('offers OTP-protected PIN changes and removal in the Locking submenu', () => {
+        const onPinChange = vi.fn();
+        const onPinRemove = vi.fn();
+        renderToStaticMarkup(
+            createElement(MainDrawerLayout, {
+                onLogout: vi.fn(),
+                logoutDisabled: false,
+                onAccount: vi.fn().mockResolvedValue(undefined),
+                accountLoading: false,
+                pinEnabled: true,
+                onPinChange,
+                onPinRemove,
+            }),
+        );
+        const menu = state.accountMenus.at(-1)!;
+        const locking = menu.items.find((item) => item.id === 'locking')!;
+        expect(locking.items?.map((item) => item.label)).toEqual(['Change PIN', 'Remove PIN']);
+        expect(locking.items?.[1]?.color).toBe('warning');
+        menu.onClick(locking.items![0]!);
+        menu.onClick(locking.items![1]!);
+        expect(onPinChange).toHaveBeenCalledOnce();
+        expect(onPinRemove).toHaveBeenCalledOnce();
+        expect(state.tooltipLabels).toContain('Lock app');
+        expect(state.navigate).not.toHaveBeenCalled();
+    });
+
+    it('offers PIN setup before locking has been enabled', () => {
+        const onLock = vi.fn();
+        renderToStaticMarkup(
+            createElement(MainDrawerLayout, {
+                onLogout: vi.fn(),
+                logoutDisabled: false,
+                onAccount: vi.fn().mockResolvedValue(undefined),
+                accountLoading: false,
+                onLock,
+            }),
+        );
+        const menu = state.accountMenus.at(-1)!;
+        const setup = menu.items.find((item) => item.id === 'locking')!.items![0]!;
+        expect(setup.label).toBe('Set up PIN');
+        menu.onClick(setup);
+        expect(onLock).toHaveBeenCalledOnce();
+        expect(state.tooltipLabels).toContain('Set up PIN');
     });
 });

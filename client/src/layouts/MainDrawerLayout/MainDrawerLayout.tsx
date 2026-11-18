@@ -12,11 +12,14 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import LogoutIcon from '@mui/icons-material/LogoutTwoTone';
-import AccountIcon from '@mui/icons-material/AccountCircleTwoTone';
+import ViewIcon from '@mui/icons-material/VisibilityTwoTone';
 import BuildIcon from '@mui/icons-material/InfoTwoTone';
+import LockIcon from '@mui/icons-material/LockTwoTone';
+import ChangePinIcon from '@mui/icons-material/PasswordTwoTone';
+import RemovePinIcon from '@mui/icons-material/LockOpenTwoTone';
 import { useIsDesktop } from 'hooks/useResponsive';
 import { useAuthContext, useMyPermissions, hasModuleAccess } from 'providers/AuthProvider';
-import { EmployeeAvatar, OptionMenu } from 'components';
+import { EmployeeAvatar, OptionMenu, TooltipButton } from 'components';
 import { useNavigationContext, MODULES } from 'routes/NavigationContext';
 import { useMenuContext } from 'providers/MenuProvider';
 import { avatarSx, shortenAppBarTitle, shortenAppBarSubtitle } from 'providers/LayoutProvider/LayoutProvider.model';
@@ -25,10 +28,24 @@ import { DRAWER_WIDTH, paperSx } from './MainDrawerLayout.model';
 interface MainDrawerLayoutProps {
     onLogout: () => void;
     logoutDisabled: boolean;
-    onAccount: () => void;
+    onAccount: () => Promise<void>;
+    accountLoading: boolean;
+    pinEnabled?: boolean;
+    onLock?: () => void;
+    onPinChange?: () => void;
+    onPinRemove?: () => void;
 }
 
-export default memo(function MainDrawerLayout({ onLogout, logoutDisabled, onAccount }: MainDrawerLayoutProps) {
+export default memo(function MainDrawerLayout({
+    onLogout,
+    logoutDisabled,
+    onAccount,
+    accountLoading,
+    pinEnabled = false,
+    onLock,
+    onPinChange,
+    onPinRemove,
+}: MainDrawerLayoutProps) {
     const theme = useTheme();
     const isDesktop = useIsDesktop();
     const { page, navigate } = useNavigationContext();
@@ -55,7 +72,7 @@ export default memo(function MainDrawerLayout({ onLogout, logoutDisabled, onAcco
                 </Typography>
             </Box>
             <Divider />
-            <List aria-label="Modules" sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+            <List aria-label="Modules" sx={{ flex: 1, minHeight: 0, overflow: 'auto', pb: 0 }}>
                 {navItems.map((item, i) => (
                     <Box key={item.id}>
                         {i > 0 && item.group !== navItems[i - 1].group && <Divider sx={{ my: 1 }} />}
@@ -76,47 +93,82 @@ export default memo(function MainDrawerLayout({ onLogout, logoutDisabled, onAcco
                     </Box>
                 ))}
             </List>
-            <Divider />
-            <ListItemButton
-                aria-label="Account options"
-                aria-haspopup="menu"
-                aria-expanded={Boolean(accountAnchor)}
-                onClick={(event) => setAccountAnchor(event.currentTarget)}
-                sx={{ flexGrow: 0, flexShrink: 0 }}
+            <Divider sx={{ my: 1 }} />
+            <Box
+                sx={{ display: 'flex', alignItems: 'center', pb: 1, pr: 1, bgcolor: 'background.paper', flexShrink: 0 }}
             >
-                <Box sx={{ width: 200, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <EmployeeAvatar employeeId={user?.id} src={user?.avatar_url} sx={{ ...avatarSx, flexShrink: 0 }} />
-                    <Box sx={{ minWidth: 0, ml: 0.5 }}>
-                        <Typography variant="body1" noWrap>
-                            {shortenAppBarTitle(user?.name)}
-                        </Typography>
-                        <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
-                            {shortenAppBarSubtitle(user?.designation)}
-                        </Typography>
+                <ListItemButton
+                    aria-label="Account options"
+                    aria-haspopup="menu"
+                    aria-expanded={Boolean(accountAnchor)}
+                    onClick={(event) => setAccountAnchor(event.currentTarget)}
+                    sx={{ flex: 1, minWidth: 0 }}
+                >
+                    <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <EmployeeAvatar
+                            employeeId={user?.id}
+                            src={user?.avatar_url}
+                            sx={{ ...avatarSx, flexShrink: 0 }}
+                        />
+                        <Box sx={{ minWidth: 0, ml: 0.5 }}>
+                            <Typography variant="body1" noWrap>
+                                {shortenAppBarTitle(user?.name)}
+                            </Typography>
+                            <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
+                                {shortenAppBarSubtitle(user?.designation)}
+                            </Typography>
+                        </Box>
                     </Box>
-                </Box>
-            </ListItemButton>
+                </ListItemButton>
+                <TooltipButton
+                    label={pinEnabled ? 'Lock app' : 'Set up PIN'}
+                    onClick={onLock}
+                    disabled={accountLoading}
+                >
+                    <LockIcon fontSize="inherit" />
+                </TooltipButton>
+            </Box>
             <OptionMenu
                 anchor={accountAnchor}
                 setAnchor={setAccountAnchor}
                 items={[
                     {
                         id: 'build',
-                        label: `Build No: ${((import.meta.env.VITE_COMMIT_ID as string) || '—').toUpperCase()}`,
+                        label: ((import.meta.env.VITE_COMMIT_ID as string) || '—').toUpperCase(),
                         icon: BuildIcon,
                         disabled: true,
                     },
-                    { id: 'account', label: 'Account', icon: AccountIcon },
-                    { id: 'logout', label: 'Logout', icon: LogoutIcon, disabled: logoutDisabled },
+                    { id: 'account', label: 'Preview', icon: ViewIcon, loading: accountLoading },
+                    {
+                        id: 'locking',
+                        label: 'Locking',
+                        icon: LockIcon,
+                        items: pinEnabled
+                            ? [
+                                  { id: 'pin-change', label: 'Change PIN', icon: ChangePinIcon },
+                                  { id: 'pin-remove', label: 'Remove PIN', icon: RemovePinIcon, color: 'warning' },
+                              ]
+                            : [{ id: 'pin-setup', label: 'Set up PIN', icon: LockIcon }],
+                    },
+                    { id: 'logout', label: 'Logout', icon: LogoutIcon, color: 'warning', disabled: logoutDisabled },
                 ]}
                 onClick={(item) => {
-                    if (item.disabled || (item.id === 'logout' && logoutDisabled)) return;
-                    setAccountAnchor(null);
+                    if (item.disabled || item.loading || accountLoading || (item.id === 'logout' && logoutDisabled))
+                        return;
                     if (item.id === 'account') {
-                        if (!isDesktop) onClose();
-                        onAccount();
+                        void onAccount().finally(() => {
+                            setAccountAnchor(null);
+                            if (!isDesktop) onClose();
+                        });
                     } else if (item.id === 'logout') {
+                        setAccountAnchor(null);
                         onLogout();
+                    } else if (item.id.startsWith('pin-')) {
+                        setAccountAnchor(null);
+                        if (!isDesktop) onClose();
+                        if (item.id === 'pin-change') onPinChange?.();
+                        if (item.id === 'pin-remove') onPinRemove?.();
+                        if (item.id === 'pin-setup') onLock?.();
                     }
                 }}
             />

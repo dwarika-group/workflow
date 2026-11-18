@@ -3,9 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { prisma } from 'config/database.config';
 import { removeRowAttachment, removeTaskAttachment } from 'modules/chainlists/chainlists.service';
+import { resolveChainlistFile } from 'util/storage.util';
 import { createScope, pickEmployees, createBlueprint, createProject, createRow } from '../fixtures';
 
-const CHAINLISTS_DIR = path.join(__dirname, '../../uploads/chainlists');
 const FILE_COUNT = 5;
 
 let scope = createScope();
@@ -16,10 +16,10 @@ afterEach(async () => {
     scope = createScope();
 });
 
-const storePhotos = (folder: 'tasks' | 'form', count: number) =>
+const storePhotos = (category: 'task' | 'form', count: number) =>
     Array.from({ length: count }, (_, i) => {
         const filename = `${String(1000000000000 + i)}${Date.now()}.webp`;
-        const file = path.join(CHAINLISTS_DIR, folder, 'photos', filename);
+        const file = resolveChainlistFile(category, 'photo', filename).path;
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, 'photo');
         createdFiles.push(file);
@@ -43,7 +43,7 @@ describe('removing several files at once', () => {
     it('removes every step file when the removals land together', async () => {
         const { project, row } = await setUpRow('remove-task-files');
         const taskId = row.tasks[0]!.id;
-        const stored = storePhotos('tasks', FILE_COUNT);
+        const stored = storePhotos('task', FILE_COUNT);
         const urls = stored.map(
             ({ filename }) => `/api/v1/chainlists/project/${project.id}/task/${taskId}/upload/photo/${filename}/show`,
         );
@@ -87,7 +87,7 @@ describe('removing several files at once', () => {
     it('treats removing a file that is already gone as done', async () => {
         const { project, row } = await setUpRow('remove-twice');
         const taskId = row.tasks[0]!.id;
-        const [kept, removed] = storePhotos('tasks', 2).map(
+        const [kept, removed] = storePhotos('task', 2).map(
             ({ filename }) => `/api/v1/chainlists/project/${project.id}/task/${taskId}/upload/photo/${filename}/show`,
         );
         await prisma.chainlistRowTask.update({

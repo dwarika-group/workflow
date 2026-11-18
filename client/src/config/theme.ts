@@ -8,6 +8,17 @@ import PersonOutlineTwoToneIcon from '@mui/icons-material/PersonOutlineTwoTone';
 const MuiAvatar = {
     defaultProps: {
         children: React.createElement(PersonOutlineTwoToneIcon),
+        draggable: false,
+        onDragStart: (event: React.DragEvent<HTMLElement>) => event.preventDefault(),
+        onContextMenu: (event: React.MouseEvent<HTMLElement>) => event.preventDefault(),
+        slotProps: { img: { draggable: false } },
+    },
+    styleOverrides: {
+        root: {
+            WebkitTouchCallout: 'none',
+            userSelect: 'none',
+            '& img': { WebkitUserDrag: 'none', WebkitTouchCallout: 'none', userSelect: 'none' },
+        },
     },
 } as const;
 

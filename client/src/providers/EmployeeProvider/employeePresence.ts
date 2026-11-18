@@ -10,6 +10,22 @@ export interface EmployeeActivity {
 
 export const PRESENCE_REFRESH_MS = 60_000;
 
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const OFFLINE_DURATION_UNITS = [
+    ['decade', 365.25 * 10 * DAY],
+    ['year', 365.25 * DAY],
+    ['month', (365.25 / 12) * DAY],
+    ['fortnight', 14 * DAY],
+    ['week', 7 * DAY],
+    ['day', DAY],
+    ['hour', HOUR],
+    ['minute', MINUTE],
+    ['second', SECOND],
+] as const;
+
 export function getEmployeePresence(activity: EmployeeActivity | undefined, now: number): EmployeePresence {
     if (!activity || activity.expires_at === null || !Number.isFinite(activity.expires_at)) return 'offline';
     const expiresAt = activity.expires_at * 1000;
@@ -19,6 +35,23 @@ export function getEmployeePresence(activity: EmployeeActivity | undefined, now:
     }
     if (activity.status === 'IDLE' && now <= expiresAt) return 'idle';
     return 'offline';
+}
+
+export function getEmployeePresenceLabel(activity: EmployeeActivity | undefined, now: number): string {
+    const presence = getEmployeePresence(activity, now);
+    if (presence === 'online') return 'Online';
+    if (presence === 'idle') return 'Idle';
+    if (!activity || activity.expires_at === null || !Number.isFinite(activity.expires_at)) return 'Offline';
+
+    // ONLINE expires after five minutes; its offline cutoff is ten minutes later.
+    // IDLE and OFFLINE snapshots already carry the fifteen-minute cutoff.
+    const offlineAt = activity.expires_at * SECOND + (activity.status === 'ONLINE' ? 10 * MINUTE : 0);
+    const elapsed = Math.max(0, now - offlineAt);
+    const [unit, duration] =
+        OFFLINE_DURATION_UNITS.find(([, size]) => elapsed >= size) ??
+        OFFLINE_DURATION_UNITS[OFFLINE_DURATION_UNITS.length - 1];
+    const count = Math.floor(elapsed / duration);
+    return `Offline since ${count} ${unit}${count === 1 ? '' : 's'}`;
 }
 
 function activityTime(activity: EmployeeActivity | undefined): number {

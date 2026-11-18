@@ -1,4 +1,5 @@
 import type { EmployeeActivity } from './activity.util';
+import type { PinMetadata } from './pin.util';
 
 export const MODULES = [
     'CHECKLISTS',
@@ -22,7 +23,7 @@ export const readSetting = (
     fallback = false,
 ): boolean => settings.find((s) => s.name === name)?.status ?? fallback;
 
-export interface AuthUser {
+export interface AuthUser extends PinMetadata {
     id: string;
     activity: EmployeeActivity;
     name: string;

@@ -1,0 +1,518 @@
+import type { ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PinProvider } from 'providers/PinProvider/PinProvider';
+import { hasPinUnlock, readPinReceipt } from 'providers/PinProvider/pinLock';
+import type { PinUnlockReceipt } from 'providers/PinProvider/pinLock';
+import type { PinMetadata } from 'services/PinService';
+import type { PinFlow } from 'components/Dialog/PinDialog/PinDialog';
+
+const fake = vi.hoisted(() => {
+    interface Slot {
+        value?: unknown;
+        deps?: readonly unknown[];
+        cleanup?: () => void;
+    }
+    const hooks: Slot[] = [];
+    const effects: Array<() => void> = [];
+    const version = '2026-11-19T00:00:00.000Z';
+    const state = {
+        hooks,
+        effects,
+        cursor: 0,
+        user: { id: 'self', pin_enabled: true, pin_updated_at: version } as {
+            id: string;
+            pin_enabled?: boolean;
+            pin_updated_at?: string | null;
+        },
+        employees: [] as Array<{ id: string; activity?: { status: string; expires_at: number | null } }>,
+        presence: 'online',
+        values: new Map<string, string>(),
+        handlers: {} as Record<string, (value?: unknown) => void>,
+        status: vi.fn(),
+        verify: vi.fn(),
+        setup: vi.fn(),
+        requestOtp: vi.fn(),
+        verifyOtp: vi.fn(),
+        save: vi.fn(),
+        remove: vi.fn(),
+        updateUser: vi.fn(),
+        onLogout: vi.fn(),
+        storage: {
+            get: (key: string, fallback: string) => state.values.get(key) ?? fallback,
+            set: (key: string, value: string) => state.values.set(key, value),
+            remove: (key: string) => state.values.delete(key),
+        },
+        useState: <T>(initial: T | (() => T)) => {
+            const index = state.cursor++;
+            const slot = (hooks[index] ??= {
+                value: typeof initial === 'function' ? (initial as () => T)() : initial,
+            });
+            const setValue = (next: T | ((current: T) => T)) => {
+                slot.value = typeof next === 'function' ? (next as (current: T) => T)(slot.value as T) : next;
+            };
+            return [slot.value as T, setValue] as const;
+        },
+        useRef: <T>(value: T) => {
+            const index = state.cursor++;
+            return (hooks[index] ??= { value: { current: value } }).value as { current: T };
+        },
+        useCallback: <T>(callback: T, deps: readonly unknown[]) => {
+            const index = state.cursor++;
+            const previous = hooks[index];
+            if (!previous || !sameDeps(previous.deps, deps)) hooks[index] = { value: callback, deps };
+            return hooks[index]!.value as T;
+        },
+        useEffect: (setup: () => (() => void) | undefined, deps?: readonly unknown[]) => {
+            const index = state.cursor++;
+            const previous = hooks[index];
+            if (previous && deps && sameDeps(previous.deps, deps)) return;
+            const slot = { deps, cleanup: previous?.cleanup };
+            hooks[index] = slot;
+            effects.push(() => {
+                slot.cleanup?.();
+                slot.cleanup = setup() || undefined;
+            });
+        },
+    };
+    function sameDeps(a: readonly unknown[] | undefined, b: readonly unknown[]) {
+        return !!a && a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
+    }
+    return state;
+});
+
+vi.mock('react', async () => ({
+    ...(await vi.importActual<typeof import('react')>('react')),
+    useState: fake.useState,
+    useRef: fake.useRef,
+    useCallback: fake.useCallback,
+    useEffect: fake.useEffect,
+}));
+vi.mock('@mui/material', () => ({ Box: () => null }));
+vi.mock('providers/AuthProvider', () => ({
+    useAuthContext: () => ({ user: fake.user, updateUser: fake.updateUser }),
+}));
+vi.mock('providers/EmployeeProvider', () => ({
+    useEmployeeContext: () => ({
+        employees: fake.employees,
+        setEmployees: (update: (current: typeof fake.employees) => typeof fake.employees) => {
+            fake.employees = update(fake.employees);
+            fake.presence =
+                fake.employees.find((employee) => employee.id === 'self')?.activity?.status.toLowerCase() || 'offline';
+        },
+    }),
+    useEmployeePresence: () => fake.presence,
+}));
+vi.mock('hooks/useLocalStorage', () => ({
+    LocalKey: { auth: { pinUnlock: 'auth:pinUnlock' } },
+    STORAGE_KEY_PREFIX: 'test',
+    useLocalStorage: () => fake.storage,
+}));
+vi.mock('hooks/useSocketEvents', () => ({
+    useSocketEvents: (handlers: typeof fake.handlers) => {
+        fake.handlers = handlers;
+    },
+}));
+vi.mock('services/PinService', () => ({
+    PinService: {
+        status: fake.status,
+        verify: fake.verify,
+        setup: fake.setup,
+        requestOtp: fake.requestOtp,
+        verifyOtp: fake.verifyOtp,
+        save: fake.save,
+        remove: fake.remove,
+    },
+}));
+vi.mock('services/apiClient', () => ({
+    failureMessage: (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback),
+}));
+
+const timestamp = Date.parse('2026-11-19T01:00:00.000Z');
+const metadata: PinMetadata = { pin_enabled: true, pin_updated_at: '2026-11-19T00:00:00.000Z' };
+const nextMetadata: PinMetadata = { pin_enabled: true, pin_updated_at: '2026-11-19T00:30:00.000Z' };
+const receipt: PinUnlockReceipt = {
+    employee_id: 'self',
+    pin_updated_at: metadata.pin_updated_at!,
+    entered_at: timestamp - 60_000,
+};
+type View = {
+    context: { enabled: boolean; locked: boolean; lock: () => void; change: () => void; remove: () => void };
+    dialog: {
+        flow: PinFlow;
+        locked: boolean;
+        busy: boolean;
+        error: string;
+        onSubmit: (code: string) => Promise<void>;
+        onForgot: () => void;
+        onResend: () => void;
+        onCancel: () => void;
+    } | null;
+    content: { inert?: boolean; 'aria-hidden'?: boolean };
+};
+
+function findProps(node: unknown, match: (props: Record<string, unknown>) => boolean): Record<string, unknown> | null {
+    if (Array.isArray(node)) {
+        for (const child of node) {
+            const found = findProps(child, match);
+            if (found) return found;
+        }
+    }
+    if (!node || typeof node !== 'object' || !('props' in node)) return null;
+    const props = (node as ReactElement<Record<string, unknown>>).props;
+    return match(props) ? props : findProps(props.children, match);
+}
+
+function render(): View {
+    fake.cursor = 0;
+    const root = PinProvider({ children: 'private workspace', onLogout: fake.onLogout, logoutDisabled: false });
+    const context = root.props.value as View['context'];
+    const dialog = findProps(root, (props) => typeof props.onSubmit === 'function') as View['dialog'];
+    const content = findProps(root, (props) => Object.hasOwn(props, 'inert')) as View['content'];
+    fake.effects.splice(0).forEach((effect) => effect());
+    return { context, dialog, content };
+}
+
+async function settle() {
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+}
+
+function storeReceipt(value = receipt) {
+    fake.values.set('auth:pinUnlock', JSON.stringify(value));
+}
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(timestamp);
+    vi.stubGlobal('window', new EventTarget());
+    fake.hooks.length = 0;
+    fake.effects.length = 0;
+    fake.values.clear();
+    fake.user = { id: 'self', ...metadata };
+    fake.presence = 'online';
+    fake.employees = [{ id: 'self', activity: { status: 'ONLINE', expires_at: timestamp / 1000 + 300 } }];
+    fake.updateUser.mockReset();
+    fake.onLogout.mockReset();
+    fake.status.mockReset().mockResolvedValue(metadata);
+    fake.verify.mockReset().mockResolvedValue(metadata);
+    fake.setup.mockReset().mockResolvedValue(metadata);
+    fake.requestOtp.mockReset().mockResolvedValue({ expires_at: timestamp / 1000 + 300 });
+    fake.verifyOtp.mockReset().mockResolvedValue({ proof: 'single-use-proof', expires_at: timestamp / 1000 + 300 });
+    fake.save.mockReset().mockResolvedValue(nextMetadata);
+    fake.remove.mockReset().mockResolvedValue({ pin_enabled: false, pin_updated_at: null });
+});
+
+afterEach(() => {
+    fake.hooks.forEach((hook) => hook.cleanup?.());
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+});
+
+describe('PIN unlock receipts', () => {
+    it('requires matching employee, PIN revision and a real past entry timestamp', () => {
+        expect(hasPinUnlock(metadata, 'self', receipt, timestamp)).toBe(true);
+        expect(hasPinUnlock(metadata, 'other', receipt, timestamp)).toBe(false);
+        expect(hasPinUnlock(nextMetadata, 'self', receipt, timestamp)).toBe(false);
+        expect(hasPinUnlock(metadata, 'self', null, timestamp)).toBe(false);
+        expect(hasPinUnlock(metadata, 'self', { ...receipt, entered_at: timestamp + 1 }, timestamp)).toBe(false);
+        expect(hasPinUnlock({ pin_enabled: true, pin_updated_at: null }, 'self', receipt, timestamp)).toBe(false);
+    });
+
+    it.each(['', '{}', 'null', '1234', '[]', '{"employee_id":"self"}', '{"entered_at":-1}'])(
+        'treats missing or malformed local receipt %j as locked',
+        (raw) => expect(readPinReceipt(raw)).toBeNull(),
+    );
+});
+
+describe('PIN screen lock lifecycle', () => {
+    it('keeps account data hidden while locking metadata is unavailable or its refresh fails', async () => {
+        fake.user = { id: 'self' };
+        fake.status.mockRejectedValue(new Error('Network unavailable'));
+        let view = render();
+        expect(view.context.locked).toBe(true);
+        expect(view.dialog?.flow.stage).toBe('loading');
+        await settle();
+        view = render();
+        expect(view.context.locked).toBe(true);
+        expect(view.content.inert).toBe(true);
+        expect(view.dialog?.error).toBe('Network unavailable');
+    });
+
+    it('locks an enabled account with no receipt and hides the workspace until correct verification', async () => {
+        let view = render();
+        expect(view.context.locked).toBe(true);
+        expect(view.content.inert).toBe(true);
+        expect(view.content['aria-hidden']).toBe(true);
+        expect(view.dialog?.flow.stage).toBe('unlock');
+        await settle();
+        view = render();
+        await view.dialog!.onSubmit('0123');
+        view = render();
+        expect(fake.verify).toHaveBeenCalledExactlyOnceWith('0123');
+        expect(view.context.locked).toBe(false);
+        expect(view.dialog).toBeNull();
+        expect(view.content.inert).toBeUndefined();
+        const saved = JSON.parse(fake.values.get('auth:pinUnlock')!);
+        expect(saved).toEqual({ employee_id: 'self', pin_updated_at: metadata.pin_updated_at, entered_at: timestamp });
+        expect(Object.keys(saved).sort()).toEqual(['employee_id', 'entered_at', 'pin_updated_at']);
+        expect(fake.values.get('auth:pinUnlock')).not.toContain('0123');
+    });
+
+    it('keeps the lock and receipt empty when the PIN is wrong', async () => {
+        fake.verify.mockRejectedValue(new Error('Incorrect PIN.'));
+        let view = render();
+        await settle();
+        view = render();
+        await view.dialog!.onSubmit('9999');
+        view = render();
+        expect(view.context.locked).toBe(true);
+        expect(view.dialog?.error).toBe('Incorrect PIN.');
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+    });
+
+    it('sends only one PIN verification when the unlock action is submitted twice while busy', async () => {
+        let verify!: (value: PinMetadata) => void;
+        fake.verify.mockReturnValue(new Promise<PinMetadata>((resolve) => (verify = resolve)));
+        let view = render();
+        await settle();
+        view = render();
+        const first = view.dialog!.onSubmit('0123');
+        const second = view.dialog!.onSubmit('0123');
+        expect(fake.verify).toHaveBeenCalledOnce();
+        verify(metadata);
+        await Promise.all([first, second]);
+        expect(render().context.locked).toBe(false);
+    });
+
+    it('does not reuse an unlock receipt from another employee account', () => {
+        storeReceipt({ ...receipt, employee_id: 'different-employee' });
+        expect(render().context.locked).toBe(true);
+    });
+
+    it('latches an offline lock after another device makes the employee online again', async () => {
+        storeReceipt();
+        let view = render();
+        await settle();
+        expect(view.context.locked).toBe(false);
+        fake.presence = 'offline';
+        view = render();
+        expect(view.context.locked).toBe(true);
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        fake.presence = 'online';
+        view = render();
+        expect(view.context.locked).toBe(true);
+        expect(view.dialog?.flow.stage).toBe('unlock');
+    });
+
+    it('clears the receipt and immediately locks on the manual lock action', async () => {
+        storeReceipt();
+        let view = render();
+        await settle();
+        view.context.lock();
+        view = render();
+        expect(view.context.locked).toBe(true);
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+    });
+
+    it('invalidates the current receipt when the PIN changes on another device', async () => {
+        storeReceipt();
+        render();
+        await settle();
+        fake.handlers['employees:pin:modify']!(nextMetadata);
+        const view = render();
+        expect(view.context.locked).toBe(true);
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.updateUser).toHaveBeenLastCalledWith(nextMetadata);
+    });
+
+    it('does not reopen an old OTP request after a remote PIN change', async () => {
+        let respond!: (value: { expires_at: number }) => void;
+        fake.requestOtp.mockReturnValue(new Promise<{ expires_at: number }>((resolve) => (respond = resolve)));
+        storeReceipt();
+        let view = render();
+        await settle();
+        view.context.change();
+        view = render();
+        expect(view.dialog?.flow.stage).toBe('request');
+        fake.handlers['employees:pin:modify']!(nextMetadata);
+        respond({ expires_at: timestamp / 1000 + 300 });
+        await settle();
+        view = render();
+        expect(view.context.locked).toBe(true);
+        expect(view.dialog?.flow.stage).toBe('unlock');
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+    });
+
+    it('does not use delayed OTP proof after the PIN revision has changed', async () => {
+        let respond!: (value: { proof: string; expires_at: number }) => void;
+        fake.verifyOtp.mockReturnValue(
+            new Promise<{ proof: string; expires_at: number }>((resolve) => (respond = resolve)),
+        );
+        storeReceipt();
+        let view = render();
+        await settle();
+        view.context.remove();
+        await settle();
+        view = render();
+        const pending = view.dialog!.onSubmit('4321');
+        fake.handlers['employees:pin:modify']!(nextMetadata);
+        respond({ proof: 'outdated-proof', expires_at: timestamp / 1000 + 300 });
+        await pending;
+        view = render();
+        expect(view.context.locked).toBe(true);
+        expect(view.dialog?.flow.stage).toBe('unlock');
+        expect(fake.remove).not.toHaveBeenCalled();
+        expect(fake.save).not.toHaveBeenCalled();
+    });
+
+    it('does not apply a delayed removal response over a newer remote PIN revision', async () => {
+        let respond!: (value: PinMetadata) => void;
+        fake.remove.mockReturnValue(new Promise<PinMetadata>((resolve) => (respond = resolve)));
+        storeReceipt();
+        let view = render();
+        await settle();
+        view.context.remove();
+        await settle();
+        view = render();
+        const pending = view.dialog!.onSubmit('4321');
+        await settle();
+        expect(fake.remove).toHaveBeenCalledExactlyOnceWith('single-use-proof');
+        fake.handlers['employees:pin:modify']!(nextMetadata);
+        respond({ pin_enabled: false, pin_updated_at: null });
+        await pending;
+        view = render();
+        expect(view.context.enabled).toBe(true);
+        expect(view.context.locked).toBe(true);
+        expect(view.dialog?.error).toContain('PIN changed on another device');
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+    });
+
+    it('invalidates an old receipt when a focus refresh discovers a PIN change', async () => {
+        storeReceipt();
+        render();
+        await settle();
+        fake.status.mockResolvedValue(nextMetadata);
+        window.dispatchEvent(new Event('focus'));
+        await settle();
+        const view = render();
+        expect(view.context.locked).toBe(true);
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+    });
+
+    it('does not let verification using an older PIN revision unlock after a remote change', async () => {
+        let verify!: (value: PinMetadata) => void;
+        fake.verify.mockReturnValue(new Promise<PinMetadata>((resolve) => (verify = resolve)));
+        let view = render();
+        await settle();
+        view = render();
+        const pending = view.dialog!.onSubmit('0123');
+        fake.handlers['employees:pin:modify']!(nextMetadata);
+        verify(metadata);
+        await pending;
+        view = render();
+        expect(view.context.locked).toBe(true);
+        expect(view.dialog?.error).toContain('PIN changed on another device');
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+    });
+
+    it('requires matching receipt again after local storage is cleared from another tab', async () => {
+        storeReceipt();
+        render();
+        await settle();
+        fake.values.clear();
+        const event = new Event('storage');
+        Object.defineProperty(event, 'key', { value: 'test:auth:pinUnlock' });
+        window.dispatchEvent(event);
+        expect(render().context.locked).toBe(true);
+    });
+
+    it('offers setup when locking an account without a configured PIN', async () => {
+        fake.user = { id: 'self', pin_enabled: false, pin_updated_at: null };
+        fake.status.mockResolvedValue({ pin_enabled: false, pin_updated_at: null });
+        let view = render();
+        await settle();
+        expect(view.context.locked).toBe(false);
+        view.context.lock();
+        view = render();
+        expect(view.dialog?.flow.stage).toBe('setup');
+        await view.dialog!.onSubmit('0007');
+        view = render();
+        expect(fake.setup).toHaveBeenCalledExactlyOnceWith('0007');
+        expect(view.context.enabled).toBe(true);
+        expect(view.context.locked).toBe(false);
+    });
+
+    it.each(['change', 'reset'] as const)('requires OTP proof before saving a %s PIN', async (action) => {
+        storeReceipt();
+        let view = render();
+        await settle();
+        if (action === 'change') view.context.change();
+        else {
+            view.context.lock();
+            view = render();
+            view.dialog!.onForgot();
+        }
+        await settle();
+        view = render();
+        expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith(action);
+        expect(view.dialog?.flow).toMatchObject({ stage: 'otp', action });
+        expect(fake.save).not.toHaveBeenCalled();
+        await view.dialog!.onSubmit('4321');
+        view = render();
+        expect(fake.verifyOtp).toHaveBeenCalledExactlyOnceWith(action, '4321');
+        expect(view.dialog?.flow).toMatchObject({ stage: 'setup', action, proof: 'single-use-proof' });
+        expect(fake.save).not.toHaveBeenCalled();
+        await view.dialog!.onSubmit('0007');
+        view = render();
+        expect(fake.save).toHaveBeenCalledExactlyOnceWith(action, '0007', 'single-use-proof');
+        expect(fake.setup).not.toHaveBeenCalled();
+        expect(view.context.locked).toBe(false);
+        expect(JSON.parse(fake.values.get('auth:pinUnlock')!).pin_updated_at).toBe(nextMetadata.pin_updated_at);
+    });
+
+    it('removes the PIN only after the removal OTP has produced its proof', async () => {
+        storeReceipt();
+        let view = render();
+        await settle();
+        view.context.remove();
+        await settle();
+        view = render();
+        expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith('remove');
+        expect(fake.remove).not.toHaveBeenCalled();
+        await view.dialog!.onSubmit('4321');
+        view = render();
+        expect(fake.verifyOtp).toHaveBeenCalledExactlyOnceWith('remove', '4321');
+        expect(fake.remove).toHaveBeenCalledExactlyOnceWith('single-use-proof');
+        expect(view.context.enabled).toBe(false);
+        expect(view.context.locked).toBe(false);
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+    });
+
+    it('does not proceed to PIN setup or removal when OTP verification fails', async () => {
+        fake.verifyOtp.mockRejectedValue(new Error('Invalid OTP.'));
+        storeReceipt();
+        let view = render();
+        await settle();
+        view.context.remove();
+        await settle();
+        view = render();
+        await view.dialog!.onSubmit('1111');
+        view = render();
+        expect(view.dialog?.flow.stage).toBe('otp');
+        expect(view.dialog?.error).toBe('Invalid OTP.');
+        expect(fake.remove).not.toHaveBeenCalled();
+        expect(fake.save).not.toHaveBeenCalled();
+    });
+
+    it('ignores a successful PIN response after its owner has unmounted', async () => {
+        let verify!: (value: PinMetadata) => void;
+        fake.verify.mockReturnValue(new Promise<PinMetadata>((resolve) => (verify = resolve)));
+        let view = render();
+        await settle();
+        view = render();
+        const pending = view.dialog!.onSubmit('0123');
+        fake.hooks.forEach((hook) => hook.cleanup?.());
+        verify(metadata);
+        await pending;
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+    });
+});

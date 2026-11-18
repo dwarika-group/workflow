@@ -8,9 +8,11 @@ export interface OptionMenuItem {
     disabled?: boolean;
     loading?: boolean;
     toggle?: boolean;
+    items?: OptionMenuItem[];
 }
 
 export interface OptionMenuProps {
+    nested?: boolean;
     anchor: HTMLElement | null;
     setAnchor: (anchor: HTMLElement | null) => void;
     items: OptionMenuItem[];

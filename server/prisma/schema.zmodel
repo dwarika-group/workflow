@@ -332,6 +332,8 @@ model Employee {
     id String @id @default(cuid())
     avatar_url String?
     note String?
+    pin_hash String?
+    pin_updated_at DateTime?
     name String @db.VarChar(100)
     phone_code String @db.VarChar(5)
     phone String @unique @db.VarChar(15)

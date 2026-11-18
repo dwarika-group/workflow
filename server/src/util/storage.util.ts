@@ -15,7 +15,7 @@ const CHAINLISTS_DIR = path.join(__dirname, '../../uploads/chainlists');
 const FILE_DELETES_AT_ONCE = 25;
 
 const CHAINLIST_TYPE_FOLDER: Record<ChainlistFileType, string> = { photo: 'photos', document: 'documents' };
-const CHAINLIST_CATEGORY_FOLDER: Record<ChainlistCategory, string> = { form: 'form', task: 'tasks' };
+const CHAINLIST_CATEGORY_FOLDER: Record<ChainlistCategory, string> = { form: 'forms', task: 'tasks' };
 const CHAINLIST_CONTENT_TYPE: Record<ChainlistFileType, string> = { photo: 'image/webp', document: 'application/pdf' };
 
 const chainlistFile = (category: ChainlistCategory, type: ChainlistFileType, filename: string): StoredFile => {

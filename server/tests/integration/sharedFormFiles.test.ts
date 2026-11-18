@@ -35,7 +35,7 @@ const setup = async (label: string) => {
             data: { project_id: project.id, blueprint_id: blueprint.id, serial_number: serial, form_data: formData },
             select: { id: true },
         });
-    return { blueprint, project, name, entry, key: `chainlists/form/photos/${name}` };
+    return { blueprint, project, name, entry, key: `chainlists/forms/photos/${name}` };
 };
 
 describe('form files shared by linked entries', () => {

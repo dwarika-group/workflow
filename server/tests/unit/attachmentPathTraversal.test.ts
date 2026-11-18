@@ -32,7 +32,7 @@ describe('attachment path resolution', () => {
         const doc = `${'0'.repeat(13)}${Date.now()}.pdf`;
 
         expect(resolveChainlistFile('task', 'photo', photo).path).toContain(`tasks/photos/${photo}`);
-        expect(resolveChainlistFile('form', 'document', doc).path).toContain(`form/documents/${doc}`);
+        expect(resolveChainlistFile('form', 'document', doc).path).toContain(`forms/documents/${doc}`);
         expect(resolveAttachmentFile('emp1', 'avatar', photo).path).toContain(`emp1/avatar/${photo}`);
         expect(resolveEmployeeRecordFile('emp1', doc).path).toContain(`emp1/documents/${doc}`);
     });

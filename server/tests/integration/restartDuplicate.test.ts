@@ -23,7 +23,7 @@ describe('RESTART_DUPLICATE', () => {
         const project = await createProject(scope, bp.id, 'dup-files');
 
         const filename = `test-dup-${Date.now()}.webp`;
-        const dir = path.join(CHAINLISTS_DIR, 'form/photos');
+        const dir = path.join(CHAINLISTS_DIR, 'forms/photos');
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, filename), 'fake image data');
         const originalUrl = `/api/v1/chainlists/project/x/blueprint/y/form/upload/photo/${filename}/show`;
@@ -35,7 +35,14 @@ describe('RESTART_DUPLICATE', () => {
                 serial_number: 1,
                 form_data: [{ type: 'photos', label: 'Photos', data: originalUrl }],
                 tasks: {
-                    create: [{ project_id: project.id, blueprint_id: bp.id, step_id: bp.steps[0]!.id, planned_at: new Date() }],
+                    create: [
+                        {
+                            project_id: project.id,
+                            blueprint_id: bp.id,
+                            step_id: bp.steps[0]!.id,
+                            planned_at: new Date(),
+                        },
+                    ],
                 },
             },
             select: { tasks: { select: { id: true } } },

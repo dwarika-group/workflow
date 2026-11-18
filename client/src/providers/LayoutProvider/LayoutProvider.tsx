@@ -1,4 +1,4 @@
-import { createContext, useContext, lazy, Suspense } from 'react';
+import { createContext, useContext, useState, useCallback, lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -11,6 +11,7 @@ import { useSearchViewModel, useResponsiveDrawers, useSessionSync } from './Layo
 import type { AppBarContextValue } from './LayoutProvider.types';
 
 const NoteDrawerLayout = lazy(() => import('layouts/NoteDrawerLayout'));
+const AccountPreviewDialog = lazy(() => import('./AccountPreviewDialog'));
 
 const AppBarContext = createContext<AppBarContextValue | null>(null);
 
@@ -24,6 +25,9 @@ export function LayoutProvider({ children }: { children: ReactNode }) {
     const { page } = useNavigationContext();
     const search = useSearchViewModel(page);
     const { logoutDisabled, handleLogout } = useSessionSync();
+    const [accountOpen, setAccountOpen] = useState(false);
+    const openAccount = useCallback(() => setAccountOpen(true), []);
+    const closeAccount = useCallback(() => setAccountOpen(false), []);
     useResponsiveDrawers();
 
     return (
@@ -42,7 +46,7 @@ export function LayoutProvider({ children }: { children: ReactNode }) {
                         },
                     }}
                 >
-                    <MainDrawerLayout onLogout={handleLogout} logoutDisabled={logoutDisabled} />
+                    <MainDrawerLayout onLogout={handleLogout} logoutDisabled={logoutDisabled} onAccount={openAccount} />
                     <ToastProvider>
                         <PreviewProvider>
                             <Box
@@ -57,6 +61,11 @@ export function LayoutProvider({ children }: { children: ReactNode }) {
                             >
                                 {children}
                             </Box>
+                            {accountOpen && (
+                                <Suspense fallback={null}>
+                                    <AccountPreviewDialog onCancel={closeAccount} />
+                                </Suspense>
+                            )}
                         </PreviewProvider>
                         <Suspense fallback={null}>
                             <NoteDrawerLayout />

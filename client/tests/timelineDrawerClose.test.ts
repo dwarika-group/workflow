@@ -11,13 +11,38 @@ const fake = vi.hoisted(() => ({
     toggleNote: vi.fn(),
     setTab: vi.fn(),
     selectProject: vi.fn(),
+    mainVersion: 0,
+    noteVersion: 0,
+    effects: [] as Array<() => void | (() => void)>,
 }));
 
+vi.mock('react', async () => ({
+    ...(await vi.importActual<typeof import('react')>('react')),
+    useEffect: (setup: () => void | (() => void)) => {
+        fake.effects.push(setup);
+    },
+}));
+vi.mock('services/apiClient', () => ({ queueSignal: { onSessionWipe: () => () => {} } }));
+
 vi.mock('providers/MenuProvider', () => ({
-    useMenuContext: () => ({ close: fake.closeMain, toggle: fake.toggleMain }),
+    useMenuContext: () => ({
+        isOpen: fake.mainOpen,
+        setAutomatically: (open: boolean) => {
+            if (!open) fake.closeMain();
+            else fake.mainOpen = true;
+        },
+        getInteractionVersion: () => fake.mainVersion,
+    }),
 }));
 vi.mock('providers/NoteProvider', () => ({
-    useNoteContext: () => ({ close: fake.closeNote, toggle: fake.toggleNote }),
+    useNoteContext: () => ({
+        isOpen: fake.noteOpen,
+        setAutomatically: (open: boolean) => {
+            if (!open) fake.closeNote();
+            else fake.noteOpen = true;
+        },
+        getInteractionVersion: () => fake.noteVersion,
+    }),
 }));
 
 import { useTimelineNavigation } from 'features/chainlists/layout/Main/useTimelineNavigation';
@@ -38,6 +63,8 @@ const navigation = (overrides: Partial<Input> = {}) => {
                 },
                 currentTimelineSlotIndex: 2,
                 timelineHandleRefs: { current: [null, null, { selectTimeline: fake.selectProject }] },
+                activeTimelineKey: null,
+                scopeKey: 'employee:desktop',
                 ...overrides,
             }),
         );
@@ -51,6 +78,9 @@ beforeEach(() => {
     vi.clearAllMocks();
     fake.mainOpen = true;
     fake.noteOpen = true;
+    fake.mainVersion = 0;
+    fake.noteVersion = 0;
+    fake.effects = [];
     fake.closeMain.mockImplementation(() => {
         fake.mainOpen = false;
     });
@@ -67,6 +97,35 @@ const expectDrawersClosed = () => {
 };
 
 describe('timeline navigation closes side drawers', () => {
+    it('closes drawers when entering the module with a restored populated timeline', () => {
+        navigation({ activeTimelineKey: '4:project-a' });
+        fake.effects.forEach((setup) => setup());
+        expectDrawersClosed();
+    });
+
+    it('restores both prior drawer states on selecting workspace or an empty timeline', () => {
+        for (const target of ['WORKSPACE', 'TIMELINE_2']) {
+            fake.mainOpen = true;
+            fake.noteOpen = true;
+            const actions = navigation();
+            actions.handleSelectTab('TIMELINE');
+            expectDrawersClosed();
+            actions.handleSelectTab(target);
+            expect(fake.mainOpen).toBe(true);
+            expect(fake.noteOpen).toBe(true);
+        }
+    });
+
+    it('keeps manual drawer choices when leaving a populated timeline', () => {
+        const actions = navigation();
+        actions.handleSelectTab('TIMELINE');
+        fake.mainVersion += 1;
+        fake.mainOpen = true;
+        actions.handleSelectTab('WORKSPACE');
+        expect(fake.mainOpen).toBe(true);
+        expect(fake.noteOpen).toBe(false);
+    });
+
     it.each(['TIMELINE', 'TIMELINE_1'])('closes both drawers when selecting populated %s', (tab) => {
         navigation().handleSelectTab(tab);
 

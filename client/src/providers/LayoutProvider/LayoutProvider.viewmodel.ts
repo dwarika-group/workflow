@@ -215,25 +215,20 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
 export function useResponsiveDrawers() {
     const isDesktop = useIsDesktop();
     const prevDesktop = useRef(isDesktop);
-    const { isOpen: mainOpen, open: openMain, close: closeMain } = useMenuContext();
-    const { isOpen: noteOpen, open: openNote, close: closeNote } = useNoteContext();
+    const { isOpen: mainOpen, setAutomatically: setMain } = useMenuContext();
+    const { isOpen: noteOpen, setAutomatically: setNote } = useNoteContext();
 
     useEffect(() => {
-        if (!isDesktop && mainOpen && noteOpen) closeNote();
+        if (!isDesktop && mainOpen && noteOpen) setNote(false);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(() => {
         if (prevDesktop.current === isDesktop) return;
-        if (isDesktop) {
-            openMain();
-            openNote();
-        } else {
-            closeMain();
-            closeNote();
-        }
+        setMain(isDesktop);
+        setNote(isDesktop);
         prevDesktop.current = isDesktop;
-    }, [isDesktop, openMain, openNote, closeMain, closeNote]);
+    }, [isDesktop, setMain, setNote]);
 }
 
 export function useSessionSync() {

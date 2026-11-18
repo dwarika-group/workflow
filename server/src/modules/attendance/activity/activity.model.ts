@@ -8,8 +8,8 @@ export const findLatestEmployeeActivities = (ids?: string[]) =>
         select: { id: true, ...LATEST_ACTIVITY_SELECT },
     });
 
-export const createActivity = (employeeId: string): Promise<void> =>
-    prisma.employeeActivity.create({ data: { employee_id: employeeId } }).then(() => undefined);
+export const createActivity = (employeeId: string) =>
+    prisma.employeeActivity.create({ data: { employee_id: employeeId }, select: { created_at: true } });
 
 export const findUnexecutedBefore = (cutoff: Date) =>
     prisma.employeeActivity.findMany({

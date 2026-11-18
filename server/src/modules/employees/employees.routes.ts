@@ -37,24 +37,24 @@ import {
 import { attachmentUpload } from 'middleware/upload.middleware';
 
 const router = safeRouter();
+const ownOrRead = (req: Request, res: Response, next: NextFunction) =>
+    req.params.employee_id === req.user!.id ? next() : permit('EMPLOYEES', 'READ')(req, res, next);
 
 router.use([csrf, access]);
 
 router.get('/list', list);
 
+router.get('/:employee_id/show', show, [validate(iEmployeeParam), ownOrRead]);
+
 router.get('/:employee_id/upload/:type/:filename/show', getAttachment, [
     validate(iReadAttachmentParam),
     (req: Request, res: Response, next: NextFunction) =>
-        req.params.type === 'avatar' ? next() : permit('EMPLOYEES', 'READ')(req, res, next),
+        req.params.type === 'avatar' ? next() : ownOrRead(req, res, next),
 ]);
 
-router.use(
-    group(permit('EMPLOYEES', 'READ'), (r) => {
-        r.get('/search', search, [validate(iSearch)]);
-        r.get('/:employee_id/show', show, [validate(iEmployeeParam)]);
-        r.get('/:employee_id/records/:filename/show', getRecordFile, [validate(iRecordFileParam)]);
-    }),
-);
+router.get('/:employee_id/records/:filename/show', getRecordFile, [validate(iRecordFileParam), ownOrRead]);
+
+router.get('/search', search, [permit('EMPLOYEES', 'READ'), validate(iSearch)]);
 
 router.use(
     group('/me', (r) => {

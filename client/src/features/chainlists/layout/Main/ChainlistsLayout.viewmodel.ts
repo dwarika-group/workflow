@@ -60,7 +60,7 @@ export function useChainlistsLayoutViewModel() {
     const { enqueue } = useToastContext();
     const appBar = useAppBar('CHAINLISTS');
     const { query, filters, register, setHintText, setEnabled, onSearch } = appBar.search;
-    const { page } = useNavigationContext();
+    const { page, params } = useNavigationContext();
     const { canWrite, writeLocked } = useModuleMode('CHAINLISTS');
     const hasWriteAccess = useHasWriteAccess('CHAINLISTS');
     const { user } = useAuthContext();
@@ -522,6 +522,12 @@ export function useChainlistsLayoutViewModel() {
         slotStates,
         currentTimelineSlotIndex,
         timelineHandleRefs,
+        activeTimelineKey:
+            isDesktop && page === 'CHAINLISTS' && currentTimelineState?.selectedProject
+                ? `${currentTimelineSlotIndex}:${currentTimelineState.selectedProject.id}`
+                : null,
+        navigationEntry: params,
+        scopeKey: `${currentEmployeeId}:${isDesktop}`,
     });
 
     const noBlueprints = blueprints.length === 0;

@@ -1,30 +1,52 @@
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
 import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
     findMany: vi.fn(),
-    createActivity: vi.fn(async () => ({})),
+    updateEmployee: vi.fn(),
+    createActivity: vi.fn<() => Promise<{ created_at: Date }>>(),
     emitToAll: vi.fn(),
+    emitToUser: vi.fn(),
     cachedGet: vi.fn(),
     cacheAsideList: vi.fn(),
+    cacheDel: vi.fn(),
+    dropByPattern: vi.fn(),
+    logError: vi.fn(),
+    invalidateUser: vi.fn(),
+    getCachedUser: vi.fn(),
 }));
 
 vi.mock('config/database.config', () => ({
-    prisma: { employee: { findMany: mocks.findMany }, employeeActivity: { create: mocks.createActivity } },
+    prisma: {
+        employee: { findMany: mocks.findMany, update: mocks.updateEmployee },
+        employeeActivity: { create: mocks.createActivity },
+    },
 }));
 vi.mock('config/cache.config', () => ({
-    redis: { get: mocks.cachedGet, set: vi.fn(async () => 'OK') },
+    redis: { get: mocks.cachedGet, set: vi.fn(async () => 'OK'), del: mocks.cacheDel },
+    dropByPattern: mocks.dropByPattern,
     jitter: (ttl: number) => ttl,
     singleFlight: (_key: string, fn: () => unknown) => fn(),
     REDIS_TTL: 60,
     PAGE_SIZE: 10,
 }));
-vi.mock('core/emitter', () => ({ emitToAll: mocks.emitToAll }));
+vi.mock('core/emitter', () => ({ emitToAll: mocks.emitToAll, emitToUser: mocks.emitToUser }));
+vi.mock('util/logger.util', () => ({ default: { error: mocks.logError } }));
 vi.mock('util/list.util', () => ({ cacheAsideList: mocks.cacheAsideList, EMPTY_PAGE: {} }));
 vi.mock('util/token.util', () => ({
     rotateAccessToken: () => 'access-token',
-    getCachedPermissions: async () => [],
+    getCachedPermissions: async () => [{ module: 'EMPLOYEES', status: 'WRITE' }],
+    getCachedUser: mocks.getCachedUser,
+    invalidateUser: mocks.invalidateUser,
+    cookieValues: () => ['access-token'],
+    verifyAccess: async () => ({ id: 'recent', device: 'device', type: 'access' }),
+    verifyFirst: async (tokens: string[], verify: (token: string) => unknown) => ({
+        token: tokens[0],
+        decoded: await verify(tokens[0]!),
+    }),
 }));
 vi.mock('modules/broadcasts/broadcasts.service', () => ({}));
 vi.mock('modules/timetables/leaves/leaves.service', () => ({}));
@@ -33,6 +55,7 @@ vi.mock('util/office.util', () => ({}));
 vi.mock('modules/attendance/records/records.service', () => ({}));
 vi.mock('modules/performance/analyze/analyze.service', () => ({}));
 vi.mock('modules/employees/employees.storage', () => ({}));
+vi.mock('util/file.util', () => ({}));
 
 import { employeePresence, getActivityStatus, LATEST_ACTIVITY_SELECT } from 'util/activity.util';
 import { findLatestEmployeeActivities } from 'modules/attendance/activity/activity.model';
@@ -44,6 +67,7 @@ import { listEmployees, read, searchEmployees } from 'modules/employees/employee
 import { shapeAuthEmployee } from 'modules/authenticate/otp/otp.view';
 import { refreshAccessToken } from 'modules/authenticate/token/token.service';
 import { trackActivity } from 'middleware/activity.middleware';
+import employeesRoutes from 'modules/employees/employees.routes';
 
 const at = new Date('2026-11-18T10:00:00.000Z');
 const latestRows = () => [
@@ -60,6 +84,8 @@ beforeEach(() => {
     vi.setSystemTime(at);
     vi.clearAllMocks();
     mocks.findMany.mockResolvedValue(latestRows());
+    mocks.createActivity.mockResolvedValue({ created_at: at });
+    mocks.getCachedUser.mockResolvedValue({ id: 'recent', deleted_at: null });
 });
 
 afterEach(() => {
@@ -238,19 +264,134 @@ describe('employee presence broadcasts', () => {
 });
 
 describe('activity tracking', () => {
-    it('records authenticated API usage without renewal or socket traffic extending presence', async () => {
-        for (const requestPath of ['/api/v1/authenticate/token/refresh', '/api/v1/ws', '/api/v1/ws/']) {
-            const res = new EventEmitter();
-            const next = vi.fn();
-            trackActivity({ path: requestPath, user: { id: 'recent' } } as Request, res as Response, next);
-            res.emit('finish');
-            expect(next).toHaveBeenCalledOnce();
-        }
-        expect(mocks.createActivity).not.toHaveBeenCalled();
-
+    const request = (path: string, method = 'GET', user?: Request['user']) => {
         const res = new EventEmitter();
-        trackActivity({ path: '/api/v1/employees/list', user: { id: 'recent' } } as Request, res as Response, vi.fn());
+        const req = { path, method, user } as Request;
+        const next = vi.fn();
+        trackActivity(req, res as Response, next);
+        expect(next).toHaveBeenCalledOnce();
+        return { req, res };
+    };
+    const user = { id: 'recent' } as Request['user'];
+
+    it('tracks the authenticated note route once while saving the note and preserving directory caches', async () => {
+        vi.useRealTimers();
+        const app = express();
+        app.use(trackActivity);
+        app.use(express.json());
+        app.use((req, _res, next) => {
+            req.cookies = { csrf: 'csrf-token' };
+            next();
+        });
+        app.use('/api/v1/employees', employeesRoutes);
+        const server = app.listen(0, '127.0.0.1');
+        try {
+            await once(server, 'listening');
+            const { port } = server.address() as AddressInfo;
+            const response = await fetch(`http://127.0.0.1:${port}/api/v1/employees/me/note/modify`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': 'csrf-token' },
+                body: JSON.stringify({ content: 'Updated note' }),
+            });
+            expect(response.status).toBe(200);
+            await response.json();
+            expect(mocks.updateEmployee).toHaveBeenCalledExactlyOnceWith({
+                where: { id: 'recent' },
+                data: { note: 'Updated note' },
+            });
+            expect(mocks.invalidateUser).toHaveBeenCalledExactlyOnceWith('recent');
+            expect(mocks.createActivity).toHaveBeenCalledTimes(1);
+            expect(mocks.emitToUser).toHaveBeenCalledExactlyOnceWith('recent', 'employees:note:modify', {
+                content: 'Updated note',
+            });
+            expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: [expected[0]] });
+            expect(mocks.findMany).not.toHaveBeenCalled();
+            expect(mocks.cacheDel).not.toHaveBeenCalled();
+            expect(mocks.dropByPattern).not.toHaveBeenCalled();
+        } finally {
+            server.closeAllConnections();
+            await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+        }
+    });
+
+    it.each([
+        ['GET', '/api/v1/employees/list'],
+        ['POST', '/api/v1/employees/create'],
+        ['PUT', '/api/v1/employees/me/note/modify'],
+        ['PATCH', '/api/v1/employees/recent/modify'],
+        ['DELETE', '/api/v1/employees/recent/deactivate'],
+        ['POST', '/api/v1/authenticate/token/refresh'],
+        ['POST', '/api/v1/authenticate/token/revoke'],
+    ])('records %s %s once and broadcasts only that employee after persistence', async (method, path) => {
+        let persist!: (row: { created_at: Date }) => void;
+        mocks.createActivity.mockReturnValueOnce(new Promise((resolve) => (persist = resolve)));
+        // Authentication runs downstream of the global tracker, including for notes and token refresh.
+        const { req, res } = request(path, method);
+        req.user = user;
+        expect(mocks.createActivity).not.toHaveBeenCalled();
         res.emit('finish');
-        expect(mocks.createActivity).toHaveBeenCalledWith({ data: { employee_id: 'recent' } });
+        res.emit('finish');
+        expect(mocks.createActivity).toHaveBeenCalledExactlyOnceWith({
+            data: { employee_id: 'recent' },
+            select: { created_at: true },
+        });
+        expect(mocks.emitToAll).not.toHaveBeenCalled();
+        persist({ created_at: at });
+        await Promise.resolve();
+        expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: [expected[0]] });
+        expect(mocks.findMany).not.toHaveBeenCalled();
+        expect(mocks.cacheDel).not.toHaveBeenCalled();
+        expect(mocks.dropByPattern).not.toHaveBeenCalled();
+    });
+
+    it('does not record anonymous requests or authenticated socket transports', async () => {
+        for (const path of ['/api/v1/ws', '/api/v1/ws/', '/api/v1/ws/socket.io']) {
+            request(path, 'GET', user).res.emit('finish');
+        }
+        request('/api/v1/authenticate/otp/request', 'POST').res.emit('finish');
+        request('/api/v1/projects/public/show').res.emit('finish');
+        request('/health').res.emit('finish');
+        await Promise.resolve();
+        expect(mocks.createActivity).not.toHaveBeenCalled();
+        expect(mocks.emitToAll).not.toHaveBeenCalled();
+    });
+
+    it('logs a failed activity insert without broadcasting or disturbing caches', async () => {
+        mocks.createActivity.mockRejectedValueOnce(new Error('database unavailable'));
+        request('/api/v1/employees/list', 'GET', user).res.emit('finish');
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(mocks.logError).toHaveBeenCalledExactlyOnceWith(
+            '[ActivityTracking] Failed to record activity for recent: database unavailable',
+        );
+        expect(mocks.emitToAll).not.toHaveBeenCalled();
+        expect(mocks.findMany).not.toHaveBeenCalled();
+        expect(mocks.cacheDel).not.toHaveBeenCalled();
+        expect(mocks.dropByPattern).not.toHaveBeenCalled();
+    });
+
+    it('uses each persisted timestamp when concurrent activity writes finish out of order', async () => {
+        let finishEarlier!: (row: { created_at: Date }) => void;
+        let finishLater!: (row: { created_at: Date }) => void;
+        const earlier = new Date(at.getTime() + 123);
+        const later = new Date(at.getTime() + 10_456);
+        mocks.createActivity
+            .mockReturnValueOnce(new Promise((resolve) => (finishEarlier = resolve)))
+            .mockReturnValueOnce(new Promise((resolve) => (finishLater = resolve)));
+        request('/api/v1/employees/list', 'GET', user).res.emit('finish');
+        request('/api/v1/employees/me/note/modify', 'PUT', user).res.emit('finish');
+        vi.setSystemTime(at.getTime() + 60_000);
+        finishLater({ created_at: later });
+        await Promise.resolve();
+        finishEarlier({ created_at: earlier });
+        await Promise.resolve();
+        for (const [index, timestamp] of [later, earlier].entries()) {
+            expect(mocks.emitToAll).toHaveBeenNthCalledWith(index + 1, 'employees:activity', {
+                employees: [
+                    { id: 'recent', activity: { status: 'ONLINE', expires_at: timestamp.getTime() / 1000 + 300 } },
+                ],
+            });
+        }
+        expect(mocks.findMany).not.toHaveBeenCalled();
     });
 });

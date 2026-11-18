@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import {
     Box,
     Drawer,
@@ -12,23 +12,30 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import LogoutIcon from '@mui/icons-material/LogoutTwoTone';
+import AccountIcon from '@mui/icons-material/AccountCircleTwoTone';
+import BuildIcon from '@mui/icons-material/InfoTwoTone';
 import { useIsDesktop } from 'hooks/useResponsive';
-import { useMyPermissions, hasModuleAccess } from 'providers/AuthProvider';
+import { useAuthContext, useMyPermissions, hasModuleAccess } from 'providers/AuthProvider';
+import { EmployeeAvatar, OptionMenu } from 'components';
 import { useNavigationContext, MODULES } from 'routes/NavigationContext';
 import { useMenuContext } from 'providers/MenuProvider';
+import { avatarSx, shortenAppBarTitle, shortenAppBarSubtitle } from 'providers/LayoutProvider/LayoutProvider.model';
 import { DRAWER_WIDTH, paperSx } from './MainDrawerLayout.model';
 
 interface MainDrawerLayoutProps {
     onLogout: () => void;
     logoutDisabled: boolean;
+    onAccount: () => void;
 }
 
-export default memo(function MainDrawerLayout({ onLogout, logoutDisabled }: MainDrawerLayoutProps) {
+export default memo(function MainDrawerLayout({ onLogout, logoutDisabled, onAccount }: MainDrawerLayoutProps) {
     const theme = useTheme();
     const isDesktop = useIsDesktop();
     const { page, navigate } = useNavigationContext();
     const { isOpen: open, close: onClose } = useMenuContext();
     const permissions = useMyPermissions();
+    const { user } = useAuthContext();
+    const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
 
     const navItems = MODULES.filter((m) => hasModuleAccess(permissions, m.permission));
 
@@ -48,7 +55,7 @@ export default memo(function MainDrawerLayout({ onLogout, logoutDisabled }: Main
                 </Typography>
             </Box>
             <Divider />
-            <List sx={{ flex: 1, overflow: 'auto' }}>
+            <List aria-label="Modules" sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
                 {navItems.map((item, i) => (
                     <Box key={item.id}>
                         {i > 0 && item.group !== navItems[i - 1].group && <Divider sx={{ my: 1 }} />}
@@ -68,23 +75,51 @@ export default memo(function MainDrawerLayout({ onLogout, logoutDisabled }: Main
                         </ListItem>
                     </Box>
                 ))}
-                <Divider sx={{ my: 1 }} />
-                <ListItem disablePadding>
-                    <ListItemButton disabled={logoutDisabled} onClick={onLogout}>
-                        <ListItemIcon>
-                            <LogoutIcon />
-                        </ListItemIcon>
-                        <ListItemText primary="Logout" />
-                    </ListItemButton>
-                </ListItem>
             </List>
-            {import.meta.env.VITE_COMMIT_ID && (
-                <Box sx={{ p: 1.5 }}>
-                    <Typography variant="caption" sx={{ color: 'text.disabled', display: 'block', lineHeight: 1 }}>
-                        {(import.meta.env.VITE_COMMIT_ID as string).toUpperCase()}
-                    </Typography>
+            <Divider />
+            <ListItemButton
+                aria-label="Account options"
+                aria-haspopup="menu"
+                aria-expanded={Boolean(accountAnchor)}
+                onClick={(event) => setAccountAnchor(event.currentTarget)}
+                sx={{ flexGrow: 0, flexShrink: 0 }}
+            >
+                <Box sx={{ width: 200, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <EmployeeAvatar employeeId={user?.id} src={user?.avatar_url} sx={{ ...avatarSx, flexShrink: 0 }} />
+                    <Box sx={{ minWidth: 0, ml: 0.5 }}>
+                        <Typography variant="body1" noWrap>
+                            {shortenAppBarTitle(user?.name)}
+                        </Typography>
+                        <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
+                            {shortenAppBarSubtitle(user?.designation)}
+                        </Typography>
+                    </Box>
                 </Box>
-            )}
+            </ListItemButton>
+            <OptionMenu
+                anchor={accountAnchor}
+                setAnchor={setAccountAnchor}
+                items={[
+                    {
+                        id: 'build',
+                        label: `Build No: ${((import.meta.env.VITE_COMMIT_ID as string) || '—').toUpperCase()}`,
+                        icon: BuildIcon,
+                        disabled: true,
+                    },
+                    { id: 'account', label: 'Account', icon: AccountIcon },
+                    { id: 'logout', label: 'Logout', icon: LogoutIcon, disabled: logoutDisabled },
+                ]}
+                onClick={(item) => {
+                    if (item.disabled || (item.id === 'logout' && logoutDisabled)) return;
+                    setAccountAnchor(null);
+                    if (item.id === 'account') {
+                        if (!isDesktop) onClose();
+                        onAccount();
+                    } else if (item.id === 'logout') {
+                        onLogout();
+                    }
+                }}
+            />
         </Box>
     );
 

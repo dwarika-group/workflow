@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import { useNavigationContext } from 'routes/NavigationContext';
 import MainDrawerLayout from 'layouts/MainDrawerLayout';
-import { OptionMenu } from 'components';
 import { ToastProvider } from 'providers/ToastProvider';
 import { PreviewProvider } from 'providers/PreviewProvider';
 import AppBarLayout from './AppBarLayout';
@@ -24,13 +23,13 @@ export function useSearchContext() {
 export function LayoutProvider({ children }: { children: ReactNode }) {
     const { page } = useNavigationContext();
     const search = useSearchViewModel(page);
-    const { avatarAnchor, setAvatarAnchor, avatarMenu, handleAvatarMenuClick } = useSessionSync();
+    const { logoutDisabled, handleLogout } = useSessionSync();
     useResponsiveDrawers();
 
     return (
         <AppBarContext.Provider value={search}>
             <Box sx={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
-                <AppBarLayout onAvatarClick={setAvatarAnchor} />
+                <AppBarLayout />
                 <Box
                     sx={{
                         display: 'flex',
@@ -43,7 +42,7 @@ export function LayoutProvider({ children }: { children: ReactNode }) {
                         },
                     }}
                 >
-                    <MainDrawerLayout />
+                    <MainDrawerLayout onLogout={handleLogout} logoutDisabled={logoutDisabled} />
                     <ToastProvider>
                         <PreviewProvider>
                             <Box
@@ -64,12 +63,6 @@ export function LayoutProvider({ children }: { children: ReactNode }) {
                         </Suspense>
                     </ToastProvider>
                 </Box>
-                <OptionMenu
-                    anchor={avatarAnchor}
-                    setAnchor={setAvatarAnchor}
-                    items={avatarMenu}
-                    onClick={handleAvatarMenuClick}
-                />
             </Box>
         </AppBarContext.Provider>
     );

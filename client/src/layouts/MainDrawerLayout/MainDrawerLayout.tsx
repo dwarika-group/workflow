@@ -11,13 +11,19 @@ import {
     Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import LogoutIcon from '@mui/icons-material/LogoutTwoTone';
 import { useIsDesktop } from 'hooks/useResponsive';
 import { useMyPermissions, hasModuleAccess } from 'providers/AuthProvider';
 import { useNavigationContext, MODULES } from 'routes/NavigationContext';
 import { useMenuContext } from 'providers/MenuProvider';
 import { DRAWER_WIDTH, paperSx } from './MainDrawerLayout.model';
 
-export default memo(function MainDrawerLayout() {
+interface MainDrawerLayoutProps {
+    onLogout: () => void;
+    logoutDisabled: boolean;
+}
+
+export default memo(function MainDrawerLayout({ onLogout, logoutDisabled }: MainDrawerLayoutProps) {
     const theme = useTheme();
     const isDesktop = useIsDesktop();
     const { page, navigate } = useNavigationContext();
@@ -62,6 +68,15 @@ export default memo(function MainDrawerLayout() {
                         </ListItem>
                     </Box>
                 ))}
+                <Divider sx={{ my: 1 }} />
+                <ListItem disablePadding>
+                    <ListItemButton disabled={logoutDisabled} onClick={onLogout}>
+                        <ListItemIcon>
+                            <LogoutIcon />
+                        </ListItemIcon>
+                        <ListItemText primary="Logout" />
+                    </ListItemButton>
+                </ListItem>
             </List>
             {import.meta.env.VITE_COMMIT_ID && (
                 <Box sx={{ p: 1.5 }}>

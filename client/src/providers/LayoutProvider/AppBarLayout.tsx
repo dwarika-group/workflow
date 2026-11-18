@@ -20,7 +20,6 @@ import { SearchFilterDialog } from './SearchFilterDialog';
 import { SearchHistoryDropdown } from './SearchHistoryDropdown';
 import { avatarSx, shortenAppBarTitle, shortenAppBarSubtitle } from './LayoutProvider.model';
 import { useAppBarLayoutViewModel } from './AppBarLayout.viewmodel';
-import type { AppBarLayoutProps } from './AppBarLayout.types';
 
 const Search = styled('div')(({ theme }) => ({
     position: 'relative',
@@ -52,7 +51,7 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
     },
 }));
 
-export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
+export default function AppBarLayout() {
     const theme = useTheme();
     const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
     const {
@@ -93,8 +92,9 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
             </SearchIconWrapper>
             <StyledInputBase
                 inputRef={inputRef}
-                placeholder={hint}
-                value={query}
+                disabled={!searchEnabled}
+                placeholder={searchEnabled ? hint : 'Search…'}
+                value={searchEnabled ? query : ''}
                 onChange={(e) => {
                     setQuery(e.target.value.slice(0, 50));
                     setHistoryOpen(true);
@@ -114,7 +114,7 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
                 }}
                 endAdornment={
                     <InputAdornment position="end" sx={{ mr: 0.75, gap: 0.25 }}>
-                        {query && (
+                        {searchEnabled && query && (
                             <TooltipButton
                                 label="Clear"
                                 color="inherit"
@@ -131,23 +131,25 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
                                 <CloseIcon sx={{ fontSize: '1rem' }} />
                             </TooltipButton>
                         )}
-                        {filtersEnabled && (filtersPersistent || !!query.trim() || historyOpen || filterDialogOpen) && (
-                            <TooltipButton
-                                label="Filter results"
-                                color="inherit"
-                                size="small"
-                                onMouseDown={(e) => e.preventDefault()}
-                                onClick={() => setFilterDialogOpen(true)}
-                                aria-label="Filter results"
-                                sx={{ p: 0.75 }}
-                            >
-                                <TuneIcon sx={{ fontSize: '1rem' }} />
-                            </TooltipButton>
-                        )}
+                        {searchEnabled &&
+                            filtersEnabled &&
+                            (filtersPersistent || !!query.trim() || historyOpen || filterDialogOpen) && (
+                                <TooltipButton
+                                    label="Filter results"
+                                    color="inherit"
+                                    size="small"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => setFilterDialogOpen(true)}
+                                    aria-label="Filter results"
+                                    sx={{ p: 0.75 }}
+                                >
+                                    <TuneIcon sx={{ fontSize: '1rem' }} />
+                                </TooltipButton>
+                            )}
                     </InputAdornment>
                 }
             />
-            {showHistory && (
+            {searchEnabled && showHistory && (
                 <SearchHistoryDropdown
                     entries={history}
                     query={query}
@@ -211,23 +213,21 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
                             <Box sx={{ minWidth: 0, ml: 0.5 }}>{appIdentity}</Box>
                         </Box>
 
-                        {searchEnabled && <Box sx={{ flex: 1, display: { lg: 'none' } }} />}
-                        {searchEnabled && (
-                            <Box
-                                sx={{
-                                    flex: { xs: 12, lg: 'initial' },
-                                    minWidth: 0,
-                                    maxWidth: { xs: 'calc(100vw - 320px)', lg: 'unset' },
-                                    position: { lg: 'absolute' },
-                                    left: { lg: '50%' },
-                                    transform: { lg: 'translateX(-50%)' },
-                                    width: { lg: 'min(720px, calc(100% - 400px))' },
-                                    mx: 0.5,
-                                }}
-                            >
-                                {searchInput}
-                            </Box>
-                        )}
+                        <Box sx={{ flex: 1, display: { lg: 'none' } }} />
+                        <Box
+                            sx={{
+                                flex: { xs: 12, lg: 'initial' },
+                                minWidth: 0,
+                                maxWidth: { xs: 'calc(100vw - 320px)', lg: 'unset' },
+                                position: { lg: 'absolute' },
+                                left: { lg: '50%' },
+                                transform: { lg: 'translateX(-50%)' },
+                                width: { lg: 'min(720px, calc(100% - 400px))' },
+                                mx: 0.5,
+                            }}
+                        >
+                            {searchInput}
+                        </Box>
 
                         <Box sx={{ flex: 1 }} />
 
@@ -242,17 +242,13 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
                             }}
                         >
                             {userIdentity && <Box sx={{ minWidth: 0, textAlign: 'right' }}>{userIdentity}</Box>}
-                            <IconButton
-                                aria-label="Account"
-                                onClick={(e) => onAvatarClick(e.currentTarget)}
-                                sx={{ p: 0, ml: 0.5, mr: 0.5 }}
-                            >
+                            <Box sx={{ display: 'inline-flex', ml: 0.5, mr: 0.5 }}>
                                 <EmployeeAvatar
                                     employeeId={user?.id}
                                     src={avatarSrc}
                                     sx={{ ...avatarSx, flexShrink: 0 }}
                                 />
-                            </IconButton>
+                            </Box>
                             <TooltipButton
                                 label={`${noteMenuOpen ? 'Close' : 'Open'} note`}
                                 color="inherit"
@@ -273,21 +269,12 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
                             <Avatar src="/favicon.svg" sx={{ ...avatarSx, bgcolor: 'transparent', flexShrink: 0 }} />
                         </TooltipButton>
 
-                        {searchEnabled ? (
-                            <Box sx={{ flex: 1, minWidth: 0, mx: 0.5 }}>{searchInput}</Box>
-                        ) : (
-                            <>
-                                <Box sx={{ minWidth: 0 }}>{appIdentity}</Box>
-                                <Box sx={{ flex: 1 }} />
-                                {userIdentity && (
-                                    <Box sx={{ minWidth: 0, ml: 1, textAlign: 'right' }}>{userIdentity}</Box>
-                                )}
-                            </>
-                        )}
+                        <Box sx={{ flex: 1, minWidth: 0, mx: 0.5 }}>{searchInput}</Box>
 
                         <IconButton
-                            aria-label="Account"
-                            onClick={(e) => onAvatarClick(e.currentTarget)}
+                            aria-label={`${noteMenuOpen ? 'Close' : 'Open'} note`}
+                            aria-expanded={noteMenuOpen}
+                            onClick={handleToggleNote}
                             sx={{ p: 0, ml: 1, mr: -0.5 }}
                         >
                             <EmployeeAvatar employeeId={user?.id} src={avatarSrc} sx={{ ...avatarSx, flexShrink: 0 }} />
@@ -305,7 +292,7 @@ export default function AppBarLayout({ onAvatarClick }: AppBarLayoutProps) {
             )}
 
             <SearchFilterDialog
-                isOpen={filterDialogOpen}
+                isOpen={searchEnabled && filterDialogOpen}
                 filters={filters}
                 yearDisabled={yearDisabled}
                 onClose={() => setFilterDialogOpen(false)}

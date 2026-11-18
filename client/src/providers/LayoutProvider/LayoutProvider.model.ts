@@ -1,8 +1,5 @@
-import LogoutIcon from '@mui/icons-material/LogoutTwoTone';
-import NoteIcon from '@mui/icons-material/StickyNote2TwoTone';
 import { APP_SPACING } from 'config/theme';
 import { shortenText } from 'utils/name';
-import type { OptionMenuItem } from 'components';
 import type { SearchFilters } from './LayoutProvider.types';
 
 export const APPBAR_HEIGHT = 64;
@@ -32,9 +29,5 @@ export const avatarSx = {
     fontWeight: 700,
     fontSize: '0.875rem',
 } as const;
-
-export const AVATAR_MENU: OptionMenuItem[] = [{ id: 'logout', label: 'Logout', icon: LogoutIcon }];
-
-export const NOTE_MENU_ITEM: OptionMenuItem = { id: 'note', label: 'Note', icon: NoteIcon };
 
 export const DEFAULT_FILTERS: SearchFilters = { order: 'NEWEST', year: new Date().getFullYear() };

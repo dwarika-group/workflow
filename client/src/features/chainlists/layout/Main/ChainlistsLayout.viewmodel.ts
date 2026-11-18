@@ -54,6 +54,7 @@ import {
     dropTimelineTab,
 } from './ChainlistsLayout.model';
 import { failureMessage } from 'services/apiClient';
+import { useTimelineNavigation } from './useTimelineNavigation';
 
 export function useChainlistsLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -515,6 +516,14 @@ export function useChainlistsLayoutViewModel() {
         }
     };
 
+    const { handleSelectTab, handleSelectTimeline } = useTimelineNavigation({
+        setTab,
+        slotOrder,
+        slotStates,
+        currentTimelineSlotIndex,
+        timelineHandleRefs,
+    });
+
     const noBlueprints = blueprints.length === 0;
 
     return {
@@ -522,7 +531,8 @@ export function useChainlistsLayoutViewModel() {
         writeLocked,
         currentEmployeeId,
         tab,
-        setTab,
+        setTab: handleSelectTab,
+        handleSelectTimeline,
         handleCloseTimeline,
         handleTimelineUnavailable,
         tabsWithBadges,

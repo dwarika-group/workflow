@@ -11,7 +11,6 @@ import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { EmployeeService } from 'services/EmployeeService';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { mergeById } from 'utils/pagination';
-import type { OptionMenuItem } from 'components';
 import type { ModuleId } from 'routes/NavigationContext';
 import {
     getSearchHistory,
@@ -24,7 +23,7 @@ import {
     setSearchFilters,
 } from 'hooks/useSearchHistory';
 import type { SearchHistoryEntry, SearchHistoryModule } from 'hooks/useSearchHistory';
-import { AVATAR_MENU, NOTE_MENU_ITEM, DEFAULT_FILTERS, MIN_BUSY_MS } from './LayoutProvider.model';
+import { DEFAULT_FILTERS, MIN_BUSY_MS } from './LayoutProvider.model';
 import { setStoreQuery, getStoreQuery } from './queryStore';
 import type { AppBarContextValue, ModuleSearchConfig, SearchFilters } from './LayoutProvider.types';
 
@@ -242,9 +241,7 @@ export function useSessionSync() {
     const { setEmployees, subscribeEmployeeUpdated, subscribeSessionInvalidated } = useEmployeeContext();
     const { setWeeks, setHolidays, setClosures, setLeaves } = useCalendarContext();
     const { navigate } = useNavigationContext();
-    const { isOpen: noteOpen, toggle: toggleNote } = useNoteContext();
     const { close: closeMain } = useMenuContext();
-    const isDesktop = useIsDesktop();
     const userRef = useRef(user);
     useEffect(() => {
         userRef.current = user;
@@ -252,7 +249,6 @@ export function useSessionSync() {
 
     const [undoQueuePending, setUndoQueuePending] = useState(() => queueSignal.get());
     const [opQueuePending, setOpQueuePending] = useState(false);
-    const [avatarAnchor, setAvatarAnchor] = useState<HTMLElement | null>(null);
 
     useEffect(() => queueSignal.subscribe(setUndoQueuePending), []);
 
@@ -335,26 +331,14 @@ export function useSessionSync() {
 
     useEffect(() => subscribeSessionInvalidated(wipeSession), [subscribeSessionInvalidated, wipeSession]);
 
-    const avatarMenu = useMemo<OptionMenuItem[]>(() => {
-        const items = AVATAR_MENU.map((item) =>
-            item.id === 'logout' ? { ...item, disabled: undoQueuePending > 0 || opQueuePending } : item,
-        );
-        return isDesktop ? items : [NOTE_MENU_ITEM, ...items];
-    }, [undoQueuePending, opQueuePending, isDesktop]);
+    const logoutDisabled = undoQueuePending > 0 || opQueuePending;
+    const handleLogout = useCallback(() => {
+        if (logoutDisabled) return;
+        closeMain();
+        wipeSession();
+    }, [logoutDisabled, closeMain, wipeSession]);
 
-    const handleAvatarMenuClick = useCallback(
-        (item: OptionMenuItem) => {
-            setAvatarAnchor(null);
-            if (item.id === 'logout') wipeSession();
-            else if (item.id === 'note') {
-                if (!noteOpen && !isDesktop) closeMain();
-                toggleNote();
-            }
-        },
-        [wipeSession, noteOpen, isDesktop, closeMain, toggleNote],
-    );
-
-    return { avatarAnchor, setAvatarAnchor, avatarMenu, handleAvatarMenuClick };
+    return { logoutDisabled, handleLogout };
 }
 
 export function useBusyIndicator(isBusy: boolean) {

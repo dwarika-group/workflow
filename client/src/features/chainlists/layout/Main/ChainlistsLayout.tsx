@@ -23,6 +23,7 @@ export default function ChainlistsLayout() {
         currentEmployeeId,
         tab,
         setTab,
+        handleSelectTimeline,
         handleCloseTimeline,
         handleTimelineUnavailable,
         tabsWithBadges,
@@ -86,10 +87,7 @@ export default function ChainlistsLayout() {
                         isOpen={currentTimelineState?.dialogOpen ?? false}
                         projects={timelineDialogProjects}
                         initialProjectId={currentTimelineState?.selectedProject?.id}
-                        onSave={({ project_id }) =>
-                            currentTimelineSlotIndex !== undefined &&
-                            timelineHandleRefs.current[currentTimelineSlotIndex]?.selectTimeline(project_id)
-                        }
+                        onSave={({ project_id }) => handleSelectTimeline(project_id)}
                         onCancel={() =>
                             currentTimelineSlotIndex !== undefined &&
                             timelineHandleRefs.current[currentTimelineSlotIndex]?.closeDialog()

@@ -305,6 +305,7 @@ export function PinProvider({
                         mode={mode}
                         showBranding={locked}
                         phone={user?.phone}
+                        phoneCode={user?.phone_code}
                         pending={requestPending || (metadata === null && !error)}
                         otpExpiresAt={flow?.stage === 'otp' ? flow.expires_at : undefined}
                         textData={{

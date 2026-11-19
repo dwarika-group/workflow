@@ -6,6 +6,7 @@ export interface LoginDialogProps {
     isOpen: boolean;
     mode: LoginDialogMode;
     phone?: string;
+    phoneCode?: string;
     otpExpiresAt?: number;
     textData: { serverMessage: string; phoneRejected?: boolean; error?: boolean };
     showBranding?: boolean;

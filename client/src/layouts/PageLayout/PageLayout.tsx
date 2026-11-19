@@ -81,7 +81,6 @@ export function PageLayout({
                 display: 'flex',
                 flexDirection: 'column',
                 height: '100%',
-                pb: nav ? 0 : 'env(safe-area-inset-bottom, 0px)',
                 overflow: 'hidden',
                 position: 'relative',
             }}
@@ -138,9 +137,9 @@ export function PageLayout({
                     sx={{
                         flexShrink: 0,
                         borderTop: `1px solid ${theme.palette.divider}`,
-                        pb: 'env(safe-area-inset-bottom, 0px)',
+                        pb: 0,
                         [TOUCH_DEVICE_MEDIA_QUERY]: {
-                            pb: `calc(${BOTTOM_NAV_PADDING_MOBILE}px + env(safe-area-inset-bottom, 0px))`,
+                            pb: `${BOTTOM_NAV_PADDING_MOBILE}px`,
                         },
                     }}
                 >
@@ -182,7 +181,7 @@ export function PageLayout({
                             {...fabLongPressHandlers}
                             sx={{
                                 position: 'absolute',
-                                bottom: `calc(${fabBottom}px + env(safe-area-inset-bottom, 0px))`,
+                                bottom: fabBottom,
                                 right: { xs: FAB_GAP_MOBILE, sm: FAB_GAP },
                                 transition: 'bottom 0.2s ease',
                                 ...fabLongPressSx,

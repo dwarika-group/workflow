@@ -10,6 +10,7 @@ export interface AuthUser {
     id: string;
     name: string;
     phone: string;
+    phone_code?: string;
     designation: string;
     avatar_url?: string;
     activity?: EmployeeActivity;

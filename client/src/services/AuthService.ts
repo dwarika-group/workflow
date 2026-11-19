@@ -31,6 +31,7 @@ function mapUser(data: {
     id: string;
     name: string;
     phone: string;
+    phone_code?: string;
     designation: string;
     avatar_url?: string | null;
     activity?: EmployeeActivity;
@@ -43,6 +44,7 @@ function mapUser(data: {
         id: data.id,
         name: data.name ?? '',
         phone: data.phone,
+        phone_code: data.phone_code,
         designation: data.designation,
         avatar_url: data.avatar_url ?? undefined,
         activity: data.activity,
@@ -105,6 +107,7 @@ export const AuthService = {
                 id: string;
                 name: string;
                 phone: string;
+                phone_code?: string;
                 designation: string;
                 avatar_url?: string;
                 activity?: EmployeeActivity;

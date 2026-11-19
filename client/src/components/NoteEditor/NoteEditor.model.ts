@@ -99,7 +99,21 @@ export const noteEditorSx = {
         overflowWrap: 'anywhere',
         whiteSpace: 'pre-wrap',
         cursor: 'text',
+        '& [style*="text-align: left"]': { direction: 'ltr' },
+        '& [style*="text-align: right"], & [style*="text-align: center"], & [style*="text-align: justify"]': {
+            direction: 'rtl',
+        },
         '& p': { mt: 0, mb: 0.5 },
+        '& > p:only-child:has(> br.ProseMirror-trailingBreak:only-child)': {
+            position: 'relative',
+            '&::before': {
+                content: '"Take a note..."',
+                position: 'absolute',
+                insetInline: 0,
+                color: 'text.disabled',
+                pointerEvents: 'none',
+            },
+        },
         '& ul, & ol': { paddingInlineStart: '20px', mt: 0, mb: 0.5 },
         '& li': { mb: 0.25 },
         '& li p': { m: 0 },

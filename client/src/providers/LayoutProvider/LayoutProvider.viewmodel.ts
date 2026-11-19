@@ -295,6 +295,7 @@ export function useSessionSync() {
             updateUser({
                 name: employee.name,
                 phone: employee.phone,
+                phone_code: employee.phone_code,
                 designation: employee.designation ?? '',
                 avatar_url: employee.avatar_url,
             });

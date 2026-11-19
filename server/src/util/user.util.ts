@@ -23,6 +23,7 @@ interface DbUser {
     activities?: { created_at: Date }[];
     name: string;
     phone: string;
+    phone_code?: string;
     designation: string;
     avatar_url: string | null;
     settings: { name: string; status: boolean }[];
@@ -36,6 +37,7 @@ export const buildUserShape = (dbUser: DbUser): AuthUser =>
             id: dbUser.id,
             name: dbUser.name,
             phone: dbUser.phone,
+            phone_code: dbUser.phone_code,
             designation: dbUser.designation,
             avatar_url: dbUser.avatar_url ?? undefined,
             note: dbUser.note ?? '',
@@ -48,7 +50,13 @@ export const buildUserShape = (dbUser: DbUser): AuthUser =>
 
 export const resolveUser = async (userId: string): Promise<AuthUser | null> => {
     const cached = await getCachedUser(userId);
-    if (cached && typeof cached.pin_enabled === 'boolean' && 'pin_updated_at' in cached) return cached;
+    if (
+        cached &&
+        typeof cached.phone_code === 'string' &&
+        typeof cached.pin_enabled === 'boolean' &&
+        'pin_updated_at' in cached
+    )
+        return cached;
 
     const user = await singleFlight(`user:${userId}`, async () => {
         const dbUser = await prisma.employee.findUnique({
@@ -60,6 +68,7 @@ export const resolveUser = async (userId: string): Promise<AuthUser | null> => {
                 pin_updated_at: true,
                 name: true,
                 phone: true,
+                phone_code: true,
                 designation: true,
                 avatar_url: true,
                 settings: { where: { name: EMPLOYEE_SETTING_TYPE.IS_OWNER }, select: { name: true, status: true } },

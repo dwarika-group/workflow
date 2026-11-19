@@ -121,7 +121,7 @@ function OtpInput(props: LoginDialogProps) {
                     ) : (
                         <PhoneNumberPicker
                             disabled
-                            countryCode={countryCode}
+                            countryCode={props.phoneCode ?? countryCode}
                             onCountryChange={() => {}}
                             phone={cachedPhone}
                             onPhoneChange={() => {}}

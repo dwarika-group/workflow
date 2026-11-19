@@ -88,7 +88,13 @@ beforeEach(() => {
     vi.clearAllMocks();
     mocks.findMany.mockResolvedValue(latestRows());
     mocks.createActivity.mockResolvedValue({ created_at: at });
-    mocks.getCachedUser.mockResolvedValue({ id: 'recent', deleted_at: null, pin_enabled: false, pin_updated_at: null });
+    mocks.getCachedUser.mockResolvedValue({
+        id: 'recent',
+        phone_code: '+91',
+        deleted_at: null,
+        pin_enabled: false,
+        pin_updated_at: null,
+    });
 });
 
 afterEach(() => {
@@ -184,6 +190,7 @@ describe('employee presence data', () => {
             id: 'recent',
             name: 'Employee',
             phone: '1234567890',
+            phone_code: '+44',
             designation: 'Tester',
             avatar_url: null,
             settings: [],
@@ -191,7 +198,7 @@ describe('employee presence data', () => {
             deleted_at: null,
             activities: [{ created_at: at }],
         };
-        expect(shapeAuthEmployee(user)).toMatchObject(expected[0]!);
+        expect(shapeAuthEmployee(user)).toMatchObject({ ...expected[0], phone_code: '+44' });
         expect(shapeAuthEmployee({ ...user, activities: [] })).toMatchObject({
             activity: { status: 'OFFLINE', expires_at: null },
             pin_enabled: false,
@@ -201,6 +208,7 @@ describe('employee presence data', () => {
             id: 'recent',
             name: 'Employee',
             phone: '1234567890',
+            phone_code: '+44',
             designation: 'Tester',
             note: '',
             is_owner: false,
@@ -208,7 +216,7 @@ describe('employee presence data', () => {
             pin_enabled: false,
             pin_updated_at: null,
         });
-        expect(result.employee).toMatchObject(expected[0]!);
+        expect(result.employee).toMatchObject({ ...expected[0], phone_code: '+44' });
     });
 
     it.each([

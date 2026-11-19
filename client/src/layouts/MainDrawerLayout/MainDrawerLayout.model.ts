@@ -10,7 +10,6 @@ export const paperSx = {
         sm: `calc(${APPBAR_HEIGHT}px + env(safe-area-inset-top, 0px))`,
     },
     bottom: 0,
-    pb: 'env(safe-area-inset-bottom, 0px)',
     height: 'auto',
     overflow: 'hidden',
 };

@@ -127,7 +127,6 @@ export default function NoteEditor(props: NoteEditorProps) {
                       checklist: current.isActive('taskList'),
                       heading: current.isActive('heading') ? (current.getAttributes('heading').level as number) : 0,
                       table: current.isActive('table'),
-                      empty: current.isEmpty,
                   }
                 : null,
     });
@@ -385,17 +384,8 @@ export default function NoteEditor(props: NoteEditorProps) {
                 sx={{
                     ...noteEditorSx,
                     textAlign: props.alignment,
-                    direction: props.alignment === 'right' ? 'rtl' : 'ltr',
+                    direction: props.alignment === 'left' ? 'ltr' : 'rtl',
                     '& > div': { minHeight: '100%' },
-                    ...(active?.empty && {
-                        '& .tiptap > p:first-of-type::before': {
-                            content: '"Take a note..."',
-                            color: 'text.disabled',
-                            float: 'inline-start',
-                            height: 0,
-                            pointerEvents: 'none',
-                        },
-                    }),
                 }}
             >
                 <EditorContent editor={editor} />

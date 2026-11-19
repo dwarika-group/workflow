@@ -67,14 +67,21 @@ export const DoersChip = memo(function DoersChip({ doers }: DoersChipProps) {
     return (
         <Tooltip
             title={
-                <Box component="ul" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, m: 0, p: 0 }}>
+                <Box component="ul" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, m: 0, p: 1.5 }}>
                     {doers.map((doer) => (
                         <DoerTooltipEntry key={doer.id} doer={doer} />
                     ))}
                 </Box>
             }
             slotProps={{
-                tooltip: { sx: { maxWidth: 320, width: 'max-content', boxSizing: 'border-box', px: 1.5, py: 1.5 } },
+                tooltip: {
+                    sx: {
+                        maxWidth: 'min(320px, calc(100vw - 24px))',
+                        width: 'max-content',
+                        boxSizing: 'border-box',
+                        p: 0,
+                    },
+                },
             }}
         >
             {chip}

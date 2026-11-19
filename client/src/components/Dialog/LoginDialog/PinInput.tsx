@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Box, CircularProgress, Link, Stack, Typography } from '@mui/material';
+import { Box, CircularProgress, Link, Stack, Tooltip, Typography } from '@mui/material';
 import { DialogPriority, useDialogStackVisibility } from '../stack';
 import { DigitCodeInput } from './DigitCodeInput';
 import { LoginDialogFrame } from './LoginDialogFrame';
@@ -11,14 +11,13 @@ export function PinInput(props: LoginDialogProps) {
     const suppressed = useDialogStackVisibility(isOpen, DialogPriority.LOGIN);
     const setup = mode === LoginMode.PIN_GENERATE;
     const [pin, setPin] = useState('');
+    const pinComplete = /^\d{4}$/.test(pin);
     const [confirmation, setConfirmation] = useState('');
     const [mismatch, setMismatch] = useState(false);
     const [busy, setBusy] = useState(false);
     const submitting = useRef(false);
     const confirmationRef = useRef<HTMLDivElement>(null);
-    const message = mismatch
-        ? 'PINs do not match.'
-        : textData.serverMessage || (setup ? 'Enter and confirm your PIN.' : 'Enter your PIN.');
+    const message = mismatch ? 'PINs do not match.' : textData.serverMessage || 'Enter your PIN.';
 
     const submit = async (value: string) => {
         if (submitting.current || !onVerify) return;
@@ -63,11 +62,15 @@ export function PinInput(props: LoginDialogProps) {
                             value={pin}
                             onChange={(value) => {
                                 setPin(value);
+                                setConfirmation('');
                                 setMismatch(false);
                             }}
                             onComplete={
                                 setup
-                                    ? () => confirmationRef.current?.querySelector('input')?.focus()
+                                    ? () =>
+                                          requestAnimationFrame(() =>
+                                              confirmationRef.current?.querySelector('input')?.focus(),
+                                          )
                                     : (value) => {
                                           void submit(value);
                                       }
@@ -76,9 +79,13 @@ export function PinInput(props: LoginDialogProps) {
                             error={textData.error}
                         />
                         {setup && (
-                            <Box ref={confirmationRef}>
+                            <Stack ref={confirmationRef} spacing={1.5}>
+                                <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
+                                    Re-enter your PIN.
+                                </Typography>
                                 <DigitCodeInput
                                     label="Confirm PIN"
+                                    disabled={!pinComplete}
                                     value={confirmation}
                                     onChange={(value) => {
                                         setConfirmation(value);
@@ -89,36 +96,44 @@ export function PinInput(props: LoginDialogProps) {
                                     }}
                                     error={mismatch}
                                 />
-                            </Box>
+                            </Stack>
                         )}
                     </>
                 )}
                 {onLogout && (
-                    <Stack direction="row" spacing={1} sx={{ justifyContent: 'center', alignItems: 'center' }}>
+                    <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{ justifyContent: 'center', alignItems: 'center', typography: 'caption' }}
+                    >
                         {onForgot && (
                             <>
-                                <Link
-                                    variant="caption"
-                                    component="button"
-                                    disabled={busy || pending}
-                                    onClick={onForgot}
-                                >
-                                    Forgot
-                                </Link>
-                                <Typography variant="caption" color="text.secondary">
+                                <Tooltip describeChild title="Reset your PIN using a code sent to your phone">
+                                    <Link
+                                        variant="inherit"
+                                        component="button"
+                                        disabled={busy || pending}
+                                        onClick={onForgot}
+                                    >
+                                        Forgot
+                                    </Link>
+                                </Tooltip>
+                                <Typography variant="inherit" color="text.secondary">
                                     •
                                 </Typography>
                             </>
                         )}
-                        <Link
-                            variant="caption"
-                            component="button"
-                            color="error.main"
-                            disabled={busy || pending || logoutDisabled}
-                            onClick={onLogout}
-                        >
-                            Logout
-                        </Link>
+                        <Tooltip describeChild title="Sign out of your account on this device">
+                            <Link
+                                variant="inherit"
+                                component="button"
+                                color="error.main"
+                                disabled={busy || pending || logoutDisabled}
+                                onClick={onLogout}
+                            >
+                                Logout
+                            </Link>
+                        </Tooltip>
                     </Stack>
                 )}
                 {!setup && (

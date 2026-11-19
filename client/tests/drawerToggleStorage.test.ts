@@ -39,6 +39,19 @@ describe('bound drawer preferences', () => {
         },
     );
 
+    it.each([ScopedKey.drawer.main.toggle, ScopedKey.drawer.note.toggle])(
+        'defaults open without saving a mobile layout override: %s',
+        (key) => {
+            fake.get.mockImplementation((_key, fallback) => fallback);
+            vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+            const value = drawer(key);
+            expect(value.isOpen).toBe(true);
+            value.setForViewport(false);
+            value.setForViewport();
+            expect(fake.set).not.toHaveBeenCalled();
+        },
+    );
+
     it('counts every manual open, close, and toggle, even if the final state is unchanged', () => {
         const value = drawer(ScopedKey.drawer.main.toggle);
         value.open();

@@ -3,6 +3,7 @@ import { Box, Chip, Tooltip, Typography } from '@mui/material';
 import { EmployeeAvatar } from 'components/EmployeeAvatar/EmployeeAvatar';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { useAuthContext } from 'providers/AuthProvider';
+import { avatarSx } from 'providers/LayoutProvider/LayoutProvider.model';
 import { getFirstName } from 'utils/name';
 
 export interface DoersChipDoer {
@@ -25,8 +26,13 @@ function DoerTooltipEntry({ doer }: { doer: DoersChipDoer }) {
     const avatar = useProtectedFile(doer.avatar_url);
     return (
         <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <EmployeeAvatar employeeId={doer.id} src={avatar} alt={doer.name} sx={{ width: 34, height: 34 }} />
-            <Box sx={{ minWidth: 0 }}>
+            <EmployeeAvatar
+                employeeId={doer.id}
+                src={avatar}
+                alt={doer.name}
+                sx={{ ...avatarSx, width: 34, height: 34 }}
+            />
+            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                 <Typography variant="body2">{doer.name}</Typography>
                 <Typography variant="caption" component="p" sx={{ m: 0 }}>
                     {doer.designation || '—'}
@@ -67,7 +73,9 @@ export const DoersChip = memo(function DoersChip({ doers }: DoersChipProps) {
                     ))}
                 </Box>
             }
-            slotProps={{ tooltip: { sx: { maxWidth: 320, p: 1.5 } } }}
+            slotProps={{
+                tooltip: { sx: { maxWidth: 320, width: 'max-content', boxSizing: 'border-box', px: 1.5, py: 1.5 } },
+            }}
         >
             {chip}
         </Tooltip>

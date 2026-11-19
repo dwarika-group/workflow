@@ -27,7 +27,7 @@ describe('employee presence tooltip', () => {
         'measures offline duration from the same cutoff for a %s snapshot',
         (status) => {
             expect(getEmployeePresenceLabel(presence(status), at + 15 * 60_000 + 5_000)).toBe(
-                'Offline since 5 seconds',
+                'Offline: since 5 seconds',
             );
         },
     );
@@ -44,15 +44,15 @@ describe('employee presence tooltip', () => {
         ['decade', 365.25 * 10 * 86_400_000],
     ] as const)('uses singular and plural %s units', (unit, duration) => {
         const activity = { status: 'OFFLINE', expires_at: at / 1000 } as const;
-        expect(getEmployeePresenceLabel(activity, at + duration)).toBe(`Offline since 1 ${unit}`);
+        expect(getEmployeePresenceLabel(activity, at + duration)).toBe(`Offline: since 1 ${unit}`);
         // Three seconds/hours/days/weeks/months/years and two decades remain in their original unit.
         const count = unit === 'decade' ? 2 : unit === 'week' ? 1 : unit === 'fortnight' ? 1 : 3;
         const label = getEmployeePresenceLabel(activity, at + duration * count);
-        expect(label).toBe(`Offline since ${count} ${unit}${count === 1 ? '' : 's'}`);
+        expect(label).toBe(`Offline: since ${count} ${unit}${count === 1 ? '' : 's'}`);
     });
 
     it('never reports negative offline duration for a future server cutoff', () => {
-        expect(getEmployeePresenceLabel(presence('OFFLINE'), at)).toBe('Offline since 0 seconds');
+        expect(getEmployeePresenceLabel(presence('OFFLINE'), at)).toBe('Offline: since 0 seconds');
     });
 });
 const employee = (id: string, activity?: EmployeeActivity): Employee => ({

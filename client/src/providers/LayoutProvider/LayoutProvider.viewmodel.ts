@@ -5,7 +5,6 @@ import { apiInterceptor, operationQueue, queueSignal } from 'services/apiClient'
 import { socket } from 'services/socketClient';
 import { keepSocketAlive } from 'services/socketKeepAlive';
 import { useMenuContext } from 'providers/MenuProvider';
-import { useNavigationContext } from 'routes/NavigationContext';
 import { useNoteContext } from 'providers/NoteProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { EmployeeService } from 'services/EmployeeService';
@@ -214,29 +213,21 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
 
 export function useResponsiveDrawers() {
     const isDesktop = useIsDesktop();
-    const prevDesktop = useRef(isDesktop);
-    const { isOpen: mainOpen, setAutomatically: setMain } = useMenuContext();
-    const { isOpen: noteOpen, setAutomatically: setNote } = useNoteContext();
-
+    const { isOpen: mainOpen } = useMenuContext();
+    const { isOpen: noteOpen, setForViewport } = useNoteContext();
+    const previousDesktop = useRef(isDesktop);
     useEffect(() => {
-        if (!isDesktop && mainOpen && noteOpen) setNote(false);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    useEffect(() => {
-        if (prevDesktop.current === isDesktop) return;
-        setMain(isDesktop);
-        setNote(isDesktop);
-        prevDesktop.current = isDesktop;
-    }, [isDesktop, setMain, setNote]);
+        // Mobile can display a single modal drawer. Keep this layout choice out of employee preferences.
+        if (!isDesktop && mainOpen && noteOpen) setForViewport(false);
+        if (isDesktop && !previousDesktop.current) setForViewport();
+        previousDesktop.current = isDesktop;
+    }, [isDesktop, mainOpen, noteOpen, setForViewport]);
 }
 
 export function useSessionSync() {
     const { user, permissions, logout, setPermissions, updateUser } = useAuthContext();
     const { setEmployees, subscribeEmployeeUpdated, subscribeSessionInvalidated } = useEmployeeContext();
     const { setWeeks, setHolidays, setClosures, setLeaves } = useCalendarContext();
-    const { navigate } = useNavigationContext();
-    const { close: closeMain } = useMenuContext();
     const userRef = useRef(user);
     useEffect(() => {
         userRef.current = user;
@@ -316,22 +307,20 @@ export function useSessionSync() {
         queueSignal.requestSessionWipe();
         void operationQueue.clear();
         logout();
-        navigate('CHECKLISTS');
         setEmployees([]);
         setWeeks([]);
         setHolidays([]);
         setClosures([]);
         setLeaves([]);
-    }, [logout, navigate, setEmployees, setWeeks, setHolidays, setClosures, setLeaves]);
+    }, [logout, setEmployees, setWeeks, setHolidays, setClosures, setLeaves]);
 
     useEffect(() => subscribeSessionInvalidated(wipeSession), [subscribeSessionInvalidated, wipeSession]);
 
     const logoutDisabled = undoQueuePending > 0 || opQueuePending;
     const handleLogout = useCallback(() => {
         if (logoutDisabled) return;
-        closeMain();
         wipeSession();
-    }, [logoutDisabled, closeMain, wipeSession]);
+    }, [logoutDisabled, wipeSession]);
 
     return { logoutDisabled, handleLogout };
 }

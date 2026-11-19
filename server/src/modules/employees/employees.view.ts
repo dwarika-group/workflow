@@ -24,13 +24,14 @@ export const shapeEmployee = (e: DetailEmployeeRowWithDeleted) => {
         accounts,
         birth_date,
         activities,
+        created_at,
         pin_hash,
         pin_updated_at,
         ...optional
     } = e;
     return {
         id,
-        ...employeePresence(activities),
+        ...employeePresence(activities, undefined, created_at),
         ...shapePinMetadata({ pin_hash, pin_updated_at }),
         is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
         setting_birthday_wish: readSetting(settings, EMPLOYEE_SETTING_TYPE.BIRTHDAY_WISH, true),
@@ -56,6 +57,7 @@ export const shapeListEmployee = <
         settings: SettingRow;
         deleted_at: Date | null;
         permissions?: PermissionRow[] | null;
+        created_at?: Date;
         activities?: { created_at: Date }[];
         pin_hash?: string | null;
         pin_updated_at?: Date | null;
@@ -71,7 +73,7 @@ export const shapeListEmployee = <
     ...rest
 }: T) => ({
     id,
-    ...employeePresence(activities),
+    ...employeePresence(activities, undefined, rest.created_at),
     ...shapePinMetadata({ pin_hash, pin_updated_at }),
     is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
     is_deleted: deleted_at != null,
@@ -83,6 +85,7 @@ export const shapeListEmployee = <
 });
 
 interface SocketEmployeeInput {
+    created_at?: Date;
     id: string;
     pin_hash?: string | null;
     pin_updated_at?: Date | null;
@@ -109,6 +112,7 @@ export const shapeSocketEmployee = (emp: SocketEmployeeInput) =>
     shapeListEmployee({
         id: emp.id,
         activities: emp.activities,
+        created_at: emp.created_at,
         pin_hash: emp.pin_hash,
         pin_updated_at: emp.pin_updated_at,
         settings: emp.settings,

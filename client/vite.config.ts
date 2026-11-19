@@ -1,3 +1,4 @@
+import { light, dark } from './src/config/theme'
 import { defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -28,8 +29,11 @@ const listFiles = (dir: string): string[] =>
 
 const webManifestPlugin = (env: Record<string, string>): Plugin => {
     const templatePath = resolve(configDir, 'public', 'site.webmanifest')
-    const render = () =>
-        readFileSync(templatePath, 'utf-8').replace(placeholderPattern, (placeholder) => {
+    const lightBackground = light.palette.background.default
+    const darkBackground = dark.palette.background.default
+    const variants = { 'site.webmanifest': lightBackground, 'site.dark.webmanifest': darkBackground }
+    const render = (color: string) =>
+        readFileSync(templatePath, 'utf-8').replaceAll('%BODY_COLOR%', color).replace(placeholderPattern, (placeholder) => {
             const name = placeholder.slice(1, -1)
             if (!env[name]) throw new Error(`site.webmanifest uses ${placeholder} but ${name} is empty or not set`)
             return JSON.stringify(env[name]).slice(1, -1)
@@ -38,24 +42,29 @@ const webManifestPlugin = (env: Record<string, string>): Plugin => {
     let isBuild = false
     return {
         name: 'web-manifest',
+        transformIndexHtml: {
+            order: 'pre',
+            handler: (html) => html.replaceAll('%BODY_LIGHT%', lightBackground).replaceAll('%BODY_DARK%', darkBackground),
+        },
         configResolved(config) {
             outDir = resolve(config.root, config.build.outDir)
             isBuild = config.command === 'build'
         },
         configureServer(server) {
-            server.middlewares.use('/site.webmanifest', (_req, res, next) => {
-                try {
-                    const manifest = render()
-                    res.setHeader('Content-Type', 'application/manifest+json')
-                    res.end(manifest)
-                } catch (error) {
-                    next(error)
-                }
-            })
+            for (const [file, color] of Object.entries(variants)) {
+                server.middlewares.use('/' + file, (_req, res, next) => {
+                    try {
+                        res.setHeader('Content-Type', 'application/manifest+json')
+                        res.end(render(color))
+                    } catch (error) {
+                        next(error)
+                    }
+                })
+            }
         },
         closeBundle() {
             if (!isBuild) return
-            writeFileSync(resolve(outDir, 'site.webmanifest'), render())
+            for (const [file, color] of Object.entries(variants)) writeFileSync(resolve(outDir, file), render(color))
             const unreplaced = listFiles(outDir)
                 .filter((file) => placeholderTextFiles.has(extname(file)))
                 .flatMap((file) =>

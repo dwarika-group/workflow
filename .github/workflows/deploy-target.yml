@@ -63,7 +63,7 @@ jobs:
               run: echo "app_key=$(openssl rand -hex 32)" >> "$GITHUB_OUTPUT"
 
     web:
-        needs: [changes, api]
+        needs: changes
         if: needs.changes.outputs.web == 'true'
         runs-on: ubuntu-24.04
 
@@ -105,6 +105,30 @@ jobs:
                   export VITE_API_URL="https://api.$CLIENT_DOMAIN"
                   npm ci
                   npm run build
+
+            - name: Upload web build
+              uses: actions/upload-artifact@v4
+              with:
+                  name: web-${{ inputs.target }}
+                  path: client/dist/
+                  if-no-files-found: error
+                  overwrite: true
+
+    publish-web:
+        needs: [web, api]
+        runs-on: ubuntu-24.04
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  ref: ${{ inputs.sha || github.sha }}
+
+            - name: Download web build
+              uses: actions/download-artifact@v4
+              with:
+                  name: web-${{ inputs.target }}
+                  path: client/dist/
 
             - name: Deploy frontend to Firebase Hosting
               uses: FirebaseExtended/action-hosting-deploy@v0

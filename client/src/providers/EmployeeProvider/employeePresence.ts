@@ -51,7 +51,7 @@ export function getEmployeePresenceLabel(activity: EmployeeActivity | undefined,
         OFFLINE_DURATION_UNITS.find(([, size]) => elapsed >= size) ??
         OFFLINE_DURATION_UNITS[OFFLINE_DURATION_UNITS.length - 1];
     const count = Math.floor(elapsed / duration);
-    return `Offline since ${count} ${unit}${count === 1 ? '' : 's'}`;
+    return `Offline: since ${count} ${unit}${count === 1 ? '' : 's'}`;
 }
 
 function activityTime(activity: EmployeeActivity | undefined): number {

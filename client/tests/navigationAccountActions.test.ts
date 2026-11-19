@@ -267,7 +267,7 @@ describe('profile and logout actions', () => {
             expect(menu.items.map((item) => item.label)).toEqual(['ABC1234', 'Preview', 'Locking', 'Logout']);
             expect(menu.items[0]?.disabled).toBe(true);
             expect(menu.items[3]?.disabled).toBe(disabled);
-            expect(menu.items[3]?.color).toBe('warning');
+            expect(menu.items[3]?.color).toBe('error');
             menu.onClick(menu.items[0]!);
             expect(onLogout).not.toHaveBeenCalled();
             expect(onAccount).not.toHaveBeenCalled();
@@ -346,12 +346,12 @@ describe('profile and logout actions', () => {
         const menu = state.accountMenus.at(-1)!;
         const locking = menu.items.find((item) => item.id === 'locking')!;
         expect(locking.items?.map((item) => item.label)).toEqual(['Change PIN', 'Remove PIN']);
-        expect(locking.items?.[1]?.color).toBe('warning');
+        expect(locking.items?.[1]?.color).toBe('error');
         menu.onClick(locking.items![0]!);
         menu.onClick(locking.items![1]!);
         expect(onPinChange).toHaveBeenCalledOnce();
         expect(onPinRemove).toHaveBeenCalledOnce();
-        expect(state.tooltipLabels).toContain('Lock app');
+        expect(state.tooltipLabels).toContain('Lock');
         expect(state.navigate).not.toHaveBeenCalled();
     });
 

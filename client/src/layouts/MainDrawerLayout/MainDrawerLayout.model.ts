@@ -5,7 +5,11 @@ export const DRAWER_WIDTH = 300;
 export const paperSx = {
     width: DRAWER_WIDTH,
     boxSizing: 'border-box' as const,
-    top: { xs: `${APPBAR_HEIGHT_MOBILE}px`, sm: `${APPBAR_HEIGHT}px` },
-    height: { xs: `calc(100% - ${APPBAR_HEIGHT_MOBILE}px)`, sm: `calc(100% - ${APPBAR_HEIGHT}px)` },
+    top: {
+        xs: `calc(${APPBAR_HEIGHT_MOBILE}px + env(safe-area-inset-top, 0px))`,
+        sm: `calc(${APPBAR_HEIGHT}px + env(safe-area-inset-top, 0px))`,
+    },
+    bottom: 'env(safe-area-inset-bottom, 0px)',
+    height: 'auto',
     overflow: 'hidden',
 };

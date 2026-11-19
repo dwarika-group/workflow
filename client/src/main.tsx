@@ -36,6 +36,12 @@ installTouchDrag();
 
 const colorSchemeMq = window.matchMedia('(prefers-color-scheme: dark)');
 
+const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+function selectManifest(darkMode: boolean) {
+    if (manifest) manifest.href = darkMode ? '/site.dark.webmanifest' : '/site.webmanifest';
+}
+selectManifest(colorSchemeMq.matches);
+
 const pageSx = (visible: boolean) => ({
     display: visible ? 'flex' : 'none',
     flex: 1,
@@ -158,7 +164,10 @@ function ThemedRoot({ children }: { children: ReactNode }) {
     const [isDark, setIsDark] = useState(colorSchemeMq.matches);
 
     useEffect(() => {
-        const handler = (e: MediaQueryListEvent) => setIsDark(e.matches);
+        const handler = (e: MediaQueryListEvent) => {
+            selectManifest(e.matches);
+            setIsDark(e.matches);
+        };
         colorSchemeMq.addEventListener('change', handler);
         return () => colorSchemeMq.removeEventListener('change', handler);
     }, []);

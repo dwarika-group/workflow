@@ -72,7 +72,7 @@ export default memo(function MainDrawerLayout({
                 </Typography>
             </Box>
             <Divider />
-            <List aria-label="Modules" sx={{ flex: 1, minHeight: 0, overflow: 'auto', pb: 0 }}>
+            <List aria-label="Modules" sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
                 {navItems.map((item, i) => (
                     <Box key={item.id}>
                         {i > 0 && item.group !== navItems[i - 1].group && <Divider sx={{ my: 1 }} />}
@@ -93,16 +93,22 @@ export default memo(function MainDrawerLayout({
                     </Box>
                 ))}
             </List>
-            <Divider sx={{ my: 1 }} />
+            <Divider />
             <Box
-                sx={{ display: 'flex', alignItems: 'center', pb: 1, pr: 1, bgcolor: 'background.paper', flexShrink: 0 }}
+                sx={{
+                    position: 'relative',
+                    my: 1,
+                    flexShrink: 0,
+                    '&:hover .MuiListItemButton-root': { bgcolor: accountAnchor ? 'action.selected' : 'action.hover' },
+                }}
             >
                 <ListItemButton
                     aria-label="Account options"
                     aria-haspopup="menu"
                     aria-expanded={Boolean(accountAnchor)}
                     onClick={(event) => setAccountAnchor(event.currentTarget)}
-                    sx={{ flex: 1, minWidth: 0 }}
+                    selected={Boolean(accountAnchor)}
+                    sx={{ minWidth: 0, pr: 8 }}
                 >
                     <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         <EmployeeAvatar
@@ -120,13 +126,18 @@ export default memo(function MainDrawerLayout({
                         </Box>
                     </Box>
                 </ListItemButton>
-                <TooltipButton
-                    label={pinEnabled ? 'Lock app' : 'Set up PIN'}
-                    onClick={onLock}
-                    disabled={accountLoading}
-                >
-                    <LockIcon fontSize="inherit" />
-                </TooltipButton>
+                <Box sx={{ position: 'absolute', right: { xs: 2, sm: 3 }, top: '50%', transform: 'translateY(-50%)' }}>
+                    <TooltipButton
+                        edge="end"
+                        color="inherit"
+                        aria-label={pinEnabled ? 'Lock' : 'Set up PIN'}
+                        label={pinEnabled ? 'Lock' : 'Set up PIN'}
+                        onClick={onLock}
+                        disabled={accountLoading}
+                    >
+                        <LockIcon fontSize="inherit" />
+                    </TooltipButton>
+                </Box>
             </Box>
             <OptionMenu
                 anchor={accountAnchor}
@@ -146,11 +157,11 @@ export default memo(function MainDrawerLayout({
                         items: pinEnabled
                             ? [
                                   { id: 'pin-change', label: 'Change PIN', icon: ChangePinIcon },
-                                  { id: 'pin-remove', label: 'Remove PIN', icon: RemovePinIcon, color: 'warning' },
+                                  { id: 'pin-remove', label: 'Remove PIN', icon: RemovePinIcon, color: 'error' },
                               ]
                             : [{ id: 'pin-setup', label: 'Set up PIN', icon: LockIcon }],
                     },
-                    { id: 'logout', label: 'Logout', icon: LogoutIcon, color: 'warning', disabled: logoutDisabled },
+                    { id: 'logout', label: 'Logout', icon: LogoutIcon, color: 'error', disabled: logoutDisabled },
                 ]}
                 onClick={(item) => {
                     if (item.disabled || item.loading || accountLoading || (item.id === 'logout' && logoutDisabled))
@@ -165,7 +176,6 @@ export default memo(function MainDrawerLayout({
                         onLogout();
                     } else if (item.id.startsWith('pin-')) {
                         setAccountAnchor(null);
-                        if (!isDesktop) onClose();
                         if (item.id === 'pin-change') onPinChange?.();
                         if (item.id === 'pin-remove') onPinRemove?.();
                         if (item.id === 'pin-setup') onLock?.();

@@ -633,14 +633,14 @@ The tagged commit must be on `development` and must already contain this release
 | Changed                | Job   | What it does                                                                         |
 | ---------------------- | ----- | ------------------------------------------------------------------------------------ |
 | `server/` or `client/` | api   | Set the Fly secrets from GitHub plus a new app key, Docker build, then deploy to Fly |
-| `server/` or `client/` | web   | After `api` succeeds: React build with the same key, then push to Firebase           |
+| `server/` or `client/` | web   | Build React in parallel with the API, then publish to Firebase after both succeed           |
 | `redis/`               | redis | Set the Redis password from GitHub, Docker build, then deploy to Fly                 |
 
-The web app and the API always deploy together, because they share the app key generated for that run, and `web` only starts once `api` has succeeded, so a failed API deploy never publishes a web app that the old API would reject. A change outside those folders deploys nothing, and neither does a change to the workflows themselves. Running **Deploy to staging** by hand deploys all three parts. A job fails with a clear message if a domain variable is empty or is not a bare lowercase domain.
+The web app and the API always deploy together, because they share the app key generated for that run, and Firebase publication starts once both builds and the API deployment have succeeded, so a failed API deploy never publishes a web app that the old API would reject. A change outside those folders deploys nothing, and neither does a change to the workflows themselves. Running **Deploy to staging** by hand deploys all three parts. A job fails with a clear message if a domain variable is empty or is not a bare lowercase domain.
 
 The web app needs a rebuild for each environment, because it carries its own API address and app key. That is why production is built again from the tested commit instead of copying the staging build. To undo a release, revert the commit on `development`, let staging deploy it, test, and promote again.
 
-`web` waits for `api` and `redis` runs next to it. For a few minutes after the API restarts, a page that was loaded before the deploy is rejected until it is reloaded (see Notes). The deploys do not wait for the Verify workflow either.
+After change detection, all selected build jobs start independently. For a few minutes after the API restarts, a page that was loaded before the deploy is rejected until it is reloaded (see Notes). The deploys do not wait for the Verify workflow either.
 
 The web app is static, so it can only take its settings at build time: the `web` job builds it with that environment's `VITE_` variables, the app key generated for the run and `https://api.` followed by that environment's web address as the API address. The commit id shown in the app comes from git.
 

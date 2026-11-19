@@ -173,7 +173,7 @@ export default function PinDialog({
                     </Link>
                 )}
                 {locked && (
-                    <Link component="button" color="warning.main" disabled={busy || logoutDisabled} onClick={onLogout}>
+                    <Link component="button" color="error.main" disabled={busy || logoutDisabled} onClick={onLogout}>
                         Logout
                     </Link>
                 )}

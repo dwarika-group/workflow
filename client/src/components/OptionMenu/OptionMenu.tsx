@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { CircularProgress, Popover, MenuList, MenuItem, ListItemText, ListItemIcon, Switch } from '@mui/material';
 import type { PopoverActions } from '@mui/material';
@@ -29,30 +30,53 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, nested =
                 open={Boolean(anchor)}
                 anchorEl={anchor}
                 onClose={() => {
-                    if (frozenItems.some((i) => i.loading) || submenu) return;
+                    if (frozenItems.some((i) => i.loading)) return;
+                    setSubmenu(null);
                     setAnchor(null);
                 }}
                 disableRestoreFocus
                 anchorOrigin={{ vertical: nested ? 'top' : 'bottom', horizontal: 'right' }}
                 transformOrigin={{ vertical: 'top', horizontal: nested ? 'left' : 'right' }}
-                sx={{ zIndex: (t) => t.zIndex.tooltip }}
-                slotProps={{ paper: { sx: { maxWidth: 200, width: '100%' } } }}
+                sx={{ zIndex: (t) => t.zIndex.tooltip, ...(nested && { pointerEvents: 'none' }) }}
+                slotProps={{
+                    paper: {
+                        sx: { maxWidth: 200, width: '100%', pointerEvents: 'auto' },
+                        onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+                            if (nested && event.key === 'ArrowLeft') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setAnchor(null);
+                            }
+                        },
+                    },
+                    transition: {
+                        onEntered: (paper: HTMLElement) => {
+                            if (document.activeElement === paper)
+                                paper
+                                    .querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')
+                                    ?.focus();
+                        },
+                    },
+                }}
             >
-                <MenuList
-                    autoFocusItem={nested}
-                    onKeyDown={(event) => {
-                        if (nested && event.key === 'ArrowLeft') {
-                            event.preventDefault();
-                            setAnchor(null);
-                        }
-                    }}
-                >
+                <MenuList autoFocusItem={nested}>
                     {frozenItems.map((item) => (
                         <MenuItem
                             key={item.id}
                             disabled={item.disabled || item.loading}
                             aria-haspopup={item.items ? 'menu' : undefined}
                             aria-expanded={item.items ? submenu?.id === item.id : undefined}
+                            onPointerMove={(event) => {
+                                if (
+                                    event.pointerType !== 'mouse' ||
+                                    (!event.movementX && !event.movementY) ||
+                                    item.disabled ||
+                                    item.loading ||
+                                    item.id === submenu?.id
+                                )
+                                    return;
+                                setSubmenu(item.items ? { id: item.id, anchor: event.currentTarget } : null);
+                            }}
                             onClick={(event) =>
                                 item.items ? setSubmenu({ id: item.id, anchor: event.currentTarget }) : onClick(item)
                             }

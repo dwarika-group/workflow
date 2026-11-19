@@ -63,7 +63,15 @@ function LayoutShell({
     const pin = usePinContext();
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
+        <Box
+            sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                height: '100dvh',
+                pt: 'env(safe-area-inset-top, 0px)',
+                pb: 'env(safe-area-inset-bottom, 0px)',
+            }}
+        >
             <AppBarLayout />
             <Box
                 sx={{
@@ -71,10 +79,7 @@ function LayoutShell({
                     flex: 1,
                     overflow: 'hidden',
                     mt: { xs: `${APPBAR_HEIGHT_MOBILE}px`, sm: `${APPBAR_HEIGHT}px` },
-                    height: {
-                        xs: `calc(100dvh - ${APPBAR_HEIGHT_MOBILE}px)`,
-                        sm: `calc(100dvh - ${APPBAR_HEIGHT}px)`,
-                    },
+                    minHeight: 0,
                 }}
             >
                 <MainDrawerLayout

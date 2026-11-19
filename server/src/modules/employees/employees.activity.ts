@@ -5,7 +5,7 @@ export const latestEmployeeActivities = async (ids?: string[]) => {
     if (ids?.length === 0) return [];
     const rows = await findLatestEmployeeActivities(ids);
     const now = Date.now();
-    return rows.map(({ id, activities }) => ({ id, ...employeePresence(activities, now) }));
+    return rows.map(({ id, created_at, activities }) => ({ id, ...employeePresence(activities, now, created_at) }));
 };
 
 export const withLatestEmployeeActivity = async <T extends { id: string }>(employees: T[]) => {

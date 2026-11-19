@@ -189,6 +189,7 @@ export default function AppBarLayout() {
             position="fixed"
             elevation={2}
             sx={{
+                top: 'env(safe-area-inset-top, 0px)',
                 zIndex: isDesktop
                     ? theme.zIndex.drawer + 1
                     : mainMenuOpen || noteMenuOpen

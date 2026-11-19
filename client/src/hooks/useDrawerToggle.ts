@@ -8,20 +8,19 @@ export interface DrawerToggleValue {
     close: () => void;
     toggle: () => void;
     setAutomatically: (isOpen: boolean) => void;
+    setForViewport: (value?: boolean) => void;
     getInteractionVersion: () => number;
 }
-
-const defaultOpen = () => (window.matchMedia('(min-width:900px)').matches ? 'true' : 'false');
 
 export function useDrawerToggle(key: ScopedKey): DrawerToggleValue {
     const scoped = useScopedStorage();
     const [loadedFor, setLoadedFor] = useState(scoped);
-    const [isOpenStr, setIsOpenStr] = useState(() => scoped.get(key, defaultOpen()));
+    const [isOpenStr, setIsOpenStr] = useState(() => scoped.get(key, 'true'));
     const interactionVersion = useRef(0);
 
     if (loadedFor !== scoped) {
         setLoadedFor(scoped);
-        setIsOpenStr(scoped.get(key, defaultOpen()));
+        setIsOpenStr(scoped.get(key, 'true'));
     }
 
     const isOpen = isOpenStr === 'true';
@@ -30,6 +29,12 @@ export function useDrawerToggle(key: ScopedKey): DrawerToggleValue {
         (v: boolean) => {
             setIsOpenStr(String(v));
             scoped.set(key, String(v));
+        },
+        [scoped, key],
+    );
+    const setForViewport = useCallback(
+        (value?: boolean) => {
+            setIsOpenStr(value === undefined ? scoped.get(key, 'true') : String(value));
         },
         [scoped, key],
     );
@@ -46,7 +51,7 @@ export function useDrawerToggle(key: ScopedKey): DrawerToggleValue {
     const getInteractionVersion = useCallback(() => interactionVersion.current, []);
 
     return useMemo(
-        () => ({ isOpen, open, close, toggle, setAutomatically: setIsOpen, getInteractionVersion }),
-        [isOpen, open, close, toggle, setIsOpen, getInteractionVersion],
+        () => ({ isOpen, open, close, toggle, setAutomatically: setIsOpen, setForViewport, getInteractionVersion }),
+        [isOpen, open, close, toggle, setIsOpen, setForViewport, getInteractionVersion],
     );
 }

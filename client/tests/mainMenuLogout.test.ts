@@ -74,20 +74,15 @@ describe('main menu logout', () => {
         expect(fake.closeMain).not.toHaveBeenCalled();
     });
 
-    it('closes the menu and keeps the complete session cleanup when logging out from its new location', () => {
+    it('preserves drawer and module preferences while clearing session state on logout', () => {
         const value = session();
         expect(value.logoutDisabled).toBe(false);
         value.handleLogout();
-        for (const fn of [
-            fake.closeMain,
-            fake.requestClear,
-            fake.requestSessionWipe,
-            fake.clearOperations,
-            fake.logout,
-        ]) {
+        for (const fn of [fake.requestClear, fake.requestSessionWipe, fake.clearOperations, fake.logout]) {
             expect(fn).toHaveBeenCalledOnce();
         }
-        expect(fake.navigate).toHaveBeenCalledWith('CHECKLISTS');
+        expect(fake.closeMain).not.toHaveBeenCalled();
+        expect(fake.navigate).not.toHaveBeenCalled();
         for (const setter of [fake.setEmployees, fake.setWeeks, fake.setHolidays, fake.setClosures, fake.setLeaves]) {
             expect(setter).toHaveBeenCalledWith([]);
         }

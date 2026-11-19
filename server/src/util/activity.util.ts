@@ -1,4 +1,5 @@
 export const LATEST_ACTIVITY_SELECT = {
+    created_at: true,
     activities: {
         orderBy: { created_at: 'desc' as const },
         take: 1,
@@ -25,11 +26,19 @@ export const getActivityStatus = (lastActivityAt: string | null, now = Date.now(
     return 'OFFLINE';
 };
 
-export const employeePresence = (activities: { created_at: Date }[] | undefined, now = Date.now()) => {
+export const employeePresence = (
+    activities: { created_at: Date }[] | undefined,
+    now = Date.now(),
+    createdAt?: Date,
+) => {
     const lastActivityAt = activityTimestamp(activities);
     const status = getActivityStatus(lastActivityAt, now);
     const expires_at =
-        lastActivityAt === null ? null : Date.parse(lastActivityAt) / 1000 + (status === 'ONLINE' ? 300 : 900);
+        lastActivityAt === null
+            ? createdAt
+                ? createdAt.getTime() / 1000
+                : null
+            : Date.parse(lastActivityAt) / 1000 + (status === 'ONLINE' ? 300 : 900);
     const activity: EmployeeActivity = { status, expires_at };
     return { activity };
 };

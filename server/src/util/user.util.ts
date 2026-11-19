@@ -4,7 +4,7 @@ import { compact } from './response.util';
 import type { AuthUser, Permission } from './types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from './types.util';
 import { cachePermissions, cacheUser, getCachedPermissions, getCachedUser } from './token.util';
-import { employeePresence } from './activity.util';
+import { employeePresence, LATEST_ACTIVITY_SELECT } from './activity.util';
 import { shapePinMetadata } from './pin.util';
 
 export const EMPLOYEE_SELECT = {
@@ -16,6 +16,7 @@ export const EMPLOYEE_SELECT = {
 };
 
 interface DbUser {
+    created_at?: Date;
     id: string;
     pin_hash?: string | null;
     pin_updated_at?: Date | null;
@@ -41,7 +42,7 @@ export const buildUserShape = (dbUser: DbUser): AuthUser =>
             is_owner: readSetting(dbUser.settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
             deleted_at: dbUser.deleted_at,
         }),
-        ...employeePresence(dbUser.activities),
+        ...employeePresence(dbUser.activities, undefined, dbUser.created_at),
         ...shapePinMetadata(dbUser),
     }) as AuthUser;
 
@@ -54,6 +55,7 @@ export const resolveUser = async (userId: string): Promise<AuthUser | null> => {
             where: { id: userId },
             select: {
                 id: true,
+                ...LATEST_ACTIVITY_SELECT,
                 pin_hash: true,
                 pin_updated_at: true,
                 name: true,

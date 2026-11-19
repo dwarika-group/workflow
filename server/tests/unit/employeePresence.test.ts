@@ -113,10 +113,11 @@ describe('employee presence data', () => {
         await expect(latestEmployeeActivities()).resolves.toEqual(expected);
     });
 
-    it('includes status and Unix expiry or explicit null in list, detail, and mutation payloads', () => {
+    it('uses account creation for never-active employees in list, detail, and mutation payloads', () => {
         for (const activities of [[{ created_at: at }], []]) {
             const employee: Parameters<typeof shapeEmployee>[0] = {
                 id: 'employee',
+                created_at: new Date(at.getTime() - 86400_000),
                 settings: [],
                 deleted_at: null,
                 permissions: [],
@@ -147,7 +148,7 @@ describe('employee presence data', () => {
             };
             const presence = activities.length
                 ? { activity: { status: 'ONLINE', expires_at: at.getTime() / 1000 + 300 } }
-                : { activity: { status: 'OFFLINE', expires_at: null } };
+                : { activity: { status: 'OFFLINE', expires_at: employee.created_at.getTime() / 1000 } };
             const outputs = [shapeListEmployee(employee), shapeSocketEmployee(employee), shapeEmployee(employee)];
             for (const output of outputs) {
                 expect(output).toMatchObject(presence);

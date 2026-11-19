@@ -121,6 +121,16 @@ const guides: GuideDefinition[] = [
         permission: 'TIMETABLES',
     },
     {
+        key: 'release-4',
+        title: 'Release 4',
+        description:
+            'The fourth release, with employee status, account preview and PIN locking, a visual note editor, and updates to Chainlists and Timetables.',
+        date: '19-11-2026',
+        file: 'release-4.md',
+        chapters: 6,
+        type: 'changelog',
+    },
+    {
         key: 'release-3',
         title: 'Release 3',
         description:

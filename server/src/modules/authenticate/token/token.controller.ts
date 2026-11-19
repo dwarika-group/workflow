@@ -4,7 +4,7 @@ import { setAccessCookie, clearAuthCookies } from 'modules/authenticate/authenti
 import { logout, refreshAccessToken } from './token.service';
 
 export const refreshToken = async (req: Request, res: Response) => {
-    const result = await refreshAccessToken(req.decoded!.device, req.user!);
+    const result = await refreshAccessToken(req.decoded!.device, req.user!, req.decoded);
     setAccessCookie(res, result.auth.access_token);
     return sendSuccess(res)
         .message('Token refreshed successfully.')

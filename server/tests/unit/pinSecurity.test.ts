@@ -106,7 +106,49 @@ vi.mock('config/cache.config', () => {
                 fake.deadlines.set(key, Date.now() + seconds * 1000);
                 return 1;
             },
-            eval: async (_script: string, _keys: number, key: string, seconds: number) => {
+            eval: async (script: string, keys: number, key: string, ...args: (string | number)[]) => {
+                if (keys === 6) {
+                    const [version, attempts, block, budget, recent, ...values] = args.map(String);
+                    const deadline = get(block!);
+                    if (deadline) return [0, Number(deadline)];
+                    if (script.includes('SISMEMBER')) {
+                        const [now, ttl, window, max, candidate, metadata] = values;
+                        const count = Number(get(budget!) ?? 0);
+                        if (count >= Number(max)) return [1, Math.ceil(fake.deadlines.get(budget!)! / 1000)];
+                        fake.values.set(budget!, String(count + 1));
+                        if (!count) fake.deadlines.set(budget!, (Number(now) + Number(window)) * 1000);
+                        const issued = JSON.parse(get(recent!) ?? '[]') as string[];
+                        let next = Number(candidate);
+                        let code = String(next).padStart(4, '0');
+                        while (issued.includes(code) || get(key) === code) {
+                            next = (next + 1) % 10_000;
+                            code = String(next).padStart(4, '0');
+                        }
+                        fake.values.set(key, code);
+                        fake.values.set(version!, metadata!);
+                        fake.values.set(recent!, JSON.stringify([...issued, code]));
+                        for (const entry of [key, version!, recent!])
+                            fake.deadlines.set(entry, (Number(now) + Number(ttl)) * 1000);
+                        return [2, code];
+                    }
+                    const [input, now, ttl, max] = values;
+                    const code = get(key);
+                    if (code === null) return [1];
+                    if (input === code) {
+                        const metadata = get(version!) ?? 'null';
+                        await del(key, version!, attempts!);
+                        return [3, metadata];
+                    }
+                    const count = Number(get(attempts!) ?? 0) + 1;
+                    fake.values.set(attempts!, String(count));
+                    if (count < Number(max)) return [2];
+                    const releaseAt = Number(now) + Number(ttl);
+                    fake.values.set(block!, String(releaseAt));
+                    fake.deadlines.set(block!, releaseAt * 1000);
+                    await del(key, version!, attempts!);
+                    return [0, releaseAt];
+                }
+                const seconds = Number(args[0]);
                 const count = Number(get(key) ?? '0') + 1;
                 fake.values.set(key, String(count));
                 if (count === 1) fake.deadlines.set(key, Date.now() + seconds * 1000);
@@ -212,7 +254,9 @@ describe('PIN validation and storage', () => {
     it('sets the first PIN without storing or returning the plaintext and invalidates metadata caches', async () => {
         fake.employee!.pin_hash = null;
         fake.employee!.pin_updated_at = null;
-        await expect(setupPin('self', '0000')).resolves.toEqual({
+        await expect(setupPin('self', 'device', '0000', 'x'.repeat(43))).rejects.toMatchObject({ code: 422 });
+        const proof = await proofFor('setup');
+        await expect(setupPin('self', 'device', '0000', proof)).resolves.toEqual({
             pin_enabled: true,
             pin_updated_at: now.toISOString(),
         });
@@ -221,13 +265,18 @@ describe('PIN validation and storage', () => {
         expect(fake.deletedKeys).toEqual(
             expect.arrayContaining(['user:self', 'employees:self:v3', 'employees:detail:self:v3']),
         );
-        await expect(setupPin('self', '9999')).rejects.toMatchObject({ code: 409 });
+        await expect(setupPin('self', 'device', '9999', 'x'.repeat(43))).rejects.toMatchObject({ code: 409 });
     });
 
     it('allows only one concurrent initial setup, preventing replacement without an OTP', async () => {
         fake.employee!.pin_hash = null;
         fake.employee!.pin_updated_at = null;
-        const results = await Promise.allSettled([setupPin('self', '0000'), setupPin('self', '9999')]);
+        const first = await proofFor('setup', 'device-a');
+        const second = await proofFor('setup', 'device-b');
+        const results = await Promise.allSettled([
+            setupPin('self', 'device-a', '0000', first),
+            setupPin('self', 'device-b', '9999', second),
+        ]);
         expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
         const failure = results.find((result) => result.status === 'rejected') as PromiseRejectedResult;
         expect(failure.reason).toMatchObject({ code: 409 });
@@ -266,10 +315,10 @@ describe('PIN unlock security', () => {
     });
 
     it('limits guessing for the account and allows retries after the five-minute window', async () => {
-        for (let attempt = 0; attempt < 5; attempt++) {
+        for (let attempt = 0; attempt < 2; attempt++) {
             await expect(verifyPin('self', '1111')).rejects.toMatchObject({ code: 422 });
         }
-        await expect(verifyPin('self', '0123')).rejects.toMatchObject({
+        await expect(verifyPin('self', '1111')).rejects.toMatchObject({
             code: 429,
             releaseAt: now.getTime() / 1000 + 300,
         });
@@ -351,19 +400,29 @@ describe('OTP verification for PIN changes', () => {
         expect(fake.writes).not.toHaveBeenCalled();
     });
 
-    it('uses existing OTP request cooldowns, generation quotas, and incorrect-code lockouts', async () => {
+    it('replaces PIN OTPs and caps requests separately per feature and session', async () => {
+        const expiresAt = now.getTime() / 1000 + 1800;
+        const previous = await requestCode('change');
+        await requestPinOtp('self', 'device', 'change', expiresAt);
+        const latest = fake.notifications.at(-1)!.text.match(/is (\d{4})/)![1]!;
+        expect(latest).not.toBe(previous);
+        await expect(verifyPinOtp('self', 'device', 'change', previous)).rejects.toMatchObject({ code: 422 });
+        await expect(verifyPinOtp('self', 'device', 'change', latest)).resolves.toHaveProperty('proof');
+        await requestPinOtp('self', 'device', 'change', expiresAt);
+        await expect(requestPinOtp('self', 'device', 'change', expiresAt)).rejects.toMatchObject({ code: 429 });
+        await requestCode('reset');
+        await requestCode('remove');
+        await requestCode('change', 'other-device');
+    });
+
+    it('blocks verification and generation after three incorrect PIN OTP entries', async () => {
         const code = await requestCode('change');
-        await requestPinOtp('self', 'device', 'change');
-        expect(fake.notifications).toHaveLength(1);
         const wrong = code === '0000' ? '1111' : '0000';
         for (let attempt = 0; attempt < 2; attempt++) {
             await expect(verifyPinOtp('self', 'device', 'change', wrong)).rejects.toMatchObject({ code: 422 });
         }
         await expect(verifyPinOtp('self', 'device', 'change', wrong)).rejects.toMatchObject({ code: 429 });
         await expect(requestPinOtp('self', 'device', 'change')).rejects.toMatchObject({ code: 429 });
-        await requestCode('reset');
-        await requestCode('remove');
-        await expect(requestPinOtp('self', 'fourth-device', 'change')).rejects.toMatchObject({ code: 429 });
     });
 });
 
@@ -375,8 +434,13 @@ describe('self PIN controller', () => {
             status: vi.fn().mockReturnThis(),
             json: vi.fn().mockReturnThis(),
         };
+        const proof = await proofFor('setup');
         await setupController(
-            { user: { id: 'self' }, body: { employee_id: 'someone-else', pin: '0000' } } as unknown as Request,
+            {
+                user: { id: 'self' },
+                decoded: { device: 'device' },
+                body: { employee_id: 'someone-else', pin: '0000', proof },
+            } as unknown as Request,
             response as unknown as Response,
         );
         expect(fake.employee!.id).toBe('self');
@@ -507,7 +571,16 @@ describe('authenticated self PIN HTTP routes', () => {
     it('allows self setup/change/reset/removal without EMPLOYEES permission and ignores target ids', async () => {
         fake.employee!.pin_hash = null;
         fake.employee!.pin_updated_at = null;
-        const setup = await request('/setup', { pin: '0000', employee_id: 'someone-else' });
+        expect((await request('/setup', { pin: '0000' })).response.status).toBe(422);
+        expect((await request('/otp/request', { action: 'setup' })).response.status).toBe(200);
+        const setupOtp = fake.notifications.at(-1)!.text.match(/is (\d{4})/)![1]!;
+        const setupProof = await request('/otp/verify', { action: 'setup', otp: setupOtp });
+        expect(setupProof.response.status).toBe(200);
+        const setup = await request('/setup', {
+            pin: '0000',
+            proof: setupProof.body.data.proof,
+            employee_id: 'someone-else',
+        });
         expect(setup.response.status).toBe(200);
         expect(setup.body.data).toEqual({ pin_enabled: true, pin_updated_at: now.toISOString() });
         const initial = Date.parse(setup.body.data.pin_updated_at!);

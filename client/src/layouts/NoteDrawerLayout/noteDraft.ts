@@ -114,13 +114,6 @@ export function createNoteDraft(options: NoteDraftOptions) {
             scheduleSave();
             publish();
         },
-        setAlignment: (alignment: NoteAlignment) => {
-            if (disposed || alignment === snapshot.alignment) return;
-            revision++;
-            snapshot = { ...snapshot, alignment };
-            options.persistAlignment(alignment);
-            publish();
-        },
         receive,
         // A delayed session snapshot must not replace a newer edit or socket message.
         beginRefresh: () => {

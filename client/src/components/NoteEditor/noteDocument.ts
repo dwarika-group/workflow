@@ -2,7 +2,7 @@ import { getSchema } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
 import { isSafeNoteImage, isSafeNoteLink } from './NoteEditor.model';
 import { noteExtensions } from './noteExtensions';
-import { NOTE_FORMAT, parseNoteHeader } from './noteFormat';
+import { isNoteAlignment, NOTE_FORMAT, parseNoteHeader } from './noteFormat';
 import type { NoteAlignment, NoteEnvelope } from './noteFormat';
 
 export { NOTE_FORMAT, NOTE_MAX_LENGTH } from './noteFormat';
@@ -43,6 +43,7 @@ function integer(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): bo
 
 function hasSafeAttributes(node: JSONContent): boolean {
     const attrs = node.attrs ?? {};
+    if (attrs.textAlign != null && !isNoteAlignment(attrs.textAlign)) return false;
     switch (node.type) {
         case 'heading':
             if (!integer(attrs.level, 1, 6)) return false;

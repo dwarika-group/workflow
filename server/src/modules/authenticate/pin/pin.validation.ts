@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 
 export const zPin = z.string().regex(/^\d{4}$/, 'PIN must be 4 digits.');
-const action = z.enum(['change', 'reset', 'remove']);
+const action = z.enum(['setup', 'change', 'reset', 'remove']);
 const proof = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'PIN verification has expired.');
 
 const pinSchema = z.object({ pin: zPin });

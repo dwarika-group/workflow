@@ -1,15 +1,38 @@
+import { RestrictDialog } from 'components/Dialog/RestrictDialog';
+import { PinInput } from './PinInput';
 import { Box, CircularProgress, InputAdornment, Stack, TextField, Typography } from '@mui/material';
 import SmsIcon from '@mui/icons-material/SmsTwoTone';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForwardTwoTone';
 import { TooltipButton } from 'components';
 import { APP_SPACING } from 'config/theme';
-import { OTP_BOX_SIZE, PHONE_MAX_LENGTH, CONTENT_WIDTH, APP_SPACING_PX } from './LoginDialog.model';
+import { OTP_BOX_SIZE, PHONE_MAX_LENGTH, CONTENT_WIDTH, APP_SPACING_PX, LoginMode } from './LoginDialog.model';
 import { useLoginDialogViewModel } from './LoginDialog.viewmodel';
 import type { LoginDialogProps } from './LoginDialog.types';
 import { LoginDialogFrame } from './LoginDialogFrame';
 import { PhoneNumberPicker } from 'components';
 
 export function LoginDialog(props: LoginDialogProps) {
+    switch (props.mode) {
+        case LoginMode.RATE_LIMIT:
+        case LoginMode.TIME_DILATION:
+            return (
+                <RestrictDialog
+                    isOpen={props.isOpen}
+                    message={props.textData.serverMessage}
+                    releasedAt={props.releasedAt ?? null}
+                    onExhaust={props.onExpire}
+                    onBack={props.onBack}
+                />
+            );
+        case LoginMode.PIN_GENERATE:
+        case LoginMode.PIN_VERIFY:
+            return <PinInput {...props} />;
+        default:
+            return <OtpInput {...props} />;
+    }
+}
+
+function OtpInput(props: LoginDialogProps) {
     const {
         refs: { phoneInputRef, otpInputRefs },
         suppressed,
@@ -39,7 +62,12 @@ export function LoginDialog(props: LoginDialogProps) {
     } = useLoginDialogViewModel(props);
 
     return (
-        <LoginDialogFrame isOpen={props.isOpen} suppressed={suppressed}>
+        <LoginDialogFrame
+            isOpen={props.isOpen}
+            suppressed={suppressed}
+            showBranding={props.showBranding}
+            onBack={props.onBack}
+        >
             <Box sx={{ width: '100%', maxWidth: CONTENT_WIDTH, mx: 'auto' }}>
                 <Stack spacing={3}>
                     <Box sx={{ textAlign: 'center' }}>

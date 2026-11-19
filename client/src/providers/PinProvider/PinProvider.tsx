@@ -9,11 +9,18 @@ import { useSocketEvents } from 'hooks/useSocketEvents';
 import { PinService } from 'services/PinService';
 import type { PinMetadata, PinOtpAction } from 'services/PinService';
 import { failureMessage } from 'services/apiClient';
-import type { PinFlow } from 'components/Dialog/PinDialog/PinDialog';
+import { LoginMode } from 'components/Dialog/LoginDialog/LoginDialog.model';
 import { hasPinUnlock, readPinReceipt } from './pinLock';
 import type { PinUnlockReceipt } from './pinLock';
 
-const PinDialog = lazy(() => import('components/Dialog/PinDialog/PinDialog'));
+const LoginDialog = lazy(() =>
+    import('components/Dialog/LoginDialog').then(({ LoginDialog }) => ({ default: LoginDialog })),
+);
+
+type PinFlow =
+    | { stage: 'request'; action: PinOtpAction }
+    | { stage: 'otp'; action: PinOtpAction; expires_at: number }
+    | { stage: 'setup'; action: Exclude<PinOtpAction, 'remove'>; proof: string; expires_at: number };
 
 interface PinContextValue {
     enabled: boolean;
@@ -174,14 +181,19 @@ export function PinProvider({
     };
 
     const perform = async (action: () => Promise<void>) => {
-        if (busyRef.current) return;
+        if (busyRef.current) return false;
         busyRef.current = true;
         setBusy(true);
         setError('');
         try {
             await action();
+            return true;
         } catch (cause) {
-            if (mounted.current) setError(failureMessage(cause, 'Please try again.'));
+            if (mounted.current) {
+                if ((cause as { expired?: boolean } | null)?.expired) setFlow(null);
+                setError(failureMessage(cause, 'Please try again.'));
+            }
+            return false;
         } finally {
             busyRef.current = false;
             if (mounted.current) setBusy(false);
@@ -198,18 +210,17 @@ export function PinProvider({
                 if (mounted.current && metadataRevision.current === revision)
                     setFlow({ stage: 'otp', action, expires_at: result.expires_at });
             } catch (cause) {
-                if (mounted.current && metadataRevision.current === revision)
-                    setFlow({ stage: 'otp', action, expires_at: 0 });
+                if (mounted.current && metadataRevision.current === revision) setFlow(null);
                 throw cause;
             }
         });
     };
 
     const submit = async (code: string) => {
-        const currentFlow: PinFlow = flow ?? { stage: 'unlock' };
+        const currentFlow = flow;
         const revision = metadataRevision.current;
-        await perform(async () => {
-            if (currentFlow.stage === 'otp' && currentFlow.action) {
+        return perform(async () => {
+            if (currentFlow?.stage === 'otp') {
                 const result = await PinService.verifyOtp(currentFlow.action, code);
                 if (!mounted.current || metadataRevision.current !== revision) return;
                 if (currentFlow.action === 'remove') {
@@ -229,11 +240,16 @@ export function PinProvider({
                     });
                 return;
             }
+            if (currentFlow?.stage === 'request') return;
+            if (currentFlow?.stage === 'setup' && Date.now() >= currentFlow.expires_at * 1000) {
+                setFlow(null);
+                throw new Error('Your OTP code has expired.');
+            }
             const next =
-                currentFlow.stage === 'setup'
-                    ? currentFlow.action && currentFlow.proof
-                        ? await PinService.save(currentFlow.action as 'change' | 'reset', code, currentFlow.proof)
-                        : await PinService.setup(code)
+                currentFlow?.stage === 'setup'
+                    ? currentFlow.action === 'setup'
+                        ? await PinService.setup(code, currentFlow.proof)
+                        : await PinService.save(currentFlow.action, code, currentFlow.proof)
                     : await PinService.verify(code);
             if (!mounted.current) return;
             if (metadataRevision.current !== revision && !sameMetadata(metadataRef.current, next)) {
@@ -248,8 +264,8 @@ export function PinProvider({
         if (metadata?.pin_enabled) {
             clearReceipt();
             setFlow(null);
-        } else setFlow({ stage: 'setup' });
-        setError('');
+            setError('');
+        } else startOtp('setup');
     };
     const context = {
         enabled: metadata?.pin_enabled ?? false,
@@ -258,8 +274,20 @@ export function PinProvider({
         change: () => startOtp('change'),
         remove: () => startOtp('remove'),
     };
-    const visibleFlow = flow ?? (locked ? { stage: metadata ? ('unlock' as const) : ('loading' as const) } : null);
-
+    const mode =
+        flow?.stage === 'otp'
+            ? LoginMode.OTP_VERIFY
+            : flow?.stage === 'setup'
+              ? LoginMode.PIN_GENERATE
+              : LoginMode.PIN_VERIFY;
+    const requestPending = flow?.stage === 'request';
+    const back =
+        flow && !busy
+            ? () => {
+                  setFlow(null);
+                  setError('');
+              }
+            : undefined;
     return (
         <PinContext.Provider value={context}>
             <Box
@@ -269,22 +297,41 @@ export function PinProvider({
             >
                 {children}
             </Box>
-            {visibleFlow && (
+            {(flow || locked) && (
                 <Suspense fallback={null}>
-                    <PinDialog
-                        key={`${visibleFlow.stage}:${visibleFlow.action || ''}:${visibleFlow.expires_at || ''}`}
-                        flow={visibleFlow}
-                        locked={locked}
-                        busy={busy}
-                        error={error}
-                        onSubmit={submit}
-                        onForgot={() => startOtp('reset')}
-                        onResend={() => (visibleFlow.action ? startOtp(visibleFlow.action) : void refreshMetadata())}
-                        onCancel={() => {
-                            setFlow(null);
-                            setError('');
+                    <LoginDialog
+                        key={mode}
+                        isOpen
+                        mode={mode}
+                        showBranding={locked}
+                        phone={user?.phone}
+                        pending={requestPending || (metadata === null && !error)}
+                        otpExpiresAt={flow?.stage === 'otp' ? flow.expires_at : undefined}
+                        textData={{
+                            serverMessage:
+                                error ||
+                                (mode === LoginMode.OTP_VERIFY
+                                    ? 'Enter the code sent.'
+                                    : requestPending
+                                      ? 'Sending your code…'
+                                      : ''),
+                            error: Boolean(error),
                         }}
-                        onLogout={onLogout}
+                        onVerify={
+                            metadata === null
+                                ? async () => {
+                                      await refreshMetadata();
+                                      return false;
+                                  }
+                                : submit
+                        }
+                        onBack={back}
+                        onExpire={() => {
+                            setFlow(null);
+                            setError('Your OTP code has expired.');
+                        }}
+                        onForgot={locked && !flow && metadata?.pin_enabled ? () => startOtp('reset') : undefined}
+                        onLogout={locked && !flow ? onLogout : undefined}
                         logoutDisabled={logoutDisabled}
                     />
                 </Suspense>

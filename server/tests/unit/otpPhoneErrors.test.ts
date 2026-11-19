@@ -4,12 +4,7 @@ import { issueOtp } from 'modules/authenticate/otp/otp.service';
 const { DEACTIVATED_PHONE } = vi.hoisted(() => ({ DEACTIVATED_PHONE: '7000000001' }));
 
 vi.mock('modules/authenticate/otp/otp.store', () => ({
-    checkQuota: async () => null,
-    claimRequest: async () => ({ claimed: true, expiresAt: 0 }),
-    releaseRequest: async () => undefined,
-    trackGenRequest: async () => null,
-    generate: () => '1234',
-    store: async () => 0,
+    issueCode: async () => ({ code: '1234', expiresAt: 0 }),
     verify: async () => undefined,
 }));
 vi.mock('modules/authenticate/otp/otp.model', () => ({

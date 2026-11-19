@@ -1,6 +1,7 @@
 import { Extension } from '@tiptap/core';
 import type { Command } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
+import TextAlign from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
@@ -105,6 +106,7 @@ export function noteExtensions() {
                 ];
             },
         }).configure({ inline: true, allowBase64: false }),
+        TextAlign.configure({ types: ['paragraph', 'heading', 'codeBlock'] }),
         NoteIndent,
     ];
 }

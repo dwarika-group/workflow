@@ -4,17 +4,9 @@ import { invalidateUser } from 'util/token.util';
 import { shapePinMetadata } from 'util/pin.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { DETAIL_KEY, EMPLOYEE_KEY, SEARCH_ALL_PATTERN } from 'modules/employees/employees.constants';
-import { checkQuota, claimRequest, generate, releaseRequest, store, trackGenRequest, verify } from '../otp/otp.store';
+import { issueCode, verify } from '../otp/otp.store';
 import { findPinEmployee, updatePinEmployee } from './pin.model';
-import {
-    clearPinAttempts,
-    consumeOtpVersion,
-    consumeProof,
-    issueProof,
-    otpScope,
-    rememberOtpVersion,
-    reservePinAttempt,
-} from './pin.store';
+import { clearPinAttempts, consumeProof, issueProof, otpScope, pinAttemptsError, reservePinAttempt } from './pin.store';
 import { hashPin, matchesPin } from './pin.crypto';
 import { zPin, type PinAction } from './pin.validation';
 
@@ -46,18 +38,24 @@ const savePin = async (employee: Awaited<ReturnType<typeof readEmployee>>, pinHa
     return shapePinMetadata({ pin_hash: pinHash, pin_updated_at: updatedAt });
 };
 
-export const setupPin = async (id: string, pin: string) => {
+export const setupPin = async (id: string, device: string, pin: string, proof: string) => {
     const value = zPin.parse(pin);
     const employee = await readEmployee(id);
     if (employee.pin_hash) throw err('A PIN is already set. Verify an OTP to change it.', 409);
+    const verifiedVersion = await consumeProof(id, device, 'setup', proof);
+    if (verifiedVersion !== (employee.pin_updated_at?.toISOString() ?? null))
+        throw err('Your PIN changed. Request a new OTP.', 409);
     return savePin(employee, await hashPin(value));
 };
 
 export const verifyPin = async (id: string, pin: string) => {
     const value = zPin.parse(pin);
     const employee = await readEnabledEmployee(id);
-    await reservePinAttempt(id);
-    if (!(await matchesPin(value, employee.pin_hash!))) throw err('Incorrect PIN, try again.', 422);
+    const { lastAttempt, releaseAt } = await reservePinAttempt(id);
+    if (!(await matchesPin(value, employee.pin_hash!))) {
+        if (lastAttempt) throw pinAttemptsError(releaseAt);
+        throw err('Incorrect PIN, try again.', 422);
+    }
     const current = await readEmployee(id);
     if (
         current.pin_hash !== employee.pin_hash ||
@@ -69,52 +67,40 @@ export const verifyPin = async (id: string, pin: string) => {
     return { ...shapePinMetadata(current), verified_at: new Date().toISOString() };
 };
 
-export const requestPinOtp = async (id: string, device: string, action: PinAction) => {
-    const employee = await readEnabledEmployee(id);
-    const scope = otpScope(id, device, action);
-    const releaseAt = await checkQuota(scope);
-    if (releaseAt) throw err('Too many incorrect attempts made.', 429, { releaseAt });
-    const claim = await claimRequest(scope);
-    if (!claim.claimed) return { expires_at: claim.expiresAt };
-    const generationReleaseAt = await trackGenRequest(`pin:${id}`);
-    if (generationReleaseAt) {
-        await releaseRequest(scope);
-        throw err('Too many OTP requests made.', 429, { releaseAt: generationReleaseAt });
-    }
-    const otp = generate();
-    await store(scope, otp);
-    await rememberOtpVersion(scope, employee.pin_updated_at?.toISOString() ?? null);
-    try {
-        await enqueueNotification({
-            text: `Your OTP to ${action} your app PIN is ${otp}, valid for 5 minutes. Do not share it with anyone.`,
-            phone: toWhatsappNumber(employee.phone_code, employee.phone),
-            email: employee.email || undefined,
-            expiresInSeconds: claim.expiresAt - Math.floor(Date.now() / 1000),
-            urgent: true,
-        });
-    } catch (error) {
-        await releaseRequest(scope);
-        throw error;
-    }
-    return { expires_at: claim.expiresAt };
+const readEmployeeForOtp = async (id: string, action: PinAction) => {
+    if (action !== 'setup') return readEnabledEmployee(id);
+    const employee = await readEmployee(id);
+    if (employee.pin_hash) throw err('A PIN is already set. Verify an OTP to change it.', 409);
+    return employee;
+};
+
+export const requestPinOtp = async (id: string, device: string, action: PinAction, sessionExpiresAt?: number) => {
+    const employee = await readEmployeeForOtp(id, action);
+    const version = employee.pin_updated_at?.toISOString() ?? null;
+    const { code, expiresAt } = await issueCode(otpScope(id, device, action), version, sessionExpiresAt);
+    await enqueueNotification({
+        text: `Your OTP to ${action} your app PIN is ${code}, valid for 5 minutes. Do not share it with anyone.`,
+        phone: toWhatsappNumber(employee.phone_code, employee.phone),
+        email: employee.email || undefined,
+        expiresInSeconds: expiresAt - Math.floor(Date.now() / 1000),
+        urgent: true,
+    });
+    return { expires_at: expiresAt };
 };
 
 export const verifyPinOtp = async (id: string, device: string, action: PinAction, otp: string) => {
-    const employee = await readEnabledEmployee(id);
-    const scope = otpScope(id, device, action);
-    const releaseAt = await checkQuota(scope);
-    if (releaseAt) throw err('Too many incorrect attempts made.', 429, { releaseAt });
+    const employee = await readEmployeeForOtp(id, action);
+    const version = employee.pin_updated_at?.toISOString() ?? null;
+    let requestedVersion: string | null;
     try {
-        await verify(scope, otp);
+        requestedVersion = await verify(otpScope(id, device, action), otp);
     } catch (failure) {
         const error = failure as Error & { code?: number };
         if (error.code === 401) error.code = 422;
         throw failure;
     }
-    const requestedVersion = await consumeOtpVersion(scope);
-    if (requestedVersion !== (employee.pin_updated_at?.toISOString() ?? null))
-        throw err('Your PIN changed. Request a new OTP.', 409);
-    return issueProof(id, device, action, employee.pin_updated_at?.toISOString() ?? null);
+    if (requestedVersion !== version) throw err('Your PIN changed. Request a new OTP.', 409);
+    return issueProof(id, device, action, version);
 };
 
 export const changePin = async (id: string, device: string, action: 'change' | 'reset', pin: string, proof: string) => {

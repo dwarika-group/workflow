@@ -94,7 +94,6 @@ export const AuthService = {
         const res = await apiCall<{ expires_at: number }>(ApiEndpoint.auth.requestOtp, {
             body: payload,
             includeAuth: false,
-            queueOnOffline: true,
         });
         if (res.success) return { success: true, message: res.message ?? '', expiresAt: res.data!.expires_at };
         return { success: false, message: res.message ?? '', phoneRejected: hasFieldError(res, 'phone') };
@@ -118,7 +117,6 @@ export const AuthService = {
         }>(ApiEndpoint.auth.verifyOtp, {
             body: payload,
             includeAuth: false,
-            queueOnOffline: true,
         });
 
         if (!res.success || !res.data) {

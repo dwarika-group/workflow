@@ -3,10 +3,12 @@ import { APP_SPACING } from 'config/theme';
 import type { LoginDialogMode } from './LoginDialog.types';
 
 export const LoginMode = {
-    PHONE_INPUT: 'phone_input',
-    PHONE_UNKNOWN: 'phone_unknown',
-    OTP_INPUT: 'otp_input',
-    OTP_INVALID: 'otp_invalid',
+    OTP_GENERATE: 'otp_generate',
+    OTP_VERIFY: 'otp_verify',
+    PIN_VERIFY: 'pin_verify',
+    PIN_GENERATE: 'pin_generate',
+    RATE_LIMIT: 'rate_limit',
+    TIME_DILATION: 'time_dilation',
 } as const;
 
 const THEME_SPACING_UNIT = 8;
@@ -57,5 +59,5 @@ export const EMPTY_OTP: string[] = Array(OTP_LENGTH).fill('');
 export const NO_ERRORS: boolean[] = Array(OTP_LENGTH).fill(false);
 export const ALL_ERRORS: boolean[] = Array(OTP_LENGTH).fill(true);
 
-export const isPhoneMode = (m: LoginDialogMode) => m === LoginMode.PHONE_INPUT || m === LoginMode.PHONE_UNKNOWN;
-export const isOtpMode = (m: LoginDialogMode) => m === LoginMode.OTP_INPUT || m === LoginMode.OTP_INVALID;
+export const isPhoneMode = (mode: LoginDialogMode) => mode === LoginMode.OTP_GENERATE;
+export const isOtpMode = (mode: LoginDialogMode) => mode === LoginMode.OTP_VERIFY;

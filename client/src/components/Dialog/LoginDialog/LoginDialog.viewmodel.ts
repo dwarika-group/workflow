@@ -3,7 +3,6 @@ import type { KeyboardEvent, ClipboardEvent } from 'react';
 import { useDialogStackVisibility, DialogPriority } from 'components/Dialog/stack';
 import { formatCountdown } from 'utils/dayjs';
 import {
-    LoginMode,
     OTP_LENGTH,
     PHONE_MIN_LENGTH,
     PHONE_MAX_LENGTH,
@@ -69,7 +68,7 @@ export function useLoginDialogViewModel({
         if (isPhone) {
             setPhoneValue(phone);
             setPhoneError(false);
-            setShowNoAccount(mode === LoginMode.PHONE_UNKNOWN);
+            setShowNoAccount(textDataRef.current.phoneRejected ?? false);
             setIsSendingOtp(false);
             setOtp(EMPTY_OTP);
             setOtpErrors(NO_ERRORS);
@@ -77,7 +76,7 @@ export function useLoginDialogViewModel({
             setPhoneError(false);
             setShowNoAccount(false);
             setOtp(EMPTY_OTP);
-            setOtpErrors(mode === LoginMode.OTP_INVALID ? ALL_ERRORS : NO_ERRORS);
+            setOtpErrors(textDataRef.current.error ? ALL_ERRORS : NO_ERRORS);
             setIsVerifying(false);
         }
 
@@ -86,6 +85,7 @@ export function useLoginDialogViewModel({
                 phoneInputRef.current?.focus();
                 if (phone) phoneInputRef.current?.select();
             } else if (isOtp) {
+                if (otpInputRefs.current.some((input) => input?.value || input === document.activeElement)) return;
                 programmaticFocusRef.current = true;
                 otpInputRefs.current[0]?.focus();
             } else {
@@ -97,7 +97,7 @@ export function useLoginDialogViewModel({
     }, [isOpen, mode, phone, errorKey]);
 
     useEffect(() => {
-        if (!otpExpiresAt || !otpStage) {
+        if (!isOpen || !otpExpiresAt || !otpStage) {
             setSecondsLeft(null);
             return;
         }
@@ -107,14 +107,14 @@ export function useLoginDialogViewModel({
         update();
         const id = setInterval(update, 1000);
         return () => clearInterval(id);
-    }, [otpExpiresAt, otpStage]);
+    }, [isOpen, otpExpiresAt, otpStage]);
 
     useEffect(() => {
-        if (secondsLeft === 0 && otpStage) {
+        if (isOpen && secondsLeft === 0 && otpStage) {
             if (onExpire) onExpire();
             else onBack?.();
         }
-    }, [secondsLeft, otpStage, onExpire, onBack]);
+    }, [isOpen, secondsLeft, otpStage, onExpire, onBack]);
 
     const verifyOtp = async (code: string) => {
         if (verifyingOtpRef.current) return;
@@ -122,7 +122,7 @@ export function useLoginDialogViewModel({
         setIsVerifying(true);
         let refocus = false;
         try {
-            const ok = await onVerify(code);
+            const ok = await onVerify?.(code);
             if (!ok) {
                 refocus = true;
                 setOtp(EMPTY_OTP);
@@ -134,6 +134,7 @@ export function useLoginDialogViewModel({
         }
         if (refocus) {
             setTimeout(() => {
+                if (otpInputRefs.current.some((input) => input?.value || input === document.activeElement)) return;
                 programmaticFocusRef.current = true;
                 otpInputRefs.current[0]?.focus();
             }, FOCUS_DELAY_MS);
@@ -150,7 +151,7 @@ export function useLoginDialogViewModel({
             sendingOtpRef.current = true;
             setIsSendingOtp(true);
             try {
-                await onLogin(phoneValue);
+                await onLogin?.(phoneValue);
             } finally {
                 sendingOtpRef.current = false;
                 setIsSendingOtp(false);
@@ -200,6 +201,7 @@ export function useLoginDialogViewModel({
     const handleOtpKeyDown = (e: KeyboardEvent<HTMLElement>, index: number) => {
         if (e.key === 'Escape' || (e.key === 'Backspace' && !otp[index] && index === 0)) {
             e.preventDefault();
+            e.stopPropagation();
             onBack?.();
             return;
         }
@@ -219,15 +221,12 @@ export function useLoginDialogViewModel({
         if (!pasted) return;
         e.preventDefault();
         const slice = pasted.slice(0, OTP_LENGTH - index);
-        setOtp((prev) => {
-            const next = [...prev];
-            for (let i = 0; i < slice.length; i++) {
-                next[index + i] = slice[i];
-            }
-            return next;
-        });
+        const next = [...otp];
+        for (let i = 0; i < slice.length; i++) next[index + i] = slice[i];
+        setOtp(next);
         setOtpErrors(NO_ERRORS);
-        focusOtpBox(Math.min(index + slice.length, OTP_LENGTH - 1));
+        if (next.every(Boolean)) void verifyOtp(next.join(''));
+        else focusOtpBox(Math.min(index + slice.length, OTP_LENGTH - 1));
     };
 
     const handleOtpFocus = (index: number) => {
@@ -247,9 +246,9 @@ export function useLoginDialogViewModel({
           ? cachedTextData.serverMessage
           : undefined;
 
-    const headerServerMessage = cachedMode === LoginMode.PHONE_UNKNOWN ? '' : cachedTextData.serverMessage;
+    const headerServerMessage = cachedTextData.phoneRejected ? '' : cachedTextData.serverMessage;
     const headerMessage = phoneStage ? headerServerMessage || 'Enter your registered number.' : headerServerMessage;
-    const headerIsError = (phoneStage && !!headerServerMessage) || cachedMode === LoginMode.OTP_INVALID;
+    const headerIsError = (phoneStage && !!headerServerMessage) || cachedTextData.error === true;
 
     const otpCountdown =
         otpStage && secondsLeft !== null && secondsLeft > 0

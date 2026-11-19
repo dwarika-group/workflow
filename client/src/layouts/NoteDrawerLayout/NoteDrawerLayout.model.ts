@@ -27,7 +27,8 @@ export const paperSx = {
         xs: `calc(${APPBAR_HEIGHT_MOBILE}px + env(safe-area-inset-top, 0px))`,
         sm: `calc(${APPBAR_HEIGHT}px + env(safe-area-inset-top, 0px))`,
     },
-    bottom: 'env(safe-area-inset-bottom, 0px)',
+    bottom: 0,
+    pb: 'env(safe-area-inset-bottom, 0px)',
     height: 'auto',
     overflow: 'hidden',
 };

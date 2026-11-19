@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ElementType } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { createDocument, Extension } from '@tiptap/core';
@@ -33,7 +33,6 @@ export interface NoteEditorProps {
     onChange: (document: JSONContent) => void;
     onBlur: () => void;
     alignment: NoteAlignment;
-    onAlignmentChange: (alignment: NoteAlignment) => void;
     canChange?: (document: JSONContent) => boolean;
     onLimitReached?: () => void;
 }
@@ -46,6 +45,7 @@ export default function NoteEditor(props: NoteEditorProps) {
         callbacks.current = props;
     }, [props]);
     const lastEmitted = useRef('');
+    const [editing, setEditing] = useState(false);
 
     const [linkTarget, setLinkTarget] = useState<EditorState['doc'] | null>(null);
     const [linkValue, setLinkValue] = useState('');
@@ -99,6 +99,7 @@ export default function NoteEditor(props: NoteEditorProps) {
             lastEmitted.current = JSON.stringify(document);
             callbacks.current.onChange(document);
         },
+        onFocus: () => setEditing(true),
         onBlur: () => callbacks.current.onBlur(),
     });
 
@@ -107,6 +108,9 @@ export default function NoteEditor(props: NoteEditorProps) {
         selector: ({ editor: current }) =>
             current
                 ? {
+                      alignment:
+                          ALIGN_BUTTONS.find(({ value }) => current.isActive({ textAlign: value }))?.value ??
+                          (current.isActive({ textAlign: null }) ? props.alignment : undefined),
                       link: current.isActive('link'),
                       bold: current.isActive('bold'),
                       italic: current.isActive('italic'),
@@ -128,7 +132,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                 : null,
     });
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!editor) return;
         const serialized = JSON.stringify(props.value);
         if (serialized === lastEmitted.current) return;
@@ -185,7 +189,7 @@ export default function NoteEditor(props: NoteEditorProps) {
             label={label}
             aria-label={label}
             size="small"
-            disabled={!editor}
+            disabled={!editor || !editing}
             color={active?.[key as keyof typeof active] ? 'primary' : 'default'}
             aria-pressed={Boolean(active?.[key as keyof typeof active])}
             onClick={() => format(key)}
@@ -234,7 +238,12 @@ export default function NoteEditor(props: NoteEditorProps) {
     };
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+        <Box
+            onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setEditing(false);
+            }}
+            sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
+        >
             <Box
                 onMouseDown={(event) => event.preventDefault()}
                 sx={{ borderBottom: 1, borderColor: 'divider' }}
@@ -253,7 +262,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                             label={`Heading ${level}`}
                             aria-label={`Heading ${level}`}
                             size="small"
-                            disabled={!editor}
+                            disabled={!editor || !editing}
                             color={active?.heading === level ? 'primary' : 'default'}
                             aria-pressed={active?.heading === level}
                             onClick={() => editor?.chain().focus().toggleHeading({ level }).run()}
@@ -266,7 +275,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label="Blockquote"
                         aria-label="Blockquote"
                         size="small"
-                        disabled={!editor}
+                        disabled={!editor || !editing}
                         color={active?.blockquote ? 'primary' : 'default'}
                         aria-pressed={active?.blockquote || false}
                         onClick={() => editor?.chain().focus().toggleBlockquote().run()}
@@ -281,7 +290,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label="Divider"
                         aria-label="Divider"
                         size="small"
-                        disabled={!editor}
+                        disabled={!editor || !editing}
                         onClick={() => editor?.chain().focus().setHorizontalRule().run()}
                         sx={iconBtnSx}
                     >
@@ -293,7 +302,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label="Table"
                         aria-label="Table"
                         size="small"
-                        disabled={!editor}
+                        disabled={!editor || !editing}
                         color={active?.table ? 'primary' : 'default'}
                         onClick={insertTable}
                         sx={iconBtnSx}
@@ -304,7 +313,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label={INDENT_BUTTON.label}
                         aria-label={INDENT_BUTTON.label}
                         size="small"
-                        disabled={!editor}
+                        disabled={!editor || !editing}
                         onClick={() => indent(true)}
                         sx={iconBtnSx}
                     >
@@ -314,7 +323,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label={OUTDENT_BUTTON.label}
                         aria-label={OUTDENT_BUTTON.label}
                         size="small"
-                        disabled={!editor}
+                        disabled={!editor || !editing}
                         onClick={() => indent(false)}
                         sx={iconBtnSx}
                     >
@@ -329,7 +338,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                             label={label}
                             aria-label={label}
                             size="small"
-                            disabled={!editor}
+                            disabled={!editor || !editing}
                             color={active?.[key as 'ul' | 'ol'] ? 'primary' : 'default'}
                             aria-pressed={Boolean(active?.[key as 'ul' | 'ol'])}
                             onClick={() =>
@@ -346,7 +355,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label="Checklist"
                         aria-label="Checklist"
                         size="small"
-                        disabled={!editor}
+                        disabled={!editor || !editing}
                         color={active?.checklist ? 'primary' : 'default'}
                         aria-pressed={active?.checklist || false}
                         onClick={() => editor?.chain().focus().toggleTaskList().run()}
@@ -360,9 +369,10 @@ export default function NoteEditor(props: NoteEditorProps) {
                             label={label}
                             aria-label={label}
                             size="small"
-                            color={props.alignment === value ? 'primary' : 'default'}
-                            aria-pressed={props.alignment === value}
-                            onClick={() => props.onAlignmentChange(value as NoteAlignment)}
+                            disabled={!editor || !editing}
+                            color={editing && active?.alignment === value ? 'primary' : 'default'}
+                            aria-pressed={editing && active?.alignment === value}
+                            onClick={() => editor?.chain().focus().setTextAlign(value).run()}
                             sx={iconBtnSx}
                         >
                             <Icon fontSize="small" />
@@ -393,7 +403,6 @@ export default function NoteEditor(props: NoteEditorProps) {
             <ContentDialog
                 isOpen={linkTarget !== null}
                 title="Link"
-                maxWidth="xs"
                 onCancel={closeLink}
                 onConfirm={saveLink}
                 confirmLabel={active?.link && !linkValue.trim() ? 'Remove link' : undefined}
@@ -431,13 +440,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                     placeholder="https://example.com"
                     value={linkValue}
                     error={href === null}
-                    helperText={
-                        href === null
-                            ? 'Enter a valid link.'
-                            : active?.link
-                              ? 'Leave empty to remove the link.'
-                              : undefined
-                    }
+                    helperText={href === null ? 'Enter a valid link.' : undefined}
                     onChange={(event) => setLinkValue(event.target.value)}
                     onKeyDown={(event) => {
                         if (event.key === 'Enter') {

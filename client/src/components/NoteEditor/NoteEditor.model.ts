@@ -104,13 +104,13 @@ export const noteEditorSx = {
         '& li': { mb: 0.25 },
         '& li p': { m: 0 },
         '& ul[data-type="taskList"]': { listStyle: 'none', paddingInlineStart: 0 },
-        '& li[data-type="taskItem"]': { display: 'flex', alignItems: 'flex-start', gap: 0.75 },
-        '& li[data-type="taskItem"] > label': { flex: '0 0 auto', userSelect: 'none', lineHeight: 1.7 },
-        '& li[data-type="taskItem"] > label input': {
+        '& ul[data-type="taskList"] > li': { display: 'flex', alignItems: 'flex-start', gap: 0.75 },
+        '& ul[data-type="taskList"] > li > label': { flex: '0 0 auto', userSelect: 'none', lineHeight: 1.7 },
+        '& ul[data-type="taskList"] > li > label input': {
             accentColor: (theme: Theme) => theme.palette.primary.main,
             cursor: 'pointer',
         },
-        '& li[data-type="taskItem"] > div': { flex: 1, minWidth: 0 },
+        '& ul[data-type="taskList"] > li > div': { flex: 1, minWidth: 0 },
         '& h1': { fontSize: '1.6em', mt: 1, mb: 0.5, fontWeight: 700 },
         '& h2': { fontSize: '1.3em', mt: 1, mb: 0.5, fontWeight: 700 },
         '& h3': { fontSize: '1.1em', mt: 1, mb: 0.5, fontWeight: 700 },

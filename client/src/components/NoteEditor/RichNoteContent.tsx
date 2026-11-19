@@ -15,19 +15,12 @@ interface RichNoteContentProps {
     content: string;
     setContent: (value: string) => void;
     alignment: NoteAlignment;
-    handleAlignmentChange: (value: NoteAlignment) => void;
     handleBlur: () => void;
 }
 
 const emptyNote = emptyNoteDocument();
 
-export default function RichNoteContent({
-    content,
-    setContent,
-    alignment,
-    handleAlignmentChange,
-    handleBlur,
-}: RichNoteContentProps) {
+export default function RichNoteContent({ content, setContent, alignment, handleBlur }: RichNoteContentProps) {
     const [local, setLocal] = useState<DocumentSource | null>(null);
     const [imported, setImported] = useState<DocumentSource | null>(null);
     const [failedSource, setFailedSource] = useState<string | null>(null);
@@ -78,8 +71,8 @@ export default function RichNoteContent({
         );
     }
 
-    const change = (next: JSONContent, nextAlignment = alignment) => {
-        const raw = serializeNote(next, nextAlignment);
+    const change = (next: JSONContent) => {
+        const raw = serializeNote(next, alignment);
         if (raw.length <= NOTE_MAX_LENGTH) warned.current = false;
         setLocal({ source: raw, document: next });
         setContent(raw);
@@ -97,10 +90,6 @@ export default function RichNoteContent({
                 alignment={alignment}
                 onBlur={handleBlur}
                 onChange={change}
-                onAlignmentChange={(next) => {
-                    handleAlignmentChange(next);
-                    change(document, next);
-                }}
                 canChange={(next) => serializeNote(next, alignment).length <= NOTE_MAX_LENGTH}
                 onLimitReached={() => {
                     if (warned.current) return;

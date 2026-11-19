@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Stack, TextField } from '@mui/material';
 import { APP_SPACING } from 'config/theme';
-import { OTP_BOX_SIZE } from '../LoginDialog/LoginDialog.model';
+import { OTP_BOX_SIZE } from './LoginDialog.model';
 
 export function DigitCodeInput({
     label,
@@ -11,6 +11,7 @@ export function DigitCodeInput({
     secret = true,
     disabled = false,
     autoFocus = false,
+    error = false,
 }: {
     label: string;
     value: string;
@@ -19,11 +20,15 @@ export function DigitCodeInput({
     secret?: boolean;
     disabled?: boolean;
     autoFocus?: boolean;
+    error?: boolean;
 }) {
     const inputs = useRef<Array<HTMLInputElement | null>>([]);
     useEffect(() => {
         if (!autoFocus || disabled) return;
-        const timer = setTimeout(() => inputs.current[0]?.focus(), 100);
+        const timer = setTimeout(() => {
+            if (inputs.current.some((input) => input?.value || input === document.activeElement)) return;
+            inputs.current[0]?.focus();
+        }, 100);
         return () => clearTimeout(timer);
     }, [autoFocus, disabled]);
 
@@ -49,6 +54,7 @@ export function DigitCodeInput({
                     type={secret ? 'password' : 'text'}
                     value={value[index]?.trim() || ''}
                     disabled={disabled}
+                    error={error}
                     inputRef={(element) => {
                         inputs.current[index] = element;
                     }}

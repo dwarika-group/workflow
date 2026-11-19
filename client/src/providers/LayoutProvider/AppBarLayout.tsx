@@ -18,7 +18,13 @@ import TuneIcon from '@mui/icons-material/TuneTwoTone';
 import { EmployeeAvatar, TooltipButton } from 'components';
 import { SearchFilterDialog } from './SearchFilterDialog';
 import { SearchHistoryDropdown } from './SearchHistoryDropdown';
-import { avatarSx, shortenAppBarTitle, shortenAppBarSubtitle } from './LayoutProvider.model';
+import {
+    APPBAR_HEIGHT,
+    APPBAR_HEIGHT_MOBILE,
+    avatarSx,
+    shortenAppBarTitle,
+    shortenAppBarSubtitle,
+} from './LayoutProvider.model';
 import { useAppBarLayoutViewModel } from './AppBarLayout.viewmodel';
 
 const Search = styled('div')(({ theme }) => ({
@@ -197,7 +203,14 @@ export default function AppBarLayout() {
                       : theme.zIndex.snackbar,
             }}
         >
-            <Toolbar sx={{ gap: 0, position: 'relative' }}>
+            <Toolbar
+                variant="dense"
+                sx={{
+                    gap: 0,
+                    position: 'relative',
+                    minHeight: { xs: APPBAR_HEIGHT_MOBILE, sm: APPBAR_HEIGHT },
+                }}
+            >
                 {isDesktop ? (
                     <>
                         <Box sx={{ width: 200, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 0.5 }}>

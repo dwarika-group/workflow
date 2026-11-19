@@ -33,15 +33,15 @@ describe('PIN API requests', () => {
     });
 
     it('preserves leading zeroes when setting and verifying PINs', async () => {
-        await PinService.setup('0007');
+        await PinService.setup('0007', 'setup-proof');
         await PinService.verify('0007');
         expect(fake.apiCall.mock.calls).toEqual([
-            ['pinSetup', { body: { pin: '0007' } }],
+            ['pinSetup', { body: { pin: '0007', proof: 'setup-proof' } }],
             ['pinVerify', { body: { pin: '0007' } }],
         ]);
     });
 
-    it.each(['change', 'reset', 'remove'] as const)(
+    it.each(['setup', 'change', 'reset', 'remove'] as const)(
         'binds %s OTP requests and verification to the action',
         async (action) => {
             await PinService.requestOtp(action);
@@ -65,7 +65,7 @@ describe('PIN API requests', () => {
     });
 
     it('never enables offline queueing for PINs, OTPs or verification proofs', async () => {
-        await PinService.setup('0123');
+        await PinService.setup('0123', 'setup-proof');
         await PinService.verify('0123');
         await PinService.requestOtp('change');
         await PinService.verifyOtp('change', '0001');

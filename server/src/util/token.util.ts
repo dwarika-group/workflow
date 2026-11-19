@@ -31,13 +31,17 @@ export const generateTokens = async (
     device: string,
     user: Pick<AuthUser, 'id'>,
 ): Promise<{ access_token: string; refresh_token: string }> => {
+    const session = {
+        session_id: crypto.randomUUID(),
+        session_expires_at: Math.floor(Date.now() / 1000) + REFRESH_TTL_SECONDS,
+    };
     const access_token = encode(
-        { id: user.id, device, type: 'access' },
+        { id: user.id, device, type: 'access', ...session },
         process.env.JWT_ACCESS_SECRET as string,
         ACCESS_TTL,
     );
     const refresh_token = encode(
-        { id: user.id, device, type: 'refresh' },
+        { id: user.id, device, type: 'refresh', ...session },
         process.env.JWT_REFRESH_SECRET as string,
         REFRESH_TTL,
     );
@@ -47,9 +51,18 @@ export const generateTokens = async (
     return { access_token, refresh_token };
 };
 
-export const rotateAccessToken = (device: string, user: Pick<AuthUser, 'id'>): string => {
-    return encode({ id: user.id, device, type: 'access' }, process.env.JWT_ACCESS_SECRET as string, ACCESS_TTL);
-};
+export const rotateAccessToken = (device: string, user: Pick<AuthUser, 'id'>, refresh?: JwtPayload): string =>
+    encode(
+        {
+            id: user.id,
+            device,
+            type: 'access',
+            session_id: refresh?.session_id ?? (refresh?.iat === undefined ? undefined : String(refresh.iat)),
+            session_expires_at: refresh?.session_expires_at ?? refresh?.exp,
+        },
+        process.env.JWT_ACCESS_SECRET as string,
+        ACCESS_TTL,
+    );
 
 export const cookieValues = (header: string | undefined, name: string): string[] =>
     (header ?? '')

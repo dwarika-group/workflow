@@ -1,5 +1,5 @@
-import { lazy, memo, Suspense, useState } from 'react';
-import { Box, Divider, Drawer, Typography } from '@mui/material';
+import { lazy, memo, Suspense } from 'react';
+import { Box, CircularProgress, Divider, Drawer, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useIsDesktop } from 'hooks/useResponsive';
 import { DRAWER_WIDTH, paperSx } from './NoteDrawerLayout.model';
@@ -8,13 +8,19 @@ import { useNoteContext } from 'providers/NoteProvider';
 
 const RichNoteContent = lazy(() => import('components/NoteEditor/RichNoteContent'));
 
+function NoteLoading() {
+    return (
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: 1.5 }}>
+            <CircularProgress size={22} aria-label="Opening note" />
+        </Box>
+    );
+}
+
 export default memo(function NoteDrawerLayout() {
     const theme = useTheme();
     const isDesktop = useIsDesktop();
     const { isOpen: open, close: onClose } = useNoteContext();
     const note = useNoteDrawerViewModel();
-    const [hasOpened, setHasOpened] = useState(open);
-    if (open && !hasOpened) setHasOpened(true);
 
     const noteContent = (
         <Box
@@ -48,11 +54,9 @@ export default memo(function NoteDrawerLayout() {
             </Box>
             <Divider />
             <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-                {hasOpened && (
-                    <Suspense fallback={null}>
-                        <RichNoteContent {...note} />
-                    </Suspense>
-                )}
+                <Suspense fallback={<NoteLoading />}>
+                    <RichNoteContent {...note} />
+                </Suspense>
             </Box>
         </Box>
     );
@@ -60,6 +64,7 @@ export default memo(function NoteDrawerLayout() {
     if (isDesktop) {
         return (
             <Box
+                inert={!open || undefined}
                 sx={{
                     flexShrink: 0,
                     overflow: 'hidden',

@@ -57,7 +57,7 @@ export function ToastStack({ queue, exitingKeys, onStartExit, onUndo, onDismiss 
                             left: { xs: FAB_GAP_MOBILE, md: FAB_GAP },
                             right: { xs: FAB_GAP_MOBILE, md: 'auto' },
                             bottom: {
-                                xs: `${BOTTOM_NAV_HEIGHT + BOTTOM_NAV_PADDING_MOBILE + FAB_GAP_MOBILE + index * MOBILE_TOAST_HEIGHT}px !important`,
+                                xs: `calc(${BOTTOM_NAV_HEIGHT + BOTTOM_NAV_PADDING_MOBILE + FAB_GAP_MOBILE + index * MOBILE_TOAST_HEIGHT}px + env(safe-area-inset-bottom, 0px)) !important`,
                                 md: `${FAB_GAP + index * DESKTOP_TOAST_HEIGHT}px !important`,
                             },
                         }}

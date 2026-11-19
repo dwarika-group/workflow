@@ -6,11 +6,14 @@ export interface PinMetadata {
     pin_updated_at: string | null;
 }
 
-export type PinOtpAction = 'change' | 'reset' | 'remove';
+export type PinOtpAction = 'setup' | 'change' | 'reset' | 'remove';
 
 async function result<T>(request: Promise<ApiResponse<T>>): Promise<T> {
     const response = await request;
-    if (!response.success || !response.data) throw new Error(response.message || 'Please try again.');
+    if (!response.success || !response.data) {
+        const data = response.data as { expired?: boolean } | undefined;
+        throw Object.assign(new Error(response.message || 'Please try again.'), { expired: data?.expired === true });
+    }
     return response.data;
 }
 
@@ -29,7 +32,8 @@ async function metadataResult<T extends PinMetadata>(request: Promise<ApiRespons
 // PINs and OTP proofs must never enter the offline operation queue.
 export const PinService = {
     status: () => metadataResult(apiCall<PinMetadata>(ApiEndpoint.auth.pinStatus)),
-    setup: (pin: string) => metadataResult(apiCall<PinMetadata>(ApiEndpoint.auth.pinSetup, { body: { pin } })),
+    setup: (pin: string, proof: string) =>
+        metadataResult(apiCall<PinMetadata>(ApiEndpoint.auth.pinSetup, { body: { pin, proof } })),
     verify: (pin: string) =>
         metadataResult(apiCall<PinMetadata & { verified_at: string }>(ApiEndpoint.auth.pinVerify, { body: { pin } })),
     requestOtp: (action: PinOtpAction) =>

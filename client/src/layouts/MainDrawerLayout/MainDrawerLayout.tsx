@@ -57,7 +57,7 @@ export default memo(function MainDrawerLayout({
     const navItems = MODULES.filter((m) => hasModuleAccess(permissions, m.permission));
 
     const content = (
-        <Box sx={{ width: DRAWER_WIDTH, display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100%' }}>
             <Box sx={{ px: 2, py: 1.5 }}>
                 <Typography
                     variant="overline"
@@ -126,7 +126,16 @@ export default memo(function MainDrawerLayout({
                         </Box>
                     </Box>
                 </ListItemButton>
-                <Box sx={{ position: 'absolute', right: { xs: 2, sm: 3 }, top: '50%', transform: 'translateY(-50%)' }}>
+                <Box
+                    sx={{
+                        position: 'absolute',
+                        right: 0,
+                        mr: { xs: 2, sm: 3 },
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        display: 'flex',
+                    }}
+                >
                     <TooltipButton
                         edge="end"
                         color="inherit"

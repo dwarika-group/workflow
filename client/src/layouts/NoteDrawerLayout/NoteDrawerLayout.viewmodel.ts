@@ -87,7 +87,6 @@ export function useNoteDrawerViewModel() {
         content,
         setContent: draft.setContent,
         alignment,
-        handleAlignmentChange: draft.setAlignment,
         handleBlur: draft.flush,
     };
 }

@@ -44,6 +44,8 @@ export interface JwtPayload {
     id: string;
     device: string;
     type: 'access' | 'refresh';
+    session_id?: string;
+    session_expires_at?: number;
     iat?: number;
     exp?: number;
 }

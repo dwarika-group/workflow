@@ -36,8 +36,8 @@ afterEach(async () => {
             `otp:verify:count:${phone}`,
             `otp:verify:block:${phone}`,
             `otp:request:count:${phone}`,
-            `otp:request:block:${phone}`,
-            `otp:request:lock:${phone}`,
+            `otp:recent:${phone}`,
+            `otp:version:${phone}`,
         );
     }
     sent.length = 0;
@@ -45,27 +45,36 @@ afterEach(async () => {
     scope = createScope();
 });
 
-describe('OTP request de-duplication', () => {
-    it('sends one code for two requests made at the same time, and both get the same answer', async () => {
+describe('OTP replacement and quotas', () => {
+    it('keeps exactly one code valid when two requests arrive together', async () => {
         const phone = await registeredPhone();
-
-        const [first, second] = await Promise.all([issueOtp(phone), issueOtp(phone)]);
-
-        expect(sendsTo(phone)).toBe(1);
-        expect(first.expiresAt).toBe(second.expiresAt);
-        expect(await redis.get(`otp:request:count:${phone}`)).toBe('1');
+        await Promise.all([issueOtp(phone), issueOtp(phone)]);
+        const latest = (await codeOf(phone))!;
+        const codes = sent.map(({ text }) => text.match(/is (\d{4})/)![1]!);
+        expect(new Set(codes).size).toBe(2);
+        expect(codes).toContain(latest);
+        await expect(
+            verify(
+                phone,
+                codes.find((code) => code !== latest)!,
+            ),
+        ).rejects.toMatchObject({ code: 401 });
+        await expect(verify(phone, latest)).resolves.toBeNull();
+        await expect(verify(phone, latest)).rejects.toMatchObject({ expired: true });
     });
 
-    it('keeps the first code valid when a quick second request comes in', async () => {
+    it('replaces codes on consecutive requests and refuses a fourth request', async () => {
         const phone = await registeredPhone();
         await issueOtp(phone);
-        const code = await codeOf(phone);
-
+        const first = (await codeOf(phone))!;
         await issueOtp(phone);
-
-        expect(sendsTo(phone)).toBe(1);
-        expect(await codeOf(phone)).toBe(code);
-        await expect(verify(phone, code!)).resolves.toBeUndefined();
+        const second = (await codeOf(phone))!;
+        await issueOtp(phone);
+        const latest = (await codeOf(phone))!;
+        expect(new Set([first, second, latest]).size).toBe(3);
+        await expect(issueOtp(phone)).rejects.toMatchObject({ code: 429 });
+        for (const code of [first, second]) await expect(verify(phone, code)).rejects.toMatchObject({ code: 401 });
+        await expect(verify(phone, latest)).resolves.toBeNull();
     });
 
     it('sends a new code straight after a successful sign-in', async () => {

@@ -4,7 +4,6 @@ import { hasModuleAccess, resolveModuleMode } from './AuthProvider.model';
 import type { ModuleMode } from './AuthProvider.model';
 import { useAuthViewModel } from './AuthProvider.viewmodel';
 import { LoginDialog } from 'components/Dialog/LoginDialog';
-import { RestrictDialog } from 'components/Dialog/RestrictDialog';
 import type { AuthContextValue, Permission } from './AuthProvider.types';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -46,24 +45,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return (
         <AuthContext.Provider value={contextValue}>
             {children}
-            <LoginDialog
-                isOpen={loginDialog.isOpen}
-                mode={loginDialog.mode}
-                phone={loginDialog.phone}
-                otpExpiresAt={loginDialog.otpExpiresAt}
-                textData={loginDialog.textData}
-                errorKey={loginDialog.errorKey}
-                onLogin={loginDialog.onLogin}
-                onVerify={loginDialog.onVerify}
-                onBack={loginDialog.onBack}
-                onExpire={loginDialog.onExpire}
-            />
-            <RestrictDialog
-                isOpen={restrictDialog.isOpen}
-                message={restrictDialog.message}
-                releasedAt={restrictDialog.releasedAt}
-                onExhaust={restrictDialog.onExhaust}
-            />
+            <LoginDialog {...loginDialog} />
+            <LoginDialog {...restrictDialog} />
         </AuthContext.Provider>
     );
 }

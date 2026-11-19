@@ -4,11 +4,10 @@ import { useLocalStorage, LocalKey } from 'hooks/useLocalStorage';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { AuthService } from 'services/AuthService';
 import { LoginMode } from 'components/Dialog/LoginDialog';
-import type { LoginDialogMode } from 'components/Dialog/LoginDialog';
 import { DEFAULT_COUNTDOWN_MS } from 'components/Dialog/RestrictDialog/RestrictDialog.model';
 import type { AuthContextValue, AuthUser, Permission } from './AuthProvider.types';
 
-type RestrictionType = 'quota' | 'clock_skew' | 'server_down';
+type RestrictionType = 'quota' | 'session_limit' | 'clock_skew' | 'server_down';
 
 interface RestrictionRecord {
     type: RestrictionType;
@@ -16,34 +15,29 @@ interface RestrictionRecord {
     releaseAt: number;
 }
 
-function parseRestriction(raw: string): RestrictionRecord | null {
-    if (!raw) return null;
-    try {
-        return JSON.parse(raw) as RestrictionRecord;
-    } catch {
-        return null;
-    }
-}
-
+type Restrictions = Partial<Record<RestrictionType, RestrictionRecord>>;
 type Storage = ReturnType<typeof useLocalStorage>;
 
-function readActiveRestriction(storage: Storage): RestrictionRecord | null {
-    const record = parseRestriction(storage.get(LocalKey.auth.restrict, ''));
-    if (!record) return null;
-    if (record.releaseAt <= Date.now()) {
-        storage.remove(LocalKey.auth.restrict);
-        return null;
+function readRestrictions(storage: Storage): Restrictions {
+    try {
+        const raw = JSON.parse(storage.get(LocalKey.auth.restrict, 'null')) as Restrictions | RestrictionRecord | null;
+        if (!raw || typeof raw !== 'object') return {};
+        const records = 'type' in raw ? [raw] : Object.values(raw);
+        const active: Restrictions = {};
+        for (const record of records) {
+            if (
+                record &&
+                ['quota', 'session_limit', 'clock_skew', 'server_down'].includes(record.type) &&
+                typeof record.message === 'string' &&
+                Number.isFinite(record.releaseAt) &&
+                record.releaseAt > Date.now()
+            )
+                active[record.type] = record;
+        }
+        return active;
+    } catch {
+        return {};
     }
-    return record;
-}
-
-function writeRestriction(storage: Storage, type: RestrictionType, message: string, releaseAt: number): void {
-    storage.set(LocalKey.auth.restrict, JSON.stringify({ type, message, releaseAt }));
-}
-
-function removeRestrictionIfType(storage: Storage, type: RestrictionType): void {
-    const current = readActiveRestriction(storage);
-    if (current?.type === type) storage.remove(LocalKey.auth.restrict);
 }
 
 export function useAuthViewModel() {
@@ -53,42 +47,37 @@ export function useAuthViewModel() {
     const [pendingPermissions, setPendingPermissions] = useState<Permission[] | null>(null);
 
     const [loginOpen, setLoginOpen] = useState(false);
-    const [loginMode, setLoginMode] = useState<LoginDialogMode>(LoginMode.PHONE_INPUT);
+    const [loginMode, setLoginMode] = useState<typeof LoginMode.OTP_GENERATE | typeof LoginMode.OTP_VERIFY>(
+        LoginMode.OTP_GENERATE,
+    );
+    const [loginError, setLoginError] = useState(false);
+    const [phoneRejected, setPhoneRejected] = useState(false);
     const [loginPhone, setLoginPhone] = useState('');
     const [loginServerMessage, setLoginServerMessage] = useState('');
     const [loginErrorKey, setLoginErrorKey] = useState(0);
     const [otpExpiresAt, setOtpExpiresAt] = useState<number | undefined>(undefined);
 
-    const [cooldownUntil, setCooldownUntil] = useState<Date | null>(null);
-    const [quotaMessage, setQuotaMessage] = useState('');
-    const [otpExhausted, setOtpExhausted] = useState(false);
-
-    const [clockSkewUntil, setClockSkewUntil] = useState<Date | null>(() => {
-        const record = readActiveRestriction(storage);
-        return record?.type === 'clock_skew' ? new Date(record.releaseAt) : null;
-    });
-    const [clockSkewMessage, setClockSkewMessage] = useState(() => {
-        const record = readActiveRestriction(storage);
-        return record?.type === 'clock_skew' ? record.message : '';
-    });
-
-    const [serverDownUntil, setServerDownUntil] = useState<Date | null>(() => {
-        const record = readActiveRestriction(storage);
-        return record?.type === 'server_down' ? new Date(record.releaseAt) : null;
-    });
-
-    const loginOpenRef = useRef(loginOpen);
-    useEffect(() => {
-        loginOpenRef.current = loginOpen;
-    }, [loginOpen]);
-    const clockSkewUntilRef = useRef(clockSkewUntil);
-    useEffect(() => {
-        clockSkewUntilRef.current = clockSkewUntil;
-    }, [clockSkewUntil]);
-    const serverDownUntilRef = useRef(serverDownUntil);
-    useEffect(() => {
-        serverDownUntilRef.current = serverDownUntil;
-    }, [serverDownUntil]);
+    const [restrictions, setRestrictions] = useState<Restrictions>(() => readRestrictions(storage));
+    const restrictionsRef = useRef(restrictions);
+    const [sessionLimitDismissed, dismissSessionLimit] = useState(false);
+    const setRestriction = useCallback(
+        (type: RestrictionType, record: RestrictionRecord | null) => {
+            const current = restrictionsRef.current;
+            const next = { ...current };
+            if (record) {
+                if (current[type] && current[type].releaseAt > Date.now()) return;
+                if (!Number.isFinite(record.releaseAt) || record.releaseAt <= Date.now()) return;
+                next[type] = record;
+            } else {
+                delete next[type];
+            }
+            restrictionsRef.current = next;
+            if (Object.keys(next).length) storage.set(LocalKey.auth.restrict, JSON.stringify(next));
+            else storage.remove(LocalKey.auth.restrict);
+            setRestrictions(next);
+        },
+        [storage],
+    );
 
     const resolvedAvatarUrl = useProtectedFile(user?.avatar_url, user?.id);
     const resolvedUser = useMemo(
@@ -103,20 +92,22 @@ export function useAuthViewModel() {
     const resetAuthState = useCallback(
         (serverMessage = '') => {
             apiInterceptor.forceExpire();
-            const restriction = readActiveRestriction(storage);
+            const active = readRestrictions(storage);
+            delete active.session_limit;
             storage.clear();
-            if (restriction) storage.set(LocalKey.auth.restrict, JSON.stringify(restriction));
+            if (Object.keys(active).length) storage.set(LocalKey.auth.restrict, JSON.stringify(active));
+            restrictionsRef.current = active;
+            setRestrictions(active);
 
             setUser(null);
             setPermissions(undefined);
             setPendingPermissions(null);
-            setLoginMode(LoginMode.PHONE_INPUT);
+            setLoginMode(LoginMode.OTP_GENERATE);
             setLoginPhone('');
             setLoginServerMessage(serverMessage);
             setOtpExpiresAt(undefined);
-            setCooldownUntil(null);
-            setQuotaMessage('');
-            setOtpExhausted(false);
+            setLoginError(false);
+            setPhoneRejected(false);
             setLoginOpen(true);
         },
         [storage],
@@ -132,18 +123,12 @@ export function useAuthViewModel() {
         } catch {}
     }, [resetAuthState]);
 
-    const applySession = useCallback(
-        (session: { employee: AuthUser; permissions: Permission[] }) => {
-            apiInterceptor.resetSession();
-            removeRestrictionIfType(storage, 'quota');
-            setCooldownUntil(null);
-            setOtpExhausted(false);
-            setQuotaMessage('');
-            setUser(session.employee);
-            setPermissions(session.permissions);
-        },
-        [storage],
-    );
+    const applySession = useCallback((session: { employee: AuthUser; permissions: Permission[] }) => {
+        apiInterceptor.resetSession();
+        setLoginOpen(false);
+        setUser(session.employee);
+        setPermissions(session.permissions);
+    }, []);
 
     const attemptSessionRefresh = useCallback(() => {
         return AuthService.refreshToken().then((result) => {
@@ -153,16 +138,9 @@ export function useAuthViewModel() {
             }
             if (result.networkError) return;
             apiInterceptor.forceExpire();
-            const restriction = readActiveRestriction(storage);
-            if (restriction?.type === 'quota') {
-                setQuotaMessage(restriction.message);
-                setOtpExhausted(true);
-                setCooldownUntil(new Date(restriction.releaseAt));
-            } else {
-                setLoginOpen(true);
-            }
+            setLoginOpen(true);
         });
-    }, [applySession, storage]);
+    }, [applySession]);
 
     const sessionInitRef = useRef(false);
     useEffect(() => {
@@ -193,37 +171,26 @@ export function useAuthViewModel() {
             }),
         );
 
-        const unsubRateLimit = apiInterceptor.subscribeRateLimit((releasedAt, message) => {
-            writeRestriction(storage, 'quota', message, releasedAt.getTime());
-            if (loginOpenRef.current) setOtpExhausted(true);
-            setQuotaMessage(message);
-            setCooldownUntil(releasedAt);
+        const unsubRateLimit = apiInterceptor.subscribeRateLimit((releasedAt, message, sessionLimit) => {
+            const type = sessionLimit ? 'session_limit' : 'quota';
+            setRestriction(type, { type, message, releaseAt: releasedAt.getTime() });
+            if (sessionLimit) dismissSessionLimit(false);
         });
-
         const unsubClockSkew = apiInterceptor.subscribeClockSkew((message) => {
-            if (message === null) {
-                removeRestrictionIfType(storage, 'clock_skew');
-                setClockSkewUntil(null);
-                setClockSkewMessage('');
-                return;
-            }
-            setClockSkewMessage(message);
-            if (clockSkewUntilRef.current && clockSkewUntilRef.current.getTime() > Date.now()) return;
-            const releaseAt = Date.now() + DEFAULT_COUNTDOWN_MS;
-            writeRestriction(storage, 'clock_skew', message, releaseAt);
-            setClockSkewUntil(new Date(releaseAt));
+            if (message !== null)
+                setRestriction('clock_skew', {
+                    type: 'clock_skew',
+                    message,
+                    releaseAt: Date.now() + DEFAULT_COUNTDOWN_MS,
+                });
         });
-
         const unsubServerDown = apiInterceptor.subscribeServerDown((isDown) => {
-            if (!isDown) {
-                removeRestrictionIfType(storage, 'server_down');
-                setServerDownUntil(null);
-                return;
-            }
-            if (serverDownUntilRef.current && serverDownUntilRef.current.getTime() > Date.now()) return;
-            const releaseAt = Date.now() + DEFAULT_COUNTDOWN_MS;
-            writeRestriction(storage, 'server_down', '', releaseAt);
-            setServerDownUntil(new Date(releaseAt));
+            if (isDown)
+                setRestriction('server_down', {
+                    type: 'server_down',
+                    message: "Can't reach the server right now, please wait before trying again.",
+                    releaseAt: Date.now() + DEFAULT_COUNTDOWN_MS,
+                });
         });
 
         const unsubSessionExpired = apiInterceptor.subscribeSessionExpired(logout);
@@ -234,49 +201,42 @@ export function useAuthViewModel() {
             unsubServerDown();
             unsubSessionExpired();
         };
-    }, [applySession, logout, storage]);
+    }, [applySession, logout, setRestriction]);
 
+    const restriction =
+        restrictions.server_down ??
+        restrictions.clock_skew ??
+        restrictions.quota ??
+        (sessionLimitDismissed ? undefined : restrictions.session_limit);
+    const releasedAt = useMemo(() => (restriction ? new Date(restriction.releaseAt) : null), [restriction]);
     const handleExhaust = useCallback(() => {
-        if (serverDownUntil !== null) {
-            removeRestrictionIfType(storage, 'server_down');
-            setServerDownUntil(null);
-            void attemptSessionRefresh();
-            return;
-        }
-        if (clockSkewUntil !== null) {
-            removeRestrictionIfType(storage, 'clock_skew');
-            setClockSkewUntil(null);
-            setClockSkewMessage('');
-            return;
-        }
-        removeRestrictionIfType(storage, 'quota');
-        setCooldownUntil(null);
-        if (otpExhausted) {
-            setOtpExhausted(false);
-            setLoginMode(LoginMode.PHONE_INPUT);
-            setLoginServerMessage('');
-            setLoginOpen(true);
-        }
-    }, [serverDownUntil, clockSkewUntil, otpExhausted, storage, attemptSessionRefresh]);
+        if (!restriction) return;
+        setRestriction(restriction.type, null);
+        if (restriction.type === 'server_down') void attemptSessionRefresh();
+    }, [restriction, setRestriction, attemptSessionRefresh]);
 
     const handleLogin = async (phone: string): Promise<boolean> => {
         setLoginPhone(phone);
         storage.set(LocalKey.auth.phone, phone);
+        setPhoneRejected(false);
+        setLoginError(false);
         try {
             const res = await AuthService.requestOTP({ phone });
             if (!res.success) {
                 setLoginServerMessage(res.message);
-                setLoginMode(res.phoneRejected ? LoginMode.PHONE_UNKNOWN : LoginMode.PHONE_INPUT);
+                setLoginError(true);
+                setPhoneRejected(res.phoneRejected);
+                setLoginMode(LoginMode.OTP_GENERATE);
                 setLoginErrorKey((k) => k + 1);
                 return false;
             }
             setOtpExpiresAt(res.expiresAt);
             setLoginServerMessage(res.message);
-            setLoginMode(LoginMode.OTP_INPUT);
+            setLoginMode(LoginMode.OTP_VERIFY);
             return true;
         } catch {
             setLoginServerMessage('Something went wrong. Please try again.');
-            setLoginMode(LoginMode.PHONE_INPUT);
+            setLoginMode(LoginMode.OTP_GENERATE);
             setLoginErrorKey((k) => k + 1);
             return false;
         }
@@ -284,15 +244,16 @@ export function useAuthViewModel() {
 
     const handleVerify = async (otp: string): Promise<boolean> => {
         try {
+            setLoginError(false);
             const res = await AuthService.verifyOTP({ phone: loginPhone, otp });
             if (!res.success || !res.session) {
                 setLoginServerMessage(res.message);
                 if (res.expired) {
-                    setLoginMode(LoginMode.PHONE_INPUT);
+                    setLoginMode(LoginMode.OTP_GENERATE);
                     setOtpExpiresAt(undefined);
                     return true;
                 }
-                setLoginMode(LoginMode.OTP_INVALID);
+                setLoginError(true);
                 return false;
             }
             storage.remove(LocalKey.auth.pinUnlock);
@@ -302,7 +263,7 @@ export function useAuthViewModel() {
             return true;
         } catch {
             setLoginServerMessage('Something went wrong. Please try again.');
-            setLoginMode(LoginMode.OTP_INVALID);
+            setLoginError(true);
             return false;
         }
     };
@@ -329,32 +290,31 @@ export function useAuthViewModel() {
         mode: loginMode,
         phone: loginPhone,
         otpExpiresAt,
-        textData: { serverMessage: loginServerMessage },
+        textData: { serverMessage: loginServerMessage, error: loginError, phoneRejected },
         errorKey: loginErrorKey,
         onLogin: handleLogin,
         onVerify: handleVerify,
         onBack: () => {
-            setLoginMode(LoginMode.PHONE_INPUT);
+            setLoginMode(LoginMode.OTP_GENERATE);
             setOtpExpiresAt(undefined);
             setLoginServerMessage('');
+            setLoginError(false);
+            setPhoneRejected(false);
         },
         onExpire: () => {
-            setLoginMode(LoginMode.PHONE_INPUT);
+            setLoginMode(LoginMode.OTP_GENERATE);
             setOtpExpiresAt(undefined);
             setLoginServerMessage('Your OTP was expired.');
         },
     };
 
     const restrictDialog = {
-        isOpen: serverDownUntil !== null || clockSkewUntil !== null || cooldownUntil !== null,
-        message:
-            serverDownUntil !== null
-                ? "Can't reach the server right now, please wait before trying again."
-                : clockSkewUntil !== null
-                  ? clockSkewMessage
-                  : quotaMessage,
-        releasedAt: serverDownUntil ?? clockSkewUntil ?? cooldownUntil,
-        onExhaust: handleExhaust,
+        isOpen: Boolean(restriction),
+        mode: restriction?.type === 'clock_skew' ? LoginMode.TIME_DILATION : LoginMode.RATE_LIMIT,
+        textData: { serverMessage: restriction?.message ?? '' },
+        releasedAt,
+        onExpire: handleExhaust,
+        onBack: restriction?.type === 'session_limit' ? () => dismissSessionLimit(true) : undefined,
     };
 
     return { contextValue, loginDialog, restrictDialog };

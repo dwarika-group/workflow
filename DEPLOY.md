@@ -464,7 +464,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
 
 ## Part 10: Launch staging
 
-- [ ] **Run the staging pipeline for the first time.** On GitHub open **Actions** → **Deploy to staging** (in the list on the left) → **Run workflow**, keep the branch `development` and click the green **Run workflow** button. A manual run deploys all three parts, and this is the first time the staging Redis and API are deployed. The `redis` job gives Redis its password. The `api` job sets the API's secrets from GitHub, then Fly builds the image on its own builder, runs the database migrations in a temporary machine (the release command `npm run db:deploy`, against the direct Neon host) and starts the API. The `web` job starts last, once the API has succeeded.
+- [ ] **Run the staging pipeline for the first time.** On GitHub open **Actions** → **Deploy to staging** (in the list on the left) → **Run workflow**, keep the branch `development` and click the green **Run workflow** button. A manual run deploys all three parts, and this is the first time the staging Redis and API are deployed. The `redis` job gives Redis its password. The `api` job sets the API's secrets from GitHub, then Fly builds the image on its own builder, runs the database migrations in a temporary machine (the release command `npm run db:deploy`, against the direct Neon host) and starts the API. The `web` job builds alongside the API and Redis, then deploys its successful build directly to Firebase.
 
     _Check:_ the `changes` job prints `Deploy: web=true api=true redis=true`, and the jobs `redis`, `api` and `web` all finish green, usually within 5 to 10 minutes. If the `api` job lists names that are empty or missing, add them under Secrets or Variables and run the workflow again. For any other failure open the log and look in Troubleshooting. From now on every push or merged pull request on `development` deploys the changed folders to staging.
 
@@ -633,10 +633,10 @@ The tagged commit must be on `development` and must already contain this release
 | Changed                | Job   | What it does                                                                         |
 | ---------------------- | ----- | ------------------------------------------------------------------------------------ |
 | `server/` or `client/` | api   | Set the Fly secrets from GitHub plus a new app key, Docker build, then deploy to Fly |
-| `server/` or `client/` | web   | Build React in parallel with the API, then publish to Firebase after both succeed           |
+| `server/` or `client/` | web   | Build React and deploy the successful build directly to Firebase           |
 | `redis/`               | redis | Set the Redis password from GitHub, Docker build, then deploy to Fly                 |
 
-The web app and the API always deploy together, because they share the app key generated for that run, and Firebase publication starts once both builds and the API deployment have succeeded, so a failed API deploy never publishes a web app that the old API would reject. A change outside those folders deploys nothing, and neither does a change to the workflows themselves. Running **Deploy to staging** by hand deploys all three parts. A job fails with a clear message if a domain variable is empty or is not a bare lowercase domain.
+Changes to the client or server trigger both builds with the same generated app key. Firebase can publish before the API finishes. The new web app can authenticate once the API serves the matching key. A change outside those folders deploys nothing, and neither does a change to the workflows themselves. Running **Deploy to staging** by hand deploys all three parts. A job fails with a clear message if a domain variable is empty or is not a bare lowercase domain.
 
 The web app needs a rebuild for each environment, because it carries its own API address and app key. That is why production is built again from the tested commit instead of copying the staging build. To undo a release, revert the commit on `development`, let staging deploy it, test, and promote again.
 

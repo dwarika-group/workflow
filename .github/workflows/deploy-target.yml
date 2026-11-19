@@ -106,30 +106,6 @@ jobs:
                   npm ci
                   npm run build
 
-            - name: Upload web build
-              uses: actions/upload-artifact@v4
-              with:
-                  name: web-${{ inputs.target }}
-                  path: client/dist/
-                  if-no-files-found: error
-                  overwrite: true
-
-    publish-web:
-        needs: [web, api]
-        runs-on: ubuntu-24.04
-
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v7
-              with:
-                  ref: ${{ inputs.sha || github.sha }}
-
-            - name: Download web build
-              uses: actions/download-artifact@v4
-              with:
-                  name: web-${{ inputs.target }}
-                  path: client/dist/
-
             - name: Deploy frontend to Firebase Hosting
               uses: FirebaseExtended/action-hosting-deploy@v0
               with:

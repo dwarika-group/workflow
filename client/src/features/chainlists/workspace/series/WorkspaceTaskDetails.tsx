@@ -7,7 +7,8 @@ import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
 import SkipIcon from '@mui/icons-material/SkipNextTwoTone';
 import EveryoneIcon from '@mui/icons-material/GroupAddTwoTone';
 import RemoveIcon from '@mui/icons-material/DeleteTwoTone';
-import { TooltipButton, MarkdownEditor, useMarkdownEditor, ConfirmDialog, StepSummary } from 'components';
+import { TooltipButton, ConfirmDialog, StepSummary } from 'components';
+import { PlainTextEditor, usePlainTextEditor } from 'components/PlainTextEditor';
 import { EmployeePicker, OptionPicker } from 'components';
 import { spaceBetween, APP_SPACING } from 'config/theme';
 import { useTaskAttachmentsViewModel } from 'features/chainlists/timeline/series/TaskAttachments.viewmodel';
@@ -69,7 +70,7 @@ export default function WorkspaceTaskDetails({
         onDeleteFormPhoto: canWrite ? onDeleteFormPhoto : undefined,
         removeDisabled: writeDisabled,
     });
-    const stepRemarksEditor = useMarkdownEditor({
+    const stepRemarksEditor = usePlainTextEditor({
         value: task.remarks ?? '',
         onSave: (value) => onSaveRemarks(task.id, value),
         maxLength: REMARKS_MAX_LENGTH,
@@ -327,7 +328,7 @@ export default function WorkspaceTaskDetails({
                         <>
                             <Divider sx={{ mx: -1.5 }} />
                             <Box sx={{ height: 56 }}>
-                                <MarkdownEditor
+                                <PlainTextEditor
                                     content={stepRemarksEditor.content}
                                     focused={stepRemarksEditor.focused}
                                     onChange={stepRemarksEditor.setContent}
@@ -335,9 +336,9 @@ export default function WorkspaceTaskDetails({
                                     onBlur={stepRemarksEditor.handleBlur}
                                     onEnterEdit={stepRemarksEditor.focusTextarea}
                                     textareaRef={stepRemarksEditor.textareaRef}
+                                    maxLength={REMARKS_MAX_LENGTH}
                                     placeholder="No remarks yet"
                                     editingPlaceholder="Start typing remarks..."
-                                    preserveLineBreaks
                                     placeholderAlign="center"
                                     sx={{
                                         p: 0,

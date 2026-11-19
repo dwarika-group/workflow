@@ -12,6 +12,7 @@ const scopedRegistry = {
     drawer: {
         note: {
             text: null,
+            draft: null,
             alignment: null,
             toggle: null,
         },

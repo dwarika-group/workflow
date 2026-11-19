@@ -81,8 +81,8 @@ export type { ContentCardProps, ContentCardLeading, ContentCardChip } from './Co
 
 export { formatShortDate } from 'utils/dayjs';
 
-export { MarkdownEditor, useMarkdownEditor, preloadMarkdown } from './MarkdownEditor';
-export type { MarkdownEditorProps, UseMarkdownEditorOptions } from './MarkdownEditor';
+export { MarkdownEditor, preloadMarkdown } from './MarkdownEditor';
+export type { MarkdownEditorProps } from './MarkdownEditor';
 
 export { TooltipButton } from './TooltipButton';
 export { OverlayIcon } from './OverlayIcon';

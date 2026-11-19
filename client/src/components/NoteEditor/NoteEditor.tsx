@@ -1,0 +1,452 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ElementType } from 'react';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import { createDocument, Extension } from '@tiptap/core';
+import type { JSONContent } from '@tiptap/core';
+import { EditorState, Plugin } from '@tiptap/pm/state';
+import OpenInNewIcon from '@mui/icons-material/OpenInNewTwoTone';
+import { Box, Divider, IconButton, InputAdornment, TextField } from '@mui/material';
+import FormatQuoteIcon from '@mui/icons-material/FormatQuoteTwoTone';
+import HorizontalRuleIcon from '@mui/icons-material/HorizontalRuleTwoTone';
+import TableChartIcon from '@mui/icons-material/TableChartTwoTone';
+import ChecklistIcon from '@mui/icons-material/ChecklistTwoTone';
+import { ContentDialog, FieldValidity } from 'components/Dialog/ContentDialog';
+import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
+import { TooltipButton } from 'components/TooltipButton/TooltipButton';
+import {
+    ALIGN_BUTTONS,
+    CODE_BLOCK_BUTTON,
+    EXTRA_FORMAT_BUTTONS,
+    FORMAT_BUTTONS,
+    INDENT_BUTTON,
+    LINK_BUTTON,
+    LIST_BUTTONS,
+    OUTDENT_BUTTON,
+    iconBtnSx,
+} from 'layouts/NoteDrawerLayout/NoteDrawerLayout.model';
+import { normalizeNoteLink, noteEditorSx, tableFromNoteSelection } from './NoteEditor.model';
+import type { NoteAlignment } from './NoteEditor.model';
+import { noteExtensions } from './noteExtensions';
+
+export interface NoteEditorProps {
+    value: JSONContent;
+    onChange: (document: JSONContent) => void;
+    onBlur: () => void;
+    alignment: NoteAlignment;
+    onAlignmentChange: (alignment: NoteAlignment) => void;
+    canChange?: (document: JSONContent) => boolean;
+    onLimitReached?: () => void;
+}
+
+const toolbarRowSx = { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', px: 0.5, py: 0.25 } as const;
+
+export default function NoteEditor(props: NoteEditorProps) {
+    const callbacks = useRef(props);
+    useEffect(() => {
+        callbacks.current = props;
+    }, [props]);
+    const lastEmitted = useRef('');
+
+    const [linkTarget, setLinkTarget] = useState<EditorState['doc'] | null>(null);
+    const [linkValue, setLinkValue] = useState('');
+
+    const extensions = useMemo(
+        () => [
+            ...noteExtensions(),
+            // The ref is read only when ProseMirror dispatches an editing transaction.
+            // eslint-disable-next-line react-hooks/refs
+            Extension.create({
+                name: 'noteLimit',
+                addProseMirrorPlugins() {
+                    return [
+                        new Plugin({
+                            filterTransaction: (transaction, state) => {
+                                if (!transaction.docChanged) return true;
+                                const next = transaction.doc.toJSON() as JSONContent;
+                                if (
+                                    !callbacks.current.canChange ||
+                                    callbacks.current.canChange(next) ||
+                                    JSON.stringify(next).length < JSON.stringify(state.doc.toJSON()).length
+                                )
+                                    return true;
+                                callbacks.current.onLimitReached?.();
+                                return false;
+                            },
+                        }),
+                    ];
+                },
+            }),
+        ],
+        [],
+    );
+
+    const editor = useEditor({
+        extensions,
+        content: props.value,
+        immediatelyRender: false,
+        shouldRerenderOnTransaction: false,
+        editorProps: {
+            handleClick: (_view, _pos, event) => {
+                const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+                if (!anchor || !(event.metaKey || event.ctrlKey)) return false;
+                window.open((anchor as HTMLAnchorElement).href, '_blank', 'noopener,noreferrer');
+                return true;
+            },
+            attributes: { role: 'textbox', 'aria-label': 'Note', 'aria-multiline': 'true', spellcheck: 'true' },
+        },
+        onUpdate: ({ editor: current }) => {
+            const document = current.getJSON();
+            lastEmitted.current = JSON.stringify(document);
+            callbacks.current.onChange(document);
+        },
+        onBlur: () => callbacks.current.onBlur(),
+    });
+
+    const active = useEditorState({
+        editor,
+        selector: ({ editor: current }) =>
+            current
+                ? {
+                      link: current.isActive('link'),
+                      bold: current.isActive('bold'),
+                      italic: current.isActive('italic'),
+                      underlined: current.isActive('underline'),
+                      strikethrough: current.isActive('strike'),
+                      code: current.isActive('code'),
+                      codeblock: current.isActive('codeBlock'),
+                      highlight: current.isActive('highlight'),
+                      superscript: current.isActive('superscript'),
+                      subscript: current.isActive('subscript'),
+                      blockquote: current.isActive('blockquote'),
+                      ul: current.isActive('bulletList'),
+                      ol: current.isActive('orderedList'),
+                      checklist: current.isActive('taskList'),
+                      heading: current.isActive('heading') ? (current.getAttributes('heading').level as number) : 0,
+                      table: current.isActive('table'),
+                      empty: current.isEmpty,
+                  }
+                : null,
+    });
+
+    useEffect(() => {
+        if (!editor) return;
+        const serialized = JSON.stringify(props.value);
+        if (serialized === lastEmitted.current) return;
+        const incoming = createDocument(props.value, editor.schema);
+        lastEmitted.current = serialized;
+        if (incoming.eq(editor.state.doc)) return;
+        // A replacement document starts a new undo history. Publish the state to toolbar subscribers.
+        editor.view.updateState(EditorState.create({ doc: incoming, plugins: editor.state.plugins }));
+        editor.view.dispatch(editor.state.tr.setMeta('preventUpdate', true).setMeta('addToHistory', false));
+        setLinkTarget(null);
+    }, [editor, props.value]);
+
+    const format = (key: string) => {
+        if (!editor) return;
+        const chain = editor.chain().focus();
+        switch (key) {
+            case 'link':
+                setLinkValue(editor.getAttributes('link').href ?? '');
+                setLinkTarget(editor.state.doc);
+                break;
+            case 'bold':
+                chain.toggleBold().run();
+                break;
+            case 'italic':
+                chain.toggleItalic().run();
+                break;
+            case 'underlined':
+                chain.toggleUnderline().run();
+                break;
+            case 'strikethrough':
+                chain.toggleStrike().run();
+                break;
+            case 'code':
+                chain.toggleCode().run();
+                break;
+            case 'codeblock':
+                chain.toggleCodeBlock().run();
+                break;
+            case 'highlight':
+                chain.toggleHighlight().run();
+                break;
+            case 'superscript':
+                chain.toggleSuperscript().run();
+                break;
+            case 'subscript':
+                chain.toggleSubscript().run();
+                break;
+        }
+    };
+
+    const button = ({ key, label, icon: Icon }: { key: string; label: string; icon: ElementType }) => (
+        <TooltipButton
+            key={key}
+            label={label}
+            aria-label={label}
+            size="small"
+            disabled={!editor}
+            color={active?.[key as keyof typeof active] ? 'primary' : 'default'}
+            aria-pressed={Boolean(active?.[key as keyof typeof active])}
+            onClick={() => format(key)}
+            sx={iconBtnSx}
+        >
+            <Icon fontSize="small" />
+        </TooltipButton>
+    );
+
+    const indent = (increase: boolean) => {
+        if (!editor) return;
+        const chain = editor.chain().focus();
+        const item = editor.isActive('taskItem') ? 'taskItem' : editor.isActive('listItem') ? 'listItem' : null;
+        if (item) {
+            if (increase) chain.sinkListItem(item).run();
+            else chain.liftListItem(item).run();
+        } else if (increase) chain.indentNote().run();
+        else chain.outdentNote().run();
+    };
+
+    const insertTable = () => {
+        if (!editor) return;
+        const { from, to } = editor.state.selection;
+        const selected = editor.state.doc.textBetween(from, to, '\n', (node) =>
+            node.type.name === 'hardBreak' ? '\n' : '',
+        );
+        const table = tableFromNoteSelection(selected);
+        if (table) editor.chain().focus().insertContent(table).run();
+        else props.onLimitReached?.();
+    };
+
+    const href = normalizeNoteLink(linkValue);
+    const valid = href !== null && (Boolean(href) || Boolean(active?.link));
+    const closeLink = () => {
+        setLinkTarget(null);
+        editor?.commands.focus();
+    };
+    const saveLink = () => {
+        if (!editor || !valid || href === null || editor.state.doc !== linkTarget) return;
+        const chain = editor.chain().focus().extendMarkRange('link');
+        if (!href) chain.unsetLink().run();
+        else if (editor.state.selection.empty && !active?.link)
+            chain.insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }).run();
+        else chain.setLink({ href }).run();
+        closeLink();
+    };
+
+    return (
+        <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+            <Box
+                onMouseDown={(event) => event.preventDefault()}
+                sx={{ borderBottom: 1, borderColor: 'divider' }}
+                role="toolbar"
+                aria-label="Note formatting"
+            >
+                <Box sx={toolbarRowSx}>
+                    {FORMAT_BUTTONS.map(button)}
+                    {button(LINK_BUTTON)}
+                </Box>
+                <Divider />
+                <Box sx={toolbarRowSx}>
+                    {([1, 2, 3, 4, 5, 6] as const).map((level) => (
+                        <TooltipButton
+                            key={level}
+                            label={`Heading ${level}`}
+                            aria-label={`Heading ${level}`}
+                            size="small"
+                            disabled={!editor}
+                            color={active?.heading === level ? 'primary' : 'default'}
+                            aria-pressed={active?.heading === level}
+                            onClick={() => editor?.chain().focus().toggleHeading({ level }).run()}
+                            sx={{ ...iconBtnSx, fontSize: '0.65rem', fontWeight: 800, fontFamily: 'inherit' }}
+                        >
+                            H{level}
+                        </TooltipButton>
+                    ))}
+                    <TooltipButton
+                        label="Blockquote"
+                        aria-label="Blockquote"
+                        size="small"
+                        disabled={!editor}
+                        color={active?.blockquote ? 'primary' : 'default'}
+                        aria-pressed={active?.blockquote || false}
+                        onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+                        sx={iconBtnSx}
+                    >
+                        <FormatQuoteIcon fontSize="small" />
+                    </TooltipButton>
+                </Box>
+                <Divider />
+                <Box sx={toolbarRowSx}>
+                    <TooltipButton
+                        label="Divider"
+                        aria-label="Divider"
+                        size="small"
+                        disabled={!editor}
+                        onClick={() => editor?.chain().focus().setHorizontalRule().run()}
+                        sx={iconBtnSx}
+                    >
+                        <HorizontalRuleIcon fontSize="small" />
+                    </TooltipButton>
+                    {EXTRA_FORMAT_BUTTONS.map(button)}
+                    {button(CODE_BLOCK_BUTTON)}
+                    <TooltipButton
+                        label="Table"
+                        aria-label="Table"
+                        size="small"
+                        disabled={!editor}
+                        color={active?.table ? 'primary' : 'default'}
+                        onClick={insertTable}
+                        sx={iconBtnSx}
+                    >
+                        <TableChartIcon fontSize="small" />
+                    </TooltipButton>
+                    <TooltipButton
+                        label={INDENT_BUTTON.label}
+                        aria-label={INDENT_BUTTON.label}
+                        size="small"
+                        disabled={!editor}
+                        onClick={() => indent(true)}
+                        sx={iconBtnSx}
+                    >
+                        <INDENT_BUTTON.icon fontSize="small" />
+                    </TooltipButton>
+                    <TooltipButton
+                        label={OUTDENT_BUTTON.label}
+                        aria-label={OUTDENT_BUTTON.label}
+                        size="small"
+                        disabled={!editor}
+                        onClick={() => indent(false)}
+                        sx={iconBtnSx}
+                    >
+                        <OUTDENT_BUTTON.icon fontSize="small" />
+                    </TooltipButton>
+                </Box>
+                <Divider />
+                <Box sx={toolbarRowSx}>
+                    {LIST_BUTTONS.map(({ key, label, icon: Icon }) => (
+                        <TooltipButton
+                            key={key}
+                            label={label}
+                            aria-label={label}
+                            size="small"
+                            disabled={!editor}
+                            color={active?.[key as 'ul' | 'ol'] ? 'primary' : 'default'}
+                            aria-pressed={Boolean(active?.[key as 'ul' | 'ol'])}
+                            onClick={() =>
+                                key === 'ul'
+                                    ? editor?.chain().focus().toggleBulletList().run()
+                                    : editor?.chain().focus().toggleOrderedList().run()
+                            }
+                            sx={iconBtnSx}
+                        >
+                            <Icon fontSize="small" />
+                        </TooltipButton>
+                    ))}
+                    <TooltipButton
+                        label="Checklist"
+                        aria-label="Checklist"
+                        size="small"
+                        disabled={!editor}
+                        color={active?.checklist ? 'primary' : 'default'}
+                        aria-pressed={active?.checklist || false}
+                        onClick={() => editor?.chain().focus().toggleTaskList().run()}
+                        sx={iconBtnSx}
+                    >
+                        <ChecklistIcon fontSize="small" />
+                    </TooltipButton>
+                    {ALIGN_BUTTONS.map(({ value, label, icon: Icon }) => (
+                        <TooltipButton
+                            key={value}
+                            label={label}
+                            aria-label={label}
+                            size="small"
+                            color={props.alignment === value ? 'primary' : 'default'}
+                            aria-pressed={props.alignment === value}
+                            onClick={() => props.onAlignmentChange(value as NoteAlignment)}
+                            sx={iconBtnSx}
+                        >
+                            <Icon fontSize="small" />
+                        </TooltipButton>
+                    ))}
+                </Box>
+            </Box>
+            <Box
+                onClick={() => editor?.commands.focus()}
+                sx={{
+                    ...noteEditorSx,
+                    textAlign: props.alignment,
+                    direction: props.alignment === 'right' ? 'rtl' : 'ltr',
+                    '& > div': { minHeight: '100%' },
+                    ...(active?.empty && {
+                        '& .tiptap > p:first-of-type::before': {
+                            content: '"Take a note..."',
+                            color: 'text.disabled',
+                            float: 'inline-start',
+                            height: 0,
+                            pointerEvents: 'none',
+                        },
+                    }),
+                }}
+            >
+                <EditorContent editor={editor} />
+            </Box>
+            <ContentDialog
+                isOpen={linkTarget !== null}
+                title="Link"
+                maxWidth="xs"
+                onCancel={closeLink}
+                onConfirm={saveLink}
+                confirmLabel={active?.link && !linkValue.trim() ? 'Remove link' : undefined}
+                sx={(theme) => ({
+                    [theme.breakpoints.down(DESKTOP_BREAKPOINT)]: { zIndex: theme.zIndex.snackbar + 3 },
+                })}
+            >
+                <FieldValidity valid={valid} />
+                <TextField
+                    autoFocus
+                    fullWidth
+                    label="URL"
+                    slotProps={
+                        active?.link && href
+                            ? {
+                                  input: {
+                                      endAdornment: (
+                                          <InputAdornment position="end">
+                                              <IconButton
+                                                  component="a"
+                                                  size="small"
+                                                  href={href}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  aria-label="Open link in a new tab"
+                                              >
+                                                  <OpenInNewIcon fontSize="small" />
+                                              </IconButton>
+                                          </InputAdornment>
+                                      ),
+                                  },
+                              }
+                            : undefined
+                    }
+                    placeholder="https://example.com"
+                    value={linkValue}
+                    error={href === null}
+                    helperText={
+                        href === null
+                            ? 'Enter a valid link.'
+                            : active?.link
+                              ? 'Leave empty to remove the link.'
+                              : undefined
+                    }
+                    onChange={(event) => setLinkValue(event.target.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            saveLink();
+                        }
+                    }}
+                />
+            </ContentDialog>
+        </Box>
+    );
+}

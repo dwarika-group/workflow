@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export interface UseMarkdownEditorOptions {
+export interface UsePlainTextEditorOptions {
     value: string;
     onSave: (value: string) => void;
     debounceMs?: number;
     maxLength?: number;
 }
 
-export function useMarkdownEditor({ value, onSave, debounceMs = 200, maxLength }: UseMarkdownEditorOptions) {
+export function usePlainTextEditor({ value, onSave, debounceMs = 200, maxLength }: UsePlainTextEditorOptions) {
     const clamp = useCallback((v: string) => (maxLength !== undefined ? v.slice(0, maxLength) : v), [maxLength]);
     const [content, setContentState] = useState(() => clamp(value));
     const setContent = useCallback((v: string) => setContentState(clamp(v)), [clamp]);

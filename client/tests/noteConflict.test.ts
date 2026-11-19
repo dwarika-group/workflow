@@ -1,30 +1,215 @@
-import { describe, expect, it } from 'vitest';
-import { isNoteConflict } from 'layouts/NoteDrawerLayout/NoteDrawerLayout.model';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createNoteDraft } from 'layouts/NoteDrawerLayout/noteDraft';
+import { NOTE_MAX_LENGTH } from 'components/NoteEditor/noteFormat';
 
-describe('isNoteConflict', () => {
-    const base = { incoming: 'remote', editing: 'local draft', lastSaved: 'earlier save', focused: true };
+function openDraft(localDraft: string | null = null) {
+    const persist = vi.fn();
+    const persistAlignment = vi.fn();
+    const save = vi.fn<(content: string) => Promise<void>>().mockResolvedValue(undefined);
+    const notifyConflict = vi.fn();
+    const draft = createNoteDraft({
+        serverContent: 'from server',
+        localDraft,
+        alignment: 'right',
+        persist,
+        persistAlignment,
+        save,
+        notifyConflict,
+    });
+    draft.start();
+    return { draft, persist, persistAlignment, save, notifyConflict };
+}
 
-    it('flags a different note arriving while the editor is focused', () => {
-        expect(isNoteConflict(base)).toBe(true);
+beforeEach(() => {
+    vi.useFakeTimers();
+});
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+describe('employee note draft', () => {
+    it('stores edits immediately and sends only the latest after a pause', async () => {
+        const { draft, persist, save } = openDraft();
+        draft.setContent('first');
+        draft.setContent('second');
+        expect(persist.mock.calls).toEqual([
+            ['first', true],
+            ['second', true],
+        ]);
+        expect(save).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(250);
+        expect(save).toHaveBeenCalledExactlyOnceWith('second');
+        draft.flush();
+        expect(save).toHaveBeenCalledTimes(1);
     });
 
-    it('stays quiet when the editor is not focused', () => {
-        expect(isNoteConflict({ ...base, focused: false })).toBe(false);
+    it('flushes on demand and on unmount, and ignores delayed callbacks after a session wipe', async () => {
+        const { draft, save } = openDraft();
+        draft.setContent('send on blur');
+        draft.flush();
+        draft.setContent('send on unmount');
+        draft.dispose();
+        draft.start();
+        const catchUp = draft.beginRefresh();
+        draft.setContent('keep for this employee');
+        draft.discard();
+        catchUp('from a prior session');
+        draft.dispose();
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(draft.getSnapshot().content).toBe('keep for this employee');
+        expect(save.mock.calls).toEqual([['send on blur'], ['send on unmount']]);
     });
 
-    it('stays quiet when the incoming note matches what is being edited', () => {
-        expect(isNoteConflict({ ...base, incoming: 'local draft' })).toBe(false);
+    it('preserves new typing when a previous save echoes and acknowledges the latest save silently', () => {
+        const { draft, persist, notifyConflict } = openDraft();
+        draft.setContent('first');
+        draft.flush();
+        draft.setContent('second');
+        const editing = draft.getSnapshot();
+        draft.receive('first');
+        expect(draft.getSnapshot()).toBe(editing);
+        expect(persist).toHaveBeenLastCalledWith('second', true);
+        draft.flush();
+        draft.receive('second');
+        expect(draft.getSnapshot()).toBe(editing);
+        expect(persist).toHaveBeenLastCalledWith('second', false);
+        expect(notifyConflict).not.toHaveBeenCalled();
     });
 
-    it('treats the echo of this device’s own save as no conflict, even after typing more', () => {
-        expect(isNoteConflict({ ...base, incoming: 'earlier save', editing: 'earlier save and more' })).toBe(false);
+    it('sends the result of undo even if an older echo happens to match it', () => {
+        const { draft, persist, save } = openDraft();
+        draft.setContent('A');
+        draft.flush();
+        draft.setContent('B');
+        draft.flush();
+        draft.setContent('A');
+        draft.receive('A');
+        expect(save.mock.calls).toEqual([['A'], ['B'], ['A']]);
+        expect(persist).toHaveBeenLastCalledWith('A', true);
+        draft.receive('B');
+        draft.receive('A');
+        expect(persist).toHaveBeenLastCalledWith('A', false);
     });
 
-    it('flags a remote note when nothing was saved from this device yet', () => {
-        expect(isNoteConflict({ ...base, lastSaved: null })).toBe(true);
+    it('ignores an old echo that matches a repeated, already queued revision', () => {
+        const { draft, persist, notifyConflict } = openDraft();
+        for (const content of ['A', 'B', 'A']) {
+            draft.setContent(content);
+            draft.flush();
+        }
+        draft.receive('A');
+        expect(persist).toHaveBeenLastCalledWith('A', true);
+        draft.receive('B');
+        expect(draft.getSnapshot().content).toBe('A');
+        draft.receive('A');
+        expect(persist).toHaveBeenLastCalledWith('A', false);
+        expect(notifyConflict).not.toHaveBeenCalled();
     });
 
-    it('does not mistake an empty remote note for an echo when nothing was saved', () => {
-        expect(isNoteConflict({ ...base, incoming: '', lastSaved: null })).toBe(true);
+    it('adopts remote edits when clean and lets the user restore previously saved text', () => {
+        const { draft, save, notifyConflict } = openDraft();
+        draft.setContent('my previous text');
+        draft.flush();
+        draft.receive('my previous text');
+        draft.receive('their text');
+        expect(draft.getSnapshot().content).toBe('their text');
+        draft.setContent('my previous text');
+        draft.flush();
+        expect(save.mock.calls).toEqual([['my previous text'], ['my previous text']]);
+        expect(notifyConflict).not.toHaveBeenCalled();
+    });
+
+    it('preserves dirty text on a conflicting remote deletion and replaces a superseded queued save', async () => {
+        const { draft, save, notifyConflict } = openDraft();
+        draft.setContent('my draft');
+        draft.flush();
+        draft.receive('');
+        draft.receive('');
+        expect(notifyConflict).toHaveBeenCalledTimes(1);
+        expect(draft.getSnapshot().content).toBe('my draft');
+        await vi.advanceTimersByTimeAsync(250);
+        expect(save.mock.calls).toEqual([['my draft'], ['my draft']]);
+    });
+
+    it('recovers the offline draft after reload and clears it when reconnect confirms delivery', async () => {
+        const { draft, save, persist, notifyConflict } = openDraft('offline draft');
+        expect(draft.getSnapshot().content).toBe('offline draft');
+        await vi.advanceTimersByTimeAsync(250);
+        expect(save).toHaveBeenCalledExactlyOnceWith('offline draft');
+        draft.beginRefresh()('from server');
+        expect(save.mock.calls).toEqual([['offline draft'], ['offline draft']]);
+        expect(notifyConflict).not.toHaveBeenCalled();
+        draft.beginRefresh()('offline draft');
+        expect(persist).toHaveBeenLastCalledWith('offline draft', false);
+        draft.receive('saved by another device');
+        expect(draft.getSnapshot().content).toBe('saved by another device');
+    });
+
+    it('applies fresh reconnect snapshots and ignores replies superseded by a socket, edit or later refresh', () => {
+        const { draft, notifyConflict } = openDraft();
+        const first = draft.beginRefresh();
+        const second = draft.beginRefresh();
+        second('missed offline');
+        first('old server snapshot');
+        expect(draft.getSnapshot().content).toBe('missed offline');
+        const beforeSocket = draft.beginRefresh();
+        draft.receive('live update');
+        beforeSocket('out of date');
+        expect(draft.getSnapshot().content).toBe('live update');
+        const beforeEdit = draft.beginRefresh();
+        draft.setContent('new typing');
+        beforeEdit('out of date');
+        expect(draft.getSnapshot().content).toBe('new typing');
+        expect(notifyConflict).not.toHaveBeenCalled();
+    });
+
+    it('retries a storage failure and keeps a newer draft if the failed write resolves late', async () => {
+        const { draft, save } = openDraft();
+        save.mockRejectedValueOnce(new Error('storage unavailable'));
+        draft.setContent('retry this');
+        draft.flush();
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(save.mock.calls).toEqual([['retry this'], ['retry this']]);
+        let reject!: (reason: Error) => void;
+        save.mockReturnValueOnce(
+            new Promise<void>((_, fail) => {
+                reject = fail;
+            }),
+        );
+        draft.setContent('old');
+        draft.flush();
+        draft.setContent('new');
+        reject(new Error('storage unavailable'));
+        await vi.advanceTimersByTimeAsync(250);
+        expect(save).toHaveBeenLastCalledWith('new');
+    });
+
+    it('keeps an oversized draft on the device and resumes syncing when it fits', () => {
+        const { draft, save, persist } = openDraft();
+        const tooLarge = 'x'.repeat(NOTE_MAX_LENGTH + 1);
+        draft.setContent(tooLarge);
+        draft.flush();
+        expect(persist).toHaveBeenLastCalledWith(tooLarge, true);
+        expect(save).not.toHaveBeenCalled();
+        draft.setContent('fits');
+        draft.flush();
+        expect(save).toHaveBeenCalledExactlyOnceWith('fits');
+    });
+
+    it('restores rich alignment and accepts it with a remote document', () => {
+        const rich = (alignment: string) =>
+            JSON.stringify({
+                format: 'workflow.note',
+                version: 1,
+                alignment,
+                content: { type: 'doc', content: [{ type: 'paragraph' }] },
+            });
+        const original = rich('left');
+        const { draft, persistAlignment } = openDraft(original);
+        expect(draft.getSnapshot().alignment).toBe('left');
+        draft.receive(original);
+        draft.receive(rich('center'));
+        expect(draft.getSnapshot().alignment).toBe('center');
+        expect(persistAlignment).toHaveBeenLastCalledWith('center');
     });
 });

@@ -53,6 +53,42 @@ function mapUser(data: {
     };
 }
 
+type RefreshResult = { success: false; networkError?: boolean } | { success: true; session: AuthSession };
+type RefreshListener = (request: Promise<RefreshResult>) => void;
+const refreshListeners = new Set<RefreshListener>();
+
+async function refreshSession(): Promise<RefreshResult> {
+    const release = busySignal.push();
+    try {
+        const res = await fetch(apiUrl('/api/v1/authenticate/token/refresh'), {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json',
+                certificate: import.meta.env.VITE_APP_KEY,
+                'X-Client-Time': String(Date.now()),
+                'X-CSRF-Token': getCsrfToken(),
+            },
+        });
+        const json = await res.json();
+        apiInterceptor.reportServerDown(false);
+        apiInterceptor.reportClockSkew(json.data?.clock_skew ? (json.message ?? '') : null);
+        if (!json.success || !json.data?.employee) return { success: false };
+        return {
+            success: true,
+            session: {
+                employee: mapUser(json.data.employee),
+                permissions: mapPermissions(json.data.permissions ?? []),
+            },
+        };
+    } catch {
+        apiInterceptor.reportServerDown(true);
+        return { success: false, networkError: true };
+    } finally {
+        release();
+    }
+}
+
 export const AuthService = {
     async requestOTP(payload: { phone: string }): Promise<RequestOTPResponse> {
         const res = await apiCall<{ expires_at: number }>(ApiEndpoint.auth.requestOtp, {
@@ -100,38 +136,17 @@ export const AuthService = {
         };
     },
 
-    async refreshToken(): Promise<
-        { success: false; networkError?: boolean } | { success: true; session: AuthSession }
-    > {
-        const release = busySignal.push();
-        try {
-            const res = await fetch(apiUrl('/api/v1/authenticate/token/refresh'), {
-                method: 'POST',
-                credentials: 'include',
-                headers: {
-                    'Content-Type': 'application/json',
-                    certificate: import.meta.env.VITE_APP_KEY,
-                    'X-Client-Time': String(Date.now()),
-                    'X-CSRF-Token': getCsrfToken(),
-                },
-            });
-            const json = await res.json();
-            apiInterceptor.reportServerDown(false);
-            apiInterceptor.reportClockSkew(json.data?.clock_skew ? (json.message ?? '') : null);
-            if (!json.success || !json.data?.employee) return { success: false };
-            return {
-                success: true,
-                session: {
-                    employee: mapUser(json.data.employee),
-                    permissions: mapPermissions(json.data.permissions ?? []),
-                },
-            };
-        } catch {
-            apiInterceptor.reportServerDown(true);
-            return { success: false, networkError: true };
-        } finally {
-            release();
-        }
+    refreshToken(): Promise<RefreshResult> {
+        const request = refreshSession();
+        for (const listener of refreshListeners) listener(request);
+        return request;
+    },
+
+    onSessionRefresh(listener: RefreshListener): () => void {
+        refreshListeners.add(listener);
+        return () => {
+            refreshListeners.delete(listener);
+        };
     },
 
     async logout(): Promise<void> {

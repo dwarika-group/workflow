@@ -9,7 +9,8 @@ import EveryoneIcon from '@mui/icons-material/GroupAddTwoTone';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
 import { APP_SPACING } from 'config/theme';
-import { TooltipButton, MarkdownEditor, useMarkdownEditor, ConfirmDialog } from 'components';
+import { TooltipButton, ConfirmDialog } from 'components';
+import { PlainTextEditor, usePlainTextEditor } from 'components/PlainTextEditor';
 import { EmployeePicker, OptionPicker } from 'components';
 import type { Employee } from 'providers/EmployeeProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
@@ -431,7 +432,7 @@ const NormalCard = memo(function NormalCard({
     const previewDisabled = point.attachments.length === 0 || previewLoading;
     const uploadDisabledResolved = point.resolution === 'CANCELLED' || !canAct || uploading || atMax;
 
-    const remarksEditor = useMarkdownEditor({
+    const remarksEditor = usePlainTextEditor({
         value: point.remarks ?? '',
         onSave: (value) => onSaveRemarks(point.id, value),
         maxLength: REMARKS_MAX_LENGTH,
@@ -491,7 +492,7 @@ const NormalCard = memo(function NormalCard({
                 )}
                 {traits.remarks ? (
                     <Box ref={remarksScrollRef} sx={{ width: REMARKS_PREVIEW_WIDTH, flexShrink: 0, height: 56 }}>
-                        <MarkdownEditor
+                        <PlainTextEditor
                             content={remarksEditor.content}
                             focused={remarksEditor.focused}
                             onChange={remarksEditor.setContent}
@@ -500,9 +501,9 @@ const NormalCard = memo(function NormalCard({
                             onEnterEdit={remarksEditor.focusTextarea}
                             textareaRef={remarksEditor.textareaRef}
                             readOnly={!canAct}
+                            maxLength={REMARKS_MAX_LENGTH}
                             placeholder="No remarks yet"
                             editingPlaceholder="Start typing remarks..."
-                            preserveLineBreaks
                             placeholderAlign="center"
                             sx={{
                                 p: 0,

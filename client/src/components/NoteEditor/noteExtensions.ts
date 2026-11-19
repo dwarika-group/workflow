@@ -1,0 +1,110 @@
+import { Extension } from '@tiptap/core';
+import type { Command } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import Highlight from '@tiptap/extension-highlight';
+import Subscript from '@tiptap/extension-subscript';
+import Superscript from '@tiptap/extension-superscript';
+import TaskList from '@tiptap/extension-task-list';
+import TaskItem from '@tiptap/extension-task-item';
+import { TableKit } from '@tiptap/extension-table';
+import Image from '@tiptap/extension-image';
+import { isSafeNoteLink, isSafeNoteImage } from './NoteEditor.model';
+
+declare module '@tiptap/core' {
+    interface Commands<ReturnType> {
+        noteIndent: {
+            indentNote: () => ReturnType;
+            outdentNote: () => ReturnType;
+        };
+    }
+}
+
+const NoteIndent = Extension.create({
+    name: 'noteIndent',
+    addGlobalAttributes() {
+        return [
+            {
+                types: ['paragraph', 'heading'],
+                attributes: {
+                    indent: {
+                        default: 0,
+                        parseHTML: (element) =>
+                            Math.min(8, Math.max(0, Number(element.getAttribute('data-indent')) || 0)),
+                        renderHTML: (attributes) =>
+                            attributes.indent > 0
+                                ? {
+                                      'data-indent': attributes.indent,
+                                      style: `margin-inline-start: ${attributes.indent * 1.5}em`,
+                                  }
+                                : {},
+                    },
+                },
+            },
+        ];
+    },
+    addCommands() {
+        const adjust =
+            (delta: number): Command =>
+            ({ state, tr, dispatch }) => {
+                let changed = false;
+                state.doc.nodesBetween(state.selection.from, state.selection.to, (node, position) => {
+                    if (!['paragraph', 'heading'].includes(node.type.name)) return;
+                    const indent = Math.min(8, Math.max(0, (Number(node.attrs.indent) || 0) + delta));
+                    if (indent === node.attrs.indent) return false;
+                    changed = true;
+                    if (dispatch) tr.setNodeMarkup(position, undefined, { ...node.attrs, indent });
+                    return false;
+                });
+                return changed;
+            };
+        return { indentNote: () => adjust(1), outdentNote: () => adjust(-1) };
+    },
+    addKeyboardShortcuts() {
+        return {
+            Tab: () => {
+                if (this.editor.isActive('table')) return false;
+                const type = this.editor.isActive('taskItem') ? 'taskItem' : 'listItem';
+                return this.editor.isActive(type)
+                    ? this.editor.commands.sinkListItem(type)
+                    : this.editor.commands.indentNote();
+            },
+            'Shift-Tab': () => {
+                if (this.editor.isActive('table')) return false;
+                const type = this.editor.isActive('taskItem') ? 'taskItem' : 'listItem';
+                return this.editor.isActive(type)
+                    ? this.editor.commands.liftListItem(type)
+                    : this.editor.commands.outdentNote();
+            },
+        };
+    },
+});
+
+export function noteExtensions() {
+    return [
+        StarterKit.configure({
+            link: {
+                openOnClick: false,
+                protocols: ['irc', 'ircs', 'xmpp'],
+                isAllowedUri: isSafeNoteLink,
+                HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer nofollow' },
+            },
+        }),
+        Highlight,
+        Subscript,
+        Superscript,
+        TaskList,
+        TaskItem.configure({ nested: true }),
+        TableKit.configure({ table: { resizable: false } }),
+        Image.extend({
+            parseHTML() {
+                return [
+                    {
+                        tag: 'img[src]',
+                        getAttrs: (element) => (isSafeNoteImage(element.getAttribute('src') || '') ? null : false),
+                    },
+                ];
+            },
+        }).configure({ inline: true, allowBase64: false }),
+        NoteIndent,
+    ];
+}

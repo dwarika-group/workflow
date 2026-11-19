@@ -19,6 +19,7 @@ export function ContentDialog({
     fullHeight,
     maxWidth,
     contentRef,
+    sx,
 }: ContentDialogProps) {
     const { ctxValue, computedDisabled, resolvedCancelLabel, resolvedOnConfirm, suppressed } =
         useContentDialogViewModel({
@@ -37,7 +38,7 @@ export function ContentDialog({
                 onClose={cancelDisabled ? undefined : onCancel}
                 fullWidth
                 maxWidth={maxWidth}
-                sx={dialogZIndexSx}
+                sx={[dialogZIndexSx, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
                 slotProps={{
                     paper: {
                         sx: [

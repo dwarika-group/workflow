@@ -4,6 +4,7 @@ import type { DialogProps } from '@mui/material';
 export type ContentDialogType = 'create' | 'modify' | 'filter' | 'preview';
 
 export interface ContentDialogProps {
+    sx?: DialogProps['sx'];
     isOpen: boolean;
     title: string;
     children: ReactNode;

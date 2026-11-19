@@ -130,6 +130,43 @@ export async function putRecord<T extends { id: string; created_at: number; upda
     }
 }
 
+// Replace older pending saves atomically, including writes from a second tab.
+export async function replaceQueuedOperation(
+    employeeId: string,
+    operation: { id: string; endpoint: string; fail_count: number; body?: unknown },
+): Promise<void> {
+    const db = await openDatabase(employeeId);
+    const tx = db.transaction('SystemQueue', 'readwrite');
+    const store = tx.objectStore('SystemQueue');
+    const existing = store.getAll();
+    existing.onsuccess = () => {
+        for (const entry of existing.result) {
+            if (entry.endpoint === operation.endpoint) store.delete(entry.id);
+        }
+        const now = Date.now();
+        store.put({ ...operation, created_at: now, updated_at: now });
+    };
+    await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error ?? new Error('Could not queue the change.'));
+    });
+}
+
+// An old request finishing after replacement must never put its stale payload back in the queue.
+export async function updateQueuedFailure(employeeId: string, id: string, failCount: number): Promise<void> {
+    const db = await openDatabase(employeeId);
+    const tx = db.transaction('SystemQueue', 'readwrite');
+    const store = tx.objectStore('SystemQueue');
+    const request = store.get(id);
+    request.onsuccess = () => {
+        if (request.result) store.put({ ...request.result, fail_count: failCount, updated_at: Date.now() });
+    };
+    await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error ?? new Error('Could not update the queued change.'));
+    });
+}
+
 export async function mergeRecords<T extends { id: string; created_at: number; updated_at: number }>(
     employeeId: string,
     store: IndexedDbStore,

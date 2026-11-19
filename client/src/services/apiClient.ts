@@ -1,5 +1,12 @@
 import { useState, useEffect } from 'react';
-import { getAllRecords, putRecord, deleteRecords, clearStore } from 'services/indexedDb';
+import {
+    getAllRecords,
+    putRecord,
+    deleteRecords,
+    clearStore,
+    replaceQueuedOperation,
+    updateQueuedFailure,
+} from 'services/indexedDb';
 import { newCuid } from 'utils/cuid';
 import { API_ORIGIN, apiUrl } from 'services/apiOrigin';
 
@@ -697,6 +704,7 @@ const newOpId = (): string => newCuid();
 
 class OperationQueueManager {
     private running = false;
+    private runAgain = false;
     private retryTimer: ReturnType<typeof setTimeout> | null = null;
     private employeeId: string | null = null;
     private channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(QUEUE_STORE) : null;
@@ -719,14 +727,13 @@ class OperationQueueManager {
         this.kickProcess();
     }
 
-    async addOrReplace(op: Omit<StoredOp, 'id' | 'fail_count' | 'created_at' | 'updated_at'>): Promise<void> {
+    async addOrReplace(
+        op: Omit<StoredOp, 'id' | 'fail_count' | 'created_at' | 'updated_at'>,
+        expectedEmployeeId?: string,
+    ): Promise<void> {
         const employeeId = this.employeeId;
-        if (!employeeId) return;
-        const staleIds = (await getAllRecords<StoredOp>(employeeId, QUEUE_STORE))
-            .filter((o) => o.endpoint === op.endpoint)
-            .map((o) => o.id);
-        if (staleIds.length > 0) await deleteRecords(employeeId, QUEUE_STORE, staleIds);
-        await putRecord<StoredOp>(employeeId, QUEUE_STORE, { ...op, id: newOpId(), fail_count: 0 });
+        if (!employeeId || (expectedEmployeeId !== undefined && expectedEmployeeId !== employeeId)) return;
+        await replaceQueuedOperation(employeeId, { ...op, id: newOpId(), fail_count: 0 });
         this.notifyChanged();
         this.kickProcess();
     }
@@ -777,7 +784,12 @@ class OperationQueueManager {
 
     private async process(): Promise<void> {
         const employeeId = this.employeeId;
-        if (this.running || !employeeId) return;
+        if (!employeeId) return;
+        if (this.running) {
+            this.runAgain = true;
+            return;
+        }
+        this.runAgain = false;
         this.running = true;
         let hadFailure = false;
         try {
@@ -785,6 +797,7 @@ class OperationQueueManager {
                 (a, b) => a.created_at - b.created_at,
             );
             for (const op of queue) {
+                if (this.employeeId !== employeeId) break;
                 try {
                     await this.execute(op);
                     await deleteRecords(employeeId, QUEUE_STORE, [op.id]);
@@ -797,15 +810,7 @@ class OperationQueueManager {
                         console.error(`[Queue] ${op.endpoint} dropped after ${MAX_FAILURES} failed attempts`);
                         await deleteRecords(employeeId, QUEUE_STORE, [op.id]);
                     } else {
-                        await putRecord<StoredOp>(employeeId, QUEUE_STORE, {
-                            id: op.id,
-                            endpoint: op.endpoint,
-                            body: op.body,
-                            params: op.params,
-                            query: op.query,
-                            includeAuth: op.includeAuth,
-                            fail_count: failCount,
-                        });
+                        await updateQueuedFailure(employeeId, op.id, failCount);
                     }
                     this.notifyChanged();
                 }
@@ -813,7 +818,8 @@ class OperationQueueManager {
         } finally {
             this.running = false;
         }
-        if (hadFailure) this.scheduleRetry();
+        if (this.runAgain) void this.process();
+        else if (hadFailure && this.employeeId === employeeId) this.scheduleRetry();
     }
 
     private async execute(op: StoredOp): Promise<void> {

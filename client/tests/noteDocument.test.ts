@@ -1,0 +1,266 @@
+import { getSchema } from '@tiptap/core';
+import type { JSONContent } from '@tiptap/core';
+import { describe, expect, it } from 'vitest';
+import { importLegacyNote } from 'components/NoteEditor/legacyNote';
+import { emptyNoteDocument, readNoteEnvelope, serializeNote } from 'components/NoteEditor/noteDocument';
+import { noteExtensions } from 'components/NoteEditor/noteExtensions';
+import { readNoteAlignment } from 'components/NoteEditor/noteFormat';
+
+const schema = getSchema(noteExtensions());
+function editorDocument(content: JSONContent) {
+    const document = schema.nodeFromJSON(content);
+    document.check();
+    return document;
+}
+
+describe('legacy note import', () => {
+    it('preserves mixed bullet and task groups, nested lists and loose task paragraphs', async () => {
+        const doc = editorDocument(
+            await importLegacyNote(
+                [
+                    '- before',
+                    '- [x] done',
+                    '  - nested bullet',
+                    '  - [ ] nested task',
+                    '- [ ] **todo**',
+                    '',
+                    '  second paragraph',
+                    '',
+                    '- after',
+                ].join('\n'),
+            ),
+        );
+        expect(doc.content.content.map((list) => list.type.name)).toEqual(['bulletList', 'taskList', 'bulletList']);
+        expect(doc.child(0).textContent).toBe('before');
+        expect(doc.child(2).textContent).toBe('after');
+        const [done, todo] = doc.child(1).content.content;
+        expect(done.attrs.checked).toBe(true);
+        expect(done.child(0).textContent).toBe('done');
+        expect(done.child(1).type.name).toBe('bulletList');
+        expect(done.child(2).child(0).attrs.checked).toBe(false);
+        expect(todo.attrs.checked).toBe(false);
+        expect(todo.child(0).firstChild?.marks[0].type.name).toBe('bold');
+        expect(todo.child(1).textContent).toBe('second paragraph');
+    });
+
+    it('keeps numbering when an ordered list resumes after a checkbox', async () => {
+        const doc = editorDocument(await importLegacyNote('0. zero\n1. [x] checked\n2. two'));
+        expect(doc.child(0).attrs.start).toBe(0);
+        expect(doc.child(1).child(0).attrs.checked).toBe(true);
+        expect(doc.child(2).attrs.start).toBe(2);
+    });
+
+    it('imports toolbar marks, code, quotes, breaks, inline images, and linked images', async () => {
+        const source = [
+            '###### Heading',
+            '',
+            '> **bold** *italic* ~~strike~~ <u>u</u> <mark>marked</mark> <sub>sub</sub> <sup>sup</sup>',
+            '>',
+            '> **`code`** and two  ',
+            '> lines',
+            '',
+            'Text [![alt](/p.png "caption")](/ref "link title") end',
+            '',
+            '---',
+            '',
+            '```ts',
+            '  const a = "<literal>";',
+            '',
+            '  // end',
+            '```',
+        ].join('\n');
+        const doc = editorDocument(await importLegacyNote(source));
+        expect(doc.content.content.map((node) => node.type.name)).toEqual([
+            'heading',
+            'blockquote',
+            'paragraph',
+            'horizontalRule',
+            'codeBlock',
+        ]);
+        expect(doc.child(0).attrs.level).toBe(6);
+        const quote = doc.child(1);
+        expect(quote.child(0).content.content.flatMap((node) => node.marks.map((mark) => mark.type.name))).toEqual([
+            'bold',
+            'italic',
+            'strike',
+            'underline',
+            'highlight',
+            'subscript',
+            'superscript',
+        ]);
+        expect(
+            quote
+                .child(1)
+                .child(0)
+                .marks.map((mark) => mark.type.name),
+        ).toEqual(['code']);
+        expect(quote.child(1).child(2).type.name).toBe('hardBreak');
+        expect(quote.child(1).child(3).text).toBe('lines');
+        const image = doc.child(2).child(1);
+        expect(image.type.name).toBe('image');
+        expect(image.attrs).toMatchObject({ src: '/p.png', alt: 'alt', title: 'caption' });
+        expect(image.marks[0].attrs).toMatchObject({ href: '/ref', title: 'link title' });
+        expect(doc.child(4).attrs.language).toBe('ts');
+        expect(doc.child(4).textContent).toBe('  const a = "<literal>";\n\n  // end');
+    });
+
+    it('keeps safe table alignment, headings, blank cells and cell spans', async () => {
+        const doc = editorDocument(
+            await importLegacyNote(
+                [
+                    '|Left|Right|',
+                    '|:--|--:|',
+                    '|**one**||',
+                    '',
+                    '<table><tr><td colspan="2">merged</td></tr><tr><td>x</td><td>y</td></tr></table>',
+                ].join('\n'),
+            ),
+        );
+        const [header, row] = doc.child(0).content.content;
+        expect(header.child(0).type.name).toBe('tableHeader');
+        expect(header.child(0).attrs.align).toBe('left');
+        expect(row.child(1).attrs.align).toBe('right');
+        expect(row.child(1).child(0).textContent).toBe('');
+        expect(row.child(0).child(0).child(0).marks[0].type.name).toBe('bold');
+        expect(doc.child(1).child(0).child(0).attrs.colspan).toBe(2);
+    });
+
+    it('retains visible labels when legacy links or images have disallowed URLs', async () => {
+        const doc = editorDocument(await importLegacyNote('[site](javascript:void) ![diagram](data:text/html,demo)'));
+        expect(doc.textContent).toBe('site diagram');
+        expect(doc.child(0).childCount).toBe(1);
+        expect(doc.child(0).firstChild?.marks).toHaveLength(0);
+    });
+
+    it('accepts empty containers and separate paragraphs', async () => {
+        const doc = editorDocument(await importLegacyNote('>\n\n<ul></ul>\n\nfirst\nsoft break\n\nsecond'));
+        expect(doc.child(0).type.name).toBe('blockquote');
+        expect(doc.child(0).child(0).type.name).toBe('paragraph');
+        expect(doc.child(1).textContent).toBe('first soft break');
+        expect(doc.child(2).textContent).toBe('second');
+        expect(editorDocument(await importLegacyNote('')).textContent).toBe('');
+    });
+});
+
+describe('note storage', () => {
+    it('round trips through the mounted schema and stores document alignment', async () => {
+        const document = editorDocument(await importLegacyNote('# Heading\n\n- [x] task')).toJSON();
+        const raw = serializeNote(document, 'center');
+        expect(readNoteAlignment(raw)).toBe('center');
+        expect(readNoteEnvelope(raw)).toMatchObject({ version: 1, alignment: 'center', content: document });
+        expect(readNoteEnvelope(raw)).toEqual(readNoteEnvelope('  ' + raw));
+        expect(readNoteAlignment('plain')).toBeUndefined();
+    });
+
+    it('outputs only schema attributes and pins link target and rel', () => {
+        const raw = serializeNote(
+            {
+                type: 'doc',
+                content: [
+                    {
+                        type: 'paragraph',
+                        attrs: { indent: 3 },
+                        content: [
+                            {
+                                type: 'text',
+                                text: 'link',
+                                marks: [
+                                    {
+                                        type: 'link',
+                                        attrs: {
+                                            href: '/docs',
+                                            target: 'elsewhere',
+                                            rel: 'opener',
+                                            title: 'Docs',
+                                            class: 'hidden',
+                                            onclick: 'hello',
+                                        },
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'left',
+        );
+        const decoded = readNoteEnvelope(raw)!;
+        const paragraph = decoded.content.content![0];
+        expect(paragraph.attrs?.indent).toBe(3);
+        expect(paragraph.content![0].marks![0].attrs).toEqual({
+            href: '/docs',
+            title: 'Docs',
+            target: '_blank',
+            rel: 'noopener noreferrer nofollow',
+            class: null,
+        });
+    });
+
+    it.each([
+        { type: 'doc', content: [] },
+        { type: 'doc', content: [{ type: 'futureNode' }] },
+        { type: 'doc', content: [{ type: 'text', text: 'misplaced' }] },
+        { type: 'doc', content: [{ type: 'paragraph', text: 'otherwise lost' }] },
+        {
+            type: 'doc',
+            content: [
+                {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'one', content: [{ type: 'text', text: 'two' }] }],
+                },
+            ],
+        },
+        {
+            type: 'doc',
+            content: [{ type: 'codeBlock', content: [{ type: 'text', text: 'a', marks: [{ type: 'italic' }] }] }],
+        },
+        { type: 'doc', content: [{ type: 'paragraph', attrs: { indent: ['untrusted'] } }] },
+        {
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'image', attrs: { src: 'javascript:void' } }] }],
+        },
+        {
+            type: 'doc',
+            content: [
+                {
+                    type: 'paragraph',
+                    content: [
+                        { type: 'text', text: 'x', marks: [{ type: 'link', attrs: { href: 'data:text/html,x' } }] },
+                    ],
+                },
+            ],
+        },
+        {
+            type: 'doc',
+            content: [
+                {
+                    type: 'table',
+                    content: [
+                        {
+                            type: 'tableRow',
+                            content: [{ type: 'tableCell', attrs: { colspan: 1e9 }, content: [{ type: 'paragraph' }] }],
+                        },
+                    ],
+                },
+            ],
+        },
+    ])('preserves the literal source of a malformed document', async (content) => {
+        const raw = serializeNote(content, 'right');
+        expect(readNoteEnvelope(raw)).toBeNull();
+        expect(editorDocument(await importLegacyNote(raw)).textContent).toBe(raw);
+    });
+
+    it('preserves unknown versions, malformed envelopes and arbitrary JSON literally', async () => {
+        for (const source of [
+            serializeNote(emptyNoteDocument(), 'right').replace('"version":1', '"version":2'),
+            ' \n{"format":"workflow.note","content":"**hello** <u>there</u>"',
+            '{"example":"<b>**important**</b>"}',
+            '["<b>value</b>"]',
+        ]) {
+            expect(readNoteEnvelope(source)).toBeNull();
+            expect(editorDocument(await importLegacyNote(source)).textContent).toBe(source);
+        }
+        const markdown = editorDocument(await importLegacyNote('[label](/path)'));
+        expect(markdown.child(0).child(0).marks[0].attrs.href).toBe('/path');
+    });
+});

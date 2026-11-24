@@ -30,6 +30,7 @@ import {
 } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import { TimelineDot } from 'features/chainlists/timeline/series/ProjectTaskRow';
 import { useRowStartCardViewModel } from 'features/chainlists/timeline/series/RowStartCard.viewmodel';
+import { useFieldsScroll } from 'features/chainlists/timeline/series/useFieldsScroll';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { WorkspaceTask } from './WorkspaceView.types';
@@ -64,12 +65,13 @@ export default function WorkspaceTaskDetails({
     onRemoveRow,
 }: WorkspaceTaskDetailsProps) {
     const pendingDoerChoice = task.planned_at === null;
-    const { textFields, hasAttachments, previewLoading, openPreview, fieldsScrollRef } = useRowStartCardViewModel({
+    const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
         rowId: task.row_id,
         fields: task.form_data,
         onDeleteFormPhoto: canWrite ? onDeleteFormPhoto : undefined,
         removeDisabled: writeDisabled,
     });
+    const { fieldsScrollRef } = useFieldsScroll();
     const stepRemarksEditor = usePlainTextEditor({
         value: task.remarks ?? '',
         onSave: (value) => onSaveRemarks(task.id, value),

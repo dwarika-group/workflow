@@ -92,7 +92,7 @@ export function SigninDialogFrame({
                     />
                     <Box sx={{ textAlign: 'center', color: 'white', zIndex: 1 }}>
                         <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                            {import.meta.env.VITE_APP_NAME}
+                            {import.meta.env.VITE_ORG_NAME}
                         </Typography>
                         <Typography
                             sx={{

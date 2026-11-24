@@ -31,6 +31,7 @@ const webManifestPlugin = (env: Record<string, string>): Plugin => {
     const templatePath = resolve(configDir, 'public', 'site.webmanifest')
     const lightBackground = light.palette.background.default
     const darkBackground = dark.palette.background.default
+    const appName = (env.VITE_APP_NAME ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
     const variants = { 'site.webmanifest': lightBackground, 'site.dark.webmanifest': darkBackground }
     const render = (color: string) =>
         readFileSync(templatePath, 'utf-8').replaceAll('%BODY_COLOR%', color).replace(placeholderPattern, (placeholder) => {
@@ -44,7 +45,10 @@ const webManifestPlugin = (env: Record<string, string>): Plugin => {
         name: 'web-manifest',
         transformIndexHtml: {
             order: 'pre',
-            handler: (html) => html.replaceAll('%BODY_LIGHT%', lightBackground).replaceAll('%BODY_DARK%', darkBackground),
+            handler: (html) => html
+                .replaceAll('%BODY_LIGHT%', lightBackground)
+                .replaceAll('%BODY_DARK%', darkBackground)
+                .replaceAll('%VITE_APP_NAME%', () => appName),
         },
         configResolved(config) {
             outDir = resolve(config.root, config.build.outDir)

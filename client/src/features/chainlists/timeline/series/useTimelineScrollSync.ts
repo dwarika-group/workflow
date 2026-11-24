@@ -144,7 +144,7 @@ export function useTimelineScrollSync(
     };
 
     const attachVerticalWheel = (el: HTMLElement) => (e: WheelEvent) => {
-        if (e.deltaY === 0) return;
+        if (e.deltaY === 0 || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
         e.preventDefault();
         el.scrollTop += e.deltaY;
     };

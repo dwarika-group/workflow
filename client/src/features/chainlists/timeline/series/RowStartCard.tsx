@@ -27,7 +27,7 @@ export default memo(function RowStartCard({
     onRemoveRow,
     writeDisabled,
 }: RowStartCardProps) {
-    const { textFields, hasAttachments, previewLoading, openPreview, fieldsScrollRef } = useRowStartCardViewModel({
+    const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
         rowId,
         fields,
         onDeleteFormPhoto,
@@ -69,7 +69,6 @@ export default memo(function RowStartCard({
                 </Typography>
             </Box>
             <Box
-                ref={fieldsScrollRef}
                 sx={{
                     width: fieldsWidth,
                     flexShrink: 0,

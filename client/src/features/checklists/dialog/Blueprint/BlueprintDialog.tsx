@@ -11,6 +11,7 @@ export default function BlueprintDialog({ isOpen, onClose, onDiscontinue }: Blue
         frequency,
         setFrequency,
         rowsApi,
+        loading,
         disabledIds,
         lockedEmployee,
         discontinueTarget,
@@ -47,6 +48,8 @@ export default function BlueprintDialog({ isOpen, onClose, onDiscontinue }: Blue
                         scrollRef={rowsApi.scrollRef}
                         innerRef={rowsApi.innerRef}
                         getRowKey={(rule) => rule.id}
+                        loading={loading}
+                        loadingText="Loading your tasks..."
                         emptyText="No repeating tasks"
                         renderRow={(rule, index) => (
                             <TaskInputRow

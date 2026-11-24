@@ -393,7 +393,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                     textAlign: props.alignment,
                     direction: props.alignment === 'left' ? 'ltr' : 'rtl',
                     '--note-list-direction': props.alignment === 'right' ? 'rtl' : 'ltr',
-                    '& > div': { minHeight: '100%' },
+                    '& > div': { display: 'flex', flexDirection: 'column', flex: 1 },
                 }}
             >
                 <EditorContent editor={editor} />

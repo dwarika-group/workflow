@@ -94,6 +94,16 @@ export const ContentCard = memo(
                 {secondaryText}
             </Typography>
         );
+        const secondaryWithTooltip =
+            typeof secondaryTooltip === 'function' ? (
+                secondaryTooltip(secondaryElement)
+            ) : secondaryTooltip ? (
+                <Tooltip title={secondaryTooltip} enterDelay={300} placement={secondaryTooltipPlacement}>
+                    {secondaryElement}
+                </Tooltip>
+            ) : (
+                secondaryElement
+            );
 
         return (
             <Card
@@ -164,18 +174,7 @@ export const ContentCard = memo(
                                         {primaryText}
                                     </Typography>
                                 )}
-                                {secondaryText &&
-                                    (secondaryTooltip ? (
-                                        <Tooltip
-                                            title={secondaryTooltip}
-                                            enterDelay={300}
-                                            placement={secondaryTooltipPlacement}
-                                        >
-                                            {secondaryElement}
-                                        </Tooltip>
-                                    ) : (
-                                        secondaryElement
-                                    ))}
+                                {secondaryText && secondaryWithTooltip}
                             </Box>
                             {onMenuOpen ? (
                                 <TooltipButton

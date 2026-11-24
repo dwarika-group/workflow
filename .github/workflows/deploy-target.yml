@@ -88,6 +88,7 @@ jobs:
                   CLIENT_DOMAIN: ${{ vars[format('{0}_CLIENT_DOMAIN', inputs.prefix)] }}
                   VITE_APP_KEY: ${{ needs.changes.outputs.app_key }}
                   VITE_APP_NAME: ${{ vars[format('{0}_VITE_APP_NAME', inputs.prefix)] }}
+                  VITE_ORG_NAME: ${{ vars[format('{0}_VITE_ORG_NAME', inputs.prefix)] }}
                   VITE_ORG_TYPE: ${{ vars[format('{0}_VITE_ORG_TYPE', inputs.prefix)] }}
                   VITE_UNDO_DELAY: ${{ vars[format('{0}_VITE_UNDO_DELAY', inputs.prefix)] }}
                   VITE_TIMEZONE: ${{ vars[format('{0}_VITE_TIMEZONE', inputs.prefix)] }}
@@ -100,7 +101,7 @@ jobs:
               run: |
                   case "$CLIENT_DOMAIN" in ""|*[!a-z0-9.-]*) echo "::error::The ${PREFIX}_CLIENT_DOMAIN variable must be a bare domain such as app.example.com"; exit 1;; esac
                   missing=""
-                  for name in VITE_APP_NAME VITE_ORG_TYPE VITE_UNDO_DELAY VITE_TIMEZONE VITE_LS_KEY VITE_DEFAULT_COUNTRY_CODE VITE_MAX_TIMELINE_TABS VITE_BLE_SERVICE_UUID VITE_BLE_RX_UUID VITE_BLE_TX_UUID; do test -n "${!name}" || missing="$missing $name"; done
+                  for name in VITE_APP_NAME VITE_ORG_NAME VITE_ORG_TYPE VITE_UNDO_DELAY VITE_TIMEZONE VITE_LS_KEY VITE_DEFAULT_COUNTRY_CODE VITE_MAX_TIMELINE_TABS VITE_BLE_SERVICE_UUID VITE_BLE_RX_UUID VITE_BLE_TX_UUID; do test -n "${!name}" || missing="$missing $name"; done
                   test -z "$missing" || { echo "::error::These are empty or missing in GitHub for $TARGET (their names start with ${PREFIX}_):$missing"; exit 1; }
                   export VITE_API_URL="https://api.$CLIENT_DOMAIN"
                   npm ci
@@ -155,6 +156,7 @@ jobs:
                   JWT_REFRESH_SECRET: ${{ secrets[format('{0}_JWT_REFRESH_SECRET', inputs.prefix)] }}
                   REDIS_PASSWORD: ${{ secrets[format('{0}_REDIS_PASSWORD', inputs.prefix)] }}
                   APP_NAME: ${{ vars[format('{0}_APP_NAME', inputs.prefix)] }}
+                  ORG_NAME: ${{ vars[format('{0}_ORG_NAME', inputs.prefix)] }}
                   APP_DEBUG: ${{ vars[format('{0}_APP_DEBUG', inputs.prefix)] }}
                   APP_PORT: ${{ vars[format('{0}_APP_PORT', inputs.prefix)] }}
                   APP_HTTPS: ${{ vars[format('{0}_APP_HTTPS', inputs.prefix)] }}
@@ -176,7 +178,7 @@ jobs:
                   case "$CLIENT_DOMAIN" in ""|*[!a-z0-9.-]*) echo "::error::The ${PREFIX}_CLIENT_DOMAIN variable must be a bare domain such as app.example.com"; exit 1;; esac
                   test -n "$APP_KEY" || { echo "::error::No app key was generated for this run"; exit 1; }
                   names="DB_HOST DB_PORT DB_DIRECT_HOST DB_DIRECT_PORT DB_NAME DB_USER DB_PASSWORD UPSTASH_BLOB_TOKEN MAYTAPI_PRODUCT_ID MAYTAPI_PHONE_ID MAYTAPI_API_KEY GMAIL_EMAIL_ID GMAIL_APP_KEY JWT_ACCESS_SECRET JWT_REFRESH_SECRET REDIS_PASSWORD
-                      APP_NAME APP_DEBUG APP_PORT APP_HTTPS CLIENT_PORT CLIENT_HTTPS JWT_ACCESS_TTL JWT_REFRESH_TTL DB_SSL REDIS_HOST REDIS_PORT REDIS_TLS REDIS_DB REDIS_TTL RATE_LIMIT_MAX ATTENDANCE_MIN PAGINATION_MAX TIMEZONE"
+                      APP_NAME ORG_NAME APP_DEBUG APP_PORT APP_HTTPS CLIENT_PORT CLIENT_HTTPS JWT_ACCESS_TTL JWT_REFRESH_TTL DB_SSL REDIS_HOST REDIS_PORT REDIS_TLS REDIS_DB REDIS_TTL RATE_LIMIT_MAX ATTENDANCE_MIN PAGINATION_MAX TIMEZONE"
                   missing=""
                   for name in $names; do test -n "${!name}" || missing="$missing $name"; done
                   test -z "$missing" || { echo "::error::These are empty or missing in GitHub for $TARGET (the ones that differ per environment start with ${PREFIX}_):$missing"; exit 1; }

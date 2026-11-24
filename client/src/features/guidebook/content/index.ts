@@ -37,7 +37,7 @@ const guides: GuideDefinition[] = [
         title: 'Checklists',
         description:
             'Create, assign, and track tasks across three distinct checklist types, each designed for different workflows. Set due dates and monitor progress to ensure every item gets completed on schedule.',
-        date: '12-11-2026',
+        date: '24-11-2026',
         file: 'checklists.md',
         chapters: 8,
         type: 'basics',

@@ -41,7 +41,7 @@ export interface ContentCardOwnProps {
     primaryBold?: boolean;
     primaryWrap?: boolean;
     secondaryText?: string;
-    secondaryTooltip?: string;
+    secondaryTooltip?: string | ((child: ReactElement) => ReactNode);
     secondaryTooltipPlacement?: TooltipProps['placement'];
     secondaryLines?: number;
     body?: ReactNode;

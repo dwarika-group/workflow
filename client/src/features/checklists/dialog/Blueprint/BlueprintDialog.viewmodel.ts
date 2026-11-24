@@ -30,9 +30,11 @@ export function useBlueprintDialogViewModel(
         canAddOnEnter: false,
     });
     const disabled = useIdSet();
+    const { ids: loadingFrequencies, add: startLoading, remove: stopLoading } = useIdSet();
     const [discontinueTarget, setDiscontinueTarget] = useState<BlueprintRule | null>(null);
 
     const cacheRef = useRef<Map<string, BlueprintRule[]>>(new Map());
+    const requestsRef = useRef(new Map<string, symbol>());
     const frequencyRef = useRef(frequency);
     useEffect(() => {
         frequencyRef.current = frequency;
@@ -56,16 +58,27 @@ export function useBlueprintDialogViewModel(
 
     const loadData = useCallback(
         async (freq: string) => {
+            const request = Symbol(freq);
+            requestsRef.current.set(freq, request);
+            startLoading(freq);
             try {
                 const result = await ChecklistService.getBlueprint(freq);
+                if (requestsRef.current.get(freq) !== request) return;
                 cacheRef.current.set(freq, result.rules);
                 if (frequencyRef.current === freq) rowsApi.setRows(result.rules);
             } catch (err: unknown) {
-                enqueue({ message: failureMessage(err, 'Failed to load blueprint') });
+                if (requestsRef.current.get(freq) === request) {
+                    enqueue({ message: failureMessage(err, 'Failed to load blueprint') });
+                }
+            } finally {
+                if (requestsRef.current.get(freq) === request) {
+                    requestsRef.current.delete(freq);
+                    stopLoading(freq);
+                }
             }
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [enqueue],
+        [enqueue, startLoading, stopLoading],
     );
 
     const reconnectTick = useSocketReconnectTick();
@@ -144,6 +157,7 @@ export function useBlueprintDialogViewModel(
         frequency,
         setFrequency,
         rowsApi,
+        loading: loadingFrequencies.has(frequency),
         disabledIds: disabled.ids,
         lockedEmployee,
         discontinueTarget,

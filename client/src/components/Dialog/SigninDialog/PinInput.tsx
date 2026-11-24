@@ -133,7 +133,7 @@ export function PinInput(props: SigninDialogProps) {
                         )}
                         <Tooltip
                             describeChild
-                            title={suppressed ? '' : 'Signout'}
+                            title={suppressed ? '' : 'Sign out on this device'}
                             slotProps={{ popper: tooltipPopper }}
                         >
                             <Link

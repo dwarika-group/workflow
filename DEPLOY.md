@@ -75,12 +75,13 @@ Every value exists twice, once for each environment, and its GitHub name starts 
 
     _Check:_ the setting saves without a warning. If the options are greyed out, the organization's own Actions settings control them.
 
-- [x] **Open the secrets and variables page.** Go to **Settings** → **Secrets and variables** → **Actions**. Everything below is added here as a repository secret or variable (see _Adding a secret or a variable_ in the Reference for the exact clicks, and the lists of all 98 entries in Part 9). The pipeline does not use GitHub Environments, because GitHub only offers them for private repositories on paid plans. The `STAGING_` and `PRODUCTION_` prefixes do the same job.
+- [x] **Open the secrets and variables page.** Go to **Settings** → **Secrets and variables** → **Actions**. Everything below is added here as a repository secret or variable (see _Adding a secret or a variable_ in the Reference for the exact clicks, and the lists of all 102 entries in Part 9). The pipeline does not use GitHub Environments, because GitHub only offers them for private repositories on paid plans. The `STAGING_` and `PRODUCTION_` prefixes do the same job.
 
     _Check:_ you see the tabs **Secrets** and **Variables**.
 
-- [x] **Add the app settings for each environment.** On the **Variables** tab click **New repository variable** once for each name below, twice: once with the `STAGING_` prefix and once with the `PRODUCTION_` prefix. Copy the value from `client/.env.example`, or keep the value you already use. The two environments may hold the same value or different ones: for example a staging app name such as `Dwarika Group Staging` makes it obvious which one you are looking at.
+- [x] **Add the app settings for each environment.** On the **Variables** tab click **New repository variable** once for each name below, twice: once with the `STAGING_` prefix and once with the `PRODUCTION_` prefix. Copy the value from `client/.env.example`, or keep the value you already use. For example, use `Workflow Staging` as the staging app name and `Workflow` as the production app name. The organization name can be the same in both environments.
     - `STAGING_VITE_APP_NAME` and `PRODUCTION_VITE_APP_NAME`
+    - `STAGING_VITE_ORG_NAME` and `PRODUCTION_VITE_ORG_NAME`
     - `STAGING_VITE_ORG_TYPE` and `PRODUCTION_VITE_ORG_TYPE`
     - `STAGING_VITE_LS_KEY` and `PRODUCTION_VITE_LS_KEY`
     - `STAGING_VITE_TIMEZONE` and `PRODUCTION_VITE_TIMEZONE`
@@ -93,11 +94,11 @@ Every value exists twice, once for each environment, and its GitHub name starts 
 
     If you already added these without a prefix, delete those entries first. Do not add `VITE_APP_KEY`, `VITE_API_URL`, `VITE_API_HOST`, `VITE_API_PORT` or `VITE_COMMIT_ID`. The pipeline gives every build a new app key and sets `VITE_API_URL` to `https://api.` followed by the web address, the commit id comes from git, and the host and port only serve the local dev server. They stay in your local `client/.env` for reference.
 
-    _Check:_ 20 variables are listed.
+    _Check:_ 22 variables are listed.
 
 - [ ] **Add the two domain variables.** On the **Variables** tab add `STAGING_CLIENT_DOMAIN` with the staging web address and `PRODUCTION_CLIENT_DOMAIN` with the production web address, both without `https://`.
 
-    _Check:_ both names are listed, 22 variables in all.
+    _Check:_ both names are listed, 24 variables in all.
 
 - [ ] **Create the six long-lived secrets.** Each environment has its own two JWT secrets, which sign the logins, and its own Redis password. They must be different in staging and production, so that a staging login can never open production. Print six random values. Nothing is written to a file:
 
@@ -121,7 +122,7 @@ Each environment has its own Firebase project, so the key that deploys staging c
 
 - [ ] **Save the two project ids.** In each project open **Settings** → **Project settings** (older consoles: the gear icon) → **General** and copy the **Project ID**. It can differ from the name. On the **Variables** tab add `STAGING_FIREBASE_PROJECT_ID` and `PRODUCTION_FIREBASE_PROJECT_ID`.
 
-    _Check:_ both variables are listed (24 variables now), and each holds the id of the matching project.
+    _Check:_ both variables are listed (26 variables now), and each holds the id of the matching project.
 
 - [ ] **Start connecting the domains.** In the staging project open Hosting, click **Add custom domain**, enter the staging web address and click **Continue**. Do the same in the production project with the production web address. Each shows a TXT record that proves you own the name.
 
@@ -197,7 +198,7 @@ Both environments live in one Neon project. Its first branch is production. A se
     - `PRODUCTION_DB_DIRECT_PORT`: `5432`
     - `PRODUCTION_DB_NAME`: the production database name
 
-    _Check:_ the `_DB_HOST` values contain `-pooler`, the `_DB_DIRECT_HOST` values do not, and the ten names are listed (34 variables now).
+    _Check:_ the `_DB_HOST` values contain `-pooler`, the `_DB_DIRECT_HOST` values do not, and the ten names are listed (36 variables now).
 
 - [ ] **Save the users and passwords as secrets.** On the **Secrets** tab click **New repository secret** once for each name: `STAGING_DB_USER` and `STAGING_DB_PASSWORD` from the `staging` branch, `PRODUCTION_DB_USER` and `PRODUCTION_DB_PASSWORD` from the `production` branch. Use the passwords you set in the reset step.
 
@@ -310,11 +311,12 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
 
     _Check:_ `fly apps list` shows both apps.
 
-- [ ] **Save the API settings as variables.** These are the fixed settings of the API: ports, login lifetimes, the rate limit, the time zone and so on. On the **Variables** tab click **New repository variable** once for each name in the table, twice: once with the `STAGING_` prefix and once with the `PRODUCTION_` prefix. For example `APP_NAME` becomes `STAGING_APP_NAME` with the value `Workflow Staging` and `PRODUCTION_APP_NAME` with the value `Dwarika Group`.
+- [ ] **Save the API settings as variables.** These are the fixed settings of the API: ports, login lifetimes, the rate limit, the time zone and so on. On the **Variables** tab click **New repository variable** once for each name in the table, twice: once with the `STAGING_` prefix and once with the `PRODUCTION_` prefix. Use the same app and organization names as the matching frontend variables.
 
     | Name after the prefix | Staging value                             | Production value                             |
     | --------------------- | ----------------------------------------- | -------------------------------------------- |
-    | `APP_NAME`            | `Workflow Staging`                        | `Dwarika Group`                              |
+    | `APP_NAME`            | `Workflow Staging`                        | `Workflow`                                   |
+    | `ORG_NAME`            | `Dwarika Group`                           | `Dwarika Group`                              |
     | `APP_DEBUG`           | `false`                                   | `false`                                      |
     | `APP_PORT`            | `5001`                                    | `5001`                                       |
     | `APP_HTTPS`           | `true`                                    | `true`                                       |
@@ -333,9 +335,9 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | `PAGINATION_MAX`      | `100`                                     | `100`                                        |
     | `TIMEZONE`            | `Asia/Kolkata`                            | `Asia/Kolkata`                               |
 
-    `APP_NAME` is the name used in birthday messages and as the sender and subject of notification emails. `APP_PORT` must stay `5001`, the same as `internal_port` in `server/fly.toml` and `server/fly.staging.toml`: Fly sends traffic to that port, so changing only one of them takes the API offline. `RATE_LIMIT_MAX` is how many API requests one person's device may make per hour. `JWT_ACCESS_TTL` and `JWT_REFRESH_TTL` are how long the short and the long login last. `REDIS_HOST` is the `.internal` name of that environment's Redis app. To change a value later, edit the variable and run the workflow again.
+    `APP_NAME` sets the sender name and subject of notification emails. `ORG_NAME` signs birthday greetings sent by email and WhatsApp. `APP_PORT` must stay `5001`, the same as `internal_port` in `server/fly.toml` and `server/fly.staging.toml`: Fly sends traffic to that port, so changing only one of them takes the API offline. `RATE_LIMIT_MAX` is how many API requests one person's device may make per hour. `JWT_ACCESS_TTL` and `JWT_REFRESH_TTL` are how long the short and the long login last. `REDIS_HOST` is the `.internal` name of that environment's Redis app. To change a value later, edit the variable and run the workflow again.
 
-    _Check:_ the **Variables** tab lists 70 names, and the 36 new ones all start with `STAGING_` or `PRODUCTION_`.
+    _Check:_ the **Variables** tab lists 74 names, and the 38 new ones all start with `STAGING_` or `PRODUCTION_`.
 
 - [ ] **Save the API deploy tokens.** The pipeline uses them to set the API's secrets and to deploy it.
 
@@ -350,13 +352,13 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
 
 ## Part 9: Finish GitHub
 
-- [ ] **Check the full list.** Open **Settings** → **Secrets and variables** → **Actions**. The repository must have exactly these 98 entries, grouped by type and in the order the parts add them. The rule: a host, port or name is a **Variable** and goes on the **Variables** tab, and a password, key, token or ID is a **Secret** and goes on the **Secrets** tab. GitHub never shows a secret again, so for secrets you only check the names.
+- [ ] **Check the full list.** Open **Settings** → **Secrets and variables** → **Actions**. The repository must have exactly these 102 entries, grouped by type. The rule: a host, port or name is a **Variable** and goes on the **Variables** tab, and a password, key, token or ID is a **Secret** and goes on the **Secrets** tab. GitHub never shows a secret again, so for secrets you only check the names.
 
-    **Variables (70)**
+    **Variables (74)**
 
     | No. | Name                                   | What it holds                                                                                        | Added in |
     | --- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------- |
-    | 1   | `STAGING_VITE_APP_NAME`                | the name shown in the app bar and on the sign-in screen, from `client/.env.example`                    | Part 1   |
+    | 1   | `STAGING_VITE_APP_NAME`                | the app name used in the browser title and installation metadata                                      | Part 1   |
     | 2   | `STAGING_VITE_ORG_TYPE`                | the line shown under that name, from `client/.env.example`                                           | Part 1   |
     | 3   | `STAGING_VITE_LS_KEY`                  | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
     | 4   | `STAGING_VITE_TIMEZONE`                | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
@@ -366,7 +368,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 8   | `STAGING_VITE_BLE_SERVICE_UUID`        | Bluetooth service id of the attendance device (must match its firmware)                              | Part 1   |
     | 9   | `STAGING_VITE_BLE_RX_UUID`             | Bluetooth receive id of the device (must match its firmware)                                         | Part 1   |
     | 10  | `STAGING_VITE_BLE_TX_UUID`             | Bluetooth send id of the device (must match its firmware)                                            | Part 1   |
-    | 11  | `PRODUCTION_VITE_APP_NAME`             | the name shown in the app bar and on the sign-in screen, from `client/.env.example`                    | Part 1   |
+    | 11  | `PRODUCTION_VITE_APP_NAME`             | the app name used in the browser title and installation metadata                                      | Part 1   |
     | 12  | `PRODUCTION_VITE_ORG_TYPE`             | the line shown under that name, from `client/.env.example`                                           | Part 1   |
     | 13  | `PRODUCTION_VITE_LS_KEY`               | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
     | 14  | `PRODUCTION_VITE_TIMEZONE`             | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
@@ -390,7 +392,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 32  | `PRODUCTION_DB_DIRECT_HOST`            | the production Neon direct host                                                                      | Part 3   |
     | 33  | `PRODUCTION_DB_DIRECT_PORT`            | `5432`                                                                                               | Part 3   |
     | 34  | `PRODUCTION_DB_NAME`                   | the database inside the production branch, usually `neondb`                                          | Part 3   |
-    | 35  | `STAGING_APP_NAME`                     | the name used in birthday messages and as the sender and subject of notification emails              | Part 8   |
+    | 35  | `STAGING_APP_NAME`                     | the sender name and subject of notification emails                                                   | Part 8   |
     | 36  | `STAGING_APP_DEBUG`                    | `false`, no debug output                                                                             | Part 8   |
     | 37  | `STAGING_APP_PORT`                     | `5001`, must equal `internal_port` in the Fly file                                                   | Part 8   |
     | 38  | `STAGING_APP_HTTPS`                    | `true`, the API is served over HTTPS                                                                 | Part 8   |
@@ -408,7 +410,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 50  | `STAGING_ATTENDANCE_MIN`               | `100`, the minimum number of activity entries a day needs before its attendance result is worked out | Part 8   |
     | 51  | `STAGING_PAGINATION_MAX`               | `100`, how many rows one page of a list returns                                                      | Part 8   |
     | 52  | `STAGING_TIMEZONE`                     | `Asia/Kolkata`, the time zone of the system device and the scheduled jobs                            | Part 8   |
-    | 53  | `PRODUCTION_APP_NAME`                  | the name used in birthday messages and as the sender and subject of notification emails              | Part 8   |
+    | 53  | `PRODUCTION_APP_NAME`                  | the sender name and subject of notification emails                                                   | Part 8   |
     | 54  | `PRODUCTION_APP_DEBUG`                 | `false`, no debug output                                                                             | Part 8   |
     | 55  | `PRODUCTION_APP_PORT`                  | `5001`, must equal `internal_port` in the Fly file                                                   | Part 8   |
     | 56  | `PRODUCTION_APP_HTTPS`                 | `true`, the API is served over HTTPS                                                                 | Part 8   |
@@ -426,6 +428,10 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 68  | `PRODUCTION_ATTENDANCE_MIN`            | `100`, the minimum number of activity entries a day needs before its attendance result is worked out | Part 8   |
     | 69  | `PRODUCTION_PAGINATION_MAX`            | `100`, how many rows one page of a list returns                                                      | Part 8   |
     | 70  | `PRODUCTION_TIMEZONE`                  | `Asia/Kolkata`, the time zone of the system device and the scheduled jobs                            | Part 8   |
+    | 71  | `STAGING_VITE_ORG_NAME`                | the organization name shown on the staging sign-in screen and app bar                               | Part 1   |
+    | 72  | `PRODUCTION_VITE_ORG_NAME`             | the organization name shown on the production sign-in screen and app bar                            | Part 1   |
+    | 73  | `STAGING_ORG_NAME`                     | the organization name used to sign staging birthday greetings                                       | Part 8   |
+    | 74  | `PRODUCTION_ORG_NAME`                  | the organization name used to sign production birthday greetings                                    | Part 8   |
 
     **Secrets (28)**
 
@@ -460,7 +466,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 27  | `STAGING_FLY_API_TOKEN`               | the deploy token of `dwarika-workflow-api-staging`                             | Part 8   |
     | 28  | `PRODUCTION_FLY_API_TOKEN`            | the deploy token of `dwarika-workflow-api-production`                          | Part 8   |
 
-    _Check:_ the **Variables** tab lists 70 names and the **Secrets** tab lists 28. Do not add anything else: the app key is made by the pipeline. If a value is missing or empty, the first deploy stops and names it. From now on every push to `development` deploys to staging.
+    _Check:_ the **Variables** tab lists 74 names and the **Secrets** tab lists 28. Do not add anything else: the app key is made by the pipeline. If a value is missing or empty, the first deploy stops and names it. From now on every push to `development` deploys to staging.
 
 ## Part 10: Launch staging
 
@@ -589,6 +595,7 @@ From now on every release is the same: merge to `development`, test on staging, 
 - [ ] **Add your attendance devices** to production if you use them. In the app choose **Add device** and follow the Bluetooth steps: the device is given the API address `https://api.<production web address>/api/v1`. _Check:_ a scan on the device shows up under Attendance.
 - [ ] **Look at the first bills after a week** (Fly, Neon, Upstash). The expected amounts are in Costs below.
 - [ ] **Delete the files of the old Google Cloud setup** if you do not use them locally: `cloudrun/`, `pgbouncer/` and `docker-compose.yml`.
+- [ ] **Enable Redis TLS later.** Start in staging. Add a TLS listener on port `6380` with a certificate for the Redis `.internal` hostname, and configure the API to trust its issuing CA. Then set `STAGING_REDIS_PORT=6380` and `STAGING_REDIS_TLS=true`. Once the API passes `/health`, move the Redis health check to port `6380` and close the plaintext listener.
 
 ## Reference
 

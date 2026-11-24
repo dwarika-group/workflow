@@ -1,11 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
-import {
-    buildReminderMessages,
-    countTasksToRemind,
-    isLaterTaskReminderHour,
-    run,
-} from 'modules/checklists/reminder.job';
+import { buildReminderMessages, isReminderHour, run } from 'modules/checklists/reminder.job';
 import { getZonedMinutesSinceMidnight, toZonedUTCDay } from 'util/timezone.util';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { findPendingTasks } from 'modules/performance/details/details.model';
@@ -57,15 +52,53 @@ const giveActiveStep = async (employeeId: string, label: string) => {
     );
 };
 
-const giveChecklistTask = async (employeeId: string) => {
+const giveChecklistTask = async (employeeId: string, plannedAt = new Date()) => {
     const task = await prisma.checklistTask.create({
-        data: { assigner_id: employeeId, doer_id: employeeId, name: 'Reminder test task', planned_at: new Date() },
+        data: { assigner_id: employeeId, doer_id: employeeId, name: 'Reminder test task', planned_at: plannedAt },
         select: { id: true },
     });
     checklistTaskIds.push(task.id);
 };
 
+const base = new Date('2026-11-12T06:30:00Z');
+const atZoned = (hour: number, minute: number) =>
+    new Date(base.getTime() + (hour * 60 + minute - getZonedMinutesSinceMidnight(base)) * 60000);
+
 describe('hourly reminder', () => {
+    it('uses today or overdue work to send hourly while keeping the full pending counts', async () => {
+        const mixed = await createEmployee(scope, 'reminder mixed deadlines');
+        const later = await createEmployee(scope, 'reminder later deadlines');
+        const today = toZonedUTCDay(base);
+        const tomorrow = new Date(today.getTime() + 86400000);
+        await giveChecklistTask(mixed.id, today);
+        await giveChecklistTask(mixed.id, tomorrow);
+        await giveChecklistTask(later.id, tomorrow);
+        const mixedPhone = await phoneOf(mixed.id);
+        const laterPhone = await phoneOf(later.id);
+        const messageFor = (phone: string) => sent.filter((item) => item.phone === phone).map((item) => item.text);
+
+        try {
+            vi.setSystemTime(atZoned(10, 30));
+            await run();
+            expect(messageFor(mixedPhone)).toEqual([
+                "Reminder: you have 2 pending tasks in Checklists, don't forget to complete them before time.",
+            ]);
+            expect(messageFor(laterPhone)).toEqual([]);
+
+            sent.length = 0;
+            vi.setSystemTime(atZoned(12, 30));
+            await run();
+            expect(messageFor(mixedPhone)).toEqual([
+                "Reminder: you have 2 pending tasks in Checklists, don't forget to complete them before time.",
+            ]);
+            expect(messageFor(laterPhone)).toEqual([
+                "Reminder: you have 1 pending task in Checklists, don't forget to complete it before time.",
+            ]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('counts steps waiting in Chainlists together with Checklists tasks', async () => {
         const both = await createEmployee(scope, 'reminder both');
         const stepsOnly = await createEmployee(scope, 'reminder steps');
@@ -233,40 +266,24 @@ describe('reminder wording', () => {
     });
 });
 
-describe('how often a task is reminded', () => {
-    const base = new Date('2026-11-12T06:30:00Z');
-    const atZoned = (hour: number, minute: number) =>
-        new Date(base.getTime() + (hour * 60 + minute - getZonedMinutesSinceMidnight(base)) * 60000);
+describe('reminder cadence', () => {
+    const today = toZonedUTCDay(base);
+    const day = (offset: number) => new Date(today.getTime() + offset * 86400000);
+    const deadlines = { checklist: [day(2)], chainlist: [day(3)], awaiting: [day(1)], toVerify: [day(5)] };
 
-    it('includes work due later only every 3 hours from the start of the shift', () => {
-        expect(isLaterTaskReminderHour('09:00', atZoned(9, 30))).toBe(true);
-        expect(isLaterTaskReminderHour('09:00', atZoned(10, 30))).toBe(false);
-        expect(isLaterTaskReminderHour('09:00', atZoned(11, 30))).toBe(false);
-        expect(isLaterTaskReminderHour('09:00', atZoned(12, 30))).toBe(true);
-        expect(isLaterTaskReminderHour('09:00', atZoned(8, 30))).toBe(false);
+    it('uses every third hour of the shift when all pending work is dated later', () => {
+        expect(isReminderHour(deadlines, '09:00', atZoned(9, 30))).toBe(true);
+        expect(isReminderHour(deadlines, '09:00', atZoned(10, 30))).toBe(false);
+        expect(isReminderHour(deadlines, '09:00', atZoned(11, 30))).toBe(false);
+        expect(isReminderHour(deadlines, '09:00', atZoned(12, 30))).toBe(true);
+        expect(isReminderHour(deadlines, '09:00', atZoned(8, 30))).toBe(false);
     });
 
-    it('counts work due today or overdue every hour, and later work only when it is its hour', () => {
-        const today = toZonedUTCDay(base);
-        const day = (offset: number) => new Date(today.getTime() + offset * 86400000);
-        const deadlines = {
-            checklist: [day(-1), day(0), day(2)],
-            chainlist: [new Date(base.getTime() - 3600000), new Date(day(3).getTime() + 12 * 3600000)],
-            awaiting: [day(0), day(1)],
-            toVerify: [day(5)],
-        };
-
-        expect(countTasksToRemind(deadlines, today, false)).toEqual({
-            checklist: 2,
-            chainlist: 1,
-            awaiting: 1,
-            toVerify: 0,
-        });
-        expect(countTasksToRemind(deadlines, today, true)).toEqual({
-            checklist: 3,
-            chainlist: 2,
-            awaiting: 2,
-            toVerify: 1,
-        });
+    it('switches to hourly for any item dated today or overdue', () => {
+        const hour = atZoned(10, 30);
+        expect(isReminderHour({ ...deadlines, checklist: [day(-1)] }, '09:00', hour)).toBe(true);
+        expect(isReminderHour({ ...deadlines, chainlist: [atZoned(16, 30)] }, '09:00', hour)).toBe(true);
+        expect(isReminderHour({ ...deadlines, awaiting: [today] }, '09:00', hour)).toBe(true);
+        expect(isReminderHour({ ...deadlines, toVerify: [today] }, '09:00', hour)).toBe(true);
     });
 });

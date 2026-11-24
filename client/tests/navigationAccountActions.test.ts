@@ -178,7 +178,8 @@ beforeEach(() => {
     state.toggleNote.mockClear();
     state.tooltipLabels.length = 0;
     state.styledSx.length = 0;
-    vi.stubEnv('VITE_APP_NAME', 'Company Title');
+    vi.stubEnv('VITE_APP_NAME', 'App Title');
+    vi.stubEnv('VITE_ORG_NAME', 'Company Title');
     vi.stubEnv('VITE_COMMIT_ID', 'abc1234');
 });
 
@@ -200,6 +201,7 @@ describe('persistent app bar search', () => {
             expect(html).not.toContain('Search history');
             expect(html.includes('Person Name')).toBe(desktop);
             expect(html.includes('Company Title')).toBe(desktop);
+            expect(html).not.toContain('App Title');
         },
     );
 

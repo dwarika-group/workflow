@@ -168,10 +168,10 @@ export default function AppBarLayout() {
         </Search>
     );
 
-    const appIdentity = (
+    const organizationIdentity = (
         <>
             <Typography variant="body1" noWrap>
-                {shortenAppBarTitle(import.meta.env.VITE_APP_NAME)}
+                {shortenAppBarTitle(import.meta.env.VITE_ORG_NAME)}
             </Typography>
             <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
                 {shortenAppBarSubtitle(import.meta.env.VITE_ORG_TYPE)}
@@ -224,7 +224,7 @@ export default function AppBarLayout() {
                                 <MenuIcon fontSize="inherit" />
                             </TooltipButton>
                             <Avatar src="/favicon.svg" sx={{ ...avatarSx, bgcolor: 'transparent', flexShrink: 0 }} />
-                            <Box sx={{ minWidth: 0, ml: 0.5 }}>{appIdentity}</Box>
+                            <Box sx={{ minWidth: 0, ml: 0.5 }}>{organizationIdentity}</Box>
                         </Box>
 
                         <Box sx={{ flex: 1, display: { lg: 'none' } }} />

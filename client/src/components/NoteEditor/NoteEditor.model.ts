@@ -4,6 +4,8 @@ import type { Theme } from '@mui/material/styles';
 import { NOTE_MAX_LENGTH } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
 
+export const NOTE_TABLE_RADIUS = 1;
+
 export function isSafeNoteLink(value: string): boolean {
     if (!value || [...value].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127))
         return false;
@@ -84,11 +86,13 @@ export function tableFromNoteSelection(selected: string): JSONContent | null {
 
 export function readNoteTableSelection(editor: Editor) {
     if (!isInTable(editor.state)) return null;
-    const { top, left, tableStart, map } = selectedRect(editor.state);
-    return { row: top, column: left, tableStart, rows: map.height, columns: map.width };
+    const { tableStart, map } = selectedRect(editor.state);
+    return { tableStart, rows: map.height, columns: map.width };
 }
 
 export const noteEditorSx = {
+    display: 'flex',
+    flexDirection: 'column',
     flex: 1,
     minHeight: 0,
     overflow: 'auto',
@@ -101,7 +105,7 @@ export const noteEditorSx = {
     },
     '& .tiptap': {
         p: 1.5,
-        minHeight: '100%',
+        flex: 1,
         outline: 'none',
         fontFamily: 'inherit',
         fontSize: '0.875rem',
@@ -167,7 +171,7 @@ export const noteEditorSx = {
             borderSpacing: 0,
             border: '1px solid',
             borderColor: 'divider',
-            borderRadius: 1,
+            borderRadius: NOTE_TABLE_RADIUS,
             overflow: 'hidden',
             width: '100%',
             tableLayout: 'fixed',

@@ -278,6 +278,7 @@ export function useStepDialogViewModel({
         setSettingSkipActionRaw('CONTINUE_NEXT');
         setSettingSkipJumpStepId(null);
         if (setting_file_upload !== 'DISABLED') setSettingFileUploadRaw('OPTIONAL');
+        else setSettingRemarks(true);
     };
 
     const setSettingFileUpload = (checked: boolean) => {

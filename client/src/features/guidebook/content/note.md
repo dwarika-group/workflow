@@ -37,9 +37,8 @@ Existing Markdown notes open with their formatting in the visual editor. Editing
 # Chapter 4 — Tables
 
 - Select **Table** to insert a blank table with three rows and three columns. To turn existing text into a table, select multiple lines with values separated by tabs, commas or pipes first.
-- Click a cell to edit it and show the table controls. Use **+** or **−** to add or remove a row or column. The controls act on the row or column of the selected cell.
-- Use the row or column drag handle and drop it over the destination cell. With a handle focused, you can also use the arrow keys to move the row or column.
-- Use **Delete table** to remove the whole table. Use Tab to move between cells. Press Enter in the last cell to add a row.
+- Click a cell to edit it and show the table controls. Use **+** or **−** under **Rows** or **Columns**. The controls act on the row or column of the selected cell.
+- Use **Remove table** to remove the whole table. Use Tab to move between cells. Press Enter in the last cell to add a row.
 - Table, divider, quote, heading and code-block buttons are unavailable while the cursor is inside a cell.
 
 ---

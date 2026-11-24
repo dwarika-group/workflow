@@ -37,5 +37,7 @@ export interface ContentDialogRowListProps<T> {
     maxHeight?: number;
     snapRows?: boolean;
     sx?: SxProps<Theme>;
+    loading?: boolean;
+    loadingText?: string;
     emptyText?: string;
 }

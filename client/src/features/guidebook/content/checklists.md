@@ -500,14 +500,7 @@ You get a reminder only when **all** of these are true:
 - **Task Reminders** is on in your employee settings (it is on by default);
 - your profile has a phone number.
 
-How often a task is counted:
-
-| Task | Counted |
-| --- | --- |
-| Due today or overdue | Every hour |
-| Due on a later day | Every 3 hours, starting with your first reminder of the day |
-
-So in the hours between, the reminder counts only what is due today or overdue. If nothing is due, no reminder is sent that hour.
+If you have any pending work dated today or earlier, reminders go out every hour. If all your pending work is dated later, reminders go out every three hours, starting with the first hour of your shift. Each reminder includes all your pending work. You receive no reminder when there is nothing pending.
 
 On a half day, reminders go out only in the first half of your duty hours. This applies to an office half day and to your own half-day leave. For example, with a 10:00 start and 8 working hours, they stop after 14:00.
 

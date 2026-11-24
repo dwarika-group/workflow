@@ -19,11 +19,14 @@ const transporter = nodemailer.createTransport({
 });
 
 export const sendGmailMessage = async (item: NotificationItem): Promise<void> => {
+    const { APP_NAME: appName, GMAIL_EMAIL_ID: gmailAddress } = process.env;
+    if (!gmailAddress) throw new Error('GMAIL_EMAIL_ID is required to send email.');
+
     try {
         await transporter.sendMail({
-            from: process.env.APP_NAME,
+            from: { name: appName, address: gmailAddress },
             to: item.to,
-            subject: process.env.APP_NAME,
+            subject: appName,
             text: item.text,
         });
     } catch (error) {

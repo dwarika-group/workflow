@@ -41,12 +41,12 @@ const chainlistsMessage = ({ chainlist }: ReminderCounts): string | null =>
 export const buildReminderMessages = (counts: ReminderCounts): string[] =>
     [checklistsMessage(counts), chainlistsMessage(counts)].filter((text): text is string => text !== null);
 
-const LATER_TASKS_EVERY_HOURS = 3;
+const DEFAULT_REMINDER_INTERVAL_HOURS = 3;
 
-export const isLaterTaskReminderHour = (startTime: string, now: Date = new Date()): boolean => {
+const isThreeHourReminderSlot = (startTime: string, now: Date): boolean => {
     const [hour, minute] = startTime.split(':').map(Number) as [number, number];
     const minutesIntoShift = getZonedMinutesSinceMidnight(now) - (hour * 60 + minute);
-    return minutesIntoShift >= 0 && Math.floor(minutesIntoShift / 60) % LATER_TASKS_EVERY_HOURS === 0;
+    return minutesIntoShift >= 0 && Math.floor(minutesIntoShift / 60) % DEFAULT_REMINDER_INTERVAL_HOURS === 0;
 };
 
 export interface ReminderDeadlines {
@@ -56,27 +56,23 @@ export interface ReminderDeadlines {
     toVerify: Date[];
 }
 
-export const countTasksToRemind = (
-    deadlines: ReminderDeadlines,
-    today: Date,
-    includeLater: boolean,
-): ReminderCounts => {
-    const dueDates = (dates: Date[]) =>
-        includeLater ? dates.length : dates.filter((date) => date.getTime() <= today.getTime()).length;
-    const dueMoments = (moments: Date[]) =>
-        includeLater
-            ? moments.length
-            : moments.filter((moment) => toZonedUTCDay(moment).getTime() <= today.getTime()).length;
-    return {
-        checklist: dueDates(deadlines.checklist),
-        chainlist: dueMoments(deadlines.chainlist),
-        awaiting: dueDates(deadlines.awaiting),
-        toVerify: dueDates(deadlines.toVerify),
-    };
+export const isReminderHour = (deadlines: ReminderDeadlines, startTime: string, now: Date): boolean => {
+    if (isThreeHourReminderSlot(startTime, now)) return true;
+
+    const today = toZonedUTCDay(now).getTime();
+    // Checklist and verification deadlines are stored as calendar dates. Chainlist deadlines are timestamps.
+    const isDueDate = (date: Date) => date.getTime() <= today;
+    return (
+        deadlines.checklist.some(isDueDate) ||
+        deadlines.chainlist.some((moment) => isDueDate(toZonedUTCDay(moment))) ||
+        deadlines.awaiting.some(isDueDate) ||
+        deadlines.toVerify.some(isDueDate)
+    );
 };
 
 export const run = async (): Promise<void> => {
-    const today = toZonedUTCDay(new Date());
+    const now = new Date();
+    const today = toZonedUTCDay(now);
 
     const cal = await createCalendar();
     if (cal.isOfficeClosed(today)) {
@@ -98,7 +94,7 @@ export const run = async (): Promise<void> => {
             const schedule = await loadSchedule(id);
             if (!schedule?.phone || !schedule.start_time || !schedule.working_hours) continue;
             const dutyHours = dutyHoursToday(id, schedule.working_hours, halfDays);
-            if (!isWithinWorkingHours(schedule.start_time, dutyHours)) continue;
+            if (!isWithinWorkingHours(schedule.start_time, dutyHours, now)) continue;
             if (await cal.isOnLeave(id, today)) continue;
 
             const [{ checklistTasks, chainlistTasks }, awaitingRows, toVerifyRows] = await Promise.all([
@@ -106,16 +102,20 @@ export const run = async (): Promise<void> => {
                 prisma.checklistTask.findMany({ where: awaitingVerificationWhere(id), select: { planned_at: true } }),
                 prisma.checklistTask.findMany({ where: toVerifyWhere(id), select: { planned_at: true } }),
             ]);
-            const counts = countTasksToRemind(
-                {
-                    checklist: checklistTasks.map((t) => t.planned_at),
-                    chainlist: chainlistTasks.flatMap((t) => (t.planned_at ? [t.planned_at] : [])),
-                    awaiting: awaitingRows.map((r) => r.planned_at),
-                    toVerify: toVerifyRows.map((r) => r.planned_at),
-                },
-                today,
-                isLaterTaskReminderHour(schedule.start_time),
-            );
+            const deadlines = {
+                checklist: checklistTasks.map((t) => t.planned_at),
+                chainlist: chainlistTasks.flatMap((t) => (t.planned_at ? [t.planned_at] : [])),
+                awaiting: awaitingRows.map((r) => r.planned_at),
+                toVerify: toVerifyRows.map((r) => r.planned_at),
+            };
+            if (!isReminderHour(deadlines, schedule.start_time, now)) continue;
+
+            const counts = {
+                checklist: deadlines.checklist.length,
+                chainlist: deadlines.chainlist.length,
+                awaiting: deadlines.awaiting.length,
+                toVerify: deadlines.toVerify.length,
+            };
             const messages = buildReminderMessages(counts);
             if (messages.length === 0) continue;
 

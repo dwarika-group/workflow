@@ -15,17 +15,23 @@ export function ContentDialogRowList<T>({
     maxHeight = 235,
     snapRows = false,
     sx,
+    loading = false,
+    loadingText = 'Loading...',
     emptyText,
 }: ContentDialogRowListProps<T>) {
     const isPreview = useContentDialogPreview();
     const dialogType = useContentDialogType();
     const animateRows = dialogType === 'create';
 
-    const snapEnabled = snapRows && rows.length > 1;
+    const snapEnabled = !loading && snapRows && rows.length > 1;
 
     const rowKey = (row: T, index: number) => (getRowKey ? getRowKey(row, index) : index);
     const isEmpty = rows.length === 0 && !!emptyText;
-    const content = isEmpty ? (
+    const content = loading ? (
+        <Typography role="status" sx={{ color: 'text.secondary', textAlign: 'center' }}>
+            {loadingText}
+        </Typography>
+    ) : isEmpty ? (
         <Typography sx={{ color: 'text.disabled', textAlign: 'center' }}>{emptyText}</Typography>
     ) : (
         rows.map((row, index) => (
@@ -58,7 +64,7 @@ export function ContentDialogRowList<T>({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: APP_SPACING,
-                p: isEmpty ? 2 : APP_SPACING,
+                p: loading || isEmpty ? 2 : APP_SPACING,
                 border: 1,
                 borderColor: (theme) => alpha(theme.palette.text.primary, 0.23),
                 borderRadius: 1,

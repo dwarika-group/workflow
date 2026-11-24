@@ -3,7 +3,6 @@ import { usePreviewSource } from 'providers/PreviewProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import type { PreviewFile } from 'providers/PreviewProvider';
 import { deriveTextFields, rowFilesPreviewKey } from './ProjectTaskRow.model';
-import { useFieldsScroll } from './useFieldsScroll';
 import type { RowFormField } from 'features/chainlists/shared/series/Task.types';
 import { failureMessage } from 'services/apiClient';
 
@@ -28,7 +27,6 @@ const previewFilesOf = (fields: RowFormField[]): PreviewFile[] =>
 export function useRowStartCardViewModel({ rowId, fields, onDeleteFormPhoto, removeDisabled }: UseRowStartCardArgs) {
     const { enqueue } = useToastContext();
     const [previewLoading, setPreviewLoading] = useState(false);
-    const { fieldsScrollRef } = useFieldsScroll();
 
     const textFields = deriveTextFields(fields);
     const previewFiles = useMemo(() => previewFilesOf(fields), [fields]);
@@ -53,6 +51,5 @@ export function useRowStartCardViewModel({ rowId, fields, onDeleteFormPhoto, rem
         hasAttachments,
         previewLoading,
         openPreview,
-        fieldsScrollRef,
     };
 }

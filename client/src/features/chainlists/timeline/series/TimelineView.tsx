@@ -246,7 +246,11 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
             ({ style, children, ...rest }, ref) => {
                 const basePt = typeof style?.paddingTop === 'number' ? style.paddingTop : 0;
                 return (
-                    <div ref={ref} style={{ ...style, paddingTop: basePt + TOP_PAD_PX }} {...rest}>
+                    <div
+                        ref={ref}
+                        style={{ ...style, paddingTop: basePt + TOP_PAD_PX, paddingInline: TOP_PAD_PX }}
+                        {...rest}
+                    >
                         {children}
                     </div>
                 );
@@ -448,8 +452,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                             display: 'flex',
                             flexDirection: 'column',
                             height: '100%',
-                            px: APP_SPACING,
-                            py: 0,
+                            p: 0,
                             '&:last-child': { pb: 0 },
                         }}
                     >

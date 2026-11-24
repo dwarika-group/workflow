@@ -43,30 +43,28 @@ export default function DeviceEmployeesDialog(props: DeviceEmployeesDialogProps)
                 onCancel={handleClose}
                 cancelDisabled={busy}
             >
-                {loading ? (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                        <CircularProgress size={32} />
-                    </Box>
-                ) : (
-                    <Stack spacing={APP_SPACING}>
-                        <ContentDialogRowList
-                            rows={items}
-                            scrollRef={rowsApi.scrollRef}
-                            innerRef={rowsApi.innerRef}
-                            emptyText="No employee records"
-                            getRowKey={({ id }) => id}
-                            renderRow={({ id, emp }) => (
-                                <DeviceEmployeeItem
-                                    employeeId={id}
-                                    emp={emp}
-                                    avatarSrc={emp?.avatar_url ? avatarSrcs[emp.avatar_url] : undefined}
-                                    isDeleting={deletingId === id}
-                                    disabled={busy}
-                                    onDelete={requestDelete}
-                                />
-                            )}
-                        />
+                <Stack spacing={APP_SPACING}>
+                    <ContentDialogRowList
+                        rows={items}
+                        scrollRef={rowsApi.scrollRef}
+                        innerRef={rowsApi.innerRef}
+                        loading={loading}
+                        loadingText="Loading employees..."
+                        emptyText="No employee records"
+                        getRowKey={({ id }) => id}
+                        renderRow={({ id, emp }) => (
+                            <DeviceEmployeeItem
+                                employeeId={id}
+                                emp={emp}
+                                avatarSrc={emp?.avatar_url ? avatarSrcs[emp.avatar_url] : undefined}
+                                isDeleting={deletingId === id}
+                                disabled={busy}
+                                onDelete={requestDelete}
+                            />
+                        )}
+                    />
 
+                    {!loading && (
                         <Box
                             sx={{
                                 display: 'flex',
@@ -117,8 +115,8 @@ export default function DeviceEmployeesDialog(props: DeviceEmployeesDialogProps)
                                 )}
                             </Box>
                         </Box>
-                    </Stack>
-                )}
+                    )}
+                </Stack>
             </ContentDialog>
             <ConfirmDialog
                 isOpen={deleteTarget !== null}

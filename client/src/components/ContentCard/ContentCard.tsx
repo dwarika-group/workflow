@@ -56,7 +56,7 @@ function ChipSlot({ chips, bg }: { chips: ContentCardChip[]; bg: string }) {
                 key={i}
                 badgeContent={chip.badge.content}
                 color={chip.badge.color}
-                slotProps={{ badge: { 'aria-hidden': true, sx: { minWidth: 14, height: 14, p: 0, fontWeight: 700 } } }}
+                slotProps={{ badge: { 'aria-hidden': true, sx: { fontWeight: 700 } } }}
             >
                 {el}
             </Badge>

@@ -33,8 +33,8 @@ describe('signin phone errors', () => {
     it('keeps errors that are not about the number out of the phone field', async () => {
         for (const [status, body] of [
             [401, { message: 'Invalid or missing app certificate.' }],
-            [400, { message: 'Clock is 5 min behind.', data: { clock_skew: true } }],
-            [429, { message: 'Too many OTP requests made.', data: { release_at: 4102444800 } }],
+            [400, { message: 'Your device clock is 5 minutes behind.', data: { clock_skew: true } }],
+            [429, { message: 'You have requested too many OTPs recently.', data: { release_at: 4102444800 } }],
             [404, { message: 'Route not found.' }],
             [500, { message: 'Internal server error.' }],
         ] as const) {

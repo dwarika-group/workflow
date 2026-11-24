@@ -28,7 +28,11 @@ export const limited = rateLimit({
 
         res.set('X-RateLimit-Reset', String(resetAt));
 
-        return sendError(res).message('Too many requests right now.').code(429).data({ release_at: resetAt }).send();
+        return sendError(res)
+            .message('You have made too many requests recently.')
+            .code(429)
+            .data({ release_at: resetAt })
+            .send();
     },
     standardHeaders: true,
     legacyHeaders: false,

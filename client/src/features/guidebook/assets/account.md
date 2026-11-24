@@ -157,12 +157,12 @@ Sign-in can fail for several reasons. This table helps you find the right sectio
 | **This number is not registered.** | 4.1 |
 | **Your account has been deactivated.** | 4.2 |
 | **Your OTP was expired.** | 4.3 |
-| **Too many incorrect attempts made.** | 4.4 |
-| **Too many OTP requests made.** | 4.5 |
+| **You have entered too many incorrect OTPs.** | 4.4 |
+| **You have requested too many OTPs recently.** | 4.5 |
 | No code arrives | 4.6 |
-| **Can't reach the server right now, please wait before trying again.** | 4.7 |
-| **Clock is 3 min behind.** (or **ahead**) | 4.8 |
-| **Too many requests right now.** | 4.9 |
+| **The app cannot reach the server right now.** | 4.7 |
+| **Your device clock is 3 minutes behind.** (or **ahead**) | 4.8 |
+| **You have made too many requests recently.** | 4.9 |
 
 Some of these problems show a **Just a moment** window with a message and a countdown, such as **Try again in 4:32.**
 
@@ -202,7 +202,7 @@ After three wrong codes:
 
 - Your current code is cancelled.
 - A 5-minute cooldown starts. You cannot request a new code until it ends.
-- A **Just a moment** window shows **Too many incorrect attempts made.** and the time left.
+- A **Just a moment** window shows **You have entered too many incorrect OTPs.** and the time left.
 - At zero, the window closes. You are back at the phone number screen and can start again.
 
 How the limit works:
@@ -217,7 +217,7 @@ How the limit works:
 
 You can request up to **3 codes** per phone number in a five-minute window.
 
-- The fourth request is refused. **Too many OTP requests made.** appears in a **Just a moment** window with the time left.
+- The fourth request is refused. **You have requested too many OTPs recently.** appears in a **Just a moment** window with the time left.
 - Only the newest code works. Once the countdown ends, you can request another.
 
 ## 4.6 Code Not Received
@@ -240,7 +240,7 @@ If the problem continues, contact your organization's IT support.
 
 If the app cannot reach the server, a **Just a moment** window appears.
 
-- It says **Can't reach the server right now, please wait before trying again.**
+- It says **The app cannot reach the server right now.**
 - It shows a countdown that starts at 5:00.
 - Check your internet connection while you wait.
 
@@ -258,7 +258,7 @@ If the window keeps coming back, refresh the page. If the problem continues, con
 The app checks that your device's date and time are close to the server's.
 
 - If they differ by more than a minute, a **Just a moment** window appears.
-- It shows a message such as **Clock is 3 min behind.** (or **ahead**) and a 5:00 countdown.
+- It shows a message such as **Your device clock is 3 minutes behind.** (or **ahead**) and a 5:00 countdown.
 - This can happen while you sign in, or at any time while you use the app.
 
 To fix it:
@@ -271,7 +271,7 @@ To fix it:
 Apart from the sign-in limits above, each device can make up to **360 requests** to the server per hour.
 
 - You usually reach this limit only after unusually heavy use.
-- A **Just a moment** window appears with **Too many requests right now.** and a countdown.
+- A **Just a moment** window appears with **You have made too many requests recently.** and a countdown.
 - Unlike the other waits, this one can be longer than 5 minutes. It can be up to an hour.
 
 ---

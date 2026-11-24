@@ -188,7 +188,7 @@ export function useAuthViewModel() {
             if (isDown)
                 setRestriction('server_down', {
                     type: 'server_down',
-                    message: message ?? "Can't reach the server right now, please wait before trying again.",
+                    message: message ?? 'The app cannot reach the server right now.',
                     releaseAt: Date.now() + DEFAULT_COUNTDOWN_MS,
                 });
         });

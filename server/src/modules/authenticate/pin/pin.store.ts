@@ -58,6 +58,7 @@ export const reservePinAttempt = async (employeeId: string): Promise<{ lastAttem
     return { lastAttempt: count === MAX_ATTEMPTS, releaseAt };
 };
 
-export const pinAttemptsError = (releaseAt: number) => err('Too many incorrect PIN attempts made.', 429, { releaseAt });
+export const pinAttemptsError = (releaseAt: number) =>
+    err('You have entered too many incorrect PINs.', 429, { releaseAt });
 
 export const clearPinAttempts = (employeeId: string) => redis.del(`pin:attempts:${employeeId}`);

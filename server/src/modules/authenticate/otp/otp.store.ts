@@ -55,7 +55,7 @@ local version = redis.call('GET', KEYS[2]) or 'null'
 redis.call('DEL', KEYS[1], KEYS[2], KEYS[3])
 return {3, version}`;
 
-const attemptsError = (releaseAt: number) => err('Too many incorrect attempts made.', 429, { releaseAt });
+const attemptsError = (releaseAt: number) => err('You have entered too many incorrect OTPs.', 429, { releaseAt });
 
 export async function issueCode(scope: string, version: string | null = null, sessionExpiresAt?: number) {
     const now = Math.floor(Date.now() / 1000);
@@ -76,7 +76,7 @@ export async function issueCode(scope: string, version: string | null = null, se
     )) as [number, string | number];
     if (status === 0) throw attemptsError(Number(value));
     if (status === 1)
-        throw err('Too many OTP requests made.', 429, {
+        throw err('You have requested too many OTPs recently.', 429, {
             releaseAt: Number(value),
             sessionLimit: sessionExpiresAt !== undefined,
         });

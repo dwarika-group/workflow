@@ -74,7 +74,7 @@ async function refreshSession(): Promise<RefreshResult> {
         });
         const json = await res.json();
         if (json.data?.app_update || json.message === 'Invalid or missing app certificate.') {
-            apiInterceptor.reportServerDown(true, 'The app is updating. Reload the app if this message stays.');
+            apiInterceptor.reportServerDown(true, 'The app is updating and may need a reload.');
             return { success: false, networkError: true };
         }
         apiInterceptor.reportServerDown(false);

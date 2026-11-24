@@ -13,7 +13,8 @@ const CLOCK_SKEW_THRESHOLD_MS = 60 * 1000;
 const buildClockSkewMessage = (driftMs: number): string => {
     const minutes = Math.max(1, Math.round(Math.abs(driftMs) / 60000));
     const direction = driftMs > 0 ? 'behind' : 'ahead';
-    return `Clock is ${minutes} min ${direction}.`;
+    const unit = minutes === 1 ? 'minute' : 'minutes';
+    return `Your device clock is ${minutes} ${unit} ${direction}.`;
 };
 
 const authenticate = (req: Request, res: Response, next: NextFunction) => {

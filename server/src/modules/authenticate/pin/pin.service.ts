@@ -10,6 +10,13 @@ import { clearPinAttempts, consumeProof, issueProof, otpScope, pinAttemptsError,
 import { hashPin, matchesPin } from './pin.crypto';
 import { zPin, type PinAction } from './pin.validation';
 
+const PIN_OTP_PREFIX: Record<PinAction, string> = {
+    setup: 'Setup PIN',
+    reset: 'Forgot PIN',
+    change: 'Change PIN',
+    remove: 'Remove PIN',
+};
+
 const readEmployee = async (id: string) => {
     const employee = await findPinEmployee(id);
     if (!employee) throw err('Employee could not be found.', 404);
@@ -79,7 +86,7 @@ export const requestPinOtp = async (id: string, device: string, action: PinActio
     const version = employee.pin_updated_at?.toISOString() ?? null;
     const { code, expiresAt } = await issueCode(otpScope(id, device, action), version);
     await enqueueNotification({
-        text: formatOtpMessage('Reset', code),
+        text: formatOtpMessage(PIN_OTP_PREFIX[action], code),
         phone: toWhatsappNumber(employee.phone_code, employee.phone),
         email: employee.email || undefined,
         expiresInSeconds: expiresAt - Math.floor(Date.now() / 1000),

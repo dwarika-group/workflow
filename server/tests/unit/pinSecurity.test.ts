@@ -338,6 +338,22 @@ describe('PIN unlock security', () => {
 });
 
 describe('OTP verification for PIN changes', () => {
+    it.each([
+        ['setup', 'Setup PIN'],
+        ['reset', 'Forgot PIN'],
+        ['change', 'Change PIN'],
+        ['remove', 'Remove PIN'],
+    ] as const)('labels the %s OTP with its action', async (action, prefix) => {
+        if (action === 'setup') {
+            fake.employee!.pin_hash = null;
+            fake.employee!.pin_updated_at = null;
+        }
+        const code = await requestCode(action);
+        expect(fake.notifications[0]?.text).toBe(
+            `${prefix}: OTP is ${code}, valid for 5 minutes - do not share it with anyone.`,
+        );
+    });
+
     it('sends to the authenticated account and keeps PIN OTPs separate from signin, other actions, and devices', async () => {
         const code = await requestCode('change');
         expect(fake.notifications[0]).toMatchObject({ phone: '+917000000000', email: 'self@example.com' });

@@ -22,7 +22,7 @@ export function RestrictDialog({ isOpen, message, releasedAt, onExhaust, onBack 
             <DialogTitle>Just a moment</DialogTitle>
             <DialogContent>
                 <DialogContentText sx={{ whiteSpace: 'pre-line' }}>
-                    {`${message}\n\nTry again in ${formatCountdown(remaining)}.`}
+                    {`${message}\n\nTrying again in ${formatCountdown(remaining)}.`}
                 </DialogContentText>
             </DialogContent>
             {onBack && (

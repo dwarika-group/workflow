@@ -164,7 +164,7 @@ Sign-in can fail for several reasons. This table helps you find the right sectio
 | **Your device clock is 3 minutes behind.** (or **ahead**) | 4.8 |
 | **You have made too many requests recently.** | 4.9 |
 
-Some of these problems show a **Just a moment** window with a message and a countdown, such as **Try again in 4:32.**
+Some of these problems show a **Just a moment** window with a message and a countdown, such as **Trying again in 4:32.**
 
 - You cannot close this window.
 - It disappears by itself when the countdown ends, or sooner if the problem clears.

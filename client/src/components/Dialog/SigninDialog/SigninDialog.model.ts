@@ -1,8 +1,8 @@
 import { keyframes } from '@mui/system';
 import { APP_SPACING } from 'config/theme';
-import type { LoginDialogMode } from './LoginDialog.types';
+import type { SigninDialogMode } from './SigninDialog.types';
 
-export const LoginMode = {
+export const SigninMode = {
     OTP_GENERATE: 'otp_generate',
     OTP_VERIFY: 'otp_verify',
     PIN_VERIFY: 'pin_verify',
@@ -59,5 +59,5 @@ export const EMPTY_OTP: string[] = Array(OTP_LENGTH).fill('');
 export const NO_ERRORS: boolean[] = Array(OTP_LENGTH).fill(false);
 export const ALL_ERRORS: boolean[] = Array(OTP_LENGTH).fill(true);
 
-export const isPhoneMode = (mode: LoginDialogMode) => mode === LoginMode.OTP_GENERATE;
-export const isOtpMode = (mode: LoginDialogMode) => mode === LoginMode.OTP_VERIFY;
+export const isPhoneMode = (mode: SigninDialogMode) => mode === SigninMode.OTP_GENERATE;
+export const isOtpMode = (mode: SigninDialogMode) => mode === SigninMode.OTP_VERIFY;

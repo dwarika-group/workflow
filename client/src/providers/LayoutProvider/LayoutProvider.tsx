@@ -39,11 +39,11 @@ export function LayoutProvider({ children }: { children: ReactNode }) {
 }
 
 function LayoutContent({ children }: { children: ReactNode }) {
-    const { logoutDisabled, handleLogout } = useSessionSync();
+    const { signoutDisabled, handleSignout } = useSessionSync();
     const { user } = useAuthContext();
     return (
-        <PinProvider key={user?.id} onLogout={handleLogout} logoutDisabled={logoutDisabled}>
-            <LayoutShell onLogout={handleLogout} logoutDisabled={logoutDisabled}>
+        <PinProvider key={user?.id} header={<AppBarLayout />} onSignout={handleSignout} signoutDisabled={signoutDisabled}>
+            <LayoutShell onSignout={handleSignout} signoutDisabled={signoutDisabled}>
                 {children}
             </LayoutShell>
         </PinProvider>
@@ -52,12 +52,12 @@ function LayoutContent({ children }: { children: ReactNode }) {
 
 function LayoutShell({
     children,
-    onLogout,
-    logoutDisabled,
+    onSignout,
+    signoutDisabled,
 }: {
     children: ReactNode;
-    onLogout: () => void;
-    logoutDisabled: boolean;
+    onSignout: () => void;
+    signoutDisabled: boolean;
 }) {
     const { employee, accountLoading, openAccount, closeAccount } = useAccountPreview();
     const pin = usePinContext();
@@ -71,7 +71,6 @@ function LayoutShell({
                 pt: 'env(safe-area-inset-top, 0px)',
             }}
         >
-            <AppBarLayout />
             <Box
                 sx={{
                     display: 'flex',
@@ -82,10 +81,11 @@ function LayoutShell({
                 }}
             >
                 <MainDrawerLayout
-                    onLogout={onLogout}
-                    logoutDisabled={logoutDisabled}
+                    onSignout={onSignout}
+                    signoutDisabled={signoutDisabled}
                     onAccount={openAccount}
                     accountLoading={accountLoading}
+                    hidden={pin.locked}
                     pinEnabled={pin.enabled}
                     onLock={pin.lock}
                     onPinChange={pin.change}
@@ -104,14 +104,14 @@ function LayoutShell({
                     >
                         {children}
                     </Box>
-                    {employee && (
+                    {employee && !pin.locked && (
                         <Suspense fallback={null}>
                             <AccountPreviewDialog employee={employee} onCancel={closeAccount} />
                         </Suspense>
                     )}
                 </PreviewProvider>
                 <Suspense fallback={null}>
-                    <NoteDrawerLayout />
+                    <NoteDrawerLayout hidden={pin.locked} />
                 </Suspense>
             </Box>
         </Box>

@@ -39,7 +39,7 @@ afterEach(async () => {
     scope = createScope();
 });
 
-const signIn = async (label: string, status: 'READ' | 'WRITE') => {
+const signin = async (label: string, status: 'READ' | 'WRITE') => {
     const employee = await createEmployee(scope, label);
     await prisma.employeePermission.create({ data: { employee_id: employee.id, name: 'PIPELINES', status } });
     const { access_token } = await generateTokens('pipelines-read-access-test', { id: employee.id });
@@ -80,7 +80,7 @@ const listed = async (res: Response, key: 'projects' | 'repeating') =>
 
 describe('Pipelines lists in read mode', () => {
     it('lets a read-only user list and search projects and repeating schedules of their own blueprints', async () => {
-        const reader = await signIn('pipelines reader', 'READ');
+        const reader = await signin('pipelines reader', 'READ');
         const other = await createEmployee(scope, 'pipelines other doer');
         const own = await scheduleFor('reader blueprint', reader.employee.id);
         const hidden = await scheduleFor('hidden blueprint', other.id);
@@ -110,8 +110,8 @@ describe('Pipelines lists in read mode', () => {
     });
 
     it('still refuses writes to a read-only user and still lets a writer see every schedule', async () => {
-        const reader = await signIn('pipelines reader writes', 'READ');
-        const writer = await signIn('pipelines writer', 'WRITE');
+        const reader = await signin('pipelines reader writes', 'READ');
+        const writer = await signin('pipelines writer', 'WRITE');
         const other = await createEmployee(scope, 'pipelines other doer two');
         const hidden = await scheduleFor('writer view blueprint', other.id);
 

@@ -32,7 +32,7 @@ export const STEP_SETTINGS = [
         name: 'Utility Mode',
         description: 'Only collect remarks and files; never blocks the flow',
     },
-    { key: 'async', name: 'Async Mode', description: 'Start the next step immediately instead of waiting' },
+    { key: 'async', name: 'Async Mode', description: 'Start the next step immediately instead of blocking' },
     {
         key: 'additionalDuration',
         name: 'Additional Duration',

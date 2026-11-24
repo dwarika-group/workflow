@@ -269,7 +269,7 @@ async function uploadFile<T>(
     extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
-        return { success: false, message: 'Your login has expired.' };
+        return { success: false, message: 'Your session has expired.' };
     }
 
     const release = busySignal.push();
@@ -292,7 +292,7 @@ async function uploadFile<T>(
     try {
         const json = await withNetworkRetry(async (): Promise<ApiResponse<T>> => {
             const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
-            if (!res) return { success: false, message: 'Your login has expired.' };
+            if (!res) return { success: false, message: 'Your session has expired.' };
             const body = (await res.json()) as ApiResponse<T>;
             return { ...body, httpStatus: res.status };
         });
@@ -315,7 +315,7 @@ async function request<T>(
     extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
-        return { success: false, message: 'Your login has expired.' };
+        return { success: false, message: 'Your session has expired.' };
     }
 
     const release = busySignal.push();
@@ -342,7 +342,7 @@ async function request<T>(
     try {
         const json = await withNetworkRetry(async (): Promise<ApiResponse<T>> => {
             const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
-            if (!res) return { success: false, message: 'Your login has expired.' };
+            if (!res) return { success: false, message: 'Your session has expired.' };
             const parsed = (await res.json()) as ApiResponse<T>;
             if (res.status === 429) {
                 const resetHeader = res.headers.get('X-RateLimit-Reset');
@@ -596,7 +596,7 @@ const apiRegistry = {
         pinRemove: { method: 'POST', path: '/authenticate/pin/remove' },
         requestOtp: { method: 'POST', path: '/authenticate/otp/request' },
         verifyOtp: { method: 'POST', path: '/authenticate/otp/verify' },
-        logout: { method: 'POST', path: '/authenticate/token/revoke' },
+        signout: { method: 'POST', path: '/authenticate/token/revoke' },
     },
 } as const satisfies Record<string, Record<string, EndpointDef>>;
 

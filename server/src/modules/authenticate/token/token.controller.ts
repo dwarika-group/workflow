@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
 import { setAccessCookie, clearAuthCookies } from 'modules/authenticate/authenticate.cookies';
-import { logout, refreshAccessToken } from './token.service';
+import { signout, refreshAccessToken } from './token.service';
 
 export const refreshToken = async (req: Request, res: Response) => {
     const result = await refreshAccessToken(req.decoded!.device, req.user!, req.decoded);
@@ -13,7 +13,7 @@ export const refreshToken = async (req: Request, res: Response) => {
 };
 
 export const revokeToken = async (req: Request, res: Response) => {
-    await logout(req.decoded!.device, req.cookies.access, req.user!.id);
+    await signout(req.decoded!.device, req.cookies.access, req.user!.id);
     clearAuthCookies(res);
     return sendSuccess(res).message('Signed out successfully.').send();
 };

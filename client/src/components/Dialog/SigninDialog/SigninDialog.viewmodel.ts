@@ -12,21 +12,21 @@ import {
     ALL_ERRORS,
     isPhoneMode,
     isOtpMode,
-} from './LoginDialog.model';
-import type { LoginDialogProps } from './LoginDialog.types';
+} from './SigninDialog.model';
+import type { SigninDialogProps } from './SigninDialog.types';
 
-export function useLoginDialogViewModel({
+export function useSigninDialogViewModel({
     isOpen,
     mode,
     phone = '',
     otpExpiresAt,
     textData,
-    onLogin,
+    onSignin,
     onVerify,
     onBack,
     onExpire,
     errorKey = 0,
-}: LoginDialogProps) {
+}: SigninDialogProps) {
     const [phoneValue, setPhoneValue] = useState('');
     const [countryCode, setCountryCode] = useState('');
     const [phoneError, setPhoneError] = useState(false);
@@ -42,7 +42,7 @@ export function useLoginDialogViewModel({
     const phoneInputRef = useRef<HTMLInputElement>(null);
     const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
     const submitBtnRef = useRef<HTMLButtonElement>(null);
-    const suppressed = useDialogStackVisibility(isOpen, DialogPriority.LOGIN);
+    const suppressed = useDialogStackVisibility(isOpen, DialogPriority.SIGNIN);
     const programmaticFocusRef = useRef(false);
     const modeRef = useRef(mode);
     const phoneRef = useRef(phone);
@@ -151,7 +151,7 @@ export function useLoginDialogViewModel({
             sendingOtpRef.current = true;
             setIsSendingOtp(true);
             try {
-                await onLogin?.(phoneValue);
+                await onSignin?.(phoneValue);
             } finally {
                 sendingOtpRef.current = false;
                 setIsSendingOtp(false);

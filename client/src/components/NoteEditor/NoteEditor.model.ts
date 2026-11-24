@@ -1,4 +1,5 @@
-import type { JSONContent } from '@tiptap/core';
+import type { Editor, JSONContent } from '@tiptap/core';
+import { isInTable, selectedRect } from '@tiptap/pm/tables';
 import type { Theme } from '@mui/material/styles';
 import { NOTE_MAX_LENGTH } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
@@ -38,11 +39,7 @@ export function tableFromNoteSelection(selected: string): JSONContent | null {
     const text = selected.trim();
     let rows: string[][];
     if (!text) {
-        rows = [
-            ['Header 1', 'Header 2', 'Header 3'],
-            ['Cell', 'Cell', 'Cell'],
-            ['Cell', 'Cell', 'Cell'],
-        ];
+        rows = Array.from({ length: 3 }, () => ['', '', '']);
     } else {
         const lines = text
             .split('\n')
@@ -85,10 +82,23 @@ export function tableFromNoteSelection(selected: string): JSONContent | null {
     };
 }
 
+export function readNoteTableSelection(editor: Editor) {
+    if (!isInTable(editor.state)) return null;
+    const { top, left, tableStart, map } = selectedRect(editor.state);
+    return { row: top, column: left, tableStart, rows: map.height, columns: map.width };
+}
+
 export const noteEditorSx = {
     flex: 1,
     minHeight: 0,
     overflow: 'auto',
+    '&[data-note-empty] .tiptap::before': {
+        content: '"Take a note..."',
+        position: 'absolute',
+        insetInline: (theme: Theme) => theme.spacing(1.5),
+        color: 'text.disabled',
+        pointerEvents: 'none',
+    },
     '& .tiptap': {
         p: 1.5,
         minHeight: '100%',
@@ -104,20 +114,17 @@ export const noteEditorSx = {
             direction: 'rtl',
         },
         '& p': { mt: 0, mb: 0.5 },
-        '& > p:only-child:has(> br.ProseMirror-trailingBreak:only-child)': {
-            position: 'relative',
-            '&::before': {
-                content: '"Take a note..."',
-                position: 'absolute',
-                insetInline: 0,
-                color: 'text.disabled',
-                pointerEvents: 'none',
-            },
+        position: 'relative',
+        '& ul, & ol': { paddingInline: '20px', mt: 0, mb: 0.5 },
+        '& li': { mb: 0.25, direction: 'var(--note-list-direction)' },
+        '& li:has(> [style*="text-align:"]:first-child, > div > [style*="text-align:"]:first-child)': {
+            direction: 'ltr',
         },
-        '& ul, & ol': { paddingInlineStart: '20px', mt: 0, mb: 0.5 },
-        '& li': { mb: 0.25 },
+        '& li:has(> [style*="text-align: right"]:first-child, > div > [style*="text-align: right"]:first-child)': {
+            direction: 'rtl',
+        },
         '& li p': { m: 0 },
-        '& ul[data-type="taskList"]': { listStyle: 'none', paddingInlineStart: 0 },
+        '& ul[data-type="taskList"]': { listStyle: 'none', paddingInline: 0 },
         '& ul[data-type="taskList"] > li': { display: 'flex', alignItems: 'flex-start', gap: 0.75 },
         '& ul[data-type="taskList"] > li > label': { flex: '0 0 auto', userSelect: 'none', lineHeight: 1.7 },
         '& ul[data-type="taskList"] > li > label input': {
@@ -154,9 +161,20 @@ export const noteEditorSx = {
         '& a': { color: 'primary.main', textDecoration: 'underline' },
         '& img': { maxWidth: '100%', height: 'auto' },
         '& mark': { bgcolor: 'primary.main', color: 'primary.contrastText', px: 0.25, borderRadius: '2px' },
-        '& table': { borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed', my: 1 },
-        '& td, & th': {
+        '& .tableWrapper': { display: 'flex', flexDirection: 'column', maxWidth: '100%', overflowX: 'auto', my: 1 },
+        '& table': {
+            borderCollapse: 'separate',
+            borderSpacing: 0,
             border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 1,
+            overflow: 'hidden',
+            width: '100%',
+            tableLayout: 'fixed',
+        },
+        '& td, & th': {
+            borderInlineEnd: '1px solid',
+            borderBottom: '1px solid',
             borderColor: 'divider',
             px: 0.75,
             py: 0.5,
@@ -164,6 +182,8 @@ export const noteEditorSx = {
             position: 'relative',
             minWidth: '1em',
         },
+        '& tr > :last-child': { borderInlineEnd: 0 },
+        '& tbody > tr:last-child > *': { borderBottom: 0 },
         '& th': { bgcolor: 'action.hover', fontWeight: 700 },
         '& .selectedCell::after': {
             content: '""',

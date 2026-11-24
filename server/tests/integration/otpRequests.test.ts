@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { redis } from 'config/cache.config';
-import { issueOtp } from 'modules/authenticate/otp/otp.service';
+import { issueOtp, signinWithOtp } from 'modules/authenticate/otp/otp.service';
 import { verify } from 'modules/authenticate/otp/otp.store';
 import { createScope, createEmployee } from '../fixtures';
 
@@ -18,7 +18,7 @@ let scope = createScope();
 const phones: string[] = [];
 
 const registeredPhone = async () => {
-    const employee = await createEmployee(scope, 'otp dedupe');
+    const employee = await createEmployee(scope, 'OTP sign-in');
     const row = await import('config/database.config').then(({ prisma }) =>
         prisma.employee.findUniqueOrThrow({ where: { id: employee.id }, select: { phone: true } }),
     );
@@ -40,6 +40,7 @@ afterEach(async () => {
             `otp:version:${phone}`,
         );
     }
+    vi.unstubAllEnvs();
     sent.length = 0;
     await scope.cleanup();
     scope = createScope();
@@ -77,15 +78,23 @@ describe('OTP replacement and quotas', () => {
         await expect(verify(phone, latest)).resolves.toBeNull();
     });
 
-    it('sends a new code straight after a successful sign-in', async () => {
+    it('signs in with the latest code using the real employee lookup', async () => {
+        vi.stubEnv('JWT_ACCESS_SECRET', 'otp-integration-access');
+        vi.stubEnv('JWT_REFRESH_SECRET', 'otp-integration-refresh');
         const phone = await registeredPhone();
-        await issueOtp(phone);
-        await verify(phone, (await codeOf(phone))!);
-
-        await issueOtp(phone);
-
-        expect(sendsTo(phone)).toBe(2);
-        expect(await codeOf(phone)).not.toBeNull();
+        const employeeId = scope.employeeIds.at(-1)!;
+        const device = 'otp-integration-device';
+        try {
+            await issueOtp(phone);
+            const result = await signinWithOtp(phone, (await codeOf(phone))!, device);
+            expect(result.data.employee).toMatchObject({ id: employeeId, phone, phone_code: '+1' });
+            expect(result.auth.access_token).toBeTruthy();
+            expect(result.auth.refresh_token).toBeTruthy();
+            await expect(issueOtp(phone)).resolves.toHaveProperty('expiresAt');
+            expect(sendsTo(phone)).toBe(2);
+        } finally {
+            await redis.del(`refresh:${employeeId}:${device}`, `user:${employeeId}`, `perms:${employeeId}`);
+        }
     });
 
     it('still answers an unregistered number with an error, not a duplicate success', async () => {

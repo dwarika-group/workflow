@@ -24,7 +24,7 @@ export interface AuthContextValue {
     user: AuthUser | null;
     permissions: Permission[] | undefined;
     pendingPermissions: Permission[] | null;
-    logout: () => void;
+    signout: () => void;
     setNote: (note: string) => void;
     setPermissions: (permissions: Permission[]) => void;
     setPendingPermissions: (permissions: Permission[] | null) => void;

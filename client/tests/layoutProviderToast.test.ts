@@ -33,7 +33,7 @@ vi.mock('providers/LayoutProvider/LayoutProvider.model', () => ({ APPBAR_HEIGHT:
 vi.mock('providers/LayoutProvider/LayoutProvider.viewmodel', () => ({
     useSearchViewModel: () => ({}),
     useResponsiveDrawers: () => {},
-    useSessionSync: () => ({ logoutDisabled: false, handleLogout: vi.fn() }),
+    useSessionSync: () => ({ signoutDisabled: false, handleSignout: vi.fn() }),
 }));
 vi.mock('providers/LayoutProvider/useAccountPreview', async () => {
     const { useToastContext } = await import('providers/ToastProvider');

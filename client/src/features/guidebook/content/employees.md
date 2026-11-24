@@ -22,6 +22,7 @@ Each employee appears as a card. It shows their photo, name, designation, depart
 
 - Cards are listed in the order the employees were added, oldest first.
 - Both tabs update live when anyone creates, edits, deactivates or reactivates an employee.
+- The dot on an employee photo shows **Online**, **Idle** or **Offline**. Hover over the photo to see the status and, when available, how long the person has been offline.
 
 **Search**
 
@@ -44,7 +45,9 @@ On the Inactive tab, the only action is **Reactivate** (needs Write access). Ina
 
 # Chapter 2 — Viewing a Profile
 
-To open a full profile:
+To see your own record, open your account menu at the bottom of the main menu and choose **Preview**. This works without access to Employees.
+
+To open another employee’s full profile:
 
 1. Tap the options menu on an **active** employee card.
 2. Select **Preview**.

@@ -128,10 +128,10 @@ If an administrator changes your modules while you are signed in, the app update
 
 To sign out:
 
-1. Tap your **profile avatar** in the top right corner. Hover over it to see **Account**. On a computer, your name and designation appear beside it.
-2. In the menu, select **Logout**.
+1. Open the main menu and select your name or photo at the bottom.
+2. Select **Signout**.
 
-On a phone or narrow window, the same menu also has **Note** (see Chapter 5).
+The same menu shows the build number and has **Preview** for your own employee record. You can use **Preview** even if you do not have access to Employees.
 
 After you sign out:
 
@@ -139,7 +139,7 @@ After you sign out:
 - Your session is cleared from this device. This includes the phone number the app remembered.
 - Other tabs of the same browser that have the app open are signed out too.
 
-**Logout** is disabled while the app is still busy. That means either:
+**Signout** is disabled while the app is still busy. That means either:
 
 - a message is showing at the bottom of the screen, such as an **Undo** prompt; or
 - your changes are still waiting to be sent to the server.
@@ -210,20 +210,15 @@ How the limit works:
 - The cooldown belongs to your phone number. Trying another device does not help.
 - The countdown still shows if you reload the page.
 - Wrong codes are counted per phone number.
-- The count starts over only after 5 minutes without a wrong code.
+- Wrong attempts expire five minutes after the first wrong code. A successful verification clears the count.
 - Asking for a fresh code in between does not reset the count.
 
 ## 4.5 Too Many Code Requests
 
-You can request a code **3 times** in a row.
+You can request up to **3 codes** per phone number in a five-minute window.
 
-- The fourth request is refused. **Too many OTP requests made.** appears in a **Just a moment** window with a countdown.
-- Further requests are blocked for **5 minutes**.
-- The count starts over after 5 minutes without a request.
-- A request made within 30 seconds of the last one, such as a double tap, does not count and sends nothing.
-- Like the cooldown in 4.4, the block applies to your phone number, not to one device.
-
-Wait for the countdown to end, then try again.
+- The fourth request is refused. **Too many OTP requests made.** appears in a **Just a moment** window with the time left.
+- Only the newest code works. Once the countdown ends, you can request another.
 
 ## 4.6 Code Not Received
 
@@ -293,7 +288,7 @@ Your account includes a personal note. Use it for anything you want to keep clos
 | Where you are | How to open it |
 | --- | --- |
 | Computer or wide window | Use the button at the far right of the top bar, beside your profile avatar. Its tooltip reads **Open note** (or **Close note** while the note is open). |
-| Phone or narrow window | Tap your profile avatar and choose **Note**. |
+| Phone or narrow window | Tap your profile photo in the top bar. |
 
 - On a computer, the note sits in a panel on the right. The app remembers whether you left it open or closed.
 - On a phone, the panel slides in over the page. Tap outside it to close it.
@@ -302,9 +297,19 @@ Your account includes a personal note. Use it for anything you want to keep clos
 
 Tap into the text area and type. It shows **Take a note...** while it is empty.
 
-- The note saves by itself when you click or tap away from it, or switch to another tab or app.
+- The note saves automatically as you type. Clicking or tapping away also sends any pending change.
 - There is no save button.
 - If you change the note on another device or tab, the new text appears here automatically.
 - If that change arrives while you are typing, your text stays. You see **Changes were made from another device.** instead.
 
 Formatting is explained in the Note guide.
+
+---
+
+# Chapter 6 — Locking the App
+
+- Select **Set up PIN** in your account menu or tap the lock button beside your account. Verify the code sent to your phone. Enter four digits, then re-enter the PIN in the second row.
+- Tap the lock button to lock the app. The app also locks when your account goes offline. Enter your PIN to unlock it.
+- Use **Forgot** on the lock screen to reset your PIN. Open **Locking** in the account menu to change or remove a PIN. Each action requires a fresh verification code.
+- You can request up to three codes for each PIN action per signed-in session. Only the most recent code works for that action.
+- Three incorrect PIN attempts start a cooldown. The countdown resumes if you reload the page.

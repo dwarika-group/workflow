@@ -198,6 +198,8 @@ After submitting:
 
 ## 4.2 Modifying a Closure
 
+Past closures cannot be modified or withdrawn. Today’s and future closures are editable with the usual permissions.
+
 1. Tap the options menu on a closure entry.
 2. Select **Modify**. The edit form (**Modify closure**) opens.
 
@@ -293,6 +295,8 @@ After submitting:
 - If you tap **Undo**, the entries are removed. The form reopens with your data pre-filled.
 
 ## 5.2 Modifying a Leave Entry
+
+Past leaves cannot be modified or withdrawn. Today’s and future leaves are editable with the usual permissions.
 
 1. Tap the options menu on a leave entry.
 2. Select **Modify**. The edit form (**Modify leave**) opens.

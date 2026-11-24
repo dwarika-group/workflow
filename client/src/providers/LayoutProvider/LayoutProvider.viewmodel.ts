@@ -225,7 +225,7 @@ export function useResponsiveDrawers() {
 }
 
 export function useSessionSync() {
-    const { user, permissions, logout, setPermissions, updateUser } = useAuthContext();
+    const { user, permissions, signout, setPermissions, updateUser } = useAuthContext();
     const { setEmployees, subscribeEmployeeUpdated, subscribeSessionInvalidated } = useEmployeeContext();
     const { setWeeks, setHolidays, setClosures, setLeaves } = useCalendarContext();
     const userRef = useRef(user);
@@ -307,23 +307,23 @@ export function useSessionSync() {
         queueSignal.requestClear();
         queueSignal.requestSessionWipe();
         void operationQueue.clear();
-        logout();
+        signout();
         setEmployees([]);
         setWeeks([]);
         setHolidays([]);
         setClosures([]);
         setLeaves([]);
-    }, [logout, setEmployees, setWeeks, setHolidays, setClosures, setLeaves]);
+    }, [signout, setEmployees, setWeeks, setHolidays, setClosures, setLeaves]);
 
     useEffect(() => subscribeSessionInvalidated(wipeSession), [subscribeSessionInvalidated, wipeSession]);
 
-    const logoutDisabled = undoQueuePending > 0 || opQueuePending;
-    const handleLogout = useCallback(() => {
-        if (logoutDisabled) return;
+    const signoutDisabled = undoQueuePending > 0 || opQueuePending;
+    const handleSignout = useCallback(() => {
+        if (signoutDisabled) return;
         wipeSession();
-    }, [logoutDisabled, wipeSession]);
+    }, [signoutDisabled, wipeSession]);
 
-    return { logoutDisabled, handleLogout };
+    return { signoutDisabled, handleSignout };
 }
 
 export function useBusyIndicator(isBusy: boolean) {

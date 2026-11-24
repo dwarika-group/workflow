@@ -58,7 +58,7 @@ const attemptsError = (releaseAt: number) => err('Too many incorrect attempts ma
 export async function issueCode(scope: string, version: string | null = null, sessionExpiresAt?: number) {
     const now = Math.floor(Date.now() / 1000);
     const window = sessionExpiresAt === undefined ? OTP_TTL : sessionExpiresAt - now;
-    if (window <= 0) throw err('Your login has expired. Sign in again.', 403);
+    if (window <= 0) throw err('Your session has expired. Sign in again.', 403);
     const code = crypto.randomInt(10_000);
     const keys = otpKeys(scope);
     const [status, value] = (await redis.eval(

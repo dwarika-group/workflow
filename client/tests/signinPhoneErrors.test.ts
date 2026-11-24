@@ -14,7 +14,7 @@ async function requestOtpWith(response: Response) {
     return AuthService.requestOTP({ phone: '7029015143' });
 }
 
-describe('login phone errors', () => {
+describe('signin phone errors', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
     });

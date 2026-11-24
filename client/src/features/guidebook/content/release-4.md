@@ -19,7 +19,7 @@ As with every update, you need to sign in again after updating.
 
 **Your account**
 
-- At the bottom of the main menu, select your name or photo to see the app's build number, preview your employee record, manage locking or log out.
+- At the bottom of the main menu, select your name or photo to see the app's build number, preview your employee record, manage locking or sign out.
 - **Preview** opens your own record even if you do not have access to the Employees module.
 - On a phone, tap the app logo to open the menu or tap your profile photo to open Note.
 - The menu and Note drawer remember their positions after you sign out and sign back in.

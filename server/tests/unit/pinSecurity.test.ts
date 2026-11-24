@@ -185,7 +185,7 @@ import {
 } from 'modules/authenticate/pin/pin.service';
 import { consumeProof } from 'modules/authenticate/pin/pin.store';
 import { setup as setupController } from 'modules/authenticate/pin/pin.controller';
-import { verify as verifySignInOtp } from 'modules/authenticate/otp/otp.store';
+import { verify as verifySigninOtp } from 'modules/authenticate/otp/otp.store';
 import { shapeListEmployee, shapeSocketEmployee } from 'modules/employees/employees.view';
 import { buildUserShape } from 'util/user.util';
 import pinRoutes from 'modules/authenticate/pin/pin.routes';
@@ -336,10 +336,10 @@ describe('PIN unlock security', () => {
 });
 
 describe('OTP verification for PIN changes', () => {
-    it('sends to the authenticated account and keeps PIN OTPs separate from login, other actions, and devices', async () => {
+    it('sends to the authenticated account and keeps PIN OTPs separate from signin, other actions, and devices', async () => {
         const code = await requestCode('change');
         expect(fake.notifications[0]).toMatchObject({ phone: '+917000000000', email: 'self@example.com' });
-        await expect(verifySignInOtp(fake.employee!.phone, code)).rejects.toMatchObject({ code: 401 });
+        await expect(verifySigninOtp(fake.employee!.phone, code)).rejects.toMatchObject({ code: 401 });
         await expect(verifyPinOtp('self', 'device', 'remove', code)).rejects.toMatchObject({ code: 422 });
         await expect(verifyPinOtp('self', 'other-device', 'change', code)).rejects.toMatchObject({ code: 422 });
         await expect(verifyPinOtp('self', 'device', 'change', code)).resolves.toMatchObject({

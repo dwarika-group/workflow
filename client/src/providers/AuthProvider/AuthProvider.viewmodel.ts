@@ -3,7 +3,7 @@ import { apiInterceptor, operationQueue } from 'services/apiClient';
 import { useLocalStorage, LocalKey } from 'hooks/useLocalStorage';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { AuthService } from 'services/AuthService';
-import { LoginMode } from 'components/Dialog/LoginDialog';
+import { SigninMode } from 'components/Dialog/SigninDialog';
 import { DEFAULT_COUNTDOWN_MS } from 'components/Dialog/RestrictDialog/RestrictDialog.model';
 import type { AuthContextValue, AuthUser, Permission } from './AuthProvider.types';
 
@@ -46,15 +46,15 @@ export function useAuthViewModel() {
     const [permissions, setPermissions] = useState<Permission[] | undefined>(undefined);
     const [pendingPermissions, setPendingPermissions] = useState<Permission[] | null>(null);
 
-    const [loginOpen, setLoginOpen] = useState(false);
-    const [loginMode, setLoginMode] = useState<typeof LoginMode.OTP_GENERATE | typeof LoginMode.OTP_VERIFY>(
-        LoginMode.OTP_GENERATE,
+    const [signinOpen, setSigninOpen] = useState(false);
+    const [signinMode, setSigninMode] = useState<typeof SigninMode.OTP_GENERATE | typeof SigninMode.OTP_VERIFY>(
+        SigninMode.OTP_GENERATE,
     );
-    const [loginError, setLoginError] = useState(false);
+    const [signinError, setSigninError] = useState(false);
     const [phoneRejected, setPhoneRejected] = useState(false);
-    const [loginPhone, setLoginPhone] = useState('');
-    const [loginServerMessage, setLoginServerMessage] = useState('');
-    const [loginErrorKey, setLoginErrorKey] = useState(0);
+    const [signinPhone, setSigninPhone] = useState('');
+    const [signinServerMessage, setSigninServerMessage] = useState('');
+    const [signinErrorKey, setSigninErrorKey] = useState(0);
     const [otpExpiresAt, setOtpExpiresAt] = useState<number | undefined>(undefined);
 
     const [restrictions, setRestrictions] = useState<Restrictions>(() => readRestrictions(storage));
@@ -102,30 +102,30 @@ export function useAuthViewModel() {
             setUser(null);
             setPermissions(undefined);
             setPendingPermissions(null);
-            setLoginMode(LoginMode.OTP_GENERATE);
-            setLoginPhone('');
-            setLoginServerMessage(serverMessage);
+            setSigninMode(SigninMode.OTP_GENERATE);
+            setSigninPhone('');
+            setSigninServerMessage(serverMessage);
             setOtpExpiresAt(undefined);
-            setLoginError(false);
+            setSigninError(false);
             setPhoneRejected(false);
-            setLoginOpen(true);
+            setSigninOpen(true);
         },
         [storage],
     );
 
-    const logout = useCallback(() => {
-        void AuthService.logout();
+    const signout = useCallback(() => {
+        void AuthService.signout();
         resetAuthState();
         try {
             const ch = new BroadcastChannel('app:auth');
-            ch.postMessage({ type: 'logout' });
+            ch.postMessage({ type: 'signout' });
             ch.close();
         } catch {}
     }, [resetAuthState]);
 
     const applySession = useCallback((session: { employee: AuthUser; permissions: Permission[] }) => {
         apiInterceptor.resetSession();
-        setLoginOpen(false);
+        setSigninOpen(false);
         setUser(session.employee);
         setPermissions(session.permissions);
     }, []);
@@ -138,7 +138,7 @@ export function useAuthViewModel() {
             }
             if (result.networkError) return;
             apiInterceptor.forceExpire();
-            setLoginOpen(true);
+            setSigninOpen(true);
         });
     }, [applySession]);
 
@@ -149,7 +149,7 @@ export function useAuthViewModel() {
 
         const phone = storage.get(LocalKey.auth.phone, '');
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        if (phone) setLoginPhone(phone);
+        if (phone) setSigninPhone(phone);
 
         void attemptSessionRefresh();
     }, [attemptSessionRefresh, storage]);
@@ -157,7 +157,7 @@ export function useAuthViewModel() {
     useEffect(() => {
         const channel = new BroadcastChannel('app:auth');
         channel.onmessage = (event) => {
-            if (event.data?.type !== 'logout') return;
+            if (event.data?.type !== 'signout') return;
             resetAuthState();
         };
         return () => channel.close();
@@ -193,7 +193,7 @@ export function useAuthViewModel() {
                 });
         });
 
-        const unsubSessionExpired = apiInterceptor.subscribeSessionExpired(logout);
+        const unsubSessionExpired = apiInterceptor.subscribeSessionExpired(signout);
 
         return () => {
             unsubRateLimit();
@@ -201,7 +201,7 @@ export function useAuthViewModel() {
             unsubServerDown();
             unsubSessionExpired();
         };
-    }, [applySession, logout, setRestriction]);
+    }, [applySession, signout, setRestriction]);
 
     const restriction =
         restrictions.server_down ??
@@ -215,55 +215,55 @@ export function useAuthViewModel() {
         if (restriction.type === 'server_down') void attemptSessionRefresh();
     }, [restriction, setRestriction, attemptSessionRefresh]);
 
-    const handleLogin = async (phone: string): Promise<boolean> => {
-        setLoginPhone(phone);
+    const handleSignin = async (phone: string): Promise<boolean> => {
+        setSigninPhone(phone);
         storage.set(LocalKey.auth.phone, phone);
         setPhoneRejected(false);
-        setLoginError(false);
+        setSigninError(false);
         try {
             const res = await AuthService.requestOTP({ phone });
             if (!res.success) {
-                setLoginServerMessage(res.message);
-                setLoginError(true);
+                setSigninServerMessage(res.message);
+                setSigninError(true);
                 setPhoneRejected(res.phoneRejected);
-                setLoginMode(LoginMode.OTP_GENERATE);
-                setLoginErrorKey((k) => k + 1);
+                setSigninMode(SigninMode.OTP_GENERATE);
+                setSigninErrorKey((k) => k + 1);
                 return false;
             }
             setOtpExpiresAt(res.expiresAt);
-            setLoginServerMessage(res.message);
-            setLoginMode(LoginMode.OTP_VERIFY);
+            setSigninServerMessage(res.message);
+            setSigninMode(SigninMode.OTP_VERIFY);
             return true;
         } catch {
-            setLoginServerMessage('Something went wrong. Please try again.');
-            setLoginMode(LoginMode.OTP_GENERATE);
-            setLoginErrorKey((k) => k + 1);
+            setSigninServerMessage('Something went wrong. Please try again.');
+            setSigninMode(SigninMode.OTP_GENERATE);
+            setSigninErrorKey((k) => k + 1);
             return false;
         }
     };
 
     const handleVerify = async (otp: string): Promise<boolean> => {
         try {
-            setLoginError(false);
-            const res = await AuthService.verifyOTP({ phone: loginPhone, otp });
+            setSigninError(false);
+            const res = await AuthService.verifyOTP({ phone: signinPhone, otp });
             if (!res.success || !res.session) {
-                setLoginServerMessage(res.message);
+                setSigninServerMessage(res.message);
                 if (res.expired) {
-                    setLoginMode(LoginMode.OTP_GENERATE);
+                    setSigninMode(SigninMode.OTP_GENERATE);
                     setOtpExpiresAt(undefined);
                     return true;
                 }
-                setLoginError(true);
+                setSigninError(true);
                 return false;
             }
             storage.remove(LocalKey.auth.pinUnlock);
             applySession(res.session);
-            setLoginOpen(false);
+            setSigninOpen(false);
             setOtpExpiresAt(undefined);
             return true;
         } catch {
-            setLoginServerMessage('Something went wrong. Please try again.');
-            setLoginError(true);
+            setSigninServerMessage('Something went wrong. Please try again.');
+            setSigninError(true);
             return false;
         }
     };
@@ -276,46 +276,46 @@ export function useAuthViewModel() {
             user: resolvedUser,
             permissions,
             pendingPermissions,
-            logout,
+            signout,
             setNote,
             setPermissions,
             setPendingPermissions,
             updateUser,
         }),
-        [resolvedUser, permissions, pendingPermissions, logout, setNote, setPermissions, updateUser],
+        [resolvedUser, permissions, pendingPermissions, signout, setNote, setPermissions, updateUser],
     );
 
-    const loginDialog = {
-        isOpen: loginOpen,
-        mode: loginMode,
-        phone: loginPhone,
+    const signinDialog = {
+        isOpen: signinOpen,
+        mode: signinMode,
+        phone: signinPhone,
         otpExpiresAt,
-        textData: { serverMessage: loginServerMessage, error: loginError, phoneRejected },
-        errorKey: loginErrorKey,
-        onLogin: handleLogin,
+        textData: { serverMessage: signinServerMessage, error: signinError, phoneRejected },
+        errorKey: signinErrorKey,
+        onSignin: handleSignin,
         onVerify: handleVerify,
         onBack: () => {
-            setLoginMode(LoginMode.OTP_GENERATE);
+            setSigninMode(SigninMode.OTP_GENERATE);
             setOtpExpiresAt(undefined);
-            setLoginServerMessage('');
-            setLoginError(false);
+            setSigninServerMessage('');
+            setSigninError(false);
             setPhoneRejected(false);
         },
         onExpire: () => {
-            setLoginMode(LoginMode.OTP_GENERATE);
+            setSigninMode(SigninMode.OTP_GENERATE);
             setOtpExpiresAt(undefined);
-            setLoginServerMessage('Your OTP was expired.');
+            setSigninServerMessage('Your OTP was expired.');
         },
     };
 
     const restrictDialog = {
         isOpen: Boolean(restriction),
-        mode: restriction?.type === 'clock_skew' ? LoginMode.TIME_DILATION : LoginMode.RATE_LIMIT,
+        mode: restriction?.type === 'clock_skew' ? SigninMode.TIME_DILATION : SigninMode.RATE_LIMIT,
         textData: { serverMessage: restriction?.message ?? '' },
         releasedAt,
         onExpire: handleExhaust,
         onBack: restriction?.type === 'session_limit' ? () => dismissSessionLimit(true) : undefined,
     };
 
-    return { contextValue, loginDialog, restrictDialog };
+    return { contextValue, signinDialog, restrictDialog };
 }

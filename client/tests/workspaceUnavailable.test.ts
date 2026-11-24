@@ -51,8 +51,8 @@ describe('loading Workspace tasks for a blueprint that cannot be opened', () => 
         expect(await loadFailure()).not.toBeInstanceOf(WorkspaceUnavailableError);
     });
 
-    it('treats an expired login as a normal failure, so the chosen blueprint is kept', async () => {
-        failWith({ message: 'Your login has expired.' });
+    it('treats an expired signin as a normal failure, so the chosen blueprint is kept', async () => {
+        failWith({ message: 'Your session has expired.' });
         expect(await loadFailure()).not.toBeInstanceOf(WorkspaceUnavailableError);
     });
 });

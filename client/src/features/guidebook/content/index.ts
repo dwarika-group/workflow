@@ -17,19 +17,19 @@ const guides: GuideDefinition[] = [
         title: 'Account',
         description:
             'Sign in and manage your session. Access your personal note from here — a private space to jot down quick reminders and keep important information within reach.',
-        date: '06-11-2026',
+        date: '24-11-2026',
         file: 'account.md',
-        chapters: 5,
+        chapters: 6,
         type: 'basics',
     },
     {
         key: 'note',
         title: 'Note',
         description:
-            'A Markdown formatting and syntax guide with a cheat sheet for your personal note. Learn to use headings, bold, italic, lists, links, and code blocks to keep your notes readable and well structured.',
-        date: '30-10-2026',
+            'Write and format a private note with the visual editor. Add lists, checklists, links and tables. Your note saves automatically and syncs between your devices.',
+        date: '24-11-2026',
         file: 'note.md',
-        chapters: 11,
+        chapters: 5,
         type: 'basics',
     },
     {
@@ -48,7 +48,7 @@ const guides: GuideDefinition[] = [
         title: 'Chainlists',
         description:
             'Track live progress on a project’s timeline, resolve steps as they come due, and choose doers when needed. Work pending tasks from Workspace, or accept submissions through a public link or API.',
-        date: '13-11-2026',
+        date: '24-11-2026',
         file: 'chainlists.md',
         chapters: 9,
         type: 'others',
@@ -59,7 +59,7 @@ const guides: GuideDefinition[] = [
         title: 'Pipelines',
         description:
             'Design reusable blueprints made of ordered steps, chain them into larger workflows, and attach a submission form. Assign doers and durations, then schedule projects to run once or on a recurring basis.',
-        date: '13-11-2026',
+        date: '24-11-2026',
         file: 'pipelines.md',
         chapters: 7,
         type: 'others',
@@ -92,7 +92,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Create and manage employee records, roles, permissions, and documents in one place. Keep each profile current with designations and access levels, and onboard or offboard team members as needed.',
-        date: '13-11-2026',
+        date: '24-11-2026',
         file: 'employees.md',
         chapters: 7,
         type: 'basics',
@@ -114,7 +114,7 @@ const guides: GuideDefinition[] = [
         title: 'Timetables',
         description:
             'Configure the working calendar by defining weeks, public holidays, closures and employee leaves. Set the standard schedule to keep attendance, payroll, and performance data accurate and consistent.',
-        date: '13-11-2026',
+        date: '24-11-2026',
         file: 'timetables.md',
         chapters: 6,
         type: 'others',
@@ -124,7 +124,7 @@ const guides: GuideDefinition[] = [
         key: 'release-4',
         title: 'Release 4',
         description:
-            'The fourth release, with employee status, account preview and PIN locking, a visual note editor, and updates to Chainlists and Timetables.',
+            'The fourth release, with every change after Release 3. Employee status updates live across the app, you can lock the app with a PIN, and notes now have a visual editor.',
         date: '19-11-2026',
         file: 'release-4.md',
         chapters: 6,

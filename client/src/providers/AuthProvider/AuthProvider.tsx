@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { hasModuleAccess, resolveModuleMode } from './AuthProvider.model';
 import type { ModuleMode } from './AuthProvider.model';
 import { useAuthViewModel } from './AuthProvider.viewmodel';
-import { LoginDialog } from 'components/Dialog/LoginDialog';
+import { SigninDialog } from 'components/Dialog/SigninDialog';
 import type { AuthContextValue, Permission } from './AuthProvider.types';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -40,13 +40,13 @@ export function useModuleMode(module: Permission['module']): ModuleMode {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const { contextValue, loginDialog, restrictDialog } = useAuthViewModel();
+    const { contextValue, signinDialog, restrictDialog } = useAuthViewModel();
 
     return (
         <AuthContext.Provider value={contextValue}>
             {children}
-            <LoginDialog {...loginDialog} />
-            <LoginDialog {...restrictDialog} />
+            <SigninDialog {...signinDialog} />
+            <SigninDialog {...restrictDialog} />
         </AuthContext.Provider>
     );
 }

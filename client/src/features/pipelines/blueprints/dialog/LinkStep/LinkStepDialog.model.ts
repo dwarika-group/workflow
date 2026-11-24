@@ -8,7 +8,7 @@ export const FORMULA_MAX_CHARS = 250;
 export const MAX_FORMULA_FIELDS = 10;
 
 export const LINK_STEP_SETTINGS = [
-    { key: 'async', name: 'Async Mode', description: 'Start the next step immediately instead of waiting' },
+    { key: 'async', name: 'Async Mode', description: 'Start the next step immediately instead of blocking' },
     {
         key: 'independentForm',
         name: 'Independent Form',

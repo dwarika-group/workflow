@@ -5,16 +5,16 @@ import SmsIcon from '@mui/icons-material/SmsTwoTone';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForwardTwoTone';
 import { TooltipButton } from 'components';
 import { APP_SPACING } from 'config/theme';
-import { OTP_BOX_SIZE, PHONE_MAX_LENGTH, CONTENT_WIDTH, APP_SPACING_PX, LoginMode } from './LoginDialog.model';
-import { useLoginDialogViewModel } from './LoginDialog.viewmodel';
-import type { LoginDialogProps } from './LoginDialog.types';
-import { LoginDialogFrame } from './LoginDialogFrame';
+import { OTP_BOX_SIZE, PHONE_MAX_LENGTH, CONTENT_WIDTH, APP_SPACING_PX, SigninMode } from './SigninDialog.model';
+import { useSigninDialogViewModel } from './SigninDialog.viewmodel';
+import type { SigninDialogProps } from './SigninDialog.types';
+import { SigninDialogFrame } from './SigninDialogFrame';
 import { PhoneNumberPicker } from 'components';
 
-export function LoginDialog(props: LoginDialogProps) {
+export function SigninDialog(props: SigninDialogProps) {
     switch (props.mode) {
-        case LoginMode.RATE_LIMIT:
-        case LoginMode.TIME_DILATION:
+        case SigninMode.RATE_LIMIT:
+        case SigninMode.TIME_DILATION:
             return (
                 <RestrictDialog
                     isOpen={props.isOpen}
@@ -24,15 +24,15 @@ export function LoginDialog(props: LoginDialogProps) {
                     onBack={props.onBack}
                 />
             );
-        case LoginMode.PIN_GENERATE:
-        case LoginMode.PIN_VERIFY:
+        case SigninMode.PIN_GENERATE:
+        case SigninMode.PIN_VERIFY:
             return <PinInput {...props} />;
         default:
             return <OtpInput {...props} />;
     }
 }
 
-function OtpInput(props: LoginDialogProps) {
+function OtpInput(props: SigninDialogProps) {
     const {
         refs: { phoneInputRef, otpInputRefs },
         suppressed,
@@ -59,10 +59,10 @@ function OtpInput(props: LoginDialogProps) {
         handleOtpKeyDown,
         handleOtpPaste,
         handleOtpFocus,
-    } = useLoginDialogViewModel(props);
+    } = useSigninDialogViewModel(props);
 
     return (
-        <LoginDialogFrame
+        <SigninDialogFrame
             isOpen={props.isOpen}
             suppressed={suppressed}
             showBranding={props.showBranding}
@@ -185,6 +185,6 @@ function OtpInput(props: LoginDialogProps) {
                     </Typography>
                 </Stack>
             </Box>
-        </LoginDialogFrame>
+        </SigninDialogFrame>
     );
 }

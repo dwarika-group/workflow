@@ -29,7 +29,7 @@ describe('auth cookie scope', () => {
         vi.unstubAllEnvs();
     });
 
-    it('keeps the login tokens on the API host and shares only the CSRF cookie', async () => {
+    it('keeps the signin tokens on the API host and shares only the CSRF cookie', async () => {
         const cookies = await loadCookies('.workflow.example.com');
         const { res, calls } = recorder();
         cookies.setAccessCookie(res, 'access-token');
@@ -42,7 +42,7 @@ describe('auth cookie scope', () => {
         ]);
     });
 
-    it('removes domain-wide login cookies left by older versions', async () => {
+    it('removes domain-wide signin cookies left by older versions', async () => {
         const cookies = await loadCookies('.workflow.example.com');
         const { res, calls } = recorder();
         cookies.setAccessCookie(res, 'access-token');

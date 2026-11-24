@@ -54,8 +54,8 @@ export {
     useContentDialogServerErrors,
     ConfirmDialog,
     DateDialog,
-    LoginDialog,
-    LoginMode,
+    SigninDialog,
+    SigninMode,
     RestrictDialog,
 } from './Dialog';
 export type {
@@ -67,8 +67,8 @@ export type {
     ContentDialogServerErrors,
     ConfirmDialogProps,
     DateDialogProps,
-    LoginDialogProps,
-    LoginDialogMode,
+    SigninDialogProps,
+    SigninDialogMode,
     RestrictDialogProps,
 } from './Dialog';
 

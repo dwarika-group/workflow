@@ -1,10 +1,10 @@
-import type { LoginMode } from './LoginDialog.model';
+import type { SigninMode } from './SigninDialog.model';
 
-export type LoginDialogMode = (typeof LoginMode)[keyof typeof LoginMode];
+export type SigninDialogMode = (typeof SigninMode)[keyof typeof SigninMode];
 
-export interface LoginDialogProps {
+export interface SigninDialogProps {
     isOpen: boolean;
-    mode: LoginDialogMode;
+    mode: SigninDialogMode;
     phone?: string;
     phoneCode?: string;
     otpExpiresAt?: number;
@@ -12,10 +12,10 @@ export interface LoginDialogProps {
     showBranding?: boolean;
     pending?: boolean;
     onForgot?: () => void;
-    onLogout?: () => void;
-    logoutDisabled?: boolean;
+    onSignout?: () => void;
+    signoutDisabled?: boolean;
     releasedAt?: Date | null;
-    onLogin?: (phone: string) => Promise<boolean>;
+    onSignin?: (phone: string) => Promise<boolean>;
     onVerify?: (otp: string) => Promise<boolean>;
     onBack?: () => void;
     onExpire?: () => void;

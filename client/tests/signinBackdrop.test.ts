@@ -5,11 +5,11 @@ import {
     BACKDROP_SLIDE_MS,
     backdropAnimation,
     orderBackdropPhotos,
-} from 'components/Dialog/LoginDialog/LoginDialog.model';
+} from 'components/Dialog/SigninDialog/SigninDialog.model';
 
 const photoNumber = (url: string) => Number(/(\d+)\.jpg/.exec(url)?.[1]);
 
-describe('login backdrop slideshow', () => {
+describe('signin backdrop slideshow', () => {
     it('orders photos by their number, so 10.jpg comes after 9.jpg', () => {
         expect(
             orderBackdropPhotos({

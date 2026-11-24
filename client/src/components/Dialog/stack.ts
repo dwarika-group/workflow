@@ -4,7 +4,7 @@ import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
 
 export const DialogPriority = {
     RESTRICT: 0,
-    LOGIN: 1,
+    SIGNIN: 1,
     DEFAULT: 2,
 } as const;
 

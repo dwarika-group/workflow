@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { Avatar, Box, Dialog, DialogContent, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { hiddenDialogSx } from 'components/Dialog/stack';
-import { DIALOG_WIDTH, BACKDROP_PHOTOS, backdropAnimation } from './LoginDialog.model';
+import { DIALOG_WIDTH, BACKDROP_PHOTOS, backdropAnimation } from './SigninDialog.model';
 
-export function LoginDialogFrame({
+export function SigninDialogFrame({
     isOpen,
     suppressed,
     children,

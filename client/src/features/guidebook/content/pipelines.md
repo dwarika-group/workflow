@@ -314,6 +314,8 @@ More facts:
 
 ## 3.2 Previewing, Editing and Removing Steps
 
+Hover over the doers chip on a step to see each person’s full name, designation, photo and activity status.
+
 Each step card shows:
 
 - its number badge;

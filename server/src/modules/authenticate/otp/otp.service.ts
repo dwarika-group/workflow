@@ -26,7 +26,7 @@ export const issueOtp = async (phone: string): Promise<RequestOtpResult> => {
     return { expiresAt };
 };
 
-export const signInWithOtp = async (phone: string, otp: string, device: string): Promise<VerifyOtpResult> => {
+export const signinWithOtp = async (phone: string, otp: string, device: string): Promise<VerifyOtpResult> => {
     await verify(phone, otp);
 
     const user = await findEmployeeWithPermissionsByPhone(phone);

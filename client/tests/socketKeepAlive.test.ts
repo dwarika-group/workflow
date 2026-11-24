@@ -38,7 +38,7 @@ const connected = () => {
     socket.active = true;
     fake.emit('connect');
 };
-const loginRefused = () => {
+const signinRefused = () => {
     socket.connected = false;
     socket.active = false;
     fake.emit('connect_error', new Error('Authentication is required here.'));
@@ -82,20 +82,20 @@ describe('keepSocketAlive', () => {
         expect(socket.connect).toHaveBeenCalledTimes(1);
     });
 
-    it('renews the login and reconnects when the server refuses an expired one', async () => {
+    it('renews the signin and reconnects when the server refuses an expired one', async () => {
         connected();
-        loginRefused();
+        signinRefused();
 
         expect(tokens.triggerRefresh).toHaveBeenCalledTimes(1);
         await wait(0);
         expect(socket.connect).toHaveBeenCalledTimes(2);
     });
 
-    it('waits for the renewed login before reconnecting', async () => {
+    it('waits for the renewed signin before reconnecting', async () => {
         let finishRenewal: (ok: boolean) => void = () => {};
         tokens.acquireToken.mockReturnValueOnce(new Promise((resolve) => (finishRenewal = resolve)));
         connected();
-        loginRefused();
+        signinRefused();
 
         await wait(5_000);
         expect(socket.connect).toHaveBeenCalledTimes(1);
@@ -113,12 +113,12 @@ describe('keepSocketAlive', () => {
         expect(socket.connect).toHaveBeenCalledTimes(1);
     });
 
-    it('never gives up while the login keeps being refused, pausing longer each time up to 30 seconds', async () => {
+    it('never gives up while the signin keeps being refused, pausing longer each time up to 30 seconds', async () => {
         connected();
         const pauses = [0, 1_000, 2_000, 4_000, 8_000, 16_000, RECONNECT_DELAY_MAX_MS, RECONNECT_DELAY_MAX_MS];
 
         for (const [attempt, pause] of pauses.entries()) {
-            loginRefused();
+            signinRefused();
             if (pause > 0) {
                 await wait(pause - 1);
                 expect(socket.connect).toHaveBeenCalledTimes(attempt + 1);
@@ -131,21 +131,21 @@ describe('keepSocketAlive', () => {
 
     it('retries at once again after a connection gets through', async () => {
         connected();
-        loginRefused();
+        signinRefused();
         await wait(0);
-        loginRefused();
+        signinRefused();
         await wait(1_000);
         connected();
 
-        loginRefused();
+        signinRefused();
         await wait(0);
         expect(socket.connect).toHaveBeenCalledTimes(4);
     });
 
-    it('stays down once the login cannot be renewed, which signs the user out', async () => {
+    it('stays down once the signin cannot be renewed, which signs the user out', async () => {
         tokens.acquireToken.mockResolvedValue(false);
         connected();
-        loginRefused();
+        signinRefused();
 
         await wait(60_000);
         expect(socket.connect).toHaveBeenCalledTimes(1);
@@ -162,7 +162,7 @@ describe('keepSocketAlive', () => {
     it('tries again when the device comes back online or the tab is shown', async () => {
         tokens.acquireToken.mockResolvedValueOnce(false);
         connected();
-        loginRefused();
+        signinRefused();
         await wait(0);
         expect(socket.connect).toHaveBeenCalledTimes(1);
 
@@ -189,7 +189,7 @@ describe('keepSocketAlive', () => {
         connected();
         expect(onReconnect).not.toHaveBeenCalled();
 
-        loginRefused();
+        signinRefused();
         await wait(0);
         connected();
         expect(onReconnect).toHaveBeenCalledTimes(1);
@@ -197,7 +197,7 @@ describe('keepSocketAlive', () => {
 
     it('stops for good, including a retry already planned, when the app stops it', async () => {
         connected();
-        loginRefused();
+        signinRefused();
         stop();
         stop = () => {};
 

@@ -9,12 +9,12 @@ import { useSocketEvents } from 'hooks/useSocketEvents';
 import { PinService } from 'services/PinService';
 import type { PinMetadata, PinOtpAction } from 'services/PinService';
 import { failureMessage } from 'services/apiClient';
-import { LoginMode } from 'components/Dialog/LoginDialog/LoginDialog.model';
+import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
 import { hasPinUnlock, readPinReceipt } from './pinLock';
 import type { PinUnlockReceipt } from './pinLock';
 
-const LoginDialog = lazy(() =>
-    import('components/Dialog/LoginDialog').then(({ LoginDialog }) => ({ default: LoginDialog })),
+const SigninDialog = lazy(() =>
+    import('components/Dialog/SigninDialog').then(({ SigninDialog }) => ({ default: SigninDialog })),
 );
 
 type PinFlow =
@@ -43,12 +43,14 @@ const sameMetadata = (a: PinMetadata | null, b: PinMetadata) =>
 
 export function PinProvider({
     children,
-    onLogout,
-    logoutDisabled,
+    header,
+    onSignout,
+    signoutDisabled,
 }: {
     children: ReactNode;
-    onLogout: () => void;
-    logoutDisabled: boolean;
+    header?: ReactNode;
+    onSignout: () => void;
+    signoutDisabled: boolean;
 }) {
     const { user, updateUser } = useAuthContext();
     const employeeId = user!.id;
@@ -78,6 +80,9 @@ export function PinProvider({
     const locked =
         metadata === null ||
         (metadata.pin_enabled && (!hasPinUnlock(metadata, employeeId, receipt, Date.now()) || offline));
+
+    const [hasUnlocked, setHasUnlocked] = useState(!locked);
+    if (!locked && !hasUnlocked) setHasUnlocked(true);
 
     const clearReceipt = useCallback(() => {
         storage.remove(LocalKey.auth.pinUnlock);
@@ -276,10 +281,10 @@ export function PinProvider({
     };
     const mode =
         flow?.stage === 'otp'
-            ? LoginMode.OTP_VERIFY
+            ? SigninMode.OTP_VERIFY
             : flow?.stage === 'setup'
-              ? LoginMode.PIN_GENERATE
-              : LoginMode.PIN_VERIFY;
+              ? SigninMode.PIN_GENERATE
+              : SigninMode.PIN_VERIFY;
     const requestPending = flow?.stage === 'request';
     const back =
         flow && !busy
@@ -290,16 +295,17 @@ export function PinProvider({
             : undefined;
     return (
         <PinContext.Provider value={context}>
+            {hasUnlocked && header && <Box inert={locked || undefined}>{header}</Box>}
             <Box
                 inert={locked || undefined}
                 aria-hidden={locked || undefined}
                 sx={{ visibility: locked ? 'hidden' : 'visible' }}
             >
-                {children}
+                {hasUnlocked && children}
             </Box>
             {(flow || locked) && (
                 <Suspense fallback={null}>
-                    <LoginDialog
+                    <SigninDialog
                         key={mode}
                         isOpen
                         mode={mode}
@@ -311,7 +317,7 @@ export function PinProvider({
                         textData={{
                             serverMessage:
                                 error ||
-                                (mode === LoginMode.OTP_VERIFY
+                                (mode === SigninMode.OTP_VERIFY
                                     ? 'Enter the code sent.'
                                     : requestPending
                                       ? 'Sending your code…'
@@ -332,8 +338,8 @@ export function PinProvider({
                             setError('Your OTP code has expired.');
                         }}
                         onForgot={locked && !flow && metadata?.pin_enabled ? () => startOtp('reset') : undefined}
-                        onLogout={locked && !flow ? onLogout : undefined}
-                        logoutDisabled={logoutDisabled}
+                        onSignout={locked && !flow ? onSignout : undefined}
+                        signoutDisabled={signoutDisabled}
                     />
                 </Suspense>
             )}

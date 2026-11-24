@@ -11,7 +11,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import LogoutIcon from '@mui/icons-material/LogoutTwoTone';
+import SignoutIcon from '@mui/icons-material/LogoutTwoTone';
 import ViewIcon from '@mui/icons-material/VisibilityTwoTone';
 import BuildIcon from '@mui/icons-material/InfoTwoTone';
 import LockIcon from '@mui/icons-material/LockTwoTone';
@@ -26,10 +26,11 @@ import { avatarSx, shortenAppBarTitle, shortenAppBarSubtitle } from 'providers/L
 import { DRAWER_WIDTH, paperSx } from './MainDrawerLayout.model';
 
 interface MainDrawerLayoutProps {
-    onLogout: () => void;
-    logoutDisabled: boolean;
+    onSignout: () => void;
+    signoutDisabled: boolean;
     onAccount: () => Promise<void>;
     accountLoading: boolean;
+    hidden?: boolean;
     pinEnabled?: boolean;
     onLock?: () => void;
     onPinChange?: () => void;
@@ -37,10 +38,11 @@ interface MainDrawerLayoutProps {
 }
 
 export default memo(function MainDrawerLayout({
-    onLogout,
-    logoutDisabled,
+    onSignout,
+    signoutDisabled,
     onAccount,
     accountLoading,
+    hidden = false,
     pinEnabled = false,
     onLock,
     onPinChange,
@@ -130,7 +132,7 @@ export default memo(function MainDrawerLayout({
                     sx={{
                         position: 'absolute',
                         right: 0,
-                        mr: { xs: 2, sm: 3 },
+                        mr: 3,
                         top: '50%',
                         transform: 'translateY(-50%)',
                         display: 'flex',
@@ -149,7 +151,7 @@ export default memo(function MainDrawerLayout({
                 </Box>
             </Box>
             <OptionMenu
-                anchor={accountAnchor}
+                anchor={hidden ? null : accountAnchor}
                 setAnchor={setAccountAnchor}
                 items={[
                     {
@@ -170,19 +172,19 @@ export default memo(function MainDrawerLayout({
                               ]
                             : [{ id: 'pin-setup', label: 'Set up PIN', icon: LockIcon }],
                     },
-                    { id: 'logout', label: 'Logout', icon: LogoutIcon, color: 'error', disabled: logoutDisabled },
+                    { id: 'signout', label: 'Signout', icon: SignoutIcon, color: 'error', disabled: signoutDisabled },
                 ]}
                 onClick={(item) => {
-                    if (item.disabled || item.loading || accountLoading || (item.id === 'logout' && logoutDisabled))
+                    if (item.disabled || item.loading || accountLoading || (item.id === 'signout' && signoutDisabled))
                         return;
                     if (item.id === 'account') {
                         void onAccount().finally(() => {
                             setAccountAnchor(null);
                             if (!isDesktop) onClose();
                         });
-                    } else if (item.id === 'logout') {
+                    } else if (item.id === 'signout') {
                         setAccountAnchor(null);
-                        onLogout();
+                        onSignout();
                     } else if (item.id.startsWith('pin-')) {
                         setAccountAnchor(null);
                         if (item.id === 'pin-change') onPinChange?.();
@@ -231,7 +233,7 @@ export default memo(function MainDrawerLayout({
     return (
         <Drawer
             variant="temporary"
-            open={open}
+            open={open && !hidden}
             onClose={onClose}
             ModalProps={{ keepMounted: true }}
             sx={{

@@ -213,7 +213,7 @@ describe('persistent app bar search', () => {
     });
 });
 
-describe('profile and logout actions', () => {
+describe('profile and signout actions', () => {
     it.each([false, true])('uses the mobile profile to toggle notes (open: %s)', (open) => {
         state.noteMenuOpen = open;
         const html = renderAppBar();
@@ -238,12 +238,12 @@ describe('profile and logout actions', () => {
     it.each([false, true])(
         'shows the own-profile footer and four account options without module access (pending: %s)',
         async (disabled) => {
-            const onLogout = vi.fn();
+            const onSignout = vi.fn();
             const onAccount = vi.fn().mockResolvedValue(undefined);
             const html = renderToStaticMarkup(
                 createElement(MainDrawerLayout, {
-                    onLogout,
-                    logoutDisabled: disabled,
+                    onSignout,
+                    signoutDisabled: disabled,
                     onAccount,
                     accountLoading: false,
                 }),
@@ -264,19 +264,19 @@ describe('profile and logout actions', () => {
             expect(state.iconButtons).toHaveLength(0);
             expect(state.listButtons.at(-1)?.label).toBe('Account options');
             const menu = state.accountMenus.at(-1)!;
-            expect(menu.items.map((item) => item.label)).toEqual(['ABC1234', 'Preview', 'Locking', 'Logout']);
+            expect(menu.items.map((item) => item.label)).toEqual(['ABC1234', 'Preview', 'Locking', 'Signout']);
             expect(menu.items[0]?.disabled).toBe(true);
             expect(menu.items[3]?.disabled).toBe(disabled);
             expect(menu.items[3]?.color).toBe('error');
             menu.onClick(menu.items[0]!);
-            expect(onLogout).not.toHaveBeenCalled();
+            expect(onSignout).not.toHaveBeenCalled();
             expect(onAccount).not.toHaveBeenCalled();
             menu.onClick(menu.items[1]!);
             await onAccount.mock.results[0]!.value;
             expect(onAccount).toHaveBeenCalledOnce();
             expect(state.navigate).not.toHaveBeenCalled();
             menu.onClick({ ...menu.items[3]!, disabled: false });
-            expect(onLogout).toHaveBeenCalledTimes(disabled ? 0 : 1);
+            expect(onSignout).toHaveBeenCalledTimes(disabled ? 0 : 1);
         },
     );
 
@@ -284,8 +284,8 @@ describe('profile and logout actions', () => {
         vi.stubEnv('VITE_COMMIT_ID', '');
         renderToStaticMarkup(
             createElement(MainDrawerLayout, {
-                onLogout: vi.fn(),
-                logoutDisabled: false,
+                onSignout: vi.fn(),
+                signoutDisabled: false,
                 onAccount: vi.fn().mockResolvedValue(undefined),
                 accountLoading: false,
             }),
@@ -299,8 +299,8 @@ describe('profile and logout actions', () => {
         const onAccount = vi.fn(() => new Promise<void>((resolve) => (ready = resolve)));
         renderToStaticMarkup(
             createElement(MainDrawerLayout, {
-                onLogout: vi.fn(),
-                logoutDisabled: false,
+                onSignout: vi.fn(),
+                signoutDisabled: false,
                 onAccount,
                 accountLoading: false,
             }),
@@ -317,16 +317,16 @@ describe('profile and logout actions', () => {
 
     it('shows Preview loading on its menu option and prevents duplicate actions while it loads', () => {
         const onAccount = vi.fn().mockResolvedValue(undefined);
-        const onLogout = vi.fn();
+        const onSignout = vi.fn();
         renderToStaticMarkup(
-            createElement(MainDrawerLayout, { onLogout, logoutDisabled: false, onAccount, accountLoading: true }),
+            createElement(MainDrawerLayout, { onSignout, signoutDisabled: false, onAccount, accountLoading: true }),
         );
         const menu = state.accountMenus.at(-1)!;
         expect(menu.items[1]).toMatchObject({ label: 'Preview', loading: true });
         menu.onClick(menu.items[1]!);
         menu.onClick(menu.items[2]!);
         expect(onAccount).not.toHaveBeenCalled();
-        expect(onLogout).not.toHaveBeenCalled();
+        expect(onSignout).not.toHaveBeenCalled();
     });
 
     it('offers OTP-protected PIN changes and removal in the Locking submenu', () => {
@@ -334,8 +334,8 @@ describe('profile and logout actions', () => {
         const onPinRemove = vi.fn();
         renderToStaticMarkup(
             createElement(MainDrawerLayout, {
-                onLogout: vi.fn(),
-                logoutDisabled: false,
+                onSignout: vi.fn(),
+                signoutDisabled: false,
                 onAccount: vi.fn().mockResolvedValue(undefined),
                 accountLoading: false,
                 pinEnabled: true,
@@ -359,8 +359,8 @@ describe('profile and logout actions', () => {
         const onLock = vi.fn();
         renderToStaticMarkup(
             createElement(MainDrawerLayout, {
-                onLogout: vi.fn(),
-                logoutDisabled: false,
+                onSignout: vi.fn(),
+                signoutDisabled: false,
                 onAccount: vi.fn().mockResolvedValue(undefined),
                 accountLoading: false,
                 onLock,

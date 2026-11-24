@@ -30,8 +30,8 @@ export type { ConfirmDialogProps } from './ConfirmDialog';
 export { DateDialog } from './DateDialog';
 export type { DateDialogProps } from './DateDialog';
 
-export { LoginDialog, LoginMode } from './LoginDialog';
-export type { LoginDialogProps, LoginDialogMode } from './LoginDialog';
+export { SigninDialog, SigninMode } from './SigninDialog';
+export type { SigninDialogProps, SigninDialogMode } from './SigninDialog';
 
 export { RestrictDialog } from './RestrictDialog';
 export type { RestrictDialogProps } from './RestrictDialog';

@@ -24,9 +24,10 @@ import {
     OUTDENT_BUTTON,
     iconBtnSx,
 } from 'layouts/NoteDrawerLayout/NoteDrawerLayout.model';
-import { normalizeNoteLink, noteEditorSx, tableFromNoteSelection } from './NoteEditor.model';
+import { normalizeNoteLink, noteEditorSx, readNoteTableSelection, tableFromNoteSelection } from './NoteEditor.model';
 import type { NoteAlignment } from './NoteEditor.model';
 import { noteExtensions } from './noteExtensions';
+import { NoteTableControls } from './NoteTableControls';
 
 export interface NoteEditorProps {
     value: JSONContent;
@@ -45,6 +46,11 @@ export default function NoteEditor(props: NoteEditorProps) {
         callbacks.current = props;
     }, [props]);
     const lastEmitted = useRef('');
+    const empty =
+        props.value.content?.every(
+            ({ type, content }) =>
+                (type === 'paragraph' || type === 'heading' || type === 'codeBlock') && !content?.length,
+        ) ?? true;
     const [editing, setEditing] = useState(false);
 
     const [linkTarget, setLinkTarget] = useState<EditorState['doc'] | null>(null);
@@ -126,7 +132,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                       ol: current.isActive('orderedList'),
                       checklist: current.isActive('taskList'),
                       heading: current.isActive('heading') ? (current.getAttributes('heading').level as number) : 0,
-                      table: current.isActive('table'),
+                      table: readNoteTableSelection(current),
                   }
                 : null,
     });
@@ -145,7 +151,7 @@ export default function NoteEditor(props: NoteEditorProps) {
     }, [editor, props.value]);
 
     const format = (key: string) => {
-        if (!editor) return;
+        if (!editor || (key === 'codeblock' && active?.table)) return;
         const chain = editor.chain().focus();
         switch (key) {
             case 'link':
@@ -188,7 +194,7 @@ export default function NoteEditor(props: NoteEditorProps) {
             label={label}
             aria-label={label}
             size="small"
-            disabled={!editor || !editing}
+            disabled={!editor || !editing || (key === 'codeblock' && Boolean(active?.table))}
             color={active?.[key as keyof typeof active] ? 'primary' : 'default'}
             aria-pressed={Boolean(active?.[key as keyof typeof active])}
             onClick={() => format(key)}
@@ -210,7 +216,7 @@ export default function NoteEditor(props: NoteEditorProps) {
     };
 
     const insertTable = () => {
-        if (!editor) return;
+        if (!editor || active?.table) return;
         const { from, to } = editor.state.selection;
         const selected = editor.state.doc.textBetween(from, to, '\n', (node) =>
             node.type.name === 'hardBreak' ? '\n' : '',
@@ -261,7 +267,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                             label={`Heading ${level}`}
                             aria-label={`Heading ${level}`}
                             size="small"
-                            disabled={!editor || !editing}
+                            disabled={!editor || !editing || Boolean(active?.table)}
                             color={active?.heading === level ? 'primary' : 'default'}
                             aria-pressed={active?.heading === level}
                             onClick={() => editor?.chain().focus().toggleHeading({ level }).run()}
@@ -274,7 +280,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label="Blockquote"
                         aria-label="Blockquote"
                         size="small"
-                        disabled={!editor || !editing}
+                        disabled={!editor || !editing || Boolean(active?.table)}
                         color={active?.blockquote ? 'primary' : 'default'}
                         aria-pressed={active?.blockquote || false}
                         onClick={() => editor?.chain().focus().toggleBlockquote().run()}
@@ -289,7 +295,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label="Divider"
                         aria-label="Divider"
                         size="small"
-                        disabled={!editor || !editing}
+                        disabled={!editor || !editing || Boolean(active?.table)}
                         onClick={() => editor?.chain().focus().setHorizontalRule().run()}
                         sx={iconBtnSx}
                     >
@@ -301,7 +307,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label="Table"
                         aria-label="Table"
                         size="small"
-                        disabled={!editor || !editing}
+                        disabled={!editor || !editing || Boolean(active?.table)}
                         color={active?.table ? 'primary' : 'default'}
                         onClick={insertTable}
                         sx={iconBtnSx}
@@ -381,14 +387,17 @@ export default function NoteEditor(props: NoteEditorProps) {
             </Box>
             <Box
                 onClick={() => editor?.commands.focus()}
+                data-note-empty={empty || undefined}
                 sx={{
                     ...noteEditorSx,
                     textAlign: props.alignment,
                     direction: props.alignment === 'left' ? 'ltr' : 'rtl',
+                    '--note-list-direction': props.alignment === 'right' ? 'rtl' : 'ltr',
                     '& > div': { minHeight: '100%' },
                 }}
             >
                 <EditorContent editor={editor} />
+                {editing && editor && active?.table && <NoteTableControls editor={editor} selection={active.table} />}
             </Box>
             <ContentDialog
                 isOpen={linkTarget !== null}

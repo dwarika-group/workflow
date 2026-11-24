@@ -4,7 +4,7 @@ import { getDeviceCode } from 'util/device.util';
 import { sendSuccess, sendError } from 'util/response.util';
 import type { HttpError } from 'util/errors.util';
 import { setAccessCookie, setRefreshCookie, setCsrfCookie } from 'modules/authenticate/authenticate.cookies';
-import { issueOtp, signInWithOtp } from './otp.service';
+import { issueOtp, signinWithOtp } from './otp.service';
 
 type QuotaError = HttpError & { releaseAt?: number };
 type ExpiredError = HttpError & { expired?: boolean };
@@ -26,7 +26,7 @@ export const requestOtp = async (req: Request, res: Response) => {
 
 export const verifyOtp = async (req: Request, res: Response) => {
     try {
-        const result = await signInWithOtp(req.body.phone, req.body.otp, getDeviceCode(req));
+        const result = await signinWithOtp(req.body.phone, req.body.otp, getDeviceCode(req));
         const csrfToken = crypto.randomBytes(32).toString('hex');
 
         setAccessCookie(res, result.auth.access_token);

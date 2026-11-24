@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Stack, TextField } from '@mui/material';
 import { APP_SPACING } from 'config/theme';
-import { OTP_BOX_SIZE } from './LoginDialog.model';
+import { OTP_BOX_SIZE } from './SigninDialog.model';
 
 export function DigitCodeInput({
     label,

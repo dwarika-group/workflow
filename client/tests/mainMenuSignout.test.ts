@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fake = vi.hoisted(() => ({
     pendingUndo: 0,
     closeMain: vi.fn(),
-    logout: vi.fn(),
+    signout: vi.fn(),
     navigate: vi.fn(),
     setEmployees: vi.fn(),
     setWeeks: vi.fn(),
@@ -18,7 +18,7 @@ const fake = vi.hoisted(() => ({
 }));
 
 vi.mock('providers/AuthProvider', () => ({
-    useAuthContext: () => ({ user: { id: 'employee' }, permissions: [], logout: fake.logout }),
+    useAuthContext: () => ({ user: { id: 'employee' }, permissions: [], signout: fake.signout }),
 }));
 vi.mock('providers/EmployeeProvider', () => ({ useEmployeeContext: () => ({ setEmployees: fake.setEmployees }) }));
 vi.mock('providers/CalendarProvider', () => ({
@@ -63,22 +63,22 @@ beforeEach(() => {
     fake.pendingUndo = 0;
 });
 
-describe('main menu logout', () => {
-    it('keeps logout disabled while undoable changes are pending, including the callback', () => {
+describe('main menu signout', () => {
+    it('keeps signout disabled while undoable changes are pending, including the callback', () => {
         fake.pendingUndo = 1;
         const value = session();
-        expect(value.logoutDisabled).toBe(true);
-        value.handleLogout();
-        expect(fake.logout).not.toHaveBeenCalled();
+        expect(value.signoutDisabled).toBe(true);
+        value.handleSignout();
+        expect(fake.signout).not.toHaveBeenCalled();
         expect(fake.clearOperations).not.toHaveBeenCalled();
         expect(fake.closeMain).not.toHaveBeenCalled();
     });
 
-    it('preserves drawer and module preferences while clearing session state on logout', () => {
+    it('preserves drawer and module preferences while clearing session state on signout', () => {
         const value = session();
-        expect(value.logoutDisabled).toBe(false);
-        value.handleLogout();
-        for (const fn of [fake.requestClear, fake.requestSessionWipe, fake.clearOperations, fake.logout]) {
+        expect(value.signoutDisabled).toBe(false);
+        value.handleSignout();
+        for (const fn of [fake.requestClear, fake.requestSessionWipe, fake.clearOperations, fake.signout]) {
             expect(fn).toHaveBeenCalledOnce();
         }
         expect(fake.closeMain).not.toHaveBeenCalled();

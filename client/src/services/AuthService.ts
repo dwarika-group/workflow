@@ -150,9 +150,9 @@ export const AuthService = {
         };
     },
 
-    async logout(): Promise<void> {
+    async signout(): Promise<void> {
         try {
-            await operationQueue.runOrQueue(ApiEndpoint.auth.logout, {}, undefined, { includeAuth: false });
+            await operationQueue.runOrQueue(ApiEndpoint.auth.signout, {}, undefined, { includeAuth: false });
         } catch {}
     },
 };

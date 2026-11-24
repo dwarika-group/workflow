@@ -4,8 +4,8 @@ import { PinProvider } from 'providers/PinProvider/PinProvider';
 import { hasPinUnlock, readPinReceipt } from 'providers/PinProvider/pinLock';
 import type { PinUnlockReceipt } from 'providers/PinProvider/pinLock';
 import type { PinMetadata } from 'services/PinService';
-import { LoginMode } from 'components/Dialog/LoginDialog/LoginDialog.model';
-import type { LoginDialogProps } from 'components/Dialog/LoginDialog/LoginDialog.types';
+import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
+import type { SigninDialogProps } from 'components/Dialog/SigninDialog/SigninDialog.types';
 
 const fake = vi.hoisted(() => {
     interface Slot {
@@ -37,7 +37,7 @@ const fake = vi.hoisted(() => {
         save: vi.fn(),
         remove: vi.fn(),
         updateUser: vi.fn(),
-        onLogout: vi.fn(),
+        onSignout: vi.fn(),
         storage: {
             get: (key: string, fallback: string) => state.values.get(key) ?? fallback,
             set: (key: string, value: string) => state.values.set(key, value),
@@ -138,7 +138,7 @@ const receipt: PinUnlockReceipt = {
 };
 type View = {
     context: { enabled: boolean; locked: boolean; lock: () => void; change: () => void; remove: () => void };
-    dialog: LoginDialogProps | null;
+    dialog: SigninDialogProps | null;
     content: { inert?: boolean; 'aria-hidden'?: boolean };
 };
 
@@ -156,7 +156,7 @@ function findProps(node: unknown, match: (props: Record<string, unknown>) => boo
 
 function render(): View {
     fake.cursor = 0;
-    const root = PinProvider({ children: 'private workspace', onLogout: fake.onLogout, logoutDisabled: false });
+    const root = PinProvider({ children: 'private workspace', onSignout: fake.onSignout, signoutDisabled: false });
     const context = root.props.value as View['context'];
     const dialog = findProps(root, (props) => typeof props.onVerify === 'function') as View['dialog'];
     const content = findProps(root, (props) => Object.hasOwn(props, 'inert')) as View['content'];
@@ -183,7 +183,7 @@ beforeEach(() => {
     fake.presence = 'online';
     fake.employees = [{ id: 'self', activity: { status: 'ONLINE', expires_at: timestamp / 1000 + 300 } }];
     fake.updateUser.mockReset();
-    fake.onLogout.mockReset();
+    fake.onSignout.mockReset();
     fake.status.mockReset().mockResolvedValue(metadata);
     fake.verify.mockReset().mockResolvedValue(metadata);
     fake.setup.mockReset().mockResolvedValue(metadata);
@@ -234,7 +234,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.context.locked).toBe(true);
         expect(view.content.inert).toBe(true);
         expect(view.content['aria-hidden']).toBe(true);
-        expect(view.dialog?.mode).toBe(LoginMode.PIN_VERIFY);
+        expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
         await settle();
         view = render();
         await view.dialog!.onVerify!('0123');
@@ -292,7 +292,7 @@ describe('PIN screen lock lifecycle', () => {
         fake.presence = 'online';
         view = render();
         expect(view.context.locked).toBe(true);
-        expect(view.dialog?.mode).toBe(LoginMode.PIN_VERIFY);
+        expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
     });
 
     it('clears the receipt and immediately locks on the manual lock action', async () => {
@@ -330,7 +330,7 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         view = render();
         expect(view.context.locked).toBe(true);
-        expect(view.dialog?.mode).toBe(LoginMode.PIN_VERIFY);
+        expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
         expect(fake.values.has('auth:pinUnlock')).toBe(false);
     });
 
@@ -351,7 +351,7 @@ describe('PIN screen lock lifecycle', () => {
         await pending;
         view = render();
         expect(view.context.locked).toBe(true);
-        expect(view.dialog?.mode).toBe(LoginMode.PIN_VERIFY);
+        expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
         expect(fake.remove).not.toHaveBeenCalled();
         expect(fake.save).not.toHaveBeenCalled();
     });
@@ -426,11 +426,11 @@ describe('PIN screen lock lifecycle', () => {
         view.context.lock();
         await settle();
         view = render();
-        expect(view.dialog?.mode).toBe(LoginMode.OTP_VERIFY);
+        expect(view.dialog?.mode).toBe(SigninMode.OTP_VERIFY);
         expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith('setup');
         await view.dialog!.onVerify!('4321');
         view = render();
-        expect(view.dialog?.mode).toBe(LoginMode.PIN_GENERATE);
+        expect(view.dialog?.mode).toBe(SigninMode.PIN_GENERATE);
         await view.dialog!.onVerify!('0007');
         view = render();
         expect(fake.setup).toHaveBeenCalledExactlyOnceWith('0007', 'single-use-proof');
@@ -451,12 +451,12 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         view = render();
         expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith(action);
-        expect(view.dialog?.mode).toBe(LoginMode.OTP_VERIFY);
+        expect(view.dialog?.mode).toBe(SigninMode.OTP_VERIFY);
         expect(fake.save).not.toHaveBeenCalled();
         await view.dialog!.onVerify!('4321');
         view = render();
         expect(fake.verifyOtp).toHaveBeenCalledExactlyOnceWith(action, '4321');
-        expect(view.dialog?.mode).toBe(LoginMode.PIN_GENERATE);
+        expect(view.dialog?.mode).toBe(SigninMode.PIN_GENERATE);
         expect(fake.save).not.toHaveBeenCalled();
         await view.dialog!.onVerify!('0007');
         view = render();
@@ -494,7 +494,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         await view.dialog!.onVerify!('1111');
         view = render();
-        expect(view.dialog?.mode).toBe(LoginMode.OTP_VERIFY);
+        expect(view.dialog?.mode).toBe(SigninMode.OTP_VERIFY);
         expect(view.dialog?.textData.serverMessage).toBe('Invalid OTP.');
         expect(fake.remove).not.toHaveBeenCalled();
         expect(fake.save).not.toHaveBeenCalled();

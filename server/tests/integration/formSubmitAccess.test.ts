@@ -41,7 +41,7 @@ afterEach(async () => {
     scope = createScope();
 });
 
-const signIn = async (label: string, status: 'READ' | 'WRITE') => {
+const signin = async (label: string, status: 'READ' | 'WRITE') => {
     const employee = await createEmployee(scope, label);
     await prisma.employeePermission.create({ data: { employee_id: employee.id, name: 'CHAINLISTS', status } });
     const { access_token } = await generateTokens('form-submit-access-test', { id: employee.id });
@@ -74,7 +74,7 @@ const projectFor = async (label: string, doerId: string, internal = true) => {
     return { blueprintId: blueprint.id, projectId: project.id };
 };
 
-const submitForm = (user: Awaited<ReturnType<typeof signIn>>, projectId: string, blueprintId: string) =>
+const submitForm = (user: Awaited<ReturnType<typeof signin>>, projectId: string, blueprintId: string) =>
     user.call('POST', `/timeline/project/${projectId}/row/create`, {
         blueprint_id: blueprintId,
         items: [{ label: 'Name', data: 'one' }],
@@ -84,7 +84,7 @@ const rowCount = (projectId: string) => prisma.chainlistRow.count({ where: { pro
 
 describe('submitting a project form from the Timeline', () => {
     it('is open to write users who are not a doer on any step', async () => {
-        const writer = await signIn('form writer', 'WRITE');
+        const writer = await signin('form writer', 'WRITE');
         const doer = await createEmployee(scope, 'form writer step doer');
         const { blueprintId, projectId } = await projectFor('form writer', doer.id);
 
@@ -93,7 +93,7 @@ describe('submitting a project form from the Timeline', () => {
     });
 
     it('is refused to read users who are not a doer on any step', async () => {
-        const reader = await signIn('form reader', 'READ');
+        const reader = await signin('form reader', 'READ');
         const doer = await createEmployee(scope, 'form reader step doer');
         const { blueprintId, projectId } = await projectFor('form reader', doer.id);
 
@@ -105,7 +105,7 @@ describe('submitting a project form from the Timeline', () => {
     });
 
     it('stays open to read users who are a doer on a step', async () => {
-        const reader = await signIn('form reader doer', 'READ');
+        const reader = await signin('form reader doer', 'READ');
         const { blueprintId, projectId } = await projectFor('form reader doer', reader.employee.id);
 
         expect((await submitForm(reader, projectId, blueprintId)).status).toBe(201);
@@ -113,7 +113,7 @@ describe('submitting a project form from the Timeline', () => {
     });
 
     it('still needs Accept Internal Responses on for write users', async () => {
-        const writer = await signIn('form writer closed', 'WRITE');
+        const writer = await signin('form writer closed', 'WRITE');
         const doer = await createEmployee(scope, 'form writer closed step doer');
         const { blueprintId, projectId } = await projectFor('form writer closed', doer.id, false);
 

@@ -356,7 +356,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
 
     | No. | Name                                   | What it holds                                                                                        | Added in |
     | --- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------- |
-    | 1   | `STAGING_VITE_APP_NAME`                | the name shown in the app bar and on the login screen, from `client/.env.example`                    | Part 1   |
+    | 1   | `STAGING_VITE_APP_NAME`                | the name shown in the app bar and on the sign-in screen, from `client/.env.example`                    | Part 1   |
     | 2   | `STAGING_VITE_ORG_TYPE`                | the line shown under that name, from `client/.env.example`                                           | Part 1   |
     | 3   | `STAGING_VITE_LS_KEY`                  | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
     | 4   | `STAGING_VITE_TIMEZONE`                | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
@@ -366,7 +366,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 8   | `STAGING_VITE_BLE_SERVICE_UUID`        | Bluetooth service id of the attendance device (must match its firmware)                              | Part 1   |
     | 9   | `STAGING_VITE_BLE_RX_UUID`             | Bluetooth receive id of the device (must match its firmware)                                         | Part 1   |
     | 10  | `STAGING_VITE_BLE_TX_UUID`             | Bluetooth send id of the device (must match its firmware)                                            | Part 1   |
-    | 11  | `PRODUCTION_VITE_APP_NAME`             | the name shown in the app bar and on the login screen, from `client/.env.example`                    | Part 1   |
+    | 11  | `PRODUCTION_VITE_APP_NAME`             | the name shown in the app bar and on the sign-in screen, from `client/.env.example`                    | Part 1   |
     | 12  | `PRODUCTION_VITE_ORG_TYPE`             | the line shown under that name, from `client/.env.example`                                           | Part 1   |
     | 13  | `PRODUCTION_VITE_LS_KEY`               | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
     | 14  | `PRODUCTION_VITE_TIMEZONE`             | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
@@ -396,8 +396,8 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 38  | `STAGING_APP_HTTPS`                    | `true`, the API is served over HTTPS                                                                 | Part 8   |
     | 39  | `STAGING_CLIENT_PORT`                  | `443`, the port of the web address                                                                   | Part 8   |
     | 40  | `STAGING_CLIENT_HTTPS`                 | `true`, the web address uses HTTPS                                                                   | Part 8   |
-    | 41  | `STAGING_JWT_ACCESS_TTL`               | `15m`, how long a short login lasts                                                                  | Part 8   |
-    | 42  | `STAGING_JWT_REFRESH_TTL`              | `30d`, how long a long login lasts                                                                   | Part 8   |
+    | 41  | `STAGING_JWT_ACCESS_TTL`               | `15m`, how long an access token lasts                                                                  | Part 8   |
+    | 42  | `STAGING_JWT_REFRESH_TTL`              | `30d`, how long a refresh token lasts                                                                   | Part 8   |
     | 43  | `STAGING_DB_SSL`                       | `true`, Neon needs an encrypted connection                                                           | Part 8   |
     | 44  | `STAGING_REDIS_HOST`                   | the `.internal` name of the staging Redis app                                                        | Part 8   |
     | 45  | `STAGING_REDIS_PORT`                   | `6379`, the port of Redis                                                                            | Part 8   |
@@ -414,8 +414,8 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 56  | `PRODUCTION_APP_HTTPS`                 | `true`, the API is served over HTTPS                                                                 | Part 8   |
     | 57  | `PRODUCTION_CLIENT_PORT`               | `443`, the port of the web address                                                                   | Part 8   |
     | 58  | `PRODUCTION_CLIENT_HTTPS`              | `true`, the web address uses HTTPS                                                                   | Part 8   |
-    | 59  | `PRODUCTION_JWT_ACCESS_TTL`            | `15m`, how long a short login lasts                                                                  | Part 8   |
-    | 60  | `PRODUCTION_JWT_REFRESH_TTL`           | `30d`, how long a long login lasts                                                                   | Part 8   |
+    | 59  | `PRODUCTION_JWT_ACCESS_TTL`            | `15m`, how long an access token lasts                                                                  | Part 8   |
+    | 60  | `PRODUCTION_JWT_REFRESH_TTL`           | `30d`, how long a refresh token lasts                                                                   | Part 8   |
     | 61  | `PRODUCTION_DB_SSL`                    | `true`, Neon needs an encrypted connection                                                           | Part 8   |
     | 62  | `PRODUCTION_REDIS_HOST`                | the `.internal` name of the production Redis app                                                     | Part 8   |
     | 63  | `PRODUCTION_REDIS_PORT`                | `6379`, the port of Redis                                                                            | Part 8   |
@@ -431,11 +431,11 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
 
     | No. | Name                                  | What it holds                                                                  | Added in |
     | --- | ------------------------------------- | ------------------------------------------------------------------------------ | -------- |
-    | 1   | `STAGING_JWT_ACCESS_SECRET`           | random value that signs the short logins on staging                            | Part 1   |
-    | 2   | `STAGING_JWT_REFRESH_SECRET`          | random value that signs the long logins on staging                             | Part 1   |
+    | 1   | `STAGING_JWT_ACCESS_SECRET`           | random value that signs the short-lived tokens on staging                            | Part 1   |
+    | 2   | `STAGING_JWT_REFRESH_SECRET`          | random value that signs the long-lived tokens on staging                             | Part 1   |
     | 3   | `STAGING_REDIS_PASSWORD`              | random password of the staging Redis app                                       | Part 1   |
-    | 4   | `PRODUCTION_JWT_ACCESS_SECRET`        | random value that signs the short logins on production                         | Part 1   |
-    | 5   | `PRODUCTION_JWT_REFRESH_SECRET`       | random value that signs the long logins on production                          | Part 1   |
+    | 4   | `PRODUCTION_JWT_ACCESS_SECRET`        | random value that signs the short-lived tokens on production                         | Part 1   |
+    | 5   | `PRODUCTION_JWT_REFRESH_SECRET`       | random value that signs the long-lived tokens on production                          | Part 1   |
     | 6   | `PRODUCTION_REDIS_PASSWORD`           | random password of the production Redis app                                    | Part 1   |
     | 7   | `STAGING_FIREBASE_SERVICE_ACCOUNT`    | the JSON key of the `github-deploy` account in the staging Firebase project    | Part 2   |
     | 8   | `PRODUCTION_FIREBASE_SERVICE_ACCOUNT` | the JSON key of the `github-deploy` account in the production Firebase project | Part 2   |
@@ -478,7 +478,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
 
     _Check:_ each app lists exactly one machine, started, with its check passing, and `curl` prints `{"status":"ok"}`. `fly logs -a dwarika-workflow-redis-staging` shows `Ready to accept connections`, and `fly logs -a dwarika-workflow-api-staging` shows `PostgreSQL Ready`, `Redis Ready: dwarika-workflow-redis-staging.internal:6379` and `Server Ready`. If an app lists two machines, run `fly scale count 1 -a <app>`.
 
-- [ ] **Seed staging with test users.** The seed creates the people listed at the top of `server/prisma/prisma.seed.ts` (login is by phone number and OTP), plus the weeks, holidays and the system device. For staging use only your own phone number and email: edit that list first if it names real people, because staging sends real messages (Part 5). It is safe to run again, because it updates by phone number. `TIMEZONE` is stored on the system device, so use the same value as the `STAGING_TIMEZONE` variable. It runs on your computer against the direct Neon host of the **staging** branch. Copy the host, user and database name again from Neon's **Connect** box, because GitHub does not show them. The shell asks for the password and keeps it only in this terminal. From the repository root (run `npm ci` in `server/` first if you never installed its packages):
+- [ ] **Seed staging with test users.** The seed creates the people listed at the top of `server/prisma/prisma.seed.ts` (sign-in is by phone number and OTP), plus the weeks, holidays and the system device. For staging use only your own phone number and email: edit that list first if it names real people, because staging sends real messages (Part 5). It is safe to run again, because it updates by phone number. `TIMEZONE` is stored on the system device, so use the same value as the `STAGING_TIMEZONE` variable. It runs on your computer against the direct Neon host of the **staging** branch. Copy the host, user and database name again from Neon's **Connect** box, because GitHub does not show them. The shell asks for the password and keeps it only in this terminal. From the repository root (run `npm ci` in `server/` first if you never installed its packages):
 
     ```sh
     cd server
@@ -705,11 +705,11 @@ The numbers are estimates from the price pages. Heavy file downloads add Fly tra
 
 | What you see                                                       | Likely cause                                                                        | What to do                                                                                                   |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| The API deploy fails in the release command                        | wrong Neon values, or the database was asleep                                       | repeat the login test in Part 3, fix the `_DB_` secrets and variables, run the workflow                      |
+| The API deploy fails in the release command                        | wrong Neon values, or the database was asleep                                       | repeat the sign-in test in Part 3, fix the `_DB_` secrets and variables, run the workflow                      |
 | API log shows `Redis Error` with NOAUTH or WRONGPASS               | a `_REDIS_PASSWORD` secret was changed and only one of the two apps was deployed    | run the workflow of that environment with everything ticked (or **Deploy to staging** by hand)               |
 | API log shows `ENOTFOUND` for a `.internal` Redis name             | Redis stopped, renamed or in another organization                                   | run `fly status -a <redis app>` and check `REDIS_HOST` in the matching `server/fly*.toml`                    |
 | The browser shows a CORS or cookie error                           | the `_CLIENT_DOMAIN` variable is not the address you opened                         | check the variable and `fly secrets list -a <api app>` for `CLIENT_HOST` and `COOKIE_DOMAIN`                 |
-| Logins fail only after you used the other environment              | one web address sits under the other, so their cookies mix                          | make sure neither web address is a subdomain of the other (Part 1)                                           |
+| Sign-in fails only after you used the other environment              | one web address sits under the other, so their cookies mix                          | make sure neither web address is a subdomain of the other (Part 1)                                           |
 | Every request is rejected                                          | the page was loaded before the last deploy, or web and api came from different runs | reload the page; if it stays, run the workflow so both are rebuilt together                                  |
 | A job stops at once with a `_CLIENT_DOMAIN` message                | the variable is empty, or has `https://`, capitals or a `/`                         | fix it under Variables                                                                                       |
 | A job says the action is not allowed                               | the organization restricts third-party actions                                      | allow them under Settings → Actions → General (Part 1)                                                       |

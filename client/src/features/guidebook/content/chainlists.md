@@ -50,6 +50,7 @@ Good to know:
 - Once a project is loaded, the **+** button goes away. To switch, use **Select project** in the project card's options menu (Chapter 7).
 - A project that is already open in another Timeline tab is not offered again.
 - The app remembers the last project you viewed in each Timeline tab.
+- Opening a populated Timeline closes the main menu and Note drawer. Returning to Workspace or an empty Timeline restores them if you did not manually change either drawer.
 - If that project is deleted, or you can no longer open it, its tab closes the next time it tries to load. A toast gives the reason, for example "Project could not be found.". The other tabs stay as they are.
 - It also remembers which linked-blueprint tab you had open. When you reopen the project, you return to the same tab, at the same horizontal scroll position. It does not reset to the main blueprint tab.
 - Timelines work only on a desktop-width screen. On a narrow (mobile) screen you see only Workspace (Chapter 9).
@@ -147,7 +148,7 @@ Also:
 | --- | --- |
 | Number and name | The step's number and name |
 | Duration chip | The duration. For Link steps it shows a **Sync** or **Async** chip. For utility steps it shows **Async**. |
-| Doers chip | The first doer's name plus "+ N others" (you come first if you are one of them). **Unassigned** when the step has no doers. **System** for a Link step. |
+| Doers chip | The first doer's name plus "+ N others" (you come first if you are one of them). **Unassigned** when the step has no doers. **System** for a Link step. Hover to see each doer’s full name, designation, photo and activity status. |
 
 ## 3.2 Reading a Resolved Step
 
@@ -249,7 +250,7 @@ More about files:
 
 If the step has **Doer Remarks** turned on, its card has a remarks box. It reads "No remarks yet" until someone writes in it.
 
-- The step's doer can click in and type, up to 250 characters. Markdown formatting is supported.
+- The step's doer can click in and type, up to 250 characters of plain text.
 - The doer can do this even after the step is resolved.
 - What they write is saved automatically when they click out of the box.
 - Everyone else sees it read-only.

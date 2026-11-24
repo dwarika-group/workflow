@@ -12,7 +12,7 @@ export const findEmployeeWithPermissionsByPhone = (phone: string) =>
     prisma.employee.findUnique({
         where: { phone },
         include: {
-            ...LATEST_ACTIVITY_SELECT,
+            activities: LATEST_ACTIVITY_SELECT.activities,
             permissions: { select: { name: true, status: true } },
             settings: { where: { name: EMPLOYEE_SETTING_TYPE.IS_OWNER }, select: { name: true, status: true } },
         },

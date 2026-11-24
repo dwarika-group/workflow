@@ -7,6 +7,7 @@ import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
+import { isInTable, selectedRect } from '@tiptap/pm/tables';
 import { TableKit } from '@tiptap/extension-table';
 import Image from '@tiptap/extension-image';
 import { isSafeNoteLink, isSafeNoteImage } from './NoteEditor.model';
@@ -19,6 +20,22 @@ declare module '@tiptap/core' {
         };
     }
 }
+
+const NoteTableEnter = Extension.create({
+    name: 'noteTableEnter',
+    priority: 110,
+    addKeyboardShortcuts() {
+        return {
+            Enter: () => {
+                const { state } = this.editor;
+                if (!state.selection.empty || !isInTable(state)) return false;
+                const { bottom, right, map } = selectedRect(state);
+                if (bottom !== map.height || right !== map.width) return false;
+                return this.editor.chain().addRowAfter().goToNextCell().run();
+            },
+        };
+    },
+});
 
 const NoteIndent = Extension.create({
     name: 'noteIndent',
@@ -96,6 +113,7 @@ export function noteExtensions() {
         TaskList,
         TaskItem.configure({ nested: true }),
         TableKit.configure({ table: { resizable: false } }),
+        NoteTableEnter,
         Image.extend({
             parseHTML() {
                 return [

@@ -1,15 +1,18 @@
 import { useRef, useState } from 'react';
 import { Box, CircularProgress, Link, Stack, Tooltip, Typography } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import { DialogPriority, useDialogStackVisibility } from '../stack';
 import { DigitCodeInput } from './DigitCodeInput';
-import { LoginDialogFrame } from './LoginDialogFrame';
-import { CONTENT_WIDTH, LoginMode, OTP_BOX_SIZE } from './LoginDialog.model';
-import type { LoginDialogProps } from './LoginDialog.types';
+import { SigninDialogFrame } from './SigninDialogFrame';
+import { CONTENT_WIDTH, SigninMode, OTP_BOX_SIZE } from './SigninDialog.model';
+import type { SigninDialogProps } from './SigninDialog.types';
 
-export function PinInput(props: LoginDialogProps) {
-    const { isOpen, mode, pending, onVerify, onBack, onForgot, onLogout, logoutDisabled, textData } = props;
-    const suppressed = useDialogStackVisibility(isOpen, DialogPriority.LOGIN);
-    const setup = mode === LoginMode.PIN_GENERATE;
+const tooltipPopper = { sx: { zIndex: (theme: Theme) => theme.zIndex.tooltip + 2 } };
+
+export function PinInput(props: SigninDialogProps) {
+    const { isOpen, mode, pending, onVerify, onBack, onForgot, onSignout, signoutDisabled, textData } = props;
+    const suppressed = useDialogStackVisibility(isOpen, DialogPriority.SIGNIN);
+    const setup = mode === SigninMode.PIN_GENERATE;
     const [pin, setPin] = useState('');
     const pinComplete = /^\d{4}$/.test(pin);
     const [confirmation, setConfirmation] = useState('');
@@ -41,7 +44,7 @@ export function PinInput(props: LoginDialogProps) {
     };
 
     return (
-        <LoginDialogFrame isOpen={isOpen} suppressed={suppressed} showBranding={props.showBranding} onBack={onBack}>
+        <SigninDialogFrame isOpen={isOpen} suppressed={suppressed} showBranding={props.showBranding} onBack={onBack}>
             <Stack spacing={3} sx={{ width: '100%', maxWidth: CONTENT_WIDTH, mx: 'auto' }}>
                 <Box sx={{ textAlign: 'center' }}>
                     <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
@@ -59,6 +62,7 @@ export function PinInput(props: LoginDialogProps) {
                     <>
                         <DigitCodeInput
                             label="PIN"
+                            disabled={setup && pinComplete}
                             value={pin}
                             onChange={(value) => {
                                 setPin(value);
@@ -100,7 +104,7 @@ export function PinInput(props: LoginDialogProps) {
                         )}
                     </>
                 )}
-                {onLogout && (
+                {onSignout && (
                     <Stack
                         direction="row"
                         spacing={1}
@@ -108,7 +112,11 @@ export function PinInput(props: LoginDialogProps) {
                     >
                         {onForgot && (
                             <>
-                                <Tooltip describeChild title="Reset your PIN using a code sent to your phone">
+                                <Tooltip
+                                    describeChild
+                                    title={suppressed ? '' : 'Reset your PIN using OTP'}
+                                    slotProps={{ popper: tooltipPopper }}
+                                >
                                     <Link
                                         variant="inherit"
                                         component="button"
@@ -123,15 +131,19 @@ export function PinInput(props: LoginDialogProps) {
                                 </Typography>
                             </>
                         )}
-                        <Tooltip describeChild title="Sign out of your account on this device">
+                        <Tooltip
+                            describeChild
+                            title={suppressed ? '' : 'Signout'}
+                            slotProps={{ popper: tooltipPopper }}
+                        >
                             <Link
                                 variant="inherit"
                                 component="button"
                                 color="error.main"
-                                disabled={busy || pending || logoutDisabled}
-                                onClick={onLogout}
+                                disabled={busy || pending || signoutDisabled}
+                                onClick={onSignout}
                             >
-                                Logout
+                                Signout
                             </Link>
                         </Tooltip>
                     </Stack>
@@ -142,6 +154,6 @@ export function PinInput(props: LoginDialogProps) {
                     </Typography>
                 )}
             </Stack>
-        </LoginDialogFrame>
+        </SigninDialogFrame>
     );
 }

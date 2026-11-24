@@ -51,8 +51,8 @@ describe('loading a timeline that cannot be opened', () => {
         expect(await loadFailure()).not.toBeInstanceOf(TimelineUnavailableError);
     });
 
-    it('treats an expired login as a normal failure, so the saved tab is kept', async () => {
-        failWith({ message: 'Your login has expired.' });
+    it('treats an expired signin as a normal failure, so the saved tab is kept', async () => {
+        failWith({ message: 'Your session has expired.' });
         expect(await loadFailure()).not.toBeInstanceOf(TimelineUnavailableError);
     });
 });

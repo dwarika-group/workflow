@@ -16,7 +16,7 @@ export const refreshAccessToken = async (
     return { auth: { access_token }, employee: { ...employee!, ...(await pinStatus(user.id)) }, permissions };
 };
 
-export const logout = async (device: string, accessToken: string | undefined, userId: string): Promise<void> => {
+export const signout = async (device: string, accessToken: string | undefined, userId: string): Promise<void> => {
     if (accessToken) await blacklistAccessToken(accessToken);
     await revokeRefreshToken(userId, device);
 };

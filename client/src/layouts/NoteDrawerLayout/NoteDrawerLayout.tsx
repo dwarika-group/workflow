@@ -16,7 +16,7 @@ function NoteLoading() {
     );
 }
 
-export default memo(function NoteDrawerLayout() {
+export default memo(function NoteDrawerLayout({ hidden = false }: { hidden?: boolean }) {
     const theme = useTheme();
     const isDesktop = useIsDesktop();
     const { isOpen: open, close: onClose } = useNoteContext();
@@ -96,7 +96,7 @@ export default memo(function NoteDrawerLayout() {
         <Drawer
             variant="temporary"
             anchor="right"
-            open={open}
+            open={open && !hidden}
             onClose={onClose}
             ModalProps={{ keepMounted: true }}
             sx={{

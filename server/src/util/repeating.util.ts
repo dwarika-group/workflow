@@ -19,49 +19,62 @@ export const REPEAT_START_DAY_MESSAGE = 'Repeating schedules cannot start on the
 export const isAllowedRepeatStart = (startsAt: string | number | Date): boolean =>
     zonedDateParts(startsAt).day <= MAX_REPEAT_START_DAY;
 
+const advanceRepeatDay = (current: Date, frequency: Frequency): void => {
+    switch (frequency) {
+        case 'DAILY':
+            current.setUTCDate(current.getUTCDate() + 1);
+            break;
+        case 'WEEKLY':
+            current.setUTCDate(current.getUTCDate() + 7);
+            break;
+        case 'FORTNIGHTLY':
+            current.setUTCDate(current.getUTCDate() + 14);
+            break;
+        case 'MONTHLY':
+            current.setUTCMonth(current.getUTCMonth() + 1);
+            break;
+        case 'QUARTERLY':
+            current.setUTCMonth(current.getUTCMonth() + 3);
+            break;
+        case 'HALF_YEARLY':
+            current.setUTCMonth(current.getUTCMonth() + 6);
+            break;
+        case 'ANNUALLY':
+            current.setUTCFullYear(current.getUTCFullYear() + 1);
+            break;
+    }
+};
+
+export const getNextDueDay = (
+    startsAt: string | number | Date,
+    frequency: Frequency,
+    lastSpawnedAt: string | number | Date | null,
+): Date => {
+    const current = toZonedUTCDay(startsAt);
+    if (lastSpawnedAt) {
+        const last = toZonedUTCDay(lastSpawnedAt);
+        while (current <= last) advanceRepeatDay(current, frequency);
+    }
+    return current;
+};
+
 export const getDueDates = (
     startsAt: string | number | Date,
     frequency: Frequency,
     lastSpawnedAt: string | number | Date | null,
     { preserveTime = false }: { preserveTime?: boolean } = {},
 ): Date[] => {
-    const start = toZonedUTCDay(startsAt);
     const today = toZonedUTCDay(new Date());
-    const last = lastSpawnedAt ? toZonedUTCDay(lastSpawnedAt) : null;
     const { hour, minute } = preserveTime ? zonedDateParts(startsAt) : { hour: 0, minute: 0 };
 
     const dueDates: Date[] = [];
-    const current = new Date(start);
+    const current = getNextDueDay(startsAt, frequency, lastSpawnedAt);
 
     while (current <= today) {
-        if (!last || current > last) {
-            const due = new Date(current);
-            due.setUTCHours(hour, minute, 0, 0);
-            dueDates.push(due);
-        }
-        switch (frequency) {
-            case 'DAILY':
-                current.setUTCDate(current.getUTCDate() + 1);
-                break;
-            case 'WEEKLY':
-                current.setUTCDate(current.getUTCDate() + 7);
-                break;
-            case 'FORTNIGHTLY':
-                current.setUTCDate(current.getUTCDate() + 14);
-                break;
-            case 'MONTHLY':
-                current.setUTCMonth(current.getUTCMonth() + 1);
-                break;
-            case 'QUARTERLY':
-                current.setUTCMonth(current.getUTCMonth() + 3);
-                break;
-            case 'HALF_YEARLY':
-                current.setUTCMonth(current.getUTCMonth() + 6);
-                break;
-            case 'ANNUALLY':
-                current.setUTCFullYear(current.getUTCFullYear() + 1);
-                break;
-        }
+        const due = new Date(current);
+        due.setUTCHours(hour, minute, 0, 0);
+        dueDates.push(due);
+        advanceRepeatDay(current, frequency);
     }
 
     return dueDates;

@@ -23,7 +23,7 @@ Each card shows:
 - the date and time
 - who will receive it
 
-**The date chip** reads, for example, *Thu Oct 1, 2026 at 09:00*.
+**The date chip** shows the day, date and time.
 
 - It shows when the broadcast was sent, or when it is scheduled to send.
 - For a repeating broadcast, it shows the most recent send.
@@ -138,7 +138,7 @@ How repeats work:
 - The first send goes out at the date and time you chose. Repeats are counted from that date.
 - A repeating broadcast cannot start on the 29th, 30th or 31st of a month. Those days are greyed out in the **Date** picker once **Repeat Schedule** is on. Turning it on also clears a date that falls on one of them.
 - The message goes out again each time a repeat is due, until you discontinue it (3.4).
-- Every send, repeats included, goes out at the hour you picked, in the app's timezone. On a repeat's due date, the first hourly check at or after that hour picks it up.
+- Scheduled sends and repeats use the time you picked in the app’s timezone. If the server cannot check the schedule at that time, it retries automatically.
 
 Where it appears:
 
@@ -270,8 +270,8 @@ What it looks for:
   - the recipients' names;
   - the sender's name, designation, department, phone number and email address;
   - the date the broadcast was sent or is scheduled for.
-- The date is searched as weekday, month and day, for example *thursday october 1*. So searching *october* or *thursday* works.
-- A year such as *2026* does not match a date. Use the **Year** filter for that.
+- The date search matches the weekday, month name or day of the month.
+- Use the **Year** filter to search by year.
 - A broadcast sent to **Everyone** has no named recipients to match.
 
 To set filters, tap the **Filter results** button at the right end of the search bar. It is always available on this page. Then tap **Save**.
@@ -282,4 +282,4 @@ To set filters, tap the **Filter results** button at the right end of the search
 | Filter | What it does |
 | --- | --- |
 | **Order** | **Newest** or **Oldest**. Broadcasts are ordered by the date on their card: when they were sent, or else when they are scheduled to send. |
-| **Year** | From 2026 up to the current year. It means the year a broadcast was *written*, not the year it is sent. A broadcast written in December and scheduled for January appears under the earlier year. A repeating broadcast stays under the year it was created in. |
+| **Year** | Filters by the year a broadcast was written. A broadcast scheduled for the following year appears under the earlier year. A repeating broadcast stays under the year it was created in. |

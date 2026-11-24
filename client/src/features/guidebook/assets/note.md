@@ -9,7 +9,7 @@ Note is a private space for reminders and anything you want to keep handy.
 | Computer | Use the **Open note** button at the far right of the app bar. Use the same button to close it. |
 | Phone | Tap your profile photo in the app bar. Tap outside the drawer to close it. |
 
-Click or tap anywhere in the writing area to edit. An empty note shows **Take a note...**. The formatting buttons turn on while you edit. The same editor works on phones and computers.
+Click or tap anywhere in the writing area to edit. An empty note shows **Take a note...** in the first paragraph’s alignment. It disappears when you type, indent or start a formatted block. The formatting buttons turn on while you edit. The same editor works on phones and computers.
 
 ---
 
@@ -18,8 +18,8 @@ Click or tap anywhere in the writing area to edit. An empty note shows **Take a 
 - Select words to make them bold, italic, underlined, crossed out or highlighted, or to make characters sit above or below the line. You can also choose a format before you type.
 - Use **H1** through **H6** for headings, **Blockquote** for a quote and **Divider** to separate sections.
 - Use **Inline code** for a short command and **Code block** for several lines.
-- Select **Link** and enter an address. Open the same dialog and choose **Remove link** to take it off.
-- Use the alignment buttons to line up a paragraph. Select several paragraphs to change them together. The app remembers your last choice on this device for new text, empty notes and table cells. Right alignment uses right-to-left direction. Left, center and justify use left-to-right direction.
+- Select **Link** and enter an address. Links start underlined. Select a link and use **Underline** to turn its underline off or on. Choose **Remove link** in the Link dialog to remove the link itself.
+- Use the alignment buttons to line up the paragraph under the cursor. The app remembers your last choice on this device and applies it to new paragraphs and cells. Right alignment uses right-to-left direction. Left, center and justify use left-to-right direction.
 
 Older notes open with their existing formatting. Editing them saves them in the visual editor's format.
 
@@ -37,9 +37,10 @@ Older notes open with their existing formatting. Editing them saves them in the 
 # Chapter 4 — Tables
 
 - Select **Table** to insert a blank table with three rows and three columns. To turn text into a table, first select lines with values separated by tabs, commas or pipes.
-- Select a cell and the **Table** icon changes to **Table settings**. Choose **Append** or **Remove**, then **Row** or **Column**. The menu uses the selected cell to decide which row or column to change.
+- Select a cell and the **Table** icon changes to **Table settings**. Choose **Append** or **Remove**, then **Row** or **Column**. The menu uses the selected cell to decide which row or column to change. It stays open so you can repeat the action. Selecting text outside the table brings back the **Table** icon.
 - You can have up to 10 body rows plus the header, and up to five columns. The header and at least one body row stay in place until you choose **Remove table**.
 - Use Tab to move between cells. Press Enter in the last cell to add a row when there is room.
+- Drag across cells to select a group. You can use alignment, indent or list buttons on the whole selection. Numbered lists count across the selected cells in row order. The table keeps its column order when you change the text alignment.
 - You can format text in a cell. Dividers, quotes, headings, code blocks and another table are unavailable there.
 
 ---

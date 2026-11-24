@@ -46,7 +46,7 @@ export function useIsBusy(): boolean {
     return busy;
 }
 
-type RateLimitListener = (releasedAt: Date, message: string, sessionLimit?: boolean) => void;
+type RateLimitListener = (releasedAt: Date, message: string) => void;
 type ClockSkewListener = (message: string | null) => void;
 type ServerDownListener = (isDown: boolean, message?: string) => void;
 type SessionExpiredListener = () => void;
@@ -61,8 +61,8 @@ class ApiInterceptor {
     private tokenState: 'ok' | 'refreshing' | 'deferred' | 'expired' = 'refreshing';
     private refreshWaiters: Array<(ok: boolean) => void> = [];
 
-    triggerRateLimit(releasedAt: Date, message: string, sessionLimit?: boolean): void {
-        this.rateLimitListeners.forEach((l) => l(releasedAt, message, sessionLimit));
+    triggerRateLimit(releasedAt: Date, message: string): void {
+        this.rateLimitListeners.forEach((l) => l(releasedAt, message));
     }
 
     subscribeRateLimit(listener: RateLimitListener): () => void {
@@ -350,14 +350,10 @@ async function request<T>(
             const parsed = (await res.json()) as ApiResponse<T>;
             if (res.status === 429) {
                 const resetHeader = res.headers.get('X-RateLimit-Reset');
-                const restriction = (parsed as ApiResponse<{ release_at?: number; session_limit?: boolean }>).data;
+                const restriction = (parsed as ApiResponse<{ release_at?: number }>).data;
                 const releaseAt = restriction?.release_at ?? resetHeader;
                 if (releaseAt) {
-                    apiInterceptor.triggerRateLimit(
-                        new Date(Number(releaseAt) * 1000),
-                        parsed.message ?? '',
-                        restriction?.session_limit,
-                    );
+                    apiInterceptor.triggerRateLimit(new Date(Number(releaseAt) * 1000), parsed.message ?? '');
                 }
             }
             return { ...parsed, httpStatus: res.status };

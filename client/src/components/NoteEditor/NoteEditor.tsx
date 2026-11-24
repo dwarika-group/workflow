@@ -4,6 +4,7 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { createDocument, Extension } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
 import { EditorState, Plugin } from '@tiptap/pm/state';
+import { CellSelection } from '@tiptap/pm/tables';
 import OpenInNewIcon from '@mui/icons-material/OpenInNewTwoTone';
 import { Box, Divider, IconButton, InputAdornment, TextField } from '@mui/material';
 import FormatQuoteIcon from '@mui/icons-material/FormatQuoteTwoTone';
@@ -40,7 +41,7 @@ import {
     tableFromNoteSelection,
 } from './NoteEditor.model';
 import type { NoteAlignment } from './NoteEditor.model';
-import { noteExtensions } from './noteExtensions';
+import { noteExtensions, toggleNoteList } from './noteExtensions';
 
 export interface NoteEditorProps {
     isOpen: boolean;
@@ -63,12 +64,14 @@ export default function NoteEditor(props: NoteEditorProps) {
         callbacks.current = props;
     }, [props]);
     const lastEmitted = useRef('');
+    const firstBlock = props.value.content?.[0];
     const empty =
-        props.value.content?.every(
-            ({ type, content }) =>
-                (type === 'paragraph' || type === 'heading' || type === 'codeBlock') && !content?.length,
-        ) ?? true;
-    const textAlignment = empty ? props.alignment : props.documentAlignment;
+        !firstBlock ||
+        (props.value.content?.length === 1 &&
+            firstBlock.type === 'paragraph' &&
+            !firstBlock.content?.length &&
+            !firstBlock.attrs?.indent);
+    const firstAlignment = (firstBlock?.attrs?.textAlign as NoteAlignment | null) ?? props.documentAlignment;
     const [editing, setEditing] = useState(false);
     const [tableMenuAnchor, setTableMenuAnchor] = useState<HTMLElement | null>(null);
 
@@ -151,7 +154,10 @@ export default function NoteEditor(props: NoteEditorProps) {
                       link: current.isActive('link'),
                       bold: current.isActive('bold'),
                       italic: current.isActive('italic'),
-                      underlined: current.isActive('underline'),
+                      underlined:
+                          current.isActive('underline') ||
+                          (current.isActive('link') && current.getAttributes('link').underlined !== false),
+                      hasStoredMarks: Boolean(current.state.storedMarks?.length),
                       strikethrough: current.isActive('strike'),
                       code: current.isActive('code'),
                       codeblock: current.isActive('codeBlock'),
@@ -163,13 +169,15 @@ export default function NoteEditor(props: NoteEditorProps) {
                       ol: current.isActive('orderedList'),
                       checklist: current.isActive('taskList'),
                       heading: current.isActive('heading') ? (current.getAttributes('heading').level as number) : 0,
-                      alignment: current.state.selection.$head.parent.attrs.textAlign as NoteAlignment | null,
+                      alignment: (current.state.selection instanceof CellSelection
+                          ? current.getAttributes('paragraph').textAlign
+                          : current.state.selection.$head.parent.attrs.textAlign) as NoteAlignment | null,
                       table: readNoteTableSelection(current),
                   }
                 : null,
     });
     const active = editing ? selection : null;
-    const currentAlignment = active?.alignment ?? textAlignment;
+    const currentAlignment = active?.alignment ?? (empty ? firstAlignment : props.documentAlignment);
 
     useLayoutEffect(() => {
         if (!editor) return;
@@ -201,7 +209,11 @@ export default function NoteEditor(props: NoteEditorProps) {
                 chain.toggleItalic().run();
                 break;
             case 'underlined':
-                chain.toggleUnderline().run();
+                if (active?.link) {
+                    chain.extendMarkRange('link').updateAttributes('link', { underlined: !active.underlined });
+                    if (active.underlined) chain.unsetUnderline();
+                    chain.run();
+                } else chain.toggleUnderline().run();
                 break;
             case 'strikethrough':
                 chain.toggleStrike().run();
@@ -243,6 +255,11 @@ export default function NoteEditor(props: NoteEditorProps) {
     const indent = (increase: boolean) => {
         if (!editor) return;
         const chain = editor.chain().focus();
+        if (editor.state.selection instanceof CellSelection) {
+            if (increase) chain.indentNote().run();
+            else chain.outdentNote().run();
+            return;
+        }
         const item = editor.isActive('taskItem') ? 'taskItem' : editor.isActive('listItem') ? 'listItem' : null;
         if (item) {
             if (increase) chain.sinkListItem(item).run();
@@ -401,9 +418,11 @@ export default function NoteEditor(props: NoteEditorProps) {
                             color={active?.[key as 'ul' | 'ol'] ? 'primary' : 'default'}
                             aria-pressed={Boolean(active?.[key as 'ul' | 'ol'])}
                             onClick={() =>
-                                key === 'ul'
-                                    ? editor?.chain().focus().toggleBulletList().run()
-                                    : editor?.chain().focus().toggleOrderedList().run()
+                                editor
+                                    ?.chain()
+                                    .focus()
+                                    .command(toggleNoteList(key === 'ul' ? 'bulletList' : 'orderedList'))
+                                    .run()
                             }
                             sx={iconBtnSx}
                         >
@@ -417,7 +436,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         disabled={!editor || !editing}
                         color={active?.checklist ? 'primary' : 'default'}
                         aria-pressed={active?.checklist || false}
-                        onClick={() => editor?.chain().focus().toggleTaskList().run()}
+                        onClick={() => editor?.chain().focus().command(toggleNoteList('taskList')).run()}
                         sx={iconBtnSx}
                     >
                         <ChecklistIcon fontSize="small" />
@@ -451,12 +470,14 @@ export default function NoteEditor(props: NoteEditorProps) {
             </Box>
             <Box
                 onClick={() => editor?.commands.focus()}
-                data-note-empty={empty || undefined}
+                data-note-empty={(empty && !selection?.hasStoredMarks) || undefined}
                 sx={{
                     ...noteEditorSx,
-                    textAlign: textAlignment,
+                    textAlign: props.documentAlignment,
                     direction: 'var(--note-text-direction)',
-                    '--note-text-direction': textAlignment === 'right' ? 'rtl' : 'ltr',
+                    '--note-text-direction': props.documentAlignment === 'right' ? 'rtl' : 'ltr',
+                    '--note-placeholder-alignment': firstAlignment,
+                    '--note-placeholder-direction': firstAlignment === 'right' ? 'rtl' : 'ltr',
                     '& > div': { display: 'flex', flexDirection: 'column', flex: 1 },
                 }}
             >

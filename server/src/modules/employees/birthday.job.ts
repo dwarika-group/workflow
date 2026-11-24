@@ -1,8 +1,8 @@
 import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
 import logger from 'util/logger.util';
-import { register } from 'job/manager.job';
-import { isZonedMidnightHour, zonedDateParts, toZonedDateKey, secondsUntilNextZonedMidnight } from 'util/timezone.util';
+import { JOB_RETRY_MS, scheduleByDeadline } from 'job/manager.job';
+import { nextZonedMidnight, zonedDateParts, toZonedDateKey } from 'util/timezone.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { BIRTHDAY_GREETINGS, formatBirthdayGreeting } from './birthday.greetings';
@@ -24,8 +24,10 @@ redis.call('HSET', KEYS[1], ARGV[1], index)
 redis.call('EXPIRE', KEYS[1], ARGV[3])
 return tonumber(index)`;
 
-export const run = async (): Promise<void> => {
+const run = async (): Promise<number> => {
     const now = new Date();
+    const midnight = nextZonedMidnight(now).getTime();
+    let nextAt = midnight;
     const { month, day } = zonedDateParts(now);
     const dateKey = toZonedDateKey(now);
     const assignmentsKey = `notification:birthday:assignments:${dateKey}`;
@@ -36,7 +38,7 @@ export const run = async (): Promise<void> => {
         where: {
             deleted_at: null,
             birth_date: { not: null },
-            settings: { some: { name: EMPLOYEE_SETTING_TYPE.BIRTHDAY_WISH, status: true } },
+            settings: { none: { name: EMPLOYEE_SETTING_TYPE.BIRTHDAY_WISH, status: false } },
         },
         select: {
             id: true,
@@ -53,9 +55,14 @@ export const run = async (): Promise<void> => {
     );
 
     for (const emp of birthdays) {
+        const remaining = midnight - Date.now();
+        if (remaining <= 0) break;
+        const ttl = Math.ceil(remaining / 1000);
+        const key = WISHED_KEY(emp.id, dateKey);
+        let claimed = false;
+
         try {
-            const ttl = Math.max(1, secondsUntilNextZonedMidnight());
-            const claimed = await redis.set(WISHED_KEY(emp.id, dateKey), '1', 'EX', ttl, 'NX');
+            claimed = Boolean(await redis.set(key, '1', 'EX', ttl, 'NX'));
             if (!claimed) continue;
 
             const greetingIndex = (await redis.eval(
@@ -73,18 +80,20 @@ export const run = async (): Promise<void> => {
                 expiresInSeconds: ttl,
                 text: formatBirthdayGreeting(emp.name, BIRTHDAY_GREETINGS[greetingIndex]!, organizationName),
             });
-            if (!sent) await redis.del(WISHED_KEY(emp.id, dateKey));
+            if (!sent) await redis.del(key);
         } catch (e) {
+            nextAt = Math.min(nextAt, Date.now() + JOB_RETRY_MS);
             logger.error(`[BirthdayJob] Failed to wish employee ${emp.id}: ${(e as Error).message}`);
+            if (claimed) {
+                await redis.del(key).catch((error: Error) => {
+                    logger.error(`[BirthdayJob] Could not release claim for ${emp.id}: ${error.message}`);
+                });
+            }
         }
     }
+    return nextAt;
 };
 
-export const start = (): void => {
-    run().catch((e: Error) => logger.error(`[BirthdayJob] Run failed: ${e.message}`));
-    register(() => {
-        if (isZonedMidnightHour()) {
-            run().catch((e: Error) => logger.error(`[BirthdayJob] Run failed: ${e.message}`));
-        }
-    });
-};
+export const start = scheduleByDeadline(run, (error) => {
+    logger.error(`[BirthdayJob] Run failed: ${(error as Error).message}`);
+});

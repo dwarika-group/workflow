@@ -6,6 +6,11 @@ export type FormulaFieldValue = { type: 'number'; value: number } | { type: 'tex
 
 const COLOR_MARK = String.fromCharCode(1);
 const BULLET = '●';
+const THEME_TINTS = new Map([
+    ['TINT.E', 'error.main'],
+    ['TINT.W', 'warning.main'],
+    ['TINT.S', 'success.main'],
+]);
 
 const encodeColorText = (hex: string, text: string): string => `${COLOR_MARK}${hex}${COLOR_MARK}${text}${COLOR_MARK}`;
 const encodeColorBullet = (hex: string): string => encodeColorText(hex, BULLET);
@@ -157,6 +162,10 @@ const tokenize = (source: string): Token[] => {
                 value += source[j];
                 j += 1;
             }
+            if (value === 'TINT' && /^\.[EWS](?![A-Za-z0-9_])/.test(source.slice(j))) {
+                value += source.slice(j, j + 2);
+                j += 2;
+            }
             tokens.push({ type: 'IDENT', value });
             i = j;
             continue;
@@ -178,7 +187,7 @@ type Node =
     | { kind: 'let'; name: string; value: Node; body: Node }
     | { kind: 'var'; name: string };
 
-const RESERVED_NAMES = new Set(['TINT', 'HEAD', 'STEP', 'HIDE']);
+const RESERVED_NAMES = new Set(['TINT', 'HEAD', 'STEP', 'HIDE', ...THEME_TINTS.keys()]);
 
 class Parser {
     private tokens: Token[];
@@ -282,6 +291,17 @@ class Parser {
         if (token.type === 'STRING') {
             this.next();
             return { kind: 'string', value: token.value };
+        }
+
+        const themeTint = token.type === 'IDENT' ? THEME_TINTS.get(token.value) : undefined;
+        if (themeTint) {
+            this.next();
+            const index: Node = { kind: 'string', value: themeTint };
+            if (this.peek().type !== 'LPAREN') return index;
+            this.next();
+            const content = this.peek().type === 'RPAREN' ? undefined : this.parseExpr();
+            this.expect('RPAREN');
+            return { kind: 'color', index, content };
         }
 
         if (token.type === 'IDENT' && token.value === 'TINT') {
@@ -455,12 +475,13 @@ const createEvaluator = (defs: FormulaDef[], resolveHead: FieldResolver, resolve
     };
 
     const evalColor = (node: Extract<Node, { kind: 'color' }>): FormulaFieldValue => {
-        const index = toNumberValue(evalNode(node.index), 'TINT()');
-        const hex = STEP_COLOR_OPTIONS[index - 1]?.value;
-        if (!hex) throw new FormulaSyntaxError(`Unknown color ${index}.`);
-        if (!node.content) return { type: 'text', value: encodeColorBullet(hex) };
+        const value = evalNode(node.index);
+        const themeColor = value.type === 'text' && [...THEME_TINTS.values()].includes(value.value);
+        const color = themeColor ? value.value : STEP_COLOR_OPTIONS[toNumberValue(value, 'TINT()') - 1]?.value;
+        if (!color) throw new FormulaSyntaxError(`Unknown color ${value.value}.`);
+        if (!node.content) return { type: 'text', value: encodeColorBullet(color) };
         const content = evalNode(node.content);
-        return { type: 'text', value: encodeColorText(hex, String(content.value)) };
+        return { type: 'text', value: encodeColorText(color, String(content.value)) };
     };
 
     const evalNode = (node: Node): FormulaFieldValue => {

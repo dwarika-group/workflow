@@ -63,11 +63,10 @@ export const zonedDateAtMinutes = (dateOnly: string | number | Date, minutesSinc
     return new Date(naiveUTC - offsetMinutes * 60000);
 };
 
-export const secondsUntilNextZonedMidnight = (from: Date = new Date()): number => {
+export const nextZonedMidnight = (from: Date = new Date()): Date => {
     const { year, month, day } = zonedDateParts(from);
-    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1));
-    const nextMidnight = zonedDateAtMinutes(tomorrow, 0);
-    return Math.round((nextMidnight.getTime() - from.getTime()) / 1000);
+    const midnight = new Date(Date.UTC(year, month - 1, day + 1));
+    return fromZonedWallClock(midnight);
 };
 
 export const isWithinWorkingHours = (
@@ -127,4 +126,20 @@ export const toNaiveZonedTimestamp = (date: string | number | Date): string => {
     const { year, month, day, hour, minute, second } = zonedDateParts(date);
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}`;
+};
+
+// Interpret the UTC fields of this date as local clock fields in the application's time zone.
+export const fromZonedWallClock = (wallClock: Date): Date => {
+    const wallTime = wallClock.getTime();
+    const minute = 60_000;
+    const day = 24 * 60 * minute;
+    const before = zonedUtcOffsetMinutes(TIMEZONE, new Date(wallTime - day));
+    const after = zonedUtcOffsetMinutes(TIMEZONE, new Date(wallTime + day));
+    const local = wallClock.toISOString().slice(0, 19);
+
+    const first = new Date(wallTime - before * minute);
+    if (before === after || toNaiveZonedTimestamp(first) === local) return first;
+
+    const second = new Date(wallTime - after * minute);
+    return toNaiveZonedTimestamp(second) === local ? second : first;
 };

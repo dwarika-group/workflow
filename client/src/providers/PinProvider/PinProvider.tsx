@@ -290,7 +290,7 @@ export function PinProvider({
             : undefined;
     return (
         <PinContext.Provider value={context}>
-            {!authScreenOpen && !pinScreenOpen && children}
+            {!authScreenOpen && !locked && children}
             {!authScreenOpen && pinScreenOpen && (
                 <Suspense fallback={null}>
                     <SigninDialog
@@ -298,6 +298,7 @@ export function PinProvider({
                         isOpen
                         mode={mode}
                         showBranding={locked}
+                        blurBackdrop={!locked}
                         phone={user?.phone}
                         phoneCode={user?.phone_code}
                         pending={requestPending || (metadata === null && !error)}

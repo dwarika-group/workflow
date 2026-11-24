@@ -10,7 +10,7 @@ import {
     withdrawBroadcast,
     discontinueBroadcast,
 } from './broadcasts.service';
-import { accelerate } from './broadcasts.job';
+import { wake } from './broadcasts.job';
 
 export const list = async (req: Request, res: Response) => {
     const { page, order, year: rawYear } = req.query as unknown as ListQuery;
@@ -22,7 +22,7 @@ export const list = async (req: Request, res: Response) => {
 export const create = async (req: Request, res: Response) => {
     const broadcast = await createBroadcast(req.user!.id, req.body as CreateBody);
     emitToAll('broadcasts:create', { broadcast });
-    if (!req.body.scheduled_at) accelerate();
+    wake();
     return sendSuccess(res).message('Broadcast scheduled.').data(broadcast).code(201).send();
 };
 

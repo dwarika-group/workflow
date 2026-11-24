@@ -7,7 +7,7 @@ import { SigninMode } from 'components/Dialog/SigninDialog';
 import { DEFAULT_COUNTDOWN_MS } from 'components/Dialog/RestrictDialog/RestrictDialog.model';
 import type { AuthContextValue, AuthUser, Permission } from './AuthProvider.types';
 
-type RestrictionType = 'quota' | 'session_limit' | 'clock_skew' | 'server_down';
+type RestrictionType = 'quota' | 'clock_skew' | 'server_down';
 
 interface RestrictionRecord {
     type: RestrictionType;
@@ -20,9 +20,15 @@ type Storage = ReturnType<typeof useLocalStorage>;
 
 function readRestrictions(storage: Storage): Restrictions {
     try {
-        const raw = JSON.parse(storage.get(LocalKey.auth.restrict, 'null')) as Restrictions | RestrictionRecord | null;
+        type StoredRestriction = Omit<RestrictionRecord, 'type'> & { type: RestrictionType | 'session_limit' };
+        const raw = JSON.parse(storage.get(LocalKey.auth.restrict, 'null')) as
+            Record<string, StoredRestriction> | StoredRestriction | null;
         if (!raw || typeof raw !== 'object') return {};
-        const records = 'type' in raw ? [raw] : Object.values(raw);
+        const records =
+            typeof raw.type === 'string'
+                ? [raw as StoredRestriction]
+                : Object.values(raw as Record<string, StoredRestriction>);
+        const now = Date.now();
         const active: Restrictions = {};
         for (const record of records) {
             if (
@@ -30,9 +36,12 @@ function readRestrictions(storage: Storage): Restrictions {
                 ['quota', 'session_limit', 'clock_skew', 'server_down'].includes(record.type) &&
                 typeof record.message === 'string' &&
                 Number.isFinite(record.releaseAt) &&
-                record.releaseAt > Date.now()
-            )
-                active[record.type] = record;
+                record.releaseAt > now
+            ) {
+                const type = record.type === 'session_limit' ? 'quota' : record.type;
+                const releaseAt = Math.min(record.releaseAt, now + DEFAULT_COUNTDOWN_MS);
+                if (!active[type] || releaseAt > active[type].releaseAt) active[type] = { ...record, type, releaseAt };
+            }
         }
         return active;
     } catch {
@@ -59,7 +68,10 @@ export function useAuthViewModel() {
 
     const [restrictions, setRestrictions] = useState<Restrictions>(() => readRestrictions(storage));
     const restrictionsRef = useRef(restrictions);
-    const [sessionLimitDismissed, dismissSessionLimit] = useState(false);
+    useEffect(() => {
+        const active = restrictionsRef.current;
+        if (Object.keys(active).length) storage.set(LocalKey.auth.restrict, JSON.stringify(active));
+    }, [storage]);
     const setRestriction = useCallback(
         (type: RestrictionType, record: RestrictionRecord | null) => {
             const current = restrictionsRef.current;
@@ -93,7 +105,6 @@ export function useAuthViewModel() {
         (serverMessage = '') => {
             apiInterceptor.forceExpire();
             const active = readRestrictions(storage);
-            delete active.session_limit;
             storage.clear();
             if (Object.keys(active).length) storage.set(LocalKey.auth.restrict, JSON.stringify(active));
             restrictionsRef.current = active;
@@ -171,10 +182,12 @@ export function useAuthViewModel() {
             }),
         );
 
-        const unsubRateLimit = apiInterceptor.subscribeRateLimit((releasedAt, message, sessionLimit) => {
-            const type = sessionLimit ? 'session_limit' : 'quota';
-            setRestriction(type, { type, message, releaseAt: releasedAt.getTime() });
-            if (sessionLimit) dismissSessionLimit(false);
+        const unsubRateLimit = apiInterceptor.subscribeRateLimit((releasedAt, message) => {
+            setRestriction('quota', {
+                type: 'quota',
+                message,
+                releaseAt: Math.min(releasedAt.getTime(), Date.now() + DEFAULT_COUNTDOWN_MS),
+            });
         });
         const unsubClockSkew = apiInterceptor.subscribeClockSkew((message) => {
             if (message !== null)
@@ -203,11 +216,7 @@ export function useAuthViewModel() {
         };
     }, [applySession, signout, setRestriction]);
 
-    const restriction =
-        restrictions.server_down ??
-        restrictions.clock_skew ??
-        restrictions.quota ??
-        (sessionLimitDismissed ? undefined : restrictions.session_limit);
+    const restriction = restrictions.server_down ?? restrictions.clock_skew ?? restrictions.quota;
     const releasedAt = useMemo(() => (restriction ? new Date(restriction.releaseAt) : null), [restriction]);
     const handleExhaust = useCallback(() => {
         if (!restriction) return;
@@ -316,7 +325,6 @@ export function useAuthViewModel() {
         textData: { serverMessage: restriction?.message ?? '' },
         releasedAt,
         onExpire: handleExhaust,
-        onBack: restriction?.type === 'session_limit' ? () => dismissSessionLimit(true) : undefined,
     };
 
     return { contextValue, signinDialog, restrictDialog };

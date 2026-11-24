@@ -46,11 +46,10 @@ About the code:
 - It works for **5 minutes** after it is sent.
 - After that it expires. Request a new one (see 4.3).
 - A new code cancels the old one. Always use the latest message.
-- Asking again within 30 seconds does not send another code. The one already sent stays valid.
 
 ## 1.3 Step Three — Enter the Code
 
-Type the 4-digit code into the four boxes. Use one digit per box. The cursor moves on by itself. You can also paste the whole code into the first box.
+Type the 4-digit code into the four boxes. Use one digit per box. The cursor moves on by itself. You can also paste the whole code into the first box or accept the code suggested by your device.
 
 - The code is sent automatically after the fourth digit. Pressing Enter also works.
 - You are signed in as soon as the code is accepted.
@@ -128,8 +127,8 @@ If an administrator changes your modules while you are signed in, the app update
 
 To sign out:
 
-1. Open the main menu and select your name or photo at the bottom.
-2. Select **Signout**.
+1. Open the main menu and find your name and photo at the bottom.
+2. If you have a PIN, select your name or photo and choose **Signout**. If you have no PIN, use the red **Signout** button beside your name.
 
 The same menu shows the build number and has **Preview** for your own employee record. You can use it even without access to Employees. On the lock screen, **Signout** also ends your session on this device.
 
@@ -167,7 +166,7 @@ Sign-in can fail for several reasons. This table helps you find the right sectio
 Some of these problems show a **Just a moment** window with a message and a countdown, such as **Trying again in 4:32.**
 
 - You cannot close this window.
-- It disappears by itself when the countdown ends, or sooner if the problem clears.
+- It closes when the countdown ends. Reloading keeps the same end time.
 
 ## 4.1 Your Number Is Not Registered
 
@@ -247,7 +246,6 @@ If the app cannot reach the server, a **Just a moment** window appears.
 What happens next:
 
 - When the countdown ends, the app tries again.
-- The window also closes by itself as soon as a request gets through.
 - If the server still cannot be reached, the window returns with a new countdown.
 - While signing in, you may also see **Please check your connection.** at the top of the sign-in box.
 
@@ -264,15 +262,15 @@ The app checks that your device's date and time are close to the server's.
 To fix it:
 
 1. Set your phone's or computer's date and time to update automatically.
-2. Wait for the window to close, or refresh the page.
+2. Wait for the countdown to finish. Reloading keeps the remaining wait.
 
 ## 4.9 Too Many Requests
 
-Apart from the sign-in limits above, each device can make up to **360 requests** to the server per hour.
+Apart from the sign-in limits above, each device can make up to **360 requests** to the server in five minutes.
 
 - You usually reach this limit only after unusually heavy use.
 - A **Just a moment** window appears with **You have made too many requests recently.** and a countdown.
-- Unlike the other waits, this one can be longer than 5 minutes. It can be up to an hour.
+- The countdown shows the time left in that five-minute window.
 
 ---
 
@@ -308,8 +306,9 @@ Formatting is explained in the Note guide.
 
 # Chapter 6 — Locking the App
 
-- Select **Set up PIN** in your account menu or tap the lock button beside your account. Verify the code sent to your phone. Enter four digits, then re-enter the PIN in the second row.
+- Open the account menu and choose **Locking**, then **Setup PIN**. Verify the code sent to your phone. Enter four digits, then re-enter the PIN in the second row.
 - Tap the lock button to lock the app. The app also locks when your status goes offline. On a device where the app is locked, enter your PIN after signing in. Your PIN is the same across devices.
 - Use **Forgot** on the lock screen to reset your PIN. Open **Locking** in the account menu to change or remove a PIN. Each action requires a fresh verification code.
-- You can request up to three codes for each PIN action per signed-in session. Only the most recent code works for that action.
-- Three incorrect PIN entries start a wait. Reloading keeps the same end time. The app bar and workspace stay hidden on the lock, code, wait and clock error screens.
+- You can request up to three codes for each PIN action per device in five minutes. Only the latest code works for that action.
+- Three incorrect PIN entries start a five-minute wait. A wait screen cannot be dismissed, and reloading keeps the same end time.
+- The app bar and workspace stay hidden while locked or waiting out a restriction. While you are signed in and unlocked, setup, change and removal dialogs blur the workspace behind them.

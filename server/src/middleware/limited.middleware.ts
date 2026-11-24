@@ -6,14 +6,14 @@ import { sendError } from 'util/response.util';
 import { getDeviceCode } from 'util/device.util';
 import logger from 'util/logger.util';
 
-const WINDOW_MS = 60 * 60 * 1000;
+const WINDOW_MS = 5 * 60 * 1000;
 const MAX_REQUESTS = parseInt(process.env.RATE_LIMIT_MAX as string, 10);
 
 export const limited = rateLimit({
     validate: false,
     store: new RedisStore({
         sendCommand: async (...args: string[]) => redis.call(...(args as [string, ...string[]])) as never,
-        prefix: 'req:limit:',
+        prefix: 'req:limit:5m:',
     }),
     windowMs: WINDOW_MS,
     limit: MAX_REQUESTS,

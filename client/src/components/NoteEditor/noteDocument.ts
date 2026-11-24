@@ -94,6 +94,7 @@ function sanitizeAttributes(node: JSONContent): boolean {
             rel: 'noopener noreferrer nofollow',
             class: null,
             title: typeof attrs.title === 'string' ? attrs.title : null,
+            underlined: attrs.underlined !== false,
         };
     }
     return (node.content ?? []).every(sanitizeAttributes);

@@ -12,13 +12,9 @@ const respond = async (res: Response, perform: () => Promise<unknown>, message: 
             .data(await perform())
             .send();
     } catch (failure) {
-        const error = failure as HttpError & { releaseAt?: number; expired?: boolean; sessionLimit?: boolean };
+        const error = failure as HttpError & { releaseAt?: number; expired?: boolean };
         if (error.releaseAt)
-            return sendError(res)
-                .message(error.message)
-                .code(429)
-                .data({ release_at: error.releaseAt, ...(error.sessionLimit && { session_limit: true }) })
-                .send();
+            return sendError(res).message(error.message).code(429).data({ release_at: error.releaseAt }).send();
         if (error.expired) return sendError(res).message(error.message).code(422).data({ expired: true }).send();
         throw failure;
     }
@@ -46,11 +42,7 @@ export const setup = (req: Request, res: Response) =>
 export const unlock = (req: Request, res: Response) =>
     respond(res, () => verifyPin(req.user!.id, req.body.pin), 'PIN verified.');
 export const requestOtp = (req: Request, res: Response) =>
-    respond(
-        res,
-        () => requestPinOtp(req.user!.id, sessionScope(req), req.body.action, req.decoded!.session_expires_at),
-        'Enter the code sent.',
-    );
+    respond(res, () => requestPinOtp(req.user!.id, sessionScope(req), req.body.action), 'Enter the code sent.');
 export const verifyOtp = (req: Request, res: Response) =>
     respond(res, () => verifyPinOtp(req.user!.id, sessionScope(req), req.body.action, req.body.otp), 'OTP verified.');
 export const change = (req: Request, res: Response) =>

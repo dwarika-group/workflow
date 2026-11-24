@@ -1,5 +1,5 @@
 import { forwardRef, memo } from 'react';
-import { Avatar, Box, Card, CardContent, Checkbox, Chip, Tooltip, Typography } from '@mui/material';
+import { Avatar, Badge, Box, Card, CardContent, Checkbox, Chip, Tooltip, Typography } from '@mui/material';
 import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import { TooltipButton } from 'components';
 import { EmployeeAvatar } from 'components/EmployeeAvatar';
@@ -41,6 +41,7 @@ function ChipSlot({ chips, bg }: { chips: ContentCardChip[]; bg: string }) {
                 key={i}
                 icon={chip.icon}
                 label={chip.label}
+                aria-label={chip.badge ? `${chip.label}, ${chip.badge.label}` : undefined}
                 variant="outlined"
                 color={chip.color ?? 'secondary'}
                 size="small"
@@ -50,12 +51,24 @@ function ChipSlot({ chips, bg }: { chips: ContentCardChip[]; bg: string }) {
                 }}
             />
         );
-        return chip.tooltip ? (
-            <Tooltip key={i} title={chip.tooltip} enterDelay={300}>
+        const decorated = chip.badge ? (
+            <Badge
+                key={i}
+                badgeContent={chip.badge.content}
+                color={chip.badge.color}
+                slotProps={{ badge: { 'aria-hidden': true, sx: { minWidth: 14, height: 14, p: 0, fontWeight: 700 } } }}
+            >
                 {el}
-            </Tooltip>
+            </Badge>
         ) : (
             el
+        );
+        return chip.tooltip ? (
+            <Tooltip key={i} title={chip.tooltip} enterDelay={300}>
+                {decorated}
+            </Tooltip>
+        ) : (
+            decorated
         );
     });
     if (chips.length <= 1) return <>{rendered}</>;

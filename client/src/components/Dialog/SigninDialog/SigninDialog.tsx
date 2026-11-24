@@ -5,7 +5,14 @@ import SmsIcon from '@mui/icons-material/SmsTwoTone';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForwardTwoTone';
 import { TooltipButton } from 'components';
 import { APP_SPACING } from 'config/theme';
-import { OTP_BOX_SIZE, PHONE_MAX_LENGTH, CONTENT_WIDTH, APP_SPACING_PX, SigninMode } from './SigninDialog.model';
+import {
+    OTP_LENGTH,
+    OTP_BOX_SIZE,
+    PHONE_MAX_LENGTH,
+    CONTENT_WIDTH,
+    APP_SPACING_PX,
+    SigninMode,
+} from './SigninDialog.model';
 import { useSigninDialogViewModel } from './SigninDialog.viewmodel';
 import type { SigninDialogProps } from './SigninDialog.types';
 import { SigninDialogFrame } from './SigninDialogFrame';
@@ -21,7 +28,6 @@ export function SigninDialog(props: SigninDialogProps) {
                     message={props.textData.serverMessage}
                     releasedAt={props.releasedAt ?? null}
                     onExhaust={props.onExpire}
-                    onBack={props.onBack}
                 />
             );
         case SigninMode.PIN_GENERATE:
@@ -66,6 +72,7 @@ function OtpInput(props: SigninDialogProps) {
             isOpen={props.isOpen}
             suppressed={suppressed}
             showBranding={props.showBranding}
+            blurBackdrop={props.blurBackdrop}
             onBack={props.onBack}
         >
             <Box sx={{ width: '100%', maxWidth: CONTENT_WIDTH, mx: 'auto' }}>
@@ -74,7 +81,7 @@ function OtpInput(props: SigninDialogProps) {
                         <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
                             {otpStage ? 'Verify your identity' : 'Welcome back'}
                         </Typography>
-                        <Typography variant="caption" color={headerIsError ? 'error' : 'text.secondary'}>
+                        <Typography variant="caption" sx={{ color: headerIsError ? 'error.main' : 'text.secondary' }}>
                             {headerMessage}
                         </Typography>
                     </Box>
@@ -166,10 +173,10 @@ function OtpInput(props: SigninDialogProps) {
                                             }}
                                             slotProps={{
                                                 htmlInput: {
-                                                    maxLength: 1,
+                                                    maxLength: i === 0 ? OTP_LENGTH : 1,
                                                     inputMode: 'numeric' as const,
                                                     pattern: '[0-9]*',
-                                                    autoComplete: 'one-time-code',
+                                                    autoComplete: i === 0 ? 'one-time-code' : 'off',
                                                     'aria-label': `OTP digit ${i + 1}`,
                                                 },
                                             }}
@@ -180,7 +187,10 @@ function OtpInput(props: SigninDialogProps) {
                         </Box>
                     )}
 
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center' }}>
+                    <Typography
+                        variant="caption"
+                        sx={{ color: 'text.secondary', display: 'block', textAlign: 'center' }}
+                    >
                         {otpStage && otpCountdown !== null ? otpCountdown : otpStage ? '' : 'Engineered by Arghadip'}
                     </Typography>
                 </Stack>

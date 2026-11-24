@@ -23,6 +23,7 @@ export interface ContentCardChip {
     tooltip?: string;
     icon?: ReactElement;
     color?: 'default' | 'warning' | 'error';
+    badge?: { content: ReactNode; color: 'warning' | 'error'; label: string };
 }
 
 export type ContentCardChipInput = string | number | ContentCardChip;

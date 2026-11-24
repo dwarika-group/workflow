@@ -17,7 +17,7 @@ const guides: GuideDefinition[] = [
         title: 'Account',
         description:
             'Sign in, open your profile and manage your PIN. Learn how to open your private note and what to do if you can’t sign in.',
-        date: '24-11-2026',
+        date: '25-11-2026',
         file: 'account.md',
         chapters: 6,
         type: 'basics',
@@ -27,7 +27,7 @@ const guides: GuideDefinition[] = [
         title: 'Note',
         description:
             'Write and format a private note. Add checklists, links and tables. Your note saves as you type and syncs across devices.',
-        date: '24-11-2026',
+        date: '25-11-2026',
         file: 'note.md',
         chapters: 5,
         type: 'basics',
@@ -37,7 +37,7 @@ const guides: GuideDefinition[] = [
         title: 'Checklists',
         description:
             'Create, assign and track one-off and repeating tasks. Set due dates, check off your work and verify tasks you gave to others.',
-        date: '24-11-2026',
+        date: '25-11-2026',
         file: 'checklists.md',
         chapters: 8,
         type: 'basics',
@@ -48,7 +48,7 @@ const guides: GuideDefinition[] = [
         title: 'Chainlists',
         description:
             'Follow a project on its timeline, choose who does the next step and finish work assigned to you. Collect submissions through forms.',
-        date: '24-11-2026',
+        date: '25-11-2026',
         file: 'chainlists.md',
         chapters: 9,
         type: 'others',
@@ -59,7 +59,7 @@ const guides: GuideDefinition[] = [
         title: 'Pipelines',
         description:
             'Build blueprints with reusable steps and forms. Choose who does each step and start projects that run once or repeat.',
-        date: '24-11-2026',
+        date: '25-11-2026',
         file: 'pipelines.md',
         chapters: 7,
         type: 'others',
@@ -70,7 +70,7 @@ const guides: GuideDefinition[] = [
         title: 'Performance',
         description:
             'See an employee’s score, grade and the work behind them. Review overdue tasks and record discredits when needed.',
-        date: '24-11-2026',
+        date: '25-11-2026',
         file: 'performance.md',
         chapters: 6,
         type: 'others',
@@ -81,7 +81,7 @@ const guides: GuideDefinition[] = [
         title: 'Attendance',
         description:
             'See who checked in, who was absent and who was on leave. Manage time off and pair fingerprint devices.',
-        date: '24-11-2026',
+        date: '25-11-2026',
         file: 'attendance.md',
         chapters: 4,
         type: 'others',
@@ -92,7 +92,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'View and update profiles, documents and permissions. Add employees, change their access or deactivate their accounts.',
-        date: '24-11-2026',
+        date: '25-11-2026',
         file: 'employees.md',
         chapters: 7,
         type: 'basics',
@@ -102,7 +102,7 @@ const guides: GuideDefinition[] = [
         key: 'BROADCASTS',
         title: 'Broadcasts',
         description: 'Send announcements now, schedule them for later or set them to repeat.',
-        date: '24-11-2026',
+        date: '25-11-2026',
         file: 'broadcasts.md',
         chapters: 4,
         type: 'others',
@@ -112,7 +112,7 @@ const guides: GuideDefinition[] = [
         key: 'TIMETABLES',
         title: 'Timetables',
         description: 'Set the weekly work schedule and manage holidays, office closures and individual leave.',
-        date: '24-11-2026',
+        date: '25-11-2026',
         file: 'timetables.md',
         chapters: 6,
         type: 'others',
@@ -152,7 +152,7 @@ const guides: GuideDefinition[] = [
         key: 'release-1',
         title: 'Release 1',
         description:
-            'The first release, with every change up to 31 October 2026. Sign in with a WhatsApp code, then run tasks, workflows, people, attendance and announcements from one place.',
+            'Sign in with a WhatsApp code, then manage tasks, workflows, people, attendance and announcements from one place.',
         date: '31-10-2026',
         file: 'release-1.md',
         chapters: 6,

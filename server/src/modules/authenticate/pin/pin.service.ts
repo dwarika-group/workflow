@@ -74,10 +74,10 @@ const readEmployeeForOtp = async (id: string, action: PinAction) => {
     return employee;
 };
 
-export const requestPinOtp = async (id: string, device: string, action: PinAction, sessionExpiresAt?: number) => {
+export const requestPinOtp = async (id: string, device: string, action: PinAction) => {
     const employee = await readEmployeeForOtp(id, action);
     const version = employee.pin_updated_at?.toISOString() ?? null;
-    const { code, expiresAt } = await issueCode(otpScope(id, device, action), version, sessionExpiresAt);
+    const { code, expiresAt } = await issueCode(otpScope(id, device, action), version);
     await enqueueNotification({
         text: formatOtpMessage('Reset', code),
         phone: toWhatsappNumber(employee.phone_code, employee.phone),

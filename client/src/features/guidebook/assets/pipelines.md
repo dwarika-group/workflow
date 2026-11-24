@@ -238,7 +238,7 @@ These decide what happens once the step is resolved Yes or No.
 
 **Notify Doers**
 
-- The reminder goes to every doer once the step becomes active.
+- The app starts sending the message as soon as the step becomes active.
 - On a Choose Doer step, it goes only to the chosen doer. A distributed step reminds all of its doers.
 - A doer is reminded only if all of these are true:
   - they are within their working hours;
@@ -441,7 +441,9 @@ These functions are available:
 | `STEP(N, "Field")` | The named field's value as it appears on a *different* Link step's card. That is the step at chain position `N` (the number on its step card). That step must itself be a Link step. It needs **Independent Form** on to have any field data to read. |
 | `HIDE("Field 1", "Field 2", ...)` | Not a value. It removes the named columns (raw or computed) from the Link card entirely. It must be the whole formula. A row using `HIDE` still needs some Label typed in to save, but the Label is discarded. |
 | `TINT(N)` | A colored bullet (●) in palette color `N`. `N` is one of the **C-N** numbers from the Color picker, 1 to 250 (Chapter 3). |
-| `TINT(N, expr)` | `expr`'s result, rendered in that same color instead of a plain bullet. |
+| `TINT(N, expr)` | `expr`'s result in the chosen color. |
+| `TINT(TINT.E)`, `TINT(TINT.W)`, `TINT(TINT.S)` | A bullet in the current theme's error, warning or success color. |
+| `TINT(TINT.W, "Pending")` or `TINT.W("Pending")` | The word “Pending” in the current theme's warning color. |
 
 **Field names in formulas**
 
@@ -458,13 +460,14 @@ Any argument above can itself be a full expression, not only a literal. This cov
 
 - a field name;
 - a step number;
-- a color number;
+- a palette number or theme color;
 - `TINT`'s optional second argument.
 
-An expression can use concatenation, a ternary, arithmetic, or another `HEAD`/`STEP`/`TINT` call nested inside it. Both of these are valid:
+An expression can use concatenation, a ternary, arithmetic, or another `HEAD`/`STEP`/`TINT` call nested inside it. These are valid:
 
 - `STEP(HEAD("Step Number"), "Qty")`
 - `TINT(HEAD("Qty") > 0 ? 22 : 97)`
+- `TINT(HEAD("Qty") > 0 ? TINT.W : TINT.S)`
 
 Validation still checks what it can against the real forms. But it cannot always prove a genuinely data-dependent field name or step number correct ahead of time. Those get their final check at evaluation time on each row.
 

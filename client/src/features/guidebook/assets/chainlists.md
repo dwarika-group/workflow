@@ -140,7 +140,7 @@ Also:
 - They are recalculated live from the spawned row's current data.
 - They show only once the strip already has at least one raw field. An empty strip still reads "No response yet" and does not try to calculate.
 - A column named in a `HIDE(...)` formula is left out of the strip completely. This applies to a raw field or another computed column.
-- Text made by a `TINT(...)` formula shows as a colored bullet or colored text, inline with the rest of the row.
+- `TINT(...)` shows a colored bullet or colored text. Use a palette number, or use `TINT.E` for error, `TINT.W` for warning or `TINT.S` for success.
 
 **The step-chain header** at the top shows each step's:
 
@@ -163,6 +163,8 @@ Once a normal step is resolved, its card shows a timestamp with a mark:
 ## 3.3 Scrolling, Searching and Filtering
 
 **Scrolling**
+
+You can select and copy the text in the Start card and in Link steps that have Independent Form on.
 
 - Scroll down to see older entries. More load automatically when you reach the bottom.
 - Scroll sideways to follow the chain across its steps.
@@ -615,7 +617,7 @@ The search (**Search workspaces…**) matches any part of:
 - the entry's serial number or answers;
 - the step name;
 - the project or blueprint name;
-- the planned date (for example "monday october 5");
+- the weekday, month or day of the planned date;
 - the step's duration (for example "2 hours");
 - **Yes** / **No**, for the answers still open to you.
 

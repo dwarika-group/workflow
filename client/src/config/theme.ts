@@ -1,4 +1,4 @@
-import { createTheme } from '@mui/material/styles';
+import { alpha, createTheme } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
 import { keyframes } from '@mui/system';
 import '@mui/x-date-pickers/themeAugmentation';
@@ -43,9 +43,9 @@ interface ModePalette {
 const DEFAULT_LIGHT_CONFIG: ModePalette = {
     primary: { light: '#6ec4ab', main: '#3d9478', dark: '#2a7a65', contrastText: '#ffffff' },
     secondary: { light: '#0d7a96', main: '#085f78', dark: '#064a5e', contrastText: '#ffffff' },
-    error: { light: '#ef9a9a', main: '#e53935', dark: '#c62828', contrastText: '#ffffff' },
-    success: { light: '#4caf50', main: '#2e7d32', dark: '#1b5e20', contrastText: '#ffffff' },
-    warning: { light: '#c5b072', main: '#947e3d', dark: '#5e5027', contrastText: '#1a1400' },
+    error: { light: '#ef9a9a', main: '#d32f2f', dark: '#b71c1c', contrastText: '#ffffff' },
+    success: { light: '#4caf50', main: '#2b7831', dark: '#1b5e20', contrastText: '#ffffff' },
+    warning: { light: '#f4ae53', main: '#a65308', dark: '#773806', contrastText: '#ffffff' },
     offline: { main: '#9e9e9e' },
     background: { default: '#c4d4d3', paper: '#e2eeec' },
     searchBar: { background: '#c4d4d3', backgroundHover: '#c4d4d3' },
@@ -54,9 +54,9 @@ const DEFAULT_LIGHT_CONFIG: ModePalette = {
 const DEFAULT_DARK_CONFIG: ModePalette = {
     primary: { light: '#52b39a', main: '#52b39a', dark: '#3a9080', contrastText: '#ffffff' },
     secondary: { light: '#b1d6e5', main: '#67bed9', dark: '#3a9db8', contrastText: '#ffffff' },
-    error: { light: '#ef9a9a', main: '#e57373', dark: '#c0392b', contrastText: '#ffffff' },
-    success: { light: '#81c784', main: '#66bb6a', dark: '#388e3c', contrastText: '#000000' },
-    warning: { light: '#d2c499', main: '#b39b52', dark: '#806e38', contrastText: '#1a1400' },
+    error: { light: '#f2a19e', main: '#ef7976', dark: '#c0392b', contrastText: '#201010' },
+    success: { light: '#81c784', main: '#6ac470', dark: '#388e3c', contrastText: '#000000' },
+    warning: { light: '#ffcd88', main: '#f2ad54', dark: '#ad691b', contrastText: '#261400' },
     offline: { main: '#9e9e9e' },
     background: { default: '#0e1b22', paper: '#132530' },
     searchBar: { background: '#132530', backgroundHover: '#132530' },
@@ -64,6 +64,7 @@ const DEFAULT_DARK_CONFIG: ModePalette = {
 
 const lightConfig = DEFAULT_LIGHT_CONFIG;
 const darkConfig = DEFAULT_DARK_CONFIG;
+const MuiLink = { defaultProps: { color: 'text.secondary' } };
 
 export const fadeUp = keyframes`
     from { opacity: 0; transform: translateY(12px); }
@@ -143,6 +144,7 @@ export const light = createTheme({
         },
         MuiAutocomplete,
         MuiAvatar,
+        MuiLink,
         MuiPickersOutlinedInput,
     },
 });
@@ -163,18 +165,25 @@ export const dark = createTheme({
     components: {
         MuiAutocomplete,
         MuiAvatar,
+        MuiLink,
         MuiPickersOutlinedInput,
     },
 });
 
-export const globalCss = {
-    '*': { userSelect: 'none', scrollbarWidth: 'none' },
-    '*::-webkit-scrollbar': { display: 'none' },
-    '[draggable="true"]': { WebkitTouchCallout: 'none' },
-    'html, body': {
-        WebkitFontSmoothing: 'antialiased',
-        MozOsxFontSmoothing: 'grayscale',
-    },
-    html: { touchAction: 'manipulation' },
-    body: { touchAction: 'pan-x pan-y' },
-} as const;
+export const globalCss = (theme: Theme) =>
+    ({
+        '*': { userSelect: 'none', scrollbarWidth: 'none' },
+        'input, textarea, [contenteditable="true"]': { userSelect: 'text', WebkitUserSelect: 'text' },
+        '*::-webkit-scrollbar': { display: 'none' },
+        '::selection': { backgroundColor: 'var(--app-selection)' },
+        '[draggable="true"]': { WebkitTouchCallout: 'none' },
+        'html, body': {
+            WebkitFontSmoothing: 'antialiased',
+            MozOsxFontSmoothing: 'grayscale',
+        },
+        html: {
+            touchAction: 'manipulation',
+            '--app-selection': alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.45 : 0.33),
+        },
+        body: { touchAction: 'pan-x pan-y' },
+    }) as const;

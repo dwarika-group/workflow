@@ -246,6 +246,7 @@ describe('profile and signout actions', () => {
                 createElement(MainDrawerLayout, {
                     onSignout,
                     signoutDisabled: disabled,
+                    pinEnabled: true,
                     onAccount,
                     accountLoading: false,
                 }),
@@ -370,9 +371,10 @@ describe('profile and signout actions', () => {
         );
         const menu = state.accountMenus.at(-1)!;
         const setup = menu.items.find((item) => item.id === 'locking')!.items![0]!;
-        expect(setup.label).toBe('Set up PIN');
+        expect(setup.label).toBe('Setup PIN');
+        expect(menu.items.some((item) => item.id === 'signout')).toBe(false);
         menu.onClick(setup);
         expect(onLock).toHaveBeenCalledOnce();
-        expect(state.tooltipLabels).toContain('Set up PIN');
+        expect(state.tooltipLabels).toContain('Signout');
     });
 });

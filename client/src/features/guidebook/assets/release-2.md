@@ -1,6 +1,6 @@
 # Chapter 1 — About This Release
 
-Release 2 followed Release 1 and came out on **6 November 2026**.
+Release 2 made live updates more reliable and improved forms and timelines.
 
 Highlights:
 

@@ -28,7 +28,7 @@ export function ContentDialogRowList<T>({
     const rowKey = (row: T, index: number) => (getRowKey ? getRowKey(row, index) : index);
     const isEmpty = rows.length === 0 && !!emptyText;
     const content = loading ? (
-        <Typography role="status" sx={{ color: 'text.secondary', textAlign: 'center' }}>
+        <Typography role="status" sx={{ color: 'text.disabled', textAlign: 'center' }}>
             {loadingText}
         </Typography>
     ) : isEmpty ? (

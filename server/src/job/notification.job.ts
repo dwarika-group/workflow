@@ -74,6 +74,7 @@ const SENDERS: Record<NotificationChannel, (item: NotificationItem) => Promise<v
 let cancelHourly: (() => void) | null = null;
 let fastCancel: (() => void) | null = null;
 let isFast = false;
+let enqueueRevision = 0;
 const running: Record<NotificationChannel, boolean> = { phone: false, email: false };
 
 const poll = () => run().catch((e: Error) => logger.error(`[NotificationJob] Run failed: ${e.message}`));
@@ -94,8 +95,9 @@ const run = async (): Promise<void> => {
     await Promise.all([runChannel('email'), runChannel('phone')]);
 
     if (isFast && !running.email && !running.phone) {
+        const revision = enqueueRevision;
         const remaining = await queueLength();
-        if (remaining === 0) {
+        if (remaining === 0 && revision === enqueueRevision) {
             logger.info('[NotificationJob] Queue drained, slowing down.');
             if (fastCancel) {
                 fastCancel();
@@ -107,7 +109,8 @@ const run = async (): Promise<void> => {
     }
 };
 
-export const accelerate = (): void => {
+const handleEnqueue = (wakeImmediately: boolean): void => {
+    enqueueRevision++;
     if (!isFast) {
         logger.info('[NotificationJob] Notification queued, switching to fast interval.');
         if (cancelHourly) {
@@ -117,11 +120,11 @@ export const accelerate = (): void => {
         isFast = true;
         fastCancel = interval(FAST, poll);
     }
-    poll();
+    if (wakeImmediately) void poll();
 };
 
 export const start = (): void => {
     run().catch((e: Error) => logger.error(`[NotificationJob] Initial run failed: ${e.message}`));
     cancelHourly = register(poll);
-    onEnqueue(accelerate);
+    onEnqueue(handleEnqueue);
 };

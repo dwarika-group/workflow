@@ -28,11 +28,11 @@ export default memo(function ChecklistItem({
     const timeChip: ContentCardChip = {
         label: isDone ? formatShortDate(item.planned_at) : processTime(item.planned_at),
         tooltip: isDone ? undefined : formatShortDate(item.planned_at),
-        color: priorityColor,
     };
     const priorityChip: ContentCardChip = {
-        tooltip: `${PRIORITY_LABEL[item.priority]} priority task`,
-        color: priorityColor,
+        badge: priorityColor
+            ? { content: '!', color: priorityColor, label: `${PRIORITY_LABEL[item.priority]} priority` }
+            : undefined,
     };
 
     if (item.kind === 'repeating') {

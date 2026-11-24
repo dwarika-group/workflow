@@ -1,6 +1,6 @@
 # Chapter 1 — About This Release
 
-The app first released on **31 October 2026**. Here’s what you could do in that version.
+This was the first release of the app. Here’s what you could do.
 
 Use the app for everyday work.
 
@@ -90,7 +90,7 @@ Use the app for everyday work.
 
 # Chapter 6 — Last Changes Before the Release
 
-These changes were made between 28 and 31 October 2026.
+These changes landed just before launch.
 
 **Chainlists**
 

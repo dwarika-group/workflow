@@ -47,6 +47,7 @@ export const notifyDoers = async ({
                     phone: toWhatsappNumber(schedule.phone_code, schedule.phone),
                     email: schedule.email || undefined,
                     expiresInSeconds: NOTIFY_EXPIRY_SECONDS,
+                    wakeImmediately: true,
                 });
             } catch (e) {
                 logger.error(`[ChainlistJob] Failed to notify ${doerId}: ${(e as Error).message}`);

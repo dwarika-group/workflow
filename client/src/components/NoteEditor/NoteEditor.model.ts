@@ -3,7 +3,7 @@ import type { Node } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { isHistoryTransaction } from '@tiptap/pm/history';
 import { Mapping } from '@tiptap/pm/transform';
-import { isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
+import { CellSelection, isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
 import type { Theme } from '@mui/material/styles';
 import { NOTE_MAX_LENGTH, type NoteAlignment } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
@@ -13,10 +13,21 @@ export const MAX_NOTE_TABLE_ROWS = 11;
 export const MAX_NOTE_TABLE_COLUMNS = 5;
 
 export function alignCurrentNoteBlock(transaction: Transaction, alignment: NoteAlignment) {
+    const alignBlock = (node: Node, position: number) => {
+        if (!node.isTextblock || !Object.hasOwn(node.attrs, 'textAlign')) return;
+        if (node.attrs.textAlign !== alignment) {
+            transaction.setNodeMarkup(position, undefined, { ...node.attrs, textAlign: alignment });
+        }
+        return false;
+    };
+    if (transaction.selection instanceof CellSelection) {
+        transaction.selection.forEachCell((cell, position) => {
+            transaction.doc.nodesBetween(position + 1, position + cell.nodeSize - 1, alignBlock);
+        });
+        return;
+    }
     const { $head } = transaction.selection;
-    const block = $head.parent;
-    if (!block.isTextblock || !Object.hasOwn(block.attrs, 'textAlign') || block.attrs.textAlign === alignment) return;
-    transaction.setNodeMarkup($head.before(), undefined, { ...block.attrs, textAlign: alignment });
+    if ($head.depth) alignBlock($head.parent, $head.before());
 }
 
 export function alignNewNoteBlocks(transactions: readonly Transaction[], state: EditorState, alignment: NoteAlignment) {
@@ -31,6 +42,18 @@ export function alignNewNoteBlocks(transactions: readonly Transaction[], state: 
                 if (newEnd - newStart > oldEnd - oldStart) inserted = true;
             });
         }
+    }
+    const original = transactions[0]?.before;
+    if (
+        original &&
+        original.childCount > 1 &&
+        state.doc.childCount === 1 &&
+        state.doc.firstChild?.type.name === 'paragraph' &&
+        !state.doc.firstChild.content.size
+    ) {
+        const update = state.tr;
+        alignCurrentNoteBlock(update, alignment);
+        return update.docChanged ? update : null;
     }
     if (!inserted) return null;
     const previous = mapping.invert();
@@ -160,12 +183,19 @@ export const noteEditorSx = {
     overflow: 'auto',
     WebkitTextSizeAdjust: '100%',
     textSizeAdjust: '100%',
-    '&[data-note-empty] .tiptap::before': {
-        content: '"Take a note..."',
-        position: 'absolute',
-        insetInline: (theme: Theme) => theme.spacing(1.5),
-        color: 'text.disabled',
-        pointerEvents: 'none',
+    '&[data-note-empty] .tiptap > p:first-child': {
+        position: 'relative',
+        textAlign: 'var(--note-placeholder-alignment)',
+        direction: 'var(--note-placeholder-direction)',
+        '&::before': {
+            content: '"Take a note..."',
+            position: 'absolute',
+            inset: 0,
+            direction: 'ltr',
+            unicodeBidi: 'isolate',
+            color: 'text.disabled',
+            pointerEvents: 'none',
+        },
     },
     '& .tiptap': {
         p: 1.5,
@@ -235,6 +265,7 @@ export const noteEditorSx = {
             mb: 0.5,
         },
         '& a': { color: 'primary.main', textDecoration: 'underline' },
+        '& a[data-underline="false"]': { textDecoration: 'none' },
         '& img': { maxWidth: '100%', height: 'auto' },
         '& mark': { bgcolor: 'primary.main', color: 'primary.contrastText', px: 0.25, borderRadius: '2px' },
         // Keep the table grid and its scroll origin independent of the cell text direction.
@@ -275,7 +306,7 @@ export const noteEditorSx = {
             content: '""',
             position: 'absolute',
             inset: 0,
-            bgcolor: 'action.selected',
+            bgcolor: 'var(--app-selection)',
             pointerEvents: 'none',
         },
         '& .ProseMirror-selectednode': { outline: '2px solid', outlineColor: 'primary.main' },

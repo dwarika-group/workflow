@@ -85,7 +85,7 @@ A term can match:
 
 - the task name;
 - its priority (High, Medium or Low);
-- its planned date, written as weekday, month and day (for example "friday october 9"; any part of that text works);
+- its planned date, written as weekday, month and day. You can search for any one of those parts;
 - the name, designation or department of the person assigning or doing the task.
 
 Search also finds finished tasks, meaning ones already completed or verified, that the normal lists no longer show. They appear with a ticked, disabled checkbox and the full date on the date chip.
@@ -97,7 +97,7 @@ Use the **Filter results** button in the search bar. It appears when you click i
 | Filter | What it does |
 | --- | --- |
 | **Order** | **Newest** lists the latest planned dates first. **Oldest** lists the earliest first. |
-| **Year** | Starts on the current year (the list begins at 2026). It limits results to tasks planned in that year. |
+| **Year** | Starts on the current year. It limits results to tasks planned in that year. |
 
 Your choices are remembered.
 
@@ -134,15 +134,15 @@ Two chips appear at the bottom of the card.
 | Chip | What it shows |
 | --- | --- |
 | **Date chip** | How close the planned date is: "Due today", "1 day left", "3 days left" and so on, or "Overdue" once the date has passed. Hover over it to see the full date. Finished tasks (which appear only in search results) show the full date directly. |
-| **Frequency chip** | "Once" for Unplanned and Delegated tasks. For Repeating tasks, the recurrence label (Daily, Weekly, Fortnightly, Monthly, Quarterly, Half-yearly or Annually). Hover over it to see the task's priority, for example "High priority task". |
+| **Frequency chip** | "Once" for Unplanned and Delegated tasks. For Repeating tasks, the recurrence label (Daily, Weekly, Fortnightly, Monthly, Quarterly, Half-yearly or Annually). |
 
-Both chips take their colour from the task's priority (see 3.4):
+The frequency chip shows a badge in its top-right corner for higher-priority tasks.
 
-| Priority | Colour |
+| Priority | Badge |
 | --- | --- |
-| **High** | Red |
-| **Medium** | Orange |
-| **Low** | The standard colour |
+| **High** | Red **!** |
+| **Medium** | Amber **!** |
+| **Low** | None |
 
 ---
 
@@ -248,7 +248,7 @@ About task names:
 About priority:
 
 - The **Priority** picker offers **High**, **Medium** and **Low**. It starts on Low.
-- It sets the colour of the task's chips on its card (see Chapter 2).
+- It sets the badge on the task’s frequency chip (see Chapter 2).
 - You can search by priority.
 - A Repeating task passes its priority on to every occurrence it creates.
 

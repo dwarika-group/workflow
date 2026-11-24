@@ -112,11 +112,14 @@ vi.mock('config/cache.config', () => {
                     const deadline = get(block!);
                     if (deadline) return [0, Number(deadline)];
                     if (script.includes('SISMEMBER')) {
-                        const [now, ttl, window, max, candidate, metadata] = values;
+                        const [window, max, candidate, metadata] = values;
+                        const deadline = Date.now() + Number(window) * 1000;
                         const count = Number(get(budget!) ?? 0);
-                        if (count >= Number(max)) return [1, Math.ceil(fake.deadlines.get(budget!)! / 1000)];
+                        if (count && (fake.deadlines.get(budget!) ?? Infinity) > deadline)
+                            fake.deadlines.set(budget!, deadline);
+                        if (count >= Number(max)) return [1, Math.floor(fake.deadlines.get(budget!)! / 1000)];
                         fake.values.set(budget!, String(count + 1));
-                        if (!count) fake.deadlines.set(budget!, (Number(now) + Number(window)) * 1000);
+                        if (!count) fake.deadlines.set(budget!, deadline);
                         const issued = JSON.parse(get(recent!) ?? '[]') as string[];
                         let next = Number(candidate);
                         let code = String(next).padStart(4, '0');
@@ -127,8 +130,7 @@ vi.mock('config/cache.config', () => {
                         fake.values.set(key, code);
                         fake.values.set(version!, metadata!);
                         fake.values.set(recent!, JSON.stringify([...issued, code]));
-                        for (const entry of [key, version!, recent!])
-                            fake.deadlines.set(entry, (Number(now) + Number(ttl)) * 1000);
+                        for (const entry of [key, version!, recent!]) fake.deadlines.set(entry, deadline);
                         return [2, code];
                     }
                     const [input, now, ttl, max] = values;
@@ -400,16 +402,18 @@ describe('OTP verification for PIN changes', () => {
         expect(fake.writes).not.toHaveBeenCalled();
     });
 
-    it('replaces PIN OTPs and caps requests separately per feature and session', async () => {
-        const expiresAt = now.getTime() / 1000 + 1800;
+    it('replaces PIN OTPs and caps requests per feature and device for five minutes', async () => {
         const previous = await requestCode('change');
-        await requestPinOtp('self', 'device', 'change', expiresAt);
+        await requestPinOtp('self', 'device', 'change');
         const latest = fake.notifications.at(-1)!.text.match(/is (\d{4})/)![1]!;
         expect(latest).not.toBe(previous);
         await expect(verifyPinOtp('self', 'device', 'change', previous)).rejects.toMatchObject({ code: 422 });
         await expect(verifyPinOtp('self', 'device', 'change', latest)).resolves.toHaveProperty('proof');
-        await requestPinOtp('self', 'device', 'change', expiresAt);
-        await expect(requestPinOtp('self', 'device', 'change', expiresAt)).rejects.toMatchObject({ code: 429 });
+        await requestPinOtp('self', 'device', 'change');
+        await expect(requestPinOtp('self', 'device', 'change')).rejects.toMatchObject({
+            code: 429,
+            releaseAt: now.getTime() / 1000 + 300,
+        });
         await requestCode('reset');
         await requestCode('remove');
         await requestCode('change', 'other-device');

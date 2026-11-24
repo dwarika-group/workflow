@@ -30,7 +30,7 @@ What changed
 - Performance **Details** lists the same pending steps as Workspace. It leaves out link steps, which do not need anyone to act on them.
 - Performance **Details** now matches the report. Tasks still open show as **Pending**. Tasks finished after their deadline show as **Delayed**. Both appear in the **Incomplete** totals on Assignments and Deadlines.
 - Link steps no longer count in a performance report. Before, a link step with doers counted as their task, although nobody can act on a link step.
-- A failed change now shows the reason it was refused, for example *Office closed on 2026-12-25.* Before, most failures only said *Failed to …*.
+- A failed change now shows the reason it was refused, for example when the office is closed on the date you selected. Before, most failures only said *Failed to …*.
 - Error messages are now short and to the point.
 - The options menu on a holiday whose date has passed is now disabled. Before, you could pick a new status, and it was refused only when Undo ended.
 - A device card in Attendance now shows its country's name. Before, it showed the dialling code, such as +91. Long names are shortened on the card. The **Country** list shows names only.

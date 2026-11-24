@@ -44,13 +44,22 @@ export function PinInput(props: SigninDialogProps) {
     };
 
     return (
-        <SigninDialogFrame isOpen={isOpen} suppressed={suppressed} showBranding={props.showBranding} onBack={onBack}>
+        <SigninDialogFrame
+            isOpen={isOpen}
+            suppressed={suppressed}
+            showBranding={props.showBranding}
+            blurBackdrop={props.blurBackdrop}
+            onBack={onBack}
+        >
             <Stack spacing={3} sx={{ width: '100%', maxWidth: CONTENT_WIDTH, mx: 'auto' }}>
                 <Box sx={{ textAlign: 'center' }}>
                     <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
                         {setup ? 'Set your PIN' : 'Welcome back'}
                     </Typography>
-                    <Typography variant="caption" color={mismatch || textData.error ? 'error' : 'text.secondary'}>
+                    <Typography
+                        variant="caption"
+                        sx={{ color: mismatch || textData.error ? 'error.main' : 'text.secondary' }}
+                    >
                         {message}
                     </Typography>
                 </Box>
@@ -84,7 +93,7 @@ export function PinInput(props: SigninDialogProps) {
                         />
                         {setup && (
                             <Stack ref={confirmationRef} spacing={1.5}>
-                                <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
+                                <Typography variant="caption" sx={{ color: 'text.secondary', textAlign: 'center' }}>
                                     Re-enter your PIN.
                                 </Typography>
                                 <DigitCodeInput
@@ -120,14 +129,13 @@ export function PinInput(props: SigninDialogProps) {
                                     <Link
                                         variant="inherit"
                                         component="button"
-                                        color="text.secondary"
                                         disabled={busy || pending}
                                         onClick={onForgot}
                                     >
                                         Forgot
                                     </Link>
                                 </Tooltip>
-                                <Typography variant="inherit" color="text.secondary">
+                                <Typography variant="inherit" sx={{ color: 'text.secondary' }}>
                                     •
                                 </Typography>
                             </>
@@ -140,7 +148,6 @@ export function PinInput(props: SigninDialogProps) {
                             <Link
                                 variant="inherit"
                                 component="button"
-                                color="text.secondary"
                                 disabled={busy || pending || signoutDisabled}
                                 onClick={onSignout}
                             >
@@ -150,7 +157,7 @@ export function PinInput(props: SigninDialogProps) {
                     </Stack>
                 )}
                 {!setup && (
-                    <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', textAlign: 'center' }}>
                         Engineered by Arghadip
                     </Typography>
                 )}

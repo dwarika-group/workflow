@@ -138,13 +138,13 @@ export default memo(function MainDrawerLayout({
                 >
                     <TooltipButton
                         edge="end"
-                        color="inherit"
-                        aria-label={pinEnabled ? 'Lock' : 'Set up PIN'}
-                        label={pinEnabled ? 'Lock' : 'Set up PIN'}
-                        onClick={onLock}
-                        disabled={accountLoading}
+                        color={pinEnabled ? 'inherit' : 'error'}
+                        aria-label={pinEnabled ? 'Lock' : 'Signout'}
+                        label={pinEnabled ? 'Lock' : 'Signout'}
+                        onClick={pinEnabled ? onLock : onSignout}
+                        disabled={accountLoading || (!pinEnabled && signoutDisabled)}
                     >
-                        <LockIcon fontSize="inherit" />
+                        {pinEnabled ? <LockIcon fontSize="inherit" /> : <SignoutIcon fontSize="inherit" />}
                     </TooltipButton>
                 </Box>
             </Box>
@@ -168,9 +168,19 @@ export default memo(function MainDrawerLayout({
                                   { id: 'pin-change', label: 'Change PIN', icon: ChangePinIcon },
                                   { id: 'pin-remove', label: 'Remove PIN', icon: RemovePinIcon, color: 'error' },
                               ]
-                            : [{ id: 'pin-setup', label: 'Set up PIN', icon: LockIcon }],
+                            : [{ id: 'pin-setup', label: 'Setup PIN', icon: LockIcon }],
                     },
-                    { id: 'signout', label: 'Signout', icon: SignoutIcon, color: 'error', disabled: signoutDisabled },
+                    ...(pinEnabled
+                        ? [
+                              {
+                                  id: 'signout',
+                                  label: 'Signout',
+                                  icon: SignoutIcon,
+                                  color: 'error' as const,
+                                  disabled: signoutDisabled,
+                              },
+                          ]
+                        : []),
                 ]}
                 onClick={(item) => {
                     if (item.disabled || item.loading || accountLoading || (item.id === 'signout' && signoutDisabled))

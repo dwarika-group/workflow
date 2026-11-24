@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import { CircularProgress, Popover, MenuList, MenuItem, ListItemText, ListItemIcon, Switch } from '@mui/material';
+import {
+    CircularProgress,
+    Popover,
+    MenuList,
+    MenuItem,
+    ListItemText,
+    ListItemIcon,
+    Switch,
+    popoverClasses,
+} from '@mui/material';
 import type { PopoverActions } from '@mui/material';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import type { OptionMenuProps } from './OptionMenu.types';
@@ -18,7 +27,10 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
     const spaceLeft = bounds ? bounds.left - VIEWPORT_MARGIN : 0;
     const spaceRight = bounds ? window.innerWidth - bounds.right - VIEWPORT_MARGIN : MENU_WIDTH;
     const openLeft = spaceRight < MENU_WIDTH && spaceLeft > spaceRight;
-    const menuWidth = Math.min(MENU_WIDTH, Math.max(100, openLeft ? spaceLeft : spaceRight));
+    const stackSubmenu = Boolean(bounds && Math.max(spaceLeft, spaceRight) < MENU_WIDTH);
+    const parentPaper = stackSubmenu ? anchor?.closest<HTMLElement>(`.${popoverClasses.paper}`) : undefined;
+    const parentBounds = parentPaper?.getBoundingClientRect();
+    const stackAbove = Boolean(parentBounds && parentBounds.top > window.innerHeight - parentBounds.bottom);
 
     useEffect(() => {
         if (!anchor) return;
@@ -36,7 +48,7 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
             <Popover
                 action={actionRef}
                 open={Boolean(anchor)}
-                anchorEl={anchor}
+                anchorEl={parentPaper ?? anchor}
                 onClose={(_event, reason) => {
                     if (frozenItems.some((i) => i.loading)) return;
                     setSubmenu(null);
@@ -44,12 +56,22 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
                     onClose?.(reason);
                 }}
                 disableRestoreFocus
-                anchorOrigin={{ vertical: nested ? 'top' : 'bottom', horizontal: openLeft ? 'left' : 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: nested && !openLeft ? 'left' : 'right' }}
-                sx={{ zIndex: (t) => t.zIndex.tooltip, ...(nested && { pointerEvents: 'none' }) }}
+                anchorOrigin={{
+                    vertical: (nested && !stackSubmenu) || stackAbove ? 'top' : 'bottom',
+                    horizontal: openLeft && !stackSubmenu ? 'left' : 'right',
+                }}
+                transformOrigin={{
+                    vertical: stackAbove ? 'bottom' : 'top',
+                    horizontal: nested && !openLeft && !stackSubmenu ? 'left' : 'right',
+                }}
+                sx={{ zIndex: (t) => t.zIndex.tooltip + Number(nested), ...(nested && { pointerEvents: 'none' }) }}
                 slotProps={{
                     paper: {
-                        sx: { maxWidth: menuWidth, width: '100%', pointerEvents: 'auto' },
+                        sx: {
+                            width: MENU_WIDTH,
+                            maxWidth: `calc(100vw - ${2 * VIEWPORT_MARGIN}px)`,
+                            pointerEvents: 'auto',
+                        },
                         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
                             if (nested && event.key === 'ArrowLeft') {
                                 event.preventDefault();

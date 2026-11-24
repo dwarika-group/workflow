@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isRepeatDue } from 'modules/broadcasts/broadcasts.schedule';
+import { getNextRepeatAt } from 'modules/broadcasts/broadcasts.schedule';
 import { zonedDateAtMinutes } from 'util/timezone.util';
+import type { Frequency } from 'util/repeating.util';
+
+const isRepeatDue = (scheduledAt: Date, frequency: Frequency, executedAt: Date): boolean =>
+    getNextRepeatAt(scheduledAt, frequency, executedAt) <= new Date();
 
 const at = (day: string, hour: number, minute = 0) => zonedDateAtMinutes(`${day}T12:00:00Z`, hour * 60 + minute);
 const now = (day: string, hour: number, minute = 0) => vi.setSystemTime(at(day, hour, minute));
@@ -9,7 +13,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe('isRepeatDue', () => {
+describe('getNextRepeatAt', () => {
     it('is not due on the repeat day until the chosen hour', () => {
         vi.useFakeTimers();
         const scheduledAt = at('2026-09-30', 9);
@@ -68,5 +72,17 @@ describe('isRepeatDue', () => {
 
         now('2026-10-02', 18);
         expect(isRepeatDue(scheduledAt, 'WEEKLY', executedAt)).toBe(false);
+    });
+    it('keeps the wall-clock time when the timezone moves its clock forward', async () => {
+        vi.resetModules();
+        vi.stubEnv('TIMEZONE', 'America/New_York');
+        try {
+            const { getNextRepeatAt: next } = await import('modules/broadcasts/broadcasts.schedule');
+            const before = new Date('2026-03-07T08:00:00.000Z');
+            expect(next(before, 'DAILY', before).toISOString()).toBe('2026-03-08T07:00:00.000Z');
+        } finally {
+            vi.unstubAllEnvs();
+            vi.resetModules();
+        }
     });
 });

@@ -186,6 +186,13 @@ export function useSigninDialogViewModel({
     };
 
     const handleOtpChange = (index: number, raw: string) => {
+        const digits = raw.replace(/\D/g, '');
+        if (digits.length === OTP_LENGTH) {
+            setOtp(digits.split(''));
+            setOtpErrors(NO_ERRORS);
+            void verifyOtp(digits);
+            return;
+        }
         const value = raw.slice(-1);
         if (value && !/^\d$/.test(value)) return;
         const newOtp = otp.map((v, i) => (i === index ? value : v));

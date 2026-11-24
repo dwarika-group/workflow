@@ -193,6 +193,7 @@ describe('note storage', () => {
                                         type: 'link',
                                         attrs: {
                                             href: '/docs',
+                                            underlined: false,
                                             target: 'elsewhere',
                                             rel: 'opener',
                                             title: 'Docs',
@@ -213,6 +214,7 @@ describe('note storage', () => {
         expect(paragraph.attrs?.indent).toBe(3);
         expect(paragraph.content![0].marks![0].attrs).toEqual({
             href: '/docs',
+            underlined: false,
             title: 'Docs',
             target: '_blank',
             rel: 'noopener noreferrer nofollow',

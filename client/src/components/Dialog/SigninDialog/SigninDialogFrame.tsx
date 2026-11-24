@@ -9,12 +9,14 @@ export function SigninDialogFrame({
     suppressed,
     children,
     showBranding = true,
+    blurBackdrop = false,
     onBack,
 }: {
     isOpen: boolean;
     suppressed: boolean;
     children: ReactNode;
     showBranding?: boolean;
+    blurBackdrop?: boolean;
     onBack?: () => void;
 }) {
     const theme = useTheme();
@@ -28,7 +30,10 @@ export function SigninDialogFrame({
             sx={{ zIndex: theme.zIndex.tooltip + 1 }}
             slotProps={{
                 backdrop: {
-                    sx: [{ bgcolor: 'background.default' }, suppressed ? hiddenDialogSx : {}],
+                    sx: [
+                        blurBackdrop ? { backdropFilter: 'blur(6px)' } : { bgcolor: 'background.default' },
+                        suppressed ? hiddenDialogSx : {},
+                    ],
                 },
                 paper: {
                     sx: [

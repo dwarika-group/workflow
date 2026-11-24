@@ -21,6 +21,7 @@ export interface NotificationPayload {
     email?: string;
     expiresInSeconds?: number;
     urgent?: boolean;
+    wakeImmediately?: boolean;
 }
 
 type SendFn = (item: NotificationItem) => Promise<void>;
@@ -35,9 +36,9 @@ const KEY_PREFIX: Record<NotificationChannel, { urgent: string; regular: string 
 
 const urgentWaiting: Record<NotificationChannel, boolean> = { phone: false, email: false };
 
-const enqueueListeners = new Set<() => void>();
+const enqueueListeners = new Set<(wakeImmediately: boolean) => void>();
 
-export const onEnqueue = (fn: () => void): (() => void) => {
+export const onEnqueue = (fn: (wakeImmediately: boolean) => void): (() => void) => {
     enqueueListeners.add(fn);
     return () => enqueueListeners.delete(fn);
 };
@@ -64,6 +65,7 @@ export const enqueueNotification = async ({
     email,
     expiresInSeconds = QUEUE_TTL_SECONDS,
     urgent = false,
+    wakeImmediately = false,
 }: NotificationPayload): Promise<boolean> => {
     const ttl = Math.max(1, Math.min(Math.floor(expiresInSeconds), QUEUE_TTL_SECONDS));
     const tasks: Promise<void>[] = [];
@@ -72,7 +74,7 @@ export const enqueueNotification = async ({
     if (tasks.length === 0) return false;
 
     await Promise.all(tasks);
-    enqueueListeners.forEach((fn) => fn());
+    enqueueListeners.forEach((fn) => fn(urgent || wakeImmediately));
     return true;
 };
 

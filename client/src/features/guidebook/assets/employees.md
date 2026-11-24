@@ -62,7 +62,7 @@ The profile uses the same tabs as the create form (Chapter 3):
 
 **Photo and ID card**
 
-- The dot on a profile photo shows whether the person is **Online** (active in the last five minutes), **Idle** (last active five to 15 minutes ago) or **Offline**. Hover to see the status and how long they have been offline, when available. It updates in the profile as well as on the card.
+- The dot on a profile photo shows whether the person is **Online** (active in the last five minutes), **Idle** (amber, last active five to 15 minutes ago) or **Offline**. Hover to see the status and how long they have been offline, when available. It updates in the profile as well as on the card.
 - Click the employee's photo to see it full size in a **Preview** window. Its **Options** button (top right) has **Download**.
 - Beside the photo, a **Preview ID** button appears once the employee has a photo, phone number, email address and blood group on file.
 - It makes an identity card as a PNG image. The card shows the photo, name, designation, contact number, email address and blood group. You can download or print it from the same window.
@@ -403,13 +403,13 @@ They can sign in again with the permissions they had before. Their earlier sessi
 
 # Chapter 6 — Birthday Wish
 
-**Birthday Wish** is one of the four toggles in an employee's **Settings** section (3.9). It is on by default for new employees.
+**Birthday Wish** is one of the four toggles in an employee's **Settings** section (3.9). It is on by default.
 
 When it is on and the employee has a **Date of Birth** on file:
 
 - They get a "Happy Birthday" message by email and WhatsApp on that date each year.
 - No one needs to send it by hand.
-- It goes out around midnight in the app’s time zone.
+- The app queues it at midnight in the app’s time zone. If the check fails, the app tries again one minute later.
 - It uses the employee’s first name, the organization’s name and emojis. The app picks from 100 messages and uses a different one for each person with the same birthday while unused messages are available.
 
 Rules:

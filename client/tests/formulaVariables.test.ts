@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateFormulas, validateFormula } from 'utils/formula';
+import { evaluateFormulas, splitColorSegments, validateFormula } from 'utils/formula';
 import type { FormulaFieldValue } from 'utils/formula';
 
 const PENDING = 'X = HEAD("Total Qty") - STEP("Received Qty") & TINT(X > 0 ? 22 : 96) + " " + X';
@@ -47,6 +47,19 @@ describe('formula variables and statements', () => {
     it('stores a value in a variable and reuses it in the last statement', () => {
         expect(run(PENDING, 100, 40)).toEqual(run('TINT(22) + " " + 60', 100, 40));
         expect(run(PENDING, 100, 100)).toEqual(run('TINT(96) + " " + 0', 100, 100));
+    });
+
+    it.each([
+        ['TINT(TINT.E, "Urgent")', 'error.main', 'Urgent'],
+        ['TINT(HEAD("Total Qty") > 0 ? TINT.W : TINT.S)', 'warning.main', '●'],
+        ['TINT.S("Complete")', 'success.main', 'Complete'],
+    ])('uses the active theme palette for %s', (formula, color, text) => {
+        expect(validate(formula)).toBeNull();
+        const result = run(formula, 100, 40);
+        expect(result).toMatchObject({ ok: true, type: 'text' });
+        if (result?.ok && result.type === 'text') {
+            expect(splitColorSegments(result.value)).toEqual([{ color, text }]);
+        }
     });
 
     it('chains several variables', () => {

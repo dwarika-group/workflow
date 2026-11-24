@@ -57,9 +57,9 @@ A report can cover six types of period.
 | Weekly | Monday to Sunday | A Monday |
 | Fortnightly | The 1st to the 15th, or the 16th to the end of a calendar month | The 1st or the 16th |
 | Monthly | The full calendar month | The 1st |
-| Quarterly | January–March, April–June, July–September or October–December | 1 January, 1 April, 1 July or 1 October |
-| Half-yearly | January–June or July–December | 1 January or 1 July |
-| Annually | The full calendar year | 1 January |
+| Quarterly | Each three-month quarter of the calendar year | The first day of a quarter |
+| Half-yearly | The first or second half of the calendar year | The first day of either half |
+| Annually | The full calendar year | The first day of the year |
 
 The **From** calendar lets you pick only the first day of a period. So every report covers one whole period. Dates in the future are disabled.
 

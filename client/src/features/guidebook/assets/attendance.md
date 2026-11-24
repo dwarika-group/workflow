@@ -203,7 +203,7 @@ The options menu is disabled for past leaves. With Write access, you can still c
 
 Each card shows the employee, the note, the date and the status: **Leave**, **Half Day** or **On Duty**.
 
-- Use the search bar to narrow the list by reason, or by month and year (for example, *March 2026*).
+- Use the search bar to narrow the list by reason, or by month and year.
 - When there is nothing to show, the tab reads *Nothing here yet*.
 
 ## 3.2 Creating a Leave
@@ -241,7 +241,7 @@ After you submit:
 
 - The leave appears in the list at once. It also colors its date in Records.
 - A **30-second undo window** opens. Tap **Undo** to take it back. The form reopens with what you entered.
-- If saving fails, a message gives the reason, for example *Office closed on 2026-12-25.* The entries disappear from the list and the form reopens the same way.
+- If saving fails, a message gives the reason, for example when the office is closed on the date you selected. The entries disappear from the list and the form reopens the same way.
 - If you have moved to another module by then, the app brings you back to Attendance first.
 
 ## 3.3 Editing a Leave
@@ -399,6 +399,6 @@ When an action finishes, the device restarts.
 5. Close the dialog to stop. The app disconnects from the device.
 
 - Nothing on the device changes. It keeps recording attendance as usual.
-- The lines are the ones the device prints on its serial port, such as *2026-11-13T09:30:00 @ Debug -> …*.
+- The list shows the messages the device writes to its serial port, with a timestamp and log level.
 - If the device's firmware is older than this feature, the log says *! device firmware has no live logs, update it first*.
 - If the device switches off or goes out of range, the log ends with *! device disconnected*.

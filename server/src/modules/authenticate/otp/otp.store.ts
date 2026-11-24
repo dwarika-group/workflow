@@ -22,19 +22,24 @@ const ISSUE = `
 local blocked = redis.call('GET', KEYS[4])
 if blocked then return {0, tonumber(blocked)} end
 local count = tonumber(redis.call('GET', KEYS[5]) or '0')
-if count >= tonumber(ARGV[4]) then return {1, redis.call('EXPIRETIME', KEYS[5])} end
-if count == 0 then redis.call('SET', KEYS[5], 1, 'EX', ARGV[3])
+local window = tonumber(ARGV[1])
+if count > 0 then
+    local ttl = redis.call('TTL', KEYS[5])
+    if ttl > window or ttl == -1 then redis.call('EXPIRE', KEYS[5], window) end
+end
+if count >= tonumber(ARGV[2]) then return {1, redis.call('EXPIRETIME', KEYS[5])} end
+if count == 0 then redis.call('SET', KEYS[5], 1, 'EX', window)
 else redis.call('INCR', KEYS[5]) end
-local candidate = tonumber(ARGV[5])
+local candidate = tonumber(ARGV[3])
 local code = string.format('%04d', candidate)
 while redis.call('SISMEMBER', KEYS[6], code) == 1 or redis.call('GET', KEYS[1]) == code do
     candidate = (candidate + 1) % 10000
     code = string.format('%04d', candidate)
 end
 redis.call('SADD', KEYS[6], code)
-redis.call('EXPIRE', KEYS[6], ARGV[2])
-redis.call('SET', KEYS[1], code, 'EX', ARGV[2])
-redis.call('SET', KEYS[2], ARGV[6], 'EX', ARGV[2])
+redis.call('EXPIRE', KEYS[6], window)
+redis.call('SET', KEYS[1], code, 'EX', window)
+redis.call('SET', KEYS[2], ARGV[4], 'EX', window)
 return {2, code}`;
 
 const VERIFY = `
@@ -57,19 +62,15 @@ return {3, version}`;
 
 const attemptsError = (releaseAt: number) => err('You have entered too many incorrect OTPs.', 429, { releaseAt });
 
-export async function issueCode(scope: string, version: string | null = null, sessionExpiresAt?: number) {
+export async function issueCode(scope: string, version: string | null = null) {
     const now = Math.floor(Date.now() / 1000);
-    const window = sessionExpiresAt === undefined ? OTP_TTL : sessionExpiresAt - now;
-    if (window <= 0) throw err('Your session has expired. Sign in again.', 403);
     const code = crypto.randomInt(10_000);
     const keys = otpKeys(scope);
     const [status, value] = (await redis.eval(
         ISSUE,
         keys.length,
         ...keys,
-        now,
         OTP_TTL,
-        window,
         MAX_REQUESTS,
         code,
         JSON.stringify(version),
@@ -78,7 +79,6 @@ export async function issueCode(scope: string, version: string | null = null, se
     if (status === 1)
         throw err('You have requested too many OTPs recently.', 429, {
             releaseAt: Number(value),
-            sessionLimit: sessionExpiresAt !== undefined,
         });
     return { code: String(value), expiresAt: now + OTP_TTL };
 }

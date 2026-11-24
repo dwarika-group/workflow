@@ -1,7 +1,7 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { redis, scanKeys } from 'config/cache.config';
 import { prisma } from 'config/database.config';
-import { enqueueNotification, processPendingNotifications } from 'util/notification.util';
+import { enqueueNotification, onEnqueue, processPendingNotifications } from 'util/notification.util';
 import type { NotificationItem } from 'util/notification.util';
 import { issueOtp } from 'modules/authenticate/otp/otp.service';
 import { createScope, createEmployee } from '../fixtures';
@@ -49,6 +49,23 @@ describe('message queue order', () => {
         });
 
         expect(sent).toEqual(['reminder 1', 'otp', 'reminder 2', 'reminder 3']);
+    });
+
+    it('wakes immediately for a doer notification while only OTPs jump the queue', async () => {
+        const wake = vi.fn();
+        const unsubscribe = onEnqueue(wake);
+        try {
+            await queueInOrder('scheduled');
+            await enqueueNotification({ text: 'doer', phone: '910000000001', wakeImmediately: true });
+            await enqueueNotification({ text: 'otp', phone: '910000000001', urgent: true });
+
+            const sent: string[] = [];
+            await processPendingNotifications('phone', async (item) => void sent.push(item.text));
+            expect(wake.mock.calls).toEqual([[false], [true], [true]]);
+            expect(sent).toEqual(['otp', 'scheduled', 'doer']);
+        } finally {
+            unsubscribe();
+        }
     });
 
     it('keeps email and WhatsApp copies apart', async () => {

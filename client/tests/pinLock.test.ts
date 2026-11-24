@@ -442,12 +442,14 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         view = render();
         expect(view.dialog?.mode).toBe(SigninMode.OTP_VERIFY);
-        expect(view.workspaceRendered).toBe(false);
+        expect(view.workspaceRendered).toBe(true);
+        expect(view.dialog).toMatchObject({ showBranding: false, blurBackdrop: true });
         expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith('setup');
         await view.dialog!.onVerify!('4321');
         view = render();
         expect(view.dialog?.mode).toBe(SigninMode.PIN_GENERATE);
-        expect(view.workspaceRendered).toBe(false);
+        expect(view.workspaceRendered).toBe(true);
+        expect(view.dialog).toMatchObject({ showBranding: false, blurBackdrop: true });
         await view.dialog!.onVerify!('0007');
         view = render();
         expect(fake.setup).toHaveBeenCalledExactlyOnceWith('0007', 'single-use-proof');

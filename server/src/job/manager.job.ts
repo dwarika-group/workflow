@@ -33,3 +33,41 @@ export const interval = (ms: number, fn: () => void): (() => void) => {
     const id = setInterval(fn, ms);
     return () => clearInterval(id);
 };
+
+export const JOB_RETRY_MS = 60_000;
+
+export const scheduleByDeadline = (
+    run: () => Promise<number>,
+    onError: (error: unknown) => void,
+    maxDelayMs = 2_147_483_647,
+): (() => void) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let running = false;
+    let rescanRequested = false;
+
+    const wake = () => {
+        if (running) {
+            rescanRequested = true;
+            return;
+        }
+        clearTimeout(timer);
+        running = true;
+        void run()
+            .catch((error: unknown) => {
+                onError(error);
+                return Date.now() + JOB_RETRY_MS;
+            })
+            .then((nextAt) => {
+                running = false;
+                if (rescanRequested) {
+                    rescanRequested = false;
+                    wake();
+                } else {
+                    const wait = Math.max(0, Math.min(nextAt - Date.now(), maxDelayMs));
+                    timer = setTimeout(wake, wait);
+                }
+            });
+    };
+
+    return wake;
+};

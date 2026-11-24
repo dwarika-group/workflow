@@ -141,7 +141,7 @@ Use the **Order** filter to sort holidays by date.
 | **Newest** | Shows the latest holidays first |
 | **Oldest** | Shows the earliest holidays first |
 
-You can also search by holiday name, or by month and year (for example, *December 2026*).
+You can also search by holiday name, or by month and year.
 
 ---
 
@@ -186,7 +186,7 @@ When the closure is saved, the server checks the dates again.
 
 - Suppose a Closed public holiday or a Closed weekly day off already covers one of the dates. For example, someone changed the schedule while you were filling in the form.
 - Then none of the entries are created.
-- You see a message such as *Office already closed on 2026-10-04.*
+- A message says the office is already closed on the selected date.
 - The form reopens with your entries.
 
 After submitting:
@@ -283,7 +283,7 @@ When the leave is saved, the server checks the dates again.
 
 - A **Leave** or **Half Day** entry is refused for a date on which the office is fully closed. The closure can come from the weekly schedule, a public holiday or a closure. For example, someone changed the schedule while you were filling in the form.
 - None of the entries are created.
-- You see a message such as *Office closed on 2026-12-25.*
+- A message says the office is closed on the selected date.
 - The form reopens with your entries.
 - Days that are only **Half Day** never block an entry.
 - **On Duty** entries are exempt from this check, because they record someone working through a closure.

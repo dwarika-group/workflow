@@ -18,7 +18,7 @@ import {
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { TaskProps, TaskInput, TaskPriority } from './ChecklistDialog.types';
 import { spaceBetween, APP_SPACING } from 'config/theme';
-import { MIN_TASK_CHARS } from './ChecklistDialog.model';
+import { MAX_TASK_CHARS, MIN_TASK_CHARS } from './ChecklistDialog.model';
 import { useChecklistDialogViewModel } from './ChecklistDialog.viewmodel';
 
 export interface TaskInputRowProps {
@@ -83,7 +83,7 @@ export function TaskInputRow({
                 onKeyDown={onKeyDown ? (e) => onKeyDown(e, index) : undefined}
                 sx={{ flex: 1 }}
                 slotProps={{
-                    htmlInput: { maxLength: 100 },
+                    htmlInput: { maxLength: MAX_TASK_CHARS },
                     input: {
                         endAdornment: (
                             <InputAdornment position="end" sx={{ mr: -0.6 }}>

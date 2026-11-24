@@ -9,6 +9,7 @@ import {
     START_CARD_ACTION_WIDTH,
     actionIconBoxSx,
     formatTimelineDate,
+    selectableFormResponseSx,
 } from './ProjectTaskRow.model';
 import { useRowStartCardViewModel } from './RowStartCard.viewmodel';
 import { useFieldsScroll } from './useFieldsScroll';
@@ -53,6 +54,7 @@ export default memo(function RowStartCard({
                 pl: APP_SPACING.xs / 2,
                 pr: APP_SPACING.xs,
                 bgcolor: 'searchBar.background',
+                ...selectableFormResponseSx,
             }}
         >
             <Box

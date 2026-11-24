@@ -9,7 +9,7 @@ import type { Frequency } from 'components';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { flattenFieldErrors } from 'utils/fieldErrors';
 import { isRepeatStartDisabled, repeatStartOrNull } from 'utils/repeatStart';
-import { MIN_TASK_CHARS } from './ChecklistDialog.model';
+import { MAX_TASK_CHARS, MIN_TASK_CHARS } from './ChecklistDialog.model';
 import type { TaskProps, TaskData, TaskInput, InitialForm } from './ChecklistDialog.types';
 
 const emptyTaskInput = (): TaskInput => ({ text: '', priority: 'LOW' });
@@ -181,7 +181,7 @@ export function useChecklistDialogViewModel({
         });
 
     const handleInputChange = (index: number, value: string) => {
-        if (value.length > 50) return;
+        if (value.length > MAX_TASK_CHARS) return;
         rowsApi.updateRow(index, { text: value });
         if (rowsApi.rowErrors[index]) rowsApi.setRowErrors((prev) => prev.map((e, i) => (i === index ? false : e)));
         clearRowServerError(index);

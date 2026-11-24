@@ -9,9 +9,11 @@ import type { NoteAlignment } from './noteDocument';
 interface DocumentSource {
     source: string;
     document: JSONContent;
+    alignment: NoteAlignment;
 }
 
 interface RichNoteContentProps {
+    isOpen: boolean;
     content: string;
     setContent: (value: string) => void;
     alignment: NoteAlignment;
@@ -22,6 +24,7 @@ interface RichNoteContentProps {
 const emptyNote = emptyNoteDocument();
 
 export default function RichNoteContent({
+    isOpen,
     content,
     setContent,
     alignment,
@@ -32,15 +35,17 @@ export default function RichNoteContent({
     const [imported, setImported] = useState<DocumentSource | null>(null);
     const [failedSource, setFailedSource] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
+    const [initialAlignment] = useState(alignment);
     const { enqueue } = useToastContext();
     const warned = useRef(false);
 
     // Preserve the live editor document and selection across local autosaves.
     const savedDocument = useMemo(() => {
-        if (local?.source === content) return local.document;
-        if (!content) return emptyNote;
-        return readNoteEnvelope(content)?.content ?? null;
-    }, [content, local]);
+        if (local?.source === content) return local;
+        if (!content) return { document: emptyNote, alignment: initialAlignment };
+        const note = readNoteEnvelope(content);
+        return note && { document: note.content, alignment: note.alignment };
+    }, [content, initialAlignment, local]);
 
     useEffect(() => {
         if (savedDocument) return;
@@ -48,7 +53,7 @@ export default function RichNoteContent({
         void import('./legacyNote')
             .then(({ importLegacyNote }) => importLegacyNote(content))
             .then((document) => {
-                if (!cancelled) setImported({ source: content, document });
+                if (!cancelled) setImported({ source: content, document, alignment: initialAlignment });
             })
             .catch(() => {
                 if (!cancelled) setFailedSource(content);
@@ -56,10 +61,10 @@ export default function RichNoteContent({
         return () => {
             cancelled = true;
         };
-    }, [content, savedDocument, attempt]);
+    }, [content, savedDocument, initialAlignment, attempt]);
 
-    const document = savedDocument ?? (imported?.source === content ? imported.document : null);
-    if (!document) {
+    const note = savedDocument ?? (imported?.source === content ? imported : null);
+    if (!note) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', p: 1.5 }}>
                 {failedSource === content ? (
@@ -79,9 +84,9 @@ export default function RichNoteContent({
     }
 
     const change = (next: JSONContent) => {
-        const raw = serializeNote(next, alignment);
+        const raw = serializeNote(next, note.alignment);
         if (raw.length <= NOTE_MAX_LENGTH) warned.current = false;
-        setLocal({ source: raw, document: next });
+        setLocal({ source: raw, document: next, alignment: note.alignment });
         setContent(raw);
     };
 
@@ -93,12 +98,14 @@ export default function RichNoteContent({
                 </Typography>
             )}
             <NoteEditor
-                value={document}
+                isOpen={isOpen}
+                value={note.document}
                 alignment={alignment}
+                documentAlignment={note.alignment}
                 onAlignmentChange={setAlignment}
                 onBlur={handleBlur}
                 onChange={change}
-                canChange={(next) => serializeNote(next, alignment).length <= NOTE_MAX_LENGTH}
+                canChange={(next) => serializeNote(next, note.alignment).length <= NOTE_MAX_LENGTH}
                 onTableLimitReached={() => {
                     enqueue({
                         message: 'A table can have up to 10 rows plus the header, and 5 columns.',

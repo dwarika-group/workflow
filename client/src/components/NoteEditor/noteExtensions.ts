@@ -7,6 +7,7 @@ import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
+import { TextSelection } from '@tiptap/pm/state';
 import { isInTable, selectedRect } from '@tiptap/pm/tables';
 import { TableKit } from '@tiptap/extension-table';
 import Image from '@tiptap/extension-image';
@@ -36,8 +37,12 @@ const NoteTableEnter = Extension.create({
             Tab: () => {
                 const { state } = this.editor;
                 if (!isInTable(state)) return false;
-                const { bottom, right, map } = selectedRect(state);
-                return bottom === map.height && right === map.width && map.height >= MAX_NOTE_TABLE_ROWS;
+                const { bottom, right, map, table, tableStart } = selectedRect(state);
+                if (bottom !== map.height || right !== map.width || map.height < MAX_NOTE_TABLE_ROWS) return false;
+                const afterTable = state.doc.resolve(tableStart - 1 + table.nodeSize);
+                const selection = TextSelection.findFrom(afterTable, 1, true);
+                if (selection) this.editor.view.dispatch(state.tr.setSelection(selection).scrollIntoView());
+                return true;
             },
         };
     },

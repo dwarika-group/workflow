@@ -8,6 +8,7 @@ export interface OptionMenuItem {
     disabled?: boolean;
     loading?: boolean;
     toggle?: boolean;
+    keepOpen?: boolean;
     items?: OptionMenuItem[];
 }
 
@@ -17,4 +18,5 @@ export interface OptionMenuProps {
     setAnchor: (anchor: HTMLElement | null) => void;
     items: OptionMenuItem[];
     onClick: (item: OptionMenuItem) => void;
+    onClose?: (reason: 'backdropClick' | 'escapeKeyDown') => void;
 }

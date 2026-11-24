@@ -55,7 +55,7 @@ export default memo(function NoteDrawerLayout() {
             <Divider />
             <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
                 <Suspense fallback={<NoteLoading />}>
-                    <RichNoteContent {...note} />
+                    <RichNoteContent {...note} isOpen={open} />
                 </Suspense>
             </Box>
         </Box>

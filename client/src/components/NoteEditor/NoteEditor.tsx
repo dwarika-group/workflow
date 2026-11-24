@@ -18,6 +18,7 @@ import { ContentDialog, FieldValidity } from 'components/Dialog/ContentDialog';
 import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
 import { TooltipButton } from 'components/TooltipButton/TooltipButton';
 import { OptionMenu } from 'components/OptionMenu';
+import type { OptionMenuItem } from 'components/OptionMenu';
 import {
     ALIGN_BUTTONS,
     CODE_BLOCK_BUTTON,
@@ -30,6 +31,8 @@ import {
     iconBtnSx,
 } from 'layouts/NoteDrawerLayout/NoteDrawerLayout.model';
 import {
+    alignCurrentNoteBlock,
+    alignNewNoteBlocks,
     countOversizedTableRowsAndColumns,
     normalizeNoteLink,
     noteEditorSx,
@@ -40,10 +43,12 @@ import type { NoteAlignment } from './NoteEditor.model';
 import { noteExtensions } from './noteExtensions';
 
 export interface NoteEditorProps {
+    isOpen: boolean;
     value: JSONContent;
     onChange: (document: JSONContent) => void;
     onBlur: () => void;
     alignment: NoteAlignment;
+    documentAlignment: NoteAlignment;
     onAlignmentChange: (alignment: NoteAlignment) => void;
     canChange?: (document: JSONContent) => boolean;
     onLimitReached?: () => void;
@@ -63,11 +68,18 @@ export default function NoteEditor(props: NoteEditorProps) {
             ({ type, content }) =>
                 (type === 'paragraph' || type === 'heading' || type === 'codeBlock') && !content?.length,
         ) ?? true;
+    const textAlignment = empty ? props.alignment : props.documentAlignment;
     const [editing, setEditing] = useState(false);
     const [tableMenuAnchor, setTableMenuAnchor] = useState<HTMLElement | null>(null);
 
     const [linkTarget, setLinkTarget] = useState<EditorState['doc'] | null>(null);
     const [linkValue, setLinkValue] = useState('');
+
+    if (!props.isOpen && (editing || tableMenuAnchor || linkTarget)) {
+        setEditing(false);
+        setTableMenuAnchor(null);
+        setLinkTarget(null);
+    }
 
     const extensions = useMemo(
         () => [
@@ -79,6 +91,8 @@ export default function NoteEditor(props: NoteEditorProps) {
                 addProseMirrorPlugins() {
                     return [
                         new Plugin({
+                            appendTransaction: (transactions, _previous, state) =>
+                                alignNewNoteBlocks(transactions, state, callbacks.current.alignment),
                             filterTransaction: (transaction, state) => {
                                 if (!transaction.docChanged) return true;
                                 if (
@@ -129,7 +143,7 @@ export default function NoteEditor(props: NoteEditorProps) {
         onBlur: () => callbacks.current.onBlur(),
     });
 
-    const active = useEditorState({
+    const selection = useEditorState({
         editor,
         selector: ({ editor: current }) =>
             current
@@ -149,10 +163,13 @@ export default function NoteEditor(props: NoteEditorProps) {
                       ol: current.isActive('orderedList'),
                       checklist: current.isActive('taskList'),
                       heading: current.isActive('heading') ? (current.getAttributes('heading').level as number) : 0,
+                      alignment: current.state.selection.$head.parent.attrs.textAlign as NoteAlignment | null,
                       table: readNoteTableSelection(current),
                   }
                 : null,
     });
+    const active = editing ? selection : null;
+    const currentAlignment = active?.alignment ?? textAlignment;
 
     useLayoutEffect(() => {
         if (!editor) return;
@@ -164,7 +181,9 @@ export default function NoteEditor(props: NoteEditorProps) {
         // A replacement document starts a new undo history. Publish the state to toolbar subscribers.
         editor.view.updateState(EditorState.create({ doc: incoming, plugins: editor.state.plugins }));
         editor.view.dispatch(editor.state.tr.setMeta('preventUpdate', true).setMeta('addToHistory', false));
+        setTableMenuAnchor(null);
         setLinkTarget(null);
+        if (!editor.isFocused) setEditing(false);
     }, [editor, props.value]);
 
     const format = (key: string) => {
@@ -243,22 +262,21 @@ export default function NoteEditor(props: NoteEditorProps) {
         else props.onTableLimitReached?.();
     };
 
-    const closeTableMenu = () => {
-        setTableMenuAnchor(null);
-        editor?.commands.focus();
-    };
-
-    const changeTable = (action: string) => {
+    const changeTable = ({ id: action, keepOpen }: OptionMenuItem) => {
         if (!editor) return;
         const selection = readNoteTableSelection(editor);
-        if (!selection) return closeTableMenu();
-        const chain = editor.chain().focus();
-        if (action === 'append-row' && selection.canAppendRow) chain.addRowAfter().run();
-        if (action === 'append-column' && selection.canAppendColumn) chain.addColumnAfter().run();
-        if (action === 'remove-row' && selection.canRemoveRow) chain.deleteRow().run();
-        if (action === 'remove-column' && selection.canRemoveColumn) chain.deleteColumn().run();
-        if (action === 'remove-table') chain.deleteTable().run();
-        closeTableMenu();
+        if (selection) {
+            const chain = editor.chain();
+            if (action === 'append-row' && selection.canAppendRow) chain.addRowAfter().run();
+            if (action === 'append-column' && selection.canAppendColumn) chain.addColumnAfter().run();
+            if (action === 'remove-row' && selection.canRemoveRow) chain.deleteRow().run();
+            if (action === 'remove-column' && selection.canRemoveColumn) chain.deleteColumn().run();
+            if (action === 'remove-table') chain.deleteTable().run();
+        }
+        if (!keepOpen || !readNoteTableSelection(editor)) {
+            setTableMenuAnchor(null);
+            editor.commands.focus();
+        }
     };
 
     const href = normalizeNoteLink(linkValue);
@@ -280,7 +298,8 @@ export default function NoteEditor(props: NoteEditorProps) {
     return (
         <Box
             onBlur={(event) => {
-                if (!tableMenuAnchor && !event.currentTarget.contains(event.relatedTarget)) setEditing(false);
+                if (!tableMenuAnchor && !linkTarget && !event.currentTarget.contains(event.relatedTarget))
+                    setEditing(false);
             }}
             sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
         >
@@ -410,11 +429,18 @@ export default function NoteEditor(props: NoteEditorProps) {
                             aria-label={label}
                             size="small"
                             disabled={!editor || !editing}
-                            color={editing && props.alignment === value ? 'primary' : 'default'}
-                            aria-pressed={editing && props.alignment === value}
+                            color={editing && currentAlignment === value ? 'primary' : 'default'}
+                            aria-pressed={editing && currentAlignment === value}
                             onClick={() => {
                                 props.onAlignmentChange(value);
-                                editor?.chain().focus().setTextAlign(value).run();
+                                editor
+                                    ?.chain()
+                                    .focus()
+                                    .command(({ tr }) => {
+                                        alignCurrentNoteBlock(tr, value);
+                                        return true;
+                                    })
+                                    .run();
                             }}
                             sx={iconBtnSx}
                         >
@@ -428,9 +454,9 @@ export default function NoteEditor(props: NoteEditorProps) {
                 data-note-empty={empty || undefined}
                 sx={{
                     ...noteEditorSx,
-                    textAlign: props.alignment,
-                    direction: props.alignment === 'right' ? 'rtl' : 'ltr',
-                    '--note-list-direction': props.alignment === 'right' ? 'rtl' : 'ltr',
+                    textAlign: textAlignment,
+                    direction: 'var(--note-text-direction)',
+                    '--note-text-direction': textAlignment === 'right' ? 'rtl' : 'ltr',
                     '& > div': { display: 'flex', flexDirection: 'column', flex: 1 },
                 }}
             >
@@ -438,15 +464,24 @@ export default function NoteEditor(props: NoteEditorProps) {
             </Box>
             <OptionMenu
                 anchor={tableMenuAnchor}
-                setAnchor={(anchor) => (anchor ? setTableMenuAnchor(anchor) : closeTableMenu())}
+                setAnchor={setTableMenuAnchor}
+                onClose={(reason) => {
+                    if (reason === 'escapeKeyDown') editor?.commands.focus();
+                    else setEditing(false);
+                }}
                 items={[
                     {
                         id: 'append',
                         label: 'Append',
                         icon: AddIcon,
                         items: [
-                            { id: 'append-row', label: 'Row', disabled: !active?.table?.canAppendRow },
-                            { id: 'append-column', label: 'Column', disabled: !active?.table?.canAppendColumn },
+                            { id: 'append-row', label: 'Row', disabled: !active?.table?.canAppendRow, keepOpen: true },
+                            {
+                                id: 'append-column',
+                                label: 'Column',
+                                disabled: !active?.table?.canAppendColumn,
+                                keepOpen: true,
+                            },
                         ],
                     },
                     {
@@ -454,13 +489,18 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label: 'Remove',
                         icon: RemoveIcon,
                         items: [
-                            { id: 'remove-row', label: 'Row', disabled: !active?.table?.canRemoveRow },
-                            { id: 'remove-column', label: 'Column', disabled: !active?.table?.canRemoveColumn },
+                            { id: 'remove-row', label: 'Row', disabled: !active?.table?.canRemoveRow, keepOpen: true },
+                            {
+                                id: 'remove-column',
+                                label: 'Column',
+                                disabled: !active?.table?.canRemoveColumn,
+                                keepOpen: true,
+                            },
                         ],
                     },
                     { id: 'remove-table', label: 'Remove table', icon: DeleteIcon, color: 'error' },
                 ]}
-                onClick={(item) => changeTable(item.id)}
+                onClick={changeTable}
             />
             <ContentDialog
                 isOpen={linkTarget !== null}

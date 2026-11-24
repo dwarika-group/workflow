@@ -42,6 +42,7 @@ import {
     REMARKS_PREVIEW_WIDTH,
     REMARKS_MAX_LENGTH,
     actionIconBoxSx,
+    selectableFormResponseSx,
 } from './ProjectTaskRow.model';
 import type { ProjectTaskRowProps } from './ProjectTaskRow.types';
 import { RowGate } from './RowGate';
@@ -286,6 +287,7 @@ const LinkCard = memo(function LinkCard({
                 pl: APP_SPACING.xs / 2,
                 pr: APP_SPACING.xs / 2,
                 bgcolor: 'searchBar.background',
+                ...selectableFormResponseSx,
             }}
         >
             <Box
@@ -353,7 +355,9 @@ const LinkCard = memo(function LinkCard({
                     </Box>
                 ) : (
                     <Box
+                        component="p"
                         sx={{
+                            m: 0,
                             width: '100%',
                             height: '100%',
                             display: 'flex',

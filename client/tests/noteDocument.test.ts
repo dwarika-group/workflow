@@ -1,10 +1,12 @@
 import { getSchema } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
+import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
 import { importLegacyNote } from 'components/NoteEditor/legacyNote';
 import { emptyNoteDocument, readNoteEnvelope, serializeNote } from 'components/NoteEditor/noteDocument';
 import { noteExtensions } from 'components/NoteEditor/noteExtensions';
 import { readNoteAlignment } from 'components/NoteEditor/noteFormat';
+import { alignCurrentNoteBlock, alignNewNoteBlocks } from 'components/NoteEditor/NoteEditor.model';
 
 const schema = getSchema(noteExtensions());
 function editorDocument(content: JSONContent) {
@@ -12,6 +14,28 @@ function editorDocument(content: JSONContent) {
     document.check();
     return document;
 }
+
+describe('note paragraph alignment', () => {
+    it('aligns only the paragraph at the cursor, even with a selection across paragraphs', () => {
+        const first = schema.node('paragraph', { textAlign: 'left' }, schema.text('First'));
+        const last = schema.node('paragraph', null, schema.text('Last'));
+        const doc = schema.node('doc', null, [first, last]);
+        const state = EditorState.create({ doc, selection: TextSelection.create(doc, 1, first.nodeSize + 2) });
+        const transaction = state.tr;
+        alignCurrentNoteBlock(transaction, 'right');
+        expect(transaction.doc.firstChild).toBe(first);
+        expect(transaction.doc.lastChild?.attrs.textAlign).toBe('right');
+    });
+
+    it('uses the chosen alignment for a new line while keeping the previous paragraph alignment', () => {
+        const paragraph = schema.node('paragraph', { textAlign: 'left' }, schema.text('Previous line'));
+        const state = EditorState.create({ doc: schema.node('doc', null, paragraph) });
+        const split = state.tr.split(paragraph.nodeSize - 1);
+        const update = alignNewNoteBlocks([split], state.apply(split), 'right');
+        expect(update?.doc.firstChild?.attrs.textAlign).toBe('left');
+        expect(update?.doc.lastChild?.attrs.textAlign).toBe('right');
+    });
+});
 
 describe('legacy note import', () => {
     it('preserves mixed bullet and task groups, nested lists and loose task paragraphs', async () => {

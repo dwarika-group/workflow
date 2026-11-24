@@ -241,7 +241,7 @@ Enter one or more tasks in the list at the bottom of the form. Each row has a **
 
 About task names:
 
-- Each name must be **10 to 50 characters**. Typing stops at 50.
+- Each name must be **10 to 100 characters**. Typing stops at 100.
 - **Save** stays disabled until every row is valid.
 - Press Enter on a row that is empty or too short, and you see an error. It reads "Please enter a task." or "Must be at least 10 characters."
 

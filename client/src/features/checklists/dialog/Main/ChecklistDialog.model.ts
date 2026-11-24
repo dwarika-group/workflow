@@ -1,1 +1,2 @@
 export const MIN_TASK_CHARS = 10;
+export const MAX_TASK_CHARS = 100;

@@ -1,13 +1,50 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
+import type { EditorState, Transaction } from '@tiptap/pm/state';
+import { isHistoryTransaction } from '@tiptap/pm/history';
+import { Mapping } from '@tiptap/pm/transform';
 import { isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
 import type { Theme } from '@mui/material/styles';
-import { NOTE_MAX_LENGTH } from './noteFormat';
+import { NOTE_MAX_LENGTH, type NoteAlignment } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
 
 export const NOTE_TABLE_RADIUS = 1;
 export const MAX_NOTE_TABLE_ROWS = 11;
 export const MAX_NOTE_TABLE_COLUMNS = 5;
+
+export function alignCurrentNoteBlock(transaction: Transaction, alignment: NoteAlignment) {
+    const { $head } = transaction.selection;
+    const block = $head.parent;
+    if (!block.isTextblock || !Object.hasOwn(block.attrs, 'textAlign') || block.attrs.textAlign === alignment) return;
+    transaction.setNodeMarkup($head.before(), undefined, { ...block.attrs, textAlign: alignment });
+}
+
+export function alignNewNoteBlocks(transactions: readonly Transaction[], state: EditorState, alignment: NoteAlignment) {
+    const mapping = new Mapping();
+    let inserted = false;
+    for (const transaction of transactions) {
+        const event = transaction.getMeta('uiEvent');
+        if (event === 'paste' || event === 'drop' || isHistoryTransaction(transaction)) return null;
+        mapping.appendMapping(transaction.mapping);
+        for (const step of transaction.mapping.maps) {
+            step.forEach((oldStart, oldEnd, newStart, newEnd) => {
+                if (newEnd - newStart > oldEnd - oldStart) inserted = true;
+            });
+        }
+    }
+    if (!inserted) return null;
+    const previous = mapping.invert();
+    const update = state.tr;
+    state.doc.descendants((node, position) => {
+        if (!node.isTextblock || !Object.hasOwn(node.attrs, 'textAlign')) return;
+        // A new block has no opening token at this position in the previous document.
+        if (node.attrs.textAlign !== alignment && previous.mapResult(position, 1).deleted) {
+            update.setNodeMarkup(position, undefined, { ...node.attrs, textAlign: alignment });
+        }
+        return false;
+    });
+    return update.docChanged ? update : null;
+}
 
 export function countOversizedTableRowsAndColumns(document: Node): number {
     let overflow = 0;
@@ -148,7 +185,7 @@ export const noteEditorSx = {
         '& p': { mt: 0, mb: 0.5 },
         position: 'relative',
         '& ul, & ol': { paddingInline: '20px', mt: 0, mb: 0.5 },
-        '& li': { mb: 0.25, direction: 'var(--note-list-direction)' },
+        '& li': { mb: 0.25, direction: 'var(--note-text-direction)' },
         '& li:has(> [style*="text-align:"]:first-child, > div > [style*="text-align:"]:first-child)': {
             direction: 'ltr',
         },
@@ -200,8 +237,17 @@ export const noteEditorSx = {
         '& a': { color: 'primary.main', textDecoration: 'underline' },
         '& img': { maxWidth: '100%', height: 'auto' },
         '& mark': { bgcolor: 'primary.main', color: 'primary.contrastText', px: 0.25, borderRadius: '2px' },
-        '& .tableWrapper': { display: 'flex', flexDirection: 'column', maxWidth: '100%', overflowX: 'auto', my: 1 },
+        // Keep the table grid and its scroll origin independent of the cell text direction.
+        '& .tableWrapper': {
+            direction: 'ltr',
+            display: 'flex',
+            flexDirection: 'column',
+            maxWidth: '100%',
+            overflowX: 'auto',
+            my: 1,
+        },
         '& table': {
+            direction: 'ltr',
             borderCollapse: 'separate',
             borderSpacing: 0,
             border: '1px solid',
@@ -212,7 +258,8 @@ export const noteEditorSx = {
             tableLayout: 'fixed',
         },
         '& td, & th': {
-            borderInlineEnd: '1px solid',
+            direction: 'var(--note-text-direction)',
+            borderRight: '1px solid',
             borderBottom: '1px solid',
             borderColor: 'divider',
             px: 0.75,
@@ -221,7 +268,7 @@ export const noteEditorSx = {
             position: 'relative',
             minWidth: '1em',
         },
-        '& tr > :last-child': { borderInlineEnd: 0 },
+        '& tr > :last-child': { borderRight: 0 },
         '& tbody > tr:last-child > *': { borderBottom: 0 },
         '& th': { bgcolor: 'action.hover', fontWeight: 700 },
         '& .selectedCell::after': {

@@ -9,7 +9,7 @@ import type { OptionMenuProps } from './OptionMenu.types';
 const MENU_WIDTH = 200;
 const VIEWPORT_MARGIN = 16;
 
-export default function OptionMenu({ anchor, setAnchor, items, onClick, nested = false }: OptionMenuProps) {
+export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose, nested = false }: OptionMenuProps) {
     const frozenItems = useFrozenWhileOpen(items, !!anchor);
     const actionRef = useRef<PopoverActions>(null);
     const [submenu, setSubmenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
@@ -37,10 +37,11 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, nested =
                 action={actionRef}
                 open={Boolean(anchor)}
                 anchorEl={anchor}
-                onClose={() => {
+                onClose={(_event, reason) => {
                     if (frozenItems.some((i) => i.loading)) return;
                     setSubmenu(null);
                     setAnchor(null);
+                    onClose?.(reason);
                 }}
                 disableRestoreFocus
                 anchorOrigin={{ vertical: nested ? 'top' : 'bottom', horizontal: openLeft ? 'left' : 'right' }}
@@ -86,7 +87,8 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, nested =
                                 setSubmenu(item.items ? { id: item.id, anchor: event.currentTarget } : null);
                             }}
                             onClick={(event) => {
-                                setSubmenu(item.items ? { id: item.id, anchor: event.currentTarget } : null);
+                                if (item.items) setSubmenu({ id: item.id, anchor: event.currentTarget });
+                                else if (!item.keepOpen) setSubmenu(null);
                                 if (!item.items) onClick(item);
                             }}
                             onKeyDown={(event) => {
@@ -146,7 +148,7 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, nested =
                     }}
                     items={submenuItem.items}
                     onClick={(item) => {
-                        setSubmenu(null);
+                        if (!item.keepOpen) setSubmenu(null);
                         onClick(item);
                     }}
                 />

@@ -2,7 +2,7 @@ import { err } from 'util/errors.util';
 import { buildUserShape } from 'util/user.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import type { RequestOtpResult, VerifyOtpResult } from './otp.types';
-import { issueCode, verify } from './otp.store';
+import { formatOtpMessage, issueCode, verify } from './otp.store';
 import { cachePermissions, cacheUser, generateTokens, revokeRefreshToken } from 'util/token.util';
 import { findEmployeeByPhone, findEmployeeWithPermissionsByPhone } from './otp.model';
 import { shapeAuthEmployee } from './otp.view';
@@ -17,7 +17,7 @@ export const issueOtp = async (phone: string): Promise<RequestOtpResult> => {
 
     const { code, expiresAt } = await issueCode(phone);
     await enqueueNotification({
-        text: `Your OTP is ${code}, valid for 5 minutes - do not share it with anyone.`,
+        text: formatOtpMessage('Signin', code),
         phone: toWhatsappNumber(user.phone_code, phone),
         email: user.email || undefined,
         expiresInSeconds: expiresAt - Math.floor(Date.now() / 1000),

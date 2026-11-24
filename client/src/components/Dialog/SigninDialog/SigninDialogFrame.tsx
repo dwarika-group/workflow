@@ -27,7 +27,9 @@ export function SigninDialogFrame({
             maxWidth={false}
             sx={{ zIndex: theme.zIndex.tooltip + 1 }}
             slotProps={{
-                backdrop: { sx: [{ backdropFilter: 'blur(6px)' }, suppressed ? hiddenDialogSx : {}] },
+                backdrop: {
+                    sx: [{ bgcolor: 'background.default' }, suppressed ? hiddenDialogSx : {}],
+                },
                 paper: {
                     sx: [
                         {

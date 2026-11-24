@@ -159,7 +159,7 @@ export const PipelineService = {
         return res.data;
     },
 
-    async addStep(blueprintId: string, payload: StepPayload): Promise<PipelineStep> {
+    async addStep(blueprintId: string, payload: StepPayload, replacesId?: string): Promise<PipelineStep> {
         const res = await apiCall<{
             step: PipelineStep;
             tasks: SocketChainlistBackfillTask[];
@@ -175,6 +175,7 @@ export const PipelineService = {
             blueprint_id: blueprintId,
             step: res.data.step,
             tasks: res.data.tasks,
+            replacesId,
         });
         res.data.affectedBlueprints.forEach((blueprint) =>
             socket.emitLocal('pipelines:blueprint:modify', { blueprint }),

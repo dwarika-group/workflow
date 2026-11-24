@@ -48,9 +48,9 @@ export function useIsBusy(): boolean {
 
 type RateLimitListener = (releasedAt: Date, message: string, sessionLimit?: boolean) => void;
 type ClockSkewListener = (message: string | null) => void;
-type ServerDownListener = (isDown: boolean) => void;
+type ServerDownListener = (isDown: boolean, message?: string) => void;
 type SessionExpiredListener = () => void;
-type TokenRefresher = () => Promise<boolean>;
+type TokenRefresher = () => Promise<boolean | 'deferred'>;
 
 class ApiInterceptor {
     private rateLimitListeners = new Set<RateLimitListener>();
@@ -58,7 +58,7 @@ class ApiInterceptor {
     private serverDownListeners = new Set<ServerDownListener>();
     private sessionExpiredListeners = new Set<SessionExpiredListener>();
     private tokenRefresher: TokenRefresher | null = null;
-    private tokenState: 'ok' | 'refreshing' | 'expired' = 'refreshing';
+    private tokenState: 'ok' | 'refreshing' | 'deferred' | 'expired' = 'refreshing';
     private refreshWaiters: Array<(ok: boolean) => void> = [];
 
     triggerRateLimit(releasedAt: Date, message: string, sessionLimit?: boolean): void {
@@ -79,8 +79,8 @@ class ApiInterceptor {
         return () => this.clockSkewListeners.delete(listener);
     }
 
-    reportServerDown(isDown: boolean): void {
-        this.serverDownListeners.forEach((l) => l(isDown));
+    reportServerDown(isDown: boolean, message?: string): void {
+        this.serverDownListeners.forEach((l) => l(isDown, message));
     }
 
     subscribeServerDown(listener: ServerDownListener): () => void {
@@ -103,9 +103,13 @@ class ApiInterceptor {
     }
 
     acquireToken(): Promise<boolean> {
-        if (this.tokenState === 'expired') return Promise.resolve(false);
         if (this.tokenState === 'ok') return Promise.resolve(true);
+        if (this.tokenState !== 'refreshing') return Promise.resolve(false);
         return new Promise((resolve) => this.refreshWaiters.push(resolve));
+    }
+
+    tokenUnavailableMessage(): string {
+        return this.tokenState === 'deferred' ? 'Please wait before trying again.' : 'Your session has expired.';
     }
 
     triggerRefresh(): void {
@@ -122,13 +126,13 @@ class ApiInterceptor {
             return;
         }
         const ok = await this.tokenRefresher();
-        if (ok) {
+        if (ok === true) {
             this.tokenState = 'ok';
             this.flushWaiters(true);
         } else {
-            this.tokenState = 'expired';
+            this.tokenState = ok === 'deferred' ? 'deferred' : 'expired';
             this.flushWaiters(false);
-            this.sessionExpiredListeners.forEach((l) => l());
+            if (ok !== 'deferred') this.sessionExpiredListeners.forEach((l) => l());
         }
     }
 
@@ -269,7 +273,7 @@ async function uploadFile<T>(
     extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
-        return { success: false, message: 'Your session has expired.' };
+        return { success: false, message: apiInterceptor.tokenUnavailableMessage() };
     }
 
     const release = busySignal.push();
@@ -292,7 +296,7 @@ async function uploadFile<T>(
     try {
         const json = await withNetworkRetry(async (): Promise<ApiResponse<T>> => {
             const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
-            if (!res) return { success: false, message: 'Your session has expired.' };
+            if (!res) return { success: false, message: apiInterceptor.tokenUnavailableMessage() };
             const body = (await res.json()) as ApiResponse<T>;
             return { ...body, httpStatus: res.status };
         });
@@ -315,7 +319,7 @@ async function request<T>(
     extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
-        return { success: false, message: 'Your session has expired.' };
+        return { success: false, message: apiInterceptor.tokenUnavailableMessage() };
     }
 
     const release = busySignal.push();
@@ -342,7 +346,7 @@ async function request<T>(
     try {
         const json = await withNetworkRetry(async (): Promise<ApiResponse<T>> => {
             const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
-            if (!res) return { success: false, message: 'Your session has expired.' };
+            if (!res) return { success: false, message: apiInterceptor.tokenUnavailableMessage() };
             const parsed = (await res.json()) as ApiResponse<T>;
             if (res.status === 429) {
                 const resetHeader = res.headers.get('X-RateLimit-Reset');

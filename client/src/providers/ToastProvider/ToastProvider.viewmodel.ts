@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { queueSignal } from 'services/apiClient';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { ModuleId } from 'routes/NavigationContext';
-import { TOAST_DELAY_MS } from './ToastStack.model';
+import { TOAST_DELAY_MS, TOAST_EXIT_MS } from './ToastStack.model';
 import { heldModulesOf, restoreDestination } from './ToastProvider.model';
 import type { EnqueueOptions, InternalItem } from './ToastProvider.types';
 
@@ -70,14 +70,33 @@ export function useToastViewModel() {
         [release, settle],
     );
 
-    const handleStartExit = useCallback((key: string, action: 'dismiss' | 'undo') => {
-        const timer = timersRef.current.get(key);
-        if (timer !== undefined) {
-            clearTimeout(timer);
-            timersRef.current.delete(key);
-        }
-        setExitingKeys((prev) => new Map(prev).set(key, action));
-    }, []);
+    const handleStartExit = useCallback(
+        (key: string, action: 'dismiss' | 'undo') => {
+            const pending = timersRef.current.get(key);
+            if (pending !== undefined) clearTimeout(pending);
+            setExitingKeys((prev) => new Map(prev).set(key, action));
+
+            // Finish the action even when the auth screen unmounts the toast viewport.
+            const timer = setTimeout(() => {
+                timersRef.current.delete(key);
+                setExitingKeys((prev) => {
+                    const next = new Map(prev);
+                    next.delete(key);
+                    return next;
+                });
+                if (action === 'dismiss') {
+                    commitItem(key);
+                } else {
+                    const item = queueRef.current.find((entry) => entry.key === key);
+                    setQueue((prev) => prev.filter((entry) => entry.key !== key));
+                    item?.onUndo?.();
+                    settle(key, item, true);
+                }
+            }, TOAST_EXIT_MS);
+            timersRef.current.set(key, timer);
+        },
+        [commitItem, settle],
+    );
 
     const enqueue = useCallback(
         ({ message, onCommit, onUndo, restore, undo = false, immediate = false }: EnqueueOptions) => {
@@ -118,33 +137,6 @@ export function useToastViewModel() {
             return dismiss;
         },
         [handleStartExit],
-    );
-
-    const handleUndo = useCallback(
-        (key: string) => {
-            setExitingKeys((prev) => {
-                const next = new Map(prev);
-                next.delete(key);
-                return next;
-            });
-            const item = queueRef.current.find((a) => a.key === key);
-            setQueue((prev) => prev.filter((a) => a.key !== key));
-            item?.onUndo?.();
-            settle(key, item, true);
-        },
-        [settle],
-    );
-
-    const handleDismiss = useCallback(
-        (key: string) => {
-            setExitingKeys((prev) => {
-                const next = new Map(prev);
-                next.delete(key);
-                return next;
-            });
-            commitItem(key);
-        },
-        [commitItem],
     );
 
     useEffect(() => {
@@ -189,6 +181,6 @@ export function useToastViewModel() {
     return {
         enqueue,
         heldModules,
-        stack: { queue, exitingKeys, onStartExit: handleStartExit, onUndo: handleUndo, onDismiss: handleDismiss },
+        stack: { queue, exitingKeys, onStartExit: handleStartExit },
     };
 }

@@ -13,10 +13,10 @@ describe('signin backdrop slideshow', () => {
     it('orders photos by their number, so 10.jpg comes after 9.jpg', () => {
         expect(
             orderBackdropPhotos({
-                './backdrop/10.jpg': '/10',
-                './backdrop/2.jpg': '/2',
-                './backdrop/1.jpg': '/1',
-                './backdrop/9.jpg': '/9',
+                './assets/10.jpg': '/10',
+                './assets/2.jpg': '/2',
+                './assets/1.jpg': '/1',
+                './assets/9.jpg': '/9',
             }),
         ).toEqual(['/1', '/2', '/9', '/10']);
     });

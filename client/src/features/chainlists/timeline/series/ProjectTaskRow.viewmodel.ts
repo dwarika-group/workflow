@@ -10,7 +10,28 @@ export function useProjectTaskRowViewModel({
 }: Pick<ProjectTaskRowProps, 'row' | 'steps' | 'getLinkFormData'>) {
     const orderedPoints: OrderedPoint[] = steps.flatMap((step) => {
         const pointIndex = row.points.findIndex((p) => p.step_id === step.id);
-        return pointIndex === -1 ? [] : [{ step, point: row.points[pointIndex], pointIndex }];
+        if (pointIndex >= 0) return [{ step, point: row.points[pointIndex], pointIndex }];
+        if (!step.id.startsWith('temp_step_')) return [];
+        return [
+            {
+                step,
+                pointIndex: -1,
+                point: {
+                    id: step.id,
+                    step_id: step.id,
+                    blueprint_id: '',
+                    planned_at: null,
+                    resolution: null,
+                    resolved_at: null,
+                    attachments: [],
+                    remarks: null,
+                    chosen_doer_id: null,
+                    linked_row_id: null,
+                    link_serial_number: null,
+                    link_form_data: null,
+                },
+            },
+        ];
     });
 
     const linkFieldsByStep = new Map<number, RowFormField[]>();

@@ -100,7 +100,7 @@ describe('markdown rendering is sanitized', () => {
     });
 
     it('keeps every guide looking the same: same text, same formatting elements', { timeout: 30_000 }, () => {
-        const dir = join(__dirname, '../src/features/guidebook/content');
+        const dir = join(__dirname, '../src/features/guidebook/assets');
         const guides = readdirSync(dir).filter((file) => file.endsWith('.md'));
         expect(guides.length).toBeGreaterThanOrEqual(10);
         for (const file of guides) {

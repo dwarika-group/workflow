@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return (
         <AuthContext.Provider value={contextValue}>
             {children}
-            <SigninDialog {...signinDialog} />
+            <SigninDialog {...signinDialog} isOpen={signinDialog.isOpen && !restrictDialog.isOpen} />
             <SigninDialog {...restrictDialog} />
         </AuthContext.Provider>
     );

@@ -288,6 +288,7 @@ export interface ServerToClientEvents {
         blueprint_id: string;
         step: SocketChainlistStep;
         tasks: SocketChainlistBackfillTask[];
+        replacesId?: string;
     }) => void;
     'pipelines:step:modify': (data: { blueprint_id: string; step: SocketChainlistStep; pending?: boolean }) => void;
     'pipelines:step:remove': (data: { blueprint_id: string; id: string }) => void;

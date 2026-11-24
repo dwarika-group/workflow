@@ -1,6 +1,5 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Box } from '@mui/material';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext, useEmployeePresence } from 'providers/EmployeeProvider';
 import { getEmployeePresence, latestEmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
@@ -43,16 +42,14 @@ const sameMetadata = (a: PinMetadata | null, b: PinMetadata) =>
 
 export function PinProvider({
     children,
-    header,
     onSignout,
     signoutDisabled,
 }: {
     children: ReactNode;
-    header?: ReactNode;
     onSignout: () => void;
     signoutDisabled: boolean;
 }) {
-    const { user, updateUser } = useAuthContext();
+    const { user, authScreenOpen, updateUser } = useAuthContext();
     const employeeId = user!.id;
     const { employees, setEmployees } = useEmployeeContext();
     const presence = useEmployeePresence(employeeId);
@@ -80,9 +77,6 @@ export function PinProvider({
     const locked =
         metadata === null ||
         (metadata.pin_enabled && (!hasPinUnlock(metadata, employeeId, receipt, Date.now()) || offline));
-
-    const [hasUnlocked, setHasUnlocked] = useState(!locked);
-    if (!locked && !hasUnlocked) setHasUnlocked(true);
 
     const clearReceipt = useCallback(() => {
         storage.remove(LocalKey.auth.pinUnlock);
@@ -286,6 +280,7 @@ export function PinProvider({
               ? SigninMode.PIN_GENERATE
               : SigninMode.PIN_VERIFY;
     const requestPending = flow?.stage === 'request';
+    const pinScreenOpen = locked || flow !== null;
     const back =
         flow && !busy
             ? () => {
@@ -295,15 +290,8 @@ export function PinProvider({
             : undefined;
     return (
         <PinContext.Provider value={context}>
-            {hasUnlocked && header && <Box inert={locked || undefined}>{header}</Box>}
-            <Box
-                inert={locked || undefined}
-                aria-hidden={locked || undefined}
-                sx={{ visibility: locked ? 'hidden' : 'visible' }}
-            >
-                {hasUnlocked && children}
-            </Box>
-            {(flow || locked) && (
+            {!authScreenOpen && !pinScreenOpen && children}
+            {!authScreenOpen && pinScreenOpen && (
                 <Suspense fallback={null}>
                     <SigninDialog
                         key={mode}

@@ -22,6 +22,7 @@ export interface AuthUser {
 
 export interface AuthContextValue {
     user: AuthUser | null;
+    authScreenOpen: boolean;
     permissions: Permission[] | undefined;
     pendingPermissions: Permission[] | null;
     signout: () => void;

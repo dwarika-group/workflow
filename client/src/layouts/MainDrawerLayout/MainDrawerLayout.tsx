@@ -30,7 +30,6 @@ interface MainDrawerLayoutProps {
     signoutDisabled: boolean;
     onAccount: () => Promise<void>;
     accountLoading: boolean;
-    hidden?: boolean;
     pinEnabled?: boolean;
     onLock?: () => void;
     onPinChange?: () => void;
@@ -42,7 +41,6 @@ export default memo(function MainDrawerLayout({
     signoutDisabled,
     onAccount,
     accountLoading,
-    hidden = false,
     pinEnabled = false,
     onLock,
     onPinChange,
@@ -151,7 +149,7 @@ export default memo(function MainDrawerLayout({
                 </Box>
             </Box>
             <OptionMenu
-                anchor={hidden ? null : accountAnchor}
+                anchor={accountAnchor}
                 setAnchor={setAccountAnchor}
                 items={[
                     {
@@ -233,7 +231,7 @@ export default memo(function MainDrawerLayout({
     return (
         <Drawer
             variant="temporary"
-            open={open && !hidden}
+            open={open}
             onClose={onClose}
             ModalProps={{ keepMounted: true }}
             sx={{

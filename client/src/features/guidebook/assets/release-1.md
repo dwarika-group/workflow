@@ -1,8 +1,8 @@
 # Chapter 1 — About This Release
 
-Release 1 is the first release of the app. It includes every change made up to **31 October 2026**.
+The app first released on **31 October 2026**. Here’s what you could do in that version.
 
-The app brings your daily work into one place:
+Use the app for everyday work.
 
 | Area | Modules |
 | --- | --- |
@@ -44,15 +44,15 @@ The app brings your daily work into one place:
 
 | Tab | What it is for |
 | --- | --- |
-| **Unplanned** | One-off tasks with a date, for yourself or from someone else. |
-| **Repeating** | Tasks that come back on a set frequency. New ones are created every night. |
+| **Unplanned** | Tasks due on a date, assigned by you or someone else. |
+| **Repeating** | Tasks that repeat on a schedule. The app creates new ones each night. |
 | **Delegated** | Tasks you gave to others. Verify the work or send it back. Needs Write access. |
 
 - While you have open tasks, you get a reminder every hour during your duty hours.
 
 **Pipelines**
 
-- Design blueprints: ordered steps, each with its own doers, duration and settings.
+- Build blueprints by putting steps in order and choosing who does each step and how long it takes.
 - Give each blueprint a submission form.
 - Link blueprints into larger workflows, with computed columns.
 - Export and import blueprints and forms as files.
@@ -60,12 +60,12 @@ The app brings your daily work into one place:
 
 **Chainlists**
 
-- Follow a project on its **Timeline**: one row per submission, one column per step.
+- Open a project’s **Timeline**. Each row is one submission, and each column is one step.
 - Resolve steps as they come due. A short undo window lets you take it back.
 - **Choose Doer** steps let the previous step's doer pick who does the next one.
 - Keep up to three projects open at once on a desktop screen.
 - **Workspace** gathers every step assigned to you, across all blueprints.
-- Take submissions through a public form link, or from other tools.
+- Collect answers through a public form link or from another tool.
 
 ---
 
@@ -73,8 +73,8 @@ The app brings your daily work into one place:
 
 | Module | What it is for |
 | --- | --- |
-| **Employees** | Profiles, documents, family members and permissions. Deactivate and reactivate people. Birthday wishes are sent by themselves. |
-| **Attendance** | Check-in records from paired devices, with live updates and downloads. Leaves are managed here too. |
+| **Employees** | Profiles, documents, family members and permissions. Deactivate and reactivate people. The app sends birthday wishes automatically. |
+| **Attendance** | See check-ins from paired devices as they happen, download records and manage time off. |
 | **Timetables** | The working calendar: weeks, holidays, closures and leaves. |
 | **Performance** | Reports with a score and a grade for each employee, and discredits where needed. |
 

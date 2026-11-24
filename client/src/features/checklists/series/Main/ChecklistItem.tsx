@@ -1,10 +1,9 @@
-import { memo, type ReactElement } from 'react';
+import { memo } from 'react';
 import type { ChecklistItemProps } from './ChecklistItem.types';
 import { processTime } from 'features/checklists/utility/functions';
 import { formatShortDate, FREQUENCY_LABEL, PRIORITY_LABEL } from 'components';
 import { ContentCard } from 'components';
 import type { ContentCardChip } from 'components';
-import { EmployeeTooltip } from 'components/EmployeeTooltip/EmployeeTooltip';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 
@@ -22,13 +21,7 @@ export default memo(function ChecklistItem({
     const personId =
         item.kind === 'unplanned' ? item.assigner_id : item.kind === 'delegated' ? item.doer_id : currentUserId;
     const person = getEmployeeById(personId) ?? (user?.id === personId ? user : undefined);
-    const personTooltip = person
-        ? (child: ReactElement) => (
-              <EmployeeTooltip employees={[person]} placement="bottom-start" enterDelay={300}>
-                  {child}
-              </EmployeeTooltip>
-          )
-        : undefined;
+    const employee = { kind: 'employee' as const, employeeId: personId, avatarUrl: person?.avatar_url };
     const isDone = item.kind === 'delegated' ? item.verified_at != null : item.completed_at != null;
     const priorityColor: 'warning' | 'error' | undefined =
         item.priority === 'HIGH' ? 'error' : item.priority === 'MEDIUM' ? 'warning' : undefined;
@@ -47,16 +40,17 @@ export default memo(function ChecklistItem({
             <ContentCard
                 id={item.id}
                 index={index}
-                leading={{
+                leading={employee}
+                bodyCheckbox={{
                     kind: 'checkbox',
                     checked: isDone,
                     onChange: () => onCheckAction(item.id),
                     tooltip: isDone ? 'Completed' : 'Complete',
                     disabled: isDisabled || isDone,
                 }}
-                primaryText={item.name}
-                secondaryText="Self assigned"
-                secondaryTooltip={personTooltip}
+                primaryText={person?.name ?? 'Self assigned'}
+                secondaryText={person?.designation}
+                body={item.name}
                 isMenuOpen={isMenuOpen}
                 onMenuOpen={onMenuOpen}
                 menuDisabled={isDisabled}
@@ -68,7 +62,6 @@ export default memo(function ChecklistItem({
 
     const isSelfAssigned = item.kind === 'unplanned' && item.assigner_id === currentUserId;
     const isDelegated = item.kind === 'delegated';
-    const captionText = isSelfAssigned ? 'Self assigned' : (person?.name ?? '');
     const checkboxChecked = item.verified_at != null;
     const checkboxIndeterminate = item.completed_at != null && item.verified_at == null;
     const hasMenuOptions = isSelfAssigned || isDelegated;
@@ -84,7 +77,8 @@ export default memo(function ChecklistItem({
         <ContentCard
             id={item.id}
             index={index}
-            leading={{
+            leading={employee}
+            bodyCheckbox={{
                 kind: 'checkbox',
                 checked: checkboxChecked,
                 indeterminate: checkboxIndeterminate,
@@ -92,9 +86,9 @@ export default memo(function ChecklistItem({
                 tooltip: checkboxTooltip,
                 disabled: isDisabled || isDone,
             }}
-            primaryText={item.name}
-            secondaryText={captionText}
-            secondaryTooltip={personTooltip}
+            primaryText={person?.name ?? (isSelfAssigned ? 'Self assigned' : '')}
+            secondaryText={person?.designation}
+            body={item.name}
             isMenuOpen={isMenuOpen}
             onMenuOpen={onMenuOpen}
             menuDisabled={isDisabled || !hasMenuOptions || isDone}

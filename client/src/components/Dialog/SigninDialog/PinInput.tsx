@@ -120,6 +120,7 @@ export function PinInput(props: SigninDialogProps) {
                                     <Link
                                         variant="inherit"
                                         component="button"
+                                        color="text.secondary"
                                         disabled={busy || pending}
                                         onClick={onForgot}
                                     >
@@ -139,7 +140,7 @@ export function PinInput(props: SigninDialogProps) {
                             <Link
                                 variant="inherit"
                                 component="button"
-                                color="error.main"
+                                color="text.secondary"
                                 disabled={busy || pending || signoutDisabled}
                                 onClick={onSignout}
                             >

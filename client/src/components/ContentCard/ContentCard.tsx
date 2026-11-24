@@ -5,6 +5,7 @@ import { TooltipButton } from 'components';
 import { EmployeeAvatar } from 'components/EmployeeAvatar';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { spaceBetween } from 'config/theme';
+import { stepNameSx } from 'components/StepSummary/StepSummary.model';
 import {
     AVATAR_SX,
     CARD_MIN_WIDTH,
@@ -16,6 +17,22 @@ import {
     secondaryTypographySx,
 } from './ContentCard.model';
 import type { ContentCardChip, ContentCardProps } from './ContentCard.types';
+
+function CardCheckbox({
+    checked,
+    indeterminate,
+    onChange,
+    disabled,
+    tooltip,
+}: NonNullable<ContentCardProps['bodyCheckbox']>) {
+    return (
+        <Tooltip title={tooltip ?? ''} enterDelay={500}>
+            <span>
+                <Checkbox checked={checked} indeterminate={indeterminate} onChange={onChange} disabled={disabled} />
+            </span>
+        </Tooltip>
+    );
+}
 
 function ChipSlot({ chips, bg }: { chips: ContentCardChip[]; bg: string }) {
     const rendered = chips.map((chip, i) => {
@@ -67,6 +84,7 @@ export const ContentCard = memo(
             secondaryTooltipPlacement,
             secondaryLines,
             body,
+            bodyCheckbox,
             leftChip,
             rightChip,
             chipBg = 'searchBar.background',
@@ -152,18 +170,7 @@ export const ContentCard = memo(
                             {leading?.kind === 'avatar' && (
                                 <Avatar sx={{ ...AVATAR_SX, cursor: 'default' }}>{leading.icon}</Avatar>
                             )}
-                            {leading?.kind === 'checkbox' && (
-                                <Tooltip title={leading.tooltip ?? ''} enterDelay={500}>
-                                    <span>
-                                        <Checkbox
-                                            checked={leading.checked}
-                                            indeterminate={leading.indeterminate}
-                                            onChange={leading.onChange}
-                                            disabled={leading.disabled}
-                                        />
-                                    </span>
-                                </Tooltip>
-                            )}
+                            {leading?.kind === 'checkbox' && <CardCheckbox {...leading} />}
                             <Box sx={{ flex: 1, minWidth: 0 }}>
                                 {primaryText && (
                                     <Typography
@@ -196,7 +203,25 @@ export const ContentCard = memo(
                         </Box>
                     )}
                     {resolvedBody &&
-                        (typeof resolvedBody === 'string' ? (
+                        (bodyCheckbox ? (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+                                <CardCheckbox {...bodyCheckbox} />
+                                <Box
+                                    sx={{
+                                        flex: 1,
+                                        minWidth: 0,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        minHeight: (theme) => `calc(${theme.typography.caption.lineHeight} * 2em)`,
+                                        typography: 'caption',
+                                    }}
+                                >
+                                    <Typography variant="caption" component="p" sx={{ ...stepNameSx, minHeight: 0 }}>
+                                        {resolvedBody}
+                                    </Typography>
+                                </Box>
+                            </Box>
+                        ) : typeof resolvedBody === 'string' ? (
                             <Box sx={{ mb: 1.5 }}>
                                 <Typography variant="caption" component="p" noWrap sx={{ m: 0, mx: 1 }}>
                                     {resolvedBody}

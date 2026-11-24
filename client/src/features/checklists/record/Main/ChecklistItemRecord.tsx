@@ -4,6 +4,7 @@ import { ConfirmDialog, DateDialog } from 'components';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { ChecklistItem } from 'features/checklists/series/Main';
 import type { Dayjs } from 'dayjs';
+import dayjs from 'utils/dayjs';
 import type { ChecklistItemRecordProps, MenuActionPayload } from './ChecklistItemRecord.types';
 import { GRID_MIN } from './ChecklistItemRecord.model';
 import { useChecklistItemRecordViewModel } from './ChecklistItemRecord.viewmodel';
@@ -22,6 +23,8 @@ export default function ChecklistItemRecord({
     const { closedDates } = useCalendarContext();
     const { pendingConfirm, setPendingConfirm, menu, setMenu, setAnchor, menuItems, handleMenuOpen } =
         useChecklistItemRecordViewModel(items, currentUserId, pendingAddIds);
+    const postponing =
+        pendingConfirm?.type === 'postpone' ? items.find((item) => item.id === pendingConfirm.id) : undefined;
 
     return (
         <>
@@ -46,7 +49,8 @@ export default function ChecklistItemRecord({
                 }}
             />
             <DateDialog
-                isOpen={pendingConfirm?.type === 'postpone'}
+                isOpen={Boolean(postponing)}
+                afterDate={postponing ? dayjs(postponing.planned_at) : undefined}
                 shouldDisableDate={(day) => closedDates.has(day.format('YYYY-MM-DD'))}
                 onCancel={() => setPendingConfirm(null)}
                 onConfirm={(date: Dayjs) => {

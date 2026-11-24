@@ -241,14 +241,25 @@ export const postponeTask = async (
     if (task.completed_at) throw err('Cannot postpone completed task.', 409);
     if (task.verified_at) throw err('Cannot postpone verified task.', 409);
 
+    const day = toZonedUTCDay(planned_at);
+    const today = toZonedUTCDay(new Date());
+    const lastDay = new Date(today);
+    lastDay.setUTCDate(lastDay.getUTCDate() + 7);
+    if (day <= today || day > lastDay || day <= task.planned_at) {
+        throw err('Choose a later date within the next 7 days.', 422);
+    }
     await validatePlannedAt(planned_at, task.doer_id);
 
-    const count = await updateTaskPlannedAt(id, planned_at, { completed_at: null, verified_at: null });
-    if (count === 0) throw err('Task is already finished.', 409);
+    const count = await updateTaskPlannedAt(id, day, {
+        completed_at: null,
+        verified_at: null,
+        planned_at: task.planned_at,
+    });
+    if (count === 0) throw err('Task has changed. Please try again.', 409);
 
     await dropAssignedTaskCaches(task, employeeId, id);
 
-    return { assigner_id: task.assigner_id, doer_id: task.doer_id, planned_at };
+    return { assigner_id: task.assigner_id, doer_id: task.doer_id, planned_at: day };
 };
 
 export const withdrawTask = async (id: string, employeeId: string): Promise<WithdrawResult> => {

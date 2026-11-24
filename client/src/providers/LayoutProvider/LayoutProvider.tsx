@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import { useNavigationContext } from 'routes/NavigationContext';
 import MainDrawerLayout from 'layouts/MainDrawerLayout';
-import { ToastProvider } from 'providers/ToastProvider';
+import { ToastProvider, ToastViewport } from 'providers/ToastProvider';
 import { PreviewProvider } from 'providers/PreviewProvider';
 import AppBarLayout from './AppBarLayout';
 import { APPBAR_HEIGHT, APPBAR_HEIGHT_MOBILE } from './LayoutProvider.model';
@@ -42,10 +42,12 @@ function LayoutContent({ children }: { children: ReactNode }) {
     const { signoutDisabled, handleSignout } = useSessionSync();
     const { user } = useAuthContext();
     return (
-        <PinProvider key={user?.id} header={<AppBarLayout />} onSignout={handleSignout} signoutDisabled={signoutDisabled}>
+        <PinProvider key={user?.id} onSignout={handleSignout} signoutDisabled={signoutDisabled}>
+            <AppBarLayout />
             <LayoutShell onSignout={handleSignout} signoutDisabled={signoutDisabled}>
                 {children}
             </LayoutShell>
+            <ToastViewport />
         </PinProvider>
     );
 }
@@ -85,7 +87,6 @@ function LayoutShell({
                     signoutDisabled={signoutDisabled}
                     onAccount={openAccount}
                     accountLoading={accountLoading}
-                    hidden={pin.locked}
                     pinEnabled={pin.enabled}
                     onLock={pin.lock}
                     onPinChange={pin.change}
@@ -104,14 +105,14 @@ function LayoutShell({
                     >
                         {children}
                     </Box>
-                    {employee && !pin.locked && (
+                    {employee && (
                         <Suspense fallback={null}>
                             <AccountPreviewDialog employee={employee} onCancel={closeAccount} />
                         </Suspense>
                     )}
                 </PreviewProvider>
                 <Suspense fallback={null}>
-                    <NoteDrawerLayout hidden={pin.locked} />
+                    <NoteDrawerLayout />
                 </Suspense>
             </Box>
         </Box>

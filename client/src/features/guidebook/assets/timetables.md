@@ -1,4 +1,4 @@
-This guide explains how the Timetables section works. It covers what each tab controls, and how the four parts fit together to decide when work happens and when it does not.
+Use Timetables to set working days, holidays, office closures and employee time off.
 
 ---
 
@@ -15,9 +15,9 @@ The Timetables section has four tabs. The app remembers the tab you used last an
 
 Together, the four tabs define the working calendar for your organisation.
 
-- The weekly schedule sets the default pattern.
-- Public holidays and closures add exceptions to that pattern.
-- Leave entries record time off for individual employees on specific dates.
+- Weeks sets the usual schedule.
+- Holidays and Closures change that schedule on specific days.
+- Leaves records when someone is off.
 - With the **On Duty** status, a leave entry records the opposite. It shows that an employee worked on a day the office was closed.
 
 **Search and sort**
@@ -198,7 +198,7 @@ After submitting:
 
 ## 4.2 Modifying a Closure
 
-Past closures cannot be modified or withdrawn. Today’s and future closures are editable with the usual permissions.
+You can change or withdraw today’s and future closures if you have Write access. The options menu is disabled for past closures.
 
 1. Tap the options menu on a closure entry.
 2. Select **Modify**. The edit form (**Modify closure**) opens.
@@ -296,7 +296,7 @@ After submitting:
 
 ## 5.2 Modifying a Leave Entry
 
-Past leaves cannot be modified or withdrawn. Today’s and future leaves are editable with the usual permissions.
+You can change or withdraw today’s and future leaves if you have Write access. The options menu is disabled for past leaves.
 
 1. Tap the options menu on a leave entry.
 2. Select **Modify**. The edit form (**Modify leave**) opens.
@@ -411,7 +411,7 @@ How far each cascade reaches:
 | A holiday change | The dates of every occurrence that was changed: today and later (see Chapter 3) |
 | A closure change | The date the closure covers (for an edit, its new date). This applies only if that date is today or later. A closure on a past date leaves the leaves on that date alone. |
 
-Past leaves and closures are always preserved. No cascade ever removes or converts a record dated before today.
+The app keeps all leave and closure records dated before today as they are.
 
 ## 6.3 Live Updates
 

@@ -1,6 +1,6 @@
 # Chapter 1 — About This Release
 
-Release 2 is the second release of the app. It includes every change made after Release 1, up to **6 November 2026**.
+Release 2 followed Release 1 and came out on **6 November 2026**.
 
 Highlights:
 
@@ -8,7 +8,7 @@ Highlights:
 - Changing your own permissions shows the result straight away.
 - Chainlists Write users can submit a project's form from the timeline.
 - A project's form link can be protected with a password.
-- Clearer rules for who picks the doer on **Choose Doer** steps.
+- The person who did the previous step picks who goes next on **Choose Doer** steps.
 - Timeline entries that share a serial number keep the newest on top.
 - A new **Changelog** tab in the Guidebook lists what changed in each release.
 
@@ -17,16 +17,16 @@ Highlights:
 # Chapter 2 — Live Updates
 
 - Live updates no longer stop after you have been signed in for a while. Before, a page left open could stop updating until you refreshed it.
-- If your connection drops, for example while your laptop sleeps, the app reconnects on its own. Each module then catches up on anything it missed.
+- If your connection drops, the app reconnects and loads the changes it missed.
 - New and removed projects show up straight away in the Timeline's project list, for everyone who can see them.
 - **System** attendance records appear by themselves when they are created after the day ends.
 - If an administrator changes your access, the module you have open reloads to match.
 
 **Opening modules**
 
-- A module loads its latest data each time you open it.
+- Each page loads the latest information when you open it.
 - Employees and Timetables stay ready in the background.
-- Opening another module closes any dialog you have open in the one you leave, except in Employees and Timetables. Save first if you want to keep what you typed.
+- Save before switching sections. Most open windows close when you leave a section. Windows in Employees and Timetables stay open.
 - An undo countdown keeps running after you leave its module. Tapping **Undo** brings you back to that module first.
 
 ---
@@ -40,19 +40,19 @@ Highlights:
 
 **Password protected form links**
 
-- **Form settings** has a new toggle, **Password Protect Responses**, under **Accept External Responses**. The two work independently.
+- **Form settings** has a new toggle, **Password Protect Responses**, under **Accept External Responses**. You can turn either setting on or off on its own.
 - Turning it on fills in a random 10-character password above the **Form Link**, with small letters, capital letters and numbers.
 - You can type your own instead: up to 25 letters, numbers or symbols, with no spaces. An empty password shows "Password is required.".
 - The eye icon shows or hides the password, and the copy icon copies it.
 - Each form has its own password. A linked blueprint with its own form gets a separate one.
 - The public form page shows the project and blueprint names, then asks for the password. A wrong one shows "Incorrect password.".
 - If the password changes while the page is open, it asks for the new one and keeps what was typed.
-- Tools that use the API send it in the `X-Form-Password` header, shown in **Form settings** as **Header**. The eye icon hides the password there too, and copying always copies the real one.
+- Tools that use the API send it in the `X-Form-Password` header, shown in **Form settings** as **Header**. The eye icon shows or hides the password. The copy button copies the password either way.
 - **Form submit** inside the app never asks for it.
 
 **Choose Doer**
 
-Only whoever did the step before can pick the doer. Write access does not grant it.
+The previous step decides who can make the pick. The same rules apply to people with Write access.
 
 | The step before | Who picks |
 | --- | --- |
@@ -62,13 +62,13 @@ Only whoever did the step before can pick the doer. Write access does not grant 
 
 - If the chain jumped here, it is whoever did the step that jumped.
 - Being one of this step's doers does not stop you picking. You can even pick yourself.
-- A pending pick shows in the Workspace of whoever can make it.
+- People who can make the pick see it in their Workspace.
 
 **Timeline**
 
 - With **Newest**, entries that share a serial number now show the newest on top. Linked entries for the same parent row are one example.
 - The order holds during the undo window, after saving, when someone else adds an entry, and after a refresh.
-- A Timeline tab whose project was deleted, or that you can no longer open, now closes the next time it loads. It no longer comes back after every refresh.
+- A Timeline tab closes the next time it loads if the project was deleted or you lost access to it.
 - Read users no longer see an empty gap where the **Remove** button would be on an entry's start card.
 - A step added to a blueprint after an entry had already moved past it, or finished, now shows as skipped instead of an empty card.
 
@@ -107,7 +107,7 @@ Only whoever did the step before can pick the doer. Write access does not grant 
 
 # Chapter 6 — Fixes
 
-- Fixed a rare problem that could briefly take the app offline when an entry was removed just as it was created.
+- The app stays online when someone removes an entry just as it is being added.
 - Tapping **Continue** twice on the sign-in screen no longer sends two codes. Only one code is sent, and it stays valid.
 - The attachment preview was rebuilt. It always shows the current files, even while someone else adds or removes them. After a **Form submit**, **Remove** turns on as soon as the entry is saved.
 - You can remove several files one after another. Each removed file stays gone, **Undo** brings back only that file, and the "File could not be found." error no longer appears.

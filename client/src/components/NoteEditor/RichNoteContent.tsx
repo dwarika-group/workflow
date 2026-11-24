@@ -15,12 +15,19 @@ interface RichNoteContentProps {
     content: string;
     setContent: (value: string) => void;
     alignment: NoteAlignment;
+    setAlignment: (alignment: NoteAlignment) => void;
     handleBlur: () => void;
 }
 
 const emptyNote = emptyNoteDocument();
 
-export default function RichNoteContent({ content, setContent, alignment, handleBlur }: RichNoteContentProps) {
+export default function RichNoteContent({
+    content,
+    setContent,
+    alignment,
+    setAlignment,
+    handleBlur,
+}: RichNoteContentProps) {
     const [local, setLocal] = useState<DocumentSource | null>(null);
     const [imported, setImported] = useState<DocumentSource | null>(null);
     const [failedSource, setFailedSource] = useState<string | null>(null);
@@ -88,9 +95,16 @@ export default function RichNoteContent({ content, setContent, alignment, handle
             <NoteEditor
                 value={document}
                 alignment={alignment}
+                onAlignmentChange={setAlignment}
                 onBlur={handleBlur}
                 onChange={change}
                 canChange={(next) => serializeNote(next, alignment).length <= NOTE_MAX_LENGTH}
+                onTableLimitReached={() => {
+                    enqueue({
+                        message: 'A table can have up to 10 rows plus the header, and 5 columns.',
+                        immediate: true,
+                    });
+                }}
                 onLimitReached={() => {
                     if (warned.current) return;
                     warned.current = true;

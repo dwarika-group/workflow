@@ -76,6 +76,22 @@ describe('api token renewal', () => {
         expect(onExpired).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the session when a refresh is deferred during an app update', async () => {
+        const { api, apiInterceptor, refresher } = await setup();
+        const onExpired = vi.fn();
+        apiInterceptor.subscribeSessionExpired(onExpired);
+        apiInterceptor.setTokenRefresher(vi.fn().mockResolvedValue('deferred'));
+
+        const [request, upload] = await Promise.all([api.get('/things'), api.upload('/upload', new FormData())]);
+        expect(request).toEqual({ success: false, message: 'Please wait before trying again.' });
+        expect(upload).toEqual(request);
+        expect(onExpired).not.toHaveBeenCalled();
+
+        apiInterceptor.setTokenRefresher(refresher);
+        apiInterceptor.resetSession();
+        await expect(api.get('/things')).resolves.toMatchObject({ success: true });
+    });
+
     it('never waits for or triggers a token for an unauthenticated upload', async () => {
         const { api, refresher, fetchMock } = await setup({ session: 'fresh' });
         const res = await api.upload('/public/upload', new FormData(), 'POST', false);

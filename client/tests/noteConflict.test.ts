@@ -196,7 +196,7 @@ describe('employee note draft', () => {
         expect(save).toHaveBeenCalledExactlyOnceWith('fits');
     });
 
-    it('restores rich alignment and accepts it with a remote document', () => {
+    it('keeps the local alignment preference when a remote document arrives', () => {
         const rich = (alignment: string) =>
             JSON.stringify({
                 format: 'workflow.note',
@@ -206,10 +206,11 @@ describe('employee note draft', () => {
             });
         const original = rich('left');
         const { draft, persistAlignment } = openDraft(original);
-        expect(draft.getSnapshot().alignment).toBe('left');
+        expect(draft.getSnapshot().alignment).toBe('right');
+        draft.setAlignment('left');
         draft.receive(original);
         draft.receive(rich('center'));
-        expect(draft.getSnapshot().alignment).toBe('center');
-        expect(persistAlignment).toHaveBeenLastCalledWith('center');
+        expect(draft.getSnapshot().alignment).toBe('left');
+        expect(persistAlignment).toHaveBeenCalledExactlyOnceWith('left');
     });
 });

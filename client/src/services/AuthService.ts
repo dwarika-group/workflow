@@ -73,8 +73,13 @@ async function refreshSession(): Promise<RefreshResult> {
             },
         });
         const json = await res.json();
+        if (json.data?.app_update || json.message === 'Invalid or missing app certificate.') {
+            apiInterceptor.reportServerDown(true, 'The app is updating. Reload the app if this message stays.');
+            return { success: false, networkError: true };
+        }
         apiInterceptor.reportServerDown(false);
         apiInterceptor.reportClockSkew(json.data?.clock_skew ? (json.message ?? '') : null);
+        if (json.data?.clock_skew) return { success: false, networkError: true };
         if (!json.success || !json.data?.employee) return { success: false };
         return {
             success: true,

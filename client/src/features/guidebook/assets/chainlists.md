@@ -166,7 +166,7 @@ Once a normal step is resolved, its card shows a timestamp with a mark:
 
 - Scroll down to see older entries. More load automatically when you reach the bottom.
 - Scroll sideways to follow the chain across its steps.
-- The Start Cards on the left move with the step cards as you scroll up and down.
+- The start cards on the left move with the step cards as you scroll up and down. If you use the wheel over a form response that is too wide for its card, the response scrolls sideways. This also applies to Link steps with **Independent Form**. If the answers fit, the wheel moves the timeline up and down as usual.
 - The step-chain header moves with them as you scroll sideways.
 - On a desktop screen, the left column narrows when you scroll sideways, to leave more room for the steps. It widens again when you scroll back to the start.
 - The **Expand** / **Collapse** button at the top of the project card controls this auto-collapse. **Expand** switches it off and keeps the column at full width. **Collapse** switches it back on.
@@ -382,10 +382,12 @@ Open the options menu on the project card. What you see depends on your access a
   - It is greyed out while a change you just saved is still in its undo window (4.1).
 - **Close project** — closes the project on this Timeline tab. If you have several tabs open, the tab is removed. Otherwise it returns to the empty state, where the **+** button picks another project. Always available.
 
-One form engine is used everywhere. The submission form is the same in **Form submit**, in the public link, and in the preview while designing the form in Pipelines. So a field behaves the same in all three places:
+The form works the same way in **Form submit**, on the public link and in the Pipelines preview.
 
 - A `number` field accepts only digits as you type.
 - Each field's own **Required**, length and pattern rules apply in the same way.
+
+Photos and documents stay on your device until you submit.
 
 After you confirm **Form submit**:
 
@@ -606,7 +608,7 @@ Resolving a task here works exactly like resolving it in the Timeline grid.
 - The 30-second undo window applies (4.1). **Undo** brings the card back.
 - Workspace shows only pending work. It never shows a history of what is already done.
 
-Workspace has its own search and the same **Filter results** dialog as the Timeline (3.3). More tasks load as you scroll.
+Workspace has its own search and the same **Filter results** options as the Timeline (3.3). More tasks load as you scroll.
 
 The search (**Search workspaces…**) matches any part of:
 

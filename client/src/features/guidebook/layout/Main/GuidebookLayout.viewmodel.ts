@@ -8,7 +8,7 @@ import { useMyPermissions } from 'providers/AuthProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import indexData from 'features/guidebook/content/index';
+import indexData from 'features/guidebook/assets/index';
 import { readTabId } from 'utils/tabs';
 import { buildGuides, rawModules, TABS } from './GuidebookLayout.model';
 import type { MenuState, GuideEntry } from './GuidebookLayout.types';
@@ -47,7 +47,7 @@ export function useGuidebookViewModel() {
         const meta = GUIDES.find((g) => g.key === key);
         const entry = indexData.find((e) => e.key === key);
         if (!meta || !entry) return;
-        const loader = rawModules[`../../content/${entry.file}`];
+        const loader = rawModules[`../../assets/${entry.file}`];
         if (!loader) return;
         const minDelay = new Promise<void>((r) => setTimeout(r, 1000));
         try {

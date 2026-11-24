@@ -52,7 +52,7 @@ To open another employee’s full profile:
 1. Tap the options menu on an **active** employee card.
 2. Select **Preview**.
 
-The window is titled *Preview employee*. Everything in it is read-only. Leave it with **Close**.
+The window is called *Preview employee*. Choose **Close** when you finish viewing it.
 
 The profile uses the same tabs as the create form (Chapter 3):
 
@@ -62,6 +62,7 @@ The profile uses the same tabs as the create form (Chapter 3):
 
 **Photo and ID card**
 
+- The dot on a profile photo shows whether the person is **Online** (active in the last five minutes), **Idle** (last active five to 15 minutes ago) or **Offline**. Hover to see the status and how long they have been offline, when available. It updates in the profile as well as on the card.
 - Click the employee's photo to see it full size in a **Preview** window. Its **Options** button (top right) has **Download**.
 - Beside the photo, a **Preview ID** button appears once the employee has a photo, phone number, email address and blood group on file.
 - It makes an identity card as a PNG image. The card shows the photo, name, designation, contact number, email address and blood group. You can download or print it from the same window.
@@ -408,8 +409,8 @@ When it is on and the employee has a **Date of Birth** on file:
 
 - They get a "Happy Birthday" message by email and WhatsApp on that date each year.
 - No one needs to send it by hand.
-- It goes out around midnight at the start of the day, in the app's configured timezone.
-- It greets the employee by name. For example: *Happy Birthday, Priya! Wishing you a wonderful year ahead from all of us at (your app's name).*
+- It goes out around midnight in the app’s time zone.
+- It uses the employee’s first name, the organization’s name and emojis. The app picks from 100 messages and uses a different one for each person with the same birthday while unused messages are available.
 
 Rules:
 

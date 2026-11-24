@@ -1,4 +1,4 @@
-import { NOTE_MAX_LENGTH, readNoteAlignment } from 'components/NoteEditor/noteFormat';
+import { NOTE_MAX_LENGTH } from 'components/NoteEditor/noteFormat';
 import type { NoteAlignment } from 'components/NoteEditor/noteFormat';
 
 interface NoteDraftOptions {
@@ -14,7 +14,7 @@ interface NoteDraftOptions {
 /** Owns one employee's draft independently from the editor's selection and DOM. */
 export function createNoteDraft(options: NoteDraftOptions) {
     const initialContent = options.localDraft ?? options.serverContent;
-    let snapshot = { content: initialContent, alignment: readNoteAlignment(initialContent) ?? options.alignment };
+    let snapshot = { content: initialContent, alignment: options.alignment };
     let dirty = options.localDraft !== null;
     let serverContent = options.serverContent;
     let disposed = false;
@@ -84,10 +84,8 @@ export function createNoteDraft(options: NoteDraftOptions) {
             }
             return;
         }
-        const alignment = readNoteAlignment(content) ?? snapshot.alignment;
-        snapshot = { content, alignment };
+        snapshot = { ...snapshot, content };
         options.persist(content, false);
-        options.persistAlignment(alignment);
         publish();
     };
 
@@ -106,12 +104,16 @@ export function createNoteDraft(options: NoteDraftOptions) {
         setContent: (content: string) => {
             if (disposed || content === snapshot.content) return;
             revision++;
-            const alignment = readNoteAlignment(content) ?? snapshot.alignment;
-            snapshot = { content, alignment };
+            snapshot = { ...snapshot, content };
             dirty = true;
             options.persist(content, true);
-            options.persistAlignment(alignment);
             scheduleSave();
+            publish();
+        },
+        setAlignment: (alignment: NoteAlignment) => {
+            if (disposed || alignment === snapshot.alignment) return;
+            snapshot = { ...snapshot, alignment };
+            options.persistAlignment(alignment);
             publish();
         },
         receive,

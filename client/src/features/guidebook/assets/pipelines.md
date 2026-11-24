@@ -286,7 +286,7 @@ How a utility step behaves:
 - Its card header shows **Async** instead of a duration.
 - A step that uses **Choose Doer** may come after a utility step. Then whoever did the last regular step before it picks the doer.
 
-You can switch Utility Mode on for a step that entries have already reached. It is allowed but not checked.
+You can turn on Utility Mode for an existing step and save the change. Check whether any entry is waiting for that step first.
 
 - Entries waiting on that step (for a Yes/No or a Choose Doer pick) get stuck.
 - Past Performance numbers change, because utility steps are excluded from them.
@@ -305,9 +305,7 @@ Each blueprint's options menu has its own **Reorder** switch. It is available wh
 | Off (default) | **Swaps** the two steps. |
 | On | Switches to **insert/move** behavior. You can drop a step between two others. The dragged step lands just before the step you drop it on. |
 
-More facts:
-
-- Each blueprint's reorder mode is independent of every other blueprint's.
+- Each blueprint remembers its own **Reorder** setting.
 - Only people with write access can drag steps.
 - A step that is still being saved cannot be dragged.
 - A step that ends up in the first position has its **Inherit Time** and **Choose Doer** settings switched off. Neither applies there.
@@ -331,7 +329,7 @@ Open the card's **Options** menu to find these:
 | **Modify** | Change the step. Needs write access. |
 | **Remove** | Remove the step. You are asked to confirm. Needs write access. |
 
-Steps can be added, changed, reordered and removed even after a blueprint has projects.
+You can add, edit, move and remove steps after starting projects from a blueprint. When you add or remove a step, your timeline updates during the Undo countdown. Choose **Undo** to restore the previous steps and their data.
 
 - A step you add is appended to the end of every existing entry's chain.
 - A step you remove disappears from every existing entry. Anything already recorded on it goes too, such as uploaded files.

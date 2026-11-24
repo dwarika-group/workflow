@@ -137,6 +137,6 @@ describe('an OTP request', () => {
         const sent: string[] = [];
         await processPendingNotifications('phone', async (item) => void sent.push(item.text));
         expect(sent).toHaveLength(3);
-        expect(sent[0]).toMatch(/^Your OTP is \d{4},/);
+        expect(sent[0]).toMatch(/^Signin: OTP is \d{4},/);
     });
 });

@@ -33,7 +33,7 @@ export const orderBackdropPhotos = (photos: Record<string, string>): string[] =>
         .map(([, url]) => url);
 
 export const BACKDROP_PHOTOS = orderBackdropPhotos(
-    import.meta.glob('./backdrop/*.jpg', { query: '?url', import: 'default', eager: true }) as Record<string, string>,
+    import.meta.glob('./assets/*.jpg', { query: '?url', import: 'default', eager: true }) as Record<string, string>,
 );
 
 const BACKDROP_CYCLE_MS = BACKDROP_PHOTOS.length * BACKDROP_SLIDE_MS;

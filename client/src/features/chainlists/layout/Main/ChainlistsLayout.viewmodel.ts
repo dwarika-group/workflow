@@ -29,6 +29,7 @@ import type {
     WorkspaceSlotState,
 } from 'features/chainlists/workspace/series/WorkspaceView.types';
 import { collectDescendantIds } from 'features/chainlists/workspace/series/WorkspaceView.model';
+import { useTimelineBlueprints } from 'features/chainlists/shared/utility/pendingTimelineSteps';
 import { ChainlistTimelineService } from 'features/chainlists/shared/service/ChainlistTimelineService';
 import {
     getCachedBlueprints,
@@ -114,7 +115,8 @@ export function useChainlistsLayoutViewModel() {
         }
     }, [isDesktop, isTimelineTab, tab, slotOrder.length, setTab]);
 
-    const [blueprints, setBlueprints] = useState<ChainlistBlueprintData[]>([]);
+    const [confirmedBlueprints, setBlueprints] = useState<ChainlistBlueprintData[]>([]);
+    const blueprints = useTimelineBlueprints(confirmedBlueprints, currentEmployeeId);
     const [hasFreshBlueprints, setHasFreshBlueprints] = useState(false);
     const [projects, setProjects] = useState<ChainlistProjectData[]>([]);
     const pendingSteps = useIdSet();
@@ -392,9 +394,8 @@ export function useChainlistsLayoutViewModel() {
                 let updatedBlueprint: ChainlistBlueprintData | undefined;
                 setBlueprints((prev) =>
                     prev.map((b) => {
-                        if (b.id !== blueprint_id) return b;
-                        if (b.steps.some((s) => s.id === step.id)) return b;
-                        updatedBlueprint = { ...b, steps: [...b.steps, step] };
+                        if (b.id !== blueprint_id || b.steps.some((s) => s.id === step.id)) return b;
+                        updatedBlueprint = { ...b, steps: [...b.steps, step].sort((a, b) => a.position - b.position) };
                         return updatedBlueprint;
                     }),
                 );
@@ -416,6 +417,7 @@ export function useChainlistsLayoutViewModel() {
             },
 
             'pipelines:step:remove': ({ blueprint_id, id }) => {
+                pendingSteps.remove(id);
                 let updatedBlueprint: ChainlistBlueprintData | undefined;
                 setBlueprints((prev) =>
                     prev.map((b) => {

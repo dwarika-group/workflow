@@ -1,3 +1,4 @@
+import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PinProvider } from 'providers/PinProvider/PinProvider';
@@ -27,6 +28,7 @@ const fake = vi.hoisted(() => {
         },
         employees: [] as Array<{ id: string; activity?: { status: string; expires_at: number | null } }>,
         presence: 'online',
+        authScreenOpen: false,
         values: new Map<string, string>(),
         handlers: {} as Record<string, (value?: unknown) => void>,
         status: vi.fn(),
@@ -88,9 +90,8 @@ vi.mock('react', async () => ({
     useCallback: fake.useCallback,
     useEffect: fake.useEffect,
 }));
-vi.mock('@mui/material', () => ({ Box: () => null }));
 vi.mock('providers/AuthProvider', () => ({
-    useAuthContext: () => ({ user: fake.user, updateUser: fake.updateUser }),
+    useAuthContext: () => ({ user: fake.user, authScreenOpen: fake.authScreenOpen, updateUser: fake.updateUser }),
 }));
 vi.mock('providers/EmployeeProvider', () => ({
     useEmployeeContext: () => ({
@@ -139,7 +140,7 @@ const receipt: PinUnlockReceipt = {
 type View = {
     context: { enabled: boolean; locked: boolean; lock: () => void; change: () => void; remove: () => void };
     dialog: SigninDialogProps | null;
-    content: { inert?: boolean; 'aria-hidden'?: boolean };
+    workspaceRendered: boolean;
 };
 
 function findProps(node: unknown, match: (props: Record<string, unknown>) => boolean): Record<string, unknown> | null {
@@ -156,12 +157,16 @@ function findProps(node: unknown, match: (props: Record<string, unknown>) => boo
 
 function render(): View {
     fake.cursor = 0;
-    const root = PinProvider({ children: 'private workspace', onSignout: fake.onSignout, signoutDisabled: false });
+    const root = PinProvider({
+        children: createElement('main', { id: 'private-workspace' }),
+        onSignout: fake.onSignout,
+        signoutDisabled: false,
+    });
     const context = root.props.value as View['context'];
     const dialog = findProps(root, (props) => typeof props.onVerify === 'function') as View['dialog'];
-    const content = findProps(root, (props) => Object.hasOwn(props, 'inert')) as View['content'];
+    const workspaceRendered = Boolean(findProps(root, (props) => props.id === 'private-workspace'));
     fake.effects.splice(0).forEach((effect) => effect());
-    return { context, dialog, content };
+    return { context, dialog, workspaceRendered };
 }
 
 async function settle() {
@@ -180,6 +185,7 @@ beforeEach(() => {
     fake.effects.length = 0;
     fake.values.clear();
     fake.user = { id: 'self', ...metadata };
+    fake.authScreenOpen = false;
     fake.presence = 'online';
     fake.employees = [{ id: 'self', activity: { status: 'ONLINE', expires_at: timestamp / 1000 + 300 } }];
     fake.updateUser.mockReset();
@@ -225,15 +231,14 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         view = render();
         expect(view.context.locked).toBe(true);
-        expect(view.content.inert).toBe(true);
+        expect(view.workspaceRendered).toBe(false);
         expect(view.dialog?.textData.serverMessage).toBe('Network unavailable');
     });
 
     it('locks an enabled account with no receipt and hides the workspace until correct verification', async () => {
         let view = render();
         expect(view.context.locked).toBe(true);
-        expect(view.content.inert).toBe(true);
-        expect(view.content['aria-hidden']).toBe(true);
+        expect(view.workspaceRendered).toBe(false);
         expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
         await settle();
         view = render();
@@ -242,11 +247,21 @@ describe('PIN screen lock lifecycle', () => {
         expect(fake.verify).toHaveBeenCalledExactlyOnceWith('0123');
         expect(view.context.locked).toBe(false);
         expect(view.dialog).toBeNull();
-        expect(view.content.inert).toBeUndefined();
+        expect(view.workspaceRendered).toBe(true);
         const saved = JSON.parse(fake.values.get('auth:pinUnlock')!);
         expect(saved).toEqual({ employee_id: 'self', pin_updated_at: metadata.pin_updated_at, entered_at: timestamp });
         expect(Object.keys(saved).sort()).toEqual(['employee_id', 'entered_at', 'pin_updated_at']);
         expect(fake.values.get('auth:pinUnlock')).not.toContain('0123');
+    });
+
+    it('removes the unlocked workspace while a global auth screen is open', () => {
+        storeReceipt();
+        expect(render().workspaceRendered).toBe(true);
+        fake.authScreenOpen = true;
+        expect(render().workspaceRendered).toBe(false);
+        expect(render().dialog).toBeNull();
+        fake.authScreenOpen = false;
+        expect(render().workspaceRendered).toBe(true);
     });
 
     it('keeps the lock and receipt empty when the PIN is wrong', async () => {
@@ -427,10 +442,12 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         view = render();
         expect(view.dialog?.mode).toBe(SigninMode.OTP_VERIFY);
+        expect(view.workspaceRendered).toBe(false);
         expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith('setup');
         await view.dialog!.onVerify!('4321');
         view = render();
         expect(view.dialog?.mode).toBe(SigninMode.PIN_GENERATE);
+        expect(view.workspaceRendered).toBe(false);
         await view.dialog!.onVerify!('0007');
         view = render();
         expect(fake.setup).toHaveBeenCalledExactlyOnceWith('0007', 'single-use-proof');

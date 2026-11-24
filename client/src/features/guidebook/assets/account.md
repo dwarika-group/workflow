@@ -1,10 +1,10 @@
-This guide shows you how to sign in, manage your session, and open your personal note.
+Learn how to sign in, preview your profile, lock the app and open your note.
 
 ---
 
 # Chapter 1 — Signing In
 
-The app uses a one-time password (OTP). You do not need to remember a password. Each time you sign in, a new code is sent to your phone.
+Each time you sign in, the app sends a one-time code, also called an OTP, to your phone.
 
 ## 1.1 Step One — Enter Your Phone Number
 
@@ -82,13 +82,13 @@ After 30 days, your session ends and the sign-in screen appears.
 
 - This is a security measure. It happens whether or not you use the app.
 - If the app is open but idle, the sign-in screen appears the next time you do something that needs the server.
-- Everyone is also signed out when a new version of the app is released. Expect to sign in again after an update.
+- App updates keep your current session. If you see a message that the app is updating, give it a moment and reload if the message stays.
 
 If the sign-in screen appears unexpectedly, the cause is one of these:
 
-- your session timed out;
-- the app was just updated;
-- you signed out in another tab of the same browser (see 2.2).
+- Your session expired.
+- Your browser cleared its cookies.
+- You signed out in another tab of the same browser (see 2.2).
 
 Just sign in again. Your data is safe. If sign-in says your account is deactivated, see 4.2.
 
@@ -131,7 +131,7 @@ To sign out:
 1. Open the main menu and select your name or photo at the bottom.
 2. Select **Signout**.
 
-The same menu shows the build number and has **Preview** for your own employee record. You can use **Preview** even if you do not have access to Employees.
+The same menu shows the build number and has **Preview** for your own employee record. You can use it even without access to Employees. On the lock screen, **Signout** also ends your session on this device.
 
 After you sign out:
 
@@ -309,7 +309,7 @@ Formatting is explained in the Note guide.
 # Chapter 6 — Locking the App
 
 - Select **Set up PIN** in your account menu or tap the lock button beside your account. Verify the code sent to your phone. Enter four digits, then re-enter the PIN in the second row.
-- Tap the lock button to lock the app. The app also locks when your account goes offline. Enter your PIN to unlock it.
+- Tap the lock button to lock the app. The app also locks when your status goes offline. On a device where the app is locked, enter your PIN after signing in. Your PIN is the same across devices.
 - Use **Forgot** on the lock screen to reset your PIN. Open **Locking** in the account menu to change or remove a PIN. Each action requires a fresh verification code.
 - You can request up to three codes for each PIN action per signed-in session. Only the most recent code works for that action.
-- Three incorrect PIN attempts start a cooldown. The countdown resumes if you reload the page.
+- Three incorrect PIN entries start a wait. Reloading keeps the same end time. The app bar and workspace stay hidden on the lock, code, wait and clock error screens.

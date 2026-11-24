@@ -5,7 +5,7 @@ import dayjs from 'utils/dayjs';
 import type { Permission } from 'providers/AuthProvider';
 import { hasModuleAccess } from 'providers/AuthProvider';
 import type { GuidebookItemData } from 'features/guidebook/series/Main';
-import indexData from 'features/guidebook/content/index';
+import indexData from 'features/guidebook/assets/index';
 
 export const GRID_MIN = 385;
 
@@ -15,7 +15,7 @@ export const TABS = [
     { id: 'CHANGELOG', label: 'Changelog', icon: HistoryEduTwoToneIcon, type: 'changelog' },
 ] as const;
 
-export const rawModules = import.meta.glob('../../content/*.md', {
+export const rawModules = import.meta.glob('../../assets/*.md', {
     query: '?raw',
     import: 'default',
 }) as Record<string, () => Promise<string>>;

@@ -17,7 +17,7 @@ export function RestrictDialog({ isOpen, message, releasedAt, onExhaust, onBack 
             maxWidth="xs"
             fullWidth
             sx={{ zIndex: theme.zIndex.tooltip + 1 }}
-            slotProps={{ backdrop: { sx: { backdropFilter: 'blur(6px)' } } }}
+            slotProps={{ backdrop: { sx: { bgcolor: 'background.default' } } }}
         >
             <DialogTitle>Just a moment</DialogTitle>
             <DialogContent>

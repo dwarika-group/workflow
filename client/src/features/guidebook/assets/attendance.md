@@ -1,4 +1,4 @@
-This guide shows you how to view punch records and manage leaves in the Attendance section.
+See when employees checked in, manage time off and set up the devices that record attendance.
 
 ---
 
@@ -10,7 +10,7 @@ Attendance has three tabs.
 | --- | --- |
 | **Records** (everyone) | Shows the daily check-in and check-out history of an employee for one month. It also shows how each date is classed: worked, on leave, closed or absent. |
 | **Leaves** (everyone) | Shows the leave entries of the employee whose report is open in Records. The data is shared with Timetables, so leaves created here also appear there. |
-| **Devices** (only employees with write access to Attendance) | Manages the physical BLE fingerprint devices that record punches. See Chapter 4. |
+| **Devices** (only employees with write access to Attendance) | Manage the Bluetooth fingerprint devices that record check-ins. See Chapter 4. |
 
 The app remembers the tab you used last and opens it next time.
 
@@ -197,7 +197,9 @@ The tab lists the leaves of the employee whose report is open in the Records tab
 | --- | --- |
 | Load another employee's report in Records to see their leaves | You see only your own leaves |
 | Can modify or withdraw leaves | Can add leaves for yourself |
-| | The options menu on each leave is disabled, so you cannot modify or withdraw |
+| | You can view leave details but cannot change or withdraw an existing leave |
+
+The options menu is disabled for past leaves. With Write access, you can still change or withdraw today’s and future leaves.
 
 Each card shows the employee, the note, the date and the status: **Leave**, **Half Day** or **On Duty**.
 

@@ -1,10 +1,23 @@
 import type { Editor, JSONContent } from '@tiptap/core';
-import { isInTable, selectedRect } from '@tiptap/pm/tables';
+import type { Node } from '@tiptap/pm/model';
+import { isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
 import type { Theme } from '@mui/material/styles';
 import { NOTE_MAX_LENGTH } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
 
 export const NOTE_TABLE_RADIUS = 1;
+export const MAX_NOTE_TABLE_ROWS = 11;
+export const MAX_NOTE_TABLE_COLUMNS = 5;
+
+export function countOversizedTableRowsAndColumns(document: Node): number {
+    let overflow = 0;
+    document.descendants((node) => {
+        if (node.type.name !== 'table') return;
+        const { height, width } = TableMap.get(node);
+        overflow += Math.max(0, height - MAX_NOTE_TABLE_ROWS) + Math.max(0, width - MAX_NOTE_TABLE_COLUMNS);
+    });
+    return overflow;
+}
 
 export function isSafeNoteLink(value: string): boolean {
     if (!value || [...value].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127))
@@ -69,7 +82,13 @@ export function tableFromNoteSelection(selected: string): JSONContent | null {
     const width = rows.reduce((widest, row) => Math.max(widest, row.length), 1);
     // Padding uneven rows can expand a short selection into millions of cells.
     const smallestCell = '{"type":"tableCell","content":[{"type":"paragraph"}]}';
-    if (width * rows.length * smallestCell.length > NOTE_MAX_LENGTH) return null;
+    if (
+        width > MAX_NOTE_TABLE_COLUMNS ||
+        rows.length > MAX_NOTE_TABLE_ROWS ||
+        width * rows.length * smallestCell.length > NOTE_MAX_LENGTH
+    )
+        return null;
+    if (rows.length === 1) rows.push([]);
     return {
         type: 'table',
         content: rows.map((row, rowIndex) => ({
@@ -86,8 +105,14 @@ export function tableFromNoteSelection(selected: string): JSONContent | null {
 
 export function readNoteTableSelection(editor: Editor) {
     if (!isInTable(editor.state)) return null;
-    const { tableStart, map } = selectedRect(editor.state);
-    return { tableStart, rows: map.height, columns: map.width };
+    const { table, top, bottom, left, right, map } = selectedRect(editor.state);
+    const removesHeader = top === 0 && table.firstChild?.firstChild?.type.name === 'tableHeader';
+    return {
+        canAppendRow: map.height < MAX_NOTE_TABLE_ROWS,
+        canAppendColumn: map.width < MAX_NOTE_TABLE_COLUMNS,
+        canRemoveRow: !removesHeader && map.height - (bottom - top) >= 2,
+        canRemoveColumn: map.width - (right - left) >= 1,
+    };
 }
 
 export const noteEditorSx = {
@@ -96,6 +121,8 @@ export const noteEditorSx = {
     flex: 1,
     minHeight: 0,
     overflow: 'auto',
+    WebkitTextSizeAdjust: '100%',
+    textSizeAdjust: '100%',
     '&[data-note-empty] .tiptap::before': {
         content: '"Take a note..."',
         position: 'absolute',
@@ -114,9 +141,10 @@ export const noteEditorSx = {
         whiteSpace: 'pre-wrap',
         cursor: 'text',
         '& [style*="text-align: left"]': { direction: 'ltr' },
-        '& [style*="text-align: right"], & [style*="text-align: center"], & [style*="text-align: justify"]': {
+        '& [style*="text-align: right"]': {
             direction: 'rtl',
         },
+        '& [style*="text-align: center"], & [style*="text-align: justify"]': { direction: 'ltr' },
         '& p': { mt: 0, mb: 0.5 },
         position: 'relative',
         '& ul, & ol': { paddingInline: '20px', mt: 0, mb: 0.5 },
@@ -130,10 +158,17 @@ export const noteEditorSx = {
         '& li p': { m: 0 },
         '& ul[data-type="taskList"]': { listStyle: 'none', paddingInline: 0 },
         '& ul[data-type="taskList"] > li': { display: 'flex', alignItems: 'flex-start', gap: 0.75 },
-        '& ul[data-type="taskList"] > li > label': { flex: '0 0 auto', userSelect: 'none', lineHeight: 1.7 },
+        '& ul[data-type="taskList"] > li > label': {
+            flex: '0 0 auto',
+            userSelect: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            minHeight: '1.7em',
+        },
         '& ul[data-type="taskList"] > li > label input': {
             accentColor: (theme: Theme) => theme.palette.primary.main,
             cursor: 'pointer',
+            m: 0,
         },
         '& ul[data-type="taskList"] > li > div': { flex: 1, minWidth: 0 },
         '& h1': { fontSize: '1.6em', mt: 1, mb: 0.5, fontWeight: 700 },

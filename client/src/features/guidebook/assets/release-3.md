@@ -1,20 +1,18 @@
 # Chapter 1 — About This Release
 
-Release 3 is the third release of the app. It includes every change made after Release 2.
+Release 3 made sign-in codes faster, expanded reminders and showed more changes during Undo.
 
-Highlights:
+What changed
 
 - Deleting a project, an entry or a step now removes the files attached to it, even if one file has a problem.
-- Sign-in codes (OTP) are sent straight away, ahead of reminders and broadcasts.
-- While Undo is showing, a change already shows everywhere it would after saving. Only the buttons stay off until it is saved.
-- The hourly reminder now counts steps waiting for you in Chainlists too.
+- Sign-in codes are sent before reminders and broadcasts.
+- Changes appear across the app during the Undo countdown. You can act on the changed items after they save.
+- Reminders now count steps waiting for you in Chainlists.
 - Tasks due today or overdue are reminded every hour, tasks due later every 3 hours.
 - A new **Task Reminders** setting turns an employee's task reminders on or off.
 - When something fails, the message now says why in a few words.
 - The sign-in screen now fades through photos of the office, a new one every 3 seconds.
 - A new **Debug** option shows an attendance device's live log over Bluetooth. The device needs the latest firmware for it.
-
-As with every update, you need to sign in again after updating.
 
 ---
 
@@ -29,8 +27,8 @@ As with every update, you need to sign in again after updating.
 - When you edit your own name, designation or photo, the top bar now shows it straight away. Before, it changed only after saving.
 - A new employee no longer stays greyed out when the live update is late.
 - New discredits now show at the top of the list, where they stay after saving. Before, they showed at the bottom first.
-- Performance **Details** now lists the same pending steps you see in Workspace. Before, it could also list link steps, which nobody can act on.
-- Performance **Details** now matches the report. Tasks not done yet show as **Pending**, and tasks done after their deadline show as **Delayed**. Before, late tasks were missing, so the list could be shorter than the **Incomplete** counts on the Assignments and Deadlines cards.
+- Performance **Details** lists the same pending steps as Workspace. It leaves out link steps, which do not need anyone to act on them.
+- Performance **Details** now matches the report. Tasks still open show as **Pending**. Tasks finished after their deadline show as **Delayed**. Both appear in the **Incomplete** totals on Assignments and Deadlines.
 - Link steps no longer count in a performance report. Before, a link step with doers counted as their task, although nobody can act on a link step.
 - A failed change now shows the reason it was refused, for example *Office closed on 2026-12-25.* Before, most failures only said *Failed to …*.
 - Error messages are now short and to the point.
@@ -41,7 +39,7 @@ As with every update, you need to sign in again after updating.
 
 # Chapter 3 — Undo and Reminders
 
-While Undo is showing, you now see the full effect of a change straight away. Before, only the card you changed updated, and the rest caught up after saving.
+During the Undo countdown, the cards, lists and search results affected by a change update together.
 
 - **Pipelines:** removing a blueprint, or changing a link step, updates the "parent" chip on the linked blueprints at once.
 - **Chainlists:** a deleted entry disappears from the timeline and from Workspace together. A new entry and its first step show at once.
@@ -51,7 +49,7 @@ While Undo is showing, you now see the full effect of a change straight away. Be
 - **Broadcasts:** withdrawing a broadcast or stopping its repeat also updates the search results at once. Undo puts it back in the same place.
 - **Attendance:** a new or edited device shows in the device list at once.
 
-Changed items cannot be edited until they are saved. Undo puts everything back exactly as it was.
+You can edit changed items when saving finishes. Choose **Undo** to put them back as they were.
 
 The hourly reminder changed too:
 
@@ -61,7 +59,7 @@ The hourly reminder changed too:
 | Doer | How many done tasks are awaiting verification from the assigner |
 | Assigner | How many tasks are waiting for their verification |
 
-How often a task is counted:
+Release 3 counted tasks by due date. Release 4 changed this so the due date controls how often the message is sent.
 
 | Task | Counted |
 | --- | --- |

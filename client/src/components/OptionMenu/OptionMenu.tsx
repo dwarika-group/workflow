@@ -6,11 +6,19 @@ import type { PopoverActions } from '@mui/material';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import type { OptionMenuProps } from './OptionMenu.types';
 
+const MENU_WIDTH = 200;
+const VIEWPORT_MARGIN = 16;
+
 export default function OptionMenu({ anchor, setAnchor, items, onClick, nested = false }: OptionMenuProps) {
     const frozenItems = useFrozenWhileOpen(items, !!anchor);
     const actionRef = useRef<PopoverActions>(null);
     const [submenu, setSubmenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
     const submenuItem = frozenItems.find((item) => item.id === submenu?.id);
+    const bounds = nested ? anchor?.getBoundingClientRect() : undefined;
+    const spaceLeft = bounds ? bounds.left - VIEWPORT_MARGIN : 0;
+    const spaceRight = bounds ? window.innerWidth - bounds.right - VIEWPORT_MARGIN : MENU_WIDTH;
+    const openLeft = spaceRight < MENU_WIDTH && spaceLeft > spaceRight;
+    const menuWidth = Math.min(MENU_WIDTH, Math.max(100, openLeft ? spaceLeft : spaceRight));
 
     useEffect(() => {
         if (!anchor) return;
@@ -35,12 +43,12 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, nested =
                     setAnchor(null);
                 }}
                 disableRestoreFocus
-                anchorOrigin={{ vertical: nested ? 'top' : 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: nested ? 'left' : 'right' }}
+                anchorOrigin={{ vertical: nested ? 'top' : 'bottom', horizontal: openLeft ? 'left' : 'right' }}
+                transformOrigin={{ vertical: 'top', horizontal: nested && !openLeft ? 'left' : 'right' }}
                 sx={{ zIndex: (t) => t.zIndex.tooltip, ...(nested && { pointerEvents: 'none' }) }}
                 slotProps={{
                     paper: {
-                        sx: { maxWidth: 200, width: '100%', pointerEvents: 'auto' },
+                        sx: { maxWidth: menuWidth, width: '100%', pointerEvents: 'auto' },
                         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
                             if (nested && event.key === 'ArrowLeft') {
                                 event.preventDefault();
@@ -77,9 +85,10 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, nested =
                                     return;
                                 setSubmenu(item.items ? { id: item.id, anchor: event.currentTarget } : null);
                             }}
-                            onClick={(event) =>
-                                item.items ? setSubmenu({ id: item.id, anchor: event.currentTarget }) : onClick(item)
-                            }
+                            onClick={(event) => {
+                                setSubmenu(item.items ? { id: item.id, anchor: event.currentTarget } : null);
+                                if (!item.items) onClick(item);
+                            }}
                             onKeyDown={(event) => {
                                 if (item.items && event.key === 'ArrowRight') {
                                     event.preventDefault();
@@ -104,7 +113,10 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, nested =
                                         checked={item.toggle}
                                         disabled={item.disabled || item.loading}
                                         onClick={(e) => e.stopPropagation()}
-                                        onChange={() => onClick(item)}
+                                        onChange={() => {
+                                            setSubmenu(null);
+                                            onClick(item);
+                                        }}
                                         sx={{ ml: '-10px' }}
                                     />
                                 </ListItemIcon>

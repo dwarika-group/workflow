@@ -11,7 +11,7 @@ import {
     FAB_GAP_MOBILE,
     MOBILE_TOAST_HEIGHT,
 } from 'providers/LayoutProvider/LayoutProvider.model';
-import { TOAST_DELAY_MS } from './ToastStack.model';
+import { TOAST_DELAY_MS, TOAST_EXIT_MS } from './ToastStack.model';
 import type { ToastStackProps } from './ToastStack.types';
 
 function CountdownBar({ enqueuedAt }: { enqueuedAt: number }) {
@@ -32,17 +32,7 @@ function CountdownBar({ enqueuedAt }: { enqueuedAt: number }) {
     );
 }
 
-export function ToastStack({ queue, exitingKeys, onStartExit, onUndo, onDismiss }: ToastStackProps) {
-    const handleAnimationEnd = useCallback(
-        (key: string) => {
-            const action = exitingKeys.get(key);
-            if (!action) return;
-            if (action === 'undo') onUndo(key);
-            else onDismiss(key);
-        },
-        [exitingKeys, onUndo, onDismiss],
-    );
-
+export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps) {
     return (
         <>
             {queue.map((item, index) => {
@@ -64,11 +54,10 @@ export function ToastStack({ queue, exitingKeys, onStartExit, onUndo, onDismiss 
                     >
                         <Paper
                             elevation={4}
-                            onAnimationEnd={(e) => {
-                                if (e.target === e.currentTarget) handleAnimationEnd(item.key);
-                            }}
                             sx={{
-                                animation: isExiting ? `${fadeDown} 0.22s ease forwards` : `${fadeUp} 0.22s ease`,
+                                animation: isExiting
+                                    ? `${fadeDown} ${TOAST_EXIT_MS}ms ease forwards`
+                                    : `${fadeUp} ${TOAST_EXIT_MS}ms ease`,
                                 position: 'relative',
                                 overflow: 'hidden',
                                 display: 'flex',

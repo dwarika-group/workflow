@@ -4,7 +4,7 @@ import { invalidateUser } from 'util/token.util';
 import { shapePinMetadata } from 'util/pin.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { DETAIL_KEY, EMPLOYEE_KEY, SEARCH_ALL_PATTERN } from 'modules/employees/employees.constants';
-import { issueCode, verify } from '../otp/otp.store';
+import { formatOtpMessage, issueCode, verify } from '../otp/otp.store';
 import { findPinEmployee, updatePinEmployee } from './pin.model';
 import { clearPinAttempts, consumeProof, issueProof, otpScope, pinAttemptsError, reservePinAttempt } from './pin.store';
 import { hashPin, matchesPin } from './pin.crypto';
@@ -79,7 +79,7 @@ export const requestPinOtp = async (id: string, device: string, action: PinActio
     const version = employee.pin_updated_at?.toISOString() ?? null;
     const { code, expiresAt } = await issueCode(otpScope(id, device, action), version, sessionExpiresAt);
     await enqueueNotification({
-        text: `Your OTP to ${action} your app PIN is ${code}, valid for 5 minutes. Do not share it with anyone.`,
+        text: formatOtpMessage('Reset', code),
         phone: toWhatsappNumber(employee.phone_code, employee.phone),
         email: employee.email || undefined,
         expiresInSeconds: expiresAt - Math.floor(Date.now() / 1000),

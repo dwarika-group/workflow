@@ -1,4 +1,4 @@
-This guide explains how the Performance section works. It covers how scores are worked out, what each figure means, which tasks are still outstanding, and how discredits change an employee's result.
+Use Performance to see how an employee is doing. This guide explains the score, the work behind it and how discredits affect it.
 
 ---
 
@@ -8,14 +8,14 @@ The Performance section has three tabs. The app remembers the tab you used last 
 
 | Tab | What it does |
 | --- | --- |
-| **Analyze** | Creates a performance report for an employee over a chosen period. The report breaks their work into assignments, deadlines and attendance. It combines all three into one score and one grade. |
+| **Analyze** | Build a report for an employee and a date range. Assignments, deadlines and attendance all contribute to one score and grade. |
 | **Details** | Lists the tasks from the same period that the report counts as **Incomplete**. Tasks not done yet are marked **Pending**. Tasks done after their deadline are marked **Delayed**. See Chapter 5. |
-| **Discredits** | A log of penalty entries raised against an employee. Each entry takes points off their score. See Chapter 6. |
+| **Discredits** | See discredits recorded for an employee. Each discredit takes points off their score. See Chapter 6. |
 
 Assignments and deadlines are counted for two kinds of work:
 
 - **Checklists** tasks;
-- **Chainlists** chaintask steps that the employee is a doer on.
+- **Chainlists** steps assigned to that employee.
 
 The **Details** and **Discredits** tabs always show the employee whose report is currently loaded.
 

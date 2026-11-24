@@ -117,29 +117,15 @@ Hold down on the **Repeating** tab for a little over half a second. This switche
 
 # Chapter 2 — Task Cards
 
-Each task is shown as a card. The layout is the same for all types, but the content differs.
+Each card shows an employee, the task, and two labels for the due date and frequency.
 
-**Top row**
-
-- A **checkbox** on the left marks the task as complete (or verifies it, depending on context). Hover over it to see what it will do:
-  - **Complete**
-  - **Verify** (on a Delegated task waiting for you)
-  - **Verifying** (on your own Unplanned task that is waiting for its assigner)
-  - **Completed**
-- The **task name** is in the center.
-- An **options button** (three dots) is on the right. The options depend on the task type and state. The button is greyed out when no options are available. Examples: a task someone else assigned to you, or a finished task shown in search results.
-
-**Subtitle**
-
-Below the task name, the card shows who the task involves.
-
-| Task | Subtitle |
+| Task | Employee shown |
 | --- | --- |
-| Unplanned task assigned to you by someone else | The assigner's name |
-| A task you assigned to yourself, including every Repeating task | "Self assigned" |
-| Delegated task | The doer's name |
+| Unplanned task assigned to you | The person who assigned it |
+| Self-assigned or repeating task | You |
+| Delegated task | The person doing it |
 
-Hover over a name to see their designation.
+The top row shows the employee's photo, activity dot, name and designation. The checkbox sits beside the task name. Hover over it to see **Complete**, **Verify**, **Verifying** or **Completed**, depending on the task. The three-dot menu in the top row is greyed out when the task has no available actions.
 
 **Bottom row**
 
@@ -390,11 +376,11 @@ No options are available. The three-dot button is greyed out.
 
 **Postpone** opens a date picker instead.
 
-- It offers dates from tomorrow up to 7 days from today.
-- It opens on tomorrow.
-- It disables days the office is closed.
+- Pick a date later than both today and the task’s current due date. The last date you can choose is seven days from today.
+- The picker starts on the first date in that range. You can save it as shown if the office is open.
+- **Postpone** is disabled when the task is already due in seven days or more.
 - Tap **Save** to confirm.
-- Unlike the creation form, it does not grey out days the doer is on leave. If you pick one, the server refuses the change ("Doer is on leave.") and the task keeps its old date.
+- If you choose a day when the doer is on leave, the task keeps its old due date and the app shows **Doer is on leave.**
 
 After you confirm any of the four, a **30-second undo window** opens.
 
@@ -490,7 +476,7 @@ So new occurrences of a repeating task appear in your **Repeating** tab automati
 
 ## 7.2 Pending-Task Reminders
 
-A second job runs every hour, on the hour. It reminds you about open tasks in **Checklists** and steps waiting for you in **Chainlists**.
+The app checks whether to send reminders every hour. Reminders cover open tasks in **Checklists** and steps waiting for you in **Chainlists**.
 
 You get a reminder only when **all** of these are true:
 
@@ -500,7 +486,7 @@ You get a reminder only when **all** of these are true:
 - **Task Reminders** is on in your employee settings (it is on by default);
 - your profile has a phone number.
 
-If you have any pending work dated today or earlier, reminders go out every hour. If all your pending work is dated later, reminders go out every three hours, starting with the first hour of your shift. Each reminder includes all your pending work. You receive no reminder when there is nothing pending.
+One item due today or earlier makes reminders hourly. With only future work, reminders come every three hours, starting in the first hour of your shift. Each message counts all pending work, including items due later and tasks waiting for verification. The app skips reminders when there is no pending work.
 
 On a half day, reminders go out only in the first half of your duty hours. This applies to an office half day and to your own half-day leave. For example, with a 10:00 start and 8 working hours, they stop after 14:00.
 

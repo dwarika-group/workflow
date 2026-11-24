@@ -1,4 +1,4 @@
-This guide shows you how to write, schedule, repeat and manage broadcast messages.
+Use Broadcasts to send announcements now or schedule them for later. You can also set a message to repeat.
 
 ---
 
@@ -8,8 +8,8 @@ The Broadcasts section has two tabs: **Scheduled** and **Sent**.
 
 | Tab | What it shows |
 | --- | --- |
-| **Scheduled** | Broadcasts that are not delivered yet. They are either set for a future date and time, or still in the undo window after you wrote them. A repeating broadcast (2.4) also waits here until its first send. |
-| **Sent** | Broadcasts that have gone out. A send-right-away broadcast moves here when its undo window closes. A scheduled one moves here the moment it is delivered. A repeating broadcast stays here after its first send, until you discontinue it (3.4). |
+| **Scheduled** | Messages waiting for their scheduled time or for the Undo countdown to end. Repeating messages wait here until they go out for the first time. |
+| **Sent** | Messages that have gone out. A repeating message stays here after its first send until you stop it (3.4). |
 
 The Scheduled tab has a badge with the number of scheduled broadcasts in the list you are viewing.
 
@@ -19,9 +19,9 @@ The Scheduled tab has a badge with the number of scheduled broadcasts in the lis
 Each card shows:
 
 - who wrote the broadcast (name and designation);
-- a one-line excerpt of the message;
-- a date chip;
-- a recipients chip.
+- the first line of the message
+- the date and time
+- who will receive it
 
 **The date chip** reads, for example, *Thu Oct 1, 2026 at 09:00*.
 

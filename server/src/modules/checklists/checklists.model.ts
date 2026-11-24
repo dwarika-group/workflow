@@ -39,7 +39,7 @@ export const findTasksByIds = (ids: string[]): Promise<TaskRow[]> =>
 export const findTaskBasic = (id: string) =>
     prisma.checklistTask.findUnique({
         where: { id },
-        select: { id: true, assigner_id: true, doer_id: true, completed_at: true, verified_at: true },
+        select: { id: true, assigner_id: true, doer_id: true, completed_at: true, verified_at: true, planned_at: true },
     });
 
 export const findTaskForComplete = (id: string) =>

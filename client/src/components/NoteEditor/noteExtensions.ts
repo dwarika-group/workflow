@@ -10,7 +10,7 @@ import TaskItem from '@tiptap/extension-task-item';
 import { isInTable, selectedRect } from '@tiptap/pm/tables';
 import { TableKit } from '@tiptap/extension-table';
 import Image from '@tiptap/extension-image';
-import { isSafeNoteLink, isSafeNoteImage } from './NoteEditor.model';
+import { isSafeNoteLink, isSafeNoteImage, MAX_NOTE_TABLE_ROWS } from './NoteEditor.model';
 
 declare module '@tiptap/core' {
     interface Commands<ReturnType> {
@@ -30,8 +30,14 @@ const NoteTableEnter = Extension.create({
                 const { state } = this.editor;
                 if (!state.selection.empty || !isInTable(state)) return false;
                 const { bottom, right, map } = selectedRect(state);
-                if (bottom !== map.height || right !== map.width) return false;
+                if (bottom !== map.height || right !== map.width || map.height >= MAX_NOTE_TABLE_ROWS) return false;
                 return this.editor.chain().addRowAfter().goToNextCell().run();
+            },
+            Tab: () => {
+                const { state } = this.editor;
+                if (!isInTable(state)) return false;
+                const { bottom, right, map } = selectedRect(state);
+                return bottom === map.height && right === map.width && map.height >= MAX_NOTE_TABLE_ROWS;
             },
         };
     },

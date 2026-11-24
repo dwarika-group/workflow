@@ -9,10 +9,15 @@ import { Box, Divider, IconButton, InputAdornment, TextField } from '@mui/materi
 import FormatQuoteIcon from '@mui/icons-material/FormatQuoteTwoTone';
 import HorizontalRuleIcon from '@mui/icons-material/HorizontalRuleTwoTone';
 import TableChartIcon from '@mui/icons-material/TableChartTwoTone';
+import SettingsIcon from '@mui/icons-material/SettingsTwoTone';
+import AddIcon from '@mui/icons-material/AddTwoTone';
+import RemoveIcon from '@mui/icons-material/RemoveTwoTone';
+import DeleteIcon from '@mui/icons-material/DeleteOutlineTwoTone';
 import ChecklistIcon from '@mui/icons-material/ChecklistTwoTone';
 import { ContentDialog, FieldValidity } from 'components/Dialog/ContentDialog';
 import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
 import { TooltipButton } from 'components/TooltipButton/TooltipButton';
+import { OptionMenu } from 'components/OptionMenu';
 import {
     ALIGN_BUTTONS,
     CODE_BLOCK_BUTTON,
@@ -24,18 +29,25 @@ import {
     OUTDENT_BUTTON,
     iconBtnSx,
 } from 'layouts/NoteDrawerLayout/NoteDrawerLayout.model';
-import { normalizeNoteLink, noteEditorSx, readNoteTableSelection, tableFromNoteSelection } from './NoteEditor.model';
+import {
+    countOversizedTableRowsAndColumns,
+    normalizeNoteLink,
+    noteEditorSx,
+    readNoteTableSelection,
+    tableFromNoteSelection,
+} from './NoteEditor.model';
 import type { NoteAlignment } from './NoteEditor.model';
 import { noteExtensions } from './noteExtensions';
-import { NoteTableControls } from './NoteTableControls';
 
 export interface NoteEditorProps {
     value: JSONContent;
     onChange: (document: JSONContent) => void;
     onBlur: () => void;
     alignment: NoteAlignment;
+    onAlignmentChange: (alignment: NoteAlignment) => void;
     canChange?: (document: JSONContent) => boolean;
     onLimitReached?: () => void;
+    onTableLimitReached?: () => void;
 }
 
 const toolbarRowSx = { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', px: 0.5, py: 0.25 } as const;
@@ -52,6 +64,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                 (type === 'paragraph' || type === 'heading' || type === 'codeBlock') && !content?.length,
         ) ?? true;
     const [editing, setEditing] = useState(false);
+    const [tableMenuAnchor, setTableMenuAnchor] = useState<HTMLElement | null>(null);
 
     const [linkTarget, setLinkTarget] = useState<EditorState['doc'] | null>(null);
     const [linkValue, setLinkValue] = useState('');
@@ -68,6 +81,13 @@ export default function NoteEditor(props: NoteEditorProps) {
                         new Plugin({
                             filterTransaction: (transaction, state) => {
                                 if (!transaction.docChanged) return true;
+                                if (
+                                    countOversizedTableRowsAndColumns(transaction.doc) >
+                                    countOversizedTableRowsAndColumns(state.doc)
+                                ) {
+                                    callbacks.current.onTableLimitReached?.();
+                                    return false;
+                                }
                                 const next = transaction.doc.toJSON() as JSONContent;
                                 if (
                                     !callbacks.current.canChange ||
@@ -114,9 +134,6 @@ export default function NoteEditor(props: NoteEditorProps) {
         selector: ({ editor: current }) =>
             current
                 ? {
-                      alignment:
-                          ALIGN_BUTTONS.find(({ value }) => current.isActive({ textAlign: value }))?.value ??
-                          (current.isActive({ textAlign: null }) ? props.alignment : undefined),
                       link: current.isActive('link'),
                       bold: current.isActive('bold'),
                       italic: current.isActive('italic'),
@@ -223,7 +240,25 @@ export default function NoteEditor(props: NoteEditorProps) {
         );
         const table = tableFromNoteSelection(selected);
         if (table) editor.chain().focus().insertContent(table).run();
-        else props.onLimitReached?.();
+        else props.onTableLimitReached?.();
+    };
+
+    const closeTableMenu = () => {
+        setTableMenuAnchor(null);
+        editor?.commands.focus();
+    };
+
+    const changeTable = (action: string) => {
+        if (!editor) return;
+        const selection = readNoteTableSelection(editor);
+        if (!selection) return closeTableMenu();
+        const chain = editor.chain().focus();
+        if (action === 'append-row' && selection.canAppendRow) chain.addRowAfter().run();
+        if (action === 'append-column' && selection.canAppendColumn) chain.addColumnAfter().run();
+        if (action === 'remove-row' && selection.canRemoveRow) chain.deleteRow().run();
+        if (action === 'remove-column' && selection.canRemoveColumn) chain.deleteColumn().run();
+        if (action === 'remove-table') chain.deleteTable().run();
+        closeTableMenu();
     };
 
     const href = normalizeNoteLink(linkValue);
@@ -245,7 +280,7 @@ export default function NoteEditor(props: NoteEditorProps) {
     return (
         <Box
             onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) setEditing(false);
+                if (!tableMenuAnchor && !event.currentTarget.contains(event.relatedTarget)) setEditing(false);
             }}
             sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
         >
@@ -304,15 +339,15 @@ export default function NoteEditor(props: NoteEditorProps) {
                     {EXTRA_FORMAT_BUTTONS.map(button)}
                     {button(CODE_BLOCK_BUTTON)}
                     <TooltipButton
-                        label="Table"
-                        aria-label="Table"
+                        label={active?.table ? 'Table settings' : 'Table'}
+                        aria-label={active?.table ? 'Table settings' : 'Table'}
                         size="small"
-                        disabled={!editor || !editing || Boolean(active?.table)}
+                        disabled={!editor || !editing}
                         color={active?.table ? 'primary' : 'default'}
-                        onClick={insertTable}
+                        onClick={(event) => (active?.table ? setTableMenuAnchor(event.currentTarget) : insertTable())}
                         sx={iconBtnSx}
                     >
-                        <TableChartIcon fontSize="small" />
+                        {active?.table ? <SettingsIcon fontSize="small" /> : <TableChartIcon fontSize="small" />}
                     </TooltipButton>
                     <TooltipButton
                         label={INDENT_BUTTON.label}
@@ -375,9 +410,12 @@ export default function NoteEditor(props: NoteEditorProps) {
                             aria-label={label}
                             size="small"
                             disabled={!editor || !editing}
-                            color={editing && active?.alignment === value ? 'primary' : 'default'}
-                            aria-pressed={editing && active?.alignment === value}
-                            onClick={() => editor?.chain().focus().setTextAlign(value).run()}
+                            color={editing && props.alignment === value ? 'primary' : 'default'}
+                            aria-pressed={editing && props.alignment === value}
+                            onClick={() => {
+                                props.onAlignmentChange(value);
+                                editor?.chain().focus().setTextAlign(value).run();
+                            }}
                             sx={iconBtnSx}
                         >
                             <Icon fontSize="small" />
@@ -391,14 +429,39 @@ export default function NoteEditor(props: NoteEditorProps) {
                 sx={{
                     ...noteEditorSx,
                     textAlign: props.alignment,
-                    direction: props.alignment === 'left' ? 'ltr' : 'rtl',
+                    direction: props.alignment === 'right' ? 'rtl' : 'ltr',
                     '--note-list-direction': props.alignment === 'right' ? 'rtl' : 'ltr',
                     '& > div': { display: 'flex', flexDirection: 'column', flex: 1 },
                 }}
             >
                 <EditorContent editor={editor} />
-                {editing && editor && active?.table && <NoteTableControls editor={editor} selection={active.table} />}
             </Box>
+            <OptionMenu
+                anchor={tableMenuAnchor}
+                setAnchor={(anchor) => (anchor ? setTableMenuAnchor(anchor) : closeTableMenu())}
+                items={[
+                    {
+                        id: 'append',
+                        label: 'Append',
+                        icon: AddIcon,
+                        items: [
+                            { id: 'append-row', label: 'Row', disabled: !active?.table?.canAppendRow },
+                            { id: 'append-column', label: 'Column', disabled: !active?.table?.canAppendColumn },
+                        ],
+                    },
+                    {
+                        id: 'remove',
+                        label: 'Remove',
+                        icon: RemoveIcon,
+                        items: [
+                            { id: 'remove-row', label: 'Row', disabled: !active?.table?.canRemoveRow },
+                            { id: 'remove-column', label: 'Column', disabled: !active?.table?.canRemoveColumn },
+                        ],
+                    },
+                    { id: 'remove-table', label: 'Remove table', icon: DeleteIcon, color: 'error' },
+                ]}
+                onClick={(item) => changeTable(item.id)}
+            />
             <ContentDialog
                 isOpen={linkTarget !== null}
                 title="Link"

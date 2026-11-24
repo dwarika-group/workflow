@@ -4,6 +4,7 @@ import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
+import { stageTimelineStep } from 'features/chainlists/shared/utility/pendingTimelineSteps';
 import { useIdSet } from 'hooks/useIdSet';
 import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
@@ -589,12 +590,14 @@ export function usePipelinesLayoutViewModel() {
                 if (ownerIdRef.current) void removeCachedBlueprint(ownerIdRef.current, id);
             },
 
-            'pipelines:step:create': ({ blueprint_id, step }) => {
+            'pipelines:step:create': ({ blueprint_id, step, replacesId }) => {
                 setBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== blueprint_id || b.steps.some((s) => s.id === step.id)) return b;
                         const temp = b.steps.find(
-                            (s) => isTempId(s.id) && s.type === step.type && s.name === step.name,
+                            (s) =>
+                                s.id === replacesId ||
+                                (!replacesId && isTempId(s.id) && s.type === step.type && s.name === step.name),
                         );
                         const next = {
                             ...b,
@@ -1490,7 +1493,11 @@ export function usePipelinesLayoutViewModel() {
         const tempId = `temp_step_${Date.now()}`;
         const optimistic: PipelineStep = {
             id: tempId,
-            position: blueprints.find((b) => b.id === blueprintId)?.steps.length ?? 0,
+            position:
+                Math.max(
+                    -1,
+                    ...(blueprints.find((b) => b.id === blueprintId)?.steps.map((step) => step.position) ?? []),
+                ) + 1,
             name: payload.name,
             color: payload.color,
             type: 'STEP',
@@ -1527,6 +1534,7 @@ export function usePipelinesLayoutViewModel() {
                 return next;
             }),
         );
+        const clearTimelineStep = user && stageTimelineStep(user.id, blueprintId, tempId, optimistic);
         markPending(tempId);
         setStepDialogOpen(false);
         setStepDialogContext(null);
@@ -1536,9 +1544,10 @@ export function usePipelinesLayoutViewModel() {
             message: 'Step will be created',
             undo: true,
             onCommit: () =>
-                PipelineService.addStep(blueprintId, body).then(
+                PipelineService.addStep(blueprintId, body, tempId).then(
                     (step) => {
                         settleTempStep(blueprintId, tempId, step);
+                        clearTimelineStep?.();
                         clearPending(tempId);
                     },
                     (err) => {
@@ -1550,6 +1559,7 @@ export function usePipelinesLayoutViewModel() {
                                 return next;
                             }),
                         );
+                        clearTimelineStep?.();
                         clearPending(tempId);
                         stepDialogServerErrors.captureFailure(err);
                         enqueue({
@@ -1568,6 +1578,7 @@ export function usePipelinesLayoutViewModel() {
                         return next;
                     }),
                 );
+                clearTimelineStep?.();
                 clearPending(tempId);
             },
             restore: () => {
@@ -1708,7 +1719,11 @@ export function usePipelinesLayoutViewModel() {
         const tempId = `temp_step_${Date.now()}`;
         const optimistic: PipelineStep = {
             id: tempId,
-            position: blueprints.find((b) => b.id === blueprintId)?.steps.length ?? 0,
+            position:
+                Math.max(
+                    -1,
+                    ...(blueprints.find((b) => b.id === blueprintId)?.steps.map((step) => step.position) ?? []),
+                ) + 1,
             name: payload.name,
             color: payload.color,
             type: 'LINK',
@@ -1745,6 +1760,7 @@ export function usePipelinesLayoutViewModel() {
                 return next;
             }),
         );
+        const clearTimelineStep = user && stageTimelineStep(user.id, blueprintId, tempId, optimistic);
         markPending(tempId, [payload.linkBlueprintId]);
         setLinkStepDialogOpen(false);
         setLinkStepDialogContext(null);
@@ -1754,9 +1770,10 @@ export function usePipelinesLayoutViewModel() {
             message: 'Step will be created',
             undo: true,
             onCommit: () =>
-                PipelineService.addStep(blueprintId, body).then(
+                PipelineService.addStep(blueprintId, body, tempId).then(
                     (step) => {
                         settleTempStep(blueprintId, tempId, step);
+                        clearTimelineStep?.();
                         clearPending(tempId);
                     },
                     (err) => {
@@ -1768,6 +1785,7 @@ export function usePipelinesLayoutViewModel() {
                                 return next;
                             }),
                         );
+                        clearTimelineStep?.();
                         clearPending(tempId);
                         linkStepDialogServerErrors.captureFailure(err);
                         enqueue({
@@ -1786,6 +1804,7 @@ export function usePipelinesLayoutViewModel() {
                         return next;
                     }),
                 );
+                clearTimelineStep?.();
                 clearPending(tempId);
             },
             restore: () => {
@@ -1813,7 +1832,7 @@ export function usePipelinesLayoutViewModel() {
                       },
             ),
         );
-        socket.emitLocal('pipelines:step:remove', { blueprint_id: blueprintId, id: stepId });
+        const clearTimelineStep = user && stageTimelineStep(user.id, blueprintId, stepId, null);
         markPending(stepId, [target.link_blueprint?.id]);
 
         const restoreStep = () => {
@@ -1827,7 +1846,7 @@ export function usePipelinesLayoutViewModel() {
                           },
                 ),
             );
-            socket.emitLocal('pipelines:step:create', { blueprint_id: blueprintId, step: target, tasks: [] });
+            clearTimelineStep?.();
         };
 
         enqueue({
@@ -1835,7 +1854,11 @@ export function usePipelinesLayoutViewModel() {
             undo: true,
             onCommit: () => {
                 PipelineService.removeStep(blueprintId, stepId).then(
-                    () => clearPending(stepId),
+                    () => {
+                        socket.emitLocal('pipelines:step:remove', { blueprint_id: blueprintId, id: stepId });
+                        clearTimelineStep?.();
+                        clearPending(stepId);
+                    },
                     (err) => {
                         restoreStep();
                         clearPending(stepId);

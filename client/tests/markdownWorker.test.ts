@@ -39,7 +39,7 @@ const viaTree = (markdown: string) => renderToStaticMarkup(renderMarkdownTree(pa
 const viaWorkerRoundTrip = (markdown: string) =>
     renderToStaticMarkup(renderMarkdownTree(structuredClone(parseMarkdown(markdown)), components));
 
-const guidesDir = join(__dirname, '../src/features/guidebook/content');
+const guidesDir = join(__dirname, '../src/features/guidebook/assets');
 const guides = readdirSync(guidesDir)
     .filter((file) => file.endsWith('.md'))
     .map((file) => ({ file, markdown: readFileSync(join(guidesDir, file), 'utf8') }));
@@ -73,18 +73,21 @@ describe('markdown worker pipeline renders exactly what react-markdown rendered'
         expect(viaTree(markdown)).toBe(reference(markdown));
     });
 
-    it('survives the structured clone postMessage performs', () => {
-        for (const { markdown } of guides) expect(viaWorkerRoundTrip(markdown)).toBe(reference(markdown));
-        for (const markdown of Object.values(edgeCases)) expect(viaWorkerRoundTrip(markdown)).toBe(reference(markdown));
+    it.each(guides)('can clone the parsed $file for postMessage', ({ markdown }) => {
+        expect(viaWorkerRoundTrip(markdown)).toBe(reference(markdown));
     });
 
-    it('sends no source positions across the worker boundary', () => {
+    it.each(Object.entries(edgeCases))('can clone a parsed edge case for postMessage: %s', (_name, markdown) => {
+        expect(viaWorkerRoundTrip(markdown)).toBe(reference(markdown));
+    });
+
+    it.each(guides)('sends no source positions for $file', ({ markdown }) => {
         const hasPosition = (node: unknown): boolean => {
             if (!node || typeof node !== 'object') return false;
             const record = node as { position?: unknown; children?: unknown[] };
             return 'position' in record || (record.children ?? []).some(hasPosition);
         };
-        for (const { markdown } of guides) expect(hasPosition(parseMarkdown(markdown))).toBe(false);
+        expect(hasPosition(parseMarkdown(markdown))).toBe(false);
     });
 
     it('treats urls the way react-markdown does', () => {

@@ -4,6 +4,7 @@ import EventRepeatIcon from '@mui/icons-material/EventRepeatTwoTone';
 import ReplayIcon from '@mui/icons-material/ReplayTwoTone';
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabledTwoTone';
 import { useRowMenu } from 'components';
+import dayjs, { getDateDialogRange } from 'utils/dayjs';
 import type {
     UnplannedTaskData,
     DelegatedTaskData,
@@ -22,6 +23,9 @@ export function useChecklistItemRecordViewModel(
     const menuItems = useMemo(() => {
         if (!menu) return [];
         const isPending = pendingAddIds.has(menu.id);
+        const task = items.find((item) => item.id === menu.id);
+        const postponeDisabled =
+            isPending || !task || !dayjs(task.planned_at).isBefore(getDateDialogRange().maxDate, 'day');
 
         if (menu.kind === 'repeating') {
             return [
@@ -39,7 +43,7 @@ export function useChecklistItemRecordViewModel(
                 return [{ id: 'revision', label: 'Revision', icon: ReplayIcon, disabled: isPending }];
             }
             return [
-                { id: 'postpone', label: 'Postpone', icon: EventRepeatIcon, disabled: isPending },
+                { id: 'postpone', label: 'Postpone', icon: EventRepeatIcon, disabled: postponeDisabled },
                 {
                     id: 'withdraw',
                     label: 'Withdraw',
@@ -55,7 +59,7 @@ export function useChecklistItemRecordViewModel(
                 id: 'postpone',
                 label: 'Postpone',
                 icon: EventRepeatIcon,
-                disabled: isPending,
+                disabled: postponeDisabled,
             });
             base.push({
                 id: 'withdraw',
@@ -66,7 +70,7 @@ export function useChecklistItemRecordViewModel(
             });
         }
         return base;
-    }, [menu, pendingAddIds]);
+    }, [menu, pendingAddIds, items]);
 
     const handleMenuOpen = useCallback(
         (id: string, anchor: HTMLElement) => {

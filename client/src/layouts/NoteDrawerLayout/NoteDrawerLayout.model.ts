@@ -72,6 +72,6 @@ export const ALIGN_BUTTONS = [
     { value: 'center', label: 'Align center', icon: FormatAlignCenterIcon },
     { value: 'right', label: 'Align right', icon: FormatAlignRightIcon },
     { value: 'justify', label: 'Justify', icon: FormatAlignJustifyIcon },
-];
+] as const;
 
 export const iconBtnSx = { borderRadius: '50%', m: 0.5, width: 30, height: 30 } as const;

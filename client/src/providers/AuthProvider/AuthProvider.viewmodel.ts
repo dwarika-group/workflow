@@ -167,7 +167,7 @@ export function useAuthViewModel() {
         apiInterceptor.setTokenRefresher(() =>
             AuthService.refreshToken().then((r) => {
                 if (r.success) applySession(r.session);
-                return r.success;
+                return !r.success && r.networkError ? 'deferred' : r.success;
             }),
         );
 
@@ -184,11 +184,11 @@ export function useAuthViewModel() {
                     releaseAt: Date.now() + DEFAULT_COUNTDOWN_MS,
                 });
         });
-        const unsubServerDown = apiInterceptor.subscribeServerDown((isDown) => {
+        const unsubServerDown = apiInterceptor.subscribeServerDown((isDown, message) => {
             if (isDown)
                 setRestriction('server_down', {
                     type: 'server_down',
-                    message: "Can't reach the server right now, please wait before trying again.",
+                    message: message ?? "Can't reach the server right now, please wait before trying again.",
                     releaseAt: Date.now() + DEFAULT_COUNTDOWN_MS,
                 });
         });
@@ -212,7 +212,7 @@ export function useAuthViewModel() {
     const handleExhaust = useCallback(() => {
         if (!restriction) return;
         setRestriction(restriction.type, null);
-        if (restriction.type === 'server_down') void attemptSessionRefresh();
+        if (restriction.type === 'server_down' || restriction.type === 'clock_skew') void attemptSessionRefresh();
     }, [restriction, setRestriction, attemptSessionRefresh]);
 
     const handleSignin = async (phone: string): Promise<boolean> => {
@@ -271,9 +271,11 @@ export function useAuthViewModel() {
     const setNote = useCallback((note: string) => setUser((u) => (u ? { ...u, note } : null)), []);
     const updateUser = useCallback((fields: Partial<AuthUser>) => setUser((u) => (u ? { ...u, ...fields } : null)), []);
 
+    const authScreenOpen = signinOpen || Boolean(restriction);
     const contextValue: AuthContextValue = useMemo(
         () => ({
             user: resolvedUser,
+            authScreenOpen,
             permissions,
             pendingPermissions,
             signout,
@@ -282,7 +284,7 @@ export function useAuthViewModel() {
             setPendingPermissions,
             updateUser,
         }),
-        [resolvedUser, permissions, pendingPermissions, signout, setNote, setPermissions, updateUser],
+        [resolvedUser, authScreenOpen, permissions, pendingPermissions, signout, setNote, setPermissions, updateUser],
     );
 
     const signinDialog = {

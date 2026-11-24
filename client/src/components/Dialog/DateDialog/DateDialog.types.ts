@@ -5,4 +5,5 @@ export interface DateDialogProps {
     onConfirm: (date: Dayjs) => void;
     onCancel: () => void;
     shouldDisableDate?: (day: Dayjs) => boolean;
+    afterDate?: Dayjs;
 }

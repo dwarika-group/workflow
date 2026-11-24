@@ -617,7 +617,8 @@ export default memo(function ProjectTaskRow({
             }}
         >
             {orderedPoints.map(({ step, point, pointIndex }, index) => {
-                const isStepSwapPending = isCardWriteLocked(step, point, pendingIds, pendingDoerChoiceIds);
+                const isStepSwapPending =
+                    pointIndex < 0 || isCardWriteLocked(step, point, pendingIds, pendingDoerChoiceIds);
                 const cardTraits = getStepCardTraits(
                     orderedPoints,
                     index,

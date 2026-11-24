@@ -311,4 +311,4 @@ Formatting is explained in the Note guide.
 - Use **Forgot** on the lock screen to reset your PIN. Open **Locking** in the account menu to change or remove a PIN. Each action requires a fresh verification code.
 - You can request up to three codes for each PIN action per device in five minutes. Only the latest code works for that action.
 - Three incorrect PIN entries start a five-minute wait. A wait screen cannot be dismissed, and reloading keeps the same end time.
-- The app bar and workspace stay hidden while locked or waiting out a restriction. While you are signed in and unlocked, setup, change and removal dialogs blur the workspace behind them.
+- The app bar and workspace stay hidden while locked or waiting out a restriction. While you are signed in and unlocked, the workspace stays visible behind setup, change and removal dialogs.

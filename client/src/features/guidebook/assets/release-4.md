@@ -24,7 +24,7 @@
 - After setup, the lock button locks the app right away. The app also locks when your status goes offline. Enter your PIN to open it again, including after signing in on a device that has no valid unlock on record.
 - Choose **Forgot** on the lock screen to reset your PIN. Use **Locking** in the account menu to change or remove it. Each of these actions needs a new code.
 - Sign-in and PIN actions use the same code screen. If your device suggests a code, selecting it fills all four boxes. Codes last five minutes. Only the latest code works, and each action allows three requests in five minutes.
-- Three incorrect entries trigger a five-minute wait. Reloading keeps the same end time. App content stays hidden while locked, signing in or waiting out a restriction. When you manage your PIN from inside the app, the dialogs open over a blurred workspace.
+- Three incorrect entries trigger a five-minute wait. Reloading keeps the same end time. App content stays hidden while locked, signing in or waiting out a restriction. When you manage your PIN from inside the app, the workspace stays visible behind the dialogs.
 
 ---
 

@@ -239,7 +239,7 @@ describe('PIN screen lock lifecycle', () => {
         let view = render();
         expect(view.context.locked).toBe(true);
         expect(view.workspaceRendered).toBe(false);
-        expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
+        expect(view.dialog).toMatchObject({ mode: SigninMode.PIN_VERIFY, solidBackdrop: true });
         await settle();
         view = render();
         await view.dialog!.onVerify!('0123');
@@ -443,13 +443,13 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.dialog?.mode).toBe(SigninMode.OTP_VERIFY);
         expect(view.workspaceRendered).toBe(true);
-        expect(view.dialog).toMatchObject({ showBranding: false, blurBackdrop: true });
+        expect(view.dialog).toMatchObject({ showBranding: false, solidBackdrop: false });
         expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith('setup');
         await view.dialog!.onVerify!('4321');
         view = render();
         expect(view.dialog?.mode).toBe(SigninMode.PIN_GENERATE);
         expect(view.workspaceRendered).toBe(true);
-        expect(view.dialog).toMatchObject({ showBranding: false, blurBackdrop: true });
+        expect(view.dialog).toMatchObject({ showBranding: false, solidBackdrop: false });
         await view.dialog!.onVerify!('0007');
         view = render();
         expect(fake.setup).toHaveBeenCalledExactlyOnceWith('0007', 'single-use-proof');
@@ -470,7 +470,8 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         view = render();
         expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith(action);
-        expect(view.dialog?.mode).toBe(SigninMode.OTP_VERIFY);
+        expect(view.workspaceRendered).toBe(action === 'change');
+        expect(view.dialog).toMatchObject({ mode: SigninMode.OTP_VERIFY, solidBackdrop: action === 'reset' });
         expect(fake.save).not.toHaveBeenCalled();
         await view.dialog!.onVerify!('4321');
         view = render();
@@ -493,6 +494,8 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         view = render();
         expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith('remove');
+        expect(view.workspaceRendered).toBe(true);
+        expect(view.dialog).toMatchObject({ mode: SigninMode.OTP_VERIFY, solidBackdrop: false });
         expect(fake.remove).not.toHaveBeenCalled();
         await view.dialog!.onVerify!('4321');
         view = render();

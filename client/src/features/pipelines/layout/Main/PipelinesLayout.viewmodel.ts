@@ -1632,6 +1632,7 @@ export function usePipelinesLayoutViewModel() {
                           },
                 ),
             );
+            const clearTimelineStep = user && stageTimelineStep(user.id, blueprintId, stepId, optimistic);
             socket.emitLocal('pipelines:step:modify', { blueprint_id: blueprintId, step: optimistic, pending: true });
             setLinkStepDialogOpen(false);
             setLinkStepDialogContext(null);
@@ -1659,6 +1660,7 @@ export function usePipelinesLayoutViewModel() {
                                 step,
                                 pending: false,
                             });
+                            clearTimelineStep?.();
                             clearPending(stepId);
                         },
                         (err) => {
@@ -1677,6 +1679,7 @@ export function usePipelinesLayoutViewModel() {
                                 step: previous,
                                 pending: false,
                             });
+                            clearTimelineStep?.();
                             clearPending(stepId);
                             linkStepDialogServerErrors.captureFailure(err);
                             enqueue({
@@ -1703,6 +1706,7 @@ export function usePipelinesLayoutViewModel() {
                         step: previous,
                         pending: false,
                     });
+                    clearTimelineStep?.();
                     clearPending(stepId);
                 },
                 restore: () => {

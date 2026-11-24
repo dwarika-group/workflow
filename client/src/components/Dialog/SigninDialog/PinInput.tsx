@@ -48,7 +48,7 @@ export function PinInput(props: SigninDialogProps) {
             isOpen={isOpen}
             suppressed={suppressed}
             showBranding={props.showBranding}
-            blurBackdrop={props.blurBackdrop}
+            solidBackdrop={props.solidBackdrop}
             onBack={onBack}
         >
             <Stack spacing={3} sx={{ width: '100%', maxWidth: CONTENT_WIDTH, mx: 'auto' }}>

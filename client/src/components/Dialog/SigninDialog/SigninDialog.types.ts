@@ -10,7 +10,7 @@ export interface SigninDialogProps {
     otpExpiresAt?: number;
     textData: { serverMessage: string; phoneRejected?: boolean; error?: boolean };
     showBranding?: boolean;
-    blurBackdrop?: boolean;
+    solidBackdrop?: boolean;
     pending?: boolean;
     onForgot?: () => void;
     onSignout?: () => void;

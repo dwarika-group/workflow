@@ -298,7 +298,7 @@ export function PinProvider({
                         isOpen
                         mode={mode}
                         showBranding={locked}
-                        blurBackdrop={!locked}
+                        solidBackdrop={locked}
                         phone={user?.phone}
                         phoneCode={user?.phone_code}
                         pending={requestPending || (metadata === null && !error)}

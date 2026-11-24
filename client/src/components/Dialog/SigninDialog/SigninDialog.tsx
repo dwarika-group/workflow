@@ -72,7 +72,7 @@ function OtpInput(props: SigninDialogProps) {
             isOpen={props.isOpen}
             suppressed={suppressed}
             showBranding={props.showBranding}
-            blurBackdrop={props.blurBackdrop}
+            solidBackdrop={props.solidBackdrop}
             onBack={props.onBack}
         >
             <Box sx={{ width: '100%', maxWidth: CONTENT_WIDTH, mx: 'auto' }}>

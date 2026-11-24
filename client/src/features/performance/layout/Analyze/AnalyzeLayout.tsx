@@ -15,15 +15,12 @@ export default function AnalyzeLayout() {
     const {
         canWrite,
         writeLocked,
-        isBusy,
         employee,
         selfEmployee,
         filterEmployeeOptions,
         range,
         date,
         result,
-        history,
-        attendance,
         filterOpen,
         setFilterOpen,
         tab,
@@ -48,9 +45,6 @@ export default function AnalyzeLayout() {
         displayDetails,
         detailsHasNext,
         handleDetailsLoadMore,
-        assignedColor,
-        completedColor,
-        missedColor,
         rangeLabel,
         navTabs,
     } = useAnalyzeLayoutViewModel();
@@ -59,7 +53,7 @@ export default function AnalyzeLayout() {
     return (
         <PageLayout
             placeholder={
-                tab === 'ANALYZE' && (isBusy || !(result && history))
+                tab === 'ANALYZE' && !result
                     ? {
                           show: true,
                           vector: <EmptyVector />,
@@ -119,7 +113,7 @@ export default function AnalyzeLayout() {
                 </>
             }
         >
-            {tab === 'ANALYZE' && result && history && employee && (
+            {tab === 'ANALYZE' && result && employee && (
                 <Box sx={{ px: APP_SPACING }}>
                     <Stack key={animKey} spacing={APP_SPACING} sx={{ pt: APP_SPACING, pb: `${fabClearancePx}px` }}>
                         <GradeCard
@@ -137,28 +131,10 @@ export default function AnalyzeLayout() {
                                 gap: APP_SPACING,
                             }}
                         >
-                            <MetricCard
-                                title="Assignments"
-                                assigned={result.kraAssigned}
-                                completed={result.kpiDone}
-                                score={result.score1}
-                                assignedColor={assignedColor}
-                                completedColor={completedColor}
-                                missedColor={missedColor}
-                                index={1}
-                            />
-                            <MetricCard
-                                title="Deadlines"
-                                assigned={result.kraDone}
-                                completed={result.kpiBeforeTime}
-                                score={result.score2}
-                                assignedColor={assignedColor}
-                                completedColor={completedColor}
-                                missedColor={missedColor}
-                                index={2}
-                            />
+                            <MetricCard title="Received" {...result.received} index={1} />
+                            <MetricCard title="Delegated" {...result.delegated} index={2} />
                         </Box>
-                        {attendance?.map((d, i) => (
+                        {result.attendance.map((d, i) => (
                             <AttendanceAveragesCard key={d.id} title={d.name} summary={d.summary} index={3 + i} />
                         ))}
                     </Stack>

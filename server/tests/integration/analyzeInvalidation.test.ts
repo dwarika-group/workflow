@@ -55,7 +55,7 @@ describe('analyze cache invalidation', () => {
         });
 
         const after = await analyzeEmployee(emp!.id, range());
-        expect(after.assignments.assigned).toBe(before.assignments.assigned - 1);
+        expect(after.received.received).toBe(before.received.received - 1);
     });
 
     it('drops cached scores when the employee is removed from a step doer list', async () => {
@@ -94,7 +94,7 @@ describe('analyze cache invalidation', () => {
         });
 
         const after = await analyzeEmployee(emp!.id, range());
-        expect(after.assignments.assigned).toBe(before.assignments.assigned - 1);
+        expect(after.received.received).toBe(before.received.received - 1);
 
         await invalidateAnalyze(other!.id);
     });

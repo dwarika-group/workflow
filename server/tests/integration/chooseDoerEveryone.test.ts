@@ -95,15 +95,16 @@ describe('Choose Doer: Everyone', () => {
         await assignEveryone(row.tasks[1]!.id, lead.id);
 
         for (const doer of [first, second]) {
-            const { assignments } = await analyzeEmployee(doer.id, lastWeek());
-            expect(assignments).toMatchObject({ assigned: 1, completed: 0 });
+            const { received } = await analyzeEmployee(doer.id, lastWeek());
+            expect(received).toEqual({ received: 1, completed: 0, delayed: 0, pending: 1 });
         }
 
         await resolveTaskSubmission(row.tasks[1]!.id, 'COMPLETED', first.id);
 
         for (const doer of [first, second]) {
-            const { assignments } = await analyzeEmployee(doer.id, lastWeek());
-            expect(assignments).toMatchObject({ assigned: 1, completed: 1 });
+            const { received } = await analyzeEmployee(doer.id, lastWeek());
+            expect(received).toMatchObject({ received: 1, pending: 0 });
+            expect(received.completed + received.delayed).toBe(1);
         }
     });
 

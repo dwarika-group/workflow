@@ -8,14 +8,11 @@ The Performance section has three tabs. The app remembers the tab you used last 
 
 | Tab | What it does |
 | --- | --- |
-| **Analyze** | Build a report for an employee and a date range. Assignments, deadlines and attendance all contribute to one score and grade. |
-| **Details** | Lists the tasks from the same period that the report counts as **Incomplete**. Tasks not done yet are marked **Pending**. Tasks done after their deadline are marked **Delayed**. See Chapter 5. |
+| **Analyze** | Build a report for an employee and a date range. Received tasks, delegated tasks and attendance all contribute to the grade. |
+| **Details** | Lists received tasks that are **Pending** or **Delayed** in the same period. See Chapter 5. |
 | **Discredits** | See discredits recorded for an employee. Each discredit takes points off their score. See Chapter 6. |
 
-Assignments and deadlines are counted for two kinds of work:
-
-- **Checklists** tasks;
-- **Chainlists** steps assigned to that employee.
+The report counts the employee’s own work under **Received** and the checklist tasks they give to other people under **Delegated**.
 
 The **Details** and **Discredits** tabs always show the employee whose report is currently loaded.
 
@@ -76,8 +73,8 @@ Defaults:
 
 You can also pick the current period that is still running, or any earlier one. For a period that has not finished:
 
-- tasks planned for the rest of the period still count as assigned;
-- they count as incomplete until they are done.
+- Tasks due later in the period still count toward their card’s total.
+- They count as Pending until they are done.
 
 ## 2.2 Reading the Report
 
@@ -86,7 +83,7 @@ The report is a stack of cards.
 | Card | What it shows |
 | --- | --- |
 | **Grade card** | The employee's name and designation. Their grade for the period (Chapter 4). The range, for example Monthly. The first and last date of the period as DD/MM/YYYY. |
-| **Assignments** and **Deadlines** cards | The **Assigned**, **Complete** and **Incomplete** counts. Beside them, a circular gauge shows that card's own score as a percentage (Chapters 3.1 and 3.2). |
+| **Received** and **Delegated** cards | Each card shows its total and its **Completed**, **Delayed** and **Pending** counts. The gauge shows that card’s score (Chapter 3). |
 | **Attendance cards** | One card for each device that recorded attendance for the employee in the period. |
 
 **The grade card**
@@ -94,20 +91,21 @@ The report is a stack of cards.
 - The grade already includes the attendance and discredit deductions.
 - The final score itself is not shown.
 
-**The gauge on the Assignments and Deadlines cards**
+**The gauge on the Received and Delegated cards**
 
 - The ring is full at 0%.
 - It empties as the score drops toward −100%.
 - A score of 0% (after rounding) shows a green ring with a green trophy icon instead of a number.
 - Any other score shows its percentage in red, rounded to a whole number.
 
-**The counts on the Deadlines card** mean something different:
+Each card has four checkpoints.
 
-| Label | Meaning on the Deadlines card |
+| Checkpoint | Meaning |
 | --- | --- |
-| **Assigned** | The number of tasks that were completed |
-| **Complete** | How many of those were on time |
-| **Incomplete** | How many of those were late |
+| **Received** or **Delegated** | Total tasks on that card |
+| **Completed** | Tasks finished on time, marked with a green tick |
+| **Delayed** | Tasks finished late, marked with an amber tick |
+| **Pending** | Tasks still unfinished |
 
 **The Attendance cards**
 
@@ -134,87 +132,31 @@ The discredit part of the grade is the exception. It updates immediately wheneve
 
 # Chapter 3 — How the Score Is Calculated
 
-The final score is a number between **0** and **−100**. Three things contribute to it:
+The final score runs from **−100** to **0**. It combines the task scores with attendance and discredit deductions.
 
-- assignments;
-- deadlines;
-- attendance.
+## 3.1 Received Tasks
 
-Discredits are applied on top.
+This card counts checklist tasks the employee is responsible for, including self-assigned and repeating tasks, as well as chainlist steps that count as their work. A task belongs to the period containing its due date. Finishing it later still counts.
 
-| Part | Effect on the score |
-| --- | --- |
-| Assignments score | 0 to −100 |
-| Deadlines score | 0 to −100 |
-| Attendance deduction | Up to 15 points off |
-| Discredits | Each one takes off its own points, from −1 to −10 |
+A chainlist step counts if the employee is assigned to it, or if it has no chosen doer and the employee is on the step’s doer list. The report skips utility steps, Link steps, steps that have not been reached, steps in projects the employee cannot work on, and steps resolved **No**.
 
-The total is then kept inside the range 0 to −100.
+## 3.2 Delegated Tasks
 
-## 3.1 Assignments Score
+This card counts checklist tasks the employee assigned to other people. It uses the task’s due date to place it in the report period. Checklist tasks count as completed as soon as the doer finishes them, even while they are awaiting verification.
 
-This measures how many of the employee's checklist tasks and chainlist steps planned for the period were completed.
+On both cards, a checklist task is on time if it is completed by the end of its due date. A chainlist step is on time if it is completed by its planned time.
 
-- A task belongs to the period its planned (due) date falls in.
-- It counts as completed if it has been completed at any time. That includes after the period ended.
-- A checklist task counts as completed as soon as the doer completes it. It does not matter whether the assigner has verified it yet.
+## 3.3 Task Scores
 
-The formula is:
+Both cards use the same calculation.
 
 ```
-score = ((completed − assigned) / assigned) × 100
+score = ((completed + delayed − total) / total) × 100
 ```
 
-How to read the score:
+The score stays between **−100** and **0**. For example, two tasks completed on time, two delayed and one pending give a score of **−20%**. An empty card shows **−100%**.
 
-- A score of 0 means everything assigned was completed.
-- A score of −100 means nothing was completed.
-- The result is kept inside the range. It cannot go below −100 or above 0.
-- If nothing was assigned in the period, the score is −100.
-
-**A chainlist step counts for the employee if:**
-
-- it is assigned to them; or
-- no one has been assigned to it yet, and they are one of the step's doers.
-
-**These steps are never counted:**
-
-- Utility steps (steps with Utility Mode on).
-- Link steps. The work happens in the blueprint they link to, not in the link step itself.
-- Steps that have not been reached yet (no planned time).
-- Steps in projects the employee is not allowed to work on. This is decided by the project's whitelist or blacklist.
-
-A chainlist step resolved **No** is left out completely. It does not count toward `assigned` at all. So it can neither help nor hurt the score.
-
-| Chainlist step | Counts as assigned? | Counts as completed? |
-| --- | --- | --- |
-| Still pending | Yes | No |
-| Resolved **Yes** | Yes | Yes |
-| Resolved **No** | No | No |
-
-## 3.2 Deadlines Score
-
-This measures how many completed checklists and chaintask steps were finished before their deadline.
-
-| Task | Deadline | Counts as on time if |
-| --- | --- | --- |
-| Checklist | A due *date* only | It is completed any time on or before that date |
-| Chaintask step | A due date **and** time (its planned time) | It is completed before that exact moment |
-
-The same formula applies. Use the number of on-time completions in place of "completed". Use the total number of completions in place of "assigned".
-
-How to read the score:
-
-- A score of 0 means every completed task was finished on time.
-- A score of −100 means none of them were, or that nothing was completed in the period.
-- Tasks that were never completed are not counted here. They already lower the Assignments score.
-
-## 3.3 Base Score
-
-The assignments score and the deadlines score are added together. This is the base score. It can range from −200 to 0.
-
-- Attendance and discredit deductions are then added on top of it as they are. Nothing is scaled down first.
-- Only the final result is kept inside the −100 to 0 range (Chapter 3.6).
+For the grade, the app adds the scores for the cards that contain tasks. A period with no tasks in either card starts at **−100**. Attendance and discredit deductions are then applied.
 
 ## 3.4 Attendance Deduction
 
@@ -274,7 +216,7 @@ The result is kept inside the range −100 to 0.
 The final score itself is not displayed anywhere:
 
 - The grade card shows the grade it maps to (Chapter 4).
-- The Assignments and Deadlines cards show their own scores.
+- The Received and Delegated cards show their own scores.
 
 ---
 
@@ -299,19 +241,14 @@ Scores are not rounded before the grade is chosen. So the bands run without gaps
 
 | Grade | What it means |
 | --- | --- |
-| **A+** | A perfect score of **0**. This needs at least one task planned for the period, all of them completed on time, and no attendance or discredit deductions. |
+| **A+** | A perfect score of **0**. This needs at least one task planned for the period, all of them completed, and no attendance or discredit deductions. |
 | **E−** | Near-zero completion, or heavy penalty deductions. |
 
 ---
 
 # Chapter 5 — Details
 
-The **Details** tab lists every task the current report counts as **Incomplete**:
-
-- tasks not done yet, marked **Pending**. These are the **Incomplete** count on the Assignments card;
-- tasks done after their deadline, marked **Delayed**. These are the **Incomplete** count on the Deadlines card.
-
-So the number of Pending entries matches the Assignments card, and the number of Delayed entries matches the Deadlines card.
+The **Details** tab lists the tasks behind the **Pending** and **Delayed** counts on the Received card.
 
 - It always follows the report. Generate a new report and the list changes with it.
 - The tab is read-only.

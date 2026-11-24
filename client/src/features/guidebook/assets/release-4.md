@@ -4,6 +4,7 @@
 - **Note** — Format notes as you type on phones and computers. Edit links and tables from the toolbar.
 - **Chainlists and Pipelines** — Select and copy form answers in a timeline. Use theme colors in formulas and see step changes during the Undo countdown.
 - **Checklists** — See who assigned a task, which tasks have higher priority and how long you have to finish them.
+- **Performance and Attendance** — See received and delegated work separately, and view daily attendance with two or four punch slots.
 - **Other changes** — Scheduled broadcasts go out without needing another send, past time-off records are protected, and text selection uses the app's theme color.
 
 ---
@@ -53,6 +54,8 @@
 
 - Checklist cards show the relevant employee's photo, name and designation above the task. The completion checkbox sits beside the task text. Task names can be up to 100 characters. A red **!** marks high priority and an amber **!** marks medium priority on the frequency chip.
 - **Postpone** starts on the first date later than both today and the task's current due date. It is unavailable when the task already has seven days or more left.
+- Performance has separate cards for work received and work delegated to others. Each shows the total, on-time completions, late completions and pending tasks. Both on-time and late completions count toward the score. Saving a Note keeps the report visible.
+- Performance and Attendance report titles are centered. Daily attendance shows two or four punch slots based on the number of punches. Colored **i** badges show date statuses.
 - If you have any pending work due today or earlier, reminders go out hourly during duty hours. Otherwise, they go out every three hours. Each reminder still includes all your pending work.
 - You can no longer change or withdraw past leaves or office closures. The same date rule applies to changing a holiday. Today's and future entries keep their usual options.
 - Scheduled and repeating broadcasts now run at their saved times. If a check fails, the job tries again one minute later.

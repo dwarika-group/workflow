@@ -4,7 +4,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import { TooltipButton } from 'components';
 import { EmployeeAvatar } from 'components/EmployeeAvatar';
 import { useProtectedFile } from 'hooks/useProtectedFile';
-import { spaceBetween } from 'config/theme';
+import { spaceBetween, statusBadgeSlotProps } from 'config/theme';
 import { stepNameSx } from 'components/StepSummary/StepSummary.model';
 import {
     AVATAR_SX,
@@ -52,12 +52,7 @@ function ChipSlot({ chips, bg }: { chips: ContentCardChip[]; bg: string }) {
             />
         );
         const decorated = chip.badge ? (
-            <Badge
-                key={i}
-                badgeContent={chip.badge.content}
-                color={chip.badge.color}
-                slotProps={{ badge: { 'aria-hidden': true, sx: { color: 'primary.contrastText', fontWeight: 700 } } }}
-            >
+            <Badge key={i} badgeContent={chip.badge.content} color={chip.badge.color} slotProps={statusBadgeSlotProps}>
                 {el}
             </Badge>
         ) : (

@@ -19,7 +19,7 @@ export async function getCachedAnalyze(
     date: string,
 ): Promise<PerformanceResult | undefined> {
     const record = await getRecord<AnalyzeRecord>(ownerId, ANALYZE_STORE, analyzeKey(employeeId, range, date));
-    if (!record) return undefined;
+    if (!record?.received || !record.delegated) return undefined;
     const { id: _id, created_at: _createdAt, updated_at: _updatedAt, ...result } = record;
     return result;
 }

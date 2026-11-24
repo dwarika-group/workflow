@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Box, Typography, Tooltip } from '@mui/material';
+import { Badge, Box, Typography, Tooltip } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownwardTwoTone';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpwardTwoTone';
@@ -7,21 +7,23 @@ import dayjs from 'utils/dayjs';
 import { ContentCard } from 'components';
 import type { AttendanceItemProps } from './AttendanceItem.types';
 import { PUNCH_COLS, PUNCH_LABELS, labelSx, getSpecialColor, getSpecialTooltip } from './AttendanceItem.model';
-import { APP_SPACING } from 'config/theme';
+import { APP_SPACING, statusBadgeSlotProps } from 'config/theme';
 
 function PunchTimeline({ punches }: { punches: { status: 'IN' | 'OUT'; time: string }[] }) {
     const theme = useTheme();
     const inColor = theme.palette.secondary.main;
     const outColor = theme.palette.primary.main;
     const emptyColor = theme.palette.action.disabled;
+    const labels = PUNCH_LABELS.slice(0, punches.length > 2 ? PUNCH_COLS : 2);
+    const connectorInset = `calc(${50 / labels.length}% + 11px)`;
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 1 }}>
             <Box sx={{ display: 'flex' }}>
-                {Array.from({ length: PUNCH_COLS }, (_, i) => (
+                {labels.map((label, i) => (
                     <Box key={i} sx={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
                         <Typography sx={{ ...labelSx, color: punches[i] ? labelSx.color : 'text.disabled' }}>
-                            {PUNCH_LABELS[i]}
+                            {label}
                         </Typography>
                     </Box>
                 ))}
@@ -34,15 +36,15 @@ function PunchTimeline({ punches }: { punches: { status: 'IN' | 'OUT'; time: str
                         zIndex: 0,
                         top: '50%',
                         transform: 'translateY(-50%)',
-                        left: 'calc(12.5% + 11px)',
-                        right: 'calc(12.5% + 11px)',
+                        left: connectorInset,
+                        right: connectorInset,
                         height: 2,
                         bgcolor: 'divider',
                     }}
                 />
-                {Array.from({ length: PUNCH_COLS }, (_, i) => {
+                {labels.map((label, i) => {
                     const punch = punches[i];
-                    const slotColor = PUNCH_LABELS[i] === 'IN' ? inColor : outColor;
+                    const slotColor = label === 'IN' ? inColor : outColor;
                     const color = punch ? slotColor : emptyColor;
                     return (
                         <Box key={i} sx={{ flex: 1, display: 'flex', justifyContent: 'center', zIndex: 1 }}>
@@ -58,7 +60,7 @@ function PunchTimeline({ punches }: { punches: { status: 'IN' | 'OUT'; time: str
                                     flexShrink: 0,
                                 }}
                             >
-                                {PUNCH_LABELS[i] === 'IN' ? (
+                                {label === 'IN' ? (
                                     <ArrowDownwardIcon sx={{ fontSize: 12, color }} />
                                 ) : (
                                     <ArrowUpwardIcon sx={{ fontSize: 12, color }} />
@@ -70,7 +72,7 @@ function PunchTimeline({ punches }: { punches: { status: 'IN' | 'OUT'; time: str
             </Box>
 
             <Box sx={{ display: 'flex' }}>
-                {Array.from({ length: PUNCH_COLS }, (_, i) => {
+                {labels.map((_, i) => {
                     const punch = punches[i];
                     return (
                         <Box key={i} sx={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
@@ -94,25 +96,27 @@ function PunchTimeline({ punches }: { punches: { status: 'IN' | 'OUT'; time: str
 export default memo(function AttendanceItem({ row, index }: AttendanceItemProps) {
     const d = dayjs(row.date);
     const { special } = row;
-    const colorKey = special ? getSpecialColor(special) : null;
-    const dateSx = colorKey ? { color: `${colorKey}.main` } : undefined;
-
-    const tooltip = special ? getSpecialTooltip(special) : null;
 
     const dateBlock = (
         <Box sx={{ width: 44, textAlign: 'center', flexShrink: 0 }}>
-            <Typography sx={{ ...labelSx, ...dateSx }}>{d.format('ddd')}</Typography>
-            <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.2, ...dateSx }}>
-                {d.format('DD')}
-            </Typography>
-            <Typography sx={{ ...labelSx, ...dateSx }}>{d.format('MMM')}</Typography>
+            <Typography sx={labelSx}>{d.format('ddd')}</Typography>
+            <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.2 }}>{d.format('DD')}</Typography>
+            <Typography sx={labelSx}>{d.format('MMM')}</Typography>
         </Box>
     );
 
     return (
         <ContentCard index={index}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: APP_SPACING }}>
-                {tooltip ? <Tooltip title={tooltip}>{dateBlock}</Tooltip> : dateBlock}
+                {special ? (
+                    <Tooltip title={getSpecialTooltip(special)}>
+                        <Badge badgeContent="i" color={getSpecialColor(special)} slotProps={statusBadgeSlotProps}>
+                            {dateBlock}
+                        </Badge>
+                    </Tooltip>
+                ) : (
+                    dateBlock
+                )}
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <PunchTimeline punches={row.punches} />
                 </Box>

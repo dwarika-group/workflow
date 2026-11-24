@@ -1,5 +1,4 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, startTransition } from 'react';
-import { useTheme } from '@mui/material/styles';
 import type { Dayjs } from 'dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
@@ -11,17 +10,12 @@ import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import { useIsBusy, failureMessage } from 'services/apiClient';
+import { failureMessage } from 'services/apiClient';
 import { useContentDialogServerErrors } from 'components';
 import { mergeById } from 'utils/pagination';
 import type { Employee } from 'providers/EmployeeProvider';
 import { PerformanceService, scoreToGrade, mapDiscredit } from 'features/performance/shared/service/PerformanceService';
-import type {
-    PerformanceResult,
-    PerformanceHistory,
-    AttendanceDeviceSummary,
-    DiscreditItem,
-} from 'features/performance/shared/service/PerformanceService';
+import type { PerformanceResult, DiscreditItem } from 'features/performance/shared/service/PerformanceService';
 import { getCachedAnalyze, cacheAnalyze, analyzeKey } from 'features/performance/analyze/Analyze.cache';
 import {
     getCachedDiscredits,
@@ -40,7 +34,6 @@ import { TABS, tempDiscreditId, withCreatedDiscredit } from './AnalyzeLayout.mod
 import type { DiscreditDialogTarget, DiscreditSearchState, DetailsState } from './AnalyzeLayout.types';
 
 export function useAnalyzeLayoutViewModel() {
-    const theme = useTheme();
     const { employees: employeeRecords, subscribeEmployeeUpdated } = useEmployeeContext();
     const activeEmployees = useMemo(() => employeeRecords.filter((e) => !e.is_deleted), [employeeRecords]);
     const { params, page } = useNavigationContext();
@@ -49,7 +42,6 @@ export function useAnalyzeLayoutViewModel() {
     const { query, filters, register, setEnabled, setHintText, setHistorySource, onSearch } = appBar.search;
     const { canWrite, writeLocked } = useModuleMode('PERFORMANCE');
     const hasWriteAccess = useHasWriteAccess('PERFORMANCE');
-    const isBusy = useIsBusy();
     const { user } = useAuthContext();
     const authEmployee = useMemo(
         () => activeEmployees.find((e) => e.id === user?.id) ?? null,
@@ -92,8 +84,7 @@ export function useAnalyzeLayoutViewModel() {
     };
     const [date, setDate] = useState<Dayjs>(() => getDefaultDate('WEEKLY'));
     const [result, setResult] = useState<PerformanceResult | null>(null);
-    const [history, setHistory] = useState<PerformanceHistory | null>(null);
-    const [attendance, setAttendance] = useState<AttendanceDeviceSummary[] | null>(null);
+    const reportRequestRef = useRef(0);
     const [filterOpen, setFilterOpen] = useState(false);
     const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.performance, TABS[0].id)));
     const setTab = (next: string) => {
@@ -116,42 +107,39 @@ export function useAnalyzeLayoutViewModel() {
 
     const doFetch = useCallback(
         (emp: Employee, rng: RangeOption, dt: Dayjs) => {
-            const cacheKey = analyzeKey(emp.id, rng.value, dt.toISOString());
+            const request = ++reportRequestRef.current;
+            const owner = ownerIdRef.current;
+            const reportDate = dt.toISOString();
+            const cacheKey = analyzeKey(emp.id, rng.value, reportDate);
             const cached = analyzeCacheRef.current.get(cacheKey);
             setResult(cached ?? null);
-            setHistory(null);
-            setAttendance(cached?.attendance ?? null);
             if (cached) {
-                setAnimKey((k) => k + 1);
-            } else if (ownerIdRef.current) {
-                const ownerId = ownerIdRef.current;
-                getCachedAnalyze(ownerId, emp.id, rng.value, dt.toISOString()).then((cachedResult) => {
-                    if (!cachedResult || analyzeCacheRef.current.has(cacheKey)) return;
-                    const current = stateRef.current;
-                    if (current.employee?.id !== emp.id || current.range.value !== rng.value) return;
-                    if (current.date.toISOString() !== dt.toISOString()) return;
+                setAnimKey((key) => key + 1);
+            } else if (owner) {
+                void getCachedAnalyze(owner, emp.id, rng.value, reportDate).then((cachedResult) => {
+                    if (!cachedResult || analyzeCacheRef.current.has(cacheKey) || request !== reportRequestRef.current)
+                        return;
                     analyzeCacheRef.current.set(cacheKey, cachedResult);
                     startTransition(() => {
                         setResult(cachedResult);
-                        setAttendance(cachedResult.attendance);
-                        setAnimKey((k) => k + 1);
+                        setAnimKey((key) => key + 1);
                     });
                 });
             }
-            const payload = { employeeId: emp.id, range: rng.value, date: dt.toISOString() };
-            Promise.all([PerformanceService.getReport(payload), PerformanceService.getHistory(payload)])
-                .then(([r, h]) => {
-                    analyzeCacheRef.current.set(cacheKey, r);
+            void PerformanceService.getReport({ employeeId: emp.id, range: rng.value, date: reportDate })
+                .then((fresh) => {
+                    if (request !== reportRequestRef.current) return;
+                    analyzeCacheRef.current.set(cacheKey, fresh);
                     startTransition(() => {
-                        setResult(r);
-                        setHistory(h);
-                        setAttendance(r.attendance);
-                        setAnimKey((k) => k + 1);
+                        setResult(fresh);
+                        setAnimKey((key) => key + 1);
                     });
-                    if (ownerIdRef.current)
-                        void cacheAnalyze(ownerIdRef.current, emp.id, rng.value, dt.toISOString(), r);
+                    if (owner) void cacheAnalyze(owner, emp.id, rng.value, reportDate, fresh);
                 })
-                .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load performance data') }));
+                .catch((error) => {
+                    if (request === reportRequestRef.current)
+                        enqueue({ message: failureMessage(error, 'Failed to load performance data') });
+                });
         },
         [enqueue],
     );
@@ -216,7 +204,7 @@ export function useAnalyzeLayoutViewModel() {
 
     useLayoutEffect(() => {
         if (page !== 'PERFORMANCE') return;
-        if (result && history) setAnimKey((k) => k + 1);
+        if (result) setAnimKey((k) => k + 1);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page]);
 
@@ -273,9 +261,9 @@ export function useAnalyzeLayoutViewModel() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, employee?.id, fetchDiscredits]);
 
-    const stateRef = useRef({ employee, result, range, date, hasWriteAccess, selfEmployee });
+    const stateRef = useRef({ employee, range, date, hasWriteAccess, selfEmployee });
     useEffect(() => {
-        stateRef.current = { employee, result, range, date, hasWriteAccess, selfEmployee };
+        stateRef.current = { employee, range, date, hasWriteAccess, selfEmployee };
     });
 
     const reconnectTick = useSocketReconnectTick();
@@ -368,8 +356,8 @@ export function useAnalyzeLayoutViewModel() {
         setFilterOpen(false);
         setDetails(null);
         if (!emp) {
+            reportRequestRef.current++;
             setResult(null);
-            setHistory(null);
             return;
         }
         doFetch(emp, rng, dt);
@@ -559,7 +547,13 @@ export function useAnalyzeLayoutViewModel() {
 
     const currentDiscredits = employee ? (discredits[employee.id] ?? []) : [];
     const totalDiscreditPts = currentDiscredits.reduce((sum, d) => sum + d.points, 0);
-    const baseScore = result ? result.score1 + result.score2 : 0;
+    const received = result?.received;
+    const delegated = result?.delegated;
+    const baseScore =
+        received?.received || delegated?.delegated
+            ? (received?.received ? received.score : 0) + (delegated?.delegated ? delegated.score : 0)
+            : -100;
+    const attendance = result?.attendance;
     const attendanceOffset =
         attendance && attendance.length > 0 && employee && employee.start_time != null
             ? attendance.reduce((totalPenalty, device) => {
@@ -573,7 +567,7 @@ export function useAnalyzeLayoutViewModel() {
               }, 0) / attendance.length
             : 0;
     const adjustedScore = Math.max(-100, Math.min(0, baseScore + totalDiscreditPts + attendanceOffset));
-    const displayGrade = result ? scoreToGrade(adjustedScore) : (history?.grade ?? '');
+    const displayGrade = result ? scoreToGrade(adjustedScore) : '';
 
     if (page === 'PERFORMANCE')
         register({
@@ -672,9 +666,6 @@ export function useAnalyzeLayoutViewModel() {
     const displayDiscredits = discreditSearch !== null ? discreditSearch.discredits : currentDiscredits;
     const discreditHasNext = discreditSearch !== null ? discreditSearch.hasNext : false;
 
-    const assignedColor = theme.palette.secondary.main;
-    const completedColor = theme.palette.primary.main;
-    const missedColor = theme.palette.error.main;
     const rangeLabel = RANGE_OPTIONS.find((o) => o.value === range.value)?.label ?? '';
 
     const navTabs = TABS.map((t) =>
@@ -695,15 +686,12 @@ export function useAnalyzeLayoutViewModel() {
     return {
         canWrite,
         writeLocked,
-        isBusy,
         employee,
         selfEmployee,
         filterEmployeeOptions,
         range,
         date,
         result,
-        history,
-        attendance,
         filterOpen,
         setFilterOpen,
         tab,
@@ -728,9 +716,6 @@ export function useAnalyzeLayoutViewModel() {
         displayDetails: details?.details ?? [],
         detailsHasNext: details?.hasNext ?? false,
         handleDetailsLoadMore,
-        assignedColor,
-        completedColor,
-        missedColor,
         rangeLabel,
         navTabs,
     };

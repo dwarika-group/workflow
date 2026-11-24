@@ -1,10 +1,5 @@
-export interface MetricCardProps {
-    title: string;
-    assigned: number;
-    completed: number;
-    score: number;
-    assignedColor: string;
-    completedColor: string;
-    missedColor: string;
-    index?: number;
-}
+import type { DelegatedTasks, ReceivedTasks } from 'features/performance/shared/service/PerformanceService.types';
+
+export type MetricCardProps = { score: number; index?: number } & (
+    ({ title: 'Received' } & ReceivedTasks) | ({ title: 'Delegated' } & DelegatedTasks)
+);

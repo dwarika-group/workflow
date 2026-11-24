@@ -23,6 +23,16 @@ export const findTasksInRange = (employeeId: string, start: Date, end: Date): Pr
         select: TASK_RANGE_SELECT,
     });
 
+export const findDelegatedTasksInRange = (employeeId: string, start: Date, end: Date): Promise<ChecklistRangeRow[]> =>
+    prisma.checklistTask.findMany({
+        where: {
+            assigner_id: employeeId,
+            doer_id: { not: employeeId },
+            planned_at: { gte: start, lte: end },
+        },
+        select: TASK_RANGE_SELECT,
+    });
+
 export const findChainlistRowTasksInRange = async (
     employeeId: string,
     start: Date,

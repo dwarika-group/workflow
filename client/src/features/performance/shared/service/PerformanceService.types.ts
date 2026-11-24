@@ -6,31 +6,22 @@ export interface GetReportPayload {
     date: string;
 }
 
+export interface TaskCheckpoints {
+    completed: number;
+    delayed: number;
+    pending: number;
+}
+
+export type ReceivedTasks = TaskCheckpoints & { received: number };
+export type DelegatedTasks = TaskCheckpoints & { delegated: number };
+
 export interface PerformanceResult {
     employee_id: string;
-    kraAssigned: number;
-    kpiDone: number;
-    kraDone: number;
-    kpiBeforeTime: number;
-    score1: number;
-    score2: number;
+    received: ReceivedTasks & { score: number };
+    delegated: DelegatedTasks & { score: number };
     startDate: string;
     endDate: string;
     attendance: AttendanceDeviceSummary[];
-}
-
-export interface PeriodPoint {
-    label: string;
-    assigned: number;
-    completed: number;
-    completedBeforeTime: number;
-    score1: number;
-    score2: number;
-}
-
-export interface PerformanceHistory {
-    points: PeriodPoint[];
-    grade: string;
 }
 
 export interface AttendanceSummary {

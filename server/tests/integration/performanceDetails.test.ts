@@ -1,5 +1,10 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
+import { redis } from 'config/cache.config';
+import { completeTask } from 'modules/checklists/checklists.service';
+import { requestRevision, verifyTask } from 'modules/checklists/delegated/delegated.service';
+import { ANALYZE_KEY } from 'modules/performance/analyze/analyze.constants';
+import { toZonedUTCDay, toZonedUTCDayEnd } from 'util/timezone.util';
 import { stepSettingCreates } from 'util/settings.util';
 import { invalidateDetails, listDetails } from 'modules/performance/details/details.service';
 import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
@@ -170,10 +175,51 @@ describe('performance details', () => {
                 [chainlist[2]!.id, 'DELAYED'],
             ]),
         );
-        expect(report.assignments).toEqual({ assigned: 7, completed: 4, incomplete: 3 });
-        expect(report.deadlines).toEqual({ assigned: 4, completed: 2, incomplete: 2 });
-        expect(details.filter((d) => d.status === 'PENDING')).toHaveLength(report.assignments.incomplete);
-        expect(details.filter((d) => d.status === 'DELAYED')).toHaveLength(report.deadlines.incomplete);
+        expect(report.received).toEqual({ received: 7, completed: 2, delayed: 2, pending: 3 });
+        expect(report.delegated).toEqual({ delegated: 0, completed: 0, delayed: 0, pending: 0 });
+        expect(details.filter((d) => d.status === 'PENDING')).toHaveLength(report.received.pending);
+        expect(details.filter((d) => d.status === 'DELAYED')).toHaveLength(report.received.delayed);
+    });
+
+    it('rebuilds legacy cached reports and refreshes both sides of a delegated task', async () => {
+        const assigner = await createEmployee(scope, 'performance assigner');
+        const doer = await createEmployee(scope, 'performance doer');
+        const from = inDays(-7);
+        const to = inDays(7);
+        const range = { from, to };
+        const task = await prisma.checklistTask.create({
+            data: {
+                assigner_id: assigner.id,
+                doer_id: doer.id,
+                name: 'Delegated performance task',
+                planned_at: inDays(1),
+            },
+        });
+        checklistTaskIds.push(task.id);
+        const report = () => analyzeEmployee(assigner.id, range);
+        const doerReport = () => analyzeEmployee(doer.id, range);
+        const cacheKey = ANALYZE_KEY(
+            assigner.id,
+            toZonedUTCDay(from).toISOString(),
+            toZonedUTCDayEnd(to).toISOString(),
+        );
+        await redis.set(cacheKey, JSON.stringify({ assignments: { assigned: 8 }, deadlines: {} }), 'EX', 60);
+
+        const first = await report();
+        expect(first.delegated).toEqual({ delegated: 1, completed: 0, delayed: 0, pending: 1 });
+        expect(first.received.received).toBe(0);
+        expect((await doerReport()).received).toEqual({ received: 1, completed: 0, delayed: 0, pending: 1 });
+
+        await completeTask(task.id, doer.id);
+        expect((await report()).delegated).toEqual({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
+        expect((await doerReport()).received.completed).toBe(1);
+
+        await requestRevision(task.id, assigner.id);
+        expect((await report()).delegated.pending).toBe(1);
+        expect((await doerReport()).received.pending).toBe(1);
+
+        await verifyTask(task.id, assigner.id);
+        expect((await report()).delegated).toEqual({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
     });
 
     it('names and sources a chainlist task by its step, blueprint and project', async () => {

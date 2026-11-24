@@ -84,6 +84,10 @@ export const spaceBetween = {
 
 export const APP_SPACING = { xs: 1.5, sm: 1.5 } as const;
 
+export const statusBadgeSlotProps = {
+    badge: { 'aria-hidden': true, sx: { color: 'primary.contrastText', fontWeight: 700 } },
+} as const;
+
 const MuiPickersOutlinedInput = {
     styleOverrides: {
         root: ({ theme }: { theme: Theme }) => ({

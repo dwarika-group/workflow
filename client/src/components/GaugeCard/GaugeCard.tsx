@@ -80,6 +80,7 @@ export function GaugeCard({ title, index, gauge, children }: GaugeCardProps) {
                 sx={{
                     fontWeight: 700,
                     letterSpacing: 2,
+                    textAlign: 'center',
                     color: 'text.secondary',
                     fontSize: '0.7rem',
                 }}

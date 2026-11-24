@@ -65,16 +65,16 @@ About the daily cards:
 
 - A date with nothing recorded shows a blank card. The list never has gaps, even for a month with no punches.
 - The date is on the left: short day name, day number and month.
-- Next to it is a punch timeline with up to four slots. They alternate **IN** and **OUT**.
+- Next to it is a punch timeline. Days with up to two punches have two slots. Days with three or more punches have four slots. They alternate **IN** and **OUT**.
 - Each slot shows an arrow icon and the time below it, on a 24-hour clock.
 - An empty slot shows a dash.
 - If a day has more than four punches, only the first four are shown.
 
 A report covers one device at a time. You see only the punches made on the device you selected. Every date is judged by that device alone.
 
-## 2.3 Date Colors
+## 2.3 Date Status Badges
 
-When a date has a status, its date on the left is colored. Hover over the date to see the status and the reason, written as *Status: Reason*. On a touch screen, press and hold the date.
+When a date has a status, an **i** badge appears at its top right. Hover over the date or badge to see the status and reason. On a touch screen, press and hold the date.
 
 | Color | Meaning | Hover text |
 | --- | --- | --- |
@@ -88,13 +88,13 @@ About the reason:
 
 - It is the note written on the leave or closure, or the name of the holiday.
 - A weekly day off has no reason, so only the status shows.
-- A date with no status keeps its normal color and has no hover text.
+- The badge appears on dates with a status.
 
 One status per date:
 
 - A date shows only one status.
 - If more than one applies, the most specific wins, in this order: the employee's own leave, a closure, a holiday, a weekly day off.
-- Punches do not change this. A date can show punches and a status together, for example when someone worked on a day the office was closed. The color shows either way.
+- Punches do not change this. A date can show punches and a status together, for example when someone worked on a day the office was closed. The badge shows either way.
 
 ## 2.4 Unexplained Absences
 

@@ -5,7 +5,6 @@ export type {
     RangeValue,
     GetReportPayload,
     PerformanceResult,
-    PerformanceHistory,
     AttendanceSummary,
     AttendanceDeviceSummary,
     DiscreditItem,
@@ -13,10 +12,10 @@ export type {
 import type {
     RangeValue,
     PerformanceResult,
-    PerformanceHistory,
-    PeriodPoint,
     DiscreditItem,
     DetailItem,
+    ReceivedTasks,
+    DelegatedTasks,
     GetReportPayload,
 } from './PerformanceService.types';
 export type { DetailItem, DetailStatus } from './PerformanceService.types';
@@ -42,8 +41,8 @@ interface DetailListPage {
 
 interface AnalyzeResponse {
     employee_id: string;
-    assignments: { assigned: number; completed: number; incomplete: number };
-    deadlines: { assigned: number; completed: number; incomplete: number };
+    received: ReceivedTasks;
+    delegated: DelegatedTasks;
     attendance: {
         id: string;
         name: string;
@@ -57,9 +56,9 @@ interface AnalyzeResponse {
     }[];
 }
 
-function computeScore(kpi: number, kra: number): number {
-    if (kra === 0) return -100;
-    return Math.max(-100, Math.min(0, ((kpi - kra) / kra) * 100));
+function computeTaskScore(total: number, completed: number, delayed: number): number {
+    if (total === 0) return -100;
+    return Math.max(-100, Math.min(0, ((completed + delayed - total) / total) * 100));
 }
 
 export function scoreToGrade(score: number): string {
@@ -74,73 +73,6 @@ export function scoreToGrade(score: number): string {
     if (score >= -80) return 'E+';
     return 'E-';
 }
-
-function buildLabels(range: RangeValue, n: number): string[] {
-    const today = dayjs();
-    const out: string[] = [];
-    for (let i = n - 1; i >= 0; i--) {
-        switch (range) {
-            case 'WEEKLY': {
-                const dow = today.day() === 0 ? 7 : today.day();
-                const mon = today.subtract(dow - 1, 'day');
-                out.push(mon.subtract(i + 1, 'week').format('D MMM'));
-                break;
-            }
-            case 'FORTNIGHTLY': {
-                const cur16 = today.date() >= 16;
-                let d = cur16 ? today.startOf('month') : today.subtract(1, 'month').date(16).startOf('day');
-                for (let j = 0; j < i + 1; j++) {
-                    d = d.date() === 1 ? d.subtract(1, 'month').date(16).startOf('day') : d.date(1);
-                }
-                out.push(d.format("D MMM 'YY"));
-                break;
-            }
-            case 'MONTHLY':
-                out.push(
-                    today
-                        .subtract(i + 1, 'month')
-                        .startOf('month')
-                        .format("MMM 'YY"),
-                );
-                break;
-            case 'QUARTERLY': {
-                const qStart = Math.floor(today.month() / 3) * 3;
-                const d = today
-                    .startOf('month')
-                    .month(qStart)
-                    .subtract((i + 1) * 3, 'month');
-                out.push(`Q${Math.floor(d.month() / 3) + 1} '${d.format('YY')}`);
-                break;
-            }
-            case 'HALF_YEARLY': {
-                const sStart = today.month() >= 6 ? 6 : 0;
-                const d = today
-                    .startOf('month')
-                    .month(sStart)
-                    .subtract((i + 1) * 6, 'month');
-                out.push(`H${d.month() >= 6 ? 2 : 1} '${d.format('YY')}`);
-                break;
-            }
-            case 'ANNUALLY':
-                out.push(String(today.year() - i - 1));
-                break;
-        }
-    }
-    return out;
-}
-
-const MOCK_RAWS = [
-    { assigned: 52, completed: 38, completedBeforeTime: 30 },
-    { assigned: 48, completed: 42, completedBeforeTime: 36 },
-    { assigned: 55, completed: 44, completedBeforeTime: 38 },
-    { assigned: 50, completed: 40, completedBeforeTime: 32 },
-    { assigned: 45, completed: 38, completedBeforeTime: 30 },
-    { assigned: 60, completed: 50, completedBeforeTime: 42 },
-    { assigned: 55, completed: 48, completedBeforeTime: 40 },
-    { assigned: 50, completed: 45, completedBeforeTime: 38 },
-    { assigned: 52, completed: 40, completedBeforeTime: 30 },
-    { assigned: 48, completed: 36, completedBeforeTime: 28 },
-];
 
 function computeEndDate(range: RangeValue, start: ReturnType<typeof dayjs>): ReturnType<typeof dayjs> {
     switch (range) {
@@ -179,15 +111,17 @@ export const PerformanceService = {
             `${endpointPath(ApiEndpoint.performance.analyze, { employeeId: payload.employeeId })}?${params}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load performance');
-        const { employee_id, assignments, deadlines, attendance } = res.data;
+        const { employee_id, received, delegated, attendance } = res.data;
         return {
             employee_id,
-            kraAssigned: assignments.assigned,
-            kpiDone: assignments.completed,
-            kraDone: deadlines.assigned,
-            kpiBeforeTime: deadlines.completed,
-            score1: computeScore(assignments.completed, assignments.assigned),
-            score2: computeScore(deadlines.completed, deadlines.assigned),
+            received: {
+                ...received,
+                score: computeTaskScore(received.received, received.completed, received.delayed),
+            },
+            delegated: {
+                ...delegated,
+                score: computeTaskScore(delegated.delegated, delegated.completed, delegated.delayed),
+            },
             startDate: start.format('DD/MM/YYYY'),
             endDate: end.format('DD/MM/YYYY'),
             attendance: (attendance ?? []).map((d) => ({
@@ -202,20 +136,6 @@ export const PerformanceService = {
                 },
             })),
         };
-    },
-
-    async getHistory(payload: GetReportPayload): Promise<PerformanceHistory> {
-        const labels = buildLabels(payload.range, MOCK_RAWS.length);
-        const points: PeriodPoint[] = MOCK_RAWS.map((r, i) => ({
-            label: labels[i],
-            assigned: r.assigned,
-            completed: r.completed,
-            completedBeforeTime: r.completedBeforeTime,
-            score1: computeScore(r.completed, r.assigned),
-            score2: computeScore(r.completedBeforeTime, r.completed),
-        }));
-        const avg = points.reduce((s, p) => s + (p.score1 + p.score2) / 2, 0) / points.length;
-        return { points, grade: scoreToGrade(avg) };
     },
 
     async listDetails(

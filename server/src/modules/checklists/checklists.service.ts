@@ -160,7 +160,7 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
     const unplannedIds = new Set<string>();
     const delegatedIds = new Set<string>();
     const employeeIds = new Set<string>();
-    const analyzeDoerIds = new Set<string>();
+    const analyzeEmployeeIds = new Set<string>();
 
     for (const r of results) {
         if (r.type === 'recurring') {
@@ -171,10 +171,13 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
             );
         } else {
             unplannedIds.add(r.invalidate.unplanned);
-            if (r.invalidate.delegated) delegatedIds.add(r.invalidate.delegated);
+            if (r.invalidate.delegated) {
+                delegatedIds.add(r.invalidate.delegated);
+                analyzeEmployeeIds.add(r.invalidate.delegated);
+            }
             r.invalidate.employees.forEach((id) => employeeIds.add(id));
         }
-        if (r.analyzeDoerId) analyzeDoerIds.add(r.analyzeDoerId);
+        if (r.analyzeDoerId) analyzeEmployeeIds.add(r.analyzeDoerId);
     }
 
     await Promise.all([
@@ -183,10 +186,10 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
         ...[...unplannedIds].map((id) => redis.del(UNPLANNED_IDS_KEY(id))),
         ...[...delegatedIds].map((id) => redis.del(DELEGATED_IDS_KEY(id))),
         ...[...employeeIds].map((id) => dropEmployeeCache(id)),
-        ...[...analyzeDoerIds].map((id) => invalidateAnalyze(id)),
+        ...[...analyzeEmployeeIds].map((id) => invalidateAnalyze(id)),
     ]);
 
-    return { results, analyzeEmployeeIds: [...analyzeDoerIds] };
+    return { results, analyzeEmployeeIds: [...analyzeEmployeeIds] };
 };
 
 export const completeTask = async (id: string, employeeId: string): Promise<CompleteResult> => {
@@ -213,6 +216,7 @@ export const completeTask = async (id: string, employeeId: string): Promise<Comp
         dropEmployeeCache(employeeId),
         ...(task.assigner_id !== employeeId ? [dropEmployeeCache(task.assigner_id)] : []),
         invalidateAnalyze(employeeId),
+        ...(!isSelf ? [invalidateAnalyze(task.assigner_id)] : []),
     ]);
 
     return { assigner_id: task.assigner_id, doer_id: employeeId, isSelf };
@@ -226,6 +230,7 @@ const dropAssignedTaskCaches = (task: { assigner_id: string; doer_id: string }, 
         dropEmployeeCache(task.doer_id),
         dropEmployeeCache(employeeId),
         invalidateAnalyze(task.doer_id),
+        ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
 export const postponeTask = async (

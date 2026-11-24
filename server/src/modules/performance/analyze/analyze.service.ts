@@ -6,7 +6,21 @@ import { invalidateDetails } from 'modules/performance/details/details.service';
 import { isChainlistTaskLate, isChecklistTaskLate } from 'modules/performance/performance.model';
 import { REDIS_TTL, ANALYZE_KEY, ANALYZE_EMPLOYEE_PATTERN } from './analyze.constants';
 import type { AnalyzeResult } from './analyze.types';
-import { findChainlistRowTasksInRange, findEmployeeBasic, findTasksInRange } from './analyze.model';
+import {
+    findChainlistRowTasksInRange,
+    findDelegatedTasksInRange,
+    findEmployeeBasic,
+    findTasksInRange,
+} from './analyze.model';
+import type { ChainlistRangeRow, ChecklistRangeRow } from './analyze.model';
+
+function countCheckpoints(checklists: ChecklistRangeRow[], chainlists: ChainlistRangeRow[] = []) {
+    const total = checklists.length + chainlists.length;
+    const pending =
+        checklists.filter((task) => !task.completed_at).length + chainlists.filter((task) => !task.completed_at).length;
+    const delayed = checklists.filter(isChecklistTaskLate).length + chainlists.filter(isChainlistTaskLate).length;
+    return { completed: total - pending - delayed, delayed, pending };
+}
 
 const buildAnalysis = async (
     employeeId: string,
@@ -18,30 +32,22 @@ const buildAnalysis = async (
     const employee = await findEmployeeBasic(employeeId);
     if (!employee) throw err('Employee could not be found.', 404);
 
-    const [checklistTasks, chainlistRowTasks, { devices: attendance }] = await Promise.all([
+    const [receivedChecklists, receivedChainlists, delegatedChecklists, { devices: attendance }] = await Promise.all([
         findTasksInRange(employeeId, start, endOfDay),
         findChainlistRowTasksInRange(employeeId, start, endOfDay),
+        findDelegatedTasksInRange(employeeId, start, endOfDay),
         summarizeAttendance(employeeId, { from, to }),
     ]);
 
-    const tasks = [...checklistTasks, ...chainlistRowTasks];
-
-    const total = tasks.length;
-    const completedTasks = tasks.filter((t) => t.completed_at);
-    const completed = completedTasks.length;
-    const incomplete = total - completed;
-
-    const delayed =
-        checklistTasks.filter(isChecklistTaskLate).length + chainlistRowTasks.filter(isChainlistTaskLate).length;
-    const ontime = completed - delayed;
-
     return {
         employee_id: employeeId,
-        assignments: { assigned: total, completed, incomplete },
-        deadlines: {
-            assigned: completed,
-            completed: ontime,
-            incomplete: delayed,
+        received: {
+            received: receivedChecklists.length + receivedChainlists.length,
+            ...countCheckpoints(receivedChecklists, receivedChainlists),
+        },
+        delegated: {
+            delegated: delegatedChecklists.length,
+            ...countCheckpoints(delegatedChecklists),
         },
         attendance,
     };
@@ -56,7 +62,10 @@ export const analyzeEmployee = async (
     const cacheKey = ANALYZE_KEY(employeeId, start.toISOString(), endOfDay.toISOString());
 
     const cached = await redis.get(cacheKey);
-    if (cached) return JSON.parse(cached) as AnalyzeResult;
+    if (cached) {
+        const result = JSON.parse(cached) as Partial<AnalyzeResult>;
+        if (result.received && result.delegated) return result as AnalyzeResult;
+    }
 
     return singleFlight(cacheKey, async () => {
         const result = await buildAnalysis(employeeId, start, endOfDay, from, to);

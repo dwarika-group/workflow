@@ -57,6 +57,7 @@ export const verifyTask = async (id: string, employeeId: string): Promise<Verify
         dropEmployeeCache(employeeId),
         dropEmployeeCache(task.doer_id),
         invalidateAnalyze(task.doer_id),
+        ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
     return { assigner_id: task.assigner_id, doer_id: task.doer_id };
@@ -79,6 +80,7 @@ export const requestRevision = async (id: string, employeeId: string): Promise<R
         dropEmployeeCache(task.doer_id),
         dropEmployeeCache(employeeId),
         invalidateAnalyze(task.doer_id),
+        ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
     return {

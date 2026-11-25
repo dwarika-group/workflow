@@ -207,15 +207,15 @@ describe('summarizeAttendance', () => {
         const summary = summarizeAttendance(rows);
         const byColor = colorCounts(rows);
 
-        expect(byColor.success).toBeGreaterThan(0);
+        expect(byColor.error).toBeGreaterThan(0);
         expect(byColor.info).toBeGreaterThan(0);
         expect(summary).toEqual({
             attended: 3,
-            officeDays: rows.length - byColor.success,
-            fullClosedCount: byColor.success,
+            officeDays: rows.length - byColor.error,
+            fullClosedCount: byColor.error,
             halfClosedCount: byColor.info,
-            fullLeaveCount: byColor.error,
-            halfLeaveCount: byColor.warning,
+            fullLeaveCount: byColor.warning,
+            halfLeaveCount: byColor.success,
             onDutyCount: byColor.secondary,
         });
     });

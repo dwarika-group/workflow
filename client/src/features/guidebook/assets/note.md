@@ -38,6 +38,7 @@ Older notes open with their existing formatting. Editing them saves them in the 
 
 - Select **Table** to insert a blank table with three rows and three columns. To turn text into a table, first select lines with values separated by tabs, commas or pipes.
 - Select a cell and the **Table** icon changes to **Table settings**. Choose **Append** or **Remove**, then **Row** or **Column**. The menu uses the selected cell to decide which row or column to change. It stays open so you can repeat the action. Selecting text outside the table brings back the **Table** icon.
+- **Append** and **Remove** open beside **Table settings**. On a narrow screen, their options overlap part of the settings menu so they fit on screen.
 - You can have up to 10 body rows plus the header, and up to five columns. The header and at least one body row stay in place until you choose **Remove table**.
 - Use Tab to move between cells. Press Enter in the last cell to add a row when there is room.
 - Drag across cells to select a group. You can use alignment, indent or list buttons on the whole selection. Numbered lists count across the selected cells in row order. The table keeps its column order when you change the text alignment.

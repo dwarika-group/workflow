@@ -13,15 +13,22 @@ export const labelSx = {
     textTransform: 'uppercase',
 } as const;
 
-export type StatusColorKey = 'success' | 'warning' | 'error' | 'info' | 'secondary';
+export const ATTENDANCE_STATUS_COLORS = {
+    fullClosure: 'error',
+    fullLeave: 'warning',
+    halfClosure: 'info',
+    halfLeave: 'success',
+} as const;
+
+type StatusColorKey = (typeof ATTENDANCE_STATUS_COLORS)[keyof typeof ATTENDANCE_STATUS_COLORS] | 'secondary';
 
 export function getSpecialColor(special: AttendanceSpecialStatus): StatusColorKey {
     if (special.kind === 'leave') {
-        if (special.status === 'HALF_DAY') return 'warning';
-        if (special.status === 'LEAVE') return 'error';
+        if (special.status === 'HALF_DAY') return ATTENDANCE_STATUS_COLORS.halfLeave;
+        if (special.status === 'LEAVE') return ATTENDANCE_STATUS_COLORS.fullLeave;
         return 'secondary';
     }
-    return special.status === 'HALF_DAY' ? 'info' : 'success';
+    return special.status === 'HALF_DAY' ? ATTENDANCE_STATUS_COLORS.halfClosure : ATTENDANCE_STATUS_COLORS.fullClosure;
 }
 
 export function getSpecialTooltip(special: AttendanceSpecialStatus): string {

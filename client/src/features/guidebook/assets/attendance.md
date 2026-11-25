@@ -78,10 +78,10 @@ When a date has a status, an **i** badge appears at its top right. Hover over th
 
 | Color | Meaning | Hover text |
 | --- | --- | --- |
-| Green | Full closure — a closure, holiday or weekly day off set to **Closed** | *Closed: Diwali*, or just *Closed* for a weekly day off |
+| Red | Full closure — a closure, holiday or weekly day off set to **Closed** | *Closed: Diwali*, or just *Closed* for a weekly day off |
 | Blue | Half closure — a closure, holiday or weekly day set to **Half Day** | *Half Day: Office party*, or just *Half Day* for a weekly day |
-| Red | The employee's full-day leave, or an unexplained absence (2.4) | *Leave: Family emergency*, or *Leave: Absent* |
-| Amber | The employee's half-day leave | *Half Day: Dentist appointment* |
+| Amber | The employee's full-day leave, or an unexplained absence (2.4) | *Leave: Family emergency*, or *Leave: Absent* |
+| Green | The employee's half-day leave | *Half Day: Dentist appointment* |
 | Teal | The employee is on duty | *On Duty: Client visit* |
 
 About the reason:
@@ -104,7 +104,7 @@ A past date is marked absent when all of these are true:
 - It has no punches.
 - It has no leave, closure, holiday or weekly day off.
 
-Then its card turns red and reads **Leave: Absent** on hover, just like a full-day leave.
+The date shows an amber badge with **Leave: Absent** on hover.
 
 Good to know:
 
@@ -126,13 +126,13 @@ The ring reads **attended / office days**:
 
 Beside the ring, a list counts the dates of each kind in the month:
 
-- **Full Closures** (green)
-- **Full Leaves** (red)
+- **Full Closures** (red)
+- **Full Leaves** (amber)
 - **Half Closures** (blue)
-- **Half Leaves** (amber)
+- **Half Leaves** (green)
 - **On Duty**, shown only when the month has at least one
 
-Each count equals the number of dates of that color in the list below. So unexplained absences are counted as Full Leaves.
+Each count matches the dates with that status in the list below. Unexplained absences count as Full Leaves.
 
 ## 2.6 The Activity Card
 

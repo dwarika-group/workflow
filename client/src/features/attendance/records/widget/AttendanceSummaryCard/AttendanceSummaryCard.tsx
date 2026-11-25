@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Box, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { GaugeCard, GaugeRing } from 'components';
+import { ATTENDANCE_STATUS_COLORS } from '../../series/AttendanceItem.model';
 import type { AttendanceSummaryCardProps } from './AttendanceSummaryCard.types';
 
 const BULLET = '●';
@@ -25,10 +26,18 @@ export const AttendanceSummaryCard = memo(function AttendanceSummaryCard({
     index,
 }: AttendanceSummaryCardProps) {
     const rows = [
-        { label: 'Full Closures', value: summary.fullClosedCount, color: 'success.main' },
-        { label: 'Full Leaves', value: summary.fullLeaveCount, color: 'error.main' },
-        { label: 'Half Closures', value: summary.halfClosedCount, color: 'info.main' },
-        { label: 'Half Leaves', value: summary.halfLeaveCount, color: 'warning.main' },
+        {
+            label: 'Full Closures',
+            value: summary.fullClosedCount,
+            color: `${ATTENDANCE_STATUS_COLORS.fullClosure}.main`,
+        },
+        { label: 'Full Leaves', value: summary.fullLeaveCount, color: `${ATTENDANCE_STATUS_COLORS.fullLeave}.main` },
+        {
+            label: 'Half Closures',
+            value: summary.halfClosedCount,
+            color: `${ATTENDANCE_STATUS_COLORS.halfClosure}.main`,
+        },
+        { label: 'Half Leaves', value: summary.halfLeaveCount, color: `${ATTENDANCE_STATUS_COLORS.halfLeave}.main` },
         ...(summary.onDutyCount > 0 ? [{ label: 'On Duty', value: summary.onDutyCount, color: 'text.disabled' }] : []),
     ];
 

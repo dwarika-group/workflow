@@ -287,7 +287,7 @@ Your account includes a personal note. Use it for anything you want to keep clos
 | Where you are | How to open it |
 | --- | --- |
 | Computer or wide window | Use the button at the far right of the top bar, beside your profile avatar. Its tooltip reads **Open note** (or **Close note** while the note is open). |
-| Phone or narrow window | Tap your profile photo in the top bar. |
+| Phone or narrow window | Tap the **Open note** button at the far right of the top bar. |
 
 - On a computer, the note sits in a panel on the right. The app remembers whether you left it open or closed.
 - On a phone, the panel slides in over the page. Tap outside it to close it.

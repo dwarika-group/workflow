@@ -7,7 +7,7 @@ Note is a private space for reminders and anything you want to keep handy.
 | Where you are | How to open Note |
 | --- | --- |
 | Computer | Use the **Open note** button at the far right of the app bar. Use the same button to close it. |
-| Phone | Tap your profile photo in the app bar. Tap outside the drawer to close it. |
+| Phone | Tap the **Open note** button at the far right of the app bar. Tap outside the drawer to close it. |
 
 Click or tap anywhere in the writing area to edit. An empty note shows **Take a note...** in the first paragraph’s alignment. It disappears when you type, indent or start a formatted block. The formatting buttons turn on while you edit. The same editor works on phones and computers.
 

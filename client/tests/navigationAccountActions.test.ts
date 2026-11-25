@@ -14,9 +14,11 @@ const state = vi.hoisted(() => ({
     closeMain: vi.fn(),
     accountMenus: [] as OptionMenuProps[],
     searchEnabled: false,
+    mainMenuOpen: false,
     noteMenuOpen: false,
+    toggleMain: vi.fn(),
     toggleNote: vi.fn(),
-    tooltipLabels: [] as string[],
+    tooltipButtons: [] as (IconButtonProps & { label: string })[],
     styledSx: [] as unknown[],
     iconButtons: [] as Array<{ label?: string; expanded?: boolean | 'true' | 'false'; onClick?: () => void }>,
     listButtons: [] as Array<{ label?: string; disabled?: boolean; onClick?: () => void }>,
@@ -69,7 +71,7 @@ vi.mock('@mui/material', async () => {
     const container = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
     return {
         AppBar: container,
-        Avatar: container,
+        Avatar: ({ src }: { src?: string }) => createElement('span', { 'data-avatar-src': src }),
         Box: container,
         InputAdornment: container,
         Toolbar: container,
@@ -126,9 +128,9 @@ vi.mock('components', async () => {
         },
         EmployeeAvatar: ({ employeeId }: { employeeId: string }) =>
             createElement('span', { 'data-employee-avatar': employeeId }),
-        TooltipButton: ({ label, children }: { label: string; children: ReactNode }) => {
-            state.tooltipLabels.push(label);
-            return createElement('button', { 'aria-label': label }, children);
+        TooltipButton: (props: IconButtonProps & { label: string }) => {
+            state.tooltipButtons.push(props);
+            return createElement('button', { 'aria-label': props['aria-label'] ?? props.label }, props.children);
         },
     };
 });
@@ -138,7 +140,7 @@ vi.mock('providers/LayoutProvider/SearchFilterDialog', () => ({
 vi.mock('providers/LayoutProvider/SearchHistoryDropdown', () => ({ SearchHistoryDropdown: () => 'Search history' }));
 vi.mock('providers/LayoutProvider/AppBarLayout.viewmodel', () => ({
     useAppBarLayoutViewModel: () => ({
-        mainMenuOpen: false,
+        mainMenuOpen: state.mainMenuOpen,
         noteMenuOpen: state.noteMenuOpen,
         query: 'previous module query',
         hint: 'Search employees…',
@@ -153,7 +155,7 @@ vi.mock('providers/LayoutProvider/AppBarLayout.viewmodel', () => ({
         avatarSrc: undefined,
         fullName: 'Person Name',
         inputRef: { current: null },
-        handleToggleMain: vi.fn(),
+        handleToggleMain: state.toggleMain,
         handleToggleNote: state.toggleNote,
         setHistoryOpen: vi.fn(),
         setFilterDialogOpen: vi.fn(),
@@ -172,11 +174,13 @@ beforeEach(() => {
     state.closeMain.mockClear();
     state.accountMenus.length = 0;
     state.searchEnabled = false;
+    state.mainMenuOpen = false;
     state.noteMenuOpen = false;
+    state.toggleMain.mockClear();
     state.iconButtons.length = 0;
     state.listButtons.length = 0;
     state.toggleNote.mockClear();
-    state.tooltipLabels.length = 0;
+    state.tooltipButtons.length = 0;
     state.styledSx.length = 0;
     vi.stubEnv('VITE_APP_NAME', 'App Title');
     vi.stubEnv('VITE_ORG_NAME', 'Company Title');
@@ -216,25 +220,32 @@ describe('persistent app bar search', () => {
 });
 
 describe('profile and signout actions', () => {
-    it.each([false, true])('uses the mobile profile to toggle notes (open: %s)', (open) => {
+    it.each([false, true])('uses the same drawer buttons on mobile without avatars (open: %s)', (open) => {
+        state.mainMenuOpen = open;
         state.noteMenuOpen = open;
         const html = renderAppBar();
-        const button = state.iconButtons.find((entry) => entry.label === `${open ? 'Close' : 'Open'} note`);
-        expect(button?.expanded).toBe(open);
-        expect(html).toContain('data-employee-avatar="self"');
-        button?.onClick?.();
-        expect(state.toggleNote).toHaveBeenCalledOnce();
+        expect(html).not.toContain('data-employee-avatar');
+        expect(html).not.toContain('data-avatar-src');
         expect(html).not.toContain('aria-label="Account"');
-        expect(state.iconButtons.some((entry) => entry.label === 'Open menu')).toBe(true);
-        expect(state.tooltipLabels).not.toContain('Open menu');
+        for (const [drawer, toggle] of [
+            ['menu', state.toggleMain],
+            ['note', state.toggleNote],
+        ] as const) {
+            const label = `${open ? 'Close' : 'Open'} ${drawer}`;
+            const button = state.tooltipButtons.find((entry) => entry.label === label);
+            expect(button?.['aria-label']).toBe(label);
+            expect(button?.['aria-expanded']).toBe(open);
+            button?.onClick?.({} as never);
+            expect(toggle).toHaveBeenCalledOnce();
+        }
     });
 
-    it('keeps the desktop profile static with its avatar intact', () => {
+    it('keeps the desktop avatars beside the drawer buttons', () => {
         state.desktop = true;
         const html = renderAppBar();
         expect(html).toContain('data-employee-avatar="self"');
-        expect(state.iconButtons).toHaveLength(0);
-        expect(state.tooltipLabels).toContain('Open menu');
+        expect(html).toContain('data-avatar-src="/favicon.svg"');
+        expect(state.tooltipButtons.map(({ label }) => label)).toEqual(['Open menu', 'Open note']);
     });
 
     it.each([false, true])(
@@ -354,7 +365,7 @@ describe('profile and signout actions', () => {
         menu.onClick(locking.items![1]!);
         expect(onPinChange).toHaveBeenCalledOnce();
         expect(onPinRemove).toHaveBeenCalledOnce();
-        expect(state.tooltipLabels).toContain('Lock');
+        expect(state.tooltipButtons.map(({ label }) => label)).toContain('Lock');
         expect(state.navigate).not.toHaveBeenCalled();
     });
 
@@ -375,6 +386,6 @@ describe('profile and signout actions', () => {
         expect(menu.items.some((item) => item.id === 'signout')).toBe(false);
         menu.onClick(setup);
         expect(onLock).toHaveBeenCalledOnce();
-        expect(state.tooltipLabels).toContain('Signout');
+        expect(state.tooltipButtons.map(({ label }) => label)).toContain('Signout');
     });
 });

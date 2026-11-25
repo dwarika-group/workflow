@@ -1,14 +1,4 @@
-import {
-    AppBar,
-    Avatar,
-    Box,
-    IconButton,
-    InputAdornment,
-    InputBase,
-    LinearProgress,
-    Toolbar,
-    Typography,
-} from '@mui/material';
+import { AppBar, Avatar, Box, InputAdornment, InputBase, LinearProgress, Toolbar, Typography } from '@mui/material';
 import { useTheme, styled } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import MenuIcon from '@mui/icons-material/MenuTwoTone';
@@ -176,28 +166,6 @@ export default function AppBarLayout() {
         </Search>
     );
 
-    const organizationIdentity = (
-        <>
-            <Typography variant="body1" noWrap>
-                {shortenAppBarTitle(import.meta.env.VITE_ORG_NAME)}
-            </Typography>
-            <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
-                {shortenAppBarSubtitle(import.meta.env.VITE_ORG_TYPE)}
-            </Typography>
-        </>
-    );
-
-    const userIdentity = user && (
-        <>
-            <Typography variant="body1" noWrap>
-                {shortenAppBarTitle(fullName)}
-            </Typography>
-            <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
-                {shortenAppBarSubtitle(user.designation)}
-            </Typography>
-        </>
-    );
-
     return (
         <AppBar
             position="fixed"
@@ -219,91 +187,100 @@ export default function AppBarLayout() {
                     minHeight: { xs: APPBAR_HEIGHT_MOBILE, sm: APPBAR_HEIGHT },
                 }}
             >
-                {isDesktop ? (
-                    <>
-                        <Box sx={{ width: 200, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                            <TooltipButton
-                                label={`${mainMenuOpen ? 'Close' : 'Open'} menu`}
-                                color="inherit"
-                                edge="start"
-                                onClick={handleToggleMain}
-                                sx={{ mr: 0.5 }}
-                            >
-                                <MenuIcon fontSize="inherit" />
-                            </TooltipButton>
+                <Box
+                    sx={{
+                        width: { md: 200 },
+                        flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.5,
+                    }}
+                >
+                    <TooltipButton
+                        label={`${mainMenuOpen ? 'Close' : 'Open'} menu`}
+                        aria-label={`${mainMenuOpen ? 'Close' : 'Open'} menu`}
+                        aria-expanded={mainMenuOpen}
+                        color="inherit"
+                        edge="start"
+                        onClick={handleToggleMain}
+                        sx={{ mr: { md: 0.5 } }}
+                    >
+                        <MenuIcon fontSize="inherit" />
+                    </TooltipButton>
+                    {isDesktop && (
+                        <>
                             <Avatar src="/favicon.svg" sx={{ ...avatarSx, bgcolor: 'transparent', flexShrink: 0 }} />
-                            <Box sx={{ minWidth: 0, ml: 0.5 }}>{organizationIdentity}</Box>
-                        </Box>
+                            <Box sx={{ minWidth: 0, ml: 0.5 }}>
+                                <Typography variant="body1" noWrap>
+                                    {shortenAppBarTitle(import.meta.env.VITE_ORG_NAME)}
+                                </Typography>
+                                <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
+                                    {shortenAppBarSubtitle(import.meta.env.VITE_ORG_TYPE)}
+                                </Typography>
+                            </Box>
+                        </>
+                    )}
+                </Box>
 
-                        <Box sx={{ flex: 1, display: { lg: 'none' } }} />
-                        <Box
-                            sx={{
-                                flex: { xs: 12, lg: 'initial' },
-                                minWidth: 0,
-                                maxWidth: { xs: 'calc(100vw - 320px)', lg: 'unset' },
-                                position: { lg: 'absolute' },
-                                left: { lg: '50%' },
-                                transform: { lg: 'translateX(-50%)' },
-                                width: { lg: 'min(720px, calc(100% - 400px))' },
-                                mx: 0.5,
-                            }}
-                        >
-                            {searchInput}
-                        </Box>
+                <Box sx={{ flex: 1, display: { xs: 'none', md: 'block', lg: 'none' } }} />
+                <Box
+                    sx={{
+                        flex: { xs: 1, md: 12, lg: 'initial' },
+                        minWidth: 0,
+                        maxWidth: { md: 'calc(100vw - 320px)', lg: 'unset' },
+                        position: { lg: 'absolute' },
+                        left: { lg: '50%' },
+                        transform: { lg: 'translateX(-50%)' },
+                        width: { lg: 'min(720px, calc(100% - 400px))' },
+                        mx: 0.5,
+                    }}
+                >
+                    {searchInput}
+                </Box>
+                <Box sx={{ flex: 1, display: { xs: 'none', md: 'block' } }} />
 
-                        <Box sx={{ flex: 1 }} />
-
-                        <Box
-                            sx={{
-                                width: 200,
-                                flexShrink: 0,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'flex-end',
-                                gap: 0.5,
-                            }}
-                        >
-                            {userIdentity && <Box sx={{ minWidth: 0, textAlign: 'right' }}>{userIdentity}</Box>}
-                            <Box sx={{ display: 'inline-flex', ml: 0.5, mr: 0.5 }}>
+                <Box
+                    sx={{
+                        width: { md: 200 },
+                        flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'flex-end',
+                        gap: 0.5,
+                    }}
+                >
+                    {isDesktop && (
+                        <>
+                            {user && (
+                                <Box sx={{ minWidth: 0, textAlign: 'right' }}>
+                                    <Typography variant="body1" noWrap>
+                                        {shortenAppBarTitle(fullName)}
+                                    </Typography>
+                                    <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
+                                        {shortenAppBarSubtitle(user.designation)}
+                                    </Typography>
+                                </Box>
+                            )}
+                            <Box sx={{ display: 'inline-flex', mx: 0.5 }}>
                                 <EmployeeAvatar
                                     employeeId={user?.id}
                                     src={avatarSrc}
                                     sx={{ ...avatarSx, flexShrink: 0 }}
                                 />
                             </Box>
-                            <TooltipButton
-                                label={`${noteMenuOpen ? 'Close' : 'Open'} note`}
-                                color="inherit"
-                                edge="end"
-                                onClick={handleToggleNote}
-                            >
-                                <MenuIcon fontSize="inherit" />
-                            </TooltipButton>
-                        </Box>
-                    </>
-                ) : (
-                    <>
-                        <IconButton
-                            aria-label={`${mainMenuOpen ? 'Close' : 'Open'} menu`}
-                            aria-expanded={mainMenuOpen}
-                            onClick={handleToggleMain}
-                            sx={{ p: 0, ml: -0.5, mr: 1 }}
-                        >
-                            <Avatar src="/favicon.svg" sx={{ ...avatarSx, bgcolor: 'transparent', flexShrink: 0 }} />
-                        </IconButton>
-
-                        <Box sx={{ flex: 1, minWidth: 0, mx: 0.5 }}>{searchInput}</Box>
-
-                        <IconButton
-                            aria-label={`${noteMenuOpen ? 'Close' : 'Open'} note`}
-                            aria-expanded={noteMenuOpen}
-                            onClick={handleToggleNote}
-                            sx={{ p: 0, ml: 1, mr: -0.5 }}
-                        >
-                            <EmployeeAvatar employeeId={user?.id} src={avatarSrc} sx={{ ...avatarSx, flexShrink: 0 }} />
-                        </IconButton>
-                    </>
-                )}
+                        </>
+                    )}
+                    <TooltipButton
+                        label={`${noteMenuOpen ? 'Close' : 'Open'} note`}
+                        aria-label={`${noteMenuOpen ? 'Close' : 'Open'} note`}
+                        aria-expanded={noteMenuOpen}
+                        color="inherit"
+                        edge="end"
+                        onClick={handleToggleNote}
+                    >
+                        <MenuIcon fontSize="inherit" />
+                    </TooltipButton>
+                </Box>
             </Toolbar>
 
             {showBusy && !showHistory && (

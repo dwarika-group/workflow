@@ -1,10 +1,7 @@
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 
-export const PROJECT_IDS_KEY = 'pipelines:projects:list';
-export const PROJECT_KEY = (id: string): string => `pipelines:project:${id}`;
-export const PROJECT_SEARCH_IDS_KEY = (term: string, order: string, year: number | null): string =>
-    `pipelines:project:search:${order}:${year ?? 'all'}:${encodeURIComponent(term)}`;
-export const PROJECT_SEARCH_ALL_PATTERN = 'pipelines:project:search:*';
+export const PROJECT_LIST_REVISION_KEY = 'pipelines:projects:list:revision';
+export const PROJECT_LIST_KEY = (revision: string): string => `pipelines:projects:list:${revision}`;
 
 export { REDIS_TTL, PAGE_SIZE };
 

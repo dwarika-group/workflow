@@ -85,6 +85,7 @@ vi.mock('config/cache.config', () => {
     return {
         redis: {
             get: async (key: string) => get(key),
+            mget: async (...keys: string[]) => keys.map(get),
             getdel: async (key: string) => {
                 const value = get(key);
                 await del(key);

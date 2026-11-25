@@ -7,6 +7,7 @@ import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
 import { BLUEPRINTS_LIST_KEY, BLUEPRINTS_LIST_REVISION_KEY } from 'modules/pipelines/blueprints/blueprints.constants';
 import { REPEATING_LIST_KEY, REPEATING_LIST_REVISION_KEY } from 'modules/pipelines/repeating/repeating.constants';
+import { PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
 import { generateTokens } from 'util/token.util';
 import pipelines from 'modules/pipelines/pipelines.routes';
 import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
@@ -42,7 +43,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-    await redis.del(BLUEPRINTS_LIST_REVISION_KEY, REPEATING_LIST_REVISION_KEY);
+    await redis.del(BLUEPRINTS_LIST_REVISION_KEY, REPEATING_LIST_REVISION_KEY, PROJECT_LIST_REVISION_KEY);
 });
 
 afterEach(async () => {
@@ -150,6 +151,15 @@ describe('Pipelines lists in read mode', () => {
         const blueprints = await listed(await reader.call('GET', '/blueprints/search?q=cached'), 'blueprints');
         expect(ids(blueprints)).toEqual([blueprint.id]);
 
+        const projects = await listed(await reader.call('GET', '/projects/list'), 'projects');
+        const projectRevision = (await redis.get(PROJECT_LIST_REVISION_KEY))!;
+        expect(await redis.exists(PROJECT_LIST_KEY(projectRevision))).toBe(1);
+        expect(ids(projects)).toEqual([project.id]);
+        expect(ids(await listed(await reader.call('GET', '/projects/search?q=cached'), 'projects'))).toEqual([
+            project.id,
+        ]);
+        expect(await redis.get(PROJECT_LIST_REVISION_KEY)).toBe(projectRevision);
+
         await writer.call('GET', '/repeating/list');
         const repeatingRevision = await redis.get(REPEATING_LIST_REVISION_KEY);
         expect(await redis.exists(`${REPEATING_LIST_KEY}:${repeatingRevision}`)).toBe(1);
@@ -167,6 +177,7 @@ describe('Pipelines lists in read mode', () => {
         ).toBe(200);
         expect(await redis.get(BLUEPRINTS_LIST_REVISION_KEY)).toBeNull();
         expect(await redis.get(REPEATING_LIST_REVISION_KEY)).toBeNull();
+        expect(await redis.get(PROJECT_LIST_REVISION_KEY)).toBeNull();
         expect(emitToAll).toHaveBeenCalledWith('pipelines:blueprint:modify', {
             blueprint: expect.objectContaining({ id: blueprint.id, name: 'Updated blueprint name' }),
         });
@@ -192,6 +203,9 @@ describe('Pipelines lists in read mode', () => {
                 })
             ).status,
         ).toBe(200);
+        expect(ids(await listed(await reader.call('GET', '/projects/search?q=renamed'), 'projects'))).toEqual([
+            project.id,
+        ]);
         expect(ids(await listed(await reader.call('GET', '/repeating/search?q=renamed'), 'repeating'))).toEqual([
             repeating.id,
         ]);

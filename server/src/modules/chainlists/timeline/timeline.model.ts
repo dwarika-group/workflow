@@ -127,7 +127,6 @@ export const findPublicFormData = (id: string) =>
         select: {
             id: true,
             name: true,
-            start_number: true,
             blueprint_id: true,
             blueprint: {
                 select: {
@@ -137,6 +136,9 @@ export const findPublicFormData = (id: string) =>
             },
         },
     });
+
+export const findProjectStartNumber = (id: string) =>
+    prisma.pipelineProject.findUnique({ where: { id }, select: { start_number: true } });
 
 export const findProjectBase = (id: string) =>
     prisma.pipelineProject.findUnique({

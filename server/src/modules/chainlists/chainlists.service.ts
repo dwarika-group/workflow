@@ -48,6 +48,7 @@ import {
     findProjectFormSetting,
     upsertProjectFormSetting,
     findPublicFormData,
+    findProjectStartNumber,
     findBlueprintPublicFormData,
     findPublicFormDefinition,
     findLastSerialNumber,
@@ -75,6 +76,8 @@ import {
     PROJECTS_ALL_KEY,
     TIMELINE_BLUEPRINT_REVISION_KEY,
     PUBLIC_FORM_DEFINITION_KEY,
+    PUBLIC_FORM_METADATA_KEY,
+    PUBLIC_FORM_PROJECTS_REVISION_KEY,
 } from './timeline/timeline.constants';
 import type {
     ShapedProject,
@@ -231,49 +234,67 @@ const loadPublicFormDefinition = async (blueprintId: string): Promise<PublicForm
     });
 };
 
+type PublicFormMetadata = PublicFormNames & { blueprint_id: string; isRoot: boolean };
+
+const loadPublicFormMetadata = async (projectId: string, blueprintId: string | null): Promise<PublicFormMetadata> => {
+    const [projectRevision, blueprintRevision] = await Promise.all([
+        getCacheRevision(PUBLIC_FORM_PROJECTS_REVISION_KEY),
+        getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY),
+    ]);
+    const key = PUBLIC_FORM_METADATA_KEY(projectId, blueprintId, projectRevision, blueprintRevision);
+    const cached = await redis.get(key);
+    if (cached) return JSON.parse(cached) as PublicFormMetadata;
+
+    return singleFlight(key, async () => {
+        const project = await findPublicFormData(projectId);
+        if (!project) throw err('Form could not be found.', 404);
+
+        const isRoot = !blueprintId || blueprintId === project.blueprint_id;
+        let targetName = project.blueprint.name;
+        if (isRoot) {
+            if (project.blueprint.steps.length === 0) throw err('Form could not be found.', 404);
+        } else {
+            if (!(await isBlueprintReachable(project.blueprint_id, blueprintId)))
+                throw err('Form could not be found.', 404);
+            const child = await findBlueprintPublicFormData(blueprintId);
+            if (!child?.steps.length || !child.linked_by_steps.some(isIndependentFormStep))
+                throw err('Form could not be found.', 404);
+            targetName = child.name;
+        }
+
+        const metadata = {
+            project_name: project.name,
+            blueprint_id: blueprintId ?? project.blueprint_id,
+            blueprint_name: targetName,
+            isRoot,
+        };
+        await redis.set(key, JSON.stringify(metadata), 'EX', jitter(REDIS_TTL));
+        return metadata;
+    });
+};
+
 const loadPublicForm = async (
     projectId: string,
     blueprintId: string | null,
 ): Promise<{ form: PublicFormResult; password: string | null }> => {
-    const project = await findPublicFormData(projectId);
-    if (!project) throw err('Form could not be found.', 404);
-
-    let targetBlueprintId = project.blueprint_id;
-    let targetBlueprintName = project.blueprint.name;
-    let targetHasSteps = project.blueprint.steps.length > 0;
-
-    if (blueprintId && blueprintId !== project.blueprint_id) {
-        if (!(await isBlueprintReachable(project.blueprint_id, blueprintId)))
-            throw err('Form could not be found.', 404);
-        const child = await findBlueprintPublicFormData(blueprintId);
-        const isIndependentChild = !!child && child.linked_by_steps.some(isIndependentFormStep);
-        if (!child || !isIndependentChild) throw err('Form could not be found.', 404);
-        targetBlueprintId = child.id;
-        targetBlueprintName = child.name;
-        targetHasSteps = child.steps.length > 0;
-    }
-    if (!targetHasSteps) throw err('Form could not be found.', 404);
-
-    const [{ _max }, formSetting, rowCount, targetForm] = await Promise.all([
+    const { isRoot, ...metadata } = await loadPublicFormMetadata(projectId, blueprintId);
+    const targetBlueprintId = metadata.blueprint_id;
+    const [{ _max }, formSetting, rowCount, targetForm, project] = await Promise.all([
         findLastSerialNumber(projectId, targetBlueprintId),
         findProjectFormSetting(projectId, targetBlueprintId),
         countProjectBlueprintRows(projectId, targetBlueprintId),
         loadPublicFormDefinition(targetBlueprintId),
+        isRoot ? findProjectStartNumber(projectId) : null,
     ]);
-    const nextSerialNumber =
-        targetBlueprintId === project.blueprint_id && project.start_number != null
-            ? project.start_number
-            : (_max.serial_number ?? 0) + 1;
+    if (isRoot && !project) throw err('Form could not be found.', 404);
 
     return {
         form: {
-            project_name: project.name,
-            blueprint_id: targetBlueprintId,
-            blueprint_name: targetBlueprintName,
+            ...metadata,
             form: targetForm,
             setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
             max_entries_reached: rowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT,
-            next_serial_number: nextSerialNumber,
+            next_serial_number: project?.start_number ?? (_max.serial_number ?? 0) + 1,
         },
         password: formSetting?.setting_password_protect_form ?? null,
     };
@@ -622,9 +643,9 @@ export const setProjectFormSetting = async (
         redis.del(PROJECTS_ALL_KEY),
         (
             require('modules/pipelines/projects/projects.service') as {
-                invalidateProject: (id: string) => Promise<unknown>;
+                invalidateProject: () => Promise<unknown>;
             }
-        ).invalidateProject(id),
+        ).invalidateProject(),
     ]);
     await broadcastPublicFormUpdate(id, targetBlueprintId);
     return { project: shapeProject(project), blueprint_id: targetBlueprintId };

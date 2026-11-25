@@ -31,6 +31,15 @@ export const TIMELINE_SEARCH_KEY = (listKey: string, term: string): string =>
     `${listKey}:search:${encodeURIComponent(term)}`;
 export const TIMELINE_LIST_TTL = 60;
 
+export const PUBLIC_FORM_PROJECTS_REVISION_KEY = 'chainlists:form:projects:revision';
+export const PUBLIC_FORM_METADATA_KEY = (
+    projectId: string,
+    blueprintId: string | null,
+    projectRevision: string,
+    blueprintRevision: string,
+): string =>
+    `chainlists:form:project:${projectId}:metadata:${blueprintId ?? 'root'}:${projectRevision}:${blueprintRevision}`;
+
 export const PUBLIC_FORM_DEFINITION_KEY = (blueprintId: string, revision: string): string =>
     `chainlists:form:${blueprintId}:definition:${revision}`;
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
 import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
-import { updateProject } from 'modules/pipelines/projects/projects.service';
+import { fetchProjects, queryProjects, updateProject } from 'modules/pipelines/projects/projects.service';
 import { modifyBlueprintStep } from 'modules/pipelines/blueprints/blueprints.service';
 import { createScope, pickEmployees, createBlueprint, createProject, createRow } from '../fixtures';
 
@@ -87,6 +87,8 @@ describe('analyze cache invalidation', () => {
         await invalidateAnalyze(emp!.id);
         const before = await analyzeEmployee(emp!.id, range());
 
+        expect((await fetchProjects(1, false, emp!.id)).projects.map(({ id }) => id)).toContain(project.id);
+
         await modifyBlueprintStep(bp.steps[0]!.id, {
             ...baseStepPayload,
             name: 'Test analyze step doer replacement',
@@ -95,6 +97,10 @@ describe('analyze cache invalidation', () => {
 
         const after = await analyzeEmployee(emp!.id, range());
         expect(after.received.received).toBe(before.received.received - 1);
+
+        expect((await fetchProjects(1, false, emp!.id)).projects.map(({ id }) => id)).not.toContain(project.id);
+        const { projects } = await queryProjects('analyze', 1, 'NEWEST', null, false, other!.id);
+        expect(projects.map(({ id }) => id)).toContain(project.id);
 
         await invalidateAnalyze(other!.id);
     });

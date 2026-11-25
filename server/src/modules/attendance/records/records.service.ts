@@ -35,7 +35,9 @@ import {
     findEmployeeBasic,
 } from './records.model';
 import { shapeAttendance } from './records.view';
-import { findDeviceBasic, findDevicesByIds } from 'modules/attendance/devices/devices.model';
+import { findDevicesByIds } from 'modules/attendance/devices/devices.model';
+
+import { fetchCachedDeviceBasic } from 'modules/attendance/devices/devices.cache';
 
 const invalidateAnalyze = (employeeId: string): Promise<void> =>
     (
@@ -79,7 +81,7 @@ export const listAttendance = async (
     ]);
 
     const deviceRecords = records.filter((r) => r.device.id === device_id);
-    const deviceInfo = deviceRecords[0]?.device ?? (await findDeviceBasic(device_id));
+    const deviceInfo = deviceRecords[0]?.device ?? (await fetchCachedDeviceBasic(device_id));
     if (!deviceInfo) throw err('Device could not be found.', 404);
 
     return {

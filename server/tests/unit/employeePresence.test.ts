@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     emitToAll: vi.fn(),
     emitToUser: vi.fn(),
     cachedGet: vi.fn(),
+    activityCache: new Map<string, string>(),
     cacheAsideList: vi.fn(),
     cacheDel: vi.fn(),
     dropByPattern: vi.fn(),
@@ -26,7 +27,22 @@ vi.mock('config/database.config', () => ({
     },
 }));
 vi.mock('config/cache.config', () => ({
-    redis: { get: mocks.cachedGet, set: vi.fn(async () => 'OK'), del: mocks.cacheDel },
+    redis: {
+        get: mocks.cachedGet,
+        mget: async (...keys: string[]) => keys.map((key) => mocks.activityCache.get(key) ?? null),
+        set: async (key: string, value: string) => {
+            if (mocks.activityCache.has(key)) return null;
+            mocks.activityCache.set(key, value);
+            return 'OK';
+        },
+        eval: async (_script: string, _count: number, key: string, activityAt: number) => {
+            const current = JSON.parse(mocks.activityCache.get(key) ?? '{}') as { activityAt?: number };
+            const latest = Math.max(current.activityAt ?? 0, activityAt);
+            mocks.activityCache.set(key, JSON.stringify({ activityAt: latest }));
+            return latest;
+        },
+        del: mocks.cacheDel,
+    },
     dropByPattern: mocks.dropByPattern,
     jitter: (ttl: number) => ttl,
     singleFlight: (_key: string, fn: () => unknown) => fn(),
@@ -85,6 +101,7 @@ beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(at);
     vi.clearAllMocks();
+    mocks.activityCache.clear();
     mocks.findMany.mockResolvedValue(latestRows());
     mocks.createActivity.mockResolvedValue({ created_at: at });
     mocks.getCachedUser.mockResolvedValue({
@@ -101,7 +118,7 @@ afterEach(() => {
 });
 
 describe('employee presence data', () => {
-    it('selects only the newest activity on every directory employee query', async () => {
+    it('selects only the newest activity when the directory cache needs it', async () => {
         for (const select of [LIST_SELECT, DETAIL_SELECT, SEARCH_LIST_SELECT]) {
             expect(select.activities).toEqual({
                 orderBy: { created_at: 'desc' },
@@ -175,7 +192,13 @@ describe('employee presence data', () => {
             expect(result).toEqual({ employees: [expected[1], expected[0]], pagination });
         }
         await expect(read('recent')).resolves.toEqual(expected[0]);
-        expect(mocks.findMany).toHaveBeenCalledTimes(3);
+        expect(mocks.findMany).toHaveBeenCalledTimes(1);
+
+        vi.setSystemTime(at.getTime() + 5 * 60_000 + 1);
+        expect((await read('recent')).activity.status).toBe('IDLE');
+        vi.setSystemTime(at.getTime() + 15 * 60_000 + 1);
+        expect((await read('recent')).activity.status).toBe('OFFLINE');
+        expect(mocks.findMany).toHaveBeenCalledTimes(1);
     });
 
     it('skips database work for an empty page', async () => {
@@ -318,8 +341,9 @@ describe('activity tracking', () => {
         });
         expect(mocks.emitToAll).not.toHaveBeenCalled();
         persist({ created_at: at });
-        await Promise.resolve();
-        expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: [expected[0]] });
+        await vi.waitFor(() =>
+            expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: [expected[0]] }),
+        );
         expect(mocks.findMany).not.toHaveBeenCalled();
         expect(mocks.cacheDel).not.toHaveBeenCalled();
         expect(mocks.dropByPattern).not.toHaveBeenCalled();
@@ -351,7 +375,7 @@ describe('activity tracking', () => {
         expect(mocks.dropByPattern).not.toHaveBeenCalled();
     });
 
-    it('uses each persisted timestamp when concurrent activity writes finish out of order', async () => {
+    it('keeps the latest timestamp when concurrent activity writes finish out of order', async () => {
         let finishEarlier!: (row: { created_at: Date }) => void;
         let finishLater!: (row: { created_at: Date }) => void;
         const earlier = new Date(at.getTime() + 123);
@@ -363,16 +387,22 @@ describe('activity tracking', () => {
         request('/api/v1/employees/me/note/modify', 'PUT', user).res.emit('finish');
         vi.setSystemTime(at.getTime() + 60_000);
         finishLater({ created_at: later });
-        await Promise.resolve();
+        await vi.waitFor(() => expect(mocks.emitToAll).toHaveBeenCalledTimes(1));
         finishEarlier({ created_at: earlier });
-        await Promise.resolve();
-        for (const [index, timestamp] of [later, earlier].entries()) {
-            expect(mocks.emitToAll).toHaveBeenNthCalledWith(index + 1, 'employees:activity', {
-                employees: [
-                    { id: 'recent', activity: { status: 'ONLINE', expires_at: timestamp.getTime() / 1000 + 300 } },
-                ],
-            });
-        }
+        await vi.waitFor(() => expect(mocks.emitToAll).toHaveBeenCalledTimes(2));
+        expect(mocks.emitToAll.mock.calls).toEqual(
+            Array.from({ length: 2 }, () => [
+                'employees:activity',
+                {
+                    employees: [
+                        { id: 'recent', activity: { status: 'ONLINE', expires_at: later.getTime() / 1000 + 300 } },
+                    ],
+                },
+            ]),
+        );
+        expect((await withLatestEmployeeActivity([{ id: 'recent' }]))[0]?.activity.expires_at).toBe(
+            later.getTime() / 1000 + 300,
+        );
         expect(mocks.findMany).not.toHaveBeenCalled();
     });
 });

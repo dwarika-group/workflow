@@ -6,3 +6,4 @@ export const DEVICES_REVISION_KEY = 'attendance:devices:revision';
 export const DEVICES_LIST_KEY = (revision: string): string => `attendance:devices:list:${revision}`;
 export const DEVICE_TIMEZONE_KEY = (id: string, revision: string): string =>
     `attendance:devices:${id}:timezone:${revision}`;
+export const DEVICE_BASIC_KEY = (id: string, revision: string): string => `attendance:devices:${id}:basic:${revision}`;

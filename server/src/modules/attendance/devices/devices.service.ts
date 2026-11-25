@@ -1,7 +1,7 @@
 import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { zonedUtcOffsetMinutes } from 'util/timezone.util';
-import { SYSTEM_DEVICE_ID, DEVICES_REVISION_KEY, DEVICES_LIST_KEY, DEVICE_TIMEZONE_KEY } from './devices.constants';
+import { SYSTEM_DEVICE_ID, DEVICES_REVISION_KEY, DEVICE_TIMEZONE_KEY } from './devices.constants';
 import { invalidateAllAttendanceCaches } from 'modules/attendance/records/records.service';
 import type { ShapedDevice, DeviceCreateBody, DeviceUpdateBody, GetTimeResult } from './devices.types';
 import {
@@ -12,31 +12,14 @@ import {
     findDeviceByMacOrSerial,
     findDeviceId,
     findDeviceWithTimezone,
-    findDeviceMetadata,
     findDeviceWifi,
-    type DeviceMetadata,
     updateDeviceRow,
 } from './devices.model';
 import { shapeDevice } from './devices.view';
-
-const loadDeviceMetadata = async (): Promise<DeviceMetadata[]> => {
-    const revision = await getCacheRevision(DEVICES_REVISION_KEY);
-    const key = DEVICES_LIST_KEY(revision);
-    const cached = await redis.get(key);
-    if (cached) {
-        const devices = JSON.parse(cached) as (Omit<DeviceMetadata, 'created_at'> & { created_at: string })[];
-        return devices.map((device) => ({ ...device, created_at: new Date(device.created_at) }));
-    }
-
-    return singleFlight(key, async () => {
-        const devices = await findDeviceMetadata();
-        await redis.set(key, JSON.stringify(devices), 'EX', jitter(REDIS_TTL));
-        return devices;
-    });
-};
+import { loadDeviceMetadata } from './devices.cache';
 
 export const fetchDevices = async (): Promise<ShapedDevice[]> => {
-    const devices = await loadDeviceMetadata();
+    const devices = await loadDeviceMetadata(await getCacheRevision(DEVICES_REVISION_KEY));
     if (devices.length === 0) return [];
     const wifiById = new Map((await findDeviceWifi(devices.map(({ id }) => id))).map((wifi) => [wifi.id, wifi]));
     return devices.flatMap((device) => {

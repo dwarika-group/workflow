@@ -6,6 +6,8 @@ import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
 import {
     PUBLIC_FORM_DEFINITION_KEY,
+    PUBLIC_FORM_METADATA_KEY,
+    PUBLIC_FORM_PROJECTS_REVISION_KEY,
     TIMELINE_BLUEPRINT_REVISION_KEY,
 } from 'modules/chainlists/timeline/timeline.constants';
 import {
@@ -253,6 +255,14 @@ describe('what live forms are told', () => {
         const initial = await fetchPublicForm(projectId, blueprintId);
         const revision = (await redis.get(TIMELINE_BLUEPRINT_REVISION_KEY))!;
         expect(await redis.get(PUBLIC_FORM_DEFINITION_KEY(blueprintId, revision))).toBe(JSON.stringify(initial.form));
+        const projectRevision = (await redis.get(PUBLIC_FORM_PROJECTS_REVISION_KEY))!;
+        const metadata = await redis.get(PUBLIC_FORM_METADATA_KEY(projectId, blueprintId, projectRevision, revision));
+        expect(JSON.parse(metadata!)).toEqual({
+            project_name: initial.project_name,
+            blueprint_name: initial.blueprint_name,
+            blueprint_id: blueprintId,
+            isRoot: true,
+        });
 
         await updateForm(blueprintId, { form: [textField('Name'), textField('Email')] });
         expect(await redis.get(TIMELINE_BLUEPRINT_REVISION_KEY)).not.toBe(revision);
@@ -265,7 +275,12 @@ describe('what live forms are told', () => {
         expect(lastTo(room, UPDATE)?.data).toMatchObject({ blueprint_name: 'Test live blueprint renamed' });
 
         await updateProject(projectId, { name: 'Test live project renamed', doer_mode: 'EVERYONE', doer_ids: [] });
+        expect(await redis.get(PUBLIC_FORM_PROJECTS_REVISION_KEY)).not.toBe(projectRevision);
         expect(lastTo(room, UPDATE)?.data).toMatchObject({ project_name: 'Test live project renamed' });
+        expect(await fetchPublicForm(projectId, blueprintId)).toMatchObject({
+            project_name: 'Test live project renamed',
+            blueprint_name: 'Test live blueprint renamed',
+        });
     });
 
     it('reports the serial number moving as rows are submitted, removed and repeated', async () => {

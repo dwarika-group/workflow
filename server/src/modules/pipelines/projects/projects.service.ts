@@ -1,21 +1,15 @@
 import { prisma } from 'config/database.config';
-import { redis, scanKeys, dropByPattern } from 'config/cache.config';
-import { matchesAny, buildYearWhere } from 'util/search.util';
-import { cacheAsideList, EMPTY_PAGE, paginateRows } from 'util/list.util';
-import {
-    REDIS_TTL,
-    PAGE_SIZE,
-    PROJECT_IDS_KEY,
-    PROJECT_KEY,
-    PROJECT_SEARCH_IDS_KEY,
-    PROJECT_SEARCH_ALL_PATTERN,
-} from './projects.constants';
+import { redis, scanKeys, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
+import { matchesAny } from 'util/search.util';
+import { EMPTY_PAGE, paginateRows } from 'util/list.util';
+import { REDIS_TTL, PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from './projects.constants';
 import { findLinkEdges } from 'modules/pipelines/blueprints/blueprints.model';
 import { invalidateBlueprint } from 'modules/pipelines/blueprints/blueprints.service';
 import { buildFamilyGraph, findReachableIds } from 'modules/chainlists/timeline/timeline.reachability';
 import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
 import {
     PROJECTS_ALL_KEY,
+    PUBLIC_FORM_PROJECTS_REVISION_KEY,
     TIMELINE_PROJECT_REVISION_KEY,
     WORKSPACE_INVALIDATE_PATTERN,
     WORKSPACE_TASK_KEY,
@@ -44,7 +38,6 @@ import {
     countProjectsByBlueprint,
     createProjectsTx,
     deleteProjectRow,
-    findAccessibleBlueprintIds,
     findBlueprintsLinkStatus,
     findProjectFilesForDelete,
     findProjectForUpdateCheck,
@@ -57,13 +50,6 @@ import { shapeProject } from './projects.view';
 import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
 import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 
-const dropProjectSearchCache = async (): Promise<void> => {
-    await dropByPattern(PROJECT_SEARCH_ALL_PATTERN);
-};
-
-const invalidateAllProjectCaches = () =>
-    Promise.all([redis.del(PROJECT_IDS_KEY), redis.del(PROJECTS_ALL_KEY), dropProjectSearchCache()]);
-
 const invalidateWorkspaceCaches = async (blueprintIds: string[]): Promise<void> => {
     const uniqueIds = [...new Set(blueprintIds)];
     if (uniqueIds.length === 0) return;
@@ -75,11 +61,10 @@ const invalidateWorkspaceCaches = async (blueprintIds: string[]): Promise<void> 
     if (keys.length > 0) await redis.del(...keys);
 };
 
-export const invalidateProject = (id: string) =>
-    Promise.all([invalidateAllProjectCaches(), redis.del(PROJECT_KEY(id))]);
+export const invalidateProject = () => redis.del(PROJECT_LIST_REVISION_KEY, PROJECTS_ALL_KEY);
 
 export const broadcastProjectUpdate = async (id: string): Promise<void> => {
-    await invalidateProject(id);
+    await invalidateProject();
     const [project] = await findProjectsByIds([id]);
     if (project) emitToAll('pipelines:project:modify', { project: shapeProject(project) });
 };
@@ -97,37 +82,32 @@ export const updateProjectFormSetting = async (
     return shaped;
 };
 
+const loadProjects = async (): Promise<ShapedProject[]> => {
+    const revision = await getCacheRevision(PROJECT_LIST_REVISION_KEY);
+    const key = PROJECT_LIST_KEY(revision);
+    const cached = await redis.get(key);
+    if (cached) return JSON.parse(cached) as ShapedProject[];
+
+    return singleFlight(key, async () => {
+        const projects = (await findProjects({}, 'NEWEST')).map(shapeProject);
+        await redis.set(key, JSON.stringify(projects), 'EX', jitter(REDIS_TTL));
+        return projects;
+    });
+};
+
+const visibleProjects = async (isWrite: boolean, employeeId: string | null): Promise<ShapedProject[]> => {
+    const projects = await loadProjects();
+    return isWrite ? projects : projects.filter((project) => project.doer_ids.includes(employeeId!));
+};
+
 export const fetchProjects = async (
     page: number = 1,
     isWrite: boolean = true,
     employeeId: string | null = null,
 ): Promise<ProjectSearchResult> => {
-    if (!isWrite) {
-        const allowedIds = await findAccessibleBlueprintIds(employeeId!);
-        if (allowedIds.length === 0) return { projects: [], pagination: EMPTY_PAGE };
-
-        const rows = await findProjects({ blueprint_id: { in: allowedIds } }, 'NEWEST');
-        const { items, pagination } = paginateRows(rows, page, shapeProject);
-        return { projects: items, pagination };
-    }
-
-    const { items, pagination } = await cacheAsideList({
-        idsKey: PROJECT_IDS_KEY,
-        itemKey: PROJECT_KEY,
-        page,
-        pageSize: PAGE_SIZE,
-        ttl: REDIS_TTL,
-        rebuild: async () => {
-            const rows = await findProjects({}, 'NEWEST');
-            return { ids: rows.map((p) => p.id), rows };
-        },
-        fetchMissing: findProjectsByIds,
-        shape: shapeProject,
-    });
+    const { items, pagination } = paginateRows(await visibleProjects(isWrite, employeeId), page, (project) => project);
     return { projects: items, pagination };
 };
-
-const matchesProjectTerm = (p: ShapedProject, term: string): boolean => matchesAny(term, p.name, p.blueprint?.name);
 
 export const queryProjects = async (
     q: string,
@@ -140,31 +120,13 @@ export const queryProjects = async (
     const term = q.trim().toLowerCase();
     if (!term) return { projects: [], pagination: EMPTY_PAGE };
 
-    if (!isWrite) {
-        const allowedIds = await findAccessibleBlueprintIds(employeeId!);
-        if (allowedIds.length === 0) return { projects: [], pagination: EMPTY_PAGE };
-
-        const where = { ...buildYearWhere(year), blueprint_id: { in: allowedIds } };
-        const all = await findProjects(where, order);
-        const matched = all.filter((p) => matchesProjectTerm(shapeProject(p), term));
-        const { items, pagination } = paginateRows(matched, page, shapeProject);
-        return { projects: items, pagination };
-    }
-
-    const { items, pagination } = await cacheAsideList({
-        idsKey: PROJECT_SEARCH_IDS_KEY(term, order, year),
-        itemKey: PROJECT_KEY,
-        page,
-        pageSize: PAGE_SIZE,
-        ttl: REDIS_TTL,
-        rebuild: async () => {
-            const where = { ...buildYearWhere(year) };
-            const all = await findProjects(where, order);
-            return { ids: all.filter((p) => matchesProjectTerm(shapeProject(p), term)).map((p) => p.id), rows: all };
-        },
-        fetchMissing: findProjectsByIds,
-        shape: shapeProject,
-    });
+    const matched = (await visibleProjects(isWrite, employeeId)).filter(
+        (project) =>
+            (!year || new Date(project.created_at).getUTCFullYear() === year) &&
+            matchesAny(term, project.name, project.blueprint.name),
+    );
+    if (order === 'OLDEST') matched.reverse();
+    const { items, pagination } = paginateRows(matched, page, (project) => project);
     return { projects: items, pagination };
 };
 
@@ -184,10 +146,7 @@ export const createProjects = async (items: ProjectCreateItem[]): Promise<Shaped
         })),
     );
 
-    await Promise.all([
-        ...projects.map((p) => invalidateProject(p.id)),
-        ...blueprintIds.map(() => invalidateBlueprint()),
-    ]);
+    await Promise.all([invalidateProject(), ...blueprintIds.map(() => invalidateBlueprint())]);
     return projects.map(shapeProject);
 };
 
@@ -206,10 +165,9 @@ export const updateProject = async (
         doer_mode,
         doer_list: { deleteMany: {}, create: doer_ids.map((doer_id) => ({ doer_id })) },
     });
-    await redis.del(REPEATING_LIST_REVISION_KEY);
+    await Promise.all([redis.del(REPEATING_LIST_REVISION_KEY, PUBLIC_FORM_PROJECTS_REVISION_KEY), invalidateProject()]);
     const taskIds = await findTaskIdsByProject(id);
     await Promise.all([
-        invalidateProject(id),
         invalidateWorkspaceCaches([existing.blueprint_id]),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
     ]);
@@ -230,7 +188,10 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult> =>
         await deleteProjectRow(id, tx);
         return rows;
     });
-    await redis.del(REPEATING_LIST_REVISION_KEY, TIMELINE_PROJECT_REVISION_KEY(id));
+    await Promise.all([
+        redis.del(REPEATING_LIST_REVISION_KEY, TIMELINE_PROJECT_REVISION_KEY(id), PUBLIC_FORM_PROJECTS_REVISION_KEY),
+        invalidateProject(),
+    ]);
 
     const taskFileUrls = rows
         .flatMap((row) => row.tasks.flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? []))
@@ -245,7 +206,6 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult> =>
 
     const remaining = await countProjectsByBlueprint(existing.blueprint_id);
     await Promise.all([
-        invalidateProject(id),
         invalidateBlueprint(),
         invalidateWorkspaceCaches(blueprintIds),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),

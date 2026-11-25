@@ -10,7 +10,7 @@ import {
     BLUEPRINTS_LIST_REVISION_KEY,
     UTILITY_STEP_FIXED_FIELDS,
 } from './blueprints.constants';
-import { PROJECT_IDS_KEY, PROJECT_SEARCH_ALL_PATTERN } from 'modules/pipelines/projects/projects.constants';
+import { PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
 import { findAccessibleBlueprintIds, findProjectsByIds } from 'modules/pipelines/projects/projects.model';
 import { findRepeatingByBlueprintId } from 'modules/pipelines/repeating/repeating.model';
 import { shapeRepeating } from 'modules/pipelines/repeating/repeating.view';
@@ -156,14 +156,7 @@ export const invalidateBlueprint = () =>
 
 const IMPORT_TRANSACTION_OPTIONS = { timeout: 120_000, maxWait: 10_000 };
 
-const invalidateProjectCaches = async (): Promise<void> => {
-    const keys = await scanKeys(PROJECT_SEARCH_ALL_PATTERN);
-    await Promise.all([
-        redis.del(PROJECT_IDS_KEY),
-        redis.del(PROJECTS_ALL_KEY),
-        ...(keys.length > 0 ? [redis.del(...keys)] : []),
-    ]);
-};
+const invalidateProjectCaches = () => redis.del(PROJECT_LIST_REVISION_KEY, PROJECTS_ALL_KEY);
 
 const invalidateWorkspaceCaches = async (blueprintId: string): Promise<void> => {
     const edges = await findLinkEdges();
@@ -1029,6 +1022,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
         (requiresDuration) => resolveDurationFieldForm(existing.blueprint.form, requiresDuration),
     );
 
+    await invalidateProjectCaches();
     const newTargetId = type === 'LINK' ? link_blueprint_id : null;
     const linkTargetsToSync = [...new Set([existing.link_blueprint_id, newTargetId].filter((v): v is string => !!v))];
     await Promise.all(linkTargetsToSync.map((targetId) => syncLinkTargetSerialField(targetId)));
@@ -1036,7 +1030,6 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
     await Promise.all([
         invalidateBlueprint(),
         invalidateWorkspaceCaches(existing.blueprint_id),
-        invalidateProjectCaches(),
         invalidateAnalyzeForDoers(existing.doers, step.doers),
     ]);
     await refreshPublicFormsForBlueprints([existing.blueprint_id, ...linkTargetsToSync]);
@@ -1067,6 +1060,7 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
     const descendantFormUrls = descendantRows.flatMap((row) => formAttachmentUrls(row.form_data));
 
     await deleteStep(id);
+    await invalidateProjectCaches();
     if (descendantRows.length > 0) await deleteRowsByIds(descendantRows.map((row) => row.id));
     await Promise.all([
         deleteAllChainlistFiles(
@@ -1089,7 +1083,6 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
         invalidateBlueprint(),
         invalidateWorkspaceCaches(existing.blueprint_id),
         existing.link_blueprint_id ? invalidateWorkspaceCaches(existing.link_blueprint_id) : Promise.resolve(),
-        invalidateProjectCaches(),
         invalidateAnalyzeForDoers(existing.doers),
     ]);
     await refreshPublicFormsForBlueprints([

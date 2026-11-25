@@ -8,6 +8,7 @@ import {
     DEVICES_REVISION_KEY,
     DEVICE_TIMEZONE_KEY,
 } from 'modules/attendance/devices/devices.constants';
+import { fetchCachedDeviceBasic } from 'modules/attendance/devices/devices.cache';
 import { fetchDevices, fetchDeviceTime } from 'modules/attendance/devices/devices.service';
 import type { ShapedDevice } from 'modules/attendance/devices/devices.types';
 
@@ -47,6 +48,7 @@ it('refreshes the cached list and timezone before broadcasting every device chan
     const params = { device_id: created.id };
 
     expect(await fetchDevices()).toContainEqual(created);
+    expect(await fetchCachedDeviceBasic(created.id)).toMatchObject({ id: created.id, name: input.name });
     const revision = (await redis.get(DEVICES_REVISION_KEY))!;
     const metadata = JSON.parse((await redis.get(DEVICES_LIST_KEY(revision)))!);
     const cachedDevice = metadata.find((device: { id: string }) => device.id === created.id);
@@ -63,6 +65,7 @@ it('refreshes the cached list and timezone before broadcasting every device chan
     const changed = { ...input, name: 'Renamed cached device', timezone: 'UTC', wifi_password: 'test-new-password' };
     await updateDevice({ body: changed, params } as unknown as Request, res);
     expect(await fetchDevices()).toContainEqual(expect.objectContaining({ id: created.id, ...changed }));
+    expect(await fetchCachedDeviceBasic(created.id)).toMatchObject({ name: changed.name });
     const nextRevision = (await redis.get(DEVICES_REVISION_KEY))!;
     expect(nextRevision).not.toBe(revision);
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2031-03-01T10:00:02Z'));
@@ -70,6 +73,7 @@ it('refreshes the cached list and timezone before broadcasting every device chan
     expect(await redis.get(DEVICE_TIMEZONE_KEY(created.id, nextRevision))).toBe('UTC');
 
     await removeDevice({ params } as unknown as Request, res);
+    await expect(fetchCachedDeviceBasic(created.id)).resolves.toBeNull();
     await expect(fetchDeviceTime(created.id)).rejects.toMatchObject({ code: 404 });
     expect((await fetchDevices()).some(({ id }) => id === created.id)).toBe(false);
     expect(emitToAll.mock.calls.map(([event]) => event)).toEqual([

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import Module from 'node:module';
 import { prisma } from 'config/database.config';
+import { cacheLatestActivity, loadActivitySnapshots } from 'modules/attendance/activity/activity.cache';
+import { recordActivity } from 'modules/attendance/activity/activity.service';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { createScope, createEmployee } from '../fixtures';
 
@@ -101,5 +103,19 @@ describe('attendance made overnight from app activity', () => {
             .map((e) => (e.data as { record: { id: string } }).record.id);
         expect(records).toHaveLength(2);
         expect(sent.sort()).toEqual(records.map((r) => r.id).sort());
+    });
+});
+
+it('keeps and broadcasts the newest activity when writes complete out of order', async () => {
+    const employee = await createEmployee(scope, 'cached employee activity');
+    expect((await loadActivitySnapshots([employee.id])).get(employee.id)).toHaveProperty('createdAt');
+
+    await recordActivity(employee.id);
+    const latest = (await loadActivitySnapshots([employee.id])).get(employee.id)?.activityAt;
+    expect(latest).toBeTypeOf('number');
+    expect(await cacheLatestActivity(employee.id, new Date(latest! - 1000))).toEqual(new Date(latest!));
+    expect(emissions).toContainEqual({
+        event: 'employees:activity',
+        data: { employees: [{ id: employee.id, activity: { status: 'ONLINE', expires_at: latest! / 1000 + 300 } }] },
     });
 });

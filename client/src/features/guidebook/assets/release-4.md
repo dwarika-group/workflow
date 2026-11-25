@@ -16,7 +16,7 @@
 - At the bottom of the main menu, select your name or photo to see the build number, open **Preview**, manage your PIN or choose **Signout** if a PIN is set. Without a PIN, use the red **Signout** button beside your name. You can preview your own employee record even if you do not have access to Employees.
 - Employee photos show a live status dot wherever they appear. Green means **Online** (active in the last 5 minutes), amber means **Idle** (last active 5 to 15 minutes ago), and grey means **Offline**. Hover over a photo to see the status and, when available, how long the person has been offline.
 - The app sends status updates as soon as it records an employee’s activity. Open screens use that activity time to move the dot from **Online** to **Idle** to **Offline** without waiting for a scheduled check.
-- On a phone, tap the logo to open the menu or your photo to open Note. Both drawers remember your settings after you sign out. The search bar stays in place on pages without search and displays **Search is unavailable…**.
+- On a phone, tap the logo to open the menu or your photo to open Note. Both drawers remember your settings after you sign out. The search bar stays in place on pages without search and displays **Search is unavailable…**. **Select All** works on your typed search text and skips the hint.
 - Mobile drawers sit directly below the top bar. Your account row stays at the bottom of the menu as the module list scrolls.
 - The organization name stays in the app bar and on the sign-in screen. The app name appears in the browser tab, on the installed app and in email. The installed app uses colors from your light or dark theme.
 - An app update keeps you signed in while your session is still valid. If the app is still updating, wait for it to finish and reload if prompted.
@@ -49,7 +49,8 @@
 # Chapter 5 — Chainlists and Pipelines
 
 - On a timeline with a project selected, the menu and Note close to make room. When you return to Workspace or an empty timeline, the drawers return to their previous positions if you left the drawer controls alone.
-- Scroll vertically over a start card or a Link step to move through the timeline. If the form answers under the pointer are wider than their card, the same wheel gesture scrolls those answers sideways. You can select and copy the form text. Timeline remarks are plain text and can still have multiple lines.
+- Scroll vertically over a start card or a Link step to move through the timeline. If the form answers under the pointer are wider than their card, the same wheel gesture scrolls those answers sideways. Timeline remarks are plain text and can still have multiple lines.
+- To copy a form answer or the start card’s serial number, double-click text in that cell, then press **Cmd+A** on Mac or **Ctrl+A** elsewhere to select the whole cell. Column headings are unselectable.
 - On Chainlists and blueprint steps, hover over the doers to see full names, designations, photos and live status.
 - Files chosen in a form upload when you submit. Form files now use the `forms` folder in storage. Removing several files at once removes all the files you selected.
 - With **Independent Form** off, turn on **Forward Uploads** to copy earlier step files into the linked Start card’s preview. The copies stay there if the original files change or the parent row is deleted. Blueprint backups keep the setting, and older backups import with it off.

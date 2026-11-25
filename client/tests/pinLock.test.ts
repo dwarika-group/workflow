@@ -464,9 +464,13 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.dialog?.mode).toBe(SigninMode.PIN_GENERATE);
         expect(view.workspaceRendered).toBe(true);
         expect(view.dialog).toMatchObject({ showBranding: false, solidBackdrop: false });
-        await view.dialog!.onVerify!('0007');
+        expect(await view.dialog!.onVerify!('0007')).toBe(false);
+        expect(fake.setup).not.toHaveBeenCalled();
         view = render();
-        expect(fake.setup).toHaveBeenCalledExactlyOnceWith('0007', 'single-use-proof');
+        expect(view.dialog?.textData.serverMessage).toBe('Re-enter your PIN.');
+        expect(await view.dialog!.onVerify!('0007', '0007')).toBe(true);
+        view = render();
+        expect(fake.setup).toHaveBeenCalledExactlyOnceWith('0007', '0007', 'single-use-proof');
         expect(view.context.enabled).toBe(true);
         expect(view.context.locked).toBe(false);
     });
@@ -492,9 +496,9 @@ describe('PIN screen lock lifecycle', () => {
         expect(fake.verifyOtp).toHaveBeenCalledExactlyOnceWith(action, '4321');
         expect(view.dialog?.mode).toBe(SigninMode.PIN_GENERATE);
         expect(fake.save).not.toHaveBeenCalled();
-        await view.dialog!.onVerify!('0007');
+        expect(await view.dialog!.onVerify!('0007', '0007')).toBe(true);
         view = render();
-        expect(fake.save).toHaveBeenCalledExactlyOnceWith(action, '0007', 'single-use-proof');
+        expect(fake.save).toHaveBeenCalledExactlyOnceWith(action, '0007', '0007', 'single-use-proof');
         expect(fake.setup).not.toHaveBeenCalled();
         expect(view.context.locked).toBe(false);
         expect(JSON.parse(fake.values.get('auth:pinUnlock')!).pin_updated_at).toBe(nextMetadata.pin_updated_at);

@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, startTransition } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { Dayjs } from 'dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
@@ -83,7 +83,8 @@ export function useAnalyzeLayoutViewModel() {
         scoped.set(ScopedKey.dialog.range, rng.value);
     };
     const [date, setDate] = useState<Dayjs>(() => getDefaultDate('WEEKLY'));
-    const [result, setResult] = useState<PerformanceResult | null>(null);
+    const [report, setReport] = useState<{ key: string; result: PerformanceResult } | null>(null);
+    const result = report?.result ?? null;
     const reportRequestRef = useRef(0);
     const [filterOpen, setFilterOpen] = useState(false);
     const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.performance, TABS[0].id)));
@@ -97,7 +98,6 @@ export function useAnalyzeLayoutViewModel() {
     const [discreditForceEnable, setDiscreditForceEnable] = useState(false);
     const discreditServerErrors = useContentDialogServerErrors();
     const pendingDiscredits = useIdSet();
-    const [animKey, setAnimKey] = useState(0);
 
     const [discreditSearch, setDiscreditSearch] = useState<DiscreditSearchState | null>(null);
     const [discreditSearchQuery, setDiscreditSearchQuery] = useState('');
@@ -112,28 +112,26 @@ export function useAnalyzeLayoutViewModel() {
             const reportDate = dt.toISOString();
             const cacheKey = analyzeKey(emp.id, rng.value, reportDate);
             const cached = analyzeCacheRef.current.get(cacheKey);
-            setResult(cached ?? null);
-            if (cached) {
-                setAnimKey((key) => key + 1);
-            } else if (owner) {
+            setReport((current) =>
+                current?.key === cacheKey ? current : cached ? { key: cacheKey, result: cached } : null,
+            );
+            if (!cached && owner) {
                 void getCachedAnalyze(owner, emp.id, rng.value, reportDate).then((cachedResult) => {
                     if (!cachedResult || analyzeCacheRef.current.has(cacheKey) || request !== reportRequestRef.current)
                         return;
                     analyzeCacheRef.current.set(cacheKey, cachedResult);
-                    startTransition(() => {
-                        setResult(cachedResult);
-                        setAnimKey((key) => key + 1);
-                    });
+                    startTransition(() =>
+                        setReport((current) =>
+                            current?.key === cacheKey ? current : { key: cacheKey, result: cachedResult },
+                        ),
+                    );
                 });
             }
             void PerformanceService.getReport({ employeeId: emp.id, range: rng.value, date: reportDate })
                 .then((fresh) => {
                     if (request !== reportRequestRef.current) return;
                     analyzeCacheRef.current.set(cacheKey, fresh);
-                    startTransition(() => {
-                        setResult(fresh);
-                        setAnimKey((key) => key + 1);
-                    });
+                    startTransition(() => setReport({ key: cacheKey, result: fresh }));
                     if (owner) void cacheAnalyze(owner, emp.id, rng.value, reportDate, fresh);
                 })
                 .catch((error) => {
@@ -201,12 +199,6 @@ export function useAnalyzeLayoutViewModel() {
         if (!details?.hasNext || !employee) return;
         await fetchDetails(employee, range, date, details.page + 1);
     }, [details, employee, range, date, fetchDetails]);
-
-    useLayoutEffect(() => {
-        if (page !== 'PERFORMANCE') return;
-        if (result) setAnimKey((k) => k + 1);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page]);
 
     useEffect(() => {
         if (page !== 'PERFORMANCE' || !employee) return;
@@ -357,7 +349,7 @@ export function useAnalyzeLayoutViewModel() {
         setDetails(null);
         if (!emp) {
             reportRequestRef.current++;
-            setResult(null);
+            setReport(null);
             return;
         }
         doFetch(emp, rng, dt);
@@ -692,6 +684,7 @@ export function useAnalyzeLayoutViewModel() {
         range,
         date,
         result,
+        reportKey: report?.key,
         filterOpen,
         setFilterOpen,
         tab,
@@ -702,7 +695,6 @@ export function useAnalyzeLayoutViewModel() {
         discreditForceEnable,
         discreditServerErrors: discreditServerErrors.serverErrors,
         pendingDiscreditIds: pendingDiscredits.ids,
-        animKey,
         handleApply,
         handleOpenDiscreditDialog,
         handleDiscreditsSaved,

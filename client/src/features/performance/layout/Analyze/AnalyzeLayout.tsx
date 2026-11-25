@@ -21,6 +21,7 @@ export default function AnalyzeLayout() {
         range,
         date,
         result,
+        reportKey,
         filterOpen,
         setFilterOpen,
         tab,
@@ -31,7 +32,6 @@ export default function AnalyzeLayout() {
         liveDiscreditInitialInputs,
         discreditServerErrors,
         pendingDiscreditIds,
-        animKey,
         handleApply,
         handleOpenDiscreditDialog,
         handleDiscreditsSaved,
@@ -115,7 +115,7 @@ export default function AnalyzeLayout() {
         >
             {tab === 'ANALYZE' && result && employee && (
                 <Box sx={{ px: APP_SPACING }}>
-                    <Stack key={animKey} spacing={APP_SPACING} sx={{ pt: APP_SPACING, pb: `${fabClearancePx}px` }}>
+                    <Stack key={reportKey} spacing={APP_SPACING} sx={{ pt: APP_SPACING, pb: `${fabClearancePx}px` }}>
                         <GradeCard
                             employee={employee}
                             grade={displayGrade}

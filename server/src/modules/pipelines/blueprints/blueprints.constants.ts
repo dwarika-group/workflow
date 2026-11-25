@@ -50,6 +50,8 @@ export const BLUEPRINT_SELECT = {
     name: true,
     description: true,
     form: true,
+    created_at: true,
+    updated_at: true,
     steps: { select: STEP_SELECT, orderBy: { position: 'asc' as const } },
     linked_by_steps: {
         select: {

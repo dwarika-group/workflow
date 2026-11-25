@@ -56,6 +56,7 @@ import { RepeatingService } from 'features/pipelines/repeating/service/Repeating
 import { readTabId } from 'utils/tabs';
 import {
     TABS,
+    sortBlueprintsNewestFirst,
     toBlueprintDialogPayload,
     toLinkStepDialogPayload,
     toModifyProjectPayload,
@@ -237,7 +238,8 @@ export function usePipelinesLayoutViewModel() {
         let cancelled = false;
         getCachedBlueprints(ownerIdRef.current).then((cached) => {
             if (cancelled || hasFreshBlueprintsRef.current || cached.length === 0) return;
-            startTransition(() => setBlueprints(cached));
+            const ordered = sortBlueprintsNewestFirst(cached);
+            startTransition(() => setBlueprints(ordered));
         });
         return () => {
             cancelled = true;
@@ -477,7 +479,8 @@ export function usePipelinesLayoutViewModel() {
         PipelineService.getList()
             .then((list) => {
                 hasFreshBlueprintsRef.current = true;
-                startTransition(() => setBlueprints((prev) => replaceByIdStable(prev, list, jsonEqual)));
+                const ordered = sortBlueprintsNewestFirst(list);
+                startTransition(() => setBlueprints((prev) => replaceByIdStable(prev, ordered, jsonEqual)));
                 if (ownerIdRef.current) void reconcileCachedBlueprints(ownerIdRef.current, list);
             })
             .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load blueprints') }));

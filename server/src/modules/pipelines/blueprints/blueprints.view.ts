@@ -41,6 +41,8 @@ export const shapeBlueprint = (b: BlueprintRow) => ({
     name: b.name,
     description: b.description,
     form: b.form,
+    created_at: b.created_at,
+    updated_at: b.updated_at,
     steps: (b.steps ?? []).map(shapeStep),
     has_projects: (b._count?.projects ?? 0) > 0,
     parents: (b.linked_by_steps ?? []).map((s) => s.blueprint),

@@ -76,6 +76,21 @@ describe('employee note draft', () => {
         expect(notifyConflict).not.toHaveBeenCalled();
     });
 
+    it('keeps an edited note when the drawer is unmounted for a PIN lock', () => {
+        const { draft, persist } = openDraft();
+        const unsubscribe = draft.subscribe(vi.fn());
+        draft.setContent('edited before locking');
+        unsubscribe();
+        draft.receive('edited before locking');
+
+        const reopened = draft.getSnapshot();
+        expect(reopened.content).toBe('edited before locking');
+        expect(persist.mock.calls).toEqual([
+            ['edited before locking', true],
+            ['edited before locking', false],
+        ]);
+    });
+
     it('sends the result of undo even if an older echo happens to match it', () => {
         const { draft, persist, save } = openDraft();
         draft.setContent('A');

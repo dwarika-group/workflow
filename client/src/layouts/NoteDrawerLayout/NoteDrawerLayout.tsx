@@ -4,6 +4,7 @@ import { useTheme } from '@mui/material/styles';
 import { useIsDesktop } from 'hooks/useResponsive';
 import { DRAWER_WIDTH, paperSx } from './NoteDrawerLayout.model';
 import { useNoteDrawerViewModel } from './NoteDrawerLayout.viewmodel';
+import type { createNoteDraft } from './noteDraft';
 import { useNoteContext } from 'providers/NoteProvider';
 
 const RichNoteContent = lazy(() => import('components/NoteEditor/RichNoteContent'));
@@ -16,11 +17,11 @@ function NoteLoading() {
     );
 }
 
-export default memo(function NoteDrawerLayout() {
+export default memo(function NoteDrawerLayout({ draft }: { draft: ReturnType<typeof createNoteDraft> }) {
     const theme = useTheme();
     const isDesktop = useIsDesktop();
     const { isOpen: open, close: onClose } = useNoteContext();
-    const note = useNoteDrawerViewModel();
+    const note = useNoteDrawerViewModel(draft);
 
     const noteContent = (
         <Box

@@ -400,7 +400,7 @@ enum ChecklistPriority {
 model Employee {
   id                        String                      @id() @default(cuid())
   avatar_url                String?
-  note                      String?
+  note                      Json?                       @db.Json()
   pin_hash                  String?
   pin_updated_at            DateTime?
   name                      String                      @db.VarChar(100)

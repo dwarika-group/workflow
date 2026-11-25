@@ -16,9 +16,9 @@
 - At the bottom of the main menu, select your name or photo to see the build number, open **Preview**, manage your PIN or choose **Signout** if a PIN is set. Without a PIN, use the red **Signout** button beside your name. You can preview your own employee record even if you do not have access to Employees.
 - Employee photos show a live status dot wherever they appear. Green means **Online** (active in the last 5 minutes), amber means **Idle** (last active 5 to 15 minutes ago), and grey means **Offline**. Hover over a photo to see the status and, when available, how long the person has been offline.
 - The app sends status updates as soon as it records an employee’s activity. Open screens use that activity time to move the dot from **Online** to **Idle** to **Offline** without waiting for a scheduled check.
-- On a phone, use the left app bar button for the menu and the right one for Note. Both drawers remember your settings after you sign out. The search bar stays in place on pages without search and displays **Search is unavailable…**. **Select All** works on your typed search text and skips the hint.
+- On a phone, use the left app bar button for the menu and the right one for Note. Both drawers remember your settings after you sign out. The search bar stays in place on pages without search and displays **Search is unavailable…**. **Select All** works on your typed search text and skips the hint. Search no longer takes focus when you open the app or sign in.
 - Mobile drawers sit directly below the top bar. Your account row stays at the bottom of the menu as the module list scrolls.
-- The organization name stays in the app bar and on the sign-in screen. The app name appears in the browser tab, on the installed app and in email. The installed app uses colors from your light or dark theme.
+- The organization name stays in the app bar and on the sign-in screen. The titles beside both app bar photos now show up to 15 characters before an ellipsis. The app name appears in the browser tab, on the installed app and in email. The installed app uses colors from your light or dark theme.
 - On phones, the status bar matches the app bar while the app is unlocked. On the lock and sign-in screens it matches the page background. Both colors follow your light or dark theme.
 - An app update keeps you signed in while your session is still valid. If the app is still updating, wait for it to finish and reload if prompted.
 - Release 4 starts with fresh browser storage. You may need to choose your tabs and drawer settings again or unlock with your PIN. Server-saved notes carry over. Drafts and changes still waiting to sync stay in the browser storage used by the older release.
@@ -43,7 +43,7 @@
 - **Table** inserts three blank rows and three columns using your chosen text alignment. Select cells to align or indent them together, or apply a list to all of them. The column order stays fixed.
 - Inside a cell, **Table settings** lets you add or remove rows and columns repeatedly without reopening the menu. A table keeps its header and at least one body row. It can have up to 10 body rows and five columns.
 - Press **Enter** in the last cell to add a row when there is room. Table, divider, quote, heading and code-block commands are disabled inside cells.
-- Existing notes keep their formatting and save in the new format after you edit them. An unsent draft stays on your device if you lose your connection.
+- Note edits save to your device as you type, so your latest edits are there when you unlock the app. Unsent edits stay on your device if you lose your connection. The database now stores formatted notes as JSON and preserves older notes.
 
 ---
 

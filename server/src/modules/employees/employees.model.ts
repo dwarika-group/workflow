@@ -88,8 +88,26 @@ export const updateAvatarUrlRow = (id: string, url: string): Promise<AvatarEmplo
 export const findAvatarUrl = (id: string): Promise<{ avatar_url: string | null } | null> =>
     prisma.employee.findUnique({ where: { id }, select: { avatar_url: true } });
 
+const noteForStorage = (content: string): Prisma.InputJsonValue => {
+    if (!content.trimStart().startsWith('{')) return content;
+    try {
+        const parsed = JSON.parse(content);
+        if (
+            parsed?.format === 'workflow.note' &&
+            parsed.version === 1 &&
+            ['left', 'center', 'right', 'justify'].includes(parsed.alignment) &&
+            parsed.content?.type === 'doc'
+        ) {
+            return parsed as Prisma.InputJsonObject;
+        }
+    } catch {
+        // Legacy notes can contain arbitrary text.
+    }
+    return content;
+};
+
 export const updateNoteRow = (id: string, content: string) =>
-    prisma.employee.update({ where: { id }, data: { note: content } });
+    prisma.employee.update({ where: { id }, data: { note: noteForStorage(content) } });
 
 export const findConflicts = (
     where: Prisma.EmployeeWhereInput,

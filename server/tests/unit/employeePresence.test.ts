@@ -220,6 +220,7 @@ describe('employee presence data', () => {
             activities: [{ created_at: at }],
         };
         expect(shapeAuthEmployee(user)).toMatchObject({ ...expected[0], phone_code: '+44' });
+        expect(shapeAuthEmployee({ ...user, note: richTextNote }).note).toBe(JSON.stringify(richTextNote));
         expect(shapeAuthEmployee({ ...user, activities: [] })).toMatchObject({
             activity: { status: 'OFFLINE', expires_at: null },
             pin_enabled: false,
@@ -267,6 +268,13 @@ describe('employee presence data', () => {
     });
 });
 
+const richTextNote = {
+    format: 'workflow.note',
+    version: 1,
+    content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Updated note' }] }] },
+    alignment: 'left',
+};
+
 describe('activity tracking', () => {
     const request = (path: string, method = 'GET', user?: Request['user']) => {
         const res = new EventEmitter();
@@ -278,7 +286,10 @@ describe('activity tracking', () => {
     };
     const user = { id: 'recent' } as Request['user'];
 
-    it('tracks the authenticated note route once while saving the note and preserving directory caches', async () => {
+    it.each([
+        ['legacy', 'Updated note', 'Updated note'],
+        ['rich-text', JSON.stringify(richTextNote), richTextNote],
+    ])('tracks the authenticated note route once while saving a %s note', async (_format, content, storedNote) => {
         vi.useRealTimers();
         const app = express();
         app.use(trackActivity);
@@ -295,18 +306,18 @@ describe('activity tracking', () => {
             const response = await fetch(`http://127.0.0.1:${port}/api/v1/employees/me/note/modify`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': 'csrf-token' },
-                body: JSON.stringify({ content: 'Updated note' }),
+                body: JSON.stringify({ content }),
             });
             expect(response.status).toBe(200);
             await response.json();
             expect(mocks.updateEmployee).toHaveBeenCalledExactlyOnceWith({
                 where: { id: 'recent' },
-                data: { note: 'Updated note' },
+                data: { note: storedNote },
             });
             expect(mocks.invalidateUser).toHaveBeenCalledExactlyOnceWith('recent');
             expect(mocks.createActivity).toHaveBeenCalledTimes(1);
             expect(mocks.emitToUser).toHaveBeenCalledExactlyOnceWith('recent', 'employees:note:modify', {
-                content: 'Updated note',
+                content,
             });
             expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: [expected[0]] });
             expect(mocks.findMany).not.toHaveBeenCalled();

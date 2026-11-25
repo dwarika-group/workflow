@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import { useNavigationContext } from 'routes/NavigationContext';
 import MainDrawerLayout from 'layouts/MainDrawerLayout';
+import { useNoteDraft } from 'layouts/NoteDrawerLayout/NoteDrawerLayout.viewmodel';
 import { ToastProvider, ToastViewport } from 'providers/ToastProvider';
 import { PreviewProvider } from 'providers/PreviewProvider';
 import AppBarLayout from './AppBarLayout';
@@ -41,10 +42,11 @@ export function LayoutProvider({ children }: { children: ReactNode }) {
 function LayoutContent({ children }: { children: ReactNode }) {
     const { signoutDisabled, handleSignout } = useSessionSync();
     const { user } = useAuthContext();
+    const noteDraft = useNoteDraft();
     return (
         <PinProvider key={user?.id} onSignout={handleSignout} signoutDisabled={signoutDisabled}>
             <AppBarLayout />
-            <LayoutShell onSignout={handleSignout} signoutDisabled={signoutDisabled}>
+            <LayoutShell noteDraft={noteDraft} onSignout={handleSignout} signoutDisabled={signoutDisabled}>
                 {children}
             </LayoutShell>
             <ToastViewport />
@@ -54,10 +56,12 @@ function LayoutContent({ children }: { children: ReactNode }) {
 
 function LayoutShell({
     children,
+    noteDraft,
     onSignout,
     signoutDisabled,
 }: {
     children: ReactNode;
+    noteDraft: ReturnType<typeof useNoteDraft>;
     onSignout: () => void;
     signoutDisabled: boolean;
 }) {
@@ -112,7 +116,7 @@ function LayoutShell({
                     )}
                 </PreviewProvider>
                 <Suspense fallback={null}>
-                    <NoteDrawerLayout />
+                    <NoteDrawerLayout draft={noteDraft} />
                 </Suspense>
             </Box>
         </Box>

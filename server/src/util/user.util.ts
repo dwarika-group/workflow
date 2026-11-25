@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { singleFlight } from 'config/cache.config';
 import { compact } from './response.util';
@@ -27,7 +28,7 @@ interface DbUser {
     designation: string;
     avatar_url: string | null;
     settings: { name: string; status: boolean }[];
-    note: string | null;
+    note: Prisma.JsonValue;
     deleted_at: Date | null;
 }
 
@@ -40,7 +41,8 @@ export const buildUserShape = (dbUser: DbUser): AuthUser =>
             phone_code: dbUser.phone_code,
             designation: dbUser.designation,
             avatar_url: dbUser.avatar_url ?? undefined,
-            note: dbUser.note ?? '',
+            note:
+                typeof dbUser.note === 'string' ? dbUser.note : dbUser.note === null ? '' : JSON.stringify(dbUser.note),
             is_owner: readSetting(dbUser.settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
             deleted_at: dbUser.deleted_at,
         }),

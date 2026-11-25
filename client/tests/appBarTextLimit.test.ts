@@ -5,13 +5,13 @@ vi.mock('@mui/icons-material/LogoutTwoTone', () => ({ default: () => null }));
 vi.mock('@mui/icons-material/StickyNote2TwoTone', () => ({ default: () => null }));
 
 describe('app bar text limit', () => {
-    it('keeps a main text of up to 14 characters as it is', () => {
+    it('keeps a main text of up to 15 characters as it is', () => {
         expect(shortenAppBarTitle('Dwarika Group')).toBe('Dwarika Group');
-        expect(shortenAppBarTitle('Rahul Dasgupta')).toBe('Rahul Dasgupta');
+        expect(shortenAppBarTitle('Engineering Lab')).toBe('Engineering Lab');
     });
 
-    it('cuts a longer main text to 14 characters and adds an ellipsis', () => {
-        expect(shortenAppBarTitle('[Local] Dwarika Group')).toBe('[Local] Dwarik…');
+    it('cuts a longer main text to 15 characters and adds an ellipsis', () => {
+        expect(shortenAppBarTitle('[Local] Dwarika Group')).toBe('[Local] Dwarika…');
         expect(shortenAppBarTitle('Mohammed Wasim Akram')).toBe('Mohammed Wasim…');
     });
 
@@ -25,7 +25,7 @@ describe('app bar text limit', () => {
     });
 
     it('does not leave a space before the ellipsis', () => {
-        expect(shortenAppBarTitle('Administrator Head')).toBe('Administrator…');
+        expect(shortenAppBarTitle('EngineeringLab Team')).toBe('EngineeringLab…');
         expect(shortenAppBarSubtitle('Assistant Manager Sales')).toBe('Assistant Manager…');
     });
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useIsBusy } from 'services/apiClient';
 import { useMenuContext } from 'providers/MenuProvider';
@@ -32,10 +32,6 @@ export function useAppBarLayoutViewModel(isDesktop: boolean) {
     const avatarSrc = user?.avatar_url;
     const inputRef = useRef<HTMLInputElement>(null);
     const showBusy = useBusyIndicator(isBusy);
-
-    useEffect(() => {
-        inputRef.current?.focus();
-    }, []);
 
     const handleToggleMain = () => {
         if (!mainMenuOpen && !isDesktop) closeNote();

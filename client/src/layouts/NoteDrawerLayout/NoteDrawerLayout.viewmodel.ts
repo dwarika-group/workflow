@@ -19,7 +19,7 @@ function readLocalDraft(raw: string): string | null {
     }
 }
 
-export function useNoteDrawerViewModel() {
+export function useNoteDraft() {
     const { user } = useAuthContext();
     const scoped = useScopedStorage();
     const notifyConflict = useChangedElsewhereNotice();
@@ -56,7 +56,6 @@ export function useNoteDrawerViewModel() {
         setSession(activeSession);
     }
     const { draft } = activeSession;
-    const { content, alignment } = useSyncExternalStore(draft.subscribe, draft.getSnapshot, draft.getSnapshot);
 
     useEffect(() => {
         draft.start();
@@ -83,6 +82,11 @@ export function useNoteDrawerViewModel() {
 
     useSocketEvents({ 'employees:note:modify': ({ content }) => draft.receive(content) }, [draft]);
 
+    return draft;
+}
+
+export function useNoteDrawerViewModel(draft: ReturnType<typeof createNoteDraft>) {
+    const { content, alignment } = useSyncExternalStore(draft.subscribe, draft.getSnapshot, draft.getSnapshot);
     return {
         content,
         setContent: draft.setContent,

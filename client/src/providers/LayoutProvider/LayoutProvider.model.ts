@@ -24,7 +24,7 @@ export const FAB_GAP_MOBILE = APP_SPACING.xs * 8;
 export const DESKTOP_TOAST_HEIGHT = MOBILE_TOAST_HEIGHT - FAB_GAP_MOBILE + FAB_GAP;
 export const FAB_HEIGHT_PX = 56;
 
-const APPBAR_TITLE_MAX_CHARS = 14;
+const APPBAR_TITLE_MAX_CHARS = 15;
 const APPBAR_SUBTITLE_MAX_CHARS = 18;
 
 export const shortenAppBarTitle = (text = ''): string => shortenText(text, APPBAR_TITLE_MAX_CHARS);

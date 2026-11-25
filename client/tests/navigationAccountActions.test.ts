@@ -70,7 +70,8 @@ vi.mock('@mui/material', async () => {
     const { createElement } = await import('react');
     const container = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
     return {
-        AppBar: container,
+        AppBar: ({ children, sx }: { children?: ReactNode; sx: { zIndex: number } }) =>
+            createElement('div', { 'data-app-bar-z-index': sx.zIndex }, children),
         Avatar: ({ src }: { src?: string }) => createElement('span', { 'data-avatar-src': src }),
         Box: container,
         InputAdornment: container,
@@ -224,6 +225,7 @@ describe('profile and signout actions', () => {
         state.mainMenuOpen = open;
         state.noteMenuOpen = open;
         const html = renderAppBar();
+        expect(html).toContain('data-app-bar-z-index="1403"');
         expect(html).not.toContain('data-employee-avatar');
         expect(html).not.toContain('data-avatar-src');
         expect(html).not.toContain('aria-label="Account"');
@@ -245,6 +247,7 @@ describe('profile and signout actions', () => {
         const html = renderAppBar();
         expect(html).toContain('data-employee-avatar="self"');
         expect(html).toContain('data-avatar-src="/favicon.svg"');
+        expect(html).toContain('data-app-bar-z-index="1201"');
         expect(state.tooltipButtons.map(({ label }) => label)).toEqual(['Open menu', 'Open note']);
     });
 

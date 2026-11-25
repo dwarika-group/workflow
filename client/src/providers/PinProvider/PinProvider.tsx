@@ -9,6 +9,7 @@ import { PinService } from 'services/PinService';
 import type { PinMetadata, PinOtpAction } from 'services/PinService';
 import { failureMessage } from 'services/apiClient';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
+import { MobileStatusBar } from 'providers/LayoutProvider/MobileStatusBar';
 import { hasPinUnlock, readPinReceipt } from './pinLock';
 import type { PinUnlockReceipt } from './pinLock';
 
@@ -270,9 +271,11 @@ export function PinProvider({
                   setError('');
               }
             : undefined;
+    const appBarVisible = !authScreenOpen && !locked;
     return (
         <PinContext.Provider value={context}>
-            {!authScreenOpen && !locked && children}
+            <MobileStatusBar appBarVisible={appBarVisible} />
+            {appBarVisible && children}
             {!authScreenOpen && pinScreenOpen && (
                 <Suspense fallback={null}>
                     <SigninDialog

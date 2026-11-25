@@ -1,4 +1,3 @@
-import { StatusBarBackdrop } from '../StatusBarBackdrop';
 import { Dialog, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { formatCountdown } from 'utils/dayjs';
@@ -15,7 +14,7 @@ export function RestrictDialog({ isOpen, message, releasedAt, onExhaust }: Restr
             maxWidth="xs"
             fullWidth
             sx={{ zIndex: theme.zIndex.tooltip + 1 }}
-            slotProps={{ backdrop: { children: <StatusBarBackdrop />, sx: { bgcolor: 'background.default' } } }}
+            slotProps={{ backdrop: { sx: { bgcolor: 'background.default' } } }}
         >
             <DialogTitle>Just a moment</DialogTitle>
             <DialogContent>

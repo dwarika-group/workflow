@@ -139,6 +139,7 @@ type View = {
     context: { enabled: boolean; locked: boolean; lock: () => void; change: () => void; remove: () => void };
     dialog: SigninDialogProps | null;
     workspaceRendered: boolean;
+    statusBarMatchesAppBar: boolean;
 };
 
 function findProps(node: unknown, match: (props: Record<string, unknown>) => boolean): Record<string, unknown> | null {
@@ -163,8 +164,10 @@ function render(): View {
     const context = root.props.value as View['context'];
     const dialog = findProps(root, (props) => typeof props.onVerify === 'function') as View['dialog'];
     const workspaceRendered = Boolean(findProps(root, (props) => props.id === 'private-workspace'));
+    const statusBar = findProps(root, (props) => typeof props.appBarVisible === 'boolean');
+    if (!statusBar) throw new Error('Missing mobile status bar');
     fake.effects.splice(0).forEach((effect) => effect());
-    return { context, dialog, workspaceRendered };
+    return { context, dialog, workspaceRendered, statusBarMatchesAppBar: statusBar.appBarVisible as boolean };
 }
 
 async function settle() {
@@ -310,11 +313,16 @@ describe('PIN screen lock lifecycle', () => {
     it('clears the receipt and immediately locks on the manual lock action', async () => {
         storeReceipt();
         let view = render();
+        expect(view.statusBarMatchesAppBar).toBe(true);
         await settle();
         view.context.lock();
         view = render();
         expect(view.context.locked).toBe(true);
+        expect(view.statusBarMatchesAppBar).toBe(false);
         expect(fake.values.has('auth:pinUnlock')).toBe(false);
+
+        await view.dialog!.onVerify!('0123');
+        expect(render().statusBarMatchesAppBar).toBe(true);
     });
 
     it('invalidates the current receipt when the PIN changes on another device', async () => {

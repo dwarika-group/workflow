@@ -11,6 +11,7 @@ import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import { light, dark, globalCss } from './config/theme';
 import { LayoutProvider } from './providers/LayoutProvider';
+import { MobileStatusBar } from './providers/LayoutProvider/MobileStatusBar';
 import { useHeldModules } from './providers/ToastProvider';
 import { AuthProvider, useAuthContext, useMyPermissions, hasModuleAccess } from './providers/AuthProvider';
 import { EmployeeProvider } from './providers/EmployeeProvider';
@@ -151,7 +152,7 @@ function ModulePages() {
 function Root() {
     const { user } = useAuthContext();
 
-    if (!user) return null;
+    if (!user) return <MobileStatusBar />;
 
     return (
         <LayoutProvider>

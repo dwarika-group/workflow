@@ -1,9 +1,19 @@
+import { getOverlayAlpha } from '@mui/material/styles';
+import type { Theme } from '@mui/material/styles';
+import { blend } from '@mui/system';
 import { APP_SPACING } from 'config/theme';
 import { shortenText } from 'utils/name';
 import type { SearchFilters } from './LayoutProvider.types';
 
 export const APPBAR_HEIGHT = 64;
 export const APPBAR_HEIGHT_MOBILE = 56;
+export const APP_BAR_ELEVATION = 2;
+
+export const appBarBackground = ({ palette }: Theme): string =>
+    palette.mode === 'dark'
+        ? blend(palette.background.paper, '#fff', getOverlayAlpha(APP_BAR_ELEVATION))
+        : palette.primary.main;
+
 export const MIN_BUSY_MS = 3000;
 
 export const BOTTOM_NAV_HEIGHT = 56;

@@ -1,7 +1,5 @@
-import { useLayoutEffect } from 'react';
 import { AppBar, Avatar, Box, InputAdornment, InputBase, LinearProgress, Toolbar, Typography } from '@mui/material';
-import { getOverlayAlpha, useTheme, styled } from '@mui/material/styles';
-import { blend } from '@mui/system';
+import { useTheme, styled } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import MenuIcon from '@mui/icons-material/MenuTwoTone';
 import SearchIcon from '@mui/icons-material/SearchTwoTone';
@@ -11,6 +9,8 @@ import { EmployeeAvatar, TooltipButton } from 'components';
 import { SearchFilterDialog } from './SearchFilterDialog';
 import { SearchHistoryDropdown } from './SearchHistoryDropdown';
 import {
+    APP_BAR_ELEVATION,
+    appBarBackground,
     APPBAR_HEIGHT,
     APPBAR_HEIGHT_MOBILE,
     avatarSx,
@@ -18,8 +18,6 @@ import {
     shortenAppBarSubtitle,
 } from './LayoutProvider.model';
 import { useAppBarLayoutViewModel } from './AppBarLayout.viewmodel';
-
-const APP_BAR_ELEVATION = 2;
 
 const Search = styled('div')(({ theme }) => ({
     position: 'relative',
@@ -58,24 +56,7 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
 export default function AppBarLayout() {
     const theme = useTheme();
     const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
-    const { mode, background, primary } = theme.palette;
-    const toolbarColor =
-        mode === 'dark' ? blend(background.paper, '#fff', getOverlayAlpha(APP_BAR_ELEVATION)) : primary.main;
-
-    useLayoutEffect(() => {
-        if (isDesktop) return;
-
-        const meta = document.querySelector<HTMLMetaElement>(
-            `meta[name="theme-color"][media="(prefers-color-scheme: ${mode})"]`,
-        );
-        if (!meta) return;
-
-        const previous = meta.content;
-        meta.content = toolbarColor;
-        return () => {
-            meta.content = previous;
-        };
-    }, [isDesktop, mode, toolbarColor]);
+    const toolbarColor = appBarBackground(theme);
     const {
         mainMenuOpen,
         noteMenuOpen,
@@ -199,11 +180,8 @@ export default function AppBarLayout() {
                     bgcolor: toolbarColor,
                     backgroundImage: 'none',
                 },
-                zIndex: isDesktop
-                    ? theme.zIndex.drawer + 1
-                    : mainMenuOpen || noteMenuOpen
-                      ? theme.zIndex.snackbar + 3
-                      : theme.zIndex.snackbar,
+                // Temporary drawers keep their backdrops mounted through the exit transition.
+                zIndex: isDesktop ? theme.zIndex.drawer + 1 : theme.zIndex.snackbar + 3,
             }}
         >
             <Toolbar

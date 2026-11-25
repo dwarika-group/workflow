@@ -125,7 +125,7 @@ const guides: GuideDefinition[] = [
         title: 'Release 4',
         description:
             'See who is online, lock the app with a PIN and format notes as you type. Review received and delegated work side by side.',
-        date: '19-11-2026',
+        date: '28-11-2026',
         file: 'release-4.md',
         chapters: 6,
         type: 'changelog',

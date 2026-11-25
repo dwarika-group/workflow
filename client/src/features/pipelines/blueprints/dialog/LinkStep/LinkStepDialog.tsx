@@ -127,6 +127,8 @@ export default function LinkStepDialog(props: LinkStepDialogProps) {
         setSettingAsyncMode,
         setting_independent_form,
         setSettingIndependentForm,
+        setting_forward_uploads,
+        setSettingForwardUploads,
         settingCustomColumns,
         setSettingCustomColumns,
         nameError,
@@ -151,6 +153,7 @@ export default function LinkStepDialog(props: LinkStepDialogProps) {
     const bindings: Record<LinkStepSettingKey, { checked: boolean; onChange: (checked: boolean) => void }> = {
         async: { checked: setting_async_mode, onChange: setSettingAsyncMode },
         independentForm: { checked: setting_independent_form, onChange: setSettingIndependentForm },
+        forwardUploads: { checked: setting_forward_uploads, onChange: setSettingForwardUploads },
         customColumns: { checked: settingCustomColumns, onChange: setSettingCustomColumns },
     };
 
@@ -276,6 +279,7 @@ export default function LinkStepDialog(props: LinkStepDialogProps) {
                                 disabled={
                                     isView ||
                                     (setting.key === 'async' && setting_independent_form) ||
+                                    (setting.key === 'forwardUploads' && setting_independent_form) ||
                                     (setting.key === 'customColumns' && !setting_independent_form)
                                 }
                                 label={setting.name}

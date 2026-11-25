@@ -21,6 +21,7 @@ export const shapeStep = (s: StepRow) => {
         setting_additional_duration: settings.setting_additional_duration,
         setting_utility_mode: settings.setting_utility_mode,
         setting_independent_form: settings.setting_independent_form,
+        setting_forward_uploads: settings.setting_forward_uploads,
         formula_data: s.formula_data,
         setting_yes_action: settings.setting_yes_action,
         setting_yes_jump_step_id: settings.setting_yes_jump_step_id,

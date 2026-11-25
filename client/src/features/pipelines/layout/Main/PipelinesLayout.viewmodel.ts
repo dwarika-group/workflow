@@ -1257,14 +1257,7 @@ export function usePipelinesLayoutViewModel() {
             setLinkStepDialogMode('view');
             setLinkStepDialogFormType('modify');
             setLinkStepDialogContext({ blueprintId, stepId: step.id });
-            setLinkStepViewRecord({
-                name: step.name,
-                color: step.color,
-                linkBlueprintId: step.link_blueprint?.id ?? '',
-                setting_async_mode: step.setting_async_mode,
-                setting_independent_form: step.setting_independent_form,
-                formula_data: step.formula_data,
-            });
+            setLinkStepViewRecord(toLinkStepDialogPayload(step));
             setLinkStepDialogNumber(step.position + 1);
             setLinkStepDialogOpen(true);
         });
@@ -1513,6 +1506,7 @@ export function usePipelinesLayoutViewModel() {
             setting_additional_duration: payload.setting_additional_duration,
             setting_utility_mode: payload.setting_utility_mode,
             setting_independent_form: false,
+            setting_forward_uploads: false,
             formula_data: null,
             setting_yes_action: payload.setting_yes_action,
             setting_yes_jump_step_id: payload.setting_yes_jump_step_id,
@@ -1602,6 +1596,7 @@ export function usePipelinesLayoutViewModel() {
             link_blueprint_id: payload.linkBlueprintId,
             setting_async_mode: payload.setting_async_mode,
             setting_independent_form: payload.setting_independent_form,
+            setting_forward_uploads: payload.setting_forward_uploads,
             formula_data: payload.formula_data,
         };
         const link_blueprint = blueprints.find((b) => b.id === payload.linkBlueprintId);
@@ -1619,6 +1614,7 @@ export function usePipelinesLayoutViewModel() {
                 link_blueprint: linkBlueprintRef,
                 setting_async_mode: payload.setting_async_mode,
                 setting_independent_form: payload.setting_independent_form,
+                setting_forward_uploads: payload.setting_forward_uploads,
                 formula_data: payload.formula_data,
             };
 
@@ -1743,6 +1739,7 @@ export function usePipelinesLayoutViewModel() {
             setting_additional_duration: false,
             setting_utility_mode: false,
             setting_independent_form: payload.setting_independent_form,
+            setting_forward_uploads: payload.setting_forward_uploads,
             formula_data: payload.formula_data,
             setting_yes_action: 'CONTINUE_NEXT',
             setting_yes_jump_step_id: null,

@@ -60,6 +60,7 @@ interface LinkStepPayload {
     link_blueprint_id: string;
     setting_async_mode: boolean;
     setting_independent_form: boolean;
+    setting_forward_uploads: boolean;
     formula_data: FormulaField[] | null;
 }
 

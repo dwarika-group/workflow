@@ -45,6 +45,7 @@
 - Scroll vertically over a start card or a Link step to move through the timeline. If the form answers under the pointer are wider than their card, the same wheel gesture scrolls those answers sideways. You can select and copy the form text. Timeline remarks are plain text and can still have multiple lines.
 - On Chainlists and blueprint steps, hover over the doers to see full names, designations, photos and live status.
 - Files chosen in a form upload when you submit. Form files now use the `forms` folder in storage. Removing several files at once removes all the files you selected.
+- With **Independent Form** off, turn on **Forward Uploads** to copy earlier step files into the linked Start card’s preview. The copies stay there if the original files change or the parent row is deleted.
 - Link step formulas can use `TINT.E`, `TINT.W` and `TINT.S` for the theme’s error, warning and success colors.
 - Adding or removing a blueprint step updates your timeline during the Undo countdown. Undo restores the previous view. Turning on **Utility Mode** on an existing step enables **Save**.
 

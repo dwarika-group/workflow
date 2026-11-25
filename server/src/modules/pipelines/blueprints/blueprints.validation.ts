@@ -246,6 +246,7 @@ const linkStepFieldsSchema = z.object({
     link_blueprint_id: z.string().cuid(),
     setting_async_mode: z.boolean().default(false),
     setting_independent_form: z.boolean().default(false),
+    setting_forward_uploads: z.boolean().default(false),
     formula_data: formulaArraySchema,
 });
 
@@ -271,6 +272,10 @@ const stepCreateSchema = z
             step.formula_data.length === 0,
         { message: 'Computed columns require Independent Form.', path: ['formula_data'] },
     )
+    .refine((step) => step.type !== 'LINK' || !step.setting_independent_form || !step.setting_forward_uploads, {
+        message: 'Turn off Independent Form to forward uploads.',
+        path: ['setting_forward_uploads'],
+    })
     .refine((step) => step.type !== 'STEP' || hasStepDuration(step), {
         message: 'Minimum duration is 1 minute.',
         path: ['duration'],
@@ -344,6 +349,10 @@ const importStepSchema = z
             step.formula_data.length === 0,
         { message: 'Computed columns require Independent Form.', path: ['formula_data'] },
     )
+    .refine((step) => step.type !== 'LINK' || !step.setting_independent_form || !step.setting_forward_uploads, {
+        message: 'Turn off Independent Form to forward uploads.',
+        path: ['setting_forward_uploads'],
+    })
     .refine((step) => step.type !== 'STEP' || hasStepDuration(step), {
         message: 'Minimum duration is 1 minute.',
         path: ['duration'],

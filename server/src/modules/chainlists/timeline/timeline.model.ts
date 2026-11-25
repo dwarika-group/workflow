@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { err } from 'util/errors.util';
+import logger from 'util/logger.util';
+import { deleteAllChainlistFiles } from 'util/storage.util';
 import { BLUEPRINT_SELECT, CHAIN_STEP_SELECT, PROJECT_SELECT, TASK_SELECT, ROW_SELECT } from './timeline.constants';
 import {
     createLinkState,
@@ -9,7 +11,7 @@ import {
     chooseTaskDoer,
     reconcileCascadeRows,
 } from './timeline.cascade';
-import type { CascadeRow, CascadeContext, CascadeStep } from './timeline.cascade';
+import type { CascadeRow, CascadeContext, CascadeState, CascadeStep } from './timeline.cascade';
 import { propagateStartCardToParents, reverseStartCardFromParents } from './timeline.propagate';
 import {
     INDEPENDENT_FORM_ROWS_SELECT,
@@ -39,6 +41,18 @@ export type TaskRow = Prisma.ChainlistRowTaskGetPayload<{ select: typeof TASK_SE
 export type RowRow = Prisma.ChainlistRowGetPayload<{ select: typeof ROW_SELECT }>;
 
 const dedupeTasks = (tasks: TaskRow[]): TaskRow[] => [...new Map(tasks.map((t) => [t.id, t])).values()];
+
+const withCascadeTransaction = async <T>(run: (tx: Prisma.TransactionClient, state: CascadeState) => Promise<T>) => {
+    const state = createLinkState();
+    try {
+        return await prisma.$transaction((tx) => run(tx, state));
+    } catch (error) {
+        await deleteAllChainlistFiles('form', state.forwardedFileUrls).catch((cleanupError: unknown) => {
+            logger.error(`[Storage] Failed to clean up forwarded uploads: ${String(cleanupError)}`);
+        });
+        throw error;
+    }
+};
 
 const rowOrderBy = (order: string): Prisma.ChainlistRowOrderByWithRelationInput[] => {
     const direction = order === 'OLDEST' ? 'asc' : 'desc';
@@ -287,7 +301,7 @@ export const createTimelineRowWithCascade = ({
     formData,
     serialNumberOverride = null,
 }: CreateRowWithCascadeInput) =>
-    prisma.$transaction(async (tx) => {
+    withCascadeTransaction(async (tx, state) => {
         const current = await tx.pipelineProject.findUnique({
             where: { id: project_id },
             select: { start_number: true, blueprint_id: true },
@@ -332,7 +346,6 @@ export const createTimelineRowWithCascade = ({
             select: ROW_SELECT,
         });
 
-        const state = createLinkState();
         const firstStep = steps[0]!;
         state.updated.push(row.tasks[0]!);
         state.updated.push(...(await propagateStartCardToParents(tx, row)));
@@ -367,18 +380,6 @@ export const createTimelineRowWithCascade = ({
             startNumberPopped,
             updatedTasks: dedupeTasks(state.updated),
         };
-    });
-
-export const findRowForAttachment = (id: string) =>
-    prisma.chainlistRow.findUnique({
-        where: { id },
-        select: {
-            id: true,
-            project_id: true,
-            blueprint_id: true,
-            form_data: true,
-            blueprint: { select: { form: true } },
-        },
     });
 
 const lockRow = (tx: Prisma.TransactionClient, id: string) =>
@@ -533,7 +534,7 @@ export const resolveTaskWithCascade = (
     ctx: CascadeContext,
     settleAttachments: (attachments: TaskAttachment[]) => TaskAttachment[] | undefined,
 ) =>
-    prisma.$transaction(async (tx) => {
+    withCascadeTransaction(async (tx, state) => {
         const locked = await readLockedTask(tx, id);
         const attachments =
             locked && !locked.completed_at && !locked.cancelled_at
@@ -548,8 +549,6 @@ export const resolveTaskWithCascade = (
         });
         if (result.count === 0) throw err('Task has already been resolved.', 409);
         const task = await tx.chainlistRowTask.findUniqueOrThrow({ where: { id }, select: TASK_SELECT });
-        const state = createLinkState();
-
         if (ctx.stepAsyncMode) {
             state.updated.push(task);
             reconcileCascadeRows(state);
@@ -677,8 +676,7 @@ export const findLastExecutedStepState = (rowId: string, position: number) =>
         .then((task) => task && withTaskStepSettings(task));
 
 export const resolveChooseDoor = (id: string, doerChoice: DoerChoice, ctx: CascadeContext) =>
-    prisma.$transaction(async (tx) => {
-        const state = createLinkState();
+    withCascadeTransaction(async (tx, state) => {
         await chooseTaskDoer(tx, { ...ctx, taskId: id }, doerChoice, state);
         reconcileCascadeRows(state);
         return {

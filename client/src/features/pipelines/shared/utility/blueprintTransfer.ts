@@ -48,6 +48,7 @@ export interface BlueprintExportLinkStep {
     link_index: number;
     setting_async_mode: boolean;
     setting_independent_form: boolean;
+    setting_forward_uploads?: boolean;
     formula_data: FormulaField[] | null;
 }
 
@@ -94,6 +95,7 @@ export function buildBlueprintExport(
                               link_index: s.link_blueprint ? (indexById.get(s.link_blueprint.id) ?? -1) : -1,
                               setting_async_mode: s.setting_async_mode,
                               setting_independent_form: s.setting_independent_form,
+                              setting_forward_uploads: s.setting_forward_uploads ?? false,
                               formula_data: s.formula_data,
                           }
                         : {
@@ -264,6 +266,9 @@ export function validateBlueprintImport(
                 errors.push(`${prefix}: invalid step color.`);
             }
             if (step.type === 'LINK') {
+                if (step.setting_independent_form && step.setting_forward_uploads) {
+                    errors.push(`${prefix}: turn off Independent Form to forward uploads.`);
+                }
                 if (!Number.isInteger(step.link_index) || step.link_index < 0 || step.link_index >= items.length) {
                     errors.push(`${prefix}: invalid link reference.`);
                     return;
@@ -347,6 +352,7 @@ export function buildOptimisticSteps(
                 setting_additional_duration: false,
                 setting_utility_mode: false,
                 setting_independent_form: step.setting_independent_form,
+                setting_forward_uploads: !step.setting_independent_form && (step.setting_forward_uploads ?? false),
                 formula_data: step.formula_data,
                 setting_yes_action: 'CONTINUE_NEXT',
                 setting_yes_jump_step_id: null,
@@ -391,6 +397,7 @@ export function buildOptimisticSteps(
             setting_additional_duration: step.setting_additional_duration,
             setting_utility_mode: step.setting_utility_mode ?? false,
             setting_independent_form: false,
+            setting_forward_uploads: false,
             formula_data: null,
             setting_yes_action:
                 step.setting_yes_action === 'CONTINUE_JUMP' && !yesJumpStepId

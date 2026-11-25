@@ -29,6 +29,7 @@ export interface PipelineStep {
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;
     setting_independent_form: boolean;
+    setting_forward_uploads: boolean;
     formula_data: FormulaField[] | null;
     setting_yes_action: PipelineStepAction;
     setting_yes_jump_step_id: string | null;

@@ -87,6 +87,7 @@ export const toLinkStepDialogPayload = (step: PipelineStep): LinkStepDialogPaylo
     linkBlueprintId: step.link_blueprint?.id ?? '',
     setting_async_mode: step.setting_async_mode,
     setting_independent_form: step.setting_independent_form,
+    setting_forward_uploads: step.setting_forward_uploads ?? false,
     formula_data: step.formula_data,
 });
 

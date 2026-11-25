@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
     buildBlueprintExport,
     buildOptimisticSteps,
+    parseBlueprintImportFile,
     validateBlueprintImport,
 } from 'features/pipelines/shared/utility/blueprintTransfer';
 import type {
@@ -37,6 +38,7 @@ const step = (blueprint: string, position: number, overrides: Partial<PipelineSt
     setting_additional_duration: false,
     setting_utility_mode: false,
     setting_independent_form: false,
+    setting_forward_uploads: false,
     formula_data: null,
     setting_yes_action: 'CONTINUE_NEXT',
     setting_yes_jump_step_id: null,
@@ -143,7 +145,12 @@ describe('blueprint export', () => {
             .forEach((s) => {
                 const exported = exportedMain!.steps[s.position] as unknown as Record<string, unknown>;
                 for (const key of settingKeys(s)) {
-                    if (key === 'setting_independent_form' || key === 'formula_data') continue;
+                    if (
+                        key === 'setting_independent_form' ||
+                        key === 'setting_forward_uploads' ||
+                        key === 'formula_data'
+                    )
+                        continue;
                     if (key.endsWith('_jump_step_id')) {
                         const positionKey = key.replace('_jump_step_id', '_jump_step_position');
                         const jumpTo = s[key] as string | null;
@@ -166,12 +173,33 @@ describe('blueprint export', () => {
             link_index: 1,
             setting_async_mode: true,
             setting_independent_form: true,
+            setting_forward_uploads: false,
             formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
         });
     });
 
     it('produces a file that passes the import checks', () => {
         expect(validateBlueprintImport(file, [], [DOER])).toEqual([]);
+    });
+
+    it('preserves Forward Uploads through export and import', async () => {
+        const link = step('main', 1, {
+            type: 'LINK',
+            duration: 0,
+            setting_independent_form: false,
+            setting_forward_uploads: true,
+            link_blueprint: { id: target.id, name: target.name },
+        });
+        const parent = { ...main, form: [main.form[0]!], steps: [step('main', 0), link] };
+        const child = { ...target, form: [target.form[0]!] };
+        const exported = buildBlueprintExport(parent.id, [parent, child], [DOER]);
+        const imported = await parseBlueprintImportFile(new File([JSON.stringify(exported)], 'family.blueprint.json'));
+        expect(imported.blueprints[0]!.steps[1]).toMatchObject({ setting_forward_uploads: true });
+        expect(validateBlueprintImport(imported, [], [DOER])).toEqual([]);
+        const restored = buildOptimisticSteps(imported.blueprints[0]!, 0, ['main', 'target'], imported.blueprints, [
+            DOER,
+        ]);
+        expect(restored[1]).toMatchObject({ setting_forward_uploads: true });
     });
 });
 

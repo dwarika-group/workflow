@@ -84,6 +84,7 @@ describe('pipelines dialog payloads', () => {
             linkBlueprintId: 'b2',
             setting_async_mode: false,
             setting_independent_form: true,
+            setting_forward_uploads: false,
             formula_data: [{ label: 'Total', formula: 'a+b' }],
         });
         expect(toLinkStepDialogPayload({ link_blueprint: null } as never).linkBlueprintId).toBe('');

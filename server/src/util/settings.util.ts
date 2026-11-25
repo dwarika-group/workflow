@@ -46,6 +46,7 @@ export const STEP_FLAG_KEYS = {
     ADDITIONAL_DURATION: 'setting_additional_duration',
     UTILITY_MODE: 'setting_utility_mode',
     INDEPENDENT_FORM: 'setting_independent_form',
+    FORWARD_UPLOADS: 'setting_forward_uploads',
 } as const satisfies Record<StepFlagName, string>;
 
 export const STEP_FLAG_NAMES = Object.keys(STEP_FLAG_KEYS) as StepFlagName[];

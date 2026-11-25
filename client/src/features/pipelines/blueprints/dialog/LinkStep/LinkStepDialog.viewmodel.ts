@@ -30,6 +30,7 @@ interface DirtySnapshot {
     linkBlueprintId: string;
     setting_async_mode: boolean;
     setting_independent_form: boolean;
+    setting_forward_uploads: boolean;
     settingCustomColumns: boolean;
     formula_data: FormulaField[];
 }
@@ -40,6 +41,7 @@ const EMPTY_SNAPSHOT: DirtySnapshot = {
     linkBlueprintId: '',
     setting_async_mode: false,
     setting_independent_form: false,
+    setting_forward_uploads: false,
     settingCustomColumns: false,
     formula_data: [],
 };
@@ -73,6 +75,7 @@ export function useLinkStepDialogViewModel({
     const [linkBlueprintId, setLinkBlueprintId] = useState('');
     const [setting_async_mode, setSettingAsyncMode] = useState(false);
     const [setting_independent_form, setSettingIndependentFormRaw] = useState(false);
+    const [setting_forward_uploads, setSettingForwardUploads] = useState(false);
     const [settingCustomColumns, setSettingCustomColumnsRaw] = useState(false);
     const [nameError, setNameError] = useState(false);
     const [linkBlueprintIdError, setLinkBlueprintIdError] = useState(false);
@@ -96,8 +99,10 @@ export function useLinkStepDialogViewModel({
 
     const setSettingIndependentForm = (checked: boolean) => {
         setSettingIndependentFormRaw(checked);
-        if (checked) setSettingAsyncMode(true);
-        else setSettingCustomColumns(false);
+        if (checked) {
+            setSettingAsyncMode(true);
+            setSettingForwardUploads(false);
+        } else setSettingCustomColumns(false);
     };
 
     const dirtyCheckRef = useRef<() => boolean>(() => false);
@@ -121,6 +126,7 @@ export function useLinkStepDialogViewModel({
             setLinkBlueprintId(viewRecord.linkBlueprintId);
             setSettingAsyncMode(viewRecord.setting_async_mode);
             setSettingIndependentFormRaw(viewRecord.setting_independent_form);
+            setSettingForwardUploads(!viewRecord.setting_independent_form && viewRecord.setting_forward_uploads);
             setSettingCustomColumnsRaw(viewRecord.setting_independent_form && viewRecord.formula_data != null);
             formulaRowsApi.setRows(
                 viewRecord.formula_data && viewRecord.formula_data.length > 0 ? viewRecord.formula_data : [],
@@ -134,6 +140,8 @@ export function useLinkStepDialogViewModel({
             linkBlueprintId: initialData?.linkBlueprintId ?? '',
             setting_async_mode: initialData?.setting_async_mode ?? false,
             setting_independent_form: initialData?.setting_independent_form ?? false,
+            setting_forward_uploads:
+                !initialData?.setting_independent_form && (initialData?.setting_forward_uploads ?? false),
             settingCustomColumns: !!initialData?.setting_independent_form && initialData?.formula_data != null,
             formula_data: initialData?.formula_data ?? [],
         };
@@ -143,6 +151,7 @@ export function useLinkStepDialogViewModel({
         setLinkBlueprintId(initial.linkBlueprintId);
         setSettingAsyncMode(initial.setting_async_mode);
         setSettingIndependentFormRaw(initial.setting_independent_form);
+        setSettingForwardUploads(initial.setting_forward_uploads);
         setSettingCustomColumnsRaw(initial.settingCustomColumns);
         formulaRowsApi.setRows(initial.formula_data.length > 0 ? initial.formula_data : []);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -244,6 +253,7 @@ export function useLinkStepDialogViewModel({
             linkBlueprintId,
             setting_async_mode,
             setting_independent_form,
+            setting_forward_uploads,
             formula_data,
         });
     };
@@ -254,6 +264,7 @@ export function useLinkStepDialogViewModel({
         linkBlueprintId,
         setting_async_mode,
         setting_independent_form,
+        setting_forward_uploads,
         settingCustomColumns,
         formula_data: formulaRows,
     };
@@ -271,6 +282,8 @@ export function useLinkStepDialogViewModel({
         setSettingAsyncMode,
         setting_independent_form,
         setSettingIndependentForm,
+        setting_forward_uploads,
+        setSettingForwardUploads,
         settingCustomColumns,
         setSettingCustomColumns,
         nameError,

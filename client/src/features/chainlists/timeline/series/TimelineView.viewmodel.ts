@@ -1227,8 +1227,12 @@ export function useTimelineViewModel({
             if (!selectedProjectId) return;
             const projectId = selectedProjectId;
             const formFieldType = type === 'document' ? 'documents' : 'photos';
-            const field = rows.find((row) => row.id === rowId)?.form_data.find((f) => f.type === formFieldType);
-            if (!Array.isArray(field?.data) || !field.data.includes(url)) return;
+            const hasFile = rows
+                .find((row) => row.id === rowId)
+                ?.form_data.some(
+                    (f) => f.type === formFieldType && (Array.isArray(f.data) ? f.data.includes(url) : f.data === url),
+                );
+            if (!hasFile) return;
             queueFileRemoval({
                 url,
                 type,

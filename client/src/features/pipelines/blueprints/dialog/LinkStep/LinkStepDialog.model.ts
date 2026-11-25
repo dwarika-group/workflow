@@ -15,6 +15,11 @@ export const LINK_STEP_SETTINGS = [
         description: "Use its own start form instead of the parent's",
     },
     {
+        key: 'forwardUploads',
+        name: 'Forward Uploads',
+        description: 'Copy earlier step uploads to the linked Start card',
+    },
+    {
         key: 'customColumns',
         name: 'Computed Columns',
         description: "Add computed formula columns to this step's card",

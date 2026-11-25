@@ -368,6 +368,7 @@ enum PipelineBlueprintStepSettingType {
   YES_ACTION
   NO_ACTION
   SKIP_ACTION
+  FORWARD_UPLOADS
 }
 
 enum PipelineProjectSettingType {

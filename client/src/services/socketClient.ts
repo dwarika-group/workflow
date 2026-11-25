@@ -104,6 +104,7 @@ interface SocketChainlistStep {
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;
     setting_independent_form: boolean;
+    setting_forward_uploads: boolean;
     formula_data: { label: string; formula: string }[] | null;
     setting_yes_action:
         'CONTINUE_NEXT' | 'CONTINUE_JUMP' | 'PREVIOUS_PURGE' | 'RESTART_PURGE' | 'RESTART_DUPLICATE' | 'STOP';

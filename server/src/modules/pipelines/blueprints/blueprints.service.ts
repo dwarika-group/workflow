@@ -183,8 +183,10 @@ type ImportStep = ImportBody[number]['steps'][number];
 const clampUtilityFileUpload = (value: StepPayload['setting_file_upload']): 'DISABLED' | 'OPTIONAL' =>
     !value || value === 'DISABLED' ? 'DISABLED' : 'OPTIONAL';
 
-const forceIndependentLinkAsync = <T extends { type: string; setting_independent_form?: boolean }>(step: T): T =>
-    step.type === 'LINK' && step.setting_independent_form ? { ...step, setting_async_mode: true } : step;
+const normalizeIndependentLink = <T extends { type: string; setting_independent_form?: boolean }>(step: T): T =>
+    step.type === 'LINK' && step.setting_independent_form
+        ? { ...step, setting_async_mode: true, setting_forward_uploads: false }
+        : step;
 
 const clearSkipActionWithoutChooseDoer = (payload: StepPayload): StepPayload =>
     payload.setting_choose_doer
@@ -201,7 +203,7 @@ const normalizeStepPayload = (payload: StepPayload): StepPayload =>
               setting_skip_jump_step_id: null,
               setting_file_upload: clampUtilityFileUpload(payload.setting_file_upload),
           }
-        : clearSkipActionWithoutChooseDoer(forceIndependentLinkAsync(payload));
+        : clearSkipActionWithoutChooseDoer(normalizeIndependentLink(payload));
 
 const normalizeImportStep = (step: ImportStep): ImportStep =>
     step.type === 'STEP' && step.setting_utility_mode
@@ -215,7 +217,7 @@ const normalizeImportStep = (step: ImportStep): ImportStep =>
           }
         : step.type === 'STEP' && !step.setting_choose_doer
           ? { ...step, setting_skip_action: 'CONTINUE_NEXT', setting_skip_jump_step_position: null }
-          : forceIndependentLinkAsync(step);
+          : normalizeIndependentLink(step);
 
 const validateJumpTarget = async (
     blueprintId: string,
@@ -535,6 +537,7 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
                             link_blueprint_id: rows[step.link_index]!.id,
                             setting_async_mode: step.setting_async_mode,
                             setting_independent_form: step.setting_independent_form,
+                            setting_forward_uploads: step.setting_forward_uploads,
                             formula_data: step.formula_data,
                         },
                         tx,
@@ -778,6 +781,7 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
         setting_additional_duration,
         setting_utility_mode,
         setting_independent_form,
+        setting_forward_uploads,
         formula_data,
         setting_yes_action,
         setting_yes_jump_step_id,
@@ -833,6 +837,7 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
                 setting_additional_duration,
                 setting_utility_mode,
                 setting_independent_form,
+                setting_forward_uploads,
                 formula_data,
                 setting_yes_action: actionForPosition(position, setting_yes_action, 'CONTINUE_NEXT'),
                 setting_yes_jump_step_id,
@@ -920,6 +925,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
         setting_additional_duration,
         setting_utility_mode,
         setting_independent_form,
+        setting_forward_uploads,
         formula_data,
         setting_yes_action,
         setting_yes_jump_step_id,
@@ -984,6 +990,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
             setting_additional_duration,
             setting_utility_mode,
             setting_independent_form,
+            setting_forward_uploads,
             formula_data,
             setting_yes_action: actionForPosition(existing.position, setting_yes_action, 'CONTINUE_NEXT'),
             setting_yes_jump_step_id,

@@ -112,6 +112,8 @@ If another blueprint links to this one:
 
 The whole family in the file is created together. It goes through the same undo-toast flow as any other creation.
 
+Blueprint backups keep the **Forward Uploads** setting. It starts off when you import an older backup that predates the setting.
+
 The import is rejected outright, with a message explaining why, if:
 
 - any blueprint in the file breaks a normal limit:
@@ -350,6 +352,7 @@ To add one, long-press **Add step**. The **Add link step** dialog opens. It has:
 | **Blueprint** | The blueprint to spawn when the chain reaches this step. See below for which blueprints are offered. |
 | **Async Mode** | Off by default. Locked on while Independent Form is on. See below. |
 | **Independent Form** | Off by default. See below. |
+| **Forward Uploads** | Off by default. Copies files from earlier steps to the linked Start card. Only available while Independent Form is off. |
 | **Computed Columns** | Off by default. Only available while Independent Form is on. See 4.1. |
 
 **Which blueprints the Blueprint picker offers**
@@ -386,6 +389,12 @@ When it is on:
 - The target's field values now appear on the parent's Link card.
 - Every `number` field is summed across every row that shares that serial number.
 - See the Chainlists guide's chapter on Link cards.
+
+**Forward Uploads**
+
+When the chain reaches the Link step, the new linked entry gets its usual copy of the parent’s Start form. With **Forward Uploads** on, the linked Start card’s file preview also gets copies of the photos and documents already uploaded to earlier steps of that parent entry. Turning on **Independent Form** switches **Forward Uploads** off and disables it.
+
+The linked entry keeps its copies if someone adds, replaces or removes step files later, or deletes the parent entry.
 
 **Link targets**
 

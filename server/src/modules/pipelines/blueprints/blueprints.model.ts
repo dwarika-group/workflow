@@ -36,6 +36,7 @@ export interface StepPayload {
     setting_additional_duration?: boolean;
     setting_utility_mode?: boolean;
     setting_independent_form?: boolean;
+    setting_forward_uploads?: boolean;
     formula_data?: FormulaField[] | null;
     setting_yes_action?: StepAction;
     setting_yes_jump_step_id?: string | null;
@@ -173,6 +174,7 @@ export const createStep = (
                           create: stepSettingCreates({
                               setting_async_mode: payload.setting_async_mode,
                               setting_independent_form: payload.setting_independent_form,
+                              setting_forward_uploads: payload.setting_forward_uploads,
                           }),
                       },
                       formula_data: formula_data ?? Prisma.DbNull,
@@ -373,6 +375,7 @@ export const updateStep = (
                           upsert: stepSettingUpserts(id, {
                               setting_async_mode: payload.setting_async_mode,
                               setting_independent_form: payload.setting_independent_form,
+                              setting_forward_uploads: payload.setting_forward_uploads,
                               setting_inherit_time: false,
                               setting_examine_timetable: false,
                               setting_notify_doers: false,
@@ -402,6 +405,7 @@ export const updateStep = (
                           upsert: stepSettingUpserts(id, {
                               ...normalStepSettings(payload),
                               setting_independent_form: false,
+                              setting_forward_uploads: false,
                           }),
                       },
                       formula_data: Prisma.DbNull,

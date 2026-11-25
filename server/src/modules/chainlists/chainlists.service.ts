@@ -63,7 +63,6 @@ import {
     changeTaskAttachments,
     findTaskForRemarks,
     saveTaskRemarks,
-    findRowForAttachment,
     changeRowFormData,
 } from './timeline/timeline.model';
 import type { TaskRow } from './timeline/timeline.model';
@@ -89,6 +88,7 @@ import type {
     DoerChoice,
 } from './timeline/timeline.types';
 import {
+    buildFormAttachmentShowUrl,
     uploadChainlistFile,
     deleteChainlistFile,
     deleteAllChainlistFiles,
@@ -569,13 +569,6 @@ export const uploadPublicFormFiles = async (
     return { urls };
 };
 
-const buildFormAttachmentShowUrl = (
-    projectId: string,
-    blueprintId: string,
-    type: AttachmentType,
-    filename: string,
-): string => `/api/v1/chainlists/project/${projectId}/blueprint/${blueprintId}/form/upload/${type}/${filename}/show`;
-
 const buildTaskAttachmentShowUrl = (
     projectId: string,
     taskId: string,
@@ -801,29 +794,25 @@ export const removeTaskAttachment = async (
 const attachmentFieldType = (type: AttachmentType): 'photos' | 'documents' =>
     type === 'photo' ? 'photos' : 'documents';
 
-const findAttachmentField = (form: FormField[], type: AttachmentType): FormField | null =>
-    form.find((f) => f.type === attachmentFieldType(type)) ?? null;
-
 export const removeRowAttachment = async (
     rowId: string,
     type: AttachmentType,
     url: string,
 ): Promise<RowAttachmentResult> => {
-    const existing = await findRowForAttachment(rowId);
-    if (!existing) throw err('Row could not be found.', 404);
-
-    const form = existing.blueprint.form as unknown as FormField[];
-    const field = findAttachmentField(form, type);
-    if (!field) throw err('Field could not be found.', 404);
-
+    const fieldType = attachmentFieldType(type);
     const { row, changed } = await changeRowFormData(rowId, (stored) => {
-        const formData = (stored as FormDataEntry[] | null) ?? [];
-        const dataField = formData.find((f) => f.label === field.label);
-        const urls = dataField && Array.isArray(dataField.data) ? dataField.data : [];
-        if (!urls.includes(url)) return undefined;
-        return formData.map((f) => (f === dataField ? { ...f, data: urls.filter((u) => u !== url) } : f));
+        const formData = (stored as (FormDataEntry & Pick<FormField, 'type'>)[] | null) ?? [];
+        let removed = false;
+        const next = formData.map((field) => {
+            if (field.type !== fieldType) return field;
+            const urls = Array.isArray(field.data) ? field.data : [field.data];
+            if (!urls.includes(url)) return field;
+            removed = true;
+            return { ...field, data: urls.filter((u) => u !== url) };
+        });
+        return removed ? next : undefined;
     });
     if (changed) await deleteAllChainlistFiles('form', [url]);
     if (row.tasks.length > 0) await redis.del(...row.tasks.map((t) => WORKSPACE_TASK_KEY(t.id)));
-    return { project_id: existing.project_id, blueprint_id: row.blueprint_id, row: shapeRow(row) };
+    return { project_id: row.project_id, blueprint_id: row.blueprint_id, row: shapeRow(row) };
 };

@@ -86,11 +86,19 @@ export const copyChainlistFile = async (
     category: ChainlistCategory,
     type: ChainlistFileType,
     sourceFilename: string,
+    destination: ChainlistCategory = category,
 ): Promise<ChainlistFileResult> => {
     const filename = generateChainlistFilename(type === 'document' ? 'pdf' : 'webp');
-    await copyStoredFile(chainlistFile(category, type, sourceFilename), chainlistFile(category, type, filename));
+    await copyStoredFile(chainlistFile(category, type, sourceFilename), chainlistFile(destination, type, filename));
     return { filename };
 };
+
+export const buildFormAttachmentShowUrl = (
+    projectId: string,
+    blueprintId: string,
+    type: ChainlistFileType,
+    filename: string,
+): string => `/api/v1/chainlists/project/${projectId}/blueprint/${blueprintId}/form/upload/${type}/${filename}/show`;
 
 const CHAINLIST_FILENAME = /^\d{26}\.(webp|pdf)$/;
 

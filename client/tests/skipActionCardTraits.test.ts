@@ -23,6 +23,7 @@ const step = (position: number, overrides: Partial<ChainlistStep> = {}): Chainli
     setting_additional_duration: false,
     setting_utility_mode: false,
     setting_independent_form: false,
+    setting_forward_uploads: false,
     formula_data: null,
     setting_yes_action: 'CONTINUE_NEXT',
     setting_yes_jump_step_id: null,

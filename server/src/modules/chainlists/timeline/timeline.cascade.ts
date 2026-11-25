@@ -2,7 +2,12 @@ import type { Prisma } from '@prisma/client';
 import { err } from 'util/errors.util';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import { zonedDateAtMinutes, getZonedMinutesSinceMidnight } from 'util/timezone.util';
-import { copyChainlistFileByUrl } from 'util/storage.util';
+import {
+    buildFormAttachmentShowUrl,
+    copyChainlistFile,
+    copyChainlistFileByUrl,
+    parseChainlistFilename,
+} from 'util/storage.util';
 import { withBlueprintStepSettings, withTaskStepSettings } from 'util/settings.util';
 import type { StepAction, WithStepSettings } from 'util/settings.util';
 import {
@@ -60,6 +65,7 @@ export interface CascadeState {
     newRows: NewRowEvent[];
     modifiedRow: NewRowEvent | null;
     removedAttachments: TaskAttachment[];
+    forwardedFileUrls: string[];
     hopsLeft: number;
 }
 
@@ -169,6 +175,7 @@ export const createLinkState = (): CascadeState => ({
     newRows: [],
     modifiedRow: null,
     removedAttachments: [],
+    forwardedFileUrls: [],
     hopsLeft: MAX_LINK_HOPS,
 });
 
@@ -349,6 +356,55 @@ const patchLinkedRow = (state: CascadeState, taskId: string, rowId: string): voi
     }
 };
 
+const FORWARD_UPLOADS_BATCH_SIZE = 25;
+
+async function linkedStartFormData(
+    tx: Client,
+    ctx: CascadeContext,
+    blueprintId: string,
+    state: CascadeState,
+): Promise<Prisma.InputJsonValue> {
+    const inherited = ctx.formData as Prisma.InputJsonValue;
+    const step = ctx.step!;
+    if (!step.setting_forward_uploads || step.position === 0) return inherited;
+
+    const previousTasks = await tx.chainlistRowTask.findMany({
+        where: {
+            row_id: ctx.rowId!,
+            step: { type: 'STEP', position: { lt: step.position } },
+        },
+        orderBy: { step: { position: 'asc' } },
+        select: { attachments: true },
+    });
+    const files = previousTasks
+        .flatMap((task) => (task.attachments as TaskAttachment[] | null) ?? [])
+        .filter((file) => file.type === 'photo' || file.type === 'document');
+    if (files.length === 0) return inherited;
+
+    const urls = { photo: [] as string[], document: [] as string[] };
+    for (let start = 0; start < files.length; start += FORWARD_UPLOADS_BATCH_SIZE) {
+        const copies = await Promise.allSettled(
+            files.slice(start, start + FORWARD_UPLOADS_BATCH_SIZE).map(async ({ type, url }) => {
+                const { filename } = await copyChainlistFile('task', type, parseChainlistFilename(url), 'form');
+                const copiedUrl = buildFormAttachmentShowUrl(ctx.projectId!, blueprintId, type, filename);
+                state.forwardedFileUrls.push(copiedUrl);
+                return { type, url: copiedUrl };
+            }),
+        );
+        for (const copy of copies) {
+            if (copy.status === 'rejected') throw copy.reason;
+            urls[copy.value.type].push(copy.value.url);
+        }
+    }
+
+    const formData = (ctx.formData as FormDataField[] | null) ?? [];
+    return [
+        ...formData,
+        ...(urls.photo.length ? [{ type: 'photos', label: 'Forwarded photos', data: urls.photo }] : []),
+        ...(urls.document.length ? [{ type: 'documents', label: 'Forwarded documents', data: urls.document }] : []),
+    ];
+}
+
 async function spawnLinkedRow(tx: Client, ctx: CascadeContext, state: CascadeState): Promise<void> {
     const carriedOver = await tx.chainlistRow.findUnique({
         where: { row_task_id: ctx.taskId! },
@@ -377,7 +433,7 @@ async function spawnLinkedRow(tx: Client, ctx: CascadeContext, state: CascadeSta
         data: {
             project_id: ctx.projectId!,
             blueprint_id: target.id,
-            form_data: ctx.formData!,
+            form_data: await linkedStartFormData(tx, ctx, target.id, state),
             serial_number: ctx.serialNumber!,
             row_task_id: ctx.taskId,
             tasks: {
@@ -400,7 +456,9 @@ async function spawnLinkedRow(tx: Client, ctx: CascadeContext, state: CascadeSta
         {
             ...ctx,
             rowId: row.id,
+            blueprintId: target.id,
             blueprintName: target.name,
+            formData: row.form_data,
             position: firstStep.position,
             step: firstStep,
             taskId: row.tasks[0]!.id,
@@ -721,6 +779,7 @@ export async function restartRow(
             ...ctx,
             rowId: row.id,
             serialNumber: row.serial_number,
+            formData: row.form_data,
             position: firstStep.position,
             step: firstStep,
             taskId: firstTask.id,

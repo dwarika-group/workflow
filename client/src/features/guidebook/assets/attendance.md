@@ -172,16 +172,16 @@ You get a CSV file with a timestamp in its name. The options menu is disabled wh
 
 What is in the file:
 
-- The first row has the headings: **Date**, **IN 1**, **OUT 1**, **IN 2**, **OUT 2** and **Remark**.
+- The first row lists **Date**, **Remark**, **Check IN 1**, **Check OUT 1**, **Check IN 2** and **Check OUT 2**, in that order.
 - After that, there is one row for every date of the month.
 
 How each day is written:
 
 | The day has | What the row shows |
 | --- | --- |
-| Punches only | The times |
-| No punches, but a leave, closure, holiday or week-off | That text in the first time column, so a spreadsheet shows it across all four. Examples: *Leave: Family emergency*, *Closed: Diwali*, *Leave: Absent* (an unexplained absence), or just *Half Day*. |
-| Punches and one of those | The times stay in their columns. The text goes in the **Remark** column. |
+| Punches only | The times appear in the check-in and check-out columns. **Remark** is blank. |
+| Leave, closure, holiday or week-off with no punches | The status appears in **Remark** and the time columns are blank. Examples include *Leave: Family emergency*, *Closed: Diwali*, *Leave: Absent* (an unexplained absence) and *Half Day*. |
+| Punches and a status | The row shows both the times and the **Remark**. |
 
 ---
 

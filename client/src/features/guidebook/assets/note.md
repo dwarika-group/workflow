@@ -50,4 +50,5 @@ Older notes open with their existing formatting. Editing them saves them in the 
 
 - Your changes save as you type. Leaving the writing area also sends any unsaved change.
 - Your note syncs across devices. If you lose your connection, the draft stays on this device and syncs when you reconnect.
+- Release 4 opens the last version saved to your account. Drafts still waiting to sync from an older release stay in that release’s browser storage.
 - Changes from another device appear automatically. If you already have an unsent draft, the app keeps it and tells you that the note changed elsewhere.

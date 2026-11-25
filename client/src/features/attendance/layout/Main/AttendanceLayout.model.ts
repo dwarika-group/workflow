@@ -106,14 +106,10 @@ export function buildDisplayRows(
 const csvCell = (value: string): string => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
 
 export function buildAttendanceCsv(displayRows: AttendanceDisplayRow[]): string {
-    const lines: string[][] = [['Date', 'IN 1', 'OUT 1', 'IN 2', 'OUT 2', 'Remark']];
+    const lines: string[][] = [['Date', 'Remark', 'Check IN 1', 'Check OUT 1', 'Check IN 2', 'Check OUT 2']];
     for (const { date, punches, special } of displayRows) {
         const text = special ? getSpecialTooltip(special) : '';
-        lines.push(
-            punches.length > 0
-                ? [date, ...Array.from({ length: PUNCH_COLS }, (_, i) => punches[i]?.time ?? ''), text]
-                : [date, text, '', '', '', ''],
-        );
+        lines.push([date, text, ...Array.from({ length: PUNCH_COLS }, (_, i) => punches[i]?.time ?? '')]);
     }
     return lines.map((cells) => cells.map(csvCell).join(',')).join('\n');
 }

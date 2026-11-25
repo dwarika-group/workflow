@@ -82,6 +82,7 @@ After 30 days, your session ends and the sign-in screen appears.
 - This is a security measure. It happens whether or not you use the app.
 - If the app is open but idle, the sign-in screen appears the next time you do something that needs the server.
 - App updates keep your current session. If you see a message that the app is updating, give it a moment and reload if the message stays.
+- When you first open Release 4, your browser starts with fresh app settings. You may need to choose your tabs or drawers again. If you have a PIN, enter it to unlock the app. Your server-saved data stays available.
 
 If the sign-in screen appears unexpectedly, the cause is one of these:
 

@@ -417,6 +417,7 @@ Turn on the **Computed Columns** setting on a Link step to add formula fields.
 
 - They show up as extra columns on the Link card in Chainlists.
 - They are calculated live from the linked rows' data.
+- When you save a formula edit, its result appears in your timeline during the Undo countdown. Choosing **Undo** restores the previous formula.
 - You can add up to **10**.
 - The setting is only available while **Independent Form** is on. Switching Independent Form off switches it off too.
 - Turning it off clears the list.

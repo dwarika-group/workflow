@@ -16,7 +16,7 @@ const guides: GuideDefinition[] = [
         key: 'account',
         title: 'Account',
         description:
-            'Sign in, open your profile and manage your PIN. Learn how to open your private note and what to do if you can’t sign in.',
+            'Sign in, preview your profile and manage your PIN. Learn how to open your private note and get back into a locked app.',
         date: '25-11-2026',
         file: 'account.md',
         chapters: 6,
@@ -26,7 +26,7 @@ const guides: GuideDefinition[] = [
         key: 'note',
         title: 'Note',
         description:
-            'Write and format a private note. Add checklists, links and tables. Your note saves as you type and syncs across devices.',
+            'Write and format a private note with links, checklists and tables. Your note saves as you type and syncs across devices.',
         date: '25-11-2026',
         file: 'note.md',
         chapters: 5,
@@ -36,7 +36,7 @@ const guides: GuideDefinition[] = [
         key: 'CHECKLISTS',
         title: 'Checklists',
         description:
-            'Create, assign and track one-off and repeating tasks. Set due dates, check off your work and verify tasks you gave to others.',
+            'Create, assign and track one-time and repeating tasks. Set due dates, complete your work and review tasks you delegated.',
         date: '25-11-2026',
         file: 'checklists.md',
         chapters: 8,
@@ -47,7 +47,7 @@ const guides: GuideDefinition[] = [
         key: 'CHAINLISTS',
         title: 'Chainlists',
         description:
-            'Follow a project on its timeline, choose who does the next step and finish work assigned to you. Collect submissions through forms.',
+            'Follow a project through its timeline, submit forms and copy answers. Find the steps assigned to you in the Workspace.',
         date: '25-11-2026',
         file: 'chainlists.md',
         chapters: 9,
@@ -58,7 +58,7 @@ const guides: GuideDefinition[] = [
         key: 'PIPELINES',
         title: 'Pipelines',
         description:
-            'Build blueprints with reusable steps and forms. Choose who does each step and start projects that run once or repeat.',
+            'Build reusable blueprints with steps and forms. Choose who does each step and set up projects to run once or on a schedule.',
         date: '25-11-2026',
         file: 'pipelines.md',
         chapters: 7,
@@ -69,7 +69,7 @@ const guides: GuideDefinition[] = [
         key: 'PERFORMANCE',
         title: 'Performance',
         description:
-            'See an employee’s score, grade and the work behind them. Review overdue tasks and record discredits when needed.',
+            'Review an employee’s score and attendance. See received and delegated tasks, spot late work and record any discredits.',
         date: '25-11-2026',
         file: 'performance.md',
         chapters: 6,
@@ -80,7 +80,7 @@ const guides: GuideDefinition[] = [
         key: 'ATTENDANCE',
         title: 'Attendance',
         description:
-            'See who checked in, who was absent and who was on leave. Manage time off and pair fingerprint devices.',
+            'Review monthly punch records, absences and leave. Download reports and manage the fingerprint devices used to check in.',
         date: '25-11-2026',
         file: 'attendance.md',
         chapters: 4,
@@ -91,7 +91,7 @@ const guides: GuideDefinition[] = [
         key: 'EMPLOYEES',
         title: 'Employees',
         description:
-            'View and update profiles, documents and permissions. Add employees, change their access or deactivate their accounts.',
+            'Add employees and manage their profiles, documents and permissions. See who is online and update account access as needed.',
         date: '25-11-2026',
         file: 'employees.md',
         chapters: 7,
@@ -101,7 +101,8 @@ const guides: GuideDefinition[] = [
     {
         key: 'BROADCASTS',
         title: 'Broadcasts',
-        description: 'Send announcements now, schedule them for later or set them to repeat.',
+        description:
+            'Send announcements now, schedule them for later or set them to repeat. Choose who gets each message and review past sends.',
         date: '25-11-2026',
         file: 'broadcasts.md',
         chapters: 4,
@@ -111,7 +112,8 @@ const guides: GuideDefinition[] = [
     {
         key: 'TIMETABLES',
         title: 'Timetables',
-        description: 'Set the weekly work schedule and manage holidays, office closures and individual leave.',
+        description:
+            'Set the weekly work schedule and manage holidays, closures and leave. See how these dates affect work and attendance.',
         date: '25-11-2026',
         file: 'timetables.md',
         chapters: 6,
@@ -122,7 +124,7 @@ const guides: GuideDefinition[] = [
         key: 'release-4',
         title: 'Release 4',
         description:
-            'See who is online, lock the app with a PIN and format notes as you type. This update also improves timelines, task cards, postponing and reminders.',
+            'See who is online, lock the app with a PIN and format notes as you type. Review received and delegated work side by side.',
         date: '19-11-2026',
         file: 'release-4.md',
         chapters: 6,
@@ -132,7 +134,7 @@ const guides: GuideDefinition[] = [
         key: 'release-3',
         title: 'Release 3',
         description:
-            'The third release, with every change after Release 2. Sign-in codes arrive faster, task reminders are smarter, and Undo shows the full effect of a change straight away.',
+            'Get sign-in codes faster, see Chainlist steps in task reminders and preview more of your changes during the Undo countdown.',
         date: '14-11-2026',
         file: 'release-3.md',
         chapters: 3,
@@ -142,7 +144,7 @@ const guides: GuideDefinition[] = [
         key: 'release-2',
         title: 'Release 2',
         description:
-            'The second release, with every change after Release 1. Live updates that no longer stop, password-protected form links, Form submit for Write users and timeline fixes.',
+            'Protect shared forms with a password, submit entries with Write access and see project timeline updates without refreshing.',
         date: '06-11-2026',
         file: 'release-2.md',
         chapters: 6,
@@ -152,7 +154,7 @@ const guides: GuideDefinition[] = [
         key: 'release-1',
         title: 'Release 1',
         description:
-            'Sign in with a WhatsApp code, then manage tasks, workflows, people, attendance and announcements from one place.',
+            'Sign in with a WhatsApp code and manage tasks, projects, employees, attendance and announcements together in one place.',
         date: '31-10-2026',
         file: 'release-1.md',
         chapters: 6,

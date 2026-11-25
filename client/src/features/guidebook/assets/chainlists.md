@@ -122,7 +122,7 @@ With Independent Form **off**:
 | **Counter** | A `done/total` fraction. It counts how many of the spawned row's own steps are resolved so far. |
 | **Strip** | Shows no field data. Always reads "No response yet." |
 
-If the Link step has **Forward Uploads** on, open the linked entry’s Start card preview to see files copied from the parent’s earlier steps alongside the files from its Start form.
+If the Link step has **Forward Uploads** on, open the linked entry’s Start card preview to see files copied from the parent’s earlier steps alongside the files from its Start form. The linked entry keeps its copies if you later replace or remove the originals, or delete the parent entry.
 
 With Independent Form **on**:
 

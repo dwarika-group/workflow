@@ -138,7 +138,7 @@ How repeats work:
 - The first send goes out at the date and time you chose. Repeats are counted from that date.
 - A repeating broadcast cannot start on the 29th, 30th or 31st of a month. Those days are greyed out in the **Date** picker once **Repeat Schedule** is on. Turning it on also clears a date that falls on one of them.
 - The message goes out again each time a repeat is due, until you discontinue it (3.4).
-- Scheduled sends and repeats use the time you picked in the app’s timezone. If the server cannot check the schedule at that time, it retries automatically.
+- Scheduled sends and repeats use the time you picked in the app’s time zone. If the server cannot check the schedule at that time, it tries again one minute later.
 
 Where it appears:
 

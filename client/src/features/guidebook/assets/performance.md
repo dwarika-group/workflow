@@ -124,7 +124,7 @@ A *punch* is one attendance record, for example a fingerprint scan on a device. 
 
 See Chapter 3.4 for how these figures are averaged and scored.
 
-A report shows the data as it was at the moment you generated it. Generate it again to pick up newer task or attendance activity.
+A report shows the data as it was at the moment you generated it. Saving your private note keeps the report open. Generate the report again to pick up newer task or attendance activity.
 
 The discredit part of the grade is the exception. It updates immediately whenever discredits change (Chapter 6).
 

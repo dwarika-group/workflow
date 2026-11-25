@@ -119,7 +119,7 @@ describe('buildAttendanceCsv', () => {
         special: AttendanceSpecialStatus | null,
     ): AttendanceDisplayRow => ({ date, punches, special });
 
-    it('lists every date: times in their cells, a status as text across the empty four, a Remark when both', () => {
+    it('puts the remark in the second column for every date, alongside any punches', () => {
         const csv = buildAttendanceCsv([
             row(
                 '2026-09-01',
@@ -142,10 +142,10 @@ describe('buildAttendanceCsv', () => {
         ]);
 
         expect(csv.split('\n')).toEqual([
-            'Date,IN 1,OUT 1,IN 2,OUT 2,Remark',
-            '2026-09-01,09:00,13:00,14:00,18:00,',
+            'Date,Remark,Check IN 1,Check OUT 1,Check IN 2,Check OUT 2',
+            '2026-09-01,,09:00,13:00,14:00,18:00',
             '2026-09-02,"Leave: Family emergency, back soon",,,,',
-            '2026-09-03,09:00,,,,"Closed: He said ""ok"""',
+            '2026-09-03,"Closed: He said ""ok""",09:00,,,',
             '2026-09-04,,,,,',
             '2026-09-05,Closed,,,,',
         ]);
@@ -159,7 +159,9 @@ describe('buildAttendanceCsv', () => {
             }),
         ]);
 
-        expect(csv).toBe('Date,IN 1,OUT 1,IN 2,OUT 2,Remark\n2026-09-02,"Leave: line one\nline two",,,,');
+        expect(csv).toBe(
+            'Date,Remark,Check IN 1,Check OUT 1,Check IN 2,Check OUT 2\n2026-09-02,"Leave: line one\nline two",,,,',
+        );
     });
 });
 

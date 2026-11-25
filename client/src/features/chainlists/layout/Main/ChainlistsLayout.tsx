@@ -4,6 +4,7 @@ import EmptyVector from 'features/chainlists/shared/vector/EmptyVector';
 import { TimelineDialog } from 'features/chainlists/timeline/dialog';
 import { WorkspaceDialog } from 'features/chainlists/workspace/dialog';
 import { TimelineView } from 'features/chainlists/timeline/series';
+import { useTimelineCellSelection } from 'features/chainlists/timeline/series/useTimelineCellSelection';
 import { WorkspaceView } from 'features/chainlists/workspace/series';
 import { useChainlistsLayoutViewModel } from './ChainlistsLayout.viewmodel';
 import { WORKSPACE_TAB_ID } from './ChainlistsLayout.model';
@@ -52,6 +53,7 @@ export default function ChainlistsLayout() {
     } = useChainlistsLayoutViewModel();
 
     const isTimelineTab = tab !== WORKSPACE_TAB_ID;
+    useTimelineCellSelection(isTimelineTab);
     const noProjectSelected =
         isTimelineTab && !noBlueprints && visibleProjects.length > 0 && !currentTimelineState?.selectedProject;
     const noBlueprintSelected = !isTimelineTab && blueprintOptions.length > 0 && !workspaceState?.selectedBlueprint;

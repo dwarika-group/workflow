@@ -9,7 +9,7 @@ import {
     START_CARD_ACTION_WIDTH,
     actionIconBoxSx,
     formatTimelineDate,
-    selectableFormResponseSx,
+    selectableTimelineCellSx,
 } from './ProjectTaskRow.model';
 import { useRowStartCardViewModel } from './RowStartCard.viewmodel';
 import { useFieldsScroll } from './useFieldsScroll';
@@ -54,7 +54,7 @@ export default memo(function RowStartCard({
                 pl: APP_SPACING.xs / 2,
                 pr: APP_SPACING.xs,
                 bgcolor: 'searchBar.background',
-                ...selectableFormResponseSx,
+                ...selectableTimelineCellSx,
             }}
         >
             <Box
@@ -68,7 +68,12 @@ export default memo(function RowStartCard({
                     mr: APP_SPACING.xs / 2,
                 }}
             >
-                <Typography variant="caption" component="p" sx={{ ...rotatedSerialSx, m: 0 }}>
+                <Typography
+                    variant="caption"
+                    component="p"
+                    data-timeline-selectable-cell
+                    sx={{ ...rotatedSerialSx, m: 0 }}
+                >
                     #{serialNumber}
                 </Typography>
             </Box>
@@ -96,7 +101,7 @@ export default memo(function RowStartCard({
                         <Typography variant="caption" component="p" sx={{ m: 0, mb: 1 }}>
                             Timestamp
                         </Typography>
-                        <Typography variant="caption" component="p" sx={{ m: 0 }}>
+                        <Typography variant="caption" component="p" data-timeline-selectable-cell sx={{ m: 0 }}>
                             {formatTimelineDate(createdAt)}
                         </Typography>
                     </Box>
@@ -107,7 +112,7 @@ export default memo(function RowStartCard({
                                 <Typography variant="caption" component="p" sx={{ m: 0, mb: 1 }}>
                                     {field.label}
                                 </Typography>
-                                <Typography variant="caption" component="p" sx={{ m: 0 }}>
+                                <Typography variant="caption" component="p" data-timeline-selectable-cell sx={{ m: 0 }}>
                                     {field.data || '—'}
                                 </Typography>
                             </Box>

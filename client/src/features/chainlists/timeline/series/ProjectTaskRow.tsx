@@ -42,7 +42,7 @@ import {
     REMARKS_PREVIEW_WIDTH,
     REMARKS_MAX_LENGTH,
     actionIconBoxSx,
-    selectableFormResponseSx,
+    selectableTimelineCellSx,
 } from './ProjectTaskRow.model';
 import type { ProjectTaskRowProps } from './ProjectTaskRow.types';
 import { RowGate } from './RowGate';
@@ -287,7 +287,7 @@ const LinkCard = memo(function LinkCard({
                 pl: APP_SPACING.xs / 2,
                 pr: APP_SPACING.xs / 2,
                 bgcolor: 'searchBar.background',
-                ...selectableFormResponseSx,
+                ...selectableTimelineCellSx,
             }}
         >
             <Box
@@ -336,7 +336,12 @@ const LinkCard = memo(function LinkCard({
                                     <Typography variant="caption" component="p" sx={{ m: 0, mb: 1 }}>
                                         {field.label}
                                     </Typography>
-                                    <Typography variant="caption" component="p" sx={{ m: 0 }}>
+                                    <Typography
+                                        variant="caption"
+                                        component="p"
+                                        data-timeline-selectable-cell
+                                        sx={{ m: 0 }}
+                                    >
                                         {renderFieldData(field.data)}
                                     </Typography>
                                 </Box>

@@ -4,6 +4,7 @@ import dayjs, { TIMEZONE } from 'utils/dayjs';
 import { APP_SPACING } from 'config/theme';
 import { SPACING_UNIT_PX } from 'layouts/grid.model';
 import { formatDuration } from 'components/FormEngine/duration';
+import { TIMELINE_CELL_SELECTOR } from './useTimelineCellSelection';
 import type { PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
 import type { TaskPoint, TaskRow } from './TimelineView.types';
 import type {
@@ -77,8 +78,12 @@ export const CONNECTOR_WIDTH = APP_SPACING.sm * 8;
 export const ROW_PITCH = POINT_CARD_HEIGHT + APP_SPACING.xs * SPACING_UNIT_PX;
 
 export const START_CARD_ACTION_WIDTH = 20;
-export const selectableFormResponseSx = {
-    '& p, & p span': { userSelect: 'text', WebkitUserSelect: 'text', cursor: 'text' },
+export const selectableTimelineCellSx = {
+    [`& ${TIMELINE_CELL_SELECTOR}, & ${TIMELINE_CELL_SELECTOR} *`]: {
+        userSelect: 'text',
+        WebkitUserSelect: 'text',
+        cursor: 'text',
+    },
 } as const;
 
 export const DOER_FIELD_WIDTH = 168;

@@ -509,6 +509,7 @@ describe('authenticated self PIN HTTP routes', () => {
         });
         app.use('/api/v1/authenticate/pin', pinRoutes);
         app.use('/api/v1/authenticate/token', tokenRoutes);
+        app.use((_req, res) => res.status(404).json({ success: false }));
         app.use(errorHandler);
         server = app.listen(0, '127.0.0.1');
         await once(server, 'listening');
@@ -578,7 +579,6 @@ describe('authenticated self PIN HTTP routes', () => {
     };
 
     it('requires real authentication and matching CSRF tokens before PIN operations', async () => {
-        expect((await request('/status', undefined, { authenticated: false })).response.status).toBe(401);
         expect((await request('/verify', { pin: '0123' }, { authenticated: false })).response.status).toBe(401);
         expect((await request('/verify', { pin: '0123' }, { csrf: false })).response.status).toBe(403);
         expect(
@@ -586,6 +586,10 @@ describe('authenticated self PIN HTTP routes', () => {
         ).toBe(403);
         expect(fake.writes).not.toHaveBeenCalled();
         expect(fake.values.has('pin:attempts:self')).toBe(false);
+    });
+
+    it('returns 404 for the former PIN status route', async () => {
+        expect((await request('/status')).response.status).toBe(404);
     });
 
     it('allows self setup/change/reset/removal without EMPLOYEES permission and ignores target ids', async () => {
@@ -643,20 +647,15 @@ describe('authenticated self PIN HTTP routes', () => {
         expect(fake.values.get('pin:attempts:self')).toBe('1');
     });
 
-    it('returns current metadata from status and refresh even when cached auth metadata is stale, never the hash', async () => {
-        const status = await request('/status');
-        expect(status.response.status).toBe(200);
-        expect(status.body.data).toEqual({ pin_enabled: true, pin_updated_at: initialVersion.toISOString() });
+    it('returns current PIN metadata on session refresh even when cached auth metadata is stale', async () => {
         const refresh = await request('/token/refresh', {});
         expect(refresh.response.status).toBe(200);
         expect(refresh.body.data.employee).toMatchObject({
             pin_enabled: true,
             pin_updated_at: initialVersion.toISOString(),
         });
-        for (const result of [status.body, refresh.body]) {
-            const encoded = JSON.stringify(result);
-            expect(encoded).not.toContain('pin_hash');
-            expect(encoded).not.toContain(initialHash);
-        }
+        const encoded = JSON.stringify(refresh.body);
+        expect(encoded).not.toContain('pin_hash');
+        expect(encoded).not.toContain(initialHash);
     });
 });

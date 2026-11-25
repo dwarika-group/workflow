@@ -31,7 +31,6 @@ async function metadataResult<T extends PinMetadata>(request: Promise<ApiRespons
 
 // PINs and OTP proofs must never enter the offline operation queue.
 export const PinService = {
-    status: () => metadataResult(apiCall<PinMetadata>(ApiEndpoint.auth.pinStatus)),
     setup: (pin: string, proof: string) =>
         metadataResult(apiCall<PinMetadata>(ApiEndpoint.auth.pinSetup, { body: { pin, proof } })),
     verify: (pin: string) =>

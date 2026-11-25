@@ -586,7 +586,6 @@ const apiRegistry = {
         withdrawDiscredit: { method: 'DELETE', path: '/performance/discredits/:id/withdraw' },
     },
     auth: {
-        pinStatus: { method: 'GET', path: '/authenticate/pin/status' },
         pinSetup: { method: 'POST', path: '/authenticate/pin/setup' },
         pinVerify: { method: 'POST', path: '/authenticate/pin/verify' },
         pinRequestOtp: { method: 'POST', path: '/authenticate/pin/otp/request' },

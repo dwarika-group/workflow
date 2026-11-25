@@ -31,7 +31,6 @@ const fake = vi.hoisted(() => {
         authScreenOpen: false,
         values: new Map<string, string>(),
         handlers: {} as Record<string, (value?: unknown) => void>,
-        status: vi.fn(),
         verify: vi.fn(),
         setup: vi.fn(),
         requestOtp: vi.fn(),
@@ -116,7 +115,6 @@ vi.mock('hooks/useSocketEvents', () => ({
 }));
 vi.mock('services/PinService', () => ({
     PinService: {
-        status: fake.status,
         verify: fake.verify,
         setup: fake.setup,
         requestOtp: fake.requestOtp,
@@ -190,13 +188,12 @@ beforeEach(() => {
     fake.employees = [{ id: 'self', activity: { status: 'ONLINE', expires_at: timestamp / 1000 + 300 } }];
     fake.updateUser.mockReset();
     fake.onSignout.mockReset();
-    fake.status.mockReset().mockResolvedValue(metadata);
     fake.verify.mockReset().mockResolvedValue(metadata);
     fake.setup.mockReset().mockResolvedValue(metadata);
     fake.requestOtp.mockReset().mockResolvedValue({ expires_at: timestamp / 1000 + 300 });
     fake.verifyOtp.mockReset().mockResolvedValue({ proof: 'single-use-proof', expires_at: timestamp / 1000 + 300 });
     fake.save.mockReset().mockResolvedValue(nextMetadata);
-    fake.remove.mockReset().mockResolvedValue({ pin_enabled: false, pin_updated_at: null });
+    fake.remove.mockReset().mockResolvedValue({ pin_enabled: false, pin_updated_at: nextMetadata.pin_updated_at });
 });
 
 afterEach(() => {
@@ -222,17 +219,17 @@ describe('PIN unlock receipts', () => {
 });
 
 describe('PIN screen lock lifecycle', () => {
-    it('keeps account data hidden while locking metadata is unavailable or its refresh fails', async () => {
+    it('keeps account data hidden until the session supplies the PIN metadata', async () => {
         fake.user = { id: 'self' };
-        fake.status.mockRejectedValue(new Error('Network unavailable'));
-        let view = render();
+        const view = render();
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.pending).toBe(true);
-        await settle();
-        view = render();
-        expect(view.context.locked).toBe(true);
         expect(view.workspaceRendered).toBe(false);
-        expect(view.dialog?.textData.serverMessage).toBe('Network unavailable');
+        expect(await view.dialog!.onVerify!('0123')).toBe(false);
+        expect(fake.verify).not.toHaveBeenCalled();
+        fake.user = { id: 'self', pin_enabled: false, pin_updated_at: null };
+        render();
+        expect(render().workspaceRendered).toBe(true);
     });
 
     it('locks an enabled account with no receipt and hides the workspace until correct verification', async () => {
@@ -393,16 +390,26 @@ describe('PIN screen lock lifecycle', () => {
         expect(fake.values.has('auth:pinUnlock')).toBe(false);
     });
 
-    it('invalidates an old receipt when a focus refresh discovers a PIN change', async () => {
+    it('invalidates an old receipt when the session refresh discovers a PIN change', () => {
         storeReceipt();
         render();
-        await settle();
-        fake.status.mockResolvedValue(nextMetadata);
-        window.dispatchEvent(new Event('focus'));
-        await settle();
+        fake.user = { id: 'self', ...nextMetadata };
+        render();
         const view = render();
         expect(view.context.locked).toBe(true);
         expect(fake.values.has('auth:pinUnlock')).toBe(false);
+    });
+
+    it('keeps newer socket metadata when an older session response arrives', async () => {
+        fake.user = { id: 'self', pin_enabled: false, pin_updated_at: null };
+        render();
+        fake.handlers['employees:pin:modify']!(nextMetadata);
+        fake.user = { id: 'self', ...metadata };
+        render();
+        const view = render();
+        expect(view.context.enabled).toBe(true);
+        expect(view.context.locked).toBe(true);
+        expect(fake.updateUser).toHaveBeenCalledExactlyOnceWith(nextMetadata);
     });
 
     it('does not let verification using an older PIN revision unlock after a remote change', async () => {
@@ -434,7 +441,6 @@ describe('PIN screen lock lifecycle', () => {
 
     it('offers setup when locking an account without a configured PIN', async () => {
         fake.user = { id: 'self', pin_enabled: false, pin_updated_at: null };
-        fake.status.mockResolvedValue({ pin_enabled: false, pin_updated_at: null });
         let view = render();
         await settle();
         expect(view.context.locked).toBe(false);

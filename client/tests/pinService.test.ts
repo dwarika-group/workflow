@@ -7,7 +7,6 @@ vi.mock('services/apiClient', () => ({
     ApiEndpoint: {
         auth: Object.fromEntries(
             [
-                'pinStatus',
                 'pinSetup',
                 'pinVerify',
                 'pinRequestOtp',
@@ -27,11 +26,6 @@ beforeEach(() => {
 });
 
 describe('PIN API requests', () => {
-    it('checks status without sending a PIN', async () => {
-        await PinService.status();
-        expect(fake.apiCall).toHaveBeenCalledExactlyOnceWith('pinStatus');
-    });
-
     it('preserves leading zeroes when setting and verifying PINs', async () => {
         await PinService.setup('0007', 'setup-proof');
         await PinService.verify('0007');
@@ -88,6 +82,6 @@ describe('PIN API requests', () => {
         { pin_updated_at: null },
     ])('rejects malformed account locking metadata: %j', async (data) => {
         fake.apiCall.mockResolvedValue({ success: true, data });
-        await expect(PinService.status()).rejects.toThrow('Could not check account locking.');
+        await expect(PinService.verify('0000')).rejects.toThrow('Could not check account locking.');
     });
 });

@@ -3,7 +3,7 @@ import { emitToUser } from 'core/emitter';
 import { sendError, sendSuccess } from 'util/response.util';
 import type { HttpError } from 'util/errors.util';
 import type { PinMetadata } from 'util/pin.util';
-import { changePin, pinStatus, removePin, requestPinOtp, setupPin, verifyPin, verifyPinOtp } from './pin.service';
+import { changePin, removePin, requestPinOtp, setupPin, verifyPin, verifyPinOtp } from './pin.service';
 
 const respond = async (res: Response, perform: () => Promise<unknown>, message: string) => {
     try {
@@ -31,8 +31,6 @@ const sessionScope = (req: Request): string => {
     return session_id ? `${device}:${session_id}` : device;
 };
 
-export const status = (req: Request, res: Response) =>
-    respond(res, () => pinStatus(req.user!.id), 'PIN settings loaded.');
 export const setup = (req: Request, res: Response) =>
     respond(
         res,

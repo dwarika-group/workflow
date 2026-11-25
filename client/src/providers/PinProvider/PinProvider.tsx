@@ -55,10 +55,10 @@ export function PinProvider({
     const presence = useEmployeePresence(employeeId);
     const ownEmployee = employees.find((employee) => employee.id === employeeId);
     const storage = useLocalStorage();
+    const pinEnabled = user?.pin_enabled;
+    const pinUpdatedAt = user?.pin_updated_at ?? null;
     const [metadata, setMetadata] = useState<PinMetadata | null>(() =>
-        typeof user?.pin_enabled === 'boolean'
-            ? { pin_enabled: user.pin_enabled, pin_updated_at: user.pin_updated_at ?? null }
-            : null,
+        typeof pinEnabled === 'boolean' ? { pin_enabled: pinEnabled, pin_updated_at: pinUpdatedAt } : null,
     );
     const metadataRef = useRef(metadata);
     const metadataRevision = useRef(0);
@@ -85,39 +85,30 @@ export function PinProvider({
 
     const applyMetadata = useCallback(
         (next: PinMetadata) => {
-            if (!sameMetadata(metadataRef.current, next)) {
-                metadataRevision.current++;
-                if (metadataRef.current !== null) {
-                    clearReceipt();
-                    setFlow(null);
-                }
+            const current = metadataRef.current;
+            if (sameMetadata(current, next)) return true;
+            if (current?.pin_updated_at && (!next.pin_updated_at || next.pin_updated_at < current.pin_updated_at)) {
+                return false;
+            }
+            metadataRevision.current++;
+            if (current) {
+                clearReceipt();
+                setFlow(null);
             }
             metadataRef.current = next;
             setMetadata(next);
             updateUser(next);
+            return true;
         },
         [updateUser, clearReceipt],
     );
 
-    const refreshMetadata = useCallback(async () => {
-        const revision = metadataRevision.current;
-        try {
-            const next = await PinService.status();
-            if (!mounted.current || revision !== metadataRevision.current) return;
-            applyMetadata(next);
-            setError('');
-        } catch (cause) {
-            if (mounted.current) setError(failureMessage(cause, 'Could not check account locking.'));
-        }
-    }, [applyMetadata]);
+    useEffect(() => {
+        if (typeof pinEnabled === 'boolean') applyMetadata({ pin_enabled: pinEnabled, pin_updated_at: pinUpdatedAt });
+    }, [applyMetadata, pinEnabled, pinUpdatedAt]);
 
     useEffect(() => {
         mounted.current = true;
-        void refreshMetadata();
-        const onFocus = () => {
-            void refreshMetadata();
-        };
-        window.addEventListener('focus', onFocus);
         const onStorage = (event: StorageEvent) => {
             if (event.key === null || event.key === `${STORAGE_KEY_PREFIX}:${LocalKey.auth.pinUnlock}`) {
                 setReceipt(readPinReceipt(storage.get(LocalKey.auth.pinUnlock, '')));
@@ -126,25 +117,15 @@ export function PinProvider({
         window.addEventListener('storage', onStorage);
         return () => {
             mounted.current = false;
-            window.removeEventListener('focus', onFocus);
             window.removeEventListener('storage', onStorage);
         };
-    }, [refreshMetadata, storage]);
+    }, [storage]);
 
     useSocketEvents(
         {
-            'employees:pin:modify': (next) => {
-                if (!sameMetadata(metadataRef.current, next)) {
-                    clearReceipt();
-                    setFlow(null);
-                }
-                applyMetadata(next);
-            },
-            'app:socket:reconnected': () => {
-                void refreshMetadata();
-            },
+            'employees:pin:modify': applyMetadata,
         },
-        [applyMetadata, clearReceipt, refreshMetadata],
+        [applyMetadata],
     );
 
     // Latch a gray-status lock; activity from another device must not unlock this screen.
@@ -153,7 +134,7 @@ export function PinProvider({
     }, [metadata?.pin_enabled, offline, receipt, clearReceipt]);
 
     const unlock = (next: PinMetadata, enteredAt = Date.now()) => {
-        applyMetadata(next);
+        if (!applyMetadata(next)) throw new Error('Your PIN changed on another device. Enter the current PIN.');
         const nextReceipt =
             next.pin_enabled && next.pin_updated_at
                 ? {
@@ -216,6 +197,7 @@ export function PinProvider({
     };
 
     const submit = async (code: string) => {
+        if (metadataRef.current === null) return false;
         const currentFlow = flow;
         const revision = metadataRevision.current;
         return perform(async () => {
@@ -313,14 +295,7 @@ export function PinProvider({
                                       : ''),
                             error: Boolean(error),
                         }}
-                        onVerify={
-                            metadata === null
-                                ? async () => {
-                                      await refreshMetadata();
-                                      return false;
-                                  }
-                                : submit
-                        }
+                        onVerify={submit}
                         onBack={back}
                         onExpire={() => {
                             setFlow(null);

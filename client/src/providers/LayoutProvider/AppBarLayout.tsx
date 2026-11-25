@@ -54,6 +54,10 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
         padding: theme.spacing(1, 1, 1, 0),
         paddingLeft: `calc(1em + ${theme.spacing(4)})`,
         width: '100%',
+        '&:placeholder-shown': {
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+        },
     },
 }));
 
@@ -109,6 +113,10 @@ export default function AppBarLayout() {
                 onFocus={() => setHistoryOpen(true)}
                 onBlur={() => setHistoryOpen(false)}
                 onKeyDown={(e) => {
+                    if (!query && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a') {
+                        e.preventDefault();
+                        return;
+                    }
                     if (e.key === 'Escape') {
                         setQuery('');
                         setHistoryOpen(false);

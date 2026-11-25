@@ -69,7 +69,7 @@
 
 - Performance and Attendance report titles are centered. Attendance shows two punch slots for days with up to two punches and four slots for days with more.
 - Attendance date badges match the Overview colors. Full closures are red, full leaves are amber, half closures are blue, and half leaves are green. Hover over or press and hold the **i** badge to see details.
-- Attendance CSV downloads put **Remark** second for every date, followed by the four check-in and check-out columns.
+- Attendance CSV downloads put **Remark** second for every date, followed by the four check-in and check-out columns. Weekly closures and half-days include the weekday in the remark and date tooltip.
 - You can no longer change or withdraw past leaves or office closures. The same date rule applies to changing a holiday. Today's and future entries keep their usual options.
 
 ## Notifications

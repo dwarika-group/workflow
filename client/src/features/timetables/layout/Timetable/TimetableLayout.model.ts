@@ -12,8 +12,6 @@ export const TABS = [
     { id: 'WEEKS', label: 'Weeks', icon: CalendarViewWeekIcon, hint: 'Search weeks…' },
 ] as const;
 
-export const WEEK_DAY_LABELS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
 export const toClosureDialogData = (closure: ClosureItem): OfficeDialogFormData => ({
     note: closure.note,
     rows: [{ date: closure.date, status: closure.status }],

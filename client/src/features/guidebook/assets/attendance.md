@@ -78,8 +78,8 @@ When a date has a status, an **i** badge appears at its top right. Hover over th
 
 | Color | Meaning | Hover text |
 | --- | --- | --- |
-| Red | Full closure — a closure, holiday or weekly day off set to **Closed** | *Closed: Diwali*, or just *Closed* for a weekly day off |
-| Blue | Half closure — a closure, holiday or weekly day set to **Half Day** | *Half Day: Office party*, or just *Half Day* for a weekly day |
+| Red | Full closure — a closure, holiday or weekly day off set to **Closed** | *Closed: Diwali* or *Closed: Sunday* |
+| Blue | Half closure — a closure, holiday or weekly day set to **Half Day** | *Half Day: Office party* or *Half Day: Saturday* |
 | Amber | The employee's full-day leave, or an unexplained absence (2.4) | *Leave: Family emergency*, or *Leave: Absent* |
 | Green | The employee's half-day leave | *Half Day: Dentist appointment* |
 | Teal | The employee is on duty | *On Duty: Client visit* |
@@ -87,7 +87,7 @@ When a date has a status, an **i** badge appears at its top right. Hover over th
 About the reason:
 
 - It is the note written on the leave or closure, or the name of the holiday.
-- A weekly day off has no reason, so only the status shows.
+- A weekly closure or half-day uses the weekday name as its reason.
 - The badge appears on dates with a status.
 
 One status per date:
@@ -180,7 +180,7 @@ How each day is written:
 | The day has | What the row shows |
 | --- | --- |
 | Punches only | The times appear in the check-in and check-out columns. **Remark** is blank. |
-| Leave, closure, holiday or week-off with no punches | The status appears in **Remark** and the time columns are blank. Examples include *Leave: Family emergency*, *Closed: Diwali*, *Leave: Absent* (an unexplained absence) and *Half Day*. |
+| Leave, closure, holiday or week-off with no punches | The status appears in **Remark** and the time columns are blank. Examples include *Leave: Absent* (an unexplained absence), *Closed: Diwali*, *Closed: Sunday* and *Half Day: Saturday*. |
 | Punches and a status | The row shows both the times and the **Remark**. |
 
 ---

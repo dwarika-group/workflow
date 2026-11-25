@@ -42,9 +42,12 @@ describe('getSpecialTooltip', () => {
         );
     });
 
-    it('is just the status for a week-off, or when there is no reason to show', () => {
-        expect(tip({ kind: 'week', id: 'w', day: 0, status: 'CLOSED' })).toBe('Closed');
-        expect(tip({ kind: 'week', id: 'w', day: 6, status: 'HALF_DAY' })).toBe('Half Day');
+    it('uses the weekday as the reason for weekly closures and half-days', () => {
+        expect(tip({ kind: 'week', id: 'w', day: 0, status: 'CLOSED' })).toBe('Closed: Sunday');
+        expect(tip({ kind: 'week', id: 'w', day: 6, status: 'HALF_DAY' })).toBe('Half Day: Saturday');
+    });
+
+    it('shows the status alone when a leave has no note', () => {
         expect(tip({ kind: 'leave', ...leave({ id: 'l', date: '2026-09-01', status: 'HALF_DAY', note: '' }) })).toBe(
             'Half Day',
         );
@@ -138,7 +141,8 @@ describe('buildAttendanceCsv', () => {
                 note: 'He said "ok"',
             }),
             row('2026-09-04', [], null),
-            row('2026-09-05', [], { kind: 'week', id: 'w', day: 6, status: 'CLOSED' }),
+            row('2026-09-05', [punch('IN', '09:00')], { kind: 'week', id: 'w1', day: 6, status: 'HALF_DAY' }),
+            row('2026-09-06', [], { kind: 'week', id: 'w2', day: 0, status: 'CLOSED' }),
         ]);
 
         expect(csv.split('\n')).toEqual([
@@ -147,7 +151,8 @@ describe('buildAttendanceCsv', () => {
             '2026-09-02,"Leave: Family emergency, back soon",,,,',
             '2026-09-03,"Closed: He said ""ok""",09:00,,,',
             '2026-09-04,,,,,',
-            '2026-09-05,Closed,,,,',
+            '2026-09-05,Half Day: Saturday,09:00,,,',
+            '2026-09-06,Closed: Sunday,,,,',
         ]);
     });
 

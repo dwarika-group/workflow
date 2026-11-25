@@ -21,7 +21,8 @@ import type { OfficeDayCascade } from 'features/timetables/shared/utility/office
 import type { SocketWeek } from 'services/socketClient';
 import type { WeekDay, DayStatus, ClosureItem, CustomTimetable } from 'features/timetables/shared/utility/types';
 import { readTabId } from 'utils/tabs';
-import { TABS, WEEK_DAY_LABELS, toClosureDialogData } from './TimetableLayout.model';
+import { WEEK_DAY_LABELS } from 'features/timetables/shared/utility/weekDayLabels';
+import { TABS, toClosureDialogData } from './TimetableLayout.model';
 import type { ClosureDialogView, LeaveDialogView } from './TimetableLayout.types';
 import { failureMessage } from 'services/apiClient';
 

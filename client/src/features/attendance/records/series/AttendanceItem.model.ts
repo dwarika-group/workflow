@@ -1,4 +1,5 @@
 import { STATUS_LABEL } from 'features/timetables/shared/utility/statusOptions';
+import { WEEK_DAY_LABELS } from 'features/timetables/shared/utility/weekDayLabels';
 import type { AttendanceSpecialStatus } from './AttendanceItem.types';
 
 export const PUNCH_COLS = 4;
@@ -37,6 +38,6 @@ export function getSpecialTooltip(special: AttendanceSpecialStatus): string {
             ? special.note
             : special.kind === 'holiday'
               ? special.name
-              : null;
+              : WEEK_DAY_LABELS[special.day];
     return reason ? `${STATUS_LABEL[special.status]}: ${reason}` : STATUS_LABEL[special.status];
 }

@@ -133,16 +133,20 @@ export const PipelineService = {
     },
 
     async update(id: string, payload: BlueprintPayload): Promise<PipelineBlueprintData> {
-        const res = await apiCall<{ blueprint: PipelineBlueprintData; affectedProjects: PipelineProjectData[] }>(
-            ApiEndpoint.pipeline.updateBlueprint,
-            {
-                body: payload,
-                params: { blueprintId: id },
-                queueOnOffline: true,
-            },
-        );
+        const res = await apiCall<{
+            blueprint: PipelineBlueprintData;
+            affectedProjects: PipelineProjectData[];
+            affectedRepeating?: PipelineRepeatingData[];
+        }>(ApiEndpoint.pipeline.updateBlueprint, {
+            body: payload,
+            params: { blueprintId: id },
+            queueOnOffline: true,
+        });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to update blueprint');
         res.data.affectedProjects.forEach((project) => socket.emitLocal('pipelines:project:modify', { project }));
+        res.data.affectedRepeating?.forEach((repeating) =>
+            socket.emitLocal('pipelines:repeating:modify', { repeating }),
+        );
         return res.data.blueprint;
     },
 

@@ -103,16 +103,33 @@ const replaceTempRow = (
 
 const applySearchRowUpsert = (
     prev: Record<string, RowsBucket>,
-    blueprint_id: string,
+    blueprintId: string,
     row: TaskRow,
-    order: 'NEWEST' | 'OLDEST',
+    query: string,
+    { order, year }: TimelineViewModelInput['filters'],
 ): Record<string, RowsBucket> => {
-    const bucket = prev[blueprint_id] ?? { rows: [], page: 1, hasNext: false };
+    const bucket = prev[blueprintId];
+    if (!bucket || !query) return prev;
+    const term = query.toLowerCase();
+    const matches =
+        String(row.serial_number).includes(term) ||
+        row.form_data.some(({ data }) =>
+            (Array.isArray(data) ? data : [data]).some((value) =>
+                String(value ?? '')
+                    .toLowerCase()
+                    .includes(term),
+            ),
+        );
     const exists = bucket.rows.some((r) => r.id === row.id);
+    if (!matches || (year && new Date(row.created_at).getUTCFullYear() !== year)) {
+        return exists
+            ? { ...prev, [blueprintId]: { ...bucket, rows: bucket.rows.filter((r) => r.id !== row.id) } }
+            : prev;
+    }
     const nextRows = exists
         ? bucket.rows.map((r) => (r.id === row.id ? row : r))
         : insertTimelineRow(bucket.rows, row, order);
-    return { ...prev, [blueprint_id]: { ...bucket, rows: nextRows } };
+    return { ...prev, [blueprintId]: { ...bucket, rows: nextRows } };
 };
 
 export function useTimelineViewModel({
@@ -366,7 +383,7 @@ export function useTimelineViewModel({
                 });
                 if (project_id === selectedProjectIdRef.current) {
                     setSearchResults((prev) =>
-                        prev ? applySearchRowUpsert(prev, blueprint_id, row, filtersRef.current.order) : prev,
+                        prev ? applySearchRowUpsert(prev, blueprint_id, row, searchQuery, filtersRef.current) : prev,
                     );
                 }
                 if (ownerIdRef.current) {
@@ -516,7 +533,7 @@ export function useTimelineViewModel({
                 });
                 if (project_id === selectedProjectIdRef.current) {
                     setSearchResults((prev) =>
-                        prev ? applySearchRowUpsert(prev, blueprint_id, row, filtersRef.current.order) : prev,
+                        prev ? applySearchRowUpsert(prev, blueprint_id, row, searchQuery, filtersRef.current) : prev,
                     );
                 }
                 if (ownerIdRef.current) {
@@ -559,7 +576,7 @@ export function useTimelineViewModel({
                 }
             },
         },
-        [],
+        [searchQuery],
     );
 
     const addOptimisticStepPlaceholder = (blueprintId: string, tempStepId: string) => {

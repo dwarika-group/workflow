@@ -1,16 +1,21 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { redis, scanKeys, jitter, singleFlight } from 'config/cache.config';
-import { matchesAny, buildYearWhere } from 'util/search.util';
+import { redis, scanKeys, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
+import { matchesAny } from 'util/search.util';
 import {
     REDIS_TTL,
     MAX_BLUEPRINTS,
     MAX_STEPS_PER_BLUEPRINT,
     BLUEPRINTS_LIST_KEY,
+    BLUEPRINTS_LIST_REVISION_KEY,
     UTILITY_STEP_FIXED_FIELDS,
 } from './blueprints.constants';
 import { PROJECT_IDS_KEY, PROJECT_SEARCH_ALL_PATTERN } from 'modules/pipelines/projects/projects.constants';
-import { findProjectsByIds } from 'modules/pipelines/projects/projects.model';
+import { findAccessibleBlueprintIds, findProjectsByIds } from 'modules/pipelines/projects/projects.model';
+import { findRepeatingByBlueprintId } from 'modules/pipelines/repeating/repeating.model';
+import { shapeRepeating } from 'modules/pipelines/repeating/repeating.view';
+import type { ShapedRepeating } from 'modules/pipelines/repeating/repeating.types';
+import { REPEATING_LIST_REVISION_KEY } from 'modules/pipelines/repeating/repeating.constants';
 import { shapeProject } from 'modules/pipelines/projects/projects.view';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import type { ShapedProject } from 'modules/pipelines/projects/projects.types';
@@ -18,6 +23,7 @@ import { findByPhones } from 'modules/employees/employees.model';
 import {
     BLUEPRINTS_LIST_KEY as CHAINLISTS_BLUEPRINTS_LIST_KEY,
     PROJECTS_ALL_KEY,
+    TIMELINE_BLUEPRINT_REVISION_KEY,
     WORKSPACE_INVALIDATE_PATTERN,
     WORKSPACE_TASK_KEY,
 } from 'modules/chainlists/timeline/timeline.constants';
@@ -141,7 +147,12 @@ const layerDepths = (directedGraph: Map<string, string[]>, roots: string[]): Map
 };
 
 export const invalidateBlueprint = () =>
-    Promise.all([redis.del(BLUEPRINTS_LIST_KEY), redis.del(CHAINLISTS_BLUEPRINTS_LIST_KEY)]);
+    redis.del(
+        BLUEPRINTS_LIST_KEY,
+        BLUEPRINTS_LIST_REVISION_KEY,
+        CHAINLISTS_BLUEPRINTS_LIST_KEY,
+        TIMELINE_BLUEPRINT_REVISION_KEY,
+    );
 
 const IMPORT_TRANSACTION_OPTIONS = { timeout: 120_000, maxWait: 10_000 };
 
@@ -297,23 +308,26 @@ const isPositionConflict = (e: unknown): boolean =>
     e.code === 'P2002' &&
     (e.meta?.target as string[] | undefined)?.includes?.('position') === true;
 
+const loadBlueprints = async (): Promise<ShapedBlueprint[]> => {
+    const revision = await getCacheRevision(BLUEPRINTS_LIST_REVISION_KEY);
+    const key = `${BLUEPRINTS_LIST_KEY}:${revision}`;
+    const cached = await redis.get(key);
+    if (cached) return JSON.parse(cached) as ShapedBlueprint[];
+
+    return singleFlight(key, async () => {
+        const rows = await findBlueprints({}, 'NEWEST');
+        const shaped = rows.map(shapeBlueprint);
+        await redis.set(key, JSON.stringify(shaped), 'EX', jitter(REDIS_TTL));
+        return shaped;
+    });
+};
+
 export const listBlueprints = async (
     isWrite: boolean = true,
     employeeId: string | null = null,
-): Promise<BlueprintListResult> => {
-    const cached = await redis.get(BLUEPRINTS_LIST_KEY);
-    if (cached)
-        return { blueprints: filterBlueprintsForAccess(JSON.parse(cached) as ShapedBlueprint[], isWrite, employeeId) };
-
-    const blueprints = await singleFlight(BLUEPRINTS_LIST_KEY, async () => {
-        const rows = await findBlueprints({}, 'NEWEST');
-        const shaped = rows.map(shapeBlueprint);
-        await redis.set(BLUEPRINTS_LIST_KEY, JSON.stringify(shaped), 'EX', jitter(REDIS_TTL));
-        return shaped;
-    });
-
-    return { blueprints: filterBlueprintsForAccess(blueprints, isWrite, employeeId) };
-};
+): Promise<BlueprintListResult> => ({
+    blueprints: filterBlueprintsForAccess(await loadBlueprints(), isWrite, employeeId),
+});
 
 export const searchBlueprints = async (
     q: string,
@@ -325,13 +339,16 @@ export const searchBlueprints = async (
     const term = q.trim().toLowerCase();
     if (!term) return { blueprints: [] };
 
-    const where = { ...buildYearWhere(year) };
-    const all = await findBlueprints(where, order);
-    const blueprints = filterBlueprintsForAccess(
-        all.map(shapeBlueprint).filter((b) => matchesBlueprintTerm(b, term)),
-        isWrite,
-        employeeId,
+    const allowedIds = isWrite ? null : new Set(await findAccessibleBlueprintIds(employeeId!));
+    if (allowedIds?.size === 0) return { blueprints: [] };
+
+    const blueprints = (await loadBlueprints()).filter(
+        (b) =>
+            (!allowedIds || allowedIds.has(b.id)) &&
+            (!year || new Date(b.created_at).getUTCFullYear() === year) &&
+            matchesBlueprintTerm(b, term),
     );
+    if (order === 'OLDEST') blueprints.reverse();
     return { blueprints };
 };
 
@@ -627,11 +644,16 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
 export const update = async (
     id: string,
     { name, description }: UpdateBody,
-): Promise<{ blueprint: ShapedBlueprint; affectedProjects: ShapedProject[] }> => {
+): Promise<{
+    blueprint: ShapedBlueprint;
+    affectedProjects: ShapedProject[];
+    affectedRepeating: ShapedRepeating[];
+}> => {
     const existing = await findBlueprintById(id);
     if (!existing) throw err('Blueprint could not be found.', 404);
 
     const blueprint = await updateBlueprint(id, { name, description });
+    await redis.del(REPEATING_LIST_REVISION_KEY);
     const taskIds = await findTaskIdsByBlueprint(id);
     await Promise.all([
         invalidateBlueprint(),
@@ -640,8 +662,11 @@ export const update = async (
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
     ]);
     await refreshPublicFormsForBlueprints([id]);
-    const affectedProjects = await shapeAffectedProjects(id);
-    return { blueprint: shapeBlueprint(blueprint), affectedProjects };
+    const [affectedProjects, repeating] = await Promise.all([
+        shapeAffectedProjects(id),
+        findRepeatingByBlueprintId(id),
+    ]);
+    return { blueprint: shapeBlueprint(blueprint), affectedProjects, affectedRepeating: repeating.map(shapeRepeating) };
 };
 
 export const removeBlueprint = async (id: string): Promise<RemoveBlueprintResult> => {

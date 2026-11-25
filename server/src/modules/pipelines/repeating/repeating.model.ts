@@ -30,21 +30,10 @@ export const createRepeating = (data: Prisma.PipelineRepeatingUncheckedCreateInp
         select: REPEATING_SELECT,
     });
 
-export const findRepeating = (where: Prisma.PipelineRepeatingWhereInput = {}): Promise<RepeatingRow[]> =>
+export const findRepeating = (): Promise<RepeatingRow[]> =>
     prisma.pipelineRepeating.findMany({
-        where,
         select: REPEATING_SELECT,
         orderBy: { created_at: 'desc' },
-    });
-
-export const findRepeatingForSearch = (
-    where: Prisma.PipelineRepeatingWhereInput,
-    order: string,
-): Promise<RepeatingRow[]> =>
-    prisma.pipelineRepeating.findMany({
-        where,
-        select: REPEATING_SELECT,
-        orderBy: { created_at: order === 'OLDEST' ? 'asc' : 'desc' },
     });
 
 export const findRepeatingForDiscontinue = (id: string) =>
@@ -56,6 +45,12 @@ export const findRepeatingForDiscontinue = (id: string) =>
 export const findRepeatingByProjectId = (projectId: string): Promise<RepeatingRow[]> =>
     prisma.pipelineRepeating.findMany({
         where: { project_id: projectId },
+        select: REPEATING_SELECT,
+    });
+
+export const findRepeatingByBlueprintId = (blueprintId: string): Promise<RepeatingRow[]> =>
+    prisma.pipelineRepeating.findMany({
+        where: { blueprint_id: blueprintId },
         select: REPEATING_SELECT,
     });
 

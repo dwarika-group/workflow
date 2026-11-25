@@ -2,27 +2,33 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { SYSTEM_DEVICE_ID } from './devices.constants';
 
-const DEVICE_SELECT = {
+const DEVICE_METADATA_SELECT = {
     id: true,
     name: true,
     timezone: true,
     serial_number: true,
     mac_address: true,
-    wifi_ssid: true,
-    wifi_password: true,
     created_at: true,
 };
+
+const DEVICE_WIFI_SELECT = { id: true, wifi_ssid: true, wifi_password: true };
+const DEVICE_SELECT = { ...DEVICE_METADATA_SELECT, ...DEVICE_WIFI_SELECT };
 
 export const DEVICE_LIMIT = 100;
 
 export type DeviceRow = Prisma.AttendanceDeviceGetPayload<{ select: typeof DEVICE_SELECT }>;
 
-export const findDevices = (): Promise<DeviceRow[]> =>
+export type DeviceMetadata = Prisma.AttendanceDeviceGetPayload<{ select: typeof DEVICE_METADATA_SELECT }>;
+
+export const findDeviceMetadata = (): Promise<DeviceMetadata[]> =>
     prisma.attendanceDevice.findMany({
-        select: DEVICE_SELECT,
+        select: DEVICE_METADATA_SELECT,
         orderBy: { name: 'asc' },
         take: DEVICE_LIMIT,
     });
+
+export const findDeviceWifi = (ids: string[]) =>
+    prisma.attendanceDevice.findMany({ where: { id: { in: ids } }, select: DEVICE_WIFI_SELECT });
 
 export const countDevices = (): Promise<number> =>
     prisma.attendanceDevice.count({ where: { id: { not: SYSTEM_DEVICE_ID } } });

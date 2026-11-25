@@ -3,10 +3,16 @@ import http from 'http';
 import Module from 'node:module';
 import { getIo, getPublicNamespace, publicFormRoom, setPublicFormResolver, setup } from 'core/socket';
 import { prisma } from 'config/database.config';
+import { redis } from 'config/cache.config';
+import {
+    PUBLIC_FORM_DEFINITION_KEY,
+    TIMELINE_BLUEPRINT_REVISION_KEY,
+} from 'modules/chainlists/timeline/timeline.constants';
 import {
     addTimelineRow,
     broadcastPublicFormUpdate,
     emitFormSettingChange,
+    fetchPublicForm,
     refreshPublicForms,
     resolvePublicFormMessage,
     setProjectFormSetting,
@@ -244,7 +250,12 @@ describe('what live forms are told', () => {
     it('reports form edits, blueprint renames and project renames', async () => {
         const { projectId, blueprintId, room } = await setupProject();
 
+        const initial = await fetchPublicForm(projectId, blueprintId);
+        const revision = (await redis.get(TIMELINE_BLUEPRINT_REVISION_KEY))!;
+        expect(await redis.get(PUBLIC_FORM_DEFINITION_KEY(blueprintId, revision))).toBe(JSON.stringify(initial.form));
+
         await updateForm(blueprintId, { form: [textField('Name'), textField('Email')] });
+        expect(await redis.get(TIMELINE_BLUEPRINT_REVISION_KEY)).not.toBe(revision);
         expect(lastTo(room, UPDATE)?.data.form?.map((f) => f.label)).toEqual(['Name', 'Email']);
 
         await updateBlueprint(blueprintId, {

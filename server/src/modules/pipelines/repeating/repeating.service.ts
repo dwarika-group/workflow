@@ -1,4 +1,5 @@
-import { buildYearWhere, matchesAny } from 'util/search.util';
+import { redis, jitter, singleFlight, getCacheRevision, REDIS_TTL } from 'config/cache.config';
+import { matchesAny } from 'util/search.util';
 import { EMPTY_PAGE, paginateRows } from 'util/list.util';
 import { spawnRow, shapeNewRow } from 'modules/chainlists/timeline/timeline.service';
 import { refreshPublicForms } from 'modules/chainlists/chainlists.service';
@@ -11,6 +12,7 @@ import type {
     RepeatingListResult,
     RepeatingLimitResult,
     CreateRepeatingResult,
+    ShapedRepeating,
 } from './repeating.types';
 import {
     countRepeating,
@@ -21,28 +23,39 @@ import {
     findProjectForRepeating,
     findRepeating,
     findRepeatingForDiscontinue,
-    findRepeatingForSearch,
     touchRepeating,
 } from './repeating.model';
 import { shapeRepeating } from './repeating.view';
 import { findAccessibleBlueprintIds } from 'modules/pipelines/projects/projects.model';
+import { REPEATING_LIST_KEY, REPEATING_LIST_REVISION_KEY } from './repeating.constants';
+
+const loadRepeating = async (): Promise<ShapedRepeating[]> => {
+    const revision = await getCacheRevision(REPEATING_LIST_REVISION_KEY);
+    const key = `${REPEATING_LIST_KEY}:${revision}`;
+    const cached = await redis.get(key);
+    if (cached) return JSON.parse(cached) as ShapedRepeating[];
+
+    return singleFlight(key, async () => {
+        const repeating = (await findRepeating()).map(shapeRepeating);
+        await redis.set(key, JSON.stringify(repeating), 'EX', jitter(REDIS_TTL));
+        return repeating;
+    });
+};
+
+const visibleRepeating = async (isWrite: boolean, employeeId: string | null): Promise<ShapedRepeating[]> => {
+    if (isWrite) return loadRepeating();
+    const allowedIds = new Set(await findAccessibleBlueprintIds(employeeId!));
+    if (allowedIds.size === 0) return [];
+    return (await loadRepeating()).filter(({ blueprint }) => allowedIds.has(blueprint.id));
+};
 
 export const fetchRepeating = async (
     page: number = 1,
     isWrite: boolean = true,
     employeeId: string | null = null,
 ): Promise<RepeatingListResult> => {
-    if (!isWrite) {
-        const allowedIds = await findAccessibleBlueprintIds(employeeId!);
-        if (allowedIds.length === 0) return { repeating: [], pagination: EMPTY_PAGE };
-
-        const rows = await findRepeating({ blueprint_id: { in: allowedIds } });
-        const { items, pagination } = paginateRows(rows, page, shapeRepeating);
-        return { repeating: items, pagination };
-    }
-
-    const rows = await findRepeating();
-    const { items, pagination } = paginateRows(rows, page, shapeRepeating);
+    const rows = await visibleRepeating(isWrite, employeeId);
+    const { items, pagination } = paginateRows(rows, page, (row) => row);
     return { repeating: items, pagination };
 };
 
@@ -68,16 +81,11 @@ export const queryRepeating = async (
     const term = q.trim().toLowerCase();
     if (!term) return { repeating: [], pagination: EMPTY_PAGE };
 
-    const allowedIds = isWrite ? null : await findAccessibleBlueprintIds(employeeId!);
-    if (allowedIds?.length === 0) return { repeating: [], pagination: EMPTY_PAGE };
-
-    const where = {
-        ...buildYearWhere(year, 'starts_at'),
-        ...(allowedIds ? { blueprint_id: { in: allowedIds } } : {}),
-    };
-    const all = await findRepeatingForSearch(where, order);
-    const matched = all.filter((r) => matchesRepeatingTerm(shapeRepeating(r), term));
-    const { items, pagination } = paginateRows(matched, page, shapeRepeating);
+    const matched = (await visibleRepeating(isWrite, employeeId)).filter(
+        (row) => (!year || new Date(row.starts_at).getUTCFullYear() === year) && matchesRepeatingTerm(row, term),
+    );
+    if (order === 'OLDEST') matched.reverse();
+    const { items, pagination } = paginateRows(matched, page, (row) => row);
     return { repeating: items, pagination };
 };
 
@@ -109,6 +117,7 @@ export const scheduleRepeating = async ({
     }
 
     const repeating = await createRepeating({ blueprint_id, project_id, name, frequency, starts_at });
+    await redis.del(REPEATING_LIST_REVISION_KEY);
 
     const dueDates = getDueDates(repeating.starts_at, repeating.frequency, null, { preserveTime: true });
     const rowEvents = [];
@@ -132,6 +141,7 @@ export const endRepeating = async (id: string): Promise<void> => {
     const repeating = await findRepeatingForDiscontinue(id);
     if (!repeating) throw err('Repeating chaintask not found.', 404);
     await deleteRepeating(id);
+    await redis.del(REPEATING_LIST_REVISION_KEY);
 };
 
 export const spawnDueRepeating = async () => {

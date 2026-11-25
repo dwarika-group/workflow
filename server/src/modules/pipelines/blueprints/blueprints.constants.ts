@@ -25,6 +25,7 @@ export const UTILITY_STEP_FIXED_FIELDS = {
 } as const;
 
 export const BLUEPRINTS_LIST_KEY = 'pipelines:blueprints:list:v5';
+export const BLUEPRINTS_LIST_REVISION_KEY = 'pipelines:blueprints:list:revision';
 
 export { REDIS_TTL };
 

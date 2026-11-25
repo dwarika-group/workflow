@@ -63,10 +63,14 @@ export const importBlueprints = async (req: Request, res: Response) => {
 
 export const modify = async (req: Request, res: Response) => {
     const { blueprint_id: id } = req.params as unknown as BlueprintParam;
-    const { blueprint, affectedProjects } = await update(id, req.body as UpdateBody);
+    const { blueprint, affectedProjects, affectedRepeating } = await update(id, req.body as UpdateBody);
     emitToAll('pipelines:blueprint:modify', { blueprint });
     emitAffectedProjects(affectedProjects);
-    return sendSuccess(res).message('Blueprint updated.').data({ blueprint, affectedProjects }).send();
+    affectedRepeating.forEach((repeating) => emitToAll('pipelines:repeating:modify', { repeating }));
+    return sendSuccess(res)
+        .message('Blueprint updated.')
+        .data({ blueprint, affectedProjects, affectedRepeating })
+        .send();
 };
 
 export const remove = async (req: Request, res: Response) => {

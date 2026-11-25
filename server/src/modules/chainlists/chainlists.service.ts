@@ -1,4 +1,4 @@
-import { redis } from 'config/cache.config';
+import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
 import logger from 'util/logger.util';
@@ -37,6 +37,7 @@ import {
     sendLinkNotification,
     collectAnalyzeEmployeeIds,
     invalidateWorkspaceCaches,
+    invalidateTimeline,
     wasPreviousStepContinued,
 } from './timeline/timeline.service';
 import type { PreviousStepState } from './timeline/timeline.service';
@@ -48,6 +49,7 @@ import {
     upsertProjectFormSetting,
     findPublicFormData,
     findBlueprintPublicFormData,
+    findPublicFormDefinition,
     findLastSerialNumber,
     countProjectBlueprintRows,
     findBlueprintSteps,
@@ -71,6 +73,8 @@ import {
     MAX_STEP_FILES,
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
     PROJECTS_ALL_KEY,
+    TIMELINE_BLUEPRINT_REVISION_KEY,
+    PUBLIC_FORM_DEFINITION_KEY,
 } from './timeline/timeline.constants';
 import type {
     ShapedProject,
@@ -174,6 +178,7 @@ const finalizeCascadeResult = async (
     projectId: string,
     { tasks, notifications, newRows, modifiedRow, removedAttachments }: RawCascadeResult,
 ): Promise<CascadeFinalizeResult> => {
+    await invalidateTimeline(projectId);
     notifications.forEach(sendLinkNotification);
     await deleteAllChainlistFiles(
         'task',
@@ -212,6 +217,20 @@ const finalizeCascadeResult = async (
     };
 };
 
+const loadPublicFormDefinition = async (blueprintId: string): Promise<PublicFormResult['form']> => {
+    const revision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
+    const key = PUBLIC_FORM_DEFINITION_KEY(blueprintId, revision);
+    const cached = await redis.get(key);
+    if (cached) return JSON.parse(cached) as PublicFormResult['form'];
+
+    return singleFlight(key, async () => {
+        const definition = await findPublicFormDefinition(blueprintId);
+        if (!definition) throw err('Form could not be found.', 404);
+        await redis.set(key, JSON.stringify(definition.form), 'EX', jitter(REDIS_TTL));
+        return definition.form;
+    });
+};
+
 const loadPublicForm = async (
     projectId: string,
     blueprintId: string | null,
@@ -221,7 +240,6 @@ const loadPublicForm = async (
 
     let targetBlueprintId = project.blueprint_id;
     let targetBlueprintName = project.blueprint.name;
-    let targetForm = project.blueprint.form;
     let targetHasSteps = project.blueprint.steps.length > 0;
 
     if (blueprintId && blueprintId !== project.blueprint_id) {
@@ -232,15 +250,15 @@ const loadPublicForm = async (
         if (!child || !isIndependentChild) throw err('Form could not be found.', 404);
         targetBlueprintId = child.id;
         targetBlueprintName = child.name;
-        targetForm = child.form;
         targetHasSteps = child.steps.length > 0;
     }
     if (!targetHasSteps) throw err('Form could not be found.', 404);
 
-    const [{ _max }, formSetting, rowCount] = await Promise.all([
+    const [{ _max }, formSetting, rowCount, targetForm] = await Promise.all([
         findLastSerialNumber(projectId, targetBlueprintId),
         findProjectFormSetting(projectId, targetBlueprintId),
         countProjectBlueprintRows(projectId, targetBlueprintId),
+        loadPublicFormDefinition(targetBlueprintId),
     ]);
     const nextSerialNumber =
         targetBlueprintId === project.blueprint_id && project.start_number != null
@@ -724,7 +742,7 @@ export const updateTaskRemarks = async (
     if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
 
     const task = await saveTaskRemarks(taskId, remarks.trim() || null);
-    await redis.del(WORKSPACE_TASK_KEY(taskId));
+    await Promise.all([redis.del(WORKSPACE_TASK_KEY(taskId)), invalidateTimeline(existing.project_id)]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
 
@@ -768,7 +786,7 @@ export const addTaskAttachments = async (
         throw e;
     }
 
-    await redis.del(WORKSPACE_TASK_KEY(taskId));
+    await Promise.all([redis.del(WORKSPACE_TASK_KEY(taskId)), invalidateTimeline(existing.project_id)]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
 
@@ -786,8 +804,11 @@ export const removeTaskAttachment = async (
         if (target.type !== type) throw err('File type does not match.', 400);
         return attachments.filter((a) => a.type === 'location' || a.url !== url);
     });
-    if (changed) await deleteChainlistFile('task', type, parseChainlistFilename(url));
-    await redis.del(WORKSPACE_TASK_KEY(taskId));
+    await Promise.all([
+        redis.del(WORKSPACE_TASK_KEY(taskId)),
+        changed && invalidateTimeline(existing.project_id),
+        changed && deleteChainlistFile('task', type, parseChainlistFilename(url)),
+    ]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
 
@@ -812,7 +833,10 @@ export const removeRowAttachment = async (
         });
         return removed ? next : undefined;
     });
-    if (changed) await deleteAllChainlistFiles('form', [url]);
-    if (row.tasks.length > 0) await redis.del(...row.tasks.map((t) => WORKSPACE_TASK_KEY(t.id)));
+    await Promise.all([
+        row.tasks.length > 0 && redis.del(...row.tasks.map((t) => WORKSPACE_TASK_KEY(t.id))),
+        changed && invalidateTimeline(row.project_id),
+        changed && deleteAllChainlistFiles('form', [url]),
+    ]);
     return { project_id: row.project_id, blueprint_id: row.blueprint_id, row: shapeRow(row) };
 };

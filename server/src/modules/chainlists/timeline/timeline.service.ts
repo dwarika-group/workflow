@@ -1,4 +1,4 @@
-import { redis, jitter, singleFlight, scanKeys } from 'config/cache.config';
+import { redis, jitter, singleFlight, scanKeys, getCacheRevision } from 'config/cache.config';
 import { buildYearWhere, paginate } from 'util/search.util';
 import { paginateRows } from 'util/list.util';
 import {
@@ -6,6 +6,11 @@ import {
     PAGE_SIZE,
     BLUEPRINTS_LIST_KEY,
     PROJECTS_ALL_KEY,
+    TIMELINE_BLUEPRINT_REVISION_KEY,
+    TIMELINE_PROJECT_REVISION_KEY,
+    TIMELINE_LIST_KEY,
+    TIMELINE_SEARCH_KEY,
+    TIMELINE_LIST_TTL,
     WORKSPACE_INVALIDATE_PATTERN,
     WORKSPACE_TASK_KEY,
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
@@ -169,6 +174,8 @@ export const invalidateWorkspaceCaches = async (blueprintIds: string[]): Promise
     if (keys.length > 0) await redis.del(...keys);
 };
 
+export const invalidateTimeline = (projectId: string) => redis.del(TIMELINE_PROJECT_REVISION_KEY(projectId));
+
 export const removeRow = async (
     id: string,
 ): Promise<{ project_id: string; blueprint_id: string; updatedTasks: TaskRow[] }> => {
@@ -185,6 +192,7 @@ export const removeRow = async (
     const updatedTasks = await deleteTimelineRowWithReversal(row);
 
     await Promise.all([
+        invalidateTimeline(row.project_id),
         deleteAllChainlistFiles('form', formUrls),
         deleteAllChainlistFiles('task', taskFileUrls),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
@@ -307,9 +315,38 @@ export const fetchTimelineRows = async (
     order: string = 'NEWEST',
     year: number | null = null,
 ): Promise<TimelineRowsResult> => {
+    const blueprintRevision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
     const blueprintIds = await resolveVisibleBlueprintIds(projectId, blueprintId, isWrite, employeeId);
     if (blueprintIds.length === 0) return { blueprints: [] };
 
+    const projectRevision = await getCacheRevision(TIMELINE_PROJECT_REVISION_KEY(projectId));
+    const targetPage = blueprintId ? page : 1;
+    const key = TIMELINE_LIST_KEY(projectId, blueprintId, order, year, targetPage, blueprintRevision, projectRevision);
+    return cacheTimelineRows(key, targetPage, () =>
+        buildTimelineRows(projectId, blueprintIds, targetPage, order, year),
+    );
+};
+
+const cacheTimelineRows = async (key: string, targetPage: number, load: () => Promise<TimelineRowsResult>) => {
+    const cached = await redis.get(key);
+    if (cached) return JSON.parse(cached) as TimelineRowsResult;
+
+    return singleFlight(key, async () => {
+        const result = await load();
+        if (result.blueprints.every(({ pagination }) => pagination.current_page === targetPage)) {
+            await redis.set(key, JSON.stringify(result), 'EX', jitter(TIMELINE_LIST_TTL));
+        }
+        return result;
+    });
+};
+
+const buildTimelineRows = async (
+    projectId: string,
+    blueprintIds: string[],
+    page: number,
+    order: string,
+    year: number | null,
+): Promise<TimelineRowsResult> => {
     const [blueprintsSteps, yearRows, pendingRows] = await Promise.all([
         findBlueprintsSteps(blueprintIds),
         findTimelineRowsByProject(projectId, blueprintIds, buildYearWhere(year), order),
@@ -323,10 +360,9 @@ export const fetchTimelineRows = async (
 
     const blueprints = await Promise.all(
         blueprintIds.map(async (id) => {
-            const targetPage = blueprintId ? page : 1;
             const { rows, pagination } = await paginateAndBackfillRows(
                 rowsByBlueprint.get(id) ?? [],
-                targetPage,
+                page,
                 stepsByBlueprint.get(id) ?? [],
                 projectId,
                 id,
@@ -362,21 +398,34 @@ export const queryTimelineRows = async (
     const term = q.trim().toLowerCase();
     if (!term) return { blueprints: [] };
 
+    const blueprintRevision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
     const blueprintIds = await resolveVisibleBlueprintIds(projectId, blueprintId, isWrite, employeeId);
     if (blueprintIds.length === 0) return { blueprints: [] };
 
-    const allRows = await findTimelineRowsByProject(projectId, blueprintIds, buildYearWhere(year), order);
-    const matched = allRows.filter((r) => matchesRowTerm(r, term));
+    const projectRevision = await getCacheRevision(TIMELINE_PROJECT_REVISION_KEY(projectId));
+    const targetPage = blueprintId ? page : 1;
+    const listKey = TIMELINE_LIST_KEY(
+        projectId,
+        blueprintId,
+        order,
+        year,
+        targetPage,
+        blueprintRevision,
+        projectRevision,
+    );
+    return cacheTimelineRows(TIMELINE_SEARCH_KEY(listKey, term), targetPage, async () => {
+        const allRows = await findTimelineRowsByProject(projectId, blueprintIds, buildYearWhere(year), order);
+        const rowsByBlueprint = new Map<string, RowRow[]>(blueprintIds.map((id) => [id, []]));
+        for (const row of allRows) {
+            if (matchesRowTerm(row, term)) rowsByBlueprint.get(row.blueprint_id)?.push(row);
+        }
 
-    const rowsByBlueprint = new Map<string, RowRow[]>(blueprintIds.map((id) => [id, []]));
-    for (const row of matched) rowsByBlueprint.get(row.blueprint_id)?.push(row);
-
-    const blueprints = blueprintIds.map((id) => {
-        const targetPage = blueprintId ? page : 1;
-        const { items, pagination } = paginateRows(rowsByBlueprint.get(id) ?? [], targetPage, shapeRow);
-        return { blueprint_id: id, rows: items, pagination };
+        const blueprints = blueprintIds.map((id) => {
+            const { items, pagination } = paginateRows(rowsByBlueprint.get(id) ?? [], targetPage, shapeRow);
+            return { blueprint_id: id, rows: items, pagination };
+        });
+        return { blueprints };
     });
-    return { blueprints };
 };
 
 interface SpawnRowOptions {
@@ -430,6 +479,7 @@ export const spawnRow = async (
         formData: finalFormData,
         serialNumberOverride,
     });
+    await invalidateTimeline(project.id);
 
     if (startNumberPopped) {
         const { broadcastProjectUpdate } = require('modules/pipelines/projects/projects.service') as {

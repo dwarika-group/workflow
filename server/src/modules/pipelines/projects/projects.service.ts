@@ -16,6 +16,7 @@ import { buildFamilyGraph, findReachableIds } from 'modules/chainlists/timeline/
 import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
 import {
     PROJECTS_ALL_KEY,
+    TIMELINE_PROJECT_REVISION_KEY,
     WORKSPACE_INVALIDATE_PATTERN,
     WORKSPACE_TASK_KEY,
 } from 'modules/chainlists/timeline/timeline.constants';
@@ -36,6 +37,7 @@ import type {
     RemoveProjectResult,
 } from './projects.types';
 import { findRepeatingByProjectId } from 'modules/pipelines/repeating/repeating.model';
+import { REPEATING_LIST_REVISION_KEY } from 'modules/pipelines/repeating/repeating.constants';
 import { shapeRepeating } from 'modules/pipelines/repeating/repeating.view';
 import type { ShapedRepeating } from 'modules/pipelines/repeating/repeating.types';
 import {
@@ -204,6 +206,7 @@ export const updateProject = async (
         doer_mode,
         doer_list: { deleteMany: {}, create: doer_ids.map((doer_id) => ({ doer_id })) },
     });
+    await redis.del(REPEATING_LIST_REVISION_KEY);
     const taskIds = await findTaskIdsByProject(id);
     await Promise.all([
         invalidateProject(id),
@@ -227,6 +230,7 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult> =>
         await deleteProjectRow(id, tx);
         return rows;
     });
+    await redis.del(REPEATING_LIST_REVISION_KEY, TIMELINE_PROJECT_REVISION_KEY(id));
 
     const taskFileUrls = rows
         .flatMap((row) => row.tasks.flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? []))

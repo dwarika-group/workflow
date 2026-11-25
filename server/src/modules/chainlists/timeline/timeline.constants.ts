@@ -14,6 +14,26 @@ export const BLUEPRINTS_LIST_KEY = 'chainlists:list:v5';
 
 export const PROJECTS_ALL_KEY = 'chainlists:projects:all';
 
+export const TIMELINE_BLUEPRINT_REVISION_KEY = 'chainlists:timeline:blueprints:revision';
+export const TIMELINE_PROJECT_REVISION_KEY = (projectId: string): string => `chainlists:timeline:${projectId}:revision`;
+export const TIMELINE_LIST_KEY = (
+    projectId: string,
+    blueprintId: string | undefined,
+    order: string,
+    year: number | null,
+    page: number,
+    blueprintRevision: string,
+    projectRevision: string,
+): string =>
+    `chainlists:timeline:${projectId}:list:${blueprintId ?? 'all'}:${order}:${year ?? 'all'}:${page}:${blueprintRevision}:${projectRevision}`;
+
+export const TIMELINE_SEARCH_KEY = (listKey: string, term: string): string =>
+    `${listKey}:search:${encodeURIComponent(term)}`;
+export const TIMELINE_LIST_TTL = 60;
+
+export const PUBLIC_FORM_DEFINITION_KEY = (blueprintId: string, revision: string): string =>
+    `chainlists:form:${blueprintId}:definition:${revision}`;
+
 export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}`;
 export const WORKSPACE_INVALIDATE_PATTERN = (blueprintId: string): string => `chainlists:workspace:*:${blueprintId}:*`;
 

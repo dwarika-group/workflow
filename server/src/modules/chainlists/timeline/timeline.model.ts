@@ -132,7 +132,6 @@ export const findPublicFormData = (id: string) =>
             blueprint: {
                 select: {
                     name: true,
-                    form: true,
                     steps: { select: { id: true }, take: 1 },
                 },
             },
@@ -192,11 +191,13 @@ export const findBlueprintPublicFormData = (id: string) =>
         select: {
             id: true,
             name: true,
-            form: true,
             steps: { select: { id: true }, take: 1 },
             linked_by_steps: { select: { settings: INDEPENDENT_FORM_ROWS_SELECT } },
         },
     });
+
+export const findPublicFormDefinition = (id: string) =>
+    prisma.pipelineBlueprint.findUnique({ where: { id }, select: { form: true } });
 
 export const findPublicFormNames = async (projectId: string, blueprintId: string): Promise<PublicFormNames | null> => {
     const project = await findPublicFormData(projectId);

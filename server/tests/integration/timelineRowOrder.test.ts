@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
+import { redis, scanKeys } from 'config/cache.config';
 import { stepSettingCreates } from 'util/settings.util';
-import { fetchTimelineRows } from 'modules/chainlists/timeline/timeline.service';
-import { createScope } from '../fixtures';
+import { fetchTimelineRows, queryTimelineRows, removeRow } from 'modules/chainlists/timeline/timeline.service';
+import { createEmployee, createScope } from '../fixtures';
 
 let scope = createScope();
 afterEach(async () => {
@@ -84,6 +85,34 @@ const everyListing = (ids: string[]) => ({
 });
 
 describe('timeline row order', () => {
+    it('refreshes cached pages after row removal even if an older read fills its cache late', async () => {
+        const s = await seedReceivings();
+        const initial = await fetchTimelineRows(s.projectId, s.receivingId);
+        const initialSearch = await queryTimelineRows(s.projectId, ' 1 ', s.receivingId);
+        const keys = await scanKeys(`chainlists:timeline:${s.projectId}:list:*`);
+        const listKey = keys.find((key) => !key.includes(':search:'))!;
+        const searchKey = keys.find((key) => key.endsWith(':search:1'))!;
+        expect(await redis.get(listKey)).toBe(JSON.stringify(initial));
+        expect(await redis.get(searchKey)).toBe(JSON.stringify(initialSearch));
+        const outsider = await createEmployee(scope, 'timeline cache outsider');
+        await expect(fetchTimelineRows(s.projectId, s.receivingId, 1, false, outsider.id)).rejects.toMatchObject({
+            code: 403,
+        });
+
+        await expect(
+            queryTimelineRows(s.projectId, '1', s.receivingId, 1, 'NEWEST', null, false, outsider.id),
+        ).rejects.toMatchObject({ code: 403 });
+
+        await removeRow(s.latest);
+        await redis.set(listKey, JSON.stringify(initial), 'EX', 60);
+        await redis.set(searchKey, JSON.stringify(initialSearch), 'EX', 60);
+
+        const refreshed = await fetchTimelineRows(s.projectId, s.receivingId);
+        expect(refreshed.blueprints[0]!.rows.map((row) => row.id)).toEqual([s.orderTwo, s.middle, s.earliest]);
+        const refreshedSearch = await queryTimelineRows(s.projectId, '1', s.receivingId);
+        expect(refreshedSearch.blueprints[0]!.rows.map((row) => row.id)).toEqual([s.middle, s.earliest]);
+    });
+
     it('lists the latest entry first among entries that share a number, for Newest', async () => {
         const s = await seedReceivings();
 

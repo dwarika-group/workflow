@@ -1,12 +1,19 @@
 import { createEntityCache } from 'services/entityCache';
 import type { PipelineRepeatingData } from './RepeatingItem.types';
 
-type RepeatingRecord = PipelineRepeatingData & { created_at: number; updated_at: number };
+type RepeatingRecord = Omit<PipelineRepeatingData, 'created_at'> & {
+    repeating_created_at: string;
+    created_at: number;
+    updated_at: number;
+};
 
 const repeatingCache = createEntityCache<PipelineRepeatingData, RepeatingRecord>({
     store: 'DataPipelineRepeating',
-    toRecord: (item) => item,
-    fromRecord: ({ created_at: _created_at, updated_at: _updated_at, ...rest }) => rest,
+    toRecord: ({ created_at, ...item }) => ({ ...item, repeating_created_at: created_at }),
+    fromRecord: ({ created_at: _created_at, updated_at: _updated_at, repeating_created_at, ...item }) => ({
+        ...item,
+        created_at: repeating_created_at,
+    }),
 });
 
 export const getCachedRepeating = repeatingCache.getAll;

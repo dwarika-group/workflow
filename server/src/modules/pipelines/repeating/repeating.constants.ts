@@ -12,6 +12,7 @@ export const REPEATING_SELECT = {
     name: true,
     frequency: true,
     starts_at: true,
+    created_at: true,
 };
 
 export const SPAWN_STEP_SELECT = {

@@ -8,6 +8,7 @@ export interface PipelineRepeatingData {
     name: string;
     frequency: RepeatingFrequency;
     starts_at: string;
+    created_at: string;
 }
 
 export interface RepeatingItemProps {

@@ -228,6 +228,7 @@ export interface SocketChainlistRepeating {
     name: string;
     frequency: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY';
     starts_at: string;
+    created_at: string;
 }
 
 interface SocketAttendanceRecord {

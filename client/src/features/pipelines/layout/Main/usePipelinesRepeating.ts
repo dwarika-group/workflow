@@ -19,6 +19,7 @@ import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { ModuleId } from 'routes/NavigationContext';
 import type { RepeatingSearchState } from './PipelinesLayout.types';
+import { sortNewestFirst } from './PipelinesLayout.model';
 import { failureMessage } from 'services/apiClient';
 
 export function usePipelinesRepeating({
@@ -61,7 +62,8 @@ export function usePipelinesRepeating({
         let cancelled = false;
         getCachedRepeating(ownerIdRef.current).then((cached) => {
             if (cancelled || hasFreshRepeatingRef.current || cached.length === 0) return;
-            startTransition(() => setRepeating(cached));
+            const ordered = sortNewestFirst(cached);
+            startTransition(() => setRepeating(ordered));
         });
         return () => {
             cancelled = true;
@@ -81,8 +83,9 @@ export function usePipelinesRepeating({
         RepeatingService.list(1)
             .then((result) => {
                 hasFreshRepeatingRef.current = true;
+                const ordered = sortNewestFirst(result.repeating);
                 startTransition(() => {
-                    setRepeating((prev) => replaceByIdStable(prev, result.repeating, jsonEqual));
+                    setRepeating((prev) => replaceByIdStable(prev, ordered, jsonEqual));
                     setRepeatingPage(result.pagination.current_page);
                     setRepeatingHasNext(result.pagination.has_next);
                 });
@@ -213,6 +216,7 @@ export function usePipelinesRepeating({
             name: payload.name,
             frequency: payload.frequency,
             starts_at: payload.starts_at,
+            created_at: new Date().toISOString(),
         };
 
         setRepeating((prev) => [optimistic, ...prev]);

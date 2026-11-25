@@ -19,14 +19,12 @@ export interface GaugeCardProps {
 
 export function GaugeRing({ ratio, color, children }: GaugeRingProps) {
     const theme = useTheme();
-    const [fillRatio, setFillRatio] = useState(0);
+    const [entered, setEntered] = useState(false);
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setFillRatio(0);
-        const t = setTimeout(() => setFillRatio(ratio), 30);
+        const t = setTimeout(() => setEntered(true), 30);
         return () => clearTimeout(t);
-    }, [ratio]);
+    }, []);
 
     return (
         <Box sx={{ position: 'relative', display: 'inline-flex' }}>
@@ -39,7 +37,7 @@ export function GaugeRing({ ratio, color, children }: GaugeRingProps) {
             />
             <CircularProgress
                 variant="determinate"
-                value={fillRatio * 100}
+                value={entered ? ratio * 100 : 0}
                 size={80}
                 thickness={2}
                 sx={{

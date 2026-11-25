@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { SearchFilters } from 'providers/LayoutProvider';
+import { jsonEqual, replaceByIdStable } from 'utils/pagination';
 import type { PaginationMeta } from 'utils/pagination';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
@@ -21,7 +22,12 @@ import { useRemovedRows } from 'features/chainlists/shared/hooks/useRemovedRows'
 import { getCurrentCoordinates } from 'utils/geolocation';
 import type { DoerChoice, PointResolution, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
-import { collectDescendantIds, isEligibleForNewTask, withoutRemovedTaskFiles } from './WorkspaceView.model';
+import {
+    collectDescendantIds,
+    isEligibleForNewTask,
+    sortWorkspaceTasks,
+    withoutRemovedTaskFiles,
+} from './WorkspaceView.model';
 import {
     getCachedWorkspaceTasks,
     cacheWorkspaceTasks,
@@ -122,7 +128,15 @@ export function useWorkspaceViewModel({
     }, [hasFreshBlueprints, storedBlueprintId, isStoredBlueprintOffered, forgetBlueprint]);
 
     const applyListedTasks = (blueprintId: string, result: { tasks: WorkspaceTask[]; pagination: PaginationMeta }) => {
-        startTransition(() => setTasksByBlueprint((prev) => ({ ...prev, [blueprintId]: toBucket(result) })));
+        startTransition(() =>
+            setTasksByBlueprint((prev) => ({
+                ...prev,
+                [blueprintId]: {
+                    ...toBucket(result),
+                    tasks: replaceByIdStable(prev[blueprintId]?.tasks ?? EMPTY_TASKS, result.tasks, jsonEqual),
+                },
+            })),
+        );
         if (ownerIdRef.current) {
             void reconcileCachedWorkspaceTasks(
                 ownerIdRef.current,
@@ -172,10 +186,11 @@ export function useWorkspaceViewModel({
         const cachedForFamily = cachedTasksRef.current.filter((t) => family.has(t.blueprint_id));
         if (cachedForFamily.length > 0) {
             startTransition(() =>
-                setTasksByBlueprint((prev) => ({
-                    ...prev,
-                    [blueprintId]: { tasks: cachedForFamily, page: 1, hasNext: false },
-                })),
+                setTasksByBlueprint((prev) =>
+                    prev[blueprintId]
+                        ? prev
+                        : { ...prev, [blueprintId]: { tasks: cachedForFamily, page: 1, hasNext: false } },
+                ),
             );
         }
         ChainlistTimelineService.listWorkspaceTasks(blueprintId, filters.order, filters.year)
@@ -466,8 +481,8 @@ export function useWorkspaceViewModel({
     const tasks = useMemo(() => {
         const listed = activeBucket?.tasks ?? EMPTY_TASKS;
         const shown = removedRows.size === 0 ? listed : listed.filter((task) => !removedRows.has(task.row_id));
-        return withoutRemovedTaskFiles(shown, removedFiles);
-    }, [activeBucket, removedRows, removedFiles]);
+        return withoutRemovedTaskFiles(sortWorkspaceTasks(shown, filters.order), removedFiles);
+    }, [activeBucket, filters.order, removedRows, removedFiles]);
     const tasksHasNextPage = activeBucket?.hasNext ?? false;
 
     const updateBucket = useCallback(

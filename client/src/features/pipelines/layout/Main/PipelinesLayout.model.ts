@@ -16,10 +16,9 @@ import type { ModifyProjectPayload } from 'features/pipelines/projects/dialog/Mo
 export const MAX_BLUEPRINTS = 100;
 export const MAX_STEPS_PER_BLUEPRINT = 100;
 
-export function sortBlueprintsNewestFirst(blueprints: PipelineBlueprintData[]): PipelineBlueprintData[] {
-    // Earlier responses omitted creation dates. CUIDs keep those cached lists in newest-first order.
-    const hasCreationDates = blueprints.every((blueprint) => blueprint.created_at);
-    return [...blueprints].sort(
+export function sortNewestFirst<T extends { id: string; created_at: string }>(items: T[]): T[] {
+    const hasCreationDates = items.every((item) => item.created_at);
+    return [...items].sort(
         (a, b) => (hasCreationDates ? b.created_at.localeCompare(a.created_at) : 0) || b.id.localeCompare(a.id),
     );
 }

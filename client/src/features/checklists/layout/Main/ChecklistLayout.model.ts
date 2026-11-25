@@ -27,6 +27,10 @@ export const TABS = [
     },
 ] as const;
 
+export function sortChecklistByPlannedDate<T extends { id: string; planned_at: string }>(tasks: T[]): T[] {
+    return [...tasks].sort((a, b) => a.planned_at.localeCompare(b.planned_at) || a.id.localeCompare(b.id));
+}
+
 type SearchedTasks = Partial<Record<keyof SearchResults, TaskItemData>>;
 
 export interface ChecklistTaskSnapshot {

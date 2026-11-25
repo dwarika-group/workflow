@@ -56,7 +56,7 @@ import { RepeatingService } from 'features/pipelines/repeating/service/Repeating
 import { readTabId } from 'utils/tabs';
 import {
     TABS,
-    sortBlueprintsNewestFirst,
+    sortNewestFirst,
     toBlueprintDialogPayload,
     toLinkStepDialogPayload,
     toModifyProjectPayload,
@@ -238,7 +238,7 @@ export function usePipelinesLayoutViewModel() {
         let cancelled = false;
         getCachedBlueprints(ownerIdRef.current).then((cached) => {
             if (cancelled || hasFreshBlueprintsRef.current || cached.length === 0) return;
-            const ordered = sortBlueprintsNewestFirst(cached);
+            const ordered = sortNewestFirst(cached);
             startTransition(() => setBlueprints(ordered));
         });
         return () => {
@@ -251,7 +251,8 @@ export function usePipelinesLayoutViewModel() {
         let cancelled = false;
         getCachedProjects(ownerIdRef.current).then((cached) => {
             if (cancelled || hasFreshProjectsRef.current || cached.length === 0) return;
-            startTransition(() => setProjects(cached));
+            const ordered = sortNewestFirst(cached);
+            startTransition(() => setProjects(ordered));
         });
         return () => {
             cancelled = true;
@@ -479,7 +480,7 @@ export function usePipelinesLayoutViewModel() {
         PipelineService.getList()
             .then((list) => {
                 hasFreshBlueprintsRef.current = true;
-                const ordered = sortBlueprintsNewestFirst(list);
+                const ordered = sortNewestFirst(list);
                 startTransition(() => setBlueprints((prev) => replaceByIdStable(prev, ordered, jsonEqual)));
                 if (ownerIdRef.current) void reconcileCachedBlueprints(ownerIdRef.current, list);
             })
@@ -493,8 +494,9 @@ export function usePipelinesLayoutViewModel() {
         PipelineService.getProjects(1)
             .then((result) => {
                 hasFreshProjectsRef.current = true;
+                const ordered = sortNewestFirst(result.projects);
                 startTransition(() => {
-                    setProjects((prev) => replaceByIdStable(prev, result.projects, jsonEqual));
+                    setProjects((prev) => replaceByIdStable(prev, ordered, jsonEqual));
                     setProjectsPage(result.pagination.current_page);
                     setProjectsHasNext(result.pagination.has_next);
                 });

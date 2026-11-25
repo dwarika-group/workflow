@@ -30,7 +30,12 @@ import { ChecklistService } from 'features/checklists/service/ChecklistService';
 import { useChecklistTabs } from './useChecklistTabs';
 import { socket } from 'services/socketClient';
 import type { SocketTask } from 'services/socketClient';
-import { findSearchedTask, restoreById, restoreSearchedTask } from './ChecklistLayout.model';
+import {
+    findSearchedTask,
+    restoreById,
+    restoreSearchedTask,
+    sortChecklistByPlannedDate,
+} from './ChecklistLayout.model';
 import type { ChecklistTaskSnapshot } from './ChecklistLayout.model';
 import { useChecklistSearch } from './useChecklistSearch';
 import { failureMessage } from 'services/apiClient';
@@ -128,7 +133,8 @@ export function useChecklistLayoutViewModel() {
         let cancelled = false;
         getCachedChecklist<UnplannedTaskData>(employeeId, 'unplanned').then((cached) => {
             if (cancelled || hasFreshUnplannedRef.current || cached.length === 0) return;
-            startTransition(() => setUnplanned(cached));
+            const ordered = sortChecklistByPlannedDate(cached);
+            startTransition(() => setUnplanned(ordered));
         });
         return () => {
             cancelled = true;
@@ -140,7 +146,8 @@ export function useChecklistLayoutViewModel() {
         let cancelled = false;
         getCachedChecklist<DelegatedTaskData>(employeeId, 'delegated').then((cached) => {
             if (cancelled || hasFreshDelegatedRef.current || cached.length === 0) return;
-            startTransition(() => setDelegated(cached));
+            const ordered = sortChecklistByPlannedDate(cached);
+            startTransition(() => setDelegated(ordered));
         });
         return () => {
             cancelled = true;
@@ -152,7 +159,8 @@ export function useChecklistLayoutViewModel() {
         let cancelled = false;
         getCachedChecklist<RepeatingTaskData>(employeeId, 'repeating').then((cached) => {
             if (cancelled || hasFreshRepeatingRef.current || cached.length === 0) return;
-            startTransition(() => setRepeating(cached));
+            const ordered = sortChecklistByPlannedDate(cached);
+            startTransition(() => setRepeating(ordered));
         });
         return () => {
             cancelled = true;
@@ -166,19 +174,13 @@ export function useChecklistLayoutViewModel() {
 
     const loadUnplanned = useCallback(async (p: number, append: boolean) => {
         const result = await ChecklistService.getUnplanned(p);
+        const ordered = sortChecklistByPlannedDate(result.tasks);
         if (append) {
-            applyPageResult(
-                setUnplanned,
-                setUnplannedPage,
-                setUnplannedHasNext,
-                result.tasks,
-                result.pagination,
-                'append',
-            );
+            applyPageResult(setUnplanned, setUnplannedPage, setUnplannedHasNext, ordered, result.pagination, 'append');
         } else {
             hasFreshUnplannedRef.current = true;
             startTransition(() => {
-                setUnplanned((prev) => replaceByIdStable(prev, result.tasks, jsonEqual));
+                setUnplanned((prev) => replaceByIdStable(prev, ordered, jsonEqual));
                 setUnplannedPage(result.pagination.current_page);
                 setUnplannedHasNext(result.pagination.has_next);
             });
@@ -191,19 +193,13 @@ export function useChecklistLayoutViewModel() {
 
     const loadDelegated = useCallback(async (p: number, append: boolean) => {
         const result = await ChecklistService.getDelegated(p);
+        const ordered = sortChecklistByPlannedDate(result.tasks);
         if (append) {
-            applyPageResult(
-                setDelegated,
-                setDelegatedPage,
-                setDelegatedHasNext,
-                result.tasks,
-                result.pagination,
-                'append',
-            );
+            applyPageResult(setDelegated, setDelegatedPage, setDelegatedHasNext, ordered, result.pagination, 'append');
         } else {
             hasFreshDelegatedRef.current = true;
             startTransition(() => {
-                setDelegated((prev) => replaceByIdStable(prev, result.tasks, jsonEqual));
+                setDelegated((prev) => replaceByIdStable(prev, ordered, jsonEqual));
                 setDelegatedPage(result.pagination.current_page);
                 setDelegatedHasNext(result.pagination.has_next);
             });
@@ -216,19 +212,13 @@ export function useChecklistLayoutViewModel() {
 
     const loadRepeating = useCallback(async (p: number, append: boolean) => {
         const result = await ChecklistService.getRepeating(p);
+        const ordered = sortChecklistByPlannedDate(result.tasks);
         if (append) {
-            applyPageResult(
-                setRepeating,
-                setRepeatingPage,
-                setRepeatingHasNext,
-                result.tasks,
-                result.pagination,
-                'append',
-            );
+            applyPageResult(setRepeating, setRepeatingPage, setRepeatingHasNext, ordered, result.pagination, 'append');
         } else {
             hasFreshRepeatingRef.current = true;
             startTransition(() => {
-                setRepeating((prev) => replaceByIdStable(prev, result.tasks, jsonEqual));
+                setRepeating((prev) => replaceByIdStable(prev, ordered, jsonEqual));
                 setRepeatingPage(result.pagination.current_page);
                 setRepeatingHasNext(result.pagination.has_next);
             });

@@ -4,6 +4,14 @@ import type { WorkspaceTask } from './WorkspaceView.types';
 
 export const WORKSPACE_TASK_GRID_MIN = 560;
 
+export function sortWorkspaceTasks(tasks: WorkspaceTask[], order: 'NEWEST' | 'OLDEST'): WorkspaceTask[] {
+    return [...tasks].sort((a, b) => {
+        if ((a.planned_at === null) !== (b.planned_at === null)) return a.planned_at === null ? -1 : 1;
+        const byDate = (a.planned_at ?? '').localeCompare(b.planned_at ?? '');
+        return (order === 'OLDEST' ? byDate : -byDate) || a.id.localeCompare(b.id);
+    });
+}
+
 export const collectDescendantIds = (blueprints: ChainlistBlueprintData[], rootId: string): Set<string> => {
     const ids = new Set([rootId]);
     let added = true;

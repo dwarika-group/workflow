@@ -7,4 +7,5 @@ export const shapeRepeating = (a: RepeatingRow) => ({
     name: a.name,
     frequency: a.frequency,
     starts_at: a.starts_at,
+    created_at: a.created_at,
 });

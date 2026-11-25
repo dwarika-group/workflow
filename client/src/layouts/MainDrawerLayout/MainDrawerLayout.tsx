@@ -17,6 +17,7 @@ import BuildIcon from '@mui/icons-material/InfoTwoTone';
 import LockIcon from '@mui/icons-material/LockTwoTone';
 import ChangePinIcon from '@mui/icons-material/PasswordTwoTone';
 import RemovePinIcon from '@mui/icons-material/LockOpenTwoTone';
+import { getBuildNumber } from 'config/build';
 import { useIsDesktop } from 'hooks/useResponsive';
 import { useAuthContext, useMyPermissions, hasModuleAccess } from 'providers/AuthProvider';
 import { EmployeeAvatar, OptionMenu, TooltipButton } from 'components';
@@ -154,7 +155,7 @@ export default memo(function MainDrawerLayout({
                 items={[
                     {
                         id: 'build',
-                        label: ((import.meta.env.VITE_COMMIT_ID as string) || '—').toUpperCase(),
+                        label: getBuildNumber() || '—',
                         icon: BuildIcon,
                         disabled: true,
                     },

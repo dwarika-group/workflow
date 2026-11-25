@@ -3,8 +3,8 @@ import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { LATEST_ACTIVITY_SELECT } from 'util/activity.util';
 
 export const IDS_KEY = 'employees:list';
-export const EMPLOYEE_KEY = (id: string): string => `employees:${id}:v3`;
-export const DETAIL_KEY = (id: string): string => `employees:detail:${id}:v3`;
+export const EMPLOYEE_KEY = (id: string): string => `employees:${id}:v5`;
+export const DETAIL_KEY = (id: string): string => `employees:detail:${id}:v5`;
 export { REDIS_TTL, PAGE_SIZE };
 
 const BASIC_SELECT = {

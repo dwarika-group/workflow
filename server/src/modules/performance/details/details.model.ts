@@ -2,7 +2,11 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { pendingStepTaskWhere } from 'modules/chainlists/chainlists.model';
 import { pendingChecklistTaskWhere } from 'modules/checklists/checklists.model';
-import { reportChainlistTasksWhere, reportChecklistTasksWhere } from 'modules/performance/performance.model';
+import {
+    reportChainlistTasksWhere,
+    reportChecklistTasksWhere,
+    reportDelegatedChecklistTasksWhere,
+} from 'modules/performance/performance.model';
 import {
     CHECKLIST_TASK_SELECT,
     CHAINLIST_TASK_SELECT,
@@ -64,7 +68,12 @@ export const findPendingTasks = async (employeeId: string, range?: PlannedRange)
 export const findReportTasks = async (employeeId: string, range: PlannedRange): Promise<ReportTasks> => {
     const [checklistTasks, chainlistTasks] = await Promise.all([
         prisma.checklistTask.findMany({
-            where: reportChecklistTasksWhere(employeeId, range.start, range.end),
+            where: {
+                OR: [
+                    reportChecklistTasksWhere(employeeId, range.start, range.end),
+                    reportDelegatedChecklistTasksWhere(employeeId, range.start, range.end),
+                ],
+            },
             select: CHECKLIST_REPORT_TASK_SELECT,
         }),
         prisma.chainlistRowTask.findMany({

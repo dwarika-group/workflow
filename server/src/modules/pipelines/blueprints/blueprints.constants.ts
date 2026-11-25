@@ -24,7 +24,7 @@ export const UTILITY_STEP_FIXED_FIELDS = {
     setting_skip_action: 'CONTINUE_NEXT',
 } as const;
 
-export const BLUEPRINTS_LIST_KEY = 'pipelines:blueprints:list:v2';
+export const BLUEPRINTS_LIST_KEY = 'pipelines:blueprints:list:v5';
 
 export { REDIS_TTL };
 

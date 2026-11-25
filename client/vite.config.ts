@@ -3,7 +3,7 @@ import { defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tsconfigPaths from 'vite-tsconfig-paths'
-import { execSync } from 'child_process'
+import { execFileSync } from 'child_process'
 import { readFileSync, readdirSync, writeFileSync } from 'fs'
 import { resolve, dirname, extname, relative } from 'path'
 import { createRequire } from 'module'
@@ -14,7 +14,9 @@ const configDir = dirname(fileURLToPath(import.meta.url))
 const entityDecoderWithoutDom = createRequire(import.meta.url).resolve('decode-named-character-reference')
 
 const getGitCommit = () => {
-    try { return execSync('git rev-parse --short HEAD').toString().trim(); }
+    try {
+        return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: configDir, encoding: 'utf8' }).trim().slice(0, 7);
+    }
     catch { return ''; }
 }
 

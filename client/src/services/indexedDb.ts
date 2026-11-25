@@ -1,3 +1,5 @@
+import { STORAGE_KEY_PREFIX } from 'config/storage';
+
 export type IndexedDbStore =
     | 'SystemQueue'
     | 'SystemSearchHistory'
@@ -24,7 +26,6 @@ export type IndexedDbStore =
     | 'DataChainlistProjects'
     | 'SystemFileBlobs';
 
-const DB_VERSION = 1;
 const STORES: IndexedDbStore[] = [
     'SystemQueue',
     'SystemSearchHistory',
@@ -52,13 +53,11 @@ const STORES: IndexedDbStore[] = [
     'SystemFileBlobs',
 ];
 
-const DB_PREFIX = import.meta.env.VITE_LS_KEY;
-
 const dbCache = new Map<string, Promise<IDBDatabase>>();
 
-function openAtVersion(employeeId: string, version: number): Promise<IDBDatabase> {
+function openAtVersion(employeeId: string, version?: number): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open(`${DB_PREFIX}:${employeeId}`, version);
+        const request = indexedDB.open(`${STORAGE_KEY_PREFIX}:${employeeId}`, version);
         request.onupgradeneeded = () => {
             STORES.forEach((store) => {
                 if (!request.result.objectStoreNames.contains(store)) {
@@ -75,7 +74,7 @@ function openDatabase(employeeId: string): Promise<IDBDatabase> {
     const cached = dbCache.get(employeeId);
     if (cached) return cached;
 
-    const opened = openAtVersion(employeeId, DB_VERSION).then((db) => {
+    const opened = openAtVersion(employeeId).then((db) => {
         const missingStore = STORES.some((store) => !db.objectStoreNames.contains(store));
         if (!missingStore) return db;
         const nextVersion = db.version + 1;

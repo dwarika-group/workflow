@@ -1,4 +1,7 @@
 import { useMemo } from 'react';
+import { STORAGE_KEY_PREFIX } from 'config/storage';
+
+export { STORAGE_KEY_PREFIX };
 
 const localRegistry = {
     auth: {
@@ -71,8 +74,6 @@ const ALL_LOCAL_KEYS = collectLeafValues(LocalKey);
 
 export const ScopedKey = buildStorageKeys(scopedRegistry, '') as StorageKeyIds<ScopedRegistry>;
 export type ScopedKey = DeepLeafValues<StorageKeyIds<ScopedRegistry>>;
-
-export const STORAGE_KEY_PREFIX = import.meta.env.VITE_LS_KEY;
 
 export function safeGet(key: string, defaultValue: string): string {
     try {

@@ -1,7 +1,7 @@
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 
 export const DETAILS_KEY = (employeeId: string, from: string, to: string): string =>
-    `performance:details:${employeeId}:v3:${from}:${to}`;
+    `performance:details:${employeeId}:v5:${from}:${to}`;
 export const DETAILS_EMPLOYEE_PATTERN = (employeeId: string): string => `performance:details:${employeeId}:*`;
 
 export { REDIS_TTL, PAGE_SIZE };

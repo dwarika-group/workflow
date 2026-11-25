@@ -11,6 +11,16 @@ export const reportChecklistTasksWhere = (
     planned_at: { gte: start, lte: end },
 });
 
+export const reportDelegatedChecklistTasksWhere = (
+    employeeId: string,
+    start: Date,
+    end: Date,
+): Prisma.ChecklistTaskWhereInput => ({
+    assigner_id: employeeId,
+    doer_id: { not: employeeId },
+    planned_at: { gte: start, lte: end },
+});
+
 export const reportChainlistTasksWhere = async (
     employeeId: string,
     start: Date,

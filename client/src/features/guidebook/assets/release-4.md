@@ -56,6 +56,7 @@
 - Checklist cards show the relevant employee's photo, name and designation above the task. The completion checkbox sits beside the task text. Task names can be up to 100 characters. A red **!** marks high priority and an amber **!** marks medium priority on the frequency chip.
 - **Postpone** starts on the first date later than both today and the task's current due date. It is unavailable when the task already has seven days or more left.
 - Performance has separate cards for work received and work delegated to others. Each shows the total, on-time completions, late completions and pending tasks. Both on-time and late completions count toward the score. Saving a Note keeps the report visible.
+- Performance Details shows pending tasks and tasks completed late for both received and delegated work.
 - Performance and Attendance report titles are centered. Daily attendance shows two or four punch slots based on the number of punches.
 - Attendance date badges match the Overview colors. Full closures are red, full leaves are amber, half closures are blue, and half leaves are green. Hover over or press and hold the **i** badge to see details.
 - If you have any pending work due today or earlier, reminders go out hourly during duty hours. Otherwise, they go out every three hours. Each reminder still includes all your pending work.

@@ -14,7 +14,9 @@ const buildDetails = async (employeeId: string, start: Date, endOfDay: Date): Pr
     const { checklistTasks, chainlistTasks } = await findReportTasks(employeeId, { start, end: endOfDay });
 
     const items = [
-        ...checklistTasks.filter((t) => !t.completed_at || isChecklistTaskLate(t)).map(shapeChecklistDetail),
+        ...checklistTasks
+            .filter((t) => !t.completed_at || isChecklistTaskLate(t))
+            .map((t) => shapeChecklistDetail(t, employeeId)),
         ...chainlistTasks.filter((t) => !t.completed_at || isChainlistTaskLate(t)).map(shapeChainlistDetail),
     ];
 

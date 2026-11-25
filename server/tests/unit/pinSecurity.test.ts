@@ -265,7 +265,7 @@ describe('PIN validation and storage', () => {
         expect(fake.employee!.pin_hash).not.toBe('0000');
         await expect(matchesPin('0000', fake.employee!.pin_hash!)).resolves.toBe(true);
         expect(fake.deletedKeys).toEqual(
-            expect.arrayContaining(['user:self', 'employees:self:v3', 'employees:detail:self:v3']),
+            expect.arrayContaining(['user:self', 'employees:self:v5', 'employees:detail:self:v5']),
         );
         await expect(setupPin('self', 'device', '9999', 'x'.repeat(43))).rejects.toMatchObject({ code: 409 });
     });

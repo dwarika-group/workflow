@@ -1,6 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { reportChainlistTasksWhere, reportChecklistTasksWhere } from 'modules/performance/performance.model';
+import {
+    reportChainlistTasksWhere,
+    reportChecklistTasksWhere,
+    reportDelegatedChecklistTasksWhere,
+} from 'modules/performance/performance.model';
 
 const TASK_RANGE_SELECT = { id: true, planned_at: true, completed_at: true };
 
@@ -25,11 +29,7 @@ export const findTasksInRange = (employeeId: string, start: Date, end: Date): Pr
 
 export const findDelegatedTasksInRange = (employeeId: string, start: Date, end: Date): Promise<ChecklistRangeRow[]> =>
     prisma.checklistTask.findMany({
-        where: {
-            assigner_id: employeeId,
-            doer_id: { not: employeeId },
-            planned_at: { gte: start, lte: end },
-        },
+        where: reportDelegatedChecklistTasksWhere(employeeId, start, end),
         select: TASK_RANGE_SELECT,
     });
 

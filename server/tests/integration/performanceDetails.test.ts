@@ -25,7 +25,7 @@ const inDays = (n: number) => new Date(Date.now() + n * 86400000);
 const inHours = (n: number) => new Date(Date.now() + n * 3600000);
 
 describe('performance details', () => {
-    it('classifies checklist tasks as unplanned, delegated or repeating, and marks undone ones pending and late ones delayed', async () => {
+    it('lists pending and delayed unplanned, repeating and outgoing delegated checklist tasks', async () => {
         const [self, other] = await pickEmployees(2);
 
         const rule = await prisma.checklistTaskRepeating.create({
@@ -72,6 +72,30 @@ describe('performance details', () => {
                 {
                     assigner_id: self!.id,
                     doer_id: self!.id,
+                    repeating_id: rule.id,
+                    name: 'Recurring task completed late',
+                    priority: 'LOW',
+                    planned_at: inDays(-2),
+                    completed_at: new Date(),
+                },
+                {
+                    assigner_id: self!.id,
+                    doer_id: other!.id,
+                    name: 'Delegated pending task',
+                    priority: 'LOW',
+                    planned_at: inDays(1),
+                },
+                {
+                    assigner_id: self!.id,
+                    doer_id: other!.id,
+                    name: 'Delegated task completed late',
+                    priority: 'LOW',
+                    planned_at: inDays(-2),
+                    completed_at: new Date(),
+                },
+                {
+                    assigner_id: self!.id,
+                    doer_id: self!.id,
                     name: 'Completed after its date',
                     priority: 'LOW',
                     planned_at: inDays(-1),
@@ -103,12 +127,24 @@ describe('performance details', () => {
             status: 'PENDING',
         });
         expect(byName.get('Assigned by someone else')).toMatchObject({
-            source: 'Checklists/Delegated',
+            source: 'Checklists/Unplanned',
             status: 'PENDING',
         });
         expect(byName.get('Recurring task')).toMatchObject({
             source: 'Checklists/Repeating',
             status: 'PENDING',
+        });
+        expect(byName.get('Recurring task completed late')).toMatchObject({
+            source: 'Checklists/Repeating',
+            status: 'DELAYED',
+        });
+        expect(byName.get('Delegated pending task')).toMatchObject({
+            source: 'Checklists/Delegated',
+            status: 'PENDING',
+        });
+        expect(byName.get('Delegated task completed late')).toMatchObject({
+            source: 'Checklists/Delegated',
+            status: 'DELAYED',
         });
         expect(byName.get('Completed after its date')).toMatchObject({
             source: 'Checklists/Unplanned',
@@ -198,6 +234,8 @@ describe('performance details', () => {
         checklistTaskIds.push(task.id);
         const report = () => analyzeEmployee(assigner.id, range);
         const doerReport = () => analyzeEmployee(doer.id, range);
+        const taskDetails = async (employeeId: string) =>
+            (await listDetails(employeeId, from, to)).details.find((detail) => detail.id === task.id);
         const cacheKey = ANALYZE_KEY(
             assigner.id,
             toZonedUTCDay(from).toISOString(),
@@ -209,14 +247,20 @@ describe('performance details', () => {
         expect(first.delegated).toEqual({ delegated: 1, completed: 0, delayed: 0, pending: 1 });
         expect(first.received.received).toBe(0);
         expect((await doerReport()).received).toEqual({ received: 1, completed: 0, delayed: 0, pending: 1 });
+        expect(await taskDetails(assigner.id)).toMatchObject({ source: 'Checklists/Delegated', status: 'PENDING' });
+        expect(await taskDetails(doer.id)).toMatchObject({ source: 'Checklists/Unplanned', status: 'PENDING' });
 
         await completeTask(task.id, doer.id);
         expect((await report()).delegated).toEqual({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
         expect((await doerReport()).received.completed).toBe(1);
+        expect(await taskDetails(assigner.id)).toBeUndefined();
+        expect(await taskDetails(doer.id)).toBeUndefined();
 
         await requestRevision(task.id, assigner.id);
         expect((await report()).delegated.pending).toBe(1);
         expect((await doerReport()).received.pending).toBe(1);
+        expect(await taskDetails(assigner.id)).toMatchObject({ status: 'PENDING' });
+        expect(await taskDetails(doer.id)).toMatchObject({ status: 'PENDING' });
 
         await verifyTask(task.id, assigner.id);
         expect((await report()).delegated).toEqual({ delegated: 1, completed: 1, delayed: 0, pending: 0 });

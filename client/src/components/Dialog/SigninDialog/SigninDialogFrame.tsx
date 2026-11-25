@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Avatar, Box, Dialog, DialogContent, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { hiddenDialogSx } from 'components/Dialog/stack';
+import { StatusBarBackdrop } from '../StatusBarBackdrop';
 import { DIALOG_WIDTH, BACKDROP_PHOTOS, backdropAnimation } from './SigninDialog.model';
 
 export function SigninDialogFrame({
@@ -30,6 +31,7 @@ export function SigninDialogFrame({
             sx={{ zIndex: theme.zIndex.tooltip + 1 }}
             slotProps={{
                 backdrop: {
+                    children: solidBackdrop && <StatusBarBackdrop />,
                     sx: [solidBackdrop && { bgcolor: 'background.default' }, suppressed && hiddenDialogSx],
                 },
                 paper: {

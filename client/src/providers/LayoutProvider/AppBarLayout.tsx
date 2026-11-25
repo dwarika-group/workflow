@@ -1,5 +1,7 @@
+import { useLayoutEffect } from 'react';
 import { AppBar, Avatar, Box, InputAdornment, InputBase, LinearProgress, Toolbar, Typography } from '@mui/material';
-import { useTheme, styled } from '@mui/material/styles';
+import { getOverlayAlpha, useTheme, styled } from '@mui/material/styles';
+import { blend } from '@mui/system';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import MenuIcon from '@mui/icons-material/MenuTwoTone';
 import SearchIcon from '@mui/icons-material/SearchTwoTone';
@@ -16,6 +18,8 @@ import {
     shortenAppBarSubtitle,
 } from './LayoutProvider.model';
 import { useAppBarLayoutViewModel } from './AppBarLayout.viewmodel';
+
+const APP_BAR_ELEVATION = 2;
 
 const Search = styled('div')(({ theme }) => ({
     position: 'relative',
@@ -54,7 +58,24 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
 export default function AppBarLayout() {
     const theme = useTheme();
     const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
-    const toolbarColor = theme.palette.mode === 'dark' ? theme.palette.background.paper : theme.palette.primary.main;
+    const { mode, background, primary } = theme.palette;
+    const toolbarColor =
+        mode === 'dark' ? blend(background.paper, '#fff', getOverlayAlpha(APP_BAR_ELEVATION)) : primary.main;
+
+    useLayoutEffect(() => {
+        if (isDesktop) return;
+
+        const meta = document.querySelector<HTMLMetaElement>(
+            `meta[name="theme-color"][media="(prefers-color-scheme: ${mode})"]`,
+        );
+        if (!meta) return;
+
+        const previous = meta.content;
+        meta.content = toolbarColor;
+        return () => {
+            meta.content = previous;
+        };
+    }, [isDesktop, mode, toolbarColor]);
     const {
         mainMenuOpen,
         noteMenuOpen,
@@ -170,12 +191,12 @@ export default function AppBarLayout() {
     return (
         <AppBar
             position="fixed"
-            elevation={2}
+            elevation={APP_BAR_ELEVATION}
             sx={{
                 top: { xs: 0, md: 'env(safe-area-inset-top, 0px)' },
                 pt: { xs: 'env(safe-area-inset-top, 0px)', md: 0 },
                 [theme.breakpoints.down('md')]: {
-                    bgcolor: 'background.default',
+                    bgcolor: toolbarColor,
                     backgroundImage: 'none',
                 },
                 zIndex: isDesktop
@@ -191,11 +212,6 @@ export default function AppBarLayout() {
                     gap: 0,
                     position: 'relative',
                     minHeight: { xs: APPBAR_HEIGHT_MOBILE, sm: APPBAR_HEIGHT },
-                    // WebKit samples solid background colors at the viewport edge. Paint the toolbar separately.
-                    backgroundImage: {
-                        xs: `var(--Paper-overlay, linear-gradient(transparent, transparent)), linear-gradient(${toolbarColor}, ${toolbarColor})`,
-                        md: 'none',
-                    },
                 }}
             >
                 <Box

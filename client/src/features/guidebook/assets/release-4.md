@@ -19,7 +19,7 @@
 - On a phone, use the left app bar button for the menu and the right one for Note. Both drawers remember your settings after you sign out. The search bar stays in place on pages without search and displays **Search is unavailable…**. **Select All** works on your typed search text and skips the hint.
 - Mobile drawers sit directly below the top bar. Your account row stays at the bottom of the menu as the module list scrolls.
 - The organization name stays in the app bar and on the sign-in screen. The app name appears in the browser tab, on the installed app and in email. The installed app uses colors from your light or dark theme.
-- On phones, the status bar matches the page background in light and dark mode, including when you sign in, lock the app, sign out or refresh.
+- On phones, the status bar matches the app bar while the app is unlocked. On the lock and sign-in screens it matches the page background. Both colors follow your light or dark theme.
 - An app update keeps you signed in while your session is still valid. If the app is still updating, wait for it to finish and reload if prompted.
 - Release 4 starts with fresh browser storage. You may need to choose your tabs and drawer settings again or unlock with your PIN. Server-saved notes carry over. Drafts and changes still waiting to sync stay in the browser storage used by the older release.
 

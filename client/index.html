@@ -12,6 +12,17 @@
         <meta name="color-scheme" content="light dark" />
         <meta name="theme-color" content="%BODY_LIGHT%" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="%BODY_DARK%" media="(prefers-color-scheme: dark)" />
+        <style>
+            html {
+                background-color: %BODY_LIGHT%;
+            }
+
+            @media (prefers-color-scheme: dark) {
+                html {
+                    background-color: %BODY_DARK%;
+                }
+            }
+        </style>
         <link rel="manifest" />
     </head>
     <body>

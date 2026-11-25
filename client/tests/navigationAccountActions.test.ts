@@ -55,9 +55,9 @@ vi.mock('@mui/material/styles', async () => {
             return createElement(component, props);
         },
         useTheme: () => ({
-            breakpoints: { up: () => '(min-width:900px)' },
+            breakpoints: { up: () => '(min-width:900px)', down: () => '(max-width:899.95px)' },
             zIndex: { drawer: 1200, snackbar: 1400 },
-            palette: { divider: '' },
+            palette: { divider: '', mode: 'light', primary: { main: '#3d9478' } },
             transitions: {
                 create: () => '',
                 easing: { easeOut: '', sharp: '' },

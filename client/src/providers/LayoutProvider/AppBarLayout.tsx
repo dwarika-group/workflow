@@ -54,6 +54,7 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
 export default function AppBarLayout() {
     const theme = useTheme();
     const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
+    const toolbarColor = theme.palette.mode === 'dark' ? theme.palette.background.paper : theme.palette.primary.main;
     const {
         mainMenuOpen,
         noteMenuOpen,
@@ -171,7 +172,12 @@ export default function AppBarLayout() {
             position="fixed"
             elevation={2}
             sx={{
-                top: 'env(safe-area-inset-top, 0px)',
+                top: { xs: 0, md: 'env(safe-area-inset-top, 0px)' },
+                pt: { xs: 'env(safe-area-inset-top, 0px)', md: 0 },
+                [theme.breakpoints.down('md')]: {
+                    bgcolor: 'background.default',
+                    backgroundImage: 'none',
+                },
                 zIndex: isDesktop
                     ? theme.zIndex.drawer + 1
                     : mainMenuOpen || noteMenuOpen
@@ -185,6 +191,11 @@ export default function AppBarLayout() {
                     gap: 0,
                     position: 'relative',
                     minHeight: { xs: APPBAR_HEIGHT_MOBILE, sm: APPBAR_HEIGHT },
+                    // WebKit samples solid background colors at the viewport edge. Paint the toolbar separately.
+                    backgroundImage: {
+                        xs: `var(--Paper-overlay, linear-gradient(transparent, transparent)), linear-gradient(${toolbarColor}, ${toolbarColor})`,
+                        md: 'none',
+                    },
                 }}
             >
                 <Box

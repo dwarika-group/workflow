@@ -1,0 +1,2 @@
+ALTER TABLE "EmployeeAccount" ALTER COLUMN "ifsc_no" TYPE VARCHAR(50);
+ALTER TABLE "EmployeeAddress" ALTER COLUMN "address" TYPE VARCHAR(300);

@@ -4,6 +4,8 @@ import {
     MAX_FORM_FIELDS,
     LABEL_MAX_CHARS,
     HINT_MAX_CHARS,
+    REGEX_MAX_CHARS,
+    OPTION_MAX_CHARS,
     MAX_BLUEPRINTS,
     MAX_STEPS_PER_BLUEPRINT,
     MAX_FORMULA_FIELDS,
@@ -26,7 +28,7 @@ const formFieldSchema = z
         label: z.string().min(1).max(LABEL_MAX_CHARS),
         type: z.enum(['text', 'number', 'options', 'photos', 'documents', 'duration', 'serial']),
         required: z.boolean().optional(),
-        regex: z.string().min(1).max(200).optional(),
+        regex: z.string().min(1).max(REGEX_MAX_CHARS).optional(),
         error: z.string().min(1).max(200).optional(),
         hint: z.string().min(1).max(HINT_MAX_CHARS).optional(),
         min: z.number().int().optional(),
@@ -34,7 +36,7 @@ const formFieldSchema = z
         minLength: z.number().int().optional(),
         maxLength: z.number().int().optional(),
         options: z
-            .array(z.union([z.string(), z.number()]))
+            .array(z.union([z.string().min(1).max(OPTION_MAX_CHARS), z.number()]))
             .min(1)
             .optional(),
         default: z.union([z.string(), z.number(), z.tuple([z.string(), z.number()])]).optional(),
@@ -169,18 +171,16 @@ const formArraySchema = z
         { message: 'Duration field must be alone.' },
     );
 
-const createSchema = z.object({
-    name: z.string().min(5).max(100),
-    description: z.string().min(10).max(250),
+const updateSchema = z.object({
+    name: z.string().min(1).max(100),
+    description: z.string().min(10).max(300),
+});
+export const iUpdate: ValidationSchema = { schema: updateSchema, type: 'body' };
+
+const createSchema = updateSchema.extend({
     form: formArraySchema,
 });
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
-
-const updateSchema = z.object({
-    name: z.string().min(5).max(100),
-    description: z.string().min(10).max(250),
-});
-export const iUpdate: ValidationSchema = { schema: updateSchema, type: 'body' };
 
 const formUpdateSchema = z.object({
     form: formArraySchema,

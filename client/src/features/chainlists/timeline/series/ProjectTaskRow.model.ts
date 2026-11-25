@@ -293,7 +293,7 @@ export const REMARKS_FIELD_WIDTH = 56;
 
 export const REMARKS_PREVIEW_WIDTH = 262;
 
-export const REMARKS_MAX_LENGTH = 250;
+export const REMARKS_MAX_LENGTH = 300;
 
 export const START_CARD_EXPAND_HEADER_THRESHOLD = 3;
 

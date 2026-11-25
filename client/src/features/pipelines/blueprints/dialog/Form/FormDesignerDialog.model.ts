@@ -1,10 +1,12 @@
 import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { groupIndicesByRow } from 'components/FormEngine';
 import { UNIT_MAX_VALUE } from 'components/FormEngine/duration';
+import { OPTION_MAX_CHARS } from './FormFieldDialog.model';
 
 export const MAX_FORM_FIELDS = 10;
 export const LABEL_MAX_CHARS = 25;
 export const ERROR_MAX_CHARS = 200;
+export const REGEX_MAX_CHARS = 300;
 export const HINT_MAX_CHARS = 25;
 
 export const ALLOWED_TYPES: FormFieldType[] = [
@@ -235,14 +237,28 @@ export function validateForm(
         ) {
             return { error: `${prefix} "${entry.type}" fields cannot use "regex".` };
         }
+        if (
+            entry.regex !== undefined &&
+            (typeof entry.regex !== 'string' || entry.regex.length < 1 || entry.regex.length > REGEX_MAX_CHARS)
+        ) {
+            return { error: `${prefix} "regex" must be 1 to ${REGEX_MAX_CHARS} characters.` };
+        }
         if (entry.error !== undefined && entry.error.length > ERROR_MAX_CHARS) {
             return { error: `${prefix} "error" must be at most ${ERROR_MAX_CHARS} characters.` };
         }
         if (entry.hint !== undefined && entry.hint.length > HINT_MAX_CHARS) {
             return { error: `${prefix} "hint" must be at most ${HINT_MAX_CHARS} characters.` };
         }
-        if (entry.type === 'options' && (!entry.options || entry.options.length === 0)) {
+        if (entry.type === 'options' && (!Array.isArray(entry.options) || entry.options.length === 0)) {
             return { error: `${prefix} "options" type requires a non-empty "options" array.` };
+        }
+        if (
+            Array.isArray(entry.options) &&
+            entry.options.some(
+                (option) => typeof option === 'string' && (option.length < 1 || option.length > OPTION_MAX_CHARS),
+            )
+        ) {
+            return { error: `${prefix} each option must be 1 to ${OPTION_MAX_CHARS} characters.` };
         }
         if (entry.default !== undefined) {
             if (entry.type === 'photos' || entry.type === 'documents' || entry.type === 'serial') {

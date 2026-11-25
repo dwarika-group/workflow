@@ -18,7 +18,7 @@ export const MODULE_ORDER = PERMISSIONS.map((m) => m.id as Permission['module'])
 export const photoPreviewKey = (employeeId: string): string => `employee-photo:${employeeId}`;
 export const recordPreviewKey = (recordId: string): string => `employee-record:${recordId}`;
 
-export const MIN_NAME_CHARS = 2;
+export const MIN_NAME_CHARS = 1;
 
 export const RECORD_LIST_MAX_HEIGHT = 235;
 export const MAX_RECORDS = 100;

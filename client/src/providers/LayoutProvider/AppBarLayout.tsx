@@ -18,6 +18,7 @@ import {
     shortenAppBarSubtitle,
 } from './LayoutProvider.model';
 import { useAppBarLayoutViewModel } from './AppBarLayout.viewmodel';
+import { SEARCH_MAX_CHARS } from './queryStore';
 
 const Search = styled('div')(({ theme }) => ({
     position: 'relative',
@@ -99,10 +100,10 @@ export default function AppBarLayout() {
                 placeholder={searchEnabled ? hint : 'Search is unavailable…'}
                 value={searchEnabled ? query : ''}
                 onChange={(e) => {
-                    setQuery(e.target.value.slice(0, 50));
+                    setQuery(e.target.value);
                     setHistoryOpen(true);
                 }}
-                inputProps={{ 'aria-label': 'search' }}
+                inputProps={{ 'aria-label': 'search', maxLength: SEARCH_MAX_CHARS }}
                 onFocus={() => setHistoryOpen(true)}
                 onBlur={() => setHistoryOpen(false)}
                 onKeyDown={(e) => {

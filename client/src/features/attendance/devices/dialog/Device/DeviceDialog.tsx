@@ -5,7 +5,7 @@ import { TooltipButton } from 'components';
 import { OptionPicker, ContentDialog, ContentDialogState, isFieldsValid } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { DeviceDialogProps } from './DeviceDialog.types';
-import { MIN_DEVICE_NAME_CHARS, MIN_WIFI_PASSWORD_CHARS } from './DeviceDialog.model';
+import { MAX_WIFI_PASSWORD_CHARS, MIN_DEVICE_NAME_CHARS, MIN_WIFI_PASSWORD_CHARS } from './DeviceDialog.model';
 import { useDeviceDialogViewModel } from './DeviceDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
 
@@ -50,7 +50,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                 valid={isFieldsValid([
                     deviceName.trim().length >= MIN_DEVICE_NAME_CHARS,
                     wifiSsid,
-                    wifiPassword.length >= MIN_WIFI_PASSWORD_CHARS,
+                    wifiPassword.length >= MIN_WIFI_PASSWORD_CHARS && wifiPassword.length <= MAX_WIFI_PASSWORD_CHARS,
                     countryCode,
                     mode !== 'create' || (serialNumber !== '' && macAddress !== ''),
                 ])}
@@ -168,7 +168,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                         }}
                         {...fieldErrorProps(fieldErrors, 'wifi_password', false, '')}
                         slotProps={{
-                            htmlInput: { maxLength: 250 },
+                            htmlInput: { maxLength: MAX_WIFI_PASSWORD_CHARS },
                             input: {
                                 sx: isView ? { pointerEvents: 'auto' } : undefined,
                                 endAdornment:

@@ -197,7 +197,7 @@ export function PinProvider({
         });
     };
 
-    const submit = async (code: string) => {
+    const submit = async (code: string, confirmPin?: string) => {
         if (metadataRef.current === null) return false;
         const currentFlow = flow;
         const revision = metadataRevision.current;
@@ -223,16 +223,20 @@ export function PinProvider({
                 return;
             }
             if (currentFlow?.stage === 'request') return;
-            if (currentFlow?.stage === 'setup' && Date.now() >= currentFlow.expires_at * 1000) {
-                setFlow(null);
-                throw new Error('Your OTP code has expired.');
+            let next: PinMetadata;
+            if (currentFlow?.stage === 'setup') {
+                if (Date.now() >= currentFlow.expires_at * 1000) {
+                    setFlow(null);
+                    throw new Error('Your OTP code has expired.');
+                }
+                if (confirmPin === undefined) throw new Error('Re-enter your PIN.');
+                next =
+                    currentFlow.action === 'setup'
+                        ? await PinService.setup(code, confirmPin, currentFlow.proof)
+                        : await PinService.save(currentFlow.action, code, confirmPin, currentFlow.proof);
+            } else {
+                next = await PinService.verify(code);
             }
-            const next =
-                currentFlow?.stage === 'setup'
-                    ? currentFlow.action === 'setup'
-                        ? await PinService.setup(code, currentFlow.proof)
-                        : await PinService.save(currentFlow.action, code, currentFlow.proof)
-                    : await PinService.verify(code);
             if (!mounted.current) return;
             if (metadataRevision.current !== revision && !sameMetadata(metadataRef.current, next)) {
                 setFlow(null);

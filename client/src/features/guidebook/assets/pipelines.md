@@ -60,8 +60,8 @@ Tap the **+** button on the Blueprints tab to create one. You are asked for:
 
 | Field | Rule |
 | --- | --- |
-| **Name** | 5 to 100 characters |
-| **Description** | 10 to 250 characters. A short summary of what the blueprint is for. |
+| **Name** | 1 to 100 characters |
+| **Description** | 10 to 300 characters. A short summary of what the blueprint is for. |
 
 Limits and starting state:
 
@@ -219,7 +219,7 @@ These decide what happens once the step is resolved Yes or No.
 | Notify Doers | Sends a reminder message to every doer once the step becomes active. |
 | Choose Doer | Lets whoever did the previous step pick which of this step's doers does it, give it to all of them with **Distribute**, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
 | Record Location | Records the doer's GPS coordinates when they resolve the step. |
-| Doer Remarks | Lets doers leave a remark of up to 250 characters on the step. Other doers can read it. |
+| Doer Remarks | Lets doers leave a remark of up to 300 characters on the step. Other doers can read it. |
 | File Upload | Lets doers attach files when completing the step. |
 
 **Additional Duration**
@@ -436,7 +436,7 @@ Each row has a Label and a Formula.
 
 **Formula**
 
-- Up to 250 characters.
+- Up to 300 characters.
 - Typed on a single line.
 - Written in a small calculator language.
 - It can store values in **variables** and run several statements joined with `&`. See *Variables and multiple statements* below.
@@ -667,7 +667,7 @@ To design it:
 1. Open a blueprint's options menu.
 2. Select **Form**. The **Form designer** opens.
 
-Saving goes through the usual undo toast.
+Saving goes through the usual undo toast. Form answers are limited to 25 characters in preview and on submission. A field can require a shorter answer.
 
 The designer has two modes. You switch between them with the button at the top right.
 
@@ -730,8 +730,9 @@ Limits on some of these settings:
 | Setting | Limit or meaning |
 | --- | --- |
 | Hint Message | Placeholder text. Up to 25 characters. |
+| Regular Expression | Optional. 1 to 300 characters when supplied. |
 | Error Message | Up to 200 characters. It is shown instead of the standard message whenever the field fails a check. A check fails when the field is left blank, is too short or too long, or does not match the pattern. |
-| The list of choices | Up to 20 choices, each up to 50 characters. Press **Enter** to add another. |
+| The list of choices | Up to 20 choices, each 1 to 25 characters. Press **Enter** to add another. |
 
 **Number fields**
 
@@ -822,7 +823,7 @@ Each row asks for:
 | Field | Details |
 | --- | --- |
 | **Start No.** | The row number the project's first timeline entry will use. From 1 to 999,999. It defaults to 1. Later entries number up from there automatically. |
-| **Name** | 5 to 100 characters. |
+| **Name** | 1 to 100 characters. |
 
 Adding rows:
 
@@ -893,7 +894,7 @@ Tap the **+** button to open **Create repeating chaintask** and fill in:
 
 | Field | Details |
 | --- | --- |
-| **Name** | 5 to 100 characters. Each entry the rule creates carries a **Name** field with this text, plus a **Frequency** field with the rule's frequency. |
+| **Name** | 1 to 100 characters. Each entry the rule creates carries a **Name** field with this text, plus a **Frequency** field with the rule's frequency. |
 | **Project** | Which project the recurring entries belong to. Its blueprint needs at least one step. |
 | **Frequency**, **Date** and **Time** | Shown side by side. See below. |
 

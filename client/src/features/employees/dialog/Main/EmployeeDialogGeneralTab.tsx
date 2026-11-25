@@ -20,7 +20,6 @@ import {
     BLOOD_GROUP_OPTIONS,
     MARITAL_STATUS_OPTIONS,
     RELIGION_OPTIONS,
-    MIN_NAME_CHARS,
     EMPLOYEE_SETTINGS,
     MODULE_ORDER,
     canPreviewIdCard,
@@ -195,14 +194,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                         label="Full Name"
                         placeholder="eg. John Doe"
                         value={form.name}
-                        {...fieldErrorProps(
-                            dupErrors,
-                            'name',
-                            errors.name,
-                            form.name.trim()
-                                ? `Name must be at least ${MIN_NAME_CHARS} characters.`
-                                : 'Please enter a name.',
-                        )}
+                        {...fieldErrorProps(dupErrors, 'name', errors.name, 'Please enter a name.')}
                         disabled={isView}
                         slotProps={{ htmlInput: { maxLength: 100 } }}
                         onChange={(e) => {
@@ -221,9 +213,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                             dupErrors,
                             'designation',
                             errors.designation,
-                            form.designation.trim()
-                                ? `Designation must be at least ${MIN_NAME_CHARS} characters.`
-                                : 'Please enter a designation.',
+                            'Please enter a designation.',
                         )}
                         disabled={isView}
                         slotProps={{ htmlInput: { maxLength: 100 } }}
@@ -294,14 +284,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                         label="Department"
                         placeholder="eg. Engineering"
                         value={form.department}
-                        {...fieldErrorProps(
-                            dupErrors,
-                            'department',
-                            errors.department,
-                            form.department.trim()
-                                ? `Department must be at least ${MIN_NAME_CHARS} characters.`
-                                : 'Please enter a department.',
-                        )}
+                        {...fieldErrorProps(dupErrors, 'department', errors.department, 'Please enter a department.')}
                         disabled={isView}
                         slotProps={{ htmlInput: { maxLength: 100 } }}
                         onChange={(e) => {

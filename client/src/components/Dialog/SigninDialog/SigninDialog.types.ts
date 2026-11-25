@@ -17,7 +17,7 @@ export interface SigninDialogProps {
     signoutDisabled?: boolean;
     releasedAt?: Date | null;
     onSignin?: (phone: string) => Promise<boolean>;
-    onVerify?: (otp: string) => Promise<boolean>;
+    onVerify?: (code: string, confirmPin?: string) => Promise<boolean>;
     onBack?: () => void;
     onExpire?: () => void;
     errorKey?: number;

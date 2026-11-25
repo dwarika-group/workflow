@@ -12,6 +12,7 @@ import { limited } from 'middleware/limited.middleware';
 import { certify } from 'middleware/certify.middleware';
 import { errorHandler } from 'middleware/error.middleware';
 import { trackActivity } from 'middleware/activity.middleware';
+import { NOTE_MAX_LENGTH } from 'modules/employees/employees.validation';
 
 const app = express();
 
@@ -50,6 +51,8 @@ app.use(
 );
 app.use(trackActivity);
 
+// A JSON-escaped UTF-16 code unit can take six bytes, plus the request envelope.
+app.put('/api/v1/employees/me/note/modify', express.json({ limit: NOTE_MAX_LENGTH * 6 + 1024 }));
 app.use(express.json());
 
 app.use('/api/v1', certify);

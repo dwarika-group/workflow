@@ -7,7 +7,8 @@ export const MAX_LINK_HOPS = 50;
 export const MAX_ROWS_PER_PROJECT_BLUEPRINT = 100_000;
 
 export const FORM_PASSWORD_HEADER = 'X-Form-Password';
-export const FORM_PASSWORD_MAX_CHARS = 25;
+export const FORM_PASSWORD_MIN_CHARS = 5;
+export const FORM_PASSWORD_MAX_CHARS = 300;
 export const FORM_PASSWORD_PATTERN = /^[\x21-\x7E]+$/;
 
 export const BLUEPRINTS_LIST_KEY = 'chainlists:list:v5';

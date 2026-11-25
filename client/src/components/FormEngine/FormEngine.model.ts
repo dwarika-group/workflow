@@ -1,5 +1,7 @@
 import type { FormFieldConfig } from './FormEngine.types';
 
+export const FORM_RESPONSE_MAX_CHARS = 25;
+
 export function groupIndicesByRow(form: Pick<FormFieldConfig, 'row'>[]): number[][] {
     const groups: number[][] = [];
     let currentRow: number | undefined;

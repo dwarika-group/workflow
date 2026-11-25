@@ -15,14 +15,14 @@ export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' }
 
 const projectCreateItemSchema = z.object({
     blueprint_id: z.string().cuid(),
-    name: z.string().min(5).max(100),
+    name: z.string().min(1).max(100),
     start_number: z.coerce.number().int().min(1).max(999999).default(1),
 });
 const projectCreateSchema = z.array(projectCreateItemSchema).min(1).max(100);
 export const iProjectCreate: ValidationSchema = { schema: projectCreateSchema, type: 'body' };
 
 const projectUpdateSchema = z.object({
-    name: z.string().min(5).max(100),
+    name: z.string().min(1).max(100),
     doer_mode: z.enum(['EVERYONE', 'WHITELIST', 'BLACKLIST']).default('EVERYONE'),
     doer_ids: z.array(z.string().cuid()),
 });

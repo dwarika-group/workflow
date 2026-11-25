@@ -423,7 +423,7 @@ model EmployeeAddress {
     id String @id @default(cuid())
     employee_id String
     employee Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
-    address String @db.VarChar(250)
+    address String @db.VarChar(300)
     type EmployeeAddressType
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
@@ -440,7 +440,7 @@ model EmployeeAccount {
     account_name String @db.VarChar(100)
     bank_name String @db.VarChar(100)
     account_no String @unique @db.VarChar(50)
-    ifsc_no String @db.VarChar(25)
+    ifsc_no String @db.VarChar(50)
     branch_name String @db.VarChar(100)
     branch_city String @db.VarChar(100)
     account_type EmployeeAccountType @default(SALARY)
@@ -704,7 +704,7 @@ model ChecklistTaskRepeating {
 model PipelineBlueprint {
     id String @id @default(cuid())
     name String @db.VarChar(100)
-    description String @db.VarChar(250)
+    description String @db.VarChar(300)
     form Json
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
@@ -810,7 +810,7 @@ model PipelineProjectSetting {
     project PipelineProject @relation(fields: [project_id], references: [id], onDelete: Cascade)
     blueprint_id String
     blueprint PipelineBlueprint @relation(fields: [blueprint_id], references: [id], onDelete: Cascade)
-    password String? @db.VarChar(25)
+    password String? @db.VarChar(300)
     name PipelineProjectSettingType
     status Boolean @default(false)
     created_at DateTime @default(now())
@@ -869,7 +869,7 @@ model ChainlistRowTask {
     step PipelineBlueprintStep @relation(fields: [step_id], references: [id])
     doer_id String?
     doer Employee? @relation("ChainlistTaskChosenDoer", fields: [doer_id], references: [id], onDelete: SetNull)
-    remarks String? @db.VarChar(250)
+    remarks String? @db.VarChar(300)
     attachments Json?
     planned_at DateTime?
     completed_at DateTime?
@@ -929,7 +929,7 @@ model AttendanceDevice {
     serial_number String @unique @db.VarChar(50)
     mac_address String @unique @db.VarChar(25)
     wifi_ssid String @db.VarChar(100)
-    wifi_password String @db.VarChar(250)
+    wifi_password String @db.VarChar(300)
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
     attendances Attendance[]

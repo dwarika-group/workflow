@@ -6,9 +6,11 @@ export const MAX_STEPS_PER_BLUEPRINT = 100;
 export const MAX_FORM_FIELDS = 10;
 export const LABEL_MAX_CHARS = 25;
 export const HINT_MAX_CHARS = 25;
+export const REGEX_MAX_CHARS = 300;
+export const OPTION_MAX_CHARS = 25;
 export const MAX_FORMULA_FIELDS = 10;
 export const FORMULA_LABEL_MAX_CHARS = 25;
-export const FORMULA_MAX_CHARS = 250;
+export const FORMULA_MAX_CHARS = 300;
 
 export const UTILITY_STEP_FIXED_FIELDS = {
     duration: 0,

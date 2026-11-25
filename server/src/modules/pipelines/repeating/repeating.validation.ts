@@ -19,7 +19,7 @@ const REPEATING_FREQUENCY_ENUM = z.enum([
 const repeatingCreateSchema = z
     .object({
         project_id: z.string().cuid(),
-        name: z.string().min(5).max(100),
+        name: z.string().min(1).max(100),
         frequency: REPEATING_FREQUENCY_ENUM,
         starts_at: z.coerce.date(),
     })

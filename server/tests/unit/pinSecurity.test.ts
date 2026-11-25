@@ -175,7 +175,7 @@ vi.mock('core/emitter', () => ({ emitToUser: fake.emitToUser, emitToAll: fake.em
 vi.mock('util/logger.util', () => ({ default: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { hashPin, matchesPin } from 'modules/authenticate/pin/pin.crypto';
-import { iPin } from 'modules/authenticate/pin/pin.validation';
+import { iChange, iPin } from 'modules/authenticate/pin/pin.validation';
 import type { PinAction } from 'modules/authenticate/pin/pin.validation';
 import {
     changePin,
@@ -242,6 +242,16 @@ describe('PIN validation and storage', () => {
         for (const pin of ['0000', '0123', '9999']) expect(iPin.schema.safeParse({ pin }).success).toBe(true);
         for (const pin of [1234, '123', '12345', '12a4', ' 1234', '１２３４']) {
             expect(iPin.schema.safeParse({ pin }).success).toBe(false);
+        }
+    });
+
+    it('requires a matching four-digit confirmation before saving a PIN', () => {
+        const body = { pin: '0007', proof: 'x'.repeat(43) };
+        expect(iChange.schema.safeParse({ ...body, confirm_pin: '0007' }).success).toBe(true);
+        expect(iChange.schema.safeParse(body).success).toBe(false);
+        for (const confirm_pin of [7, '007', '00007', '0008']) {
+            const result = iChange.schema.safeParse({ ...body, confirm_pin });
+            expect(result.error?.issues[0]?.path).toEqual(['confirm_pin']);
         }
     });
 
@@ -601,8 +611,15 @@ describe('authenticated self PIN HTTP routes', () => {
         const setupOtp = fake.notifications.at(-1)!.text.match(/is (\d{4})/)![1]!;
         const setupProof = await request('/otp/verify', { action: 'setup', otp: setupOtp });
         expect(setupProof.response.status).toBe(200);
+        const mismatched = await request('/setup', {
+            pin: '0000',
+            confirm_pin: '0001',
+            proof: setupProof.body.data.proof,
+        });
+        expect(mismatched.response.status).toBe(422);
         const setup = await request('/setup', {
             pin: '0000',
+            confirm_pin: '0000',
             proof: setupProof.body.data.proof,
             employee_id: 'someone-else',
         });
@@ -620,7 +637,7 @@ describe('authenticated self PIN HTTP routes', () => {
             expect(verified.response.status).toBe(200);
             const changed = await request(`/${action}`, {
                 proof: verified.body.data.proof,
-                ...(action === 'remove' ? {} : { pin: '0123' }),
+                ...(action === 'remove' ? {} : { pin: '0123', confirm_pin: '0123' }),
                 employee_id: 'someone-else',
             });
             expect(changed.response.status).toBe(200);

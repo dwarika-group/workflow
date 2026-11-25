@@ -254,7 +254,7 @@ More about files:
 
 If the step has **Doer Remarks** turned on, its card has a remarks box. It reads "No remarks yet" until someone writes in it.
 
-- The step's doer can click in and type, up to 250 characters of plain text.
+- The step's doer can click in and type, up to 300 characters of plain text.
 - The doer can do this even after the step is resolved.
 - What they write is saved automatically when they click out of the box.
 - Everyone else sees it read-only.
@@ -389,7 +389,7 @@ Open the options menu on the project card. What you see depends on your access a
 The form works the same way in **Form submit**, on the public link and in the Pipelines preview.
 
 - A `number` field accepts only digits as you type.
-- Each field's own **Required**, length and pattern rules apply in the same way.
+- Each answer is limited to 25 characters. A field can have a shorter limit, and its **Required** and pattern rules still apply.
 
 Photos and documents stay on your device until you submit.
 
@@ -439,7 +439,7 @@ The three switches are independent. You can keep collecting through the public l
 About **Password Protect Responses**:
 
 - Turning it on fills in a random 10-character password with small letters, capital letters and numbers. Keep it or type your own.
-- Clearing the password shows "Password is required." under the box, and **Save** stays off until you type one.
+- Clearing the password shows "Password is required." under the box, and **Save** stays off until you enter a valid password.
 - Turning it off removes the password.
 - Switching external responses off or on does not change it.
 
@@ -455,7 +455,7 @@ At the top of the dialog, above the toggles, you find what you need to share the
 
 | Item | What it is |
 | --- | --- |
-| **Password** | Shown while **Password Protect Responses** is on. It starts as a random 10-character password with small letters, capital letters and numbers. You can type your own: up to 25 letters, numbers or symbols, with no spaces. Tap the eye icon to show or hide it, or the copy icon to copy it. |
+| **Password** | Shown while **Password Protect Responses** is on. It starts as a random 10-character password with small letters, capital letters and numbers. You can type your own: 5 to 300 letters, numbers or symbols, with no spaces. Tap the eye icon to show or hide it, or the copy icon to copy it. |
 | **Form Link** | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in, unless it is password protected. It is ideal for sharing with people outside the app. |
 | **Submission Endpoint POST** | A read-only URL for the same submission, offered as a plain `POST` endpoint with no sign-in. Use it to connect the form to an external tool, script or app that should submit entries by itself. |
 | **Photo Upload Endpoint POST** and **Document Upload Endpoint POST** | Read-only URLs for sending files to a `photos` or `documents` field. |

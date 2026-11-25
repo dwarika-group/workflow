@@ -1,6 +1,6 @@
 import { TIMEZONE } from 'utils/dayjs';
 
-export const NAME_MIN_CHARS = 5;
+export const NAME_MIN_CHARS = 1;
 export const NAME_MAX_CHARS = 100;
 
 export const TIME_OPTIONS = Array.from({ length: 24 }, (_, h) => {

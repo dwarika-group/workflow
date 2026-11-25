@@ -8,7 +8,12 @@ const proof = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'PIN verification has expi
 const pinSchema = z.object({ pin: zPin });
 const requestSchema = z.object({ action });
 const verifyOtpSchema = z.object({ action, otp: z.string().regex(/^\d{4}$/, 'OTP must be 4 digits.') });
-const changeSchema = z.object({ pin: zPin, proof });
+const changeSchema = z
+    .object({ pin: zPin, confirm_pin: zPin, proof })
+    .refine(({ pin, confirm_pin }) => pin === confirm_pin, {
+        message: 'PINs do not match.',
+        path: ['confirm_pin'],
+    });
 const removeSchema = z.object({ proof });
 
 export const iPin: ValidationSchema = { schema: pinSchema, type: 'body' };

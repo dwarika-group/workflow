@@ -4,7 +4,7 @@ import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import { ContentDialog, ContentDialogState, ContentDialogRowList, isFieldsValid, OptionPicker } from 'components';
 import { SectionLabel, SettingToggleRow, TooltipButton } from 'components';
 import { UNIT_OPTIONS, VALUE_OPTIONS } from 'components/FormEngine/duration';
-import { LABEL_MAX_CHARS, HINT_MAX_CHARS, ERROR_MAX_CHARS } from './FormDesignerDialog.model';
+import { LABEL_MAX_CHARS, HINT_MAX_CHARS, ERROR_MAX_CHARS, REGEX_MAX_CHARS } from './FormDesignerDialog.model';
 import {
     NUMERIC_BOUNDS,
     NUMBER_LENGTH_BOUNDS,
@@ -255,6 +255,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                                 value={regex}
                                 onChange={(e) => setRegex(e.target.value)}
                                 placeholder="eg. ^[A-Za-z]+$"
+                                slotProps={{ htmlInput: { maxLength: REGEX_MAX_CHARS } }}
                             />
                             <TextField
                                 fullWidth

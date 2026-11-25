@@ -8,6 +8,8 @@ import { ACCOUNT_TYPE_OPTIONS, ACCOUNT_LIST_MAX_HEIGHT } from './EmployeeDialog.
 import type { EmployeeDialogViewModel } from './EmployeeDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
 
+const IFSC_MAX_LENGTH = 50;
+
 function AccountRowFields({
     value,
     onChange,
@@ -104,8 +106,10 @@ function AccountRowFields({
                 value={value.ifsc_no}
                 disabled={disabled}
                 {...fieldErrorProps(serverErrors, 'ifsc_no', ifscBlankError, 'Please enter an IFSC code.')}
-                slotProps={{ htmlInput: { maxLength: 25 } }}
-                onChange={(e) => onChange({ ...value, ifsc_no: e.target.value.toUpperCase() })}
+                slotProps={{ htmlInput: { maxLength: IFSC_MAX_LENGTH } }}
+                onChange={(e) =>
+                    onChange({ ...value, ifsc_no: e.target.value.toUpperCase().slice(0, IFSC_MAX_LENGTH) })
+                }
                 onKeyDown={onKeyDown}
             />
             <TextField

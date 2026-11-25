@@ -310,10 +310,10 @@ Steps:
 
 | Field | Rules |
 | --- | --- |
-| **Name** | 2 to 100 characters |
+| **Name** | 1 to 100 characters |
 | **Country** | The country where the device is. Its time zone sets the device's clock. Pre-selected to match the app's own time zone (India if there is no match). |
 | **Wi-Fi SSID** | Up to 100 characters. Pre-filled with the strongest Wi-Fi network the device can see. |
-| **Wi-Fi Password** | 8 to 250 characters. Has a show/hide toggle. |
+| **Wi-Fi Password** | 5 to 300 characters. Has a show/hide toggle. |
 
 After you tap **Save**:
 

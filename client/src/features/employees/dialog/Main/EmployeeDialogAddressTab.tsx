@@ -58,7 +58,7 @@ function AddressRowFields({
                 {...fieldErrorProps(serverErrors, 'address', addressError, 'Please enter an address.')}
                 sx={{ flex: 1 }}
                 slotProps={{
-                    htmlInput: { maxLength: 250 },
+                    htmlInput: { maxLength: 300 },
                     input: {
                         endAdornment: !disabled && (
                             <InputAdornment position="end" sx={{ mr: -0.6 }}>

@@ -70,6 +70,12 @@ export function useTimelineFormSettings({
         setFormSettingsDialogOpen(false);
         if (isSameFormSetting(previous, formSetting)) return;
 
+        const password = formSetting.setting_password_protect_form;
+        const settingsUpdate = {
+            ...formSetting,
+            setting_password_protect_form: password === previous.setting_password_protect_form ? undefined : password,
+        };
+
         const clearPendingFormSetting = () => pendingFormSetting.remove(blueprintId);
         const clearFormSettingRestoreValue = () =>
             setFormSettingRestoreValues((prev) => {
@@ -84,7 +90,7 @@ export function useTimelineFormSettings({
             message: 'Form will be updated',
             undo: true,
             onCommit: () =>
-                ChainlistService.updateProjectFormSetting(projectId, formSetting, blueprintId).then(
+                ChainlistService.updateProjectFormSetting(projectId, settingsUpdate, blueprintId).then(
                     (project) => {
                         setProjects((prev) => prev.map((p) => (p.id === projectId ? project : p)));
                         clearPendingFormSetting();

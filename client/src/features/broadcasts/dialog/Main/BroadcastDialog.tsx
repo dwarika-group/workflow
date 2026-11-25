@@ -177,7 +177,7 @@ export default function BroadcastDialog(props: BroadcastDialogProps) {
                         value={content}
                         disabled={isView}
                         onChange={(e) => {
-                            setContent(e.target.value);
+                            setContent(e.target.value.slice(0, MAX_CHARS));
                             if (contentError) setContentError(false);
                             clearFieldError('message');
                         }}
@@ -192,7 +192,7 @@ export default function BroadcastDialog(props: BroadcastDialogProps) {
                                   ? `Message must be at least ${MIN_CHARS} characters.`
                                   : 'Please enter a message.',
                         )}
-                        slotProps={{ htmlInput: { maxLength: MAX_CHARS + 50 } }}
+                        slotProps={{ htmlInput: { maxLength: MAX_CHARS } }}
                     />
                 </Stack>
                 <Box>

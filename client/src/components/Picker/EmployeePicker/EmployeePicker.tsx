@@ -10,6 +10,8 @@ import { isOptionDisabled, toggleGroupEmployees, getPreviewNames } from './Emplo
 import type { EmployeePickerProps } from './EmployeePicker.types';
 import { groupHeaderBoxSx, groupLabelSx, renderPickerGroup } from '../PickerGroup';
 
+const MAX_FILTER_CHARS = 50;
+
 type BtnProps = ComponentProps<typeof IconButton>;
 
 const ClearBtn = forwardRef<HTMLButtonElement, BtnProps>(({ size: _size, ...props }, ref) => (
@@ -135,6 +137,10 @@ function EmployeePickerComponent(props: EmployeePickerProps) {
                         placeholder={value === null ? `Select ${label.toLowerCase()}…` : ''}
                         error={error}
                         helperText={helperText}
+                        slotProps={{
+                            ...params.slotProps,
+                            htmlInput: { ...params.slotProps.htmlInput, maxLength: MAX_FILTER_CHARS },
+                        }}
                     />
                 )}
             />
@@ -206,6 +212,10 @@ function EmployeePickerComponent(props: EmployeePickerProps) {
                     placeholder={value.length === 0 ? `Select ${label.toLowerCase()}…` : ''}
                     error={error}
                     helperText={helperText}
+                    slotProps={{
+                        ...params.slotProps,
+                        htmlInput: { ...params.slotProps.htmlInput, maxLength: MAX_FILTER_CHARS },
+                    }}
                 />
             )}
         />

@@ -4,6 +4,7 @@ import { OptionPicker } from 'components';
 import { PhotosField } from './PhotosField';
 import { DocumentsField } from './DocumentsField';
 import { DurationField } from './DurationField';
+import { FORM_RESPONSE_MAX_CHARS } from '../FormEngine.model';
 import type { FormFieldConfig, FieldValue } from '../FormEngine.types';
 
 export interface FormFieldProps {
@@ -109,9 +110,12 @@ export function FormField({
             }
             error={!!error}
             helperText={error}
-            slotProps={
-                field.type === 'number' || field.type === 'serial' ? { htmlInput: { inputMode: 'numeric' } } : undefined
-            }
+            slotProps={{
+                htmlInput: {
+                    maxLength: FORM_RESPONSE_MAX_CHARS,
+                    inputMode: field.type === 'number' || field.type === 'serial' ? 'numeric' : undefined,
+                },
+            }}
         />
     );
 }

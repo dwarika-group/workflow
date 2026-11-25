@@ -7,6 +7,7 @@ import { API_ORIGIN } from 'services/apiOrigin';
 import {
     FORM_PASSWORD_HEADER,
     FORM_PASSWORD_MAX_CHARS,
+    FORM_PASSWORD_MIN_CHARS,
     FORM_PASSWORD_REQUIRED,
     generateFormPassword,
     isValidFormPassword,
@@ -95,13 +96,14 @@ export function useFormSettingsDialogViewModel({
 
     const password = formPasswordOf(formSettingDraft);
     const passwordProtected = password !== null;
-    const passwordError =
-        password === ''
-            ? FORM_PASSWORD_REQUIRED
-            : password && !isValidFormPassword(password)
-              ? 'Use letters, numbers or symbols, without spaces.'
-              : '';
-    const passwordValid = password === null || isValidFormPassword(password);
+    let passwordError = '';
+    if (password !== null && password !== formPasswordOf(initialFormSettingRef.current)) {
+        if (!password) passwordError = FORM_PASSWORD_REQUIRED;
+        else if (password.length < FORM_PASSWORD_MIN_CHARS)
+            passwordError = `Password must be at least ${FORM_PASSWORD_MIN_CHARS} characters.`;
+        else if (!isValidFormPassword(password)) passwordError = 'Use letters, numbers or symbols, without spaces.';
+    }
+    const passwordValid = !passwordError;
     const shownPassword = useFrozenWhileOpen(password ?? '', passwordProtected);
     const passwordHeader = `${FORM_PASSWORD_HEADER}: ${shownPassword}`;
     const displayedPasswordHeader = showPassword

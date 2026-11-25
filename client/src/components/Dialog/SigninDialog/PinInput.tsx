@@ -33,7 +33,8 @@ export function PinInput(props: SigninDialogProps) {
         submitting.current = true;
         setBusy(true);
         try {
-            if (!(await onVerify(value))) {
+            const verified = setup ? await onVerify(pin, value) : await onVerify(value);
+            if (!verified) {
                 setPin('');
                 setConfirmation('');
             }

@@ -22,7 +22,7 @@ const permissionSchema = z.object({
 
 const addressEntrySchema = z.object({
     type: z.enum(['CURRENT', 'PERMANENT', 'OFFICE', 'MAILING']),
-    address: z.string().min(1).max(250),
+    address: z.string().min(1).max(300),
 });
 const addressesSchema = z.array(addressEntrySchema).max(10).optional();
 
@@ -31,7 +31,7 @@ const accountEntrySchema = z.object({
     account_name: z.string().min(1).max(100),
     bank_name: z.string().min(1).max(100),
     account_no: z.string().min(1).max(50),
-    ifsc_no: z.string().min(1).max(25),
+    ifsc_no: z.string().min(1).max(50),
     branch_name: z.string().min(1).max(100),
     branch_city: z.string().min(1).max(100),
 });
@@ -287,13 +287,13 @@ const memberEntrySchema = z
 const membersSchema = z.array(memberEntrySchema).max(10).optional();
 
 const createSchema = z.object({
-    name: z.string().min(2).max(100),
+    name: z.string().min(1).max(100),
     phone_code: z.string().min(1).max(5),
     phone: z.string().regex(/^\d{4,15}$/, 'Enter a valid phone number.'),
     gender: z.enum(['MALE', 'FEMALE', 'OTHER']),
     qualification: z.enum(['SECONDARY', 'INTERMEDIATE', 'DIPLOMA', 'BACHELORS', 'MASTERS', 'DOCTORATE']),
-    designation: z.string().min(2).max(100),
-    department: z.string().min(2).max(100),
+    designation: z.string().min(1).max(100),
+    department: z.string().min(1).max(100),
     birth_date: optionalDate,
     blood_group: z.enum(['A_POS', 'A_NEG', 'B_POS', 'B_NEG', 'AB_POS', 'AB_NEG', 'O_POS', 'O_NEG']),
     marital_status: z.enum(['SINGLE', 'MARRIED', 'DIVORCED', 'WIDOWED']).optional().nullable(),
@@ -321,7 +321,8 @@ const updateSchema = createSchema
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
 export const iUpdate: ValidationSchema = { schema: updateSchema, type: 'body' };
 
-const noteSchema = z.object({ content: z.string().max(100000) });
+export const NOTE_MAX_LENGTH = 100_000;
+const noteSchema = z.object({ content: z.string().max(NOTE_MAX_LENGTH) });
 export const iNote: ValidationSchema = { schema: noteSchema, type: 'body' };
 
 const checkSchema = z.object({

@@ -46,7 +46,7 @@ export const LABEL_HINT: Record<
 };
 
 export const MAX_OPTIONS = 20;
-export const OPTION_MAX_CHARS = 50;
+export const OPTION_MAX_CHARS = 25;
 
 export const FORM_FIELD_SETTINGS = [
     { key: 'required', name: 'Required', description: 'Doers must fill this field before continuing' },

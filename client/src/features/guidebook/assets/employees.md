@@ -119,12 +119,12 @@ When you modify an employee who already has a photo, a red **Remove** button app
 
 | Field | Notes |
 | --- | --- |
-| Full Name | Required. 2 to 100 characters |
-| Designation | Required. Job title, e.g. Software Engineer. 2 to 100 characters |
+| Full Name | Required. 1 to 100 characters |
+| Designation | Required. Job title, e.g. Software Engineer. 1 to 100 characters |
 | Gender | Required. Male, Female, or Other |
 | Blood Group | Required. A+, A-, B+, B-, AB+, AB-, O+, or O- |
 | Qualification | Required. Highest level of education: Secondary, Intermediate, Diploma, Bachelors, Masters, or Doctorate |
-| Department | Required. The team they work in, e.g. Engineering. 2 to 100 characters |
+| Department | Required. The team they work in, e.g. Engineering. 1 to 100 characters |
 | Phone Number | Required. Pick a country code (one is pre-selected) and enter 4 to 15 digits. Only digits are accepted. It must be unique across all employees, including deactivated ones. |
 | Email Address | Required. Must be a valid email address (up to 100 characters). It must be unique across all employees, including deactivated ones. |
 
@@ -226,7 +226,7 @@ A list of the employee's bank accounts. Add up to **10** rows. Each row has:
 | Account Number | Required. Up to 50 characters. Each account number can be saved only once across all employees |
 | Account Name | Required. Up to 100 characters |
 | Branch Name | Required. Up to 100 characters |
-| IFSC Code | Required. Up to 25 characters. Letters are capitalised automatically |
+| IFSC Code | Required. Up to 50 characters. Letters are capitalised automatically |
 | Branch City | Required. Up to 100 characters |
 
 Blank and partly filled rows:
@@ -248,7 +248,7 @@ A list of the employee's addresses. Add up to **10** rows. Each row has:
 | Field | Notes |
 | --- | --- |
 | Type | Current, Permanent, Office, or Mailing. A new row starts as Permanent |
-| Address | Up to 250 characters |
+| Address | Up to 300 characters |
 
 A row with an empty Address is not saved.
 

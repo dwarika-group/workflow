@@ -23,7 +23,7 @@ import {
 } from 'hooks/useSearchHistory';
 import type { SearchHistoryEntry, SearchHistoryModule } from 'hooks/useSearchHistory';
 import { DEFAULT_FILTERS, MIN_BUSY_MS } from './LayoutProvider.model';
-import { setStoreQuery, getStoreQuery } from './queryStore';
+import { SEARCH_MAX_CHARS, setStoreQuery, getStoreQuery } from './queryStore';
 import type { AppBarContextValue, ModuleSearchConfig, SearchFilters } from './LayoutProvider.types';
 
 export function useSearchViewModel(page: ModuleId): AppBarContextValue {
@@ -109,7 +109,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
 
     const pushHistory = useCallback(
         (q: string) => {
-            const term = q.trim().toLowerCase();
+            const term = q.trim().toLowerCase().slice(0, SEARCH_MAX_CHARS);
             if (!term) return;
             const id = newSearchHistoryId();
             setHistory((prev) => mergeSearchHistoryEntry(prev, id, term));
@@ -123,7 +123,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const setQueryAndSearch = useCallback(
         (q: string) => {
             setStoreQuery(q);
-            if (searchEnabledRef.current && q.trim()) pushHistory(q);
+            if (searchEnabledRef.current) pushHistory(getStoreQuery());
             setSearchTrigger((n) => n + 1);
         },
         [pushHistory],

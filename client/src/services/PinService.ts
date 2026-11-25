@@ -31,8 +31,10 @@ async function metadataResult<T extends PinMetadata>(request: Promise<ApiRespons
 
 // PINs and OTP proofs must never enter the offline operation queue.
 export const PinService = {
-    setup: (pin: string, proof: string) =>
-        metadataResult(apiCall<PinMetadata>(ApiEndpoint.auth.pinSetup, { body: { pin, proof } })),
+    setup: (pin: string, confirmPin: string, proof: string) =>
+        metadataResult(
+            apiCall<PinMetadata>(ApiEndpoint.auth.pinSetup, { body: { pin, confirm_pin: confirmPin, proof } }),
+        ),
     verify: (pin: string) =>
         metadataResult(apiCall<PinMetadata & { verified_at: string }>(ApiEndpoint.auth.pinVerify, { body: { pin } })),
     requestOtp: (action: PinOtpAction) =>
@@ -41,10 +43,10 @@ export const PinService = {
         result(
             apiCall<{ proof: string; expires_at: number }>(ApiEndpoint.auth.pinVerifyOtp, { body: { action, otp } }),
         ),
-    save: (action: 'change' | 'reset', pin: string, proof: string) =>
+    save: (action: 'change' | 'reset', pin: string, confirmPin: string, proof: string) =>
         metadataResult(
             apiCall<PinMetadata>(action === 'change' ? ApiEndpoint.auth.pinChange : ApiEndpoint.auth.pinReset, {
-                body: { pin, proof },
+                body: { pin, confirm_pin: confirmPin, proof },
             }),
         ),
     remove: (proof: string) => metadataResult(apiCall<PinMetadata>(ApiEndpoint.auth.pinRemove, { body: { proof } })),

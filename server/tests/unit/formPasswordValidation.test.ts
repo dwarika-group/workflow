@@ -10,20 +10,21 @@ const body = (password?: unknown) => ({
 const accepts = (password?: unknown) => iProjectFormSettingUpdate.schema.safeParse(body(password)).success;
 
 describe('form password validation', () => {
-    it('accepts a missing password, null, and 1 to 25 printable characters without spaces', () => {
+    it('accepts a missing password, null, and 5 to 300 printable characters without spaces', () => {
         expect(accepts()).toBe(true);
         expect(accepts(null)).toBe(true);
-        expect(accepts('a')).toBe(true);
+        expect(accepts('abcde')).toBe(true);
         expect(accepts('Open#25!~{}')).toBe(true);
-        expect(accepts('x'.repeat(25))).toBe(true);
+        expect(accepts('x'.repeat(300))).toBe(true);
     });
 
     it('rejects empty, too long, spaced or non-ASCII passwords', () => {
         expect(accepts('')).toBe(false);
-        expect(accepts('x'.repeat(26))).toBe(false);
+        expect(accepts('abcd')).toBe(false);
+        expect(accepts('x'.repeat(301))).toBe(false);
         expect(accepts('two words')).toBe(false);
         expect(accepts(' lead')).toBe(false);
-        expect(accepts('café')).toBe(false);
+        expect(accepts('cafés')).toBe(false);
         expect(accepts('পাসওয়ার্ড')).toBe(false);
         expect(accepts(12345)).toBe(false);
     });

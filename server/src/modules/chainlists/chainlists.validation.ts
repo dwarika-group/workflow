@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
-import { FORM_PASSWORD_MAX_CHARS, FORM_PASSWORD_PATTERN } from './timeline/timeline.constants';
+import { FORM_PASSWORD_MAX_CHARS, FORM_PASSWORD_MIN_CHARS, FORM_PASSWORD_PATTERN } from './timeline/timeline.constants';
 
 const attachmentFilename = z.string().regex(/^\d{26}\.(webp|pdf)$/);
 
@@ -34,11 +34,13 @@ export const iFormAttachmentBlueprintFileParam: ValidationSchema = {
     type: 'params',
 };
 
+const FORM_RESPONSE_MAX_CHARS = 25;
+
 export const formDataSchema = z
     .array(
         z.object({
             label: z.string().min(1).max(50),
-            data: z.union([z.string().max(500), z.array(z.string().max(500)).max(20)]),
+            data: z.union([z.string().max(FORM_RESPONSE_MAX_CHARS), z.array(z.string().max(500)).max(20)]),
         }),
     )
     .min(1)
@@ -50,7 +52,7 @@ const projectFormSettingUpdateSchema = z.object({
     setting_external_form_enabled: z.boolean(),
     setting_password_protect_form: z
         .string()
-        .min(1)
+        .min(FORM_PASSWORD_MIN_CHARS)
         .max(FORM_PASSWORD_MAX_CHARS)
         .regex(FORM_PASSWORD_PATTERN, 'Password has invalid characters.')
         .nullable()
@@ -104,7 +106,7 @@ const taskChooseDoerSchema = z.discriminatedUnion('choice', [
 ]);
 export const iTaskChooseDoer: ValidationSchema = { schema: taskChooseDoerSchema, type: 'body' };
 
-const taskRemarksSchema = z.object({ remarks: z.string().max(250) });
+const taskRemarksSchema = z.object({ remarks: z.string().max(300) });
 export const iTaskRemarks: ValidationSchema = { schema: taskRemarksSchema, type: 'body' };
 
 export type ProjectParam = z.infer<typeof projectParamSchema>;

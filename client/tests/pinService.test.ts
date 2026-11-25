@@ -6,15 +6,9 @@ vi.mock('services/apiClient', () => ({
     apiCall: fake.apiCall,
     ApiEndpoint: {
         auth: Object.fromEntries(
-            [
-                'pinSetup',
-                'pinVerify',
-                'pinRequestOtp',
-                'pinVerifyOtp',
-                'pinChange',
-                'pinReset',
-                'pinRemove',
-            ].map((key) => [key, key]),
+            ['pinSetup', 'pinVerify', 'pinRequestOtp', 'pinVerifyOtp', 'pinChange', 'pinReset', 'pinRemove'].map(
+                (key) => [key, key],
+            ),
         ),
     },
 }));
@@ -27,10 +21,10 @@ beforeEach(() => {
 
 describe('PIN API requests', () => {
     it('preserves leading zeroes when setting and verifying PINs', async () => {
-        await PinService.setup('0007', 'setup-proof');
+        await PinService.setup('0007', '0007', 'setup-proof');
         await PinService.verify('0007');
         expect(fake.apiCall.mock.calls).toEqual([
-            ['pinSetup', { body: { pin: '0007', proof: 'setup-proof' } }],
+            ['pinSetup', { body: { pin: '0007', confirm_pin: '0007', proof: 'setup-proof' } }],
             ['pinVerify', { body: { pin: '0007' } }],
         ]);
     });
@@ -48,22 +42,22 @@ describe('PIN API requests', () => {
     );
 
     it('sends the single-use proof to the matching change, reset or removal endpoint', async () => {
-        await PinService.save('change', '0123', 'change-proof');
-        await PinService.save('reset', '0456', 'reset-proof');
+        await PinService.save('change', '0123', '0123', 'change-proof');
+        await PinService.save('reset', '0456', '0456', 'reset-proof');
         await PinService.remove('remove-proof');
         expect(fake.apiCall.mock.calls).toEqual([
-            ['pinChange', { body: { pin: '0123', proof: 'change-proof' } }],
-            ['pinReset', { body: { pin: '0456', proof: 'reset-proof' } }],
+            ['pinChange', { body: { pin: '0123', confirm_pin: '0123', proof: 'change-proof' } }],
+            ['pinReset', { body: { pin: '0456', confirm_pin: '0456', proof: 'reset-proof' } }],
             ['pinRemove', { body: { proof: 'remove-proof' } }],
         ]);
     });
 
     it('never enables offline queueing for PINs, OTPs or verification proofs', async () => {
-        await PinService.setup('0123', 'setup-proof');
+        await PinService.setup('0123', '0123', 'setup-proof');
         await PinService.verify('0123');
         await PinService.requestOtp('change');
         await PinService.verifyOtp('change', '0001');
-        await PinService.save('change', '0123', 'proof');
+        await PinService.save('change', '0123', '0123', 'proof');
         await PinService.remove('proof');
         expect(fake.apiCall.mock.calls.every(([, options]) => !options?.queueOnOffline)).toBe(true);
     });

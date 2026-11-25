@@ -1,11 +1,14 @@
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
+export const SEARCH_MAX_CHARS = 50;
+
 let currentQuery = '';
 
 export function setStoreQuery(query: string): void {
-    if (query === currentQuery) return;
-    currentQuery = query;
+    const limitedQuery = query.slice(0, SEARCH_MAX_CHARS);
+    if (limitedQuery === currentQuery) return;
+    currentQuery = limitedQuery;
     listeners.forEach((listener) => listener());
 }
 

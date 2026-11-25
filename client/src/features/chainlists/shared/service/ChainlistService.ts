@@ -38,7 +38,9 @@ const groupFilesByType = (files: File[]): { type: AttachmentType; files: File[] 
 export const ChainlistService = {
     async updateProjectFormSetting(
         projectId: string,
-        formSetting: ChainlistFormSetting,
+        formSetting: Omit<ChainlistFormSetting, 'setting_password_protect_form'> & {
+            setting_password_protect_form?: string | null;
+        },
         blueprintId?: string,
     ): Promise<ChainlistProjectData> {
         const res = await apiCall<ChainlistProjectData>(ApiEndpoint.chainlist.formSetting, {

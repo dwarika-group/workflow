@@ -1,4 +1,5 @@
 import { toMinutes } from './duration';
+import { FORM_RESPONSE_MAX_CHARS } from './FormEngine.model';
 import type { DurationUnit } from './duration';
 import type { FormFieldConfig, FieldValue } from './FormEngine.types';
 
@@ -17,6 +18,9 @@ export function validateFillField(field: FormFieldConfig, value: FieldValue): st
         return '';
     }
 
+    if (typeof value === 'string' && value.length > FORM_RESPONSE_MAX_CHARS) {
+        return `Must be at most ${FORM_RESPONSE_MAX_CHARS} characters.`;
+    }
     const str = typeof value === 'string' ? value.trim() : '';
     if (required && str.length === 0) return fail('This field is required.');
     if (str.length === 0) return '';

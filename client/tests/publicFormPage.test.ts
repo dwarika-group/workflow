@@ -165,13 +165,19 @@ describe('password protected forms', () => {
         expect(formPasswordHeaders('')).toBeUndefined();
     });
 
-    it('accepts the same passwords as the server: 1 to 25 printable characters without spaces', () => {
+    it('accepts the same passwords as the server: 5 to 300 printable characters without spaces', () => {
         expect(isValidFormPassword('Open#25!~{}')).toBe(true);
-        expect(isValidFormPassword('x'.repeat(25))).toBe(true);
+        expect(isValidFormPassword('abcde')).toBe(true);
+        expect(isValidFormPassword('x'.repeat(300))).toBe(true);
         expect(isValidFormPassword('')).toBe(false);
-        expect(isValidFormPassword('x'.repeat(26))).toBe(false);
+        expect(isValidFormPassword('abcd')).toBe(false);
+        expect(isValidFormPassword('x'.repeat(301))).toBe(false);
         expect(isValidFormPassword('two words')).toBe(false);
-        expect(isValidFormPassword('café')).toBe(false);
+        expect(isValidFormPassword('cafés')).toBe(false);
+    });
+
+    it('allows a previously saved shorter password to be submitted for verification', () => {
+        expect(isValidFormPassword('abcd', 1)).toBe(true);
     });
 
     it('generates random 10-character passwords with small and capital letters and a number', () => {

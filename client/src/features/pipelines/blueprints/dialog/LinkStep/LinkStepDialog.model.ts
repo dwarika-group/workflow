@@ -4,7 +4,7 @@ export const NAME_MIN_CHARS = 10;
 export const NAME_MAX_CHARS = 100;
 
 export const FORMULA_LABEL_MAX_CHARS = 25;
-export const FORMULA_MAX_CHARS = 250;
+export const FORMULA_MAX_CHARS = 300;
 export const MAX_FORMULA_FIELDS = 10;
 
 export const LINK_STEP_SETTINGS = [

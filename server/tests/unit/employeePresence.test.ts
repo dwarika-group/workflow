@@ -62,8 +62,7 @@ vi.mock('modules/authenticate/pin/pin.service', () => ({
 
 import { employeePresence, getActivityStatus, LATEST_ACTIVITY_SELECT } from 'util/activity.util';
 import { findLatestEmployeeActivities } from 'modules/attendance/activity/activity.model';
-import { latestEmployeeActivities, withLatestEmployeeActivity } from 'modules/employees/employees.activity';
-import { run, start, stop } from 'modules/employees/employees.activity.job';
+import { withLatestEmployeeActivity } from 'modules/employees/employees.activity';
 import { shapeEmployee, shapeListEmployee, shapeSocketEmployee } from 'modules/employees/employees.view';
 import { LIST_SELECT, DETAIL_SELECT, SEARCH_LIST_SELECT } from 'modules/employees/employees.constants';
 import { listEmployees, read, searchEmployees } from 'modules/employees/employees.service';
@@ -98,7 +97,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    stop();
     vi.useRealTimers();
 });
 
@@ -116,7 +114,7 @@ describe('employee presence data', () => {
             where: { id: { in: ['recent'] } },
             select: { id: true, ...LATEST_ACTIVITY_SELECT },
         });
-        await expect(latestEmployeeActivities()).resolves.toEqual(expected);
+        await expect(withLatestEmployeeActivity([{ id: 'recent' }, { id: 'never' }])).resolves.toEqual(expected);
     });
 
     it('uses account creation for never-active employees in list, detail, and mutation payloads', () => {
@@ -243,41 +241,6 @@ describe('employee presence data', () => {
         expect(employeePresence([{ created_at: at }], at.getTime() + age)).toEqual({
             activity: { status, expires_at: at.getTime() / 1000 + offset },
         });
-    });
-});
-
-describe('employee presence broadcasts', () => {
-    it('emits complete presence snapshots once a minute and stops cleanly', async () => {
-        vi.useFakeTimers();
-        start();
-        start();
-        await vi.advanceTimersByTimeAsync(59_999);
-        expect(mocks.emitToAll).not.toHaveBeenCalled();
-        await vi.advanceTimersByTimeAsync(1);
-        expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: expected });
-        await vi.advanceTimersByTimeAsync(60_000);
-        expect(mocks.emitToAll).toHaveBeenCalledTimes(2);
-        stop();
-        await vi.advanceTimersByTimeAsync(60_000);
-        expect(mocks.emitToAll).toHaveBeenCalledTimes(2);
-        expect(mocks.createActivity).not.toHaveBeenCalled();
-    });
-
-    it('does not overlap slow database reads and recovers after a failed read', async () => {
-        let rejectRead!: (error: Error) => void;
-        mocks.findMany.mockReturnValueOnce(
-            new Promise((_resolve, reject) => {
-                rejectRead = reject;
-            }),
-        );
-        const first = run();
-        await run();
-        expect(mocks.findMany).toHaveBeenCalledTimes(1);
-        rejectRead(new Error('database unavailable'));
-        await expect(first).rejects.toThrow('database unavailable');
-        expect(mocks.emitToAll).not.toHaveBeenCalled();
-        await run();
-        expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: expected });
     });
 });
 

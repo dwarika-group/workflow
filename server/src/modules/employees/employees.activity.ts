@@ -1,8 +1,8 @@
 import { findLatestEmployeeActivities } from 'modules/attendance/activity/activity.model';
 import { employeePresence } from 'util/activity.util';
 
-export const latestEmployeeActivities = async (ids?: string[]) => {
-    if (ids?.length === 0) return [];
+const latestEmployeeActivities = async (ids: string[]) => {
+    if (ids.length === 0) return [];
     const rows = await findLatestEmployeeActivities(ids);
     const now = Date.now();
     return rows.map(({ id, created_at, activities }) => ({ id, ...employeePresence(activities, now, created_at) }));

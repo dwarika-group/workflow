@@ -1,8 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import logger from 'util/logger.util';
-import { createActivity } from 'modules/attendance/activity/activity.model';
-import { emitToAll } from 'core/emitter';
-import { employeePresence } from 'util/activity.util';
+import { recordActivity } from 'modules/attendance/activity/activity.service';
 
 export const trackActivity = (req: Request, res: Response, next: NextFunction): void => {
     // Socket transport is separate from authenticated API usage.
@@ -14,15 +12,9 @@ export const trackActivity = (req: Request, res: Response, next: NextFunction): 
         const employeeId = req.user?.id;
         if (!employeeId) return;
 
-        createActivity(employeeId)
-            .then((activity) => {
-                emitToAll('employees:activity', {
-                    employees: [{ id: employeeId, ...employeePresence([activity], activity.created_at.getTime()) }],
-                });
-            })
-            .catch((e: Error) =>
-                logger.error(`[ActivityTracking] Failed to record activity for ${employeeId}: ${e.message}`),
-            );
+        recordActivity(employeeId).catch((e: Error) =>
+            logger.error(`[ActivityTracking] Failed to record activity for ${employeeId}: ${e.message}`),
+        );
     });
     next();
 };

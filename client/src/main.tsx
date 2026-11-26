@@ -213,6 +213,12 @@ function matchPublicFormRoute(pathname: string): PublicFormRoute | null {
 
 const publicFormRoute = matchPublicFormRoute(window.location.pathname);
 
+if (!publicFormRoute && /Android/i.test(navigator.userAgent)) {
+    const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (viewport) viewport.content += ', viewport-fit=cover';
+    document.documentElement.style.setProperty('--android-navigation-inset', 'env(safe-area-inset-bottom, 0px)');
+}
+
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(() => {});

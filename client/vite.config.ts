@@ -34,13 +34,16 @@ const webManifestPlugin = (env: Record<string, string>): Plugin => {
     const lightBackground = light.palette.background.default
     const darkBackground = dark.palette.background.default
     const appName = (env.VITE_APP_NAME ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
-    const variants = { 'site.webmanifest': lightBackground, 'site.dark.webmanifest': darkBackground }
-    const render = (color: string) =>
-        readFileSync(templatePath, 'utf-8').replaceAll('%BODY_COLOR%', color).replace(placeholderPattern, (placeholder) => {
-            const name = placeholder.slice(1, -1)
-            if (!env[name]) throw new Error(`site.webmanifest uses ${placeholder} but ${name} is empty or not set`)
-            return JSON.stringify(env[name]).slice(1, -1)
-        })
+    const variants = { 'site.webmanifest': light, 'site.dark.webmanifest': dark }
+    const render = ({ palette: { background } }: typeof light) =>
+        readFileSync(templatePath, 'utf-8')
+            .replaceAll('%BODY_COLOR%', background.default)
+            .replaceAll('%NAVIGATION_COLOR%', background.paper)
+            .replace(placeholderPattern, (placeholder) => {
+                const name = placeholder.slice(1, -1)
+                if (!env[name]) throw new Error(`site.webmanifest uses ${placeholder} but ${name} is empty or not set`)
+                return JSON.stringify(env[name]).slice(1, -1)
+            })
     let outDir = 'dist'
     let isBuild = false
     return {
@@ -57,11 +60,11 @@ const webManifestPlugin = (env: Record<string, string>): Plugin => {
             isBuild = config.command === 'build'
         },
         configureServer(server) {
-            for (const [file, color] of Object.entries(variants)) {
+            for (const [file, theme] of Object.entries(variants)) {
                 server.middlewares.use('/' + file, (_req, res, next) => {
                     try {
                         res.setHeader('Content-Type', 'application/manifest+json')
-                        res.end(render(color))
+                        res.end(render(theme))
                     } catch (error) {
                         next(error)
                     }
@@ -70,7 +73,7 @@ const webManifestPlugin = (env: Record<string, string>): Plugin => {
         },
         closeBundle() {
             if (!isBuild) return
-            for (const [file, color] of Object.entries(variants)) writeFileSync(resolve(outDir, file), render(color))
+            for (const [file, theme] of Object.entries(variants)) writeFileSync(resolve(outDir, file), render(theme))
             const unreplaced = listFiles(outDir)
                 .filter((file) => placeholderTextFiles.has(extname(file)))
                 .flatMap((file) =>

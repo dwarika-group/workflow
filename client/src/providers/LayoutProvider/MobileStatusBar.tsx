@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import Portal from '@mui/material/Portal';
 import { useTheme } from '@mui/material/styles';
 import { useIsDesktop } from 'hooks/useResponsive';
-import { appBarBackground } from './LayoutProvider.model';
+import { ANDROID_NAVIGATION_INSET, appBarBackground } from './LayoutProvider.model';
 
 export function MobileStatusBar({ appBarVisible = false }: { appBarVisible?: boolean }) {
     const theme = useTheme();
@@ -39,6 +39,17 @@ export function MobileStatusBar({ appBarVisible = false }: { appBarVisible?: boo
                     bgcolor: color,
                     pointerEvents: 'none',
                     zIndex: appBarVisible ? theme.zIndex.appBar : theme.zIndex.tooltip + 2,
+                }}
+            />
+            <Box
+                aria-hidden
+                sx={{
+                    position: 'fixed',
+                    inset: 'auto 0 0',
+                    height: ANDROID_NAVIGATION_INSET,
+                    bgcolor: appBarVisible ? background.paper : background.default,
+                    pointerEvents: 'none',
+                    zIndex: theme.zIndex.tooltip + 2,
                 }}
             />
         </Portal>

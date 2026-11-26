@@ -4,9 +4,11 @@ import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import { TooltipButton } from 'components';
 import { fadeUp, fadeDown } from 'config/theme';
 import {
+    ANDROID_NAVIGATION_INSET,
     BOTTOM_NAV_HEIGHT,
     BOTTOM_NAV_PADDING_MOBILE,
     DESKTOP_TOAST_HEIGHT,
+    EXTRA_MOBILE_NAVIGATION_INSET,
     FAB_GAP,
     FAB_GAP_MOBILE,
     MOBILE_TOAST_HEIGHT,
@@ -47,8 +49,8 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                             left: { xs: FAB_GAP_MOBILE, md: FAB_GAP },
                             right: { xs: FAB_GAP_MOBILE, md: 'auto' },
                             bottom: {
-                                xs: `${BOTTOM_NAV_HEIGHT + BOTTOM_NAV_PADDING_MOBILE + FAB_GAP_MOBILE + index * MOBILE_TOAST_HEIGHT}px !important`,
-                                md: `${FAB_GAP + index * DESKTOP_TOAST_HEIGHT}px !important`,
+                                xs: `calc(${BOTTOM_NAV_HEIGHT + BOTTOM_NAV_PADDING_MOBILE + FAB_GAP_MOBILE + index * MOBILE_TOAST_HEIGHT}px + ${EXTRA_MOBILE_NAVIGATION_INSET}) !important`,
+                                md: `calc(${FAB_GAP + index * DESKTOP_TOAST_HEIGHT}px + ${ANDROID_NAVIGATION_INSET}) !important`,
                             },
                         }}
                     >

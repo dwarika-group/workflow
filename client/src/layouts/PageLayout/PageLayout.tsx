@@ -15,7 +15,13 @@ import { TOUCH_DEVICE_MEDIA_QUERY } from 'hooks/useResponsive';
 import AddIcon from '@mui/icons-material/AddTwoTone';
 import type { FabConfig, NavConfig, PlaceholderConfig } from 'providers/LayoutProvider/LayoutProvider.types';
 import { useFabBottom, useFabScroll, useInfiniteScroll, useLongPressHandlers } from './PageLayout.viewmodel';
-import { BOTTOM_NAV_PADDING_MOBILE, FAB_GAP, FAB_GAP_MOBILE } from 'providers/LayoutProvider/LayoutProvider.model';
+import {
+    ANDROID_NAVIGATION_INSET,
+    BOTTOM_NAV_PADDING_MOBILE,
+    EXTRA_MOBILE_NAVIGATION_INSET,
+    FAB_GAP,
+    FAB_GAP_MOBILE,
+} from 'providers/LayoutProvider/LayoutProvider.model';
 import { useNavigationContext } from 'routes/NavigationContext';
 
 interface PageLayoutProps {
@@ -83,6 +89,7 @@ export function PageLayout({
                 height: '100%',
                 overflow: 'hidden',
                 position: 'relative',
+                pb: nav ? 0 : ANDROID_NAVIGATION_INSET,
             }}
         >
             {showPlaceholder && (
@@ -137,9 +144,10 @@ export function PageLayout({
                     sx={{
                         flexShrink: 0,
                         borderTop: `1px solid ${theme.palette.divider}`,
-                        pb: 0,
+                        bgcolor: 'background.paper',
+                        pb: ANDROID_NAVIGATION_INSET,
                         [TOUCH_DEVICE_MEDIA_QUERY]: {
-                            pb: `${BOTTOM_NAV_PADDING_MOBILE}px`,
+                            pb: `max(${BOTTOM_NAV_PADDING_MOBILE}px, ${ANDROID_NAVIGATION_INSET})`,
                         },
                     }}
                 >
@@ -181,7 +189,10 @@ export function PageLayout({
                             {...fabLongPressHandlers}
                             sx={{
                                 position: 'absolute',
-                                bottom: fabBottom,
+                                bottom: {
+                                    xs: `calc(${fabBottom}px + ${nav ? EXTRA_MOBILE_NAVIGATION_INSET : ANDROID_NAVIGATION_INSET})`,
+                                    md: `calc(${fabBottom}px + ${ANDROID_NAVIGATION_INSET})`,
+                                },
                                 right: { xs: FAB_GAP_MOBILE, sm: FAB_GAP },
                                 transition: 'bottom 0.2s ease',
                                 ...fabLongPressSx,

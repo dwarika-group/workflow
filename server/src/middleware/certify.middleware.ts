@@ -22,11 +22,7 @@ const authenticate = (req: Request, res: Response, next: NextFunction) => {
 
     if (certificate !== process.env.APP_KEY) {
         logger.warn(`[Certify] ${req.method} ${req.originalUrl}` + ' - Application certificate is invalid.');
-        return sendError(res)
-            .message('Invalid or missing app certificate.')
-            .code(401)
-            .data({ app_update: true })
-            .send();
+        return sendError(res).message('Invalid or missing app certificate.').code(401).send();
     }
 
     const clientTime = parseInt(String(req.headers['x-client-time'] ?? ''), 10);

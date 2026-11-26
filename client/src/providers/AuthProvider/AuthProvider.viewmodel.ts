@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { apiInterceptor, operationQueue } from 'services/apiClient';
+import { apiInterceptor, APP_UPDATING_MESSAGE, operationQueue } from 'services/apiClient';
 import { useLocalStorage, LocalKey } from 'hooks/useLocalStorage';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { AuthService } from 'services/AuthService';
@@ -77,10 +77,21 @@ export function useAuthViewModel() {
             const current = restrictionsRef.current;
             const next = { ...current };
             if (record) {
-                if (current[type] && current[type].releaseAt > Date.now()) return;
-                if (!Number.isFinite(record.releaseAt) || record.releaseAt <= Date.now()) return;
-                next[type] = record;
+                const active = current[type];
+                if (active && active.releaseAt > Date.now()) {
+                    if (
+                        type !== 'server_down' ||
+                        record.message !== APP_UPDATING_MESSAGE ||
+                        active.message === record.message
+                    )
+                        return;
+                    next[type] = { ...record, releaseAt: active.releaseAt };
+                } else {
+                    if (!Number.isFinite(record.releaseAt) || record.releaseAt <= Date.now()) return;
+                    next[type] = record;
+                }
             } else {
+                if (!current[type]) return;
                 delete next[type];
             }
             restrictionsRef.current = next;
@@ -204,6 +215,7 @@ export function useAuthViewModel() {
                     message: message ?? 'The app cannot reach the server right now.',
                     releaseAt: Date.now() + DEFAULT_COUNTDOWN_MS,
                 });
+            else setRestriction('server_down', null);
         });
 
         const unsubSessionExpired = apiInterceptor.subscribeSessionExpired(signout);

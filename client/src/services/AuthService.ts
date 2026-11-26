@@ -6,6 +6,8 @@ import {
     operationQueue,
     ApiEndpoint,
     hasFieldError,
+    isCertificateMismatch,
+    APP_UPDATING_MESSAGE,
 } from './apiClient';
 import { apiUrl } from './apiOrigin';
 import type { AuthUser, Permission } from 'providers/AuthProvider/AuthProvider.types';
@@ -73,14 +75,14 @@ async function refreshSession(): Promise<RefreshResult> {
             },
         });
         const json = await res.json();
-        if (json.data?.app_update || json.message === 'Invalid or missing app certificate.') {
-            apiInterceptor.reportServerDown(true, 'The app is updating and may need a reload.');
+        if (isCertificateMismatch(res.status, json.message)) {
+            apiInterceptor.reportServerDown(true, APP_UPDATING_MESSAGE);
             return { success: false, networkError: true };
         }
-        apiInterceptor.reportServerDown(false);
         apiInterceptor.reportClockSkew(json.data?.clock_skew ? (json.message ?? '') : null);
         if (json.data?.clock_skew) return { success: false, networkError: true };
-        if (!json.success || !json.data?.employee) return { success: false };
+        if (!res.ok || !json.success || !json.data?.employee) return { success: false };
+        apiInterceptor.reportServerDown(false);
         return {
             success: true,
             session: {

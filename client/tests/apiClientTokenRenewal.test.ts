@@ -4,6 +4,9 @@ const unauthorized = () =>
     new Response(JSON.stringify({ success: false, message: 'Authentication is required here.' }), { status: 401 });
 const ok = () => new Response(JSON.stringify({ success: true, data: { urls: ['/x'] } }), { status: 200 });
 
+const certificateMismatch = () =>
+    new Response(JSON.stringify({ success: false, message: 'Invalid or missing app certificate.' }), { status: 401 });
+
 async function setup(options: { refreshSucceeds?: boolean; session?: 'ok' | 'fresh' } = {}) {
     const { refreshSucceeds = true, session = 'ok' } = options;
     vi.resetModules();
@@ -90,6 +93,64 @@ describe('api token renewal', () => {
         apiInterceptor.setTokenRefresher(refresher);
         apiInterceptor.resetSession();
         await expect(api.get('/things')).resolves.toMatchObject({ success: true });
+    });
+
+    it('reports a certificate mismatch on every API path without renewing or expiring the session', async () => {
+        const { api, apiInterceptor, refresher, fetchMock } = await setup();
+        const onAvailability = vi.fn();
+        const onExpired = vi.fn();
+        apiInterceptor.subscribeServerDown(onAvailability);
+        apiInterceptor.subscribeSessionExpired(onExpired);
+        fetchMock.mockImplementation(async () => certificateMismatch());
+
+        await expect(api.get('/things')).resolves.toMatchObject({ httpStatus: 401 });
+        await expect(api.post('/public', {}, false)).resolves.toMatchObject({ httpStatus: 401 });
+        await expect(api.upload('/things/upload', new FormData())).resolves.toMatchObject({ httpStatus: 401 });
+        await expect(api.file('/things/file')).resolves.toBeNull();
+
+        expect(onAvailability.mock.calls).toEqual(
+            Array.from({ length: 4 }, () => [true, 'The app is updating and may need a reload.']),
+        );
+        expect(refresher).not.toHaveBeenCalled();
+        expect(onExpired).not.toHaveBeenCalled();
+    });
+
+    it('signals recovery on success without waiting and ignores an unsuccessful API response', async () => {
+        const { api, apiInterceptor, fetchMock } = await setup();
+        const onAvailability = vi.fn();
+        apiInterceptor.subscribeServerDown(onAvailability);
+        fetchMock
+            .mockResolvedValueOnce(certificateMismatch())
+            .mockResolvedValueOnce(new Response(JSON.stringify({ success: false }), { status: 422 }))
+            .mockResolvedValueOnce(ok());
+
+        await api.get('/things');
+        await api.get('/things');
+        expect(onAvailability).toHaveBeenCalledExactlyOnceWith(true, 'The app is updating and may need a reload.');
+        await api.get('/things');
+        expect(onAvailability).toHaveBeenLastCalledWith(false, undefined);
+        expect(onAvailability).toHaveBeenCalledTimes(2);
+    });
+
+    it('recognizes an update during session refresh and signals recovery on a successful refresh', async () => {
+        const { apiInterceptor, fetchMock } = await setup();
+        const { AuthService } = await import('services/AuthService');
+        const onAvailability = vi.fn();
+        apiInterceptor.subscribeServerDown(onAvailability);
+        fetchMock
+            .mockResolvedValueOnce(certificateMismatch())
+            .mockResolvedValueOnce(
+                new Response(
+                    JSON.stringify({ success: true, data: { employee: { id: 'employee', name: 'Employee' } } }),
+                ),
+            );
+
+        await expect(AuthService.refreshToken()).resolves.toEqual({ success: false, networkError: true });
+        await expect(AuthService.refreshToken()).resolves.toMatchObject({ success: true });
+        expect(onAvailability.mock.calls).toEqual([
+            [true, 'The app is updating and may need a reload.'],
+            [false, undefined],
+        ]);
     });
 
     it('never waits for or triggers a token for an unauthenticated upload', async () => {

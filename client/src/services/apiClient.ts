@@ -151,6 +151,12 @@ export const apiInterceptor = new ApiInterceptor();
 
 const BASE = `${API_ORIGIN}/api/v1`;
 
+export const APP_UPDATING_MESSAGE = 'The app is updating and may need a reload.';
+
+export function isCertificateMismatch(status: number, message: unknown): boolean {
+    return status === 401 && message === 'Invalid or missing app certificate.';
+}
+
 export interface ApiResponse<T = unknown> {
     success: boolean;
     message?: string;
@@ -205,7 +211,10 @@ export function failureMessage(error: unknown, fallback: string): string {
     return fallback;
 }
 
-function reportClockSkew(json: { data?: unknown; message?: string }): void {
+function reportApiResult(json: ApiResponse): void {
+    if (json.success && json.httpStatus !== undefined && json.httpStatus >= 200 && json.httpStatus < 300) {
+        apiInterceptor.reportServerDown(false);
+    }
     const data = json.data as { clock_skew?: boolean } | undefined;
     apiInterceptor.reportClockSkew(data?.clock_skew ? (json.message ?? '') : null);
 }
@@ -223,16 +232,14 @@ async function fetchFile(path: string): Promise<Blob | null> {
     const headers = { certificate: import.meta.env.VITE_APP_KEY, 'X-Client-Time': String(Date.now()) };
     try {
         if (!(await apiInterceptor.acquireToken())) return null;
-        let res = await fetch(apiUrl(path), { credentials: 'include', cache: 'no-store', headers });
-        if (res.status === 401) {
-            apiInterceptor.triggerRefresh();
-            if (!(await apiInterceptor.acquireToken())) return null;
-            res = await fetch(apiUrl(path), { credentials: 'include', cache: 'no-store', headers });
-        }
-        const isGatewayError = res.status === 502 || res.status === 503 || res.status === 504;
-        if (!isGatewayError) apiInterceptor.reportServerDown(false);
-        if (!res.ok) return null;
-        return await res.blob();
+        const res = await fetchWithTokenRenewal(
+            () => fetch(apiUrl(path), { credentials: 'include', cache: 'no-store', headers }),
+            true,
+        );
+        if (!res?.ok) return null;
+        const file = await res.blob();
+        apiInterceptor.reportServerDown(false);
+        return file;
     } catch {
         apiInterceptor.reportServerDown(true);
         return null;
@@ -254,15 +261,28 @@ async function withNetworkRetry<T>(fn: () => Promise<T>): Promise<T> {
     }
 }
 
+async function reportCertificateMismatch(res: Response): Promise<boolean> {
+    if (res.status !== 401) return false;
+    const body = await res
+        .clone()
+        .json()
+        .catch(() => null);
+    if (!isCertificateMismatch(res.status, body?.message)) return false;
+    apiInterceptor.reportServerDown(true, APP_UPDATING_MESSAGE);
+    return true;
+}
+
 async function fetchWithTokenRenewal(
     makeFetch: () => Promise<Response>,
     includeAuth: boolean,
 ): Promise<Response | null> {
     const res = await makeFetch();
-    if (res.status !== 401 || !includeAuth) return res;
+    if (res.status !== 401 || (await reportCertificateMismatch(res)) || !includeAuth) return res;
     apiInterceptor.triggerRefresh();
     if (!(await apiInterceptor.acquireToken())) return null;
-    return makeFetch();
+    const retried = await makeFetch();
+    await reportCertificateMismatch(retried);
+    return retried;
 }
 
 async function uploadFile<T>(
@@ -300,8 +320,7 @@ async function uploadFile<T>(
             const body = (await res.json()) as ApiResponse<T>;
             return { ...body, httpStatus: res.status };
         });
-        apiInterceptor.reportServerDown(false);
-        reportClockSkew(json);
+        reportApiResult(json);
         return json;
     } catch {
         apiInterceptor.reportServerDown(true);
@@ -358,8 +377,7 @@ async function request<T>(
             }
             return { ...parsed, httpStatus: res.status };
         });
-        apiInterceptor.reportServerDown(false);
-        reportClockSkew(json);
+        reportApiResult(json);
         return json;
     } catch {
         apiInterceptor.reportServerDown(true);

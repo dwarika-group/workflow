@@ -13,6 +13,16 @@ interface GuideDefinition {
 
 const guides: GuideDefinition[] = [
     {
+        key: 'general',
+        title: 'General',
+        description:
+            'Clear old Chrome files when the app looks out of date and match the Android navigation bar to your app theme.',
+        date: '26-11-2026',
+        file: 'general.md',
+        chapters: 2,
+        type: 'basics',
+    },
+    {
         key: 'account',
         title: 'Account',
         description:

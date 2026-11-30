@@ -20,7 +20,7 @@ interface DbUser {
     created_at?: Date;
     id: string;
     pin_hash?: string | null;
-    pin_updated_at?: Date | null;
+    locked_at?: Date | null;
     activities?: { created_at: Date }[];
     name: string;
     phone: string;
@@ -56,7 +56,7 @@ export const resolveUser = async (userId: string): Promise<AuthUser | null> => {
         cached &&
         typeof cached.phone_code === 'string' &&
         typeof cached.pin_enabled === 'boolean' &&
-        'pin_updated_at' in cached
+        'locked_at' in cached
     )
         return cached;
 
@@ -67,7 +67,7 @@ export const resolveUser = async (userId: string): Promise<AuthUser | null> => {
                 id: true,
                 ...LATEST_ACTIVITY_SELECT,
                 pin_hash: true,
-                pin_updated_at: true,
+                locked_at: true,
                 name: true,
                 phone: true,
                 phone_code: true,

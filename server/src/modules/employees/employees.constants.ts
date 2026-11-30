@@ -10,7 +10,7 @@ export { REDIS_TTL, PAGE_SIZE };
 const BASIC_SELECT = {
     ...LATEST_ACTIVITY_SELECT,
     pin_hash: true,
-    pin_updated_at: true,
+    locked_at: true,
     id: true,
     settings: { where: { name: EMPLOYEE_SETTING_TYPE.IS_OWNER }, select: { name: true, status: true } },
     deleted_at: true,

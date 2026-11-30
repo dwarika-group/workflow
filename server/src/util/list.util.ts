@@ -1,4 +1,5 @@
-import { redis, jitter, singleFlight, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
+import { redisRecord } from 'config/redisRecord.config';
+import { jitter, singleFlight, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { paginate } from './search.util';
 
 export interface CacheAsideListOptions<Row extends { id: string }, Shaped> {
@@ -49,15 +50,15 @@ export const cacheAsideList = async <Row extends { id: string }, Shaped>({
     shape,
 }: CacheAsideListOptions<Row, Shaped>): Promise<CacheAsideListResult<Shaped>> => {
     let ids: string[];
-    const cachedIds = await redis.get(idsKey);
+    const cachedIds = await redisRecord.get(idsKey);
     if (cachedIds) {
         ids = JSON.parse(cachedIds);
     } else {
         ids = await singleFlight(idsKey, async () => {
             const { ids: idsArr, rows } = await rebuild();
             await Promise.all([
-                redis.set(idsKey, JSON.stringify(idsArr), 'EX', jitter(ttl)),
-                ...rows.map((row) => redis.set(itemKey(row.id), JSON.stringify(shape(row)), 'EX', jitter(ttl))),
+                redisRecord.set(idsKey, idsArr, jitter(ttl)),
+                ...rows.map((row) => redisRecord.set(itemKey(row.id), shape(row), jitter(ttl))),
             ]);
             return idsArr;
         });
@@ -65,7 +66,7 @@ export const cacheAsideList = async <Row extends { id: string }, Shaped>({
 
     const { pageIds, safePage, total_pages } = paginate(ids, page, pageSize);
 
-    const mvals = pageIds.length > 0 ? await redis.mget(...pageIds.map(itemKey)) : [];
+    const mvals = pageIds.length > 0 ? await redisRecord.mget(...pageIds.map(itemKey)) : [];
     const missMap = new Map<string, Shaped>();
     const missingIds = pageIds.filter((_, i) => mvals[i] === null);
     if (missingIds.length > 0) {
@@ -74,7 +75,7 @@ export const cacheAsideList = async <Row extends { id: string }, Shaped>({
             rows.map((row) => {
                 const shaped = shape(row);
                 missMap.set(row.id, shaped);
-                return redis.set(itemKey(row.id), JSON.stringify(shaped), 'EX', jitter(ttl));
+                return redisRecord.set(itemKey(row.id), shaped, jitter(ttl));
             }),
         );
     }

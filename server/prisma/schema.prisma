@@ -401,8 +401,6 @@ model Employee {
   id                        String                      @id() @default(cuid())
   avatar_url                String?
   note                      Json?                       @db.Json()
-  pin_hash                  String?
-  pin_updated_at            DateTime?
   name                      String                      @db.VarChar(100)
   phone_code                String                      @db.VarChar(5)
   phone                     String                      @unique() @db.VarChar(15)
@@ -410,6 +408,7 @@ model Employee {
   department                String                      @db.VarChar(100)
   email                     String                      @unique() @db.VarChar(100)
   start_time                String                      @db.VarChar(5)
+  pin_hash                  String?
   working_hours             Int
   break_duration            Int
   gender                    Gender
@@ -420,6 +419,7 @@ model Employee {
   religion                  Religion?
   birth_date                DateTime?                   @db.Date()
   deleted_at                DateTime?
+  locked_at                 DateTime?
   created_at                DateTime                    @default(now())
   updated_at                DateTime                    @default(now()) @updatedAt()
   permissions               EmployeePermission[]

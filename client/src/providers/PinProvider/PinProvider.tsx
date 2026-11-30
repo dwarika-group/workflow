@@ -39,7 +39,7 @@ export function usePinContext() {
 }
 
 const sameMetadata = (a: PinMetadata | null, b: PinMetadata) =>
-    a?.pin_enabled === b.pin_enabled && a.pin_updated_at === b.pin_updated_at;
+    a?.pin_enabled === b.pin_enabled && a.locked_at === b.locked_at;
 
 export function PinProvider({
     children,
@@ -57,9 +57,9 @@ export function PinProvider({
     const ownEmployee = employees.find((employee) => employee.id === employeeId);
     const storage = useLocalStorage();
     const pinEnabled = user?.pin_enabled;
-    const pinUpdatedAt = user?.pin_updated_at ?? null;
+    const lockedAt = user?.locked_at ?? null;
     const [metadata, setMetadata] = useState<PinMetadata | null>(() =>
-        typeof pinEnabled === 'boolean' ? { pin_enabled: pinEnabled, pin_updated_at: pinUpdatedAt } : null,
+        typeof pinEnabled === 'boolean' ? { pin_enabled: pinEnabled, locked_at: lockedAt } : null,
     );
     const metadataRef = useRef(metadata);
     const metadataRevision = useRef(0);
@@ -88,7 +88,7 @@ export function PinProvider({
         (next: PinMetadata) => {
             const current = metadataRef.current;
             if (sameMetadata(current, next)) return true;
-            if (current?.pin_updated_at && (!next.pin_updated_at || next.pin_updated_at < current.pin_updated_at)) {
+            if (current?.locked_at && (!next.locked_at || next.locked_at < current.locked_at)) {
                 return false;
             }
             metadataRevision.current++;
@@ -105,8 +105,8 @@ export function PinProvider({
     );
 
     useEffect(() => {
-        if (typeof pinEnabled === 'boolean') applyMetadata({ pin_enabled: pinEnabled, pin_updated_at: pinUpdatedAt });
-    }, [applyMetadata, pinEnabled, pinUpdatedAt]);
+        if (typeof pinEnabled === 'boolean') applyMetadata({ pin_enabled: pinEnabled, locked_at: lockedAt });
+    }, [applyMetadata, pinEnabled, lockedAt]);
 
     useEffect(() => {
         mounted.current = true;
@@ -137,10 +137,10 @@ export function PinProvider({
     const unlock = (next: PinMetadata, enteredAt = Date.now()) => {
         if (!applyMetadata(next)) throw new Error('Your PIN changed on another device. Enter the current PIN.');
         const nextReceipt =
-            next.pin_enabled && next.pin_updated_at
+            next.pin_enabled && next.locked_at
                 ? {
                       employee_id: employeeId,
-                      pin_updated_at: next.pin_updated_at,
+                      locked_at: next.locked_at,
                       entered_at: enteredAt,
                   }
                 : null;

@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
@@ -161,7 +162,7 @@ export const modifyClosure = async (id: string, data: UpdateClosureBody): Promis
             : shaped.status === 'HALF_DAY'
               ? purgeLeavesByDate(shaped.date, 'HALF_DAY')
               : Promise.resolve(EMPTY_PURGE),
-        redis.set(CLOSURE_KEY(id), JSON.stringify(shaped), 'EX', jitter(REDIS_TTL)),
+        redisRecord.set(CLOSURE_KEY(id), shaped, jitter(REDIS_TTL)),
         dropClosuresIdsCache(),
         invalidateOffice(),
     ]);

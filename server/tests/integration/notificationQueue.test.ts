@@ -82,6 +82,19 @@ describe('message queue order', () => {
         expect(email).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ to: 'someone@example.com', subject }));
         expect(Date.parse(phone.mock.calls[0]![0].expired_at)).toBeGreaterThan(Date.now());
         expect(email.mock.calls[0]![0].expired_at).toBe(phone.mock.calls[0]![0].expired_at);
+        const record = email.mock.calls[0]![0];
+        expect(Object.keys(record)).toEqual([
+            'id',
+            'to',
+            'text',
+            'subject',
+            'fail_count',
+            'sent_at',
+            'expired_at',
+            'created_at',
+            'updated_at',
+        ]);
+        expect(record.updated_at).toBe(record.created_at);
     });
 });
 

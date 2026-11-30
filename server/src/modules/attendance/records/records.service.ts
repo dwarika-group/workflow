@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, scanKeys, singleFlight, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { dominantClusterCenter } from 'util/kmeans.util';
@@ -58,7 +59,7 @@ export const invalidateAllAttendanceCaches = async (): Promise<void> => {
 const loadRangeRecords = async (employeeId: string, from: Date, to: Date): Promise<AttendanceRecordWithDevice[]> => {
     const cacheKey = ATTENDANCE_RANGE_KEY(employeeId, from, to);
 
-    const cached = await redis.get(cacheKey);
+    const cached = await redisRecord.get(cacheKey);
     if (cached) return JSON.parse(cached) as AttendanceRecordWithDevice[];
 
     return singleFlight(cacheKey, async () => {
@@ -66,7 +67,7 @@ const loadRangeRecords = async (employeeId: string, from: Date, to: Date): Promi
         const end = toZonedUTCDayEnd(to);
         const rows = await findAttendanceInRange(employeeId, start, end);
         const shaped = rows.map((r) => ({ ...shapeAttendance(r), device: r.device }));
-        await redis.set(cacheKey, JSON.stringify(shaped), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(cacheKey, shaped, jitter(REDIS_TTL));
         return shaped;
     });
 };
@@ -145,7 +146,7 @@ export const summarizeAttendance = async (
     const toKey = toZonedDateKey(to);
     const cacheKey = ATTENDANCE_SUMMARY_KEY(employeeId, fromKey, toKey, deviceId);
 
-    const cached = await redis.get(cacheKey);
+    const cached = await redisRecord.get(cacheKey);
     if (cached) return JSON.parse(cached) as SummarizeResult;
 
     const start = toZonedUTCDay(from);
@@ -160,7 +161,7 @@ export const summarizeAttendance = async (
 
     if (records.length === 0) {
         const empty: SummarizeResult = { devices: [] };
-        await redis.set(cacheKey, JSON.stringify(empty), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(cacheKey, empty, jitter(REDIS_TTL));
         return empty;
     }
 
@@ -228,6 +229,6 @@ export const summarizeAttendance = async (
     }));
 
     const result: SummarizeResult = { devices };
-    await redis.set(cacheKey, JSON.stringify(result), 'EX', jitter(REDIS_TTL));
+    await redisRecord.set(cacheKey, result, jitter(REDIS_TTL));
     return result;
 };

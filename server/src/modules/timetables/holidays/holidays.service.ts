@@ -1,4 +1,5 @@
-import { redis, jitter, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
+import { redisRecord } from 'config/redisRecord.config';
+import { jitter, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateOffice } from 'util/office.util';
@@ -84,7 +85,7 @@ export const modifyHoliday = async (id: string, status: UpdateHolidayBody['statu
     );
 
     await Promise.all([
-        ...shapedList.map((h) => redis.set(HOLIDAY_KEY(h.id), JSON.stringify(h), 'EX', jitter(REDIS_TTL))),
+        ...shapedList.map((h) => redisRecord.set(HOLIDAY_KEY(h.id), h, jitter(REDIS_TTL))),
         invalidateOffice(),
     ]);
 

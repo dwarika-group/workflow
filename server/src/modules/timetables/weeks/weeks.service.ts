@@ -1,4 +1,5 @@
-import { redis, jitter, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
+import { redisRecord } from 'config/redisRecord.config';
+import { jitter, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateOffice } from 'util/office.util';
 import { WEEKS_IDS_KEY, WEEK_KEY } from './weeks.constants';
@@ -49,7 +50,7 @@ export const modifyWeek = async (day: number, status: UpdateWeekBody['status']):
             : status === 'HALF_DAY'
               ? purgeClosuresByWeekday(day, 'HALF_DAY')
               : Promise.resolve([] as ShapedClosure[]),
-        redis.set(WEEK_KEY(week.id), JSON.stringify(shaped), 'EX', jitter(REDIS_TTL)),
+        redisRecord.set(WEEK_KEY(week.id), shaped, jitter(REDIS_TTL)),
         invalidateOffice(),
     ]);
 

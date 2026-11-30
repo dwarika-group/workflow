@@ -40,7 +40,7 @@ function mapUser(data: {
     note: string;
     is_owner?: boolean;
     pin_enabled?: boolean;
-    pin_updated_at?: string | null;
+    locked_at?: string | null;
 }): AuthUser {
     return {
         id: data.id,
@@ -53,7 +53,7 @@ function mapUser(data: {
         note: data.note,
         is_owner: data.is_owner ?? false,
         pin_enabled: data.pin_enabled,
-        pin_updated_at: data.pin_updated_at,
+        locked_at: data.locked_at,
     };
 }
 
@@ -121,7 +121,7 @@ export const AuthService = {
                 note: string;
                 is_owner: boolean;
                 pin_enabled?: boolean;
-                pin_updated_at?: string | null;
+                locked_at?: string | null;
             };
             permissions: Array<{ module: string; status: 'READ' | 'WRITE' }>;
         }>(ApiEndpoint.auth.verifyOtp, {

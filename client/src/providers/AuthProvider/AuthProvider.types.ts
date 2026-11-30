@@ -17,7 +17,7 @@ export interface AuthUser {
     note: string;
     is_owner: boolean;
     pin_enabled?: boolean;
-    pin_updated_at?: string | null;
+    locked_at?: string | null;
 }
 
 export interface AuthContextValue {

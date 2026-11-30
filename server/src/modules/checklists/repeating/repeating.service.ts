@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, singleFlight } from 'config/cache.config';
 import { buildYearWhere } from 'util/search.util';
 import { err } from 'util/errors.util';
@@ -63,7 +64,7 @@ export const fetchBlueprintOptions = async (
 ): Promise<BlueprintListResult> => {
     const cacheKey = BLUEPRINT_IDS_KEY(employeeId, frequency);
     let ids: string[];
-    const cachedIds = await redis.get(cacheKey);
+    const cachedIds = await redisRecord.get(cacheKey);
 
     if (cachedIds) {
         ids = JSON.parse(cachedIds) as string[];
@@ -72,16 +73,14 @@ export const fetchBlueprintOptions = async (
             const all = await findActiveBlueprints(employeeId, frequency);
             const idsArr = all.map((r) => r.id);
             await Promise.all([
-                redis.set(cacheKey, JSON.stringify(idsArr), 'EX', jitter(REDIS_TTL)),
-                ...all.map((r) =>
-                    redis.set(BLUEPRINT_RULE_KEY(r.id), JSON.stringify(shapeBlueprint(r)), 'EX', jitter(REDIS_TTL)),
-                ),
+                redisRecord.set(cacheKey, idsArr, jitter(REDIS_TTL)),
+                ...all.map((r) => redisRecord.set(BLUEPRINT_RULE_KEY(r.id), shapeBlueprint(r), jitter(REDIS_TTL))),
             ]);
             return idsArr;
         });
     }
 
-    const mvals = ids.length > 0 ? await redis.mget(...ids.map((id) => BLUEPRINT_RULE_KEY(id))) : [];
+    const mvals = ids.length > 0 ? await redisRecord.mget(...ids.map((id) => BLUEPRINT_RULE_KEY(id))) : [];
     const missMap = new Map<string, ShapedBlueprint>();
     const missingIds = ids.filter((_, i) => mvals[i] === null);
     if (missingIds.length > 0) {
@@ -90,7 +89,7 @@ export const fetchBlueprintOptions = async (
             rows.map((r) => {
                 const shaped = shapeBlueprint(r);
                 missMap.set(r.id, shaped);
-                return redis.set(BLUEPRINT_RULE_KEY(r.id), JSON.stringify(shaped), 'EX', jitter(REDIS_TTL));
+                return redisRecord.set(BLUEPRINT_RULE_KEY(r.id), shaped, jitter(REDIS_TTL));
             }),
         );
     }

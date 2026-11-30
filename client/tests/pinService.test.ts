@@ -16,7 +16,7 @@ vi.mock('services/apiClient', () => ({
 beforeEach(() => {
     fake.apiCall
         .mockReset()
-        .mockResolvedValue({ success: true, data: { pin_enabled: true, pin_updated_at: '2026-11-19T00:00:00.000Z' } });
+        .mockResolvedValue({ success: true, data: { pin_enabled: true, locked_at: '2026-11-19T00:00:00.000Z' } });
 });
 
 describe('PIN API requests', () => {
@@ -70,10 +70,10 @@ describe('PIN API requests', () => {
     });
 
     it.each([
-        { pin_enabled: true, pin_updated_at: null },
-        { pin_enabled: true, pin_updated_at: 'invalid date' },
-        { pin_enabled: 'false', pin_updated_at: null },
-        { pin_updated_at: null },
+        { pin_enabled: true, locked_at: null },
+        { pin_enabled: true, locked_at: 'invalid date' },
+        { pin_enabled: 'false', locked_at: null },
+        { locked_at: null },
     ])('rejects malformed account locking metadata: %j', async (data) => {
         fake.apiCall.mockResolvedValue({ success: true, data });
         await expect(PinService.verify('0000')).rejects.toThrow('Could not check account locking.');

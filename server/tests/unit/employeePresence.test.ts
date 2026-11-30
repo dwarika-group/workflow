@@ -73,7 +73,7 @@ vi.mock('modules/performance/analyze/analyze.service', () => ({}));
 vi.mock('modules/employees/employees.storage', () => ({}));
 vi.mock('util/file.util', () => ({}));
 vi.mock('modules/authenticate/pin/pin.service', () => ({
-    pinStatus: async () => ({ pin_enabled: false, pin_updated_at: null }),
+    pinStatus: async () => ({ pin_enabled: false, locked_at: null }),
 }));
 
 import { employeePresence, getActivityStatus, LATEST_ACTIVITY_SELECT } from 'util/activity.util';
@@ -109,7 +109,7 @@ beforeEach(() => {
         phone_code: '+91',
         deleted_at: null,
         pin_enabled: false,
-        pin_updated_at: null,
+        locked_at: null,
     });
 });
 
@@ -165,7 +165,7 @@ describe('employee presence data', () => {
                 nationality: null,
                 religion: null,
                 pin_hash: null,
-                pin_updated_at: null,
+                locked_at: null,
             };
             const presence = activities.length
                 ? { activity: { status: 'ONLINE', expires_at: at.getTime() / 1000 + 300 } }
@@ -224,7 +224,7 @@ describe('employee presence data', () => {
         expect(shapeAuthEmployee({ ...user, activities: [] })).toMatchObject({
             activity: { status: 'OFFLINE', expires_at: null },
             pin_enabled: false,
-            pin_updated_at: null,
+            locked_at: null,
         });
         const result = await refreshAccessToken('device', {
             id: 'recent',
@@ -236,7 +236,7 @@ describe('employee presence data', () => {
             is_owner: false,
             activity: { status: 'OFFLINE', expires_at: null },
             pin_enabled: false,
-            pin_updated_at: null,
+            locked_at: null,
         });
         expect(result.employee).toMatchObject({ ...expected[0], phone_code: '+44' });
     });

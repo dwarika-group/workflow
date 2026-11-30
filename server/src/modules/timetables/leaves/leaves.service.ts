@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
@@ -98,7 +99,7 @@ const convertAndPurgeLeaves = async (
 
     await Promise.all([
         dropLeavesIdsCache(),
-        ...converted.map((leave) => redis.set(LEAVE_KEY(leave.id), JSON.stringify(leave), 'EX', jitter(REDIS_TTL))),
+        ...converted.map((leave) => redisRecord.set(LEAVE_KEY(leave.id), leave, jitter(REDIS_TTL))),
         ...purgeIds.map((id) => redis.del(LEAVE_KEY(id))),
         ...allEmployeeIds.map((eid) => invalidateLeave(eid)),
     ]);
@@ -245,7 +246,7 @@ export const modifyLeave = async (id: string, data: UpdateLeaveBody): Promise<Sh
     const shaped = shapeLeave(leave);
 
     await Promise.all([
-        redis.set(LEAVE_KEY(id), JSON.stringify(shaped), 'EX', jitter(REDIS_TTL)),
+        redisRecord.set(LEAVE_KEY(id), shaped, jitter(REDIS_TTL)),
         dropLeavesIdsCache(),
         invalidateLeave(data.employee_id),
         exists.employee_id !== data.employee_id ? invalidateLeave(exists.employee_id) : Promise.resolve(),

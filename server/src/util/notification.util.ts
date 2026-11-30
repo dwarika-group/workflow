@@ -9,10 +9,12 @@ export interface NotificationItem {
     to: string;
     text: string;
     subject?: string;
-    sent_at: string | null;
     fail_count: number;
-    queued_at?: number;
+    sent_at: string | null;
     expired_at?: string;
+    created_at?: string;
+    updated_at?: string;
+    queued_at?: number;
 }
 
 export type NotificationChannel = 'phone' | 'email';
@@ -56,15 +58,17 @@ const enqueueOne = async (
 ): Promise<void> => {
     const queuedAt = Date.now();
     const id = queuedAt.toString() + Math.random().toString(36).substring(2, 9);
+    const timestamp = new Date(queuedAt).toISOString();
     const item: NotificationItem = {
         id,
         to,
         text,
         subject,
-        sent_at: null,
         fail_count: 0,
-        queued_at: queuedAt,
+        sent_at: null,
         expired_at: new Date(expiresAt).toISOString(),
+        created_at: timestamp,
+        updated_at: timestamp,
     };
     const prefix = urgent ? KEY_PREFIX[channel].urgent : KEY_PREFIX[channel].regular;
 
@@ -110,13 +114,15 @@ const deliver = async (channel: NotificationChannel, key: string, sendFn: SendFn
     try {
         await sendFn(item);
         await redis.del(key);
-        if (item.queued_at) {
+        const queuedAt = item.created_at ? Date.parse(item.created_at) : item.queued_at;
+        if (queuedAt) {
             logger.info(
-                `[NotificationQueue] ${channel} message sent ${Math.round((Date.now() - item.queued_at) / 1000)} s after it was queued.`,
+                `[NotificationQueue] ${channel} message sent ${Math.round((Date.now() - queuedAt) / 1000)} s after it was queued.`,
             );
         }
     } catch (e) {
         item.fail_count += 1;
+        item.updated_at = new Date().toISOString();
         logger.error(
             `[NotificationQueue] ${channel} task failed (attempt ${item.fail_count}/${MAX_FAILURES}): ${(e as Error).message}`,
         );

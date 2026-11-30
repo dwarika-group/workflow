@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, singleFlight, getCacheRevision, REDIS_TTL } from 'config/cache.config';
 import { matchesAny } from 'util/search.util';
 import { EMPTY_PAGE, paginateRows } from 'util/list.util';
@@ -32,12 +33,12 @@ import { REPEATING_LIST_KEY, REPEATING_LIST_REVISION_KEY } from './repeating.con
 const loadRepeating = async (): Promise<ShapedRepeating[]> => {
     const revision = await getCacheRevision(REPEATING_LIST_REVISION_KEY);
     const key = `${REPEATING_LIST_KEY}:${revision}`;
-    const cached = await redis.get(key);
+    const cached = await redisRecord.get(key);
     if (cached) return JSON.parse(cached) as ShapedRepeating[];
 
     return singleFlight(key, async () => {
         const repeating = (await findRepeating()).map(shapeRepeating);
-        await redis.set(key, JSON.stringify(repeating), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(key, repeating, jitter(REDIS_TTL));
         return repeating;
     });
 };

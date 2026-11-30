@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
@@ -62,7 +63,7 @@ export const analyzeEmployee = async (
     const endOfDay = toZonedUTCDayEnd(to);
     const cacheKey = ANALYZE_KEY(employeeId, start.toISOString(), endOfDay.toISOString());
 
-    const cached = await redis.get(cacheKey);
+    const cached = await redisRecord.get(cacheKey);
     if (cached) {
         const result = JSON.parse(cached) as Partial<AnalyzeResult>;
         if (result.received && result.delegated) return result as AnalyzeResult;
@@ -70,7 +71,7 @@ export const analyzeEmployee = async (
 
     return singleFlight(cacheKey, async () => {
         const result = await buildAnalysis(employeeId, start, endOfDay, from, to);
-        await redis.set(cacheKey, JSON.stringify(result), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(cacheKey, result, jitter(REDIS_TTL));
         return result;
     });
 };

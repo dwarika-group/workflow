@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, scanKeys, getCacheRevision } from 'config/cache.config';
 import { buildYearWhere, paginate } from 'util/search.util';
@@ -61,13 +62,13 @@ import {
 import { shapeBlueprint, shapeProject, shapeRow, shapeTask } from './timeline.view';
 
 export const list = async (): Promise<BlueprintListResult> => {
-    const cached = await redis.get(BLUEPRINTS_LIST_KEY);
+    const cached = await redisRecord.get(BLUEPRINTS_LIST_KEY);
     if (cached) return { blueprints: JSON.parse(cached) as ShapedBlueprint[] };
 
     const blueprints = await singleFlight(BLUEPRINTS_LIST_KEY, async () => {
         const rows = await findBlueprints({}, 'NEWEST');
         const shaped = rows.map(shapeBlueprint);
-        await redis.set(BLUEPRINTS_LIST_KEY, JSON.stringify(shaped), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(BLUEPRINTS_LIST_KEY, shaped, jitter(REDIS_TTL));
         return shaped;
     });
 
@@ -75,13 +76,13 @@ export const list = async (): Promise<BlueprintListResult> => {
 };
 
 const listAllProjects = async (): Promise<ProjectListResult> => {
-    const cached = await redis.get(PROJECTS_ALL_KEY);
+    const cached = await redisRecord.get(PROJECTS_ALL_KEY);
     if (cached) return { projects: JSON.parse(cached) as ShapedProject[] };
 
     const projects = await singleFlight(PROJECTS_ALL_KEY, async () => {
         const rows = await findProjects({}, 'NEWEST');
         const shaped = rows.map(shapeProject);
-        await redis.set(PROJECTS_ALL_KEY, JSON.stringify(shaped), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(PROJECTS_ALL_KEY, shaped, jitter(REDIS_TTL));
         return shaped;
     });
 
@@ -330,13 +331,13 @@ export const fetchTimelineRows = async (
 };
 
 const cacheTimelineRows = async (key: string, targetPage: number, load: () => Promise<TimelineRowsResult>) => {
-    const cached = await redis.get(key);
+    const cached = await redisRecord.get(key);
     if (cached) return JSON.parse(cached) as TimelineRowsResult;
 
     return singleFlight(key, async () => {
         const result = await load();
         if (result.blueprints.every(({ pagination }) => pagination.current_page === targetPage)) {
-            await redis.set(key, JSON.stringify(result), 'EX', jitter(TIMELINE_LIST_TTL));
+            await redisRecord.set(key, result, jitter(TIMELINE_LIST_TTL));
         }
         return result;
     });

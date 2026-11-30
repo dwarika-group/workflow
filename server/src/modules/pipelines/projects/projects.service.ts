@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
 import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, scanKeys, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
@@ -87,12 +88,12 @@ export const updateProjectFormSetting = async (
 const loadProjects = async (): Promise<ShapedProject[]> => {
     const revision = await getCacheRevision(PROJECT_LIST_REVISION_KEY);
     const key = PROJECT_LIST_KEY(revision);
-    const cached = await redis.get(key);
+    const cached = await redisRecord.get(key);
     if (cached) return JSON.parse(cached) as ShapedProject[];
 
     return singleFlight(key, async () => {
         const projects = (await findProjects({}, 'NEWEST')).map(shapeProject);
-        await redis.set(key, JSON.stringify(projects), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(key, projects, jitter(REDIS_TTL));
         return projects;
     });
 };

@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { Prisma, type EmployeeMemberType } from '@prisma/client';
 import { MODULES, type ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
@@ -159,7 +160,7 @@ export const listEmployees = async (page: number = 1): Promise<EmployeeListResul
 };
 
 export const read = async (id: string): Promise<ShapedEmployee> => {
-    const cached = await redis.get(DETAIL_KEY(id));
+    const cached = await redisRecord.get(DETAIL_KEY(id));
     if (cached) {
         const [employee] = await withLatestEmployeeActivity([JSON.parse(cached) as ShapedEmployee]);
         return employee!;
@@ -170,7 +171,7 @@ export const read = async (id: string): Promise<ShapedEmployee> => {
         if (!employee) throw err('Employee could not be found.', 404);
 
         const shaped = shapeEmployee(employee);
-        await redis.set(DETAIL_KEY(id), JSON.stringify(shaped), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(DETAIL_KEY(id), shaped, jitter(REDIS_TTL));
         return shaped;
     });
 };

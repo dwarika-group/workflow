@@ -13,7 +13,7 @@ interface TestEmployee {
     email: string;
     deleted_at: Date | null;
     pin_hash: string | null;
-    pin_updated_at: Date | null;
+    locked_at: Date | null;
 }
 
 const fake = vi.hoisted(() => ({
@@ -46,8 +46,8 @@ vi.mock('config/database.config', () => ({
                 where,
                 data,
             }: {
-                where: { id: string; pin_hash: string | null; pin_updated_at: Date | null };
-                data: { pin_hash: string | null; pin_updated_at: Date };
+                where: { id: string; pin_hash: string | null; locked_at: Date | null };
+                data: { pin_hash: string | null; locked_at: Date };
             }) => {
                 const previous = fake.employee;
                 if (
@@ -55,7 +55,7 @@ vi.mock('config/database.config', () => ({
                     previous.deleted_at ||
                     previous.id !== where.id ||
                     previous.pin_hash !== where.pin_hash ||
-                    previous.pin_updated_at?.getTime() !== where.pin_updated_at?.getTime()
+                    previous.locked_at?.getTime() !== where.locked_at?.getTime()
                 )
                     return { count: 0 };
                 fake.employee = { ...previous, ...data };
@@ -218,7 +218,7 @@ beforeEach(() => {
         email: 'self@example.com',
         deleted_at: null,
         pin_hash: initialHash,
-        pin_updated_at: initialVersion,
+        locked_at: initialVersion,
     };
 });
 
@@ -266,12 +266,12 @@ describe('PIN validation and storage', () => {
 
     it('sets the first PIN without storing or returning the plaintext and invalidates metadata caches', async () => {
         fake.employee!.pin_hash = null;
-        fake.employee!.pin_updated_at = null;
+        fake.employee!.locked_at = null;
         await expect(setupPin('self', 'device', '0000', 'x'.repeat(43))).rejects.toMatchObject({ code: 422 });
         const proof = await proofFor('setup');
         await expect(setupPin('self', 'device', '0000', proof)).resolves.toEqual({
             pin_enabled: true,
-            pin_updated_at: now.toISOString(),
+            locked_at: now.toISOString(),
         });
         expect(fake.employee!.pin_hash).not.toBe('0000');
         await expect(matchesPin('0000', fake.employee!.pin_hash!)).resolves.toBe(true);
@@ -283,7 +283,7 @@ describe('PIN validation and storage', () => {
 
     it('allows only one concurrent initial setup, preventing replacement without an OTP', async () => {
         fake.employee!.pin_hash = null;
-        fake.employee!.pin_updated_at = null;
+        fake.employee!.locked_at = null;
         const first = await proofFor('setup', 'device-a');
         const second = await proofFor('setup', 'device-b');
         const results = await Promise.allSettled([
@@ -297,10 +297,10 @@ describe('PIN validation and storage', () => {
     });
 
     it('reads fresh metadata and exposes no hash in auth, list, or employee socket payloads', async () => {
-        fake.values.set('user:self', JSON.stringify({ pin_enabled: false, pin_updated_at: null }));
+        fake.values.set('user:self', JSON.stringify({ pin_enabled: false, locked_at: null }));
         await expect(pinStatus('self')).resolves.toEqual({
             pin_enabled: true,
-            pin_updated_at: initialVersion.toISOString(),
+            locked_at: initialVersion.toISOString(),
         });
         const employee = {
             ...fake.employee!,
@@ -311,7 +311,7 @@ describe('PIN validation and storage', () => {
             note: null,
         };
         for (const shaped of [shapeListEmployee(employee), shapeSocketEmployee(employee), buildUserShape(employee)]) {
-            expect(shaped).toMatchObject({ pin_enabled: true, pin_updated_at: initialVersion.toISOString() });
+            expect(shaped).toMatchObject({ pin_enabled: true, locked_at: initialVersion.toISOString() });
             expect(shaped).not.toHaveProperty('pin_hash');
         }
     });
@@ -321,7 +321,7 @@ describe('PIN unlock security', () => {
     it('verifies leading zeroes and supplies current metadata with a verification timestamp', async () => {
         await expect(verifyPin('self', '0123')).resolves.toEqual({
             pin_enabled: true,
-            pin_updated_at: initialVersion.toISOString(),
+            locked_at: initialVersion.toISOString(),
             verified_at: now.toISOString(),
         });
         await expect(verifyPin('self', '1230')).rejects.toMatchObject({ code: 422 });
@@ -358,7 +358,7 @@ describe('OTP verification for PIN changes', () => {
         vi.stubEnv('ORG_NAME', 'Example Org');
         if (action === 'setup') {
             fake.employee!.pin_hash = null;
-            fake.employee!.pin_updated_at = null;
+            fake.employee!.locked_at = null;
         }
         const code = await requestCode(action);
         expect(fake.notifications[0]?.subject).toBe(`${prefix} — Example Org`);
@@ -406,10 +406,10 @@ describe('OTP verification for PIN changes', () => {
         const proof = await proofFor('remove');
         await expect(removePin('self', 'device', proof)).resolves.toEqual({
             pin_enabled: false,
-            pin_updated_at: now.toISOString(),
+            locked_at: now.toISOString(),
         });
         expect(fake.employee!.pin_hash).toBeNull();
-        await expect(pinStatus('self')).resolves.toEqual({ pin_enabled: false, pin_updated_at: now.toISOString() });
+        await expect(pinStatus('self')).resolves.toEqual({ pin_enabled: false, locked_at: now.toISOString() });
         await expect(verifyPin('self', '0123')).rejects.toMatchObject({ code: 409 });
     });
 
@@ -422,11 +422,11 @@ describe('OTP verification for PIN changes', () => {
 
     it('rejects OTPs and proofs issued before a PIN change on another device', async () => {
         const code = await requestCode('reset');
-        fake.employee!.pin_updated_at = now;
+        fake.employee!.locked_at = now;
         await expect(verifyPinOtp('self', 'device', 'reset', code)).rejects.toMatchObject({ code: 409 });
 
         const proof = await proofFor('remove');
-        fake.employee!.pin_updated_at = new Date(now.getTime() + 1);
+        fake.employee!.locked_at = new Date(now.getTime() + 1);
         await expect(removePin('self', 'device', proof)).rejects.toMatchObject({ code: 409 });
         expect(fake.writes).not.toHaveBeenCalled();
     });
@@ -462,7 +462,7 @@ describe('OTP verification for PIN changes', () => {
 describe('self PIN controller', () => {
     it('ignores another employee id in the request and broadcasts metadata only to the authenticated user', async () => {
         fake.employee!.pin_hash = null;
-        fake.employee!.pin_updated_at = null;
+        fake.employee!.locked_at = null;
         const response = {
             status: vi.fn().mockReturnThis(),
             json: vi.fn().mockReturnThis(),
@@ -479,13 +479,13 @@ describe('self PIN controller', () => {
         expect(fake.employee!.id).toBe('self');
         expect(fake.emitToUser).toHaveBeenCalledExactlyOnceWith('self', 'employees:pin:modify', {
             pin_enabled: true,
-            pin_updated_at: now.toISOString(),
+            locked_at: now.toISOString(),
         });
         expect(fake.emitToAll).not.toHaveBeenCalled();
         expect(response.json).toHaveBeenCalledWith({
             success: true,
             message: 'PIN set.',
-            data: { pin_enabled: true, pin_updated_at: now.toISOString() },
+            data: { pin_enabled: true, locked_at: now.toISOString() },
         });
     });
 });
@@ -495,7 +495,7 @@ describe('authenticated self PIN HTTP routes', () => {
         success: boolean;
         data: {
             pin_enabled?: boolean;
-            pin_updated_at?: string | null;
+            locked_at?: string | null;
             proof?: string;
             expires_at?: number;
             expired?: boolean;
@@ -551,7 +551,7 @@ describe('authenticated self PIN HTTP routes', () => {
                 is_owner: false,
                 deleted_at: null,
                 pin_enabled: false,
-                pin_updated_at: null,
+                locked_at: null,
                 activity: { status: 'OFFLINE', expires_at: null },
             }),
         );
@@ -607,7 +607,7 @@ describe('authenticated self PIN HTTP routes', () => {
 
     it('allows self setup/change/reset/removal without EMPLOYEES permission and ignores target ids', async () => {
         fake.employee!.pin_hash = null;
-        fake.employee!.pin_updated_at = null;
+        fake.employee!.locked_at = null;
         expect((await request('/setup', { pin: '0000' })).response.status).toBe(422);
         expect((await request('/otp/request', { action: 'setup' })).response.status).toBe(200);
         const setupOtp = fake.notifications.at(-1)!.text.match(/is (\d{4})/)![1]!;
@@ -626,8 +626,8 @@ describe('authenticated self PIN HTTP routes', () => {
             employee_id: 'someone-else',
         });
         expect(setup.response.status).toBe(200);
-        expect(setup.body.data).toEqual({ pin_enabled: true, pin_updated_at: now.toISOString() });
-        const initial = Date.parse(setup.body.data.pin_updated_at!);
+        expect(setup.body.data).toEqual({ pin_enabled: true, locked_at: now.toISOString() });
+        const initial = Date.parse(setup.body.data.locked_at!);
         expect((await request('/verify', { pin: '0000' })).response.status).toBe(200);
 
         const versions = [initial];
@@ -645,7 +645,7 @@ describe('authenticated self PIN HTTP routes', () => {
             expect(changed.response.status).toBe(200);
             expect(changed.body.data.pin_enabled).toBe(action !== 'remove');
             expect(changed.body.data).not.toHaveProperty('pin_hash');
-            versions.push(Date.parse(changed.body.data.pin_updated_at!));
+            versions.push(Date.parse(changed.body.data.locked_at!));
         }
         expect(versions.every((version, index) => index === 0 || version > versions[index - 1]!)).toBe(true);
         expect(fake.employee!.id).toBe('self');
@@ -672,7 +672,7 @@ describe('authenticated self PIN HTTP routes', () => {
         expect(refresh.response.status).toBe(200);
         expect(refresh.body.data.employee).toMatchObject({
             pin_enabled: true,
-            pin_updated_at: initialVersion.toISOString(),
+            locked_at: initialVersion.toISOString(),
         });
         const encoded = JSON.stringify(refresh.body);
         expect(encoded).not.toContain('pin_hash');

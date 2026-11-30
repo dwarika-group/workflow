@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config/cache.config';
 import { err } from 'util/errors.util';
@@ -230,13 +231,13 @@ const finalizeCascadeResult = async (
 const loadPublicFormDefinition = async (blueprintId: string): Promise<PublicFormResult['form']> => {
     const revision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
     const key = PUBLIC_FORM_DEFINITION_KEY(blueprintId, revision);
-    const cached = await redis.get(key);
+    const cached = await redisRecord.get(key);
     if (cached) return JSON.parse(cached) as PublicFormResult['form'];
 
     return singleFlight(key, async () => {
         const definition = await findPublicFormDefinition(blueprintId);
         if (!definition) throw err('Form could not be found.', 404);
-        await redis.set(key, JSON.stringify(definition.form), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(key, definition.form, jitter(REDIS_TTL));
         return definition.form;
     });
 };
@@ -249,7 +250,7 @@ const loadPublicFormMetadata = async (projectId: string, blueprintId: string | n
         getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY),
     ]);
     const key = PUBLIC_FORM_METADATA_KEY(projectId, blueprintId, projectRevision, blueprintRevision);
-    const cached = await redis.get(key);
+    const cached = await redisRecord.get(key);
     if (cached) return JSON.parse(cached) as PublicFormMetadata;
 
     return singleFlight(key, async () => {
@@ -275,7 +276,7 @@ const loadPublicFormMetadata = async (projectId: string, blueprintId: string | n
             blueprint_name: targetName,
             isRoot,
         };
-        await redis.set(key, JSON.stringify(metadata), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(key, metadata, jitter(REDIS_TTL));
         return metadata;
     });
 };

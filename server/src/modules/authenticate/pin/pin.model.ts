@@ -7,7 +7,7 @@ const PIN_SELECT = {
     email: true,
     deleted_at: true,
     pin_hash: true,
-    pin_updated_at: true,
+    locked_at: true,
 };
 
 export const findPinEmployee = (id: string) => prisma.employee.findUnique({ where: { id }, select: PIN_SELECT });
@@ -20,6 +20,6 @@ export const updatePinEmployee = (
     updatedAt: Date,
 ) =>
     prisma.employee.updateMany({
-        where: { id, deleted_at: null, pin_hash: previousHash, pin_updated_at: previousUpdatedAt },
-        data: { pin_hash: pinHash, pin_updated_at: updatedAt },
+        where: { id, deleted_at: null, pin_hash: previousHash, locked_at: previousUpdatedAt },
+        data: { pin_hash: pinHash, locked_at: updatedAt },
     });

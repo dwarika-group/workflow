@@ -1,3 +1,4 @@
+import { encodeRedisRecord, redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, REDIS_TTL } from 'config/cache.config';
 import { findLatestEmployeeActivities } from './activity.model';
 
@@ -10,22 +11,27 @@ interface ActivitySnapshot {
 
 const updateLatestScript = `
 local cached = redis.call('GET', KEYS[1])
-local latest = cached and cjson.decode(cached).activityAt
+local decoded = cached and cjson.decode(cached)
+local snapshot = decoded and (decoded.data or decoded)
+local latest = snapshot and snapshot.activityAt
 local incoming = tonumber(ARGV[1])
 if latest and latest >= incoming then
     return latest
 end
-redis.call('SET', KEYS[1], cjson.encode({ activityAt = incoming }), 'EX', ARGV[2])
+redis.call('SET', KEYS[1], ARGV[3], 'EX', ARGV[2])
 return incoming
 `;
 
 export const cacheLatestActivity = async (employeeId: string, createdAt: Date): Promise<Date> => {
+    const key = activityKey(employeeId);
+    const activityAt = createdAt.getTime();
     const latest = await redis.eval(
         updateLatestScript,
         1,
-        activityKey(employeeId),
-        createdAt.getTime(),
+        key,
+        activityAt,
         jitter(REDIS_TTL),
+        encodeRedisRecord(key, { activityAt }),
     );
     return new Date(latest as number);
 };
@@ -33,7 +39,7 @@ export const cacheLatestActivity = async (employeeId: string, createdAt: Date): 
 export const loadActivitySnapshots = async (ids: string[]): Promise<Map<string, ActivitySnapshot>> => {
     if (ids.length === 0) return new Map();
 
-    const values = await redis.mget(...ids.map(activityKey));
+    const values = await redisRecord.mget(...ids.map(activityKey));
     const snapshots = new Map<string, ActivitySnapshot>();
     const missingIds = ids.filter((id, index) => {
         const value = values[index];
@@ -53,8 +59,8 @@ export const loadActivitySnapshots = async (ids: string[]): Promise<Map<string, 
             }
             const snapshot = { createdAt: created_at?.getTime() };
             const key = activityKey(id);
-            const written = await redis.set(key, JSON.stringify(snapshot), 'EX', jitter(REDIS_TTL), 'NX');
-            const newer = written ? null : await redis.get(key);
+            const written = await redisRecord.set(key, snapshot, jitter(REDIS_TTL), 'NX');
+            const newer = written ? null : await redisRecord.get(key);
             snapshots.set(id, newer ? (JSON.parse(newer) as ActivitySnapshot) : snapshot);
         }),
     );

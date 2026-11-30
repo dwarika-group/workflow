@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import crypto from 'crypto';
 import { redis } from 'config/cache.config';
 import { err } from 'util/errors.util';
@@ -14,19 +15,9 @@ export const otpScope = (employeeId: string, device: string, action: PinAction):
 const proofKey = (employeeId: string, device: string, action: PinAction, proof: string): string =>
     `pin:proof:${employeeId}:${deviceKey(device)}:${action}:${crypto.createHash('sha256').update(proof).digest('hex')}`;
 
-export const issueProof = async (
-    employeeId: string,
-    device: string,
-    action: PinAction,
-    pinUpdatedAt: string | null,
-) => {
+export const issueProof = async (employeeId: string, device: string, action: PinAction, lockedAt: string | null) => {
     const proof = crypto.randomBytes(32).toString('base64url');
-    await redis.set(
-        proofKey(employeeId, device, action, proof),
-        JSON.stringify({ pin_updated_at: pinUpdatedAt }),
-        'EX',
-        PROOF_TTL_SECONDS,
-    );
+    await redisRecord.set(proofKey(employeeId, device, action, proof), { locked_at: lockedAt }, PROOF_TTL_SECONDS);
     return { proof, expires_at: Math.floor(Date.now() / 1000) + PROOF_TTL_SECONDS };
 };
 
@@ -36,9 +27,13 @@ export const consumeProof = async (
     action: PinAction,
     proof: string,
 ): Promise<string | null> => {
-    const stored = await redis.getdel(proofKey(employeeId, device, action, proof));
+    const stored = await redisRecord.getdel(proofKey(employeeId, device, action, proof));
     if (!stored) throw err('PIN verification has expired. Request a new OTP.', 422, { expired: true });
-    return (JSON.parse(stored) as { pin_updated_at: string | null }).pin_updated_at;
+    const metadata = JSON.parse(stored) as { locked_at?: string | null; pin_updated_at?: string | null };
+    const lockedAt = 'locked_at' in metadata ? metadata.locked_at : metadata.pin_updated_at;
+    if (lockedAt !== null && typeof lockedAt !== 'string')
+        throw err('PIN verification has expired. Request a new OTP.', 422, { expired: true });
+    return lockedAt;
 };
 
 const RESERVE_ATTEMPT = `

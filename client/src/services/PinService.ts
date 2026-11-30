@@ -3,7 +3,7 @@ import type { ApiResponse } from './apiClient';
 
 export interface PinMetadata {
     pin_enabled: boolean;
-    pin_updated_at: string | null;
+    locked_at: string | null;
 }
 
 export type PinOtpAction = 'setup' | 'change' | 'reset' | 'remove';
@@ -21,9 +21,9 @@ async function metadataResult<T extends PinMetadata>(request: Promise<ApiRespons
     const data = await result(request);
     if (
         typeof data.pin_enabled !== 'boolean' ||
-        (data.pin_updated_at === null
+        (data.locked_at === null
             ? data.pin_enabled
-            : typeof data.pin_updated_at !== 'string' || !Number.isFinite(Date.parse(data.pin_updated_at)))
+            : typeof data.locked_at !== 'string' || !Number.isFinite(Date.parse(data.locked_at)))
     )
         throw new Error('Could not check account locking.');
     return data;

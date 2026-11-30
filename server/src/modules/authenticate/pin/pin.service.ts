@@ -34,8 +34,8 @@ const readEnabledEmployee = async (id: string) => {
 export const pinStatus = async (id: string) => shapePinMetadata(await readEmployee(id));
 
 const savePin = async (employee: Awaited<ReturnType<typeof readEmployee>>, pinHash: string | null) => {
-    const updatedAt = new Date(Math.max(Date.now(), (employee.pin_updated_at?.getTime() ?? 0) + 1));
-    const result = await updatePinEmployee(employee.id, employee.pin_hash, employee.pin_updated_at, pinHash, updatedAt);
+    const updatedAt = new Date(Math.max(Date.now(), (employee.locked_at?.getTime() ?? 0) + 1));
+    const result = await updatePinEmployee(employee.id, employee.pin_hash, employee.locked_at, pinHash, updatedAt);
     if (result.count !== 1) throw err('Your PIN changed. Please try again.', 409);
     await Promise.all([
         invalidateUser(employee.id),
@@ -43,7 +43,7 @@ const savePin = async (employee: Awaited<ReturnType<typeof readEmployee>>, pinHa
         dropByPattern(SEARCH_ALL_PATTERN),
         clearPinAttempts(employee.id),
     ]);
-    return shapePinMetadata({ pin_hash: pinHash, pin_updated_at: updatedAt });
+    return shapePinMetadata({ pin_hash: pinHash, locked_at: updatedAt });
 };
 
 export const setupPin = async (id: string, device: string, pin: string, proof: string) => {
@@ -51,7 +51,7 @@ export const setupPin = async (id: string, device: string, pin: string, proof: s
     const employee = await readEmployee(id);
     if (employee.pin_hash) throw err('A PIN is already set. Verify an OTP to change it.', 409);
     const verifiedVersion = await consumeProof(id, device, 'setup', proof);
-    if (verifiedVersion !== (employee.pin_updated_at?.toISOString() ?? null))
+    if (verifiedVersion !== (employee.locked_at?.toISOString() ?? null))
         throw err('Your PIN changed. Request a new OTP.', 409);
     return savePin(employee, await hashPin(value));
 };
@@ -65,10 +65,7 @@ export const verifyPin = async (id: string, pin: string) => {
         throw err('Incorrect PIN, try again.', 422);
     }
     const current = await readEmployee(id);
-    if (
-        current.pin_hash !== employee.pin_hash ||
-        current.pin_updated_at?.getTime() !== employee.pin_updated_at?.getTime()
-    ) {
+    if (current.pin_hash !== employee.pin_hash || current.locked_at?.getTime() !== employee.locked_at?.getTime()) {
         throw err('Your PIN changed. Please try again.', 409);
     }
     await clearPinAttempts(id);
@@ -84,7 +81,7 @@ const readEmployeeForOtp = async (id: string, action: PinAction) => {
 
 export const requestPinOtp = async (id: string, device: string, action: PinAction) => {
     const employee = await readEmployeeForOtp(id, action);
-    const version = employee.pin_updated_at?.toISOString() ?? null;
+    const version = employee.locked_at?.toISOString() ?? null;
     const { code, expiresAt } = await issueCode(otpScope(id, device, action), version);
     await enqueueNotification({
         text: formatOtpMessage(PIN_OTP_PREFIX[action], code),
@@ -99,7 +96,7 @@ export const requestPinOtp = async (id: string, device: string, action: PinActio
 
 export const verifyPinOtp = async (id: string, device: string, action: PinAction, otp: string) => {
     const employee = await readEmployeeForOtp(id, action);
-    const version = employee.pin_updated_at?.toISOString() ?? null;
+    const version = employee.locked_at?.toISOString() ?? null;
     let requestedVersion: string | null;
     try {
         requestedVersion = await verify(otpScope(id, device, action), otp);
@@ -116,7 +113,7 @@ export const changePin = async (id: string, device: string, action: 'change' | '
     const value = zPin.parse(pin);
     const employee = await readEnabledEmployee(id);
     const verifiedVersion = await consumeProof(id, device, action, proof);
-    if (verifiedVersion !== (employee.pin_updated_at?.toISOString() ?? null))
+    if (verifiedVersion !== (employee.locked_at?.toISOString() ?? null))
         throw err('Your PIN changed. Request a new OTP.', 409);
     return savePin(employee, await hashPin(value));
 };
@@ -124,7 +121,7 @@ export const changePin = async (id: string, device: string, action: 'change' | '
 export const removePin = async (id: string, device: string, proof: string) => {
     const employee = await readEnabledEmployee(id);
     const verifiedVersion = await consumeProof(id, device, 'remove', proof);
-    if (verifiedVersion !== (employee.pin_updated_at?.toISOString() ?? null))
+    if (verifiedVersion !== (employee.locked_at?.toISOString() ?? null))
         throw err('Your PIN changed. Request a new OTP.', 409);
     return savePin(employee, null);
 };

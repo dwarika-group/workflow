@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { redis, scanKeys, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
@@ -306,13 +307,13 @@ const isPositionConflict = (e: unknown): boolean =>
 const loadBlueprints = async (): Promise<ShapedBlueprint[]> => {
     const revision = await getCacheRevision(BLUEPRINTS_LIST_REVISION_KEY);
     const key = `${BLUEPRINTS_LIST_KEY}:${revision}`;
-    const cached = await redis.get(key);
+    const cached = await redisRecord.get(key);
     if (cached) return JSON.parse(cached) as ShapedBlueprint[];
 
     return singleFlight(key, async () => {
         const rows = await findBlueprints({}, 'NEWEST');
         const shaped = rows.map(shapeBlueprint);
-        await redis.set(key, JSON.stringify(shaped), 'EX', jitter(REDIS_TTL));
+        await redisRecord.set(key, shaped, jitter(REDIS_TTL));
         return shaped;
     });
 };

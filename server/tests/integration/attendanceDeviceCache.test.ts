@@ -50,7 +50,7 @@ it('refreshes the cached list and timezone before broadcasting every device chan
     expect(await fetchDevices()).toContainEqual(created);
     expect(await fetchCachedDeviceBasic(created.id)).toMatchObject({ id: created.id, name: input.name });
     const revision = (await redis.get(DEVICES_REVISION_KEY))!;
-    const metadata = JSON.parse((await redis.get(DEVICES_LIST_KEY(revision)))!);
+    const metadata = JSON.parse((await redis.get(DEVICES_LIST_KEY(revision)))!).data;
     const cachedDevice = metadata.find((device: { id: string }) => device.id === created.id);
     expect(cachedDevice).toMatchObject({ name: created.name, timezone: input.timezone });
     expect(cachedDevice).not.toHaveProperty('wifi_password');

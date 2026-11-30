@@ -26,13 +26,13 @@ export const shapeEmployee = (e: DetailEmployeeRowWithDeleted) => {
         activities,
         created_at,
         pin_hash,
-        pin_updated_at,
+        locked_at,
         ...optional
     } = e;
     return {
         id,
         ...employeePresence(activities, undefined, created_at),
-        ...shapePinMetadata({ pin_hash, pin_updated_at }),
+        ...shapePinMetadata({ pin_hash, locked_at }),
         is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
         setting_birthday_wish: readSetting(settings, EMPLOYEE_SETTING_TYPE.BIRTHDAY_WISH, true),
         setting_generate_attendance: readSetting(settings, EMPLOYEE_SETTING_TYPE.GENERATE_ATTENDANCE),
@@ -60,7 +60,7 @@ export const shapeListEmployee = <
         created_at?: Date;
         activities?: { created_at: Date }[];
         pin_hash?: string | null;
-        pin_updated_at?: Date | null;
+        locked_at?: Date | null;
     },
 >({
     id,
@@ -69,12 +69,12 @@ export const shapeListEmployee = <
     permissions,
     activities,
     pin_hash,
-    pin_updated_at,
+    locked_at,
     ...rest
 }: T) => ({
     id,
     ...employeePresence(activities, undefined, rest.created_at),
-    ...shapePinMetadata({ pin_hash, pin_updated_at }),
+    ...shapePinMetadata({ pin_hash, locked_at }),
     is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
     is_deleted: deleted_at != null,
     ...compact(rest),
@@ -88,7 +88,7 @@ interface SocketEmployeeInput {
     created_at?: Date;
     id: string;
     pin_hash?: string | null;
-    pin_updated_at?: Date | null;
+    locked_at?: Date | null;
     activities?: { created_at: Date }[];
     settings: SettingRow;
     deleted_at?: Date | null;
@@ -114,7 +114,7 @@ export const shapeSocketEmployee = (emp: SocketEmployeeInput) =>
         activities: emp.activities,
         created_at: emp.created_at,
         pin_hash: emp.pin_hash,
-        pin_updated_at: emp.pin_updated_at,
+        locked_at: emp.locked_at,
         settings: emp.settings,
         deleted_at: emp.deleted_at ?? null,
         name: emp.name,

@@ -1,4 +1,5 @@
-import { redis, jitter, singleFlight, dropByPattern } from 'config/cache.config';
+import { redisRecord } from 'config/redisRecord.config';
+import { jitter, singleFlight, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { toZonedUTCDay, toZonedUTCDayEnd } from 'util/timezone.util';
 import { isChainlistTaskLate, isChecklistTaskLate } from 'modules/performance/performance.model';
@@ -34,12 +35,12 @@ export const listDetails = async (
     const endOfDay = toZonedUTCDayEnd(to);
     const cacheKey = DETAILS_KEY(employeeId, start.toISOString(), endOfDay.toISOString());
 
-    const cached = await redis.get(cacheKey);
+    const cached = await redisRecord.get(cacheKey);
     const items: ShapedDetail[] = cached
         ? (JSON.parse(cached) as ShapedDetail[])
         : await singleFlight(cacheKey, async () => {
               const result = await buildDetails(employeeId, start, endOfDay);
-              await redis.set(cacheKey, JSON.stringify(result), 'EX', jitter(REDIS_TTL));
+              await redisRecord.set(cacheKey, result, jitter(REDIS_TTL));
               return result;
           });
 

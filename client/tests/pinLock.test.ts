@@ -21,10 +21,10 @@ const fake = vi.hoisted(() => {
         hooks,
         effects,
         cursor: 0,
-        user: { id: 'self', pin_enabled: true, pin_updated_at: version } as {
+        user: { id: 'self', pin_enabled: true, locked_at: version } as {
             id: string;
             pin_enabled?: boolean;
-            pin_updated_at?: string | null;
+            locked_at?: string | null;
         },
         employees: [] as Array<{ id: string; activity?: { status: string; expires_at: number | null } }>,
         presence: 'online',
@@ -128,11 +128,11 @@ vi.mock('services/apiClient', () => ({
 }));
 
 const timestamp = Date.parse('2026-11-19T01:00:00.000Z');
-const metadata: PinMetadata = { pin_enabled: true, pin_updated_at: '2026-11-19T00:00:00.000Z' };
-const nextMetadata: PinMetadata = { pin_enabled: true, pin_updated_at: '2026-11-19T00:30:00.000Z' };
+const metadata: PinMetadata = { pin_enabled: true, locked_at: '2026-11-19T00:00:00.000Z' };
+const nextMetadata: PinMetadata = { pin_enabled: true, locked_at: '2026-11-19T00:30:00.000Z' };
 const receipt: PinUnlockReceipt = {
     employee_id: 'self',
-    pin_updated_at: metadata.pin_updated_at!,
+    locked_at: metadata.locked_at!,
     entered_at: timestamp - 60_000,
 };
 type View = {
@@ -196,7 +196,7 @@ beforeEach(() => {
     fake.requestOtp.mockReset().mockResolvedValue({ expires_at: timestamp / 1000 + 300 });
     fake.verifyOtp.mockReset().mockResolvedValue({ proof: 'single-use-proof', expires_at: timestamp / 1000 + 300 });
     fake.save.mockReset().mockResolvedValue(nextMetadata);
-    fake.remove.mockReset().mockResolvedValue({ pin_enabled: false, pin_updated_at: nextMetadata.pin_updated_at });
+    fake.remove.mockReset().mockResolvedValue({ pin_enabled: false, locked_at: nextMetadata.locked_at });
 });
 
 afterEach(() => {
@@ -212,7 +212,12 @@ describe('PIN unlock receipts', () => {
         expect(hasPinUnlock(nextMetadata, 'self', receipt, timestamp)).toBe(false);
         expect(hasPinUnlock(metadata, 'self', null, timestamp)).toBe(false);
         expect(hasPinUnlock(metadata, 'self', { ...receipt, entered_at: timestamp + 1 }, timestamp)).toBe(false);
-        expect(hasPinUnlock({ pin_enabled: true, pin_updated_at: null }, 'self', receipt, timestamp)).toBe(false);
+        expect(hasPinUnlock({ pin_enabled: true, locked_at: null }, 'self', receipt, timestamp)).toBe(false);
+    });
+
+    it('reads an unlock receipt saved before locked_at was renamed', () => {
+        const { locked_at, ...saved } = receipt;
+        expect(readPinReceipt(JSON.stringify({ ...saved, pin_updated_at: locked_at }))).toEqual(receipt);
     });
 
     it.each(['', '{}', 'null', '1234', '[]', '{"employee_id":"self"}', '{"entered_at":-1}'])(
@@ -230,7 +235,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.workspaceRendered).toBe(false);
         expect(await view.dialog!.onVerify!('0123')).toBe(false);
         expect(fake.verify).not.toHaveBeenCalled();
-        fake.user = { id: 'self', pin_enabled: false, pin_updated_at: null };
+        fake.user = { id: 'self', pin_enabled: false, locked_at: null };
         render();
         expect(render().workspaceRendered).toBe(true);
     });
@@ -249,8 +254,8 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.dialog).toBeNull();
         expect(view.workspaceRendered).toBe(true);
         const saved = JSON.parse(fake.values.get('auth:pinUnlock')!);
-        expect(saved).toEqual({ employee_id: 'self', pin_updated_at: metadata.pin_updated_at, entered_at: timestamp });
-        expect(Object.keys(saved).sort()).toEqual(['employee_id', 'entered_at', 'pin_updated_at']);
+        expect(saved).toEqual({ employee_id: 'self', locked_at: metadata.locked_at, entered_at: timestamp });
+        expect(Object.keys(saved).sort()).toEqual(['employee_id', 'entered_at', 'locked_at']);
         expect(fake.values.get('auth:pinUnlock')).not.toContain('0123');
     });
 
@@ -389,7 +394,7 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         expect(fake.remove).toHaveBeenCalledExactlyOnceWith('single-use-proof');
         fake.handlers['employees:pin:modify']!(nextMetadata);
-        respond({ pin_enabled: false, pin_updated_at: null });
+        respond({ pin_enabled: false, locked_at: null });
         await pending;
         view = render();
         expect(view.context.enabled).toBe(true);
@@ -409,7 +414,7 @@ describe('PIN screen lock lifecycle', () => {
     });
 
     it('keeps newer socket metadata when an older session response arrives', async () => {
-        fake.user = { id: 'self', pin_enabled: false, pin_updated_at: null };
+        fake.user = { id: 'self', pin_enabled: false, locked_at: null };
         render();
         fake.handlers['employees:pin:modify']!(nextMetadata);
         fake.user = { id: 'self', ...metadata };
@@ -448,7 +453,7 @@ describe('PIN screen lock lifecycle', () => {
     });
 
     it('offers setup when locking an account without a configured PIN', async () => {
-        fake.user = { id: 'self', pin_enabled: false, pin_updated_at: null };
+        fake.user = { id: 'self', pin_enabled: false, locked_at: null };
         let view = render();
         await settle();
         expect(view.context.locked).toBe(false);
@@ -501,7 +506,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(fake.save).toHaveBeenCalledExactlyOnceWith(action, '0007', '0007', 'single-use-proof');
         expect(fake.setup).not.toHaveBeenCalled();
         expect(view.context.locked).toBe(false);
-        expect(JSON.parse(fake.values.get('auth:pinUnlock')!).pin_updated_at).toBe(nextMetadata.pin_updated_at);
+        expect(JSON.parse(fake.values.get('auth:pinUnlock')!).locked_at).toBe(nextMetadata.locked_at);
     });
 
     it('removes the PIN only after the removal OTP has produced its proof', async () => {

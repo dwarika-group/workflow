@@ -92,8 +92,8 @@ describe('timeline row order', () => {
         const keys = await scanKeys(`chainlists:timeline:${s.projectId}:list:*`);
         const listKey = keys.find((key) => !key.includes(':search:'))!;
         const searchKey = keys.find((key) => key.endsWith(':search:1'))!;
-        expect(await redis.get(listKey)).toBe(JSON.stringify(initial));
-        expect(await redis.get(searchKey)).toBe(JSON.stringify(initialSearch));
+        expect(JSON.parse((await redis.get(listKey))!).data).toEqual(JSON.parse(JSON.stringify(initial)));
+        expect(JSON.parse((await redis.get(searchKey))!).data).toEqual(JSON.parse(JSON.stringify(initialSearch)));
         const outsider = await createEmployee(scope, 'timeline cache outsider');
         await expect(fetchTimelineRows(s.projectId, s.receivingId, 1, false, outsider.id)).rejects.toMatchObject({
             code: 403,

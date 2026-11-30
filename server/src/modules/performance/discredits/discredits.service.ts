@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, dropByPattern } from 'config/cache.config';
 import { matchesAny, buildYearWhere, getDateTokens } from 'util/search.util';
 import { err } from 'util/errors.util';
@@ -90,7 +91,7 @@ export const modifyDiscredit = async (
 
     const shaped = shapeDiscredit(discredit);
     await Promise.all([
-        redis.set(DISCREDIT_KEY(id), JSON.stringify(shaped), 'EX', jitter(REDIS_TTL)),
+        redisRecord.set(DISCREDIT_KEY(id), shaped, jitter(REDIS_TTL)),
         dropSearchCache(existing.employee_id),
     ]);
     return shaped;

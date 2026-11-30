@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { redis, jitter, dropByPattern } from 'config/cache.config';
@@ -150,11 +151,11 @@ export const revokeAllRefreshTokens = async (userId: string): Promise<void> => {
 const PERMS_CACHE_TTL = 24 * 60 * 60;
 
 export const cachePermissions = async (userId: string, permissions: Permission[]): Promise<void> => {
-    await redis.set(`perms:${userId}`, JSON.stringify(permissions), 'EX', jitter(PERMS_CACHE_TTL));
+    await redisRecord.set(`perms:${userId}`, permissions, jitter(PERMS_CACHE_TTL));
 };
 
 export const getCachedPermissions = async (userId: string): Promise<Permission[] | null> => {
-    const raw = await redis.get(`perms:${userId}`);
+    const raw = await redisRecord.get(`perms:${userId}`);
     return raw ? JSON.parse(raw) : null;
 };
 
@@ -163,11 +164,11 @@ export const invalidatePermissions = async (userId: string): Promise<void> => {
 };
 
 export const cacheUser = async (userId: string, data: AuthUser): Promise<void> => {
-    await redis.set(`user:${userId}`, JSON.stringify(data), 'EX', jitter(ACCESS_TTL_SECONDS));
+    await redisRecord.set(`user:${userId}`, data, jitter(ACCESS_TTL_SECONDS));
 };
 
 export const getCachedUser = async (userId: string): Promise<AuthUser | null> => {
-    const raw = await redis.get(`user:${userId}`);
+    const raw = await redisRecord.get(`user:${userId}`);
     return raw ? JSON.parse(raw) : null;
 };
 

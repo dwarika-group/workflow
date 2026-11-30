@@ -254,10 +254,16 @@ describe('what live forms are told', () => {
 
         const initial = await fetchPublicForm(projectId, blueprintId);
         const revision = (await redis.get(TIMELINE_BLUEPRINT_REVISION_KEY))!;
-        expect(await redis.get(PUBLIC_FORM_DEFINITION_KEY(blueprintId, revision))).toBe(JSON.stringify(initial.form));
+        const formKey = PUBLIC_FORM_DEFINITION_KEY(blueprintId, revision);
+        expect(JSON.parse((await redis.get(formKey))!)).toEqual({
+            id: formKey,
+            data: initial.form,
+            created_at: expect.any(String),
+            updated_at: expect.any(String),
+        });
         const projectRevision = (await redis.get(PUBLIC_FORM_PROJECTS_REVISION_KEY))!;
         const metadata = await redis.get(PUBLIC_FORM_METADATA_KEY(projectId, blueprintId, projectRevision, revision));
-        expect(JSON.parse(metadata!)).toEqual({
+        expect(JSON.parse(metadata!).data).toEqual({
             project_name: initial.project_name,
             blueprint_name: initial.blueprint_name,
             blueprint_id: blueprintId,

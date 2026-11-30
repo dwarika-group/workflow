@@ -1,3 +1,4 @@
+import { redisRecord } from 'config/redisRecord.config';
 import type { Prisma } from '@prisma/client';
 import { redis, jitter, scanKeys, singleFlight } from 'config/cache.config';
 import { paginate } from 'util/search.util';
@@ -18,7 +19,7 @@ import type { TaskListResult } from './checklists.types';
 
 export const cacheTask = (t: TaskRow) =>
     Promise.all([
-        redis.set(TASK_CACHE_KEY(t.assigner_id, t.doer_id, t.id), JSON.stringify(t), 'EX', jitter(REDIS_TTL)),
+        redisRecord.set(TASK_CACHE_KEY(t.assigner_id, t.doer_id, t.id), t, jitter(REDIS_TTL)),
         redis.set(TASK_REF_KEY(t.id), `${t.assigner_id}:${t.doer_id}`, 'EX', jitter(REDIS_TTL)),
     ]);
 
@@ -36,7 +37,7 @@ export const getPageTasks = async (pageIds: string[]): Promise<(TaskRow | null)[
         })
         .filter((p): p is { idx: number; id: string; key: string } => p !== null);
 
-    const taskVals = validPairs.length > 0 ? await redis.mget(...validPairs.map((p) => p.key)) : [];
+    const taskVals = validPairs.length > 0 ? await redisRecord.mget(...validPairs.map((p) => p.key)) : [];
 
     const hitMap = new Map<string, TaskRow>();
     validPairs.forEach((p, j) => {
@@ -80,7 +81,7 @@ export const fetchCachedTaskList = async <Shaped>(
     shape: (t: TaskRow) => Shaped,
 ): Promise<TaskListResult<Shaped>> => {
     let ids: string[];
-    const cachedIds = await redis.get(cacheKey);
+    const cachedIds = await redisRecord.get(cacheKey);
 
     if (cachedIds) {
         ids = JSON.parse(cachedIds) as string[];
@@ -88,10 +89,7 @@ export const fetchCachedTaskList = async <Shaped>(
         ids = await singleFlight(cacheKey, async () => {
             const all = await findAll();
             const idsArr = all.map((t) => t.id);
-            await Promise.all([
-                redis.set(cacheKey, JSON.stringify(idsArr), 'EX', jitter(REDIS_TTL)),
-                ...all.map(cacheTask),
-            ]);
+            await Promise.all([redisRecord.set(cacheKey, idsArr, jitter(REDIS_TTL)), ...all.map(cacheTask)]);
             return idsArr;
         });
     }

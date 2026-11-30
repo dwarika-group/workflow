@@ -68,12 +68,7 @@ export default memo(function RowStartCard({
                     mr: APP_SPACING.xs / 2,
                 }}
             >
-                <Typography
-                    variant="caption"
-                    component="p"
-                    data-timeline-selectable-cell
-                    sx={{ ...rotatedSerialSx, m: 0 }}
-                >
+                <Typography variant="caption" component="p" data-selectable-text sx={{ ...rotatedSerialSx, m: 0 }}>
                     #{serialNumber}
                 </Typography>
             </Box>
@@ -101,7 +96,7 @@ export default memo(function RowStartCard({
                         <Typography variant="caption" component="p" sx={{ m: 0, mb: 1 }}>
                             Timestamp
                         </Typography>
-                        <Typography variant="caption" component="p" data-timeline-selectable-cell sx={{ m: 0 }}>
+                        <Typography variant="caption" component="p" data-selectable-text sx={{ m: 0 }}>
                             {formatTimelineDate(createdAt)}
                         </Typography>
                     </Box>
@@ -112,7 +107,7 @@ export default memo(function RowStartCard({
                                 <Typography variant="caption" component="p" sx={{ m: 0, mb: 1 }}>
                                     {field.label}
                                 </Typography>
-                                <Typography variant="caption" component="p" data-timeline-selectable-cell sx={{ m: 0 }}>
+                                <Typography variant="caption" component="p" data-selectable-text sx={{ m: 0 }}>
                                     {field.data || '—'}
                                 </Typography>
                             </Box>

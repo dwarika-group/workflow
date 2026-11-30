@@ -39,7 +39,15 @@ export const findTasksByIds = (ids: string[]): Promise<TaskRow[]> =>
 export const findTaskBasic = (id: string) =>
     prisma.checklistTask.findUnique({
         where: { id },
-        select: { id: true, assigner_id: true, doer_id: true, completed_at: true, verified_at: true, planned_at: true },
+        select: {
+            id: true,
+            assigner_id: true,
+            doer_id: true,
+            repeating_id: true,
+            completed_at: true,
+            verified_at: true,
+            planned_at: true,
+        },
     });
 
 export const findTaskForComplete = (id: string) =>
@@ -77,15 +85,14 @@ export const createSingleTask = (
     client: Client = prisma,
 ): Promise<TaskRow> => client.checklistTask.create({ data, select: SEARCH_TASK_SELECT });
 
-export const findTasksForSearch = (where: Prisma.ChecklistTaskWhereInput, order: string): Promise<TaskRow[]> =>
-    prisma.checklistTask.findMany({
+export const findTasksByWhere = (where: Prisma.ChecklistTaskWhereInput, order = 'OLDEST'): Promise<TaskRow[]> => {
+    const direction = order === 'OLDEST' ? 'asc' : 'desc';
+    return prisma.checklistTask.findMany({
         where,
         select: SEARCH_TASK_SELECT,
-        orderBy: { planned_at: order === 'OLDEST' ? 'asc' : 'desc' },
+        orderBy: [{ planned_at: direction }, { id: direction }],
     });
-
-export const findTasksByWhere = (where: Prisma.ChecklistTaskWhereInput): Promise<TaskRow[]> =>
-    prisma.checklistTask.findMany({ where, select: SEARCH_TASK_SELECT, orderBy: { planned_at: 'asc' } });
+};
 
 export const matchesTaskTerm = (t: TaskRow, term: string): boolean =>
     matchesAny(

@@ -2,9 +2,9 @@ import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, singleFlight } from 'config/cache.config';
 import { buildYearWhere } from 'util/search.util';
 import { err } from 'util/errors.util';
-import { REDIS_TTL, REPEATING_IDS_KEY } from 'modules/checklists/checklists.constants';
+import { REDIS_TTL, REPEATING_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
 import { BLUEPRINT_IDS_KEY, BLUEPRINT_RULE_KEY } from './repeating.constants';
-import { fetchCachedTaskList, searchChecklistTasks, dropEmployeeCache } from 'modules/checklists/checklists.cache';
+import { fetchFilteredTaskList, searchChecklistTasks, dropEmployeeCache } from 'modules/checklists/checklists.cache';
 import {
     findRepeatingTasks,
     findBlueprintForDiscontinue,
@@ -24,8 +24,20 @@ import type {
     ShapedBlueprint,
 } from './repeating.types';
 
-export const fetchRepeating = (employeeId: string, page: number = 1): Promise<RepeatingListResult> =>
-    fetchCachedTaskList(REPEATING_IDS_KEY(employeeId), page, () => findRepeatingTasks(employeeId), shapeRepeatingTask);
+export const fetchRepeating = (
+    employeeId: string,
+    page = 1,
+    order: SearchQuery['order'] = 'OLDEST',
+    year?: number,
+): Promise<RepeatingListResult> =>
+    fetchFilteredTaskList(
+        REPEATING_LIST_REVISION_KEY(employeeId),
+        page,
+        order,
+        year,
+        () => findRepeatingTasks(employeeId, order, year),
+        shapeRepeatingTask,
+    );
 
 export const searchRepeating = (
     employeeId: string,
@@ -47,7 +59,7 @@ export const endRepeating = async (id: string, employeeId: string): Promise<Disc
     await deleteBlueprintWithTasks(id);
 
     await Promise.all([
-        redis.del(REPEATING_IDS_KEY(rule.doer_id)),
+        redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id)),
         redis.del(BLUEPRINT_IDS_KEY(rule.doer_id, rule.frequency)),
         redis.del(BLUEPRINT_RULE_KEY(id)),
         dropEmployeeCache(rule.doer_id),

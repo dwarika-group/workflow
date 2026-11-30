@@ -1,3 +1,4 @@
+import { buildYearWhere } from 'util/search.util';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { RECURRING_LIST_SELECT } from './repeating.constants';
@@ -9,8 +10,17 @@ export type RecurringRow = Prisma.ChecklistTaskRepeatingGetPayload<{ select: typ
 
 type Client = Prisma.TransactionClient;
 
-export const findRepeatingTasks = (employeeId: string): Promise<TaskRow[]> =>
-    findTasksByWhere({ doer_id: employeeId, repeating_id: { not: null }, completed_at: null, verified_at: null });
+export const findRepeatingTasks = (employeeId: string, order: string, year?: number): Promise<TaskRow[]> =>
+    findTasksByWhere(
+        {
+            doer_id: employeeId,
+            repeating_id: { not: null },
+            completed_at: null,
+            verified_at: null,
+            ...buildYearWhere(year, 'planned_at'),
+        },
+        order,
+    );
 
 export const countActiveBlueprints = (
     doer_id: string,

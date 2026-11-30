@@ -1,3 +1,4 @@
+import { selectableTextSx } from 'hooks/useSelectableText';
 import { forwardRef, memo } from 'react';
 import { Avatar, Badge, Box, Card, CardContent, Checkbox, Chip, Tooltip, Typography } from '@mui/material';
 import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
@@ -92,6 +93,7 @@ export const ContentCard = memo(
             secondaryTooltipPlacement,
             secondaryLines,
             body,
+            bodySelectable,
             bodyCheckbox,
             leftChip,
             rightChip,
@@ -224,14 +226,25 @@ export const ContentCard = memo(
                                         typography: 'caption',
                                     }}
                                 >
-                                    <Typography variant="caption" component="p" sx={{ ...stepNameSx, minHeight: 0 }}>
+                                    <Typography
+                                        variant="caption"
+                                        component="p"
+                                        data-selectable-text={bodySelectable ? '' : undefined}
+                                        sx={{ ...stepNameSx, minHeight: 0, ...(bodySelectable && selectableTextSx) }}
+                                    >
                                         {resolvedBody}
                                     </Typography>
                                 </Box>
                             </Box>
                         ) : typeof resolvedBody === 'string' ? (
                             <Box sx={{ mb: 1.5 }}>
-                                <Typography variant="caption" component="p" noWrap sx={{ m: 0, mx: 1 }}>
+                                <Typography
+                                    variant="caption"
+                                    component="p"
+                                    noWrap
+                                    data-selectable-text={bodySelectable ? '' : undefined}
+                                    sx={{ m: 0, mx: 1, ...(bodySelectable && selectableTextSx) }}
+                                >
                                     {resolvedBody}
                                 </Typography>
                             </Box>

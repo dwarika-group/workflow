@@ -336,12 +336,7 @@ const LinkCard = memo(function LinkCard({
                                     <Typography variant="caption" component="p" sx={{ m: 0, mb: 1 }}>
                                         {field.label}
                                     </Typography>
-                                    <Typography
-                                        variant="caption"
-                                        component="p"
-                                        data-timeline-selectable-cell
-                                        sx={{ m: 0 }}
-                                    >
+                                    <Typography variant="caption" component="p" data-selectable-text sx={{ m: 0 }}>
                                         {renderFieldData(field.data)}
                                     </Typography>
                                 </Box>

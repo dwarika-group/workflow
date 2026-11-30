@@ -1,12 +1,24 @@
 import { buildYearWhere } from 'util/search.util';
-import { UNPLANNED_IDS_KEY } from 'modules/checklists/checklists.constants';
-import { fetchCachedTaskList, searchChecklistTasks } from 'modules/checklists/checklists.cache';
+import { UNPLANNED_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
+import { fetchFilteredTaskList, searchChecklistTasks } from 'modules/checklists/checklists.cache';
 import { findUnplannedTasks } from './unplanned.model';
 import { shapeUnplanned } from './unplanned.view';
 import type { UnplannedListResult, UnplannedSearchResult, SearchQuery } from './unplanned.types';
 
-export const fetchUnplanned = (employeeId: string, page: number = 1): Promise<UnplannedListResult> =>
-    fetchCachedTaskList(UNPLANNED_IDS_KEY(employeeId), page, () => findUnplannedTasks(employeeId), shapeUnplanned);
+export const fetchUnplanned = (
+    employeeId: string,
+    page = 1,
+    order: SearchQuery['order'] = 'OLDEST',
+    year?: number,
+): Promise<UnplannedListResult> =>
+    fetchFilteredTaskList(
+        UNPLANNED_LIST_REVISION_KEY(employeeId),
+        page,
+        order,
+        year,
+        () => findUnplannedTasks(employeeId, order, year),
+        shapeUnplanned,
+    );
 
 export const searchUnplanned = (
     employeeId: string,

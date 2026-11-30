@@ -1,5 +1,6 @@
 import { api, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
+import type { SearchFilters } from 'providers/LayoutProvider';
 import type {
     UnplannedTaskData,
     DelegatedTaskData,
@@ -32,10 +33,19 @@ export interface CreateTaskPayload {
     frequency?: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY';
 }
 
+const listQuery = (page: number, filters?: SearchFilters): string => {
+    const params = new URLSearchParams({ page: String(page) });
+    if (filters) {
+        params.set('order', filters.order);
+        if (filters.year) params.set('year', String(filters.year));
+    }
+    return params.toString();
+};
+
 export const ChecklistService = {
-    async getUnplanned(page = 1): Promise<TaskListPage<UnplannedTaskData>> {
+    async getUnplanned(page = 1, filters?: SearchFilters): Promise<TaskListPage<UnplannedTaskData>> {
         const res = await api.get<TaskListPage<Omit<UnplannedTaskData, 'kind'>>>(
-            `${endpointPath(ApiEndpoint.checklist.listUnplanned)}?page=${page}`,
+            `${endpointPath(ApiEndpoint.checklist.listUnplanned)}?${listQuery(page, filters)}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load tasks');
         return {
@@ -44,9 +54,9 @@ export const ChecklistService = {
         };
     },
 
-    async getDelegated(page = 1): Promise<TaskListPage<DelegatedTaskData>> {
+    async getDelegated(page = 1, filters?: SearchFilters): Promise<TaskListPage<DelegatedTaskData>> {
         const res = await api.get<TaskListPage<Omit<DelegatedTaskData, 'kind'>>>(
-            `${endpointPath(ApiEndpoint.checklist.listDelegated)}?page=${page}`,
+            `${endpointPath(ApiEndpoint.checklist.listDelegated)}?${listQuery(page, filters)}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load tasks');
         return {
@@ -55,9 +65,9 @@ export const ChecklistService = {
         };
     },
 
-    async getRepeating(page = 1): Promise<TaskListPage<RepeatingTaskData>> {
+    async getRepeating(page = 1, filters?: SearchFilters): Promise<TaskListPage<RepeatingTaskData>> {
         const res = await api.get<TaskListPage<Omit<RepeatingTaskData, 'kind'>>>(
-            `${endpointPath(ApiEndpoint.checklist.listRepeating)}?page=${page}`,
+            `${endpointPath(ApiEndpoint.checklist.listRepeating)}?${listQuery(page, filters)}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load tasks');
         return {

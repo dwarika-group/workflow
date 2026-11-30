@@ -8,7 +8,11 @@ import { getDueDates } from 'util/repeating.util';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import { toZonedUTCDay, isWithinWorkingHours } from 'util/timezone.util';
 import { err } from 'util/errors.util';
-import { UNPLANNED_IDS_KEY, DELEGATED_IDS_KEY, REPEATING_IDS_KEY } from './checklists.constants';
+import {
+    UNPLANNED_LIST_REVISION_KEY,
+    DELEGATED_LIST_REVISION_KEY,
+    REPEATING_LIST_REVISION_KEY,
+} from './checklists.constants';
 import { taskReminderRecipientWhere } from './reminder.constants';
 import { BLUEPRINT_IDS_KEY } from './repeating/repeating.constants';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
@@ -214,10 +218,10 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
     }
 
     await Promise.all([
-        ...[...repeatingIds].map((id) => redis.del(REPEATING_IDS_KEY(id))),
+        ...[...repeatingIds].map((id) => redis.del(REPEATING_LIST_REVISION_KEY(id))),
         ...[...blueprintKeys.values()].map(({ doer, frequency }) => redis.del(BLUEPRINT_IDS_KEY(doer, frequency))),
-        ...[...unplannedIds].map((id) => redis.del(UNPLANNED_IDS_KEY(id))),
-        ...[...delegatedIds].map((id) => redis.del(DELEGATED_IDS_KEY(id))),
+        ...[...unplannedIds].map((id) => redis.del(UNPLANNED_LIST_REVISION_KEY(id))),
+        ...[...delegatedIds].map((id) => redis.del(DELEGATED_LIST_REVISION_KEY(id))),
         ...[...employeeIds].map((id) => dropEmployeeCache(id)),
         ...[...analyzeEmployeeIds].map((id) => invalidateAnalyze(id)),
     ]);
@@ -247,8 +251,8 @@ export const completeTask = async (id: string, employeeId: string): Promise<Comp
     if (count === 0) throw err('Task has already been resolved.', 409);
 
     await Promise.all([
-        redis.del(UNPLANNED_IDS_KEY(employeeId)),
-        ...(task.repeating_id ? [redis.del(REPEATING_IDS_KEY(employeeId))] : []),
+        redis.del(UNPLANNED_LIST_REVISION_KEY(employeeId)),
+        ...(task.repeating_id ? [redis.del(REPEATING_LIST_REVISION_KEY(employeeId))] : []),
         dropTaskCache(task.assigner_id, employeeId, id),
         dropEmployeeCache(employeeId),
         ...(task.assigner_id !== employeeId ? [dropEmployeeCache(task.assigner_id)] : []),
@@ -259,10 +263,15 @@ export const completeTask = async (id: string, employeeId: string): Promise<Comp
     return { assigner_id: task.assigner_id, doer_id: employeeId, isSelf };
 };
 
-const dropAssignedTaskCaches = (task: { assigner_id: string; doer_id: string }, employeeId: string, id: string) =>
+const dropAssignedTaskCaches = (
+    task: { assigner_id: string; doer_id: string; repeating_id: string | null },
+    employeeId: string,
+    id: string,
+) =>
     Promise.all([
-        redis.del(UNPLANNED_IDS_KEY(task.doer_id)),
-        redis.del(DELEGATED_IDS_KEY(employeeId)),
+        redis.del(UNPLANNED_LIST_REVISION_KEY(task.doer_id)),
+        redis.del(DELEGATED_LIST_REVISION_KEY(employeeId)),
+        ...(task.repeating_id ? [redis.del(REPEATING_LIST_REVISION_KEY(task.doer_id))] : []),
         dropTaskCache(task.assigner_id, task.doer_id, id),
         dropEmployeeCache(task.doer_id),
         dropEmployeeCache(employeeId),

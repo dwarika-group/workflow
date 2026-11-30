@@ -1,9 +1,9 @@
 import { redis } from 'config/cache.config';
 import { buildYearWhere } from 'util/search.util';
 import { err } from 'util/errors.util';
-import { UNPLANNED_IDS_KEY, DELEGATED_IDS_KEY } from 'modules/checklists/checklists.constants';
+import { UNPLANNED_LIST_REVISION_KEY, DELEGATED_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
 import {
-    fetchCachedTaskList,
+    fetchFilteredTaskList,
     searchChecklistTasks,
     dropTaskCache,
     dropEmployeeCache,
@@ -21,8 +21,20 @@ import type {
     RevisionResult,
 } from './delegated.types';
 
-export const fetchDelegated = (employeeId: string, page: number = 1): Promise<DelegatedListResult> =>
-    fetchCachedTaskList(DELEGATED_IDS_KEY(employeeId), page, () => findDelegatedTasks(employeeId), shapeDelegated);
+export const fetchDelegated = (
+    employeeId: string,
+    page = 1,
+    order: SearchQuery['order'] = 'OLDEST',
+    year?: number,
+): Promise<DelegatedListResult> =>
+    fetchFilteredTaskList(
+        DELEGATED_LIST_REVISION_KEY(employeeId),
+        page,
+        order,
+        year,
+        () => findDelegatedTasks(employeeId, order, year),
+        shapeDelegated,
+    );
 
 export const searchDelegated = (
     employeeId: string,
@@ -51,8 +63,8 @@ export const verifyTask = async (id: string, employeeId: string): Promise<Verify
     if (count === 0) throw err('Task is already verified.', 409);
 
     await Promise.all([
-        redis.del(DELEGATED_IDS_KEY(employeeId)),
-        redis.del(UNPLANNED_IDS_KEY(task.doer_id)),
+        redis.del(DELEGATED_LIST_REVISION_KEY(employeeId)),
+        redis.del(UNPLANNED_LIST_REVISION_KEY(task.doer_id)),
         dropTaskCache(task.assigner_id, task.doer_id, id),
         dropEmployeeCache(employeeId),
         dropEmployeeCache(task.doer_id),
@@ -75,7 +87,7 @@ export const requestRevision = async (id: string, employeeId: string): Promise<R
     if (count === 0) throw err('Task no longer awaits verification.', 409);
 
     await Promise.all([
-        redis.del(UNPLANNED_IDS_KEY(task.doer_id)),
+        redis.del(UNPLANNED_LIST_REVISION_KEY(task.doer_id)),
         dropTaskCache(task.assigner_id, task.doer_id, id),
         dropEmployeeCache(task.doer_id),
         dropEmployeeCache(employeeId),

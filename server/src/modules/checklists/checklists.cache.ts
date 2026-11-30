@@ -1,6 +1,6 @@
 import { redisRecord } from 'config/redisRecord.config';
 import type { Prisma } from '@prisma/client';
-import { redis, jitter, scanKeys, singleFlight } from 'config/cache.config';
+import { redis, jitter, scanKeys, singleFlight, getCacheRevision } from 'config/cache.config';
 import { paginate } from 'util/search.util';
 import { EMPTY_PAGE } from 'util/list.util';
 import {
@@ -13,7 +13,7 @@ import {
     SEARCH_EMPLOYEE_PATTERN,
     SEARCH_IDS_KEY,
 } from './checklists.constants';
-import { findTasksByIds, findTasksForSearch, matchesTaskTerm } from './checklists.model';
+import { findTasksByIds, findTasksByWhere, matchesTaskTerm } from './checklists.model';
 import type { TaskRow } from './checklists.model';
 import type { TaskListResult } from './checklists.types';
 
@@ -100,6 +100,18 @@ export const fetchCachedTaskList = async <Shaped>(
     return { tasks, pagination: { current_page: safePage, total_pages, has_next: safePage < total_pages } };
 };
 
+export const fetchFilteredTaskList = async <Shaped>(
+    revisionKey: string,
+    page: number,
+    order: string,
+    year: number | undefined,
+    findAll: () => Promise<TaskRow[]>,
+    shape: (task: TaskRow) => Shaped,
+): Promise<TaskListResult<Shaped>> => {
+    const revision = await getCacheRevision(revisionKey);
+    return fetchCachedTaskList(`${revisionKey}:${revision}:${order}:${year ?? 'all'}`, page, findAll, shape);
+};
+
 export const searchChecklistTasks = <Shaped>(
     employeeId: string,
     kind: string,
@@ -115,7 +127,7 @@ export const searchChecklistTasks = <Shaped>(
 
     const idsKey = SEARCH_IDS_KEY(employeeId, kind, term, order, year);
     const findMatching = async () => {
-        const all = await findTasksForSearch(where, order);
+        const all = await findTasksByWhere(where, order);
         return all.filter((t) => matchesTaskTerm(t, term));
     };
     return fetchCachedTaskList(idsKey, page, findMatching, shape);

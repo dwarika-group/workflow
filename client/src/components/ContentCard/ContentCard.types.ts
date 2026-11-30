@@ -46,6 +46,7 @@ export interface ContentCardOwnProps {
     secondaryTooltipPlacement?: TooltipProps['placement'];
     secondaryLines?: number;
     body?: ReactNode;
+    bodySelectable?: boolean;
     bodyCheckbox?: Extract<ContentCardLeading, { kind: 'checkbox' }>;
     leftChip?: ContentCardChipInput | ContentCardChipInput[];
     rightChip?: ContentCardChipInput | ContentCardChipInput[];

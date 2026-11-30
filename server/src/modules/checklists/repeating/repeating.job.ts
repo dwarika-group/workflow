@@ -1,7 +1,7 @@
 import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
 import { emitToUser } from 'core/emitter';
-import { REPEATING_IDS_KEY } from 'modules/checklists/checklists.constants';
+import { REPEATING_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
 import { dropEmployeeCache } from 'modules/checklists/checklists.cache';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { getDueDates } from 'util/repeating.util';
@@ -86,7 +86,7 @@ export const run = async (): Promise<void> => {
 
                 emitToUser(rule.doer_id, 'checklists:create', { task: shaped });
                 await Promise.all([
-                    redis.del(REPEATING_IDS_KEY(rule.doer_id)),
+                    redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id)),
                     dropEmployeeCache(rule.doer_id),
                     invalidateAnalyze(rule.doer_id),
                 ]);

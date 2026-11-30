@@ -7,6 +7,7 @@ import type {
     TaskItemData,
     UnplannedTaskData,
 } from 'features/checklists/series/Main/ChecklistItem.types';
+import type { SearchFilters } from 'providers/LayoutProvider';
 import type { SearchResults } from './ChecklistLayout.types';
 
 export const TABS = [
@@ -27,8 +28,18 @@ export const TABS = [
     },
 ] as const;
 
-export function sortChecklistByPlannedDate<T extends { id: string; planned_at: string }>(tasks: T[]): T[] {
-    return [...tasks].sort((a, b) => a.planned_at.localeCompare(b.planned_at) || a.id.localeCompare(b.id));
+export const matchesChecklistYear = (task: { planned_at: string }, year: number): boolean =>
+    !year || Number(task.planned_at.slice(0, 4)) === year;
+
+export function orderChecklistTasks(tasks: TaskItemData[], { order, year }: SearchFilters): TaskItemData[] {
+    const direction = order === 'OLDEST' ? 1 : -1;
+    return tasks
+        .filter((task) => matchesChecklistYear(task, year))
+        .sort((a, b) => {
+            const dateOrder = a.planned_at.slice(0, 10).localeCompare(b.planned_at.slice(0, 10));
+            const idOrder = a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+            return direction * (dateOrder || idOrder);
+        });
 }
 
 type SearchedTasks = Partial<Record<keyof SearchResults, TaskItemData>>;
@@ -58,3 +69,21 @@ export const restoreSearchedTask = (results: SearchResults, searched: SearchedTa
     delegated: { ...results.delegated, tasks: restoreById(results.delegated.tasks, searched.delegated) },
     repeating: { ...results.repeating, tasks: restoreById(results.repeating.tasks, searched.repeating) },
 });
+
+export function completeSearchedTask(
+    results: SearchResults,
+    id: string,
+    completedAt: string,
+    isSelf: boolean,
+): SearchResults {
+    const complete = (task: TaskItemData) =>
+        task.id === id
+            ? { ...task, completed_at: completedAt, verified_at: isSelf ? completedAt : task.verified_at }
+            : task;
+
+    return {
+        unplanned: { ...results.unplanned, tasks: results.unplanned.tasks.map(complete) },
+        delegated: { ...results.delegated, tasks: results.delegated.tasks.map(complete) },
+        repeating: { ...results.repeating, tasks: results.repeating.tasks.map(complete) },
+    };
+}

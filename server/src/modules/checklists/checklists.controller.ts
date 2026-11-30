@@ -5,11 +5,11 @@ import { emitToUser, emitToUsers } from 'core/emitter';
 import type { TaskParam, CreateBody, PostponeBody, ListQuery, SearchQuery } from './checklists.types';
 
 export const listHandler =
-    <T>(fetchFn: (employeeId: string, page: number) => Promise<T>) =>
+    <T>(fetchFn: (employeeId: string, page: number, order: ListQuery['order'], year?: number) => Promise<T>) =>
     async (req: Request, res: Response) => {
-        const { page } = req.query as unknown as ListQuery;
+        const { page, order, year } = req.query as unknown as ListQuery;
         return sendSuccess(res)
-            .data(await fetchFn(req.user!.id, page))
+            .data(await fetchFn(req.user!.id, page, order, year))
             .send();
     };
 

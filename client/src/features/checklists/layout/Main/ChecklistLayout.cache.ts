@@ -1,5 +1,6 @@
 import { getAllRecords, deleteRecords, mergeRecords, reconcileRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
+import { matchesChecklistYear } from './ChecklistLayout.model';
 import type {
     UnplannedTaskData,
     RepeatingTaskData,
@@ -61,10 +62,12 @@ export async function reconcileCachedChecklist<T extends ChecklistEntity & { id:
     employeeId: string,
     kind: ChecklistKind,
     items: T[],
+    year: number,
 ): Promise<void> {
     await reconcileRecords<ChecklistRecord<T>>(
         employeeId,
         CHECKLIST_STORE[kind],
         items as unknown as Array<Partial<ChecklistRecord<T>> & { id: string }>,
+        (task) => matchesChecklistYear(task, year) && !task.id.startsWith('temp_'),
     );
 }

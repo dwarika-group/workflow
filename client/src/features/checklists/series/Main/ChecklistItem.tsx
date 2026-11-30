@@ -51,6 +51,7 @@ export default memo(function ChecklistItem({
                 primaryText={person?.name ?? 'Self assigned'}
                 secondaryText={person?.designation}
                 body={item.name}
+                bodySelectable
                 isMenuOpen={isMenuOpen}
                 onMenuOpen={onMenuOpen}
                 menuDisabled={isDisabled}
@@ -89,6 +90,7 @@ export default memo(function ChecklistItem({
             primaryText={person?.name ?? (isSelfAssigned ? 'Self assigned' : '')}
             secondaryText={person?.designation}
             body={item.name}
+            bodySelectable
             isMenuOpen={isMenuOpen}
             onMenuOpen={onMenuOpen}
             menuDisabled={isDisabled || !hasMenuOptions || isDone}

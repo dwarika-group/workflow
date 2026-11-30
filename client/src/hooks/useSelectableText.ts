@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 
-export const TIMELINE_CELL_SELECTOR = '[data-timeline-selectable-cell]';
+export const SELECTABLE_TEXT_SELECTOR = '[data-selectable-text]';
+export const selectableTextSx = { userSelect: 'text', WebkitUserSelect: 'text', cursor: 'text' } as const;
 
-const selectableCellFor = (node: Node | null): Element | null => {
+const selectableTextFor = (node: Node | null): Element | null => {
     const element = node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement;
-    return element?.closest(TIMELINE_CELL_SELECTOR) ?? null;
+    return element?.closest(SELECTABLE_TEXT_SELECTOR) ?? null;
 };
 
-export function selectTimelineCell(event: KeyboardEvent, document: Document) {
+export function selectActiveText(event: KeyboardEvent, document: Document) {
     if (
         event.defaultPrevented ||
         (!event.metaKey && !event.ctrlKey) ||
@@ -23,18 +24,18 @@ export function selectTimelineCell(event: KeyboardEvent, document: Document) {
     const selection = document.getSelection();
     if (!selection || selection.isCollapsed) return;
 
-    const cell = selectableCellFor(selection.anchorNode);
-    if (!cell || cell !== selectableCellFor(selection.focusNode)) return;
+    const text = selectableTextFor(selection.anchorNode);
+    if (!text || text !== selectableTextFor(selection.focusNode)) return;
 
     event.preventDefault();
-    selection.selectAllChildren(cell);
+    selection.selectAllChildren(text);
 }
 
-export function useTimelineCellSelection(enabled: boolean) {
+export function useSelectableText(enabled: boolean) {
     useEffect(() => {
         if (!enabled) return;
 
-        const handleKeyDown = (event: KeyboardEvent) => selectTimelineCell(event, document);
+        const handleKeyDown = (event: KeyboardEvent) => selectActiveText(event, document);
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
     }, [enabled]);

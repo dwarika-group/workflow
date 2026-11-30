@@ -1,9 +1,12 @@
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { EMPLOYEE_SELECT } from 'util/user.util';
 
-export const UNPLANNED_IDS_KEY = (employeeId: string): string => `checklists:list:unplanned:${employeeId}`;
-export const DELEGATED_IDS_KEY = (employeeId: string): string => `checklists:list:delegated:${employeeId}`;
-export const REPEATING_IDS_KEY = (employeeId: string): string => `checklists:list:repeating:${employeeId}`;
+export const UNPLANNED_LIST_REVISION_KEY = (employeeId: string): string =>
+    `checklists:list:unplanned:${employeeId}:revision`;
+export const DELEGATED_LIST_REVISION_KEY = (employeeId: string): string =>
+    `checklists:list:delegated:${employeeId}:revision`;
+export const REPEATING_LIST_REVISION_KEY = (employeeId: string): string =>
+    `checklists:list:repeating:${employeeId}:revision`;
 
 export const TASK_CACHE_KEY = (assignerId: string, doerId: string, taskId: string): string =>
     `checklists:tasks:${assignerId}:${doerId}:${taskId}`;

@@ -1,3 +1,4 @@
+import { useSelectableText } from 'hooks/useSelectableText';
 import { PageLayout } from 'layouts/PageLayout';
 import { ChecklistDialog } from 'features/checklists/dialog/Main';
 import { BlueprintDialog } from 'features/checklists/dialog/Blueprint';
@@ -6,6 +7,7 @@ import EmptyVector from 'features/checklists/vector/EmptyVector';
 import { useChecklistLayoutViewModel } from './ChecklistLayout.viewmodel';
 
 export default function ChecklistLayout() {
+    useSelectableText(true);
     const {
         user,
         tab,

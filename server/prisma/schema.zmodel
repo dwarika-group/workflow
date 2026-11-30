@@ -474,6 +474,7 @@ model BroadcastMessage {
     message String @db.VarChar(1000)
     frequency RecurringFrequency?
     cc_family Boolean @default(false)
+    serial_number Int @unique @default(autoincrement())
     scheduled_at DateTime?
     executed_at DateTime?
     created_at DateTime @default(now())

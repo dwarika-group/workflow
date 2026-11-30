@@ -1,3 +1,4 @@
+import { REMINDER_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { summarizeAttendance } from 'modules/attendance/records/records.service';
@@ -75,5 +76,9 @@ export const analyzeEmployee = async (
 };
 
 export const invalidateAnalyze = async (employeeId: string): Promise<void> => {
-    await Promise.all([dropByPattern(ANALYZE_EMPLOYEE_PATTERN(employeeId)), invalidateDetails(employeeId)]);
+    await Promise.all([
+        dropByPattern(ANALYZE_EMPLOYEE_PATTERN(employeeId)),
+        invalidateDetails(employeeId),
+        redis.del(REMINDER_TASKS_REVISION(employeeId)),
+    ]);
 };

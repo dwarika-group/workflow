@@ -68,16 +68,20 @@ describe('message queue order', () => {
         }
     });
 
-    it('keeps email and WhatsApp copies apart', async () => {
-        await enqueueNotification({ text: 'both', phone: '910000000002', email: 'someone@example.com' });
-        const phone: string[] = [];
-        const email: string[] = [];
+    it('keeps the subject with the email copy only', async () => {
+        const subject = 'Task Assigned — Example Org';
+        await enqueueNotification({ text: 'both', phone: '910000000002', email: 'someone@example.com', subject });
+        const phone = vi.fn().mockResolvedValue(undefined);
+        const email = vi.fn().mockResolvedValue(undefined);
 
-        await processPendingNotifications('phone', async (item) => void phone.push(item.to));
-        await processPendingNotifications('email', async (item) => void email.push(item.to));
+        await processPendingNotifications('phone', phone);
+        await processPendingNotifications('email', email);
 
-        expect(phone).toEqual(['910000000002']);
-        expect(email).toEqual(['someone@example.com']);
+        expect(phone).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ to: '910000000002' }));
+        expect(phone.mock.calls[0]![0]).not.toHaveProperty('subject');
+        expect(email).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ to: 'someone@example.com', subject }));
+        expect(Date.parse(phone.mock.calls[0]![0].expired_at)).toBeGreaterThan(Date.now());
+        expect(email.mock.calls[0]![0].expired_at).toBe(phone.mock.calls[0]![0].expired_at);
     });
 });
 
@@ -91,6 +95,20 @@ describe('stale messages', () => {
 
         expect(sent).toEqual([]);
         expect(await queued()).toEqual([]);
+    });
+
+    it('checks the stored expiry before delivery even if the Redis key still exists', async () => {
+        await enqueueNotification({ text: 'past deadline', phone: '910000000004' });
+        const [key] = await queued();
+        const item: NotificationItem = JSON.parse((await redis.get(key!))!);
+        item.expired_at = new Date(Date.now() - 1000).toISOString();
+        await redis.set(key!, JSON.stringify(item), 'KEEPTTL');
+
+        const send = vi.fn().mockResolvedValue(undefined);
+        await processPendingNotifications('phone', send);
+
+        expect(send).not.toHaveBeenCalled();
+        expect(await redis.exists(key!)).toBe(0);
     });
 
     it('keeps a failed message for a retry with its own expiry', async () => {

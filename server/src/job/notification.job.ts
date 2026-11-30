@@ -26,7 +26,7 @@ export const sendGmailMessage = async (item: NotificationItem): Promise<void> =>
         await transporter.sendMail({
             from: { name: appName, address: gmailAddress },
             to: item.to,
-            subject: appName,
+            subject: item.subject ?? appName,
             text: item.text,
         });
     } catch (error) {

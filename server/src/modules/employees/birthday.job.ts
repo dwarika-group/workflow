@@ -3,6 +3,7 @@ import { redis } from 'config/cache.config';
 import logger from 'util/logger.util';
 import { JOB_RETRY_MS, scheduleByDeadline } from 'job/manager.job';
 import { nextZonedMidnight, zonedDateParts, toZonedDateKey } from 'util/timezone.util';
+import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { BIRTHDAY_GREETINGS, formatBirthdayGreeting } from './birthday.greetings';
@@ -75,6 +76,7 @@ const run = async (): Promise<number> => {
                 ttl,
             )) as number;
             const sent = await enqueueNotification({
+                subject: notificationSubject('Happy Birthday'),
                 email: emp.email || undefined,
                 phone: toWhatsappNumber(emp.phone_code, emp.phone),
                 expiresInSeconds: ttl,

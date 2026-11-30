@@ -34,12 +34,12 @@ export const PAGE_SIZE = parseInt(process.env.PAGINATION_MAX as string, 10);
 export const jitter = (ttl: number, spread = 60): number => ttl + Math.floor(Math.random() * spread);
 
 // Invalidating the revision makes a late cache fill unreachable.
-export const getCacheRevision = async (key: string): Promise<string> => {
+export const getCacheRevision = async (key: string, ttl = REDIS_TTL): Promise<string> => {
     const current = await redis.get(key);
     if (current) return current;
 
     const next = randomUUID();
-    const created = await redis.set(key, next, 'EX', jitter(REDIS_TTL), 'NX');
+    const created = await redis.set(key, next, 'EX', jitter(ttl), 'NX');
     return created ? next : ((await redis.get(key)) ?? next);
 };
 

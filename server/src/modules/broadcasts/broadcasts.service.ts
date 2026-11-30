@@ -7,6 +7,7 @@ import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import {
     IDS_ALL_PATTERN,
     BROADCAST_KEY,
+    BROADCAST_SCHEDULE_REVISION,
     REDIS_TTL,
     PAGE_SIZE,
     SEARCH_IDS_KEY,
@@ -64,7 +65,7 @@ export const listBroadcasts = async (
 export const createBroadcast = async (employeeId: string, payload: CreateBody): Promise<ShapedBroadcast> => {
     const { recipients, ...data } = payload;
     const broadcast = await createBroadcastRow(employeeId, recipients, data);
-    await Promise.all([invalidateIds(), dropSearchCache()]);
+    await Promise.all([invalidateIds(), dropSearchCache(), redis.del(BROADCAST_SCHEDULE_REVISION)]);
     return shapeBroadcast(broadcast);
 };
 
@@ -75,7 +76,12 @@ export const withdrawBroadcast = async (id: string): Promise<void> => {
     if (exists.executed_at) throw err('Broadcast has already been sent.', 409);
 
     await deleteBroadcastRow(id);
-    await Promise.all([invalidateIds(), invalidateBroadcast(id), dropSearchCache()]);
+    await Promise.all([
+        invalidateIds(),
+        invalidateBroadcast(id),
+        dropSearchCache(),
+        redis.del(BROADCAST_SCHEDULE_REVISION),
+    ]);
 };
 
 export const discontinueBroadcast = async (id: string): Promise<ShapedBroadcast> => {
@@ -85,7 +91,12 @@ export const discontinueBroadcast = async (id: string): Promise<ShapedBroadcast>
     if (!exists.frequency) throw err('Broadcast is not repeating.', 409);
 
     const broadcast = await updateBroadcastFrequency(id);
-    await Promise.all([invalidateIds(), invalidateBroadcast(id), dropSearchCache()]);
+    await Promise.all([
+        invalidateIds(),
+        invalidateBroadcast(id),
+        dropSearchCache(),
+        redis.del(BROADCAST_SCHEDULE_REVISION),
+    ]);
     return shapeBroadcast(broadcast);
 };
 

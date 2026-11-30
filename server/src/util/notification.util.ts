@@ -8,15 +8,18 @@ export interface NotificationItem {
     id: string;
     to: string;
     text: string;
+    subject?: string;
     sent_at: string | null;
     fail_count: number;
     queued_at?: number;
+    expired_at?: string;
 }
 
 export type NotificationChannel = 'phone' | 'email';
 
 export interface NotificationPayload {
     text: string;
+    subject?: string;
     phone?: string;
     email?: string;
     expiresInSeconds?: number;
@@ -47,20 +50,31 @@ const enqueueOne = async (
     channel: NotificationChannel,
     to: string,
     text: string,
-    expiresInSeconds: number,
+    expiresAt: number,
     urgent: boolean,
+    subject?: string,
 ): Promise<void> => {
     const queuedAt = Date.now();
     const id = queuedAt.toString() + Math.random().toString(36).substring(2, 9);
-    const item: NotificationItem = { id, to, text, sent_at: null, fail_count: 0, queued_at: queuedAt };
+    const item: NotificationItem = {
+        id,
+        to,
+        text,
+        subject,
+        sent_at: null,
+        fail_count: 0,
+        queued_at: queuedAt,
+        expired_at: new Date(expiresAt).toISOString(),
+    };
     const prefix = urgent ? KEY_PREFIX[channel].urgent : KEY_PREFIX[channel].regular;
 
-    await redis.set(`${prefix}${id}`, JSON.stringify(item), 'EX', expiresInSeconds);
+    await redis.set(`${prefix}${id}`, JSON.stringify(item), 'PXAT', expiresAt);
     if (urgent) urgentWaiting[channel] = true;
 };
 
 export const enqueueNotification = async ({
     text,
+    subject,
     phone,
     email,
     expiresInSeconds = QUEUE_TTL_SECONDS,
@@ -68,9 +82,10 @@ export const enqueueNotification = async ({
     wakeImmediately = false,
 }: NotificationPayload): Promise<boolean> => {
     const ttl = Math.max(1, Math.min(Math.floor(expiresInSeconds), QUEUE_TTL_SECONDS));
+    const expiresAt = Date.now() + ttl * 1000;
     const tasks: Promise<void>[] = [];
-    if (phone) tasks.push(enqueueOne('phone', phone, text, ttl, urgent));
-    if (email) tasks.push(enqueueOne('email', email, text, ttl, urgent));
+    if (phone) tasks.push(enqueueOne('phone', phone, text, expiresAt, urgent));
+    if (email) tasks.push(enqueueOne('email', email, text, expiresAt, urgent, subject));
     if (tasks.length === 0) return false;
 
     await Promise.all(tasks);
@@ -86,7 +101,8 @@ const deliver = async (channel: NotificationChannel, key: string, sendFn: SendFn
 
     const item: NotificationItem = JSON.parse(raw);
 
-    if (item.sent_at || item.fail_count >= MAX_FAILURES) {
+    const expired = item.expired_at !== undefined && Date.parse(item.expired_at) <= Date.now();
+    if (expired || item.sent_at || item.fail_count >= MAX_FAILURES) {
         await redis.del(key);
         return;
     }

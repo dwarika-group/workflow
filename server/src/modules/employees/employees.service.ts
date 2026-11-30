@@ -17,6 +17,7 @@ import {
 import { invalidateBroadcastIds, dropBroadcastSearchCache } from 'modules/broadcasts/broadcasts.service';
 import { invalidateLeaveIds } from 'modules/timetables/leaves/leaves.service';
 import { dropEmployeeCache as dropChecklistEmployeeCache } from 'modules/checklists/checklists.cache';
+import { REMINDER_EMPLOYEES_REVISION } from 'modules/checklists/reminder.constants';
 import { invalidateSchedule } from 'util/office.util';
 import { invalidateEmployeeSummary } from 'modules/attendance/records/records.service';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
@@ -216,7 +217,7 @@ export const createEmployee = async (
             ...(addressCreates.length > 0 ? { addresses: { create: addressCreates } } : {}),
             ...(accountCreates.length > 0 ? { accounts: { create: accountCreates } } : {}),
         } as Prisma.EmployeeUncheckedCreateInput);
-        await Promise.all([invalidateIds(), dropSearchCache()]);
+        await Promise.all([invalidateIds(), dropSearchCache(), redis.del(REMINDER_EMPLOYEES_REVISION)]);
         return { employee: shapeEmployee(employee), socketEmployee: shapeSocketEmployee(employee) };
     } catch (e) {
         return throwIfDuplicate(e);
@@ -323,6 +324,7 @@ export const updateEmployee = async (
             dropBroadcastSearchCache(),
             invalidateLeaveIds(),
             invalidateSchedule(id),
+            redis.del(REMINDER_EMPLOYEES_REVISION),
             dropSearchCache(),
             dropChecklistEmployeeCache(id),
             invalidateEmployeeSummary(id),
@@ -349,6 +351,7 @@ export const deactivateEmployee = async (id: string): Promise<void> => {
         revokeAllRefreshTokens(id),
         invalidateUser(id),
         invalidateSchedule(id),
+        redis.del(REMINDER_EMPLOYEES_REVISION),
         dropSearchCache(),
     ]);
 };
@@ -361,7 +364,12 @@ export const restore = async (id: string): Promise<void> => {
 
     await restoreEmployeeRow(id);
 
-    await Promise.all([invalidateEmployee(id), invalidateUser(id), dropSearchCache()]);
+    await Promise.all([
+        invalidateEmployee(id),
+        invalidateUser(id),
+        dropSearchCache(),
+        redis.del(REMINDER_EMPLOYEES_REVISION),
+    ]);
 };
 
 const invalidateAvatarCaches = (id: string) =>

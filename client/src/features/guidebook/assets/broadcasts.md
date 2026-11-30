@@ -1,4 +1,4 @@
-Use Broadcasts to send announcements now or schedule them for later. You can also set a message to repeat.
+Use Broadcasts to send announcements now or schedule them for later. You can also set a message to repeat. Email subjects show the broadcast number, such as **Broadcast #12 — Dwarika Group**. A repeating broadcast keeps the same number.
 
 ---
 

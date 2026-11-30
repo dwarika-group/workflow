@@ -240,9 +240,10 @@ These decide what happens once the step is resolved Yes or No.
 
 **Notify Doers**
 
-- The app starts sending the message as soon as the step becomes active.
+- The app starts sending the message as soon as the step becomes active. It includes the step name and row number, such as **Assigned: Purchasing of Depot: Check receipt: #31.** The email subject starts with **Task Assigned**.
 - On a Choose Doer step, it goes only to the chosen doer. A distributed step reminds all of its doers.
 - A doer is reminded only if all of these are true:
+  - **Task Reminders** is on in their employee settings;
   - they are within their working hours;
   - they are not on leave;
   - the office is not closed that day.

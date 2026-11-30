@@ -1,16 +1,20 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { redis } from 'config/cache.config';
+import { REMINDER_EMPLOYEES_REVISION } from 'modules/checklists/reminder.constants';
+import { completeTask, createTasks } from 'modules/checklists/checklists.service';
+import { notifyDoers } from 'modules/chainlists/timeline/timeline.notify';
 import { prisma } from 'config/database.config';
-import { buildReminderMessages, isReminderHour, run } from 'modules/checklists/reminder.job';
+import { buildReminderMessage, isReminderHour, nextReminderAt, run } from 'modules/checklists/reminder.job';
 import { getZonedMinutesSinceMidnight, toZonedUTCDay } from 'util/timezone.util';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { findPendingTasks } from 'modules/performance/details/details.model';
 import { listDetails } from 'modules/performance/details/details.service';
 import { createScope, createEmployee, createBlueprint, createProject, createRow } from '../fixtures';
 
-const sent = vi.hoisted(() => [] as { phone?: string; text: string }[]);
+const sent = vi.hoisted(() => [] as { phone?: string; text: string; subject?: string; expiresInSeconds?: number }[]);
 
 vi.mock('util/notification.util', () => ({
-    enqueueNotification: (message: { phone?: string; text: string }) => {
+    enqueueNotification: (message: { phone?: string; text: string; subject?: string; expiresInSeconds?: number }) => {
         sent.push(message);
         return Promise.resolve(true);
     },
@@ -19,7 +23,11 @@ vi.mock('util/notification.util', () => ({
 
 vi.mock('util/office.util', async (importOriginal) => ({
     ...(await importOriginal<typeof import('util/office.util')>()),
-    createCalendar: async () => ({ isOfficeClosed: () => false, isOnLeave: async () => false }),
+    createCalendar: async () => ({
+        officeCloseReason: () => null,
+        isOfficeClosed: () => false,
+        isOnLeave: async () => false,
+    }),
 }));
 
 vi.mock('util/timezone.util', async (importOriginal) => ({
@@ -30,7 +38,13 @@ vi.mock('util/timezone.util', async (importOriginal) => ({
 let scope = createScope();
 let checklistTaskIds: string[] = [];
 
+beforeEach(async () => {
+    vi.setSystemTime(atZoned(9, 0));
+    await redis.del(REMINDER_EMPLOYEES_REVISION);
+});
+
 afterEach(async () => {
+    vi.useRealTimers();
     if (checklistTaskIds.length > 0) await prisma.checklistTask.deleteMany({ where: { id: { in: checklistTaskIds } } });
     checklistTaskIds = [];
     sent.length = 0;
@@ -58,14 +72,15 @@ const giveChecklistTask = async (employeeId: string, plannedAt = new Date()) => 
         select: { id: true },
     });
     checklistTaskIds.push(task.id);
+    return task.id;
 };
 
 const base = new Date('2026-11-12T06:30:00Z');
 const atZoned = (hour: number, minute: number) =>
     new Date(base.getTime() + (hour * 60 + minute - getZonedMinutesSinceMidnight(base)) * 60000);
 
-describe('hourly reminder', () => {
-    it('uses today or overdue work to send hourly while keeping the full pending counts', async () => {
+describe('three-hour reminder', () => {
+    it('sends only every third hour even when work is due today', async () => {
         const mixed = await createEmployee(scope, 'reminder mixed deadlines');
         const later = await createEmployee(scope, 'reminder later deadlines');
         const today = toZonedUTCDay(base);
@@ -78,25 +93,39 @@ describe('hourly reminder', () => {
         const messageFor = (phone: string) => sent.filter((item) => item.phone === phone).map((item) => item.text);
 
         try {
-            vi.setSystemTime(atZoned(10, 30));
+            vi.setSystemTime(atZoned(10, 0));
             await run();
-            expect(messageFor(mixedPhone)).toEqual([
-                "Reminder: you have 2 pending tasks in Checklists, don't forget to complete them before time.",
-            ]);
+            expect(messageFor(mixedPhone)).toEqual([]);
             expect(messageFor(laterPhone)).toEqual([]);
 
             sent.length = 0;
-            vi.setSystemTime(atZoned(12, 30));
+            vi.setSystemTime(atZoned(12, 0));
             await run();
             expect(messageFor(mixedPhone)).toEqual([
-                "Reminder: you have 2 pending tasks in Checklists, don't forget to complete them before time.",
+                "Reminder: you have 2 pending tasks, don't forget to complete them before time.",
             ]);
             expect(messageFor(laterPhone)).toEqual([
-                "Reminder: you have 1 pending task in Checklists, don't forget to complete it before time.",
+                "Reminder: you have 1 pending task, don't forget to complete it before time.",
             ]);
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it('expires queued reminders before the following hour and skips a missed slot', async () => {
+        const employee = await createEmployee(scope, 'reminder expiry');
+        await giveChecklistTask(employee.id);
+        const phone = await phoneOf(employee.id);
+        const slot = atZoned(9, 0);
+
+        vi.setSystemTime(atZoned(9, 55));
+        await run(slot);
+        expect(sent.find((item) => item.phone === phone)?.expiresInSeconds).toBe(300);
+
+        sent.length = 0;
+        vi.setSystemTime(atZoned(10, 0));
+        await run(slot);
+        expect(sent.some((item) => item.phone === phone)).toBe(false);
     });
 
     it('counts steps waiting in Chainlists together with Checklists tasks', async () => {
@@ -113,11 +142,10 @@ describe('hourly reminder', () => {
         const stepsPhone = await phoneOf(stepsOnly.id);
         const idlePhone = await phoneOf(nothing.id);
         expect(sent.filter((m) => m.phone === bothPhone).map((m) => m.text)).toEqual([
-            "Reminder: you have 1 pending task in Checklists, don't forget to complete it before time.",
-            "Reminder: you have 1 pending task in Chainlists, don't forget to complete it before time.",
+            "Reminder: you have 2 pending tasks, don't forget to complete them before time.",
         ]);
         expect(sent.filter((m) => m.phone === stepsPhone).map((m) => m.text)).toEqual([
-            "Reminder: you have 1 pending task in Chainlists, don't forget to complete it before time.",
+            "Reminder: you have 1 pending task, don't forget to complete it before time.",
         ]);
         expect(sent.some((m) => m.phone === idlePhone)).toBe(false);
     });
@@ -155,7 +183,7 @@ describe('hourly reminder', () => {
         expect(pending.checklistTasks).toHaveLength(1);
     });
 
-    it('reminds the doer and the assigner, each from their side, about a task awaiting verification', async () => {
+    it('excludes completed tasks awaiting verification for both the doer and the assigner', async () => {
         const assigner = await createEmployee(scope, 'reminder assigner');
         const doer = await createEmployee(scope, 'reminder doer');
         const task = await prisma.checklistTask.create({
@@ -174,12 +202,7 @@ describe('hourly reminder', () => {
 
         const doerPhone = await phoneOf(doer.id);
         const assignerPhone = await phoneOf(assigner.id);
-        expect(sent.filter((m) => m.phone === doerPhone).map((m) => m.text)).toEqual([
-            'Reminder: you have 1 task in Checklists awaiting verification from your assigner.',
-        ]);
-        expect(sent.filter((m) => m.phone === assignerPhone).map((m) => m.text)).toEqual([
-            'Reminder: you have 1 task in Checklists waiting for your verification.',
-        ]);
+        expect(sent.some((item) => item.phone === doerPhone || item.phone === assignerPhone)).toBe(false);
     });
 
     it('counts work planned for later days in both lists, like Checklists always has', async () => {
@@ -226,64 +249,89 @@ describe('hourly reminder', () => {
     });
 });
 
-describe('reminder wording', () => {
-    const counts = (c: Partial<{ checklist: number; chainlist: number; awaiting: number; toVerify: number }>) => ({
-        checklist: 0,
-        chainlist: 0,
-        awaiting: 0,
-        toVerify: 0,
-        ...c,
+describe('reminder wording and cadence', () => {
+    it('uses the exact combined count', () => {
+        expect(buildReminderMessage(1)).toBe(
+            "Reminder: you have 1 pending task, don't forget to complete it before time.",
+        );
+        expect(buildReminderMessage(101)).toBe(
+            "Reminder: you have 101 pending tasks, don't forget to complete them before time.",
+        );
     });
 
-    it('sends Checklists and Chainlists as two separate messages', () => {
-        expect(buildReminderMessages(counts({ checklist: 2, chainlist: 3 }))).toEqual([
-            "Reminder: you have 2 pending tasks in Checklists, don't forget to complete them before time.",
-            "Reminder: you have 3 pending tasks in Chainlists, don't forget to complete them before time.",
-        ]);
-    });
-
-    it('keeps verification in the Checklists message', () => {
-        expect(buildReminderMessages(counts({ checklist: 1, chainlist: 2, awaiting: 1 }))).toEqual([
-            "Reminder: you have 1 pending task in Checklists and 1 awaiting verification, don't forget to complete it before time.",
-            "Reminder: you have 2 pending tasks in Chainlists, don't forget to complete them before time.",
-        ]);
-        expect(buildReminderMessages(counts({ awaiting: 2 }))).toEqual([
-            'Reminder: you have 2 tasks in Checklists awaiting verification from your assigner.',
-        ]);
-    });
-
-    it('tells the assigner what is waiting for their verification', () => {
-        expect(buildReminderMessages(counts({ toVerify: 1 }))).toEqual([
-            'Reminder: you have 1 task in Checklists waiting for your verification.',
-        ]);
-        expect(buildReminderMessages(counts({ checklist: 1, toVerify: 3 }))).toEqual([
-            "Reminder: you have 1 pending task in Checklists, don't forget to complete it before time. You also have 3 tasks waiting for your verification.",
-        ]);
-    });
-
-    it('sends nothing when there is nothing to do', () => {
-        expect(buildReminderMessages(counts({}))).toEqual([]);
+    it('uses fixed local clock slots every three hours', () => {
+        const slots = [0, 3, 6, 9, 12, 15, 18, 21];
+        for (let hour = 0; hour < 24; hour++) {
+            expect(isReminderHour(atZoned(hour, 0))).toBe(slots.includes(hour));
+            expect(isReminderHour(atZoned(hour, 30))).toBe(false);
+        }
+        expect(nextReminderAt(atZoned(8, 59))).toBe(atZoned(9, 0).getTime());
+        expect(nextReminderAt(atZoned(9, 0))).toBe(atZoned(12, 0).getTime());
+        expect(nextReminderAt(atZoned(21, 0))).toBe(atZoned(24, 0).getTime());
     });
 });
 
-describe('reminder cadence', () => {
-    const today = toZonedUTCDay(base);
-    const day = (offset: number) => new Date(today.getTime() + offset * 86400000);
-    const deadlines = { checklist: [day(2)], chainlist: [day(3)], awaiting: [day(1)], toVerify: [day(5)] };
+describe('task notifications', () => {
+    it('invalidates a warm reminder count on completion', async () => {
+        const employee = await createEmployee(scope, 'reminder cached employee');
+        const id = await giveChecklistTask(employee.id);
+        const phone = await phoneOf(employee.id);
+        await run();
+        expect(sent.filter((item) => item.phone === phone)).toHaveLength(1);
 
-    it('uses every third hour of the shift when all pending work is dated later', () => {
-        expect(isReminderHour(deadlines, '09:00', atZoned(9, 30))).toBe(true);
-        expect(isReminderHour(deadlines, '09:00', atZoned(10, 30))).toBe(false);
-        expect(isReminderHour(deadlines, '09:00', atZoned(11, 30))).toBe(false);
-        expect(isReminderHour(deadlines, '09:00', atZoned(12, 30))).toBe(true);
-        expect(isReminderHour(deadlines, '09:00', atZoned(8, 30))).toBe(false);
+        await completeTask(id, employee.id);
+        sent.length = 0;
+        vi.setSystemTime(atZoned(12, 0));
+        await run();
+        expect(sent.some((item) => item.phone === phone)).toBe(false);
     });
 
-    it('switches to hourly for any item dated today or overdue', () => {
-        const hour = atZoned(10, 30);
-        expect(isReminderHour({ ...deadlines, checklist: [day(-1)] }, '09:00', hour)).toBe(true);
-        expect(isReminderHour({ ...deadlines, chainlist: [atZoned(16, 30)] }, '09:00', hour)).toBe(true);
-        expect(isReminderHour({ ...deadlines, awaiting: [today] }, '09:00', hour)).toBe(true);
-        expect(isReminderHour({ ...deadlines, toVerify: [today] }, '09:00', hour)).toBe(true);
+    it('notifies only the enabled delegated doer and includes the full checklist task name', async () => {
+        const assigner = await createEmployee(scope, 'assignment owner');
+        const enabled = await createEmployee(scope, 'assignment enabled');
+        const muted = await createEmployee(scope, 'assignment muted');
+        await prisma.employeeSetting.create({
+            data: { employee_id: muted.id, name: EMPLOYEE_SETTING_TYPE.TASK_REMINDERS, status: false },
+        });
+        const name = 'Review the full task name, including the details at the end';
+        const planned_at = toZonedUTCDay(base);
+        const { results } = await createTasks(
+            assigner.id,
+            [assigner, enabled, muted].map(({ id }) => ({ name, doer_id: id, planned_at, priority: 'LOW' as const })),
+            true,
+        );
+        for (const result of results) checklistTaskIds.push(result.data.id);
+
+        expect(sent).toEqual([
+            expect.objectContaining({
+                phone: await phoneOf(enabled.id),
+                text: `Assigned: ${name}`,
+                subject: expect.stringMatching(/^Task Assigned( — .+)?$/),
+            }),
+        ]);
+    });
+
+    it('includes the Chainlist row number and respects the same master setting', async () => {
+        const enabled = await createEmployee(scope, 'chainlist notify enabled');
+        const muted = await createEmployee(scope, 'chainlist notify muted');
+        await prisma.employeeSetting.create({
+            data: { employee_id: muted.id, name: EMPLOYEE_SETTING_TYPE.TASK_REMINDERS, status: false },
+        });
+
+        await notifyDoers({
+            doerIds: [enabled.id, muted.id],
+            serialNumber: 31,
+            blueprintName: 'Purchasing',
+            projectName: 'Depot',
+            stepName: 'Check receipt',
+        });
+
+        expect(sent).toEqual([
+            expect.objectContaining({
+                phone: await phoneOf(enabled.id),
+                text: 'Assigned: Purchasing of Depot: Check receipt: #31.',
+                subject: expect.stringMatching(/^Task Assigned( — .+)?$/),
+            }),
+        ]);
     });
 });

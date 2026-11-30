@@ -1,3 +1,6 @@
+import { prisma } from 'config/database.config';
+import { taskReminderRecipientWhere } from 'modules/checklists/reminder.constants';
+import { notificationSubject } from 'util/notificationSubject.util';
 import logger from 'util/logger.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { createCalendar, dutyHoursToday, loadHalfDays, loadSchedule } from 'util/office.util';
@@ -7,12 +10,13 @@ interface NotifyMessageInput {
     blueprintName: string;
     projectName: string;
     stepName: string;
+    serialNumber: number;
 }
 
 const NOTIFY_EXPIRY_SECONDS = 60 * 60;
 
-const buildNotifyMessage = ({ blueprintName, projectName, stepName }: NotifyMessageInput): string =>
-    `Reminder: ${blueprintName} of ${projectName} requires attention for: ${stepName}`;
+const buildNotifyMessage = ({ blueprintName, projectName, stepName, serialNumber }: NotifyMessageInput): string =>
+    `Assigned: ${blueprintName} of ${projectName}: ${stepName}: #${serialNumber}.`;
 
 interface NotifyDoersInput extends NotifyMessageInput {
     doerIds: string[];
@@ -23,6 +27,7 @@ export const notifyDoers = async ({
     blueprintName,
     projectName,
     stepName,
+    serialNumber,
 }: NotifyDoersInput): Promise<void> => {
     if (!doerIds || doerIds.length === 0) return;
 
@@ -30,11 +35,17 @@ export const notifyDoers = async ({
     const cal = await createCalendar();
     if (cal.isOfficeClosed(today)) return;
 
-    const text = buildNotifyMessage({ blueprintName, projectName, stepName });
+    const doers = await prisma.employee.findMany({
+        where: { ...taskReminderRecipientWhere, id: { in: doerIds } },
+        select: { id: true },
+    });
+    if (doers.length === 0) return;
+
+    const text = buildNotifyMessage({ blueprintName, projectName, stepName, serialNumber });
     const halfDays = await loadHalfDays(today);
 
     await Promise.all(
-        doerIds.map(async (doerId) => {
+        doers.map(async ({ id: doerId }) => {
             try {
                 const schedule = await loadSchedule(doerId);
                 if (!schedule?.phone || !schedule.start_time || !schedule.working_hours) return;
@@ -44,6 +55,7 @@ export const notifyDoers = async ({
 
                 await enqueueNotification({
                     text,
+                    subject: notificationSubject('Task Assigned'),
                     phone: toWhatsappNumber(schedule.phone_code, schedule.phone),
                     email: schedule.email || undefined,
                     expiresInSeconds: NOTIFY_EXPIRY_SECONDS,

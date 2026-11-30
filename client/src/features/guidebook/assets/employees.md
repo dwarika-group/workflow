@@ -259,7 +259,7 @@ A row with an empty Address is not saved.
 | System Owner | Gives the employee full Write access to every module. Off by default. See the rules below. |
 | Generate Attendance | Builds the employee's daily attendance automatically from their activity in the app — see Chapter 7. Off by default. |
 | Birthday Wish | Sends the employee a birthday message on their birthday — see Chapter 6. On by default. |
-| Task Reminders | Sends the employee reminders about their pending Checklists and Chainlists tasks — see Checklists, Chapter 7. On by default. |
+| Task Reminders | Controls pending task reminders, Checklist assignment alerts and Chainlist Notify Doers messages. On by default. See Checklists, Chapter 7. |
 
 Anyone with Write access to Employees can change Generate Attendance, Birthday Wish and Task Reminders.
 

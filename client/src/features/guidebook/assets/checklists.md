@@ -476,38 +476,13 @@ So new occurrences of a repeating task appear in your **Repeating** tab automati
 
 ## 7.2 Pending-Task Reminders
 
-The app checks whether to send reminders every hour. Reminders cover open tasks in **Checklists** and steps waiting for you in **Chainlists**.
+The app checks for reminders at 00:00, 03:00, 06:00, 09:00, 12:00, 15:00, 18:00 and 21:00 in the app’s time zone. You receive reminders only during your shift. An unsent reminder expires at the end of its scheduled hour. Each reminder adds up your open **Checklists** tasks and active **Chainlists** steps, including work due later. Completed work stays out of the count, including tasks waiting for verification. If nothing is pending, there is no reminder.
 
-You get a reminder only when **all** of these are true:
+You receive reminders when **Task Reminders** is on in your employee settings, the office is open and you are on duty. On half days, reminders stop at the end of your shortened shift. You receive no reminders on full-day leave or after your account is deactivated.
 
-- the office is open today;
-- you are not on a full-day leave today;
-- the current time is within your duty hours (the **Start Time** and **Working Hours** on your employee profile);
-- **Task Reminders** is on in your employee settings (it is on by default);
-- your profile has a phone number.
+Reminders arrive on WhatsApp and by email if your profile has an email address. Look for **Task Reminder** in the email subject. A message might read “Reminder: you have 5 pending tasks, don’t forget to complete them before time.”
 
-One item due today or earlier makes reminders hourly. With only future work, reminders come every three hours, starting in the first hour of your shift. Each message counts all pending work, including items due later and tasks waiting for verification. The app skips reminders when there is no pending work.
-
-On a half day, reminders go out only in the first half of your duty hours. This applies to an office half day and to your own half-day leave. For example, with a 10:00 start and 8 working hours, they stop after 14:00.
-
-Where it goes:
-
-- To your WhatsApp number.
-- To your email address too, if your profile has one.
-
-What it says:
-
-- **Checklists** and **Chainlists** come as two separate messages.
-- The Checklists message also says how many tasks you completed are still waiting for their assigner to verify.
-- If you assigned tasks, it says how many are waiting for **your** verification.
-- For example: "Reminder: you have 2 pending tasks in Checklists, don't forget to complete them before time."
-- And: "Reminder: you have 3 pending tasks in Chainlists, don't forget to complete them before time."
-
-Also:
-
-- Counts above 99 show as 99+.
-- A reminder that could not be sent before the next hourly one is dropped, so you never get an old count late.
-- Deactivated employees are not sent reminders.
+If someone assigns you a Checklist task, you receive a separate **Task Assigned** message with the full task name, such as “Assigned: Review the delivery schedule with the site team”. The **Task Reminders** setting controls assignment alerts too.
 
 ---
 

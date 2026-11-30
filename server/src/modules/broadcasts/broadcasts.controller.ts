@@ -30,6 +30,7 @@ export const withdraw = async (req: Request, res: Response) => {
     const { broadcast_id: id } = req.params as unknown as BroadcastParam;
     await withdrawBroadcast(id);
     emitToAll('broadcasts:withdraw', { id });
+    wake();
     return sendSuccess(res).message('Broadcast withdrawn.').send();
 };
 
@@ -37,6 +38,7 @@ export const discontinue = async (req: Request, res: Response) => {
     const { broadcast_id: id } = req.params as unknown as BroadcastParam;
     const broadcast = await discontinueBroadcast(id);
     emitToAll('broadcasts:discontinue', { id });
+    wake();
     return sendSuccess(res).message('Broadcast repeat discontinued.').data(broadcast).send();
 };
 

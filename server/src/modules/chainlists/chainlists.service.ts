@@ -1,3 +1,4 @@
+import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
@@ -176,6 +177,12 @@ interface RawCascadeResult {
     modifiedRow: NewRowEvent | null;
     removedAttachments: TaskAttachment[];
 }
+
+const invalidatePurgedReminderCounts = async (action: CascadeContext['yesAction']): Promise<void> => {
+    if (action === 'PREVIOUS_PURGE' || action === 'RESTART_PURGE') {
+        await redis.del(REMINDER_CHAINLIST_REVISION);
+    }
+};
 
 const finalizeCascadeResult = async (
     projectId: string,
@@ -699,6 +706,9 @@ export const resolveTaskSubmission = async (
             : undefined;
     });
 
+    const action = resolution === 'COMPLETED' ? ctx.yesAction : ctx.noAction;
+    if (!ctx.stepAsyncMode) await invalidatePurgedReminderCounts(action);
+
     return finalizeCascadeResult(existing.project_id, cascadeResult);
 };
 
@@ -747,6 +757,9 @@ export const assignTaskDoer = async (
         serialNumber: existing.row.serial_number,
     };
     const cascadeResult = await resolveChooseDoor(taskId, doerChoice, ctx);
+    if (doerChoice.choice === 'SKIP' && !existing.step.setting_async_mode) {
+        await invalidatePurgedReminderCounts(existing.step.setting_skip_action);
+    }
 
     return finalizeCascadeResult(existing.project_id, cascadeResult);
 };

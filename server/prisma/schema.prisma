@@ -522,17 +522,18 @@ model EmployeeSetting {
 }
 
 model BroadcastMessage {
-  id           String              @id() @default(cuid())
-  employee_id  String
-  employee     Employee            @relation("BroadcastEmployee", fields: [employee_id], references: [id])
-  message      String              @db.VarChar(1000)
-  frequency    RecurringFrequency?
-  cc_family    Boolean             @default(false)
-  scheduled_at DateTime?
-  executed_at  DateTime?
-  created_at   DateTime            @default(now())
-  updated_at   DateTime            @default(now()) @updatedAt()
-  recipients   Broadcast[]
+  id            String              @id() @default(cuid())
+  employee_id   String
+  employee      Employee            @relation("BroadcastEmployee", fields: [employee_id], references: [id])
+  message       String              @db.VarChar(1000)
+  frequency     RecurringFrequency?
+  cc_family     Boolean             @default(false)
+  serial_number Int                 @unique() @default(autoincrement())
+  scheduled_at  DateTime?
+  executed_at   DateTime?
+  created_at    DateTime            @default(now())
+  updated_at    DateTime            @default(now()) @updatedAt()
+  recipients    Broadcast[]
 
   @@index([scheduled_at])
   @@index([created_at])

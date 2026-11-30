@@ -8,13 +8,28 @@ const fake = vi.hoisted(() => ({
     enqueue: vi.fn(),
     emit: vi.fn(),
     logError: vi.fn(),
+    cache: new Map<string, string>(),
+    nextRevision: 0,
 }));
 
 vi.mock('config/database.config', () => ({
     prisma: { broadcastMessage: { findMany: fake.findMany, findFirst: fake.findFirst, updateMany: fake.updateMany } },
 }));
 vi.mock('config/cache.config', () => ({
-    redis: { del: vi.fn().mockResolvedValue(1) },
+    redis: {
+        del: async (key: string) => Number(fake.cache.delete(key)),
+        get: async (key: string) => fake.cache.get(key) ?? null,
+        set: async (key: string, value: string) => fake.cache.set(key, value),
+    },
+    getCacheRevision: async (key: string) => {
+        const cached = fake.cache.get(key);
+        if (cached) return cached;
+        const revision = String(++fake.nextRevision);
+        fake.cache.set(key, revision);
+        return revision;
+    },
+    singleFlight: (_key: string, load: () => Promise<unknown>) => load(),
+    jitter: (ttl: number) => ttl,
     REDIS_TTL: 3600,
     PAGE_SIZE: 100,
 }));
@@ -36,6 +51,7 @@ const recipient = {
 const scheduled = (id: string, scheduledAt: number, frequency: Frequency | null = null) => ({
     id,
     message: id,
+    serial_number: 12,
     cc_family: false,
     scheduled_at: new Date(scheduledAt),
     executed_at: null as Date | null,
@@ -51,20 +67,22 @@ beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(timestamp);
     broadcasts = [];
+    fake.cache.clear();
+    fake.nextRevision = 0;
+    vi.stubEnv('ORG_NAME', 'Example Org');
 
-    fake.findMany.mockImplementation(async ({ where }) =>
-        where.executed_at === null
-            ? broadcasts.filter((row) => !row.executed_at && row.scheduled_at <= where.OR[1].scheduled_at.lte)
-            : broadcasts.filter((row) => row.executed_at && row.frequency),
-    );
-    fake.findFirst.mockImplementation(
-        async ({ where }) =>
-            broadcasts
-                .filter((row) => !row.executed_at && row.scheduled_at > where.scheduled_at.gt)
-                .sort((a, b) => a.scheduled_at.getTime() - b.scheduled_at.getTime())[0] ?? null,
-    );
+    fake.findMany.mockImplementation(async () => broadcasts.filter((row) => !row.executed_at || row.frequency));
+    const matchesState = (
+        row: ReturnType<typeof scheduled>,
+        where: { id: string; executed_at: Date | null; frequency: Frequency | null },
+    ) =>
+        row.id === where.id &&
+        row.executed_at?.getTime() === where.executed_at?.getTime() &&
+        row.frequency === where.frequency;
+
+    fake.findFirst.mockImplementation(async ({ where }) => broadcasts.find((row) => matchesState(row, where)) ?? null);
     fake.updateMany.mockImplementation(async ({ where, data }) => {
-        const row = broadcasts.find((item) => item.id === where.id && item.executed_at === where.executed_at);
+        const row = broadcasts.find((item) => matchesState(item, where));
         if (!row) return { count: 0 };
         row.executed_at = data.executed_at;
         return { count: 1 };
@@ -75,6 +93,7 @@ beforeEach(() => {
 afterEach(() => {
     vi.clearAllTimers();
     vi.useRealTimers();
+    vi.unstubAllEnvs();
 });
 
 describe('broadcast scheduler', () => {
@@ -88,10 +107,12 @@ describe('broadcast scheduler', () => {
         await vi.advanceTimersByTimeAsync(1);
         expect(fake.enqueue).toHaveBeenCalledExactlyOnceWith({
             text: 'scheduled',
+            subject: 'Broadcast #12 — Example Org',
             phone: '15555551111',
             email: undefined,
         });
         expect(broadcasts[0]!.executed_at?.getTime()).toBe(timestamp + 91_000);
+        expect(fake.findMany).toHaveBeenCalledOnce();
     });
 
     it('replaces the timer when an earlier broadcast is saved while the job is scanning', async () => {
@@ -101,6 +122,8 @@ describe('broadcast scheduler', () => {
         const { start, wake } = await import('modules/broadcasts/broadcasts.job');
 
         start();
+        await vi.advanceTimersByTimeAsync(0);
+        fake.cache.delete('broadcasts:schedule:revision');
         broadcasts.push(scheduled('sooner', timestamp + 90_000));
         wake();
         completeScan([]);
@@ -108,6 +131,17 @@ describe('broadcast scheduler', () => {
         expect(fake.enqueue.mock.calls.map(([item]) => item.text)).toEqual(['sooner']);
         await vi.advanceTimersByTimeAsync(510_000);
         expect(fake.enqueue.mock.calls.map(([item]) => item.text)).toEqual(['sooner', 'later']);
+    });
+
+    it('reuses the schedule across idle hourly checks without querying recipients', async () => {
+        broadcasts.push(scheduled('later', timestamp + 4 * 60 * 60_000));
+        const { start } = await import('modules/broadcasts/broadcasts.job');
+
+        start();
+        await vi.advanceTimersByTimeAsync(3 * 60 * 60_000);
+        expect(fake.findMany).toHaveBeenCalledOnce();
+        expect(fake.findFirst).not.toHaveBeenCalled();
+        expect(fake.enqueue).not.toHaveBeenCalled();
     });
 
     it('retries a temporarily unavailable database without dropping an overdue broadcast', async () => {

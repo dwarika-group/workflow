@@ -48,7 +48,7 @@ export const EMPLOYEE_SETTINGS = [
     {
         key: 'taskReminders',
         name: 'Task Reminders',
-        description: 'Remind them of pending Checklists and Chainlists',
+        description: 'Send task reminders and assignment alerts',
     },
 ] as const satisfies readonly SettingDef[];
 

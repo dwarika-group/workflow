@@ -4,7 +4,7 @@ import { err } from 'util/errors.util';
 
 const OTP_TTL = 300;
 export const formatOtpMessage = (purpose: string, code: string) =>
-    `${purpose}: OTP is ${code}, valid for ${OTP_TTL / 60} minutes - do not share it with anyone.`;
+    `${purpose}: OTP is ${code}, valid for ${OTP_TTL / 60} minutes — do not share it with anyone.`;
 const MAX_ATTEMPTS = 3;
 const MAX_REQUESTS = 3;
 

@@ -1,10 +1,12 @@
 import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
+import { cachedNotificationCheck } from 'util/notificationCache.util';
+import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { emitToAll } from 'core/emitter';
 import logger from 'util/logger.util';
 import { JOB_RETRY_MS, scheduleByDeadline } from 'job/manager.job';
-import { BROADCAST_KEY } from './broadcasts.constants';
+import { BROADCAST_KEY, BROADCAST_SCHEDULE_REVISION } from './broadcasts.constants';
 import { getNextRepeatAt } from './broadcasts.schedule';
 import { invalidateBroadcastIds, dropBroadcastSearchCache } from './broadcasts.service';
 
@@ -13,6 +15,7 @@ const RESCAN_MS = 60 * 60 * 1000;
 const DUE_SELECT = {
     id: true,
     message: true,
+    serial_number: true,
     cc_family: true,
     executed_at: true,
     scheduled_at: true,
@@ -32,38 +35,48 @@ const DUE_SELECT = {
     },
 };
 
+const loadBroadcastSchedule = () =>
+    cachedNotificationCheck('broadcasts:schedule', [BROADCAST_SCHEDULE_REVISION], async () => {
+        const rows = await prisma.broadcastMessage.findMany({
+            where: {
+                OR: [{ executed_at: null }, { frequency: { not: null }, scheduled_at: { not: null } }],
+            },
+            select: { id: true, scheduled_at: true, executed_at: true, frequency: true },
+        });
+        return rows.map((row) => ({
+            ...row,
+            scheduled_at: row.scheduled_at?.toISOString() ?? null,
+            executed_at: row.executed_at?.toISOString() ?? null,
+        }));
+    });
+
 const dispatchDue = async (): Promise<number> => {
     const now = new Date();
-    const [due, nextScheduled, repeating] = await Promise.all([
-        prisma.broadcastMessage.findMany({
-            where: {
-                OR: [{ scheduled_at: null }, { scheduled_at: { lte: now } }],
-                executed_at: null,
-            },
-            select: DUE_SELECT,
-        }),
-        prisma.broadcastMessage.findFirst({
-            where: { executed_at: null, scheduled_at: { gt: now } },
-            orderBy: { scheduled_at: 'asc' },
-            select: { scheduled_at: true },
-        }),
-        prisma.broadcastMessage.findMany({
-            where: { frequency: { not: null }, executed_at: { not: null }, scheduled_at: { not: null } },
-            select: DUE_SELECT,
-        }),
-    ]);
+    const schedule = await loadBroadcastSchedule();
+    let nextAt = Infinity;
 
-    let nextAt = nextScheduled?.scheduled_at?.getTime() ?? Infinity;
-    for (const broadcast of repeating) {
-        const { scheduled_at, frequency, executed_at } = broadcast;
-        if (!scheduled_at || !frequency || !executed_at) continue;
-        const occurrence = getNextRepeatAt(scheduled_at, frequency, executed_at);
-        if (occurrence <= now) due.push(broadcast);
-        else nextAt = Math.min(nextAt, occurrence.getTime());
-    }
+    for (const entry of schedule) {
+        const planned = entry.scheduled_at ? new Date(entry.scheduled_at) : null;
+        const executed = entry.executed_at ? new Date(entry.executed_at) : null;
+        const occurrence =
+            executed && planned && entry.frequency ? getNextRepeatAt(planned, entry.frequency, executed) : planned;
 
-    for (const broadcast of due) {
+        if (occurrence && occurrence > now) {
+            nextAt = Math.min(nextAt, occurrence.getTime());
+            continue;
+        }
+
         try {
+            const broadcast = await prisma.broadcastMessage.findFirst({
+                where: { id: entry.id, executed_at: executed, scheduled_at: planned, frequency: entry.frequency },
+                select: DUE_SELECT,
+            });
+            if (!broadcast) {
+                await redis.del(BROADCAST_SCHEDULE_REVISION);
+                nextAt = Math.min(nextAt, Date.now() + JOB_RETRY_MS);
+                continue;
+            }
+
             const employees =
                 broadcast.recipients.length === 0
                     ? await prisma.employee.findMany({
@@ -103,6 +116,7 @@ const dispatchDue = async (): Promise<number> => {
                 where: { id: broadcast.id, executed_at: broadcast.executed_at, frequency: broadcast.frequency },
                 data: { executed_at: sentAt },
             });
+            await redis.del(BROADCAST_SCHEDULE_REVISION);
             if (claimed.count === 0) {
                 nextAt = Math.min(nextAt, Date.now() + JOB_RETRY_MS);
                 continue;
@@ -113,7 +127,14 @@ const dispatchDue = async (): Promise<number> => {
             }
 
             const results = await Promise.all(
-                recipients.map((r) => enqueueNotification({ text: broadcast.message, phone: r.phone, email: r.email })),
+                recipients.map((r) =>
+                    enqueueNotification({
+                        text: broadcast.message,
+                        subject: notificationSubject(`Broadcast #${broadcast.serial_number}`),
+                        phone: r.phone,
+                        email: r.email,
+                    }),
+                ),
             );
             if (!results.some(Boolean)) {
                 logger.warn(`[BroadcastJob] ${broadcast.id} had no reachable recipients.`);
@@ -126,7 +147,7 @@ const dispatchDue = async (): Promise<number> => {
             ]);
             emitToAll('broadcasts:send', { id: broadcast.id, executed_at: sentAt.toISOString() });
         } catch (e) {
-            logger.error(`[BroadcastJob] Failed for ${broadcast.id}: ${(e as Error).message}`);
+            logger.error(`[BroadcastJob] Failed for ${entry.id}: ${(e as Error).message}`);
             nextAt = Math.min(nextAt, Date.now() + JOB_RETRY_MS);
         }
     }

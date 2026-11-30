@@ -20,7 +20,7 @@ const fake = vi.hoisted(() => ({
     employee: null as TestEmployee | null,
     values: new Map<string, string>(),
     deadlines: new Map<string, number>(),
-    notifications: [] as { text: string; phone: string; email: string }[],
+    notifications: [] as { text: string; phone: string; email: string; subject: string }[],
     deletedKeys: [] as string[],
     writes: vi.fn(),
     emitToUser: vi.fn(),
@@ -166,7 +166,7 @@ vi.mock('config/cache.config', () => {
     };
 });
 vi.mock('util/notification.util', () => ({
-    enqueueNotification: async (notification: { text: string; phone: string; email: string }) => {
+    enqueueNotification: async (notification: { text: string; phone: string; email: string; subject: string }) => {
         fake.notifications.push(notification);
     },
     toWhatsappNumber: (code: string, phone: string) => `${code}${phone}`,
@@ -354,14 +354,16 @@ describe('OTP verification for PIN changes', () => {
         ['reset', 'Forgot PIN'],
         ['change', 'Change PIN'],
         ['remove', 'Remove PIN'],
-    ] as const)('labels the %s OTP with its action', async (action, prefix) => {
+    ] as const)('labels the %s OTP message and email subject with its action', async (action, prefix) => {
+        vi.stubEnv('ORG_NAME', 'Example Org');
         if (action === 'setup') {
             fake.employee!.pin_hash = null;
             fake.employee!.pin_updated_at = null;
         }
         const code = await requestCode(action);
+        expect(fake.notifications[0]?.subject).toBe(`${prefix} — Example Org`);
         expect(fake.notifications[0]?.text).toBe(
-            `${prefix}: OTP is ${code}, valid for 5 minutes - do not share it with anyone.`,
+            `${prefix}: OTP is ${code}, valid for 5 minutes — do not share it with anyone.`,
         );
     });
 

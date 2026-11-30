@@ -2,6 +2,7 @@ import { redis, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { invalidateUser } from 'util/token.util';
 import { shapePinMetadata } from 'util/pin.util';
+import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { DETAIL_KEY, EMPLOYEE_KEY, SEARCH_ALL_PATTERN } from 'modules/employees/employees.constants';
 import { formatOtpMessage, issueCode, verify } from '../otp/otp.store';
@@ -87,6 +88,7 @@ export const requestPinOtp = async (id: string, device: string, action: PinActio
     const { code, expiresAt } = await issueCode(otpScope(id, device, action), version);
     await enqueueNotification({
         text: formatOtpMessage(PIN_OTP_PREFIX[action], code),
+        subject: notificationSubject(PIN_OTP_PREFIX[action]),
         phone: toWhatsappNumber(employee.phone_code, employee.phone),
         email: employee.email || undefined,
         expiresInSeconds: expiresAt - Math.floor(Date.now() / 1000),

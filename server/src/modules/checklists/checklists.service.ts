@@ -1,10 +1,15 @@
 import type { Prisma } from '@prisma/client';
+import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
+import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
+import { notificationSubject } from 'util/notificationSubject.util';
+import logger from 'util/logger.util';
 import { getDueDates } from 'util/repeating.util';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import { toZonedUTCDay, isWithinWorkingHours } from 'util/timezone.util';
 import { err } from 'util/errors.util';
 import { UNPLANNED_IDS_KEY, DELEGATED_IDS_KEY, REPEATING_IDS_KEY } from './checklists.constants';
+import { taskReminderRecipientWhere } from './reminder.constants';
 import { BLUEPRINT_IDS_KEY } from './repeating/repeating.constants';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import {
@@ -147,6 +152,34 @@ const createOne = async (
     };
 };
 
+const notifyAssignedTasks = async (assignerId: string, results: CreateOneResult[]): Promise<void> => {
+    const assignments = results.flatMap((result) =>
+        result.type === 'task' && result.data.doer_id !== assignerId ? [result.data] : [],
+    );
+    if (assignments.length === 0) return;
+
+    const recipients = await prisma.employee.findMany({
+        where: { ...taskReminderRecipientWhere, id: { in: [...new Set(assignments.map((task) => task.doer_id))] } },
+        select: { id: true, phone_code: true, phone: true, email: true },
+    });
+    const recipientsById = new Map(recipients.map((recipient) => [recipient.id, recipient]));
+    await Promise.all(
+        assignments.map(async (task) => {
+            const recipient = recipientsById.get(task.doer_id);
+            if (!recipient) return;
+
+            await enqueueNotification({
+                text: `Assigned: ${task.name}`,
+                subject: notificationSubject('Task Assigned'),
+                phone: toWhatsappNumber(recipient.phone_code, recipient.phone),
+                email: recipient.email || undefined,
+                expiresInSeconds: 60 * 60,
+                wakeImmediately: true,
+            });
+        }),
+    );
+};
+
 export const createTasks = async (assignerId: string, items: CreateItem[], isWrite: boolean): Promise<CreateResult> => {
     const results: CreateOneResult[] = [];
     await runTransaction(async (tx) => {
@@ -188,6 +221,10 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
         ...[...employeeIds].map((id) => dropEmployeeCache(id)),
         ...[...analyzeEmployeeIds].map((id) => invalidateAnalyze(id)),
     ]);
+
+    await notifyAssignedTasks(assignerId, results).catch((error: Error) => {
+        logger.error(`[Checklists] Failed to notify assigned doers: ${error.message}`);
+    });
 
     return { results, analyzeEmployeeIds: [...analyzeEmployeeIds] };
 };

@@ -55,6 +55,7 @@ export interface NewRowEvent {
 export interface CascadeNotification {
     doerIds: string[];
     stepName: string;
+    serialNumber: number;
     blueprintName: string;
     projectName: string;
 }
@@ -156,15 +157,18 @@ const buildNotification = ({
     step,
     blueprintName,
     projectName,
+    serialNumber,
     doerIds,
 }: {
     step: CascadeStep;
     blueprintName: string;
     projectName: string;
+    serialNumber: number;
     doerIds: string[];
 }): CascadeNotification => ({
     doerIds,
     stepName: step.name,
+    serialNumber,
     blueprintName,
     projectName,
 });
@@ -201,6 +205,7 @@ export async function activateStep(tx: Client, ctx: CascadeContext, state: Casca
                     step,
                     blueprintName: ctx.blueprintName!,
                     projectName: ctx.projectName!,
+                    serialNumber: ctx.serialNumber!,
                     doerIds,
                 }),
             );

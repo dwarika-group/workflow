@@ -4,7 +4,7 @@ interface GuideDefinition {
     key: string;
     title: string;
     description: string;
-    date: string;
+    date: string | null;
     file: string;
     chapters: number;
     type: 'basics' | 'others' | 'changelog';
@@ -47,7 +47,7 @@ const guides: GuideDefinition[] = [
         title: 'Checklists',
         description:
             'Create, assign and track one-time and repeating tasks. Set due dates, complete your work and review tasks you delegated.',
-        date: '25-11-2026',
+        date: '30-11-2026',
         file: 'checklists.md',
         chapters: 8,
         type: 'basics',
@@ -69,7 +69,7 @@ const guides: GuideDefinition[] = [
         title: 'Pipelines',
         description:
             'Build reusable blueprints with steps and forms. Choose who does each step and set up projects to run once or on a schedule.',
-        date: '25-11-2026',
+        date: '30-11-2026',
         file: 'pipelines.md',
         chapters: 7,
         type: 'others',
@@ -102,7 +102,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Add employees and manage their profiles, documents and permissions. See who is online and update account access as needed.',
-        date: '25-11-2026',
+        date: '30-11-2026',
         file: 'employees.md',
         chapters: 7,
         type: 'basics',
@@ -113,7 +113,7 @@ const guides: GuideDefinition[] = [
         title: 'Broadcasts',
         description:
             'Send announcements now, schedule them for later or set them to repeat. Choose who gets each message and review past sends.',
-        date: '25-11-2026',
+        date: '30-11-2026',
         file: 'broadcasts.md',
         chapters: 4,
         type: 'others',
@@ -129,6 +129,16 @@ const guides: GuideDefinition[] = [
         chapters: 6,
         type: 'others',
         permission: 'TIMETABLES',
+    },
+    {
+        key: 'release-5',
+        title: 'Release 5',
+        description:
+            'Get alerts when work is assigned, see one combined pending task reminder and recognize notifications by their email subjects.',
+        date: null,
+        file: 'release-5.md',
+        chapters: 4,
+        type: 'changelog',
     },
     {
         key: 'release-4',

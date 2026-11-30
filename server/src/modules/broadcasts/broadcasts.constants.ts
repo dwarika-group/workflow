@@ -4,6 +4,7 @@ import type { ListQuery } from './broadcasts.validation';
 type Order = ListQuery['order'];
 
 export const IDS_KEY = (year: number, order: Order): string => `broadcasts:list:${year}:${order}`;
+export const BROADCAST_SCHEDULE_REVISION = 'broadcasts:schedule:revision';
 export const IDS_ALL_PATTERN = 'broadcasts:list:*';
 export const BROADCAST_KEY = (id: string): string => `broadcasts:${id}`;
 export { REDIS_TTL, PAGE_SIZE };

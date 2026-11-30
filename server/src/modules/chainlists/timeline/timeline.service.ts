@@ -1,3 +1,4 @@
+import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, scanKeys, getCacheRevision } from 'config/cache.config';
 import { buildYearWhere, paginate } from 'util/search.util';
 import { paginateRows } from 'util/list.util';
@@ -192,6 +193,7 @@ export const removeRow = async (
     const updatedTasks = await deleteTimelineRowWithReversal(row);
 
     await Promise.all([
+        redis.del(REMINDER_CHAINLIST_REVISION),
         invalidateTimeline(row.project_id),
         deleteAllChainlistFiles('form', formUrls),
         deleteAllChainlistFiles('task', taskFileUrls),

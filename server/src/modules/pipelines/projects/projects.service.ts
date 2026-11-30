@@ -1,4 +1,5 @@
 import { prisma } from 'config/database.config';
+import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, scanKeys, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { matchesAny } from 'util/search.util';
 import { EMPTY_PAGE, paginateRows } from 'util/list.util';
@@ -61,7 +62,8 @@ const invalidateWorkspaceCaches = async (blueprintIds: string[]): Promise<void> 
     if (keys.length > 0) await redis.del(...keys);
 };
 
-export const invalidateProject = () => redis.del(PROJECT_LIST_REVISION_KEY, PROJECTS_ALL_KEY);
+export const invalidateProject = () =>
+    redis.del(PROJECT_LIST_REVISION_KEY, PROJECTS_ALL_KEY, REMINDER_CHAINLIST_REVISION);
 
 export const broadcastProjectUpdate = async (id: string): Promise<void> => {
     await invalidateProject();

@@ -20,17 +20,21 @@ export const rawModules = import.meta.glob('../../assets/*.md', {
     import: 'default',
 }) as Record<string, () => Promise<string>>;
 
+const formatGuideDate = (date: string | null): string => {
+    if (!date) return 'Unreleased';
+    const [day, month, year] = date.split('-');
+    return dayjs(`${year}-${month}-${day}`).format('ddd MMM D, YYYY');
+};
+
 export function buildGuides(permissions?: Permission[]): GuidebookItemData[] {
     return indexData
         .filter((entry) => hasModuleAccess(permissions, entry.permission))
         .map((entry) => {
-            const [dd, mm, yyyy] = entry.date.split('-');
-            const dateLabel = dayjs(`${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`).format('ddd MMM D, YYYY');
             return {
                 key: entry.key,
                 title: entry.title,
                 description: entry.description,
-                dateLabel,
+                dateLabel: formatGuideDate(entry.date),
                 chapterCount: entry.chapters,
                 type: entry.type,
             };

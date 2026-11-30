@@ -1,5 +1,6 @@
 import { err } from 'util/errors.util';
 import { buildUserShape } from 'util/user.util';
+import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import type { RequestOtpResult, VerifyOtpResult } from './otp.types';
 import { formatOtpMessage, issueCode, verify } from './otp.store';
@@ -18,6 +19,7 @@ export const issueOtp = async (phone: string): Promise<RequestOtpResult> => {
     const { code, expiresAt } = await issueCode(phone);
     await enqueueNotification({
         text: formatOtpMessage('Signin', code),
+        subject: notificationSubject('Signin OTP'),
         phone: toWhatsappNumber(user.phone_code, phone),
         email: user.email || undefined,
         expiresInSeconds: expiresAt - Math.floor(Date.now() / 1000),

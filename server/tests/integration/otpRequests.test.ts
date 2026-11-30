@@ -4,10 +4,10 @@ import { issueOtp, signinWithOtp } from 'modules/authenticate/otp/otp.service';
 import { verify } from 'modules/authenticate/otp/otp.store';
 import { createScope, createEmployee } from '../fixtures';
 
-const sent = vi.hoisted(() => [] as { phone: string; text: string }[]);
+const sent = vi.hoisted(() => [] as { phone: string; text: string; subject?: string }[]);
 
 vi.mock('util/notification.util', () => ({
-    enqueueNotification: (message: { phone: string; text: string }) => {
+    enqueueNotification: (message: { phone: string; text: string; subject?: string }) => {
         sent.push(message);
         return Promise.resolve(true);
     },
@@ -79,6 +79,7 @@ describe('OTP replacement and quotas', () => {
     });
 
     it('signs in with the latest code using the real employee lookup', async () => {
+        vi.stubEnv('ORG_NAME', 'Example Org');
         vi.stubEnv('JWT_ACCESS_SECRET', 'otp-integration-access');
         vi.stubEnv('JWT_REFRESH_SECRET', 'otp-integration-refresh');
         const phone = await registeredPhone();
@@ -86,6 +87,7 @@ describe('OTP replacement and quotas', () => {
         const device = 'otp-integration-device';
         try {
             await issueOtp(phone);
+            expect(sent.find((message) => message.phone === phone)?.subject).toBe('Signin OTP — Example Org');
             const result = await signinWithOtp(phone, (await codeOf(phone))!, device);
             expect(result.data.employee).toMatchObject({ id: employeeId, phone, phone_code: '+1' });
             expect(result.auth.access_token).toBeTruthy();

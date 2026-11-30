@@ -1,10 +1,9 @@
 export const SPACING_UNIT_PX = 8;
-export const MOBILE_MAX_ITEM_WIDTH = 180;
-const MOBILE_SHRINK_THRESHOLD = 400;
-
-export function getEffectiveMinItemWidth(minItemWidth: number, isMobile: boolean): number {
-    if (!isMobile || minItemWidth > MOBILE_SHRINK_THRESHOLD) return minItemWidth;
-    return Math.min(minItemWidth, MOBILE_MAX_ITEM_WIDTH);
+export function getResponsiveGridColumns(minItemWidth: number, mode: 'auto-fill' | 'auto-fit' = 'auto-fill') {
+    return {
+        xs: 'minmax(0, 1fr)',
+        sm: `repeat(${mode}, minmax(min(${minItemWidth}px, 100%), 1fr))`,
+    };
 }
 
 export type MasonryKey = string | number;
@@ -22,7 +21,8 @@ export interface MasonryDeal<T> {
 const MAX_COLUMN_SKEW = 3;
 const SHORT_LIST_PER_COLUMN = 4;
 
-export function getMasonryColumnCount(width: number, gapPx: number, minItemWidth: number): number {
+export function getMasonryColumnCount(width: number, gapPx: number, minItemWidth: number, isCompact = false): number {
+    if (isCompact) return 1;
     return Math.max(1, Math.floor((width + gapPx) / (minItemWidth + gapPx)) || 1);
 }
 

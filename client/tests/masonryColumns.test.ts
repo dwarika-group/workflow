@@ -1,10 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { dealMasonryColumns, getMasonryColumnCount, isSameMasonryPlacement } from 'layouts/grid.model';
+import {
+    dealMasonryColumns,
+    getMasonryColumnCount,
+    getResponsiveGridColumns,
+    isSameMasonryPlacement,
+} from 'layouts/grid.model';
 
 const ids = (count: number, prefix = 'c') => Array.from({ length: count }, (_, i) => `${prefix}${i}`);
 const identity = (item: string) => item;
 const columnIds = (deal: ReturnType<typeof dealMasonryColumns<string>>) =>
     deal.columns.map((column) => column.map((entry) => entry.item));
+
+describe('responsive card grids', () => {
+    it('uses one CSS grid column on compact screens and fits cards at wider breakpoints', () => {
+        expect(getResponsiveGridColumns(385)).toEqual({
+            xs: 'minmax(0, 1fr)',
+            sm: 'repeat(auto-fill, minmax(min(385px, 100%), 1fr))',
+        });
+        expect(getResponsiveGridColumns(260, 'auto-fit').xs).toBe('minmax(0, 1fr)');
+    });
+
+    it('uses one masonry column on compact screens even when two cards could fit', () => {
+        expect(getMasonryColumnCount(400, 12, 180, true)).toBe(1);
+        expect(getMasonryColumnCount(400, 12, 180)).toBe(2);
+    });
+});
 
 describe('getMasonryColumnCount', () => {
     it('fits as many minimum-width columns as the row has room for, counting the gaps', () => {

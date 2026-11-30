@@ -5,13 +5,7 @@ import { useIsCompactScreen } from 'hooks/useResponsive';
 import { APP_SPACING } from 'config/theme';
 import type { VirtualizedGridProps } from 'providers/LayoutProvider/LayoutProvider.types';
 import { computeFabVisible, fabScrollSignal, useListBottomClearance } from './PageLayout/PageLayout.viewmodel';
-import {
-    SPACING_UNIT_PX,
-    dealMasonryColumns,
-    getEffectiveMinItemWidth,
-    getMasonryColumnCount,
-    isSameMasonryPlacement,
-} from './grid.model';
+import { SPACING_UNIT_PX, dealMasonryColumns, getMasonryColumnCount, isSameMasonryPlacement } from './grid.model';
 import type { MasonryKey } from './grid.model';
 
 interface Placement {
@@ -37,7 +31,6 @@ export function VirtualizedMasonryGrid<T>({
     const gapPx = (isMobile ? APP_SPACING.xs : gap) * SPACING_UNIT_PX;
     const fabClearancePx = useListBottomClearance(!!hasFab);
     const bottomInsetPx = hasFab ? fabClearancePx : (isMobile ? APP_SPACING.xs : px) * SPACING_UNIT_PX;
-    const effectiveMinItemWidth = getEffectiveMinItemWidth(minItemWidth, isMobile);
 
     const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
     const rowRef = useRef<HTMLDivElement>(null);
@@ -67,7 +60,7 @@ export function VirtualizedMasonryGrid<T>({
         return () => observer.disconnect();
     }, []);
 
-    const columnCount = getMasonryColumnCount(rowWidth, gapPx, effectiveMinItemWidth);
+    const columnCount = getMasonryColumnCount(rowWidth, gapPx, minItemWidth, isMobile);
     const keyOf = (item: T, index: number): MasonryKey => (getKey ? getKey(item, index) : index);
     const deal = dealMasonryColumns(
         items,

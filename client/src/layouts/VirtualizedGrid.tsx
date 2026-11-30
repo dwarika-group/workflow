@@ -7,7 +7,7 @@ import type { GridListProps } from 'react-virtuoso';
 import { APP_SPACING } from 'config/theme';
 import type { VirtualizedGridProps } from 'providers/LayoutProvider/LayoutProvider.types';
 import { computeFabVisible, fabScrollSignal, useListBottomClearance } from './PageLayout/PageLayout.viewmodel';
-import { SPACING_UNIT_PX, getEffectiveMinItemWidth } from './grid.model';
+import { SPACING_UNIT_PX, getResponsiveGridColumns } from './grid.model';
 
 interface GridContext {
     header?: ReactNode;
@@ -31,7 +31,7 @@ const GridList = forwardRef<HTMLDivElement, GridListProps & { context: GridConte
             ref={ref}
             sx={{
                 display: 'grid',
-                gridTemplateColumns: `repeat(auto-fill, minmax(min(${minItemWidth}px, 100%), 1fr))`,
+                gridTemplateColumns: getResponsiveGridColumns(minItemWidth),
                 alignItems: 'stretch',
                 gap: { xs: APP_SPACING.xs, sm: gap },
                 px: { xs: APP_SPACING.xs, sm: padding },
@@ -61,7 +61,6 @@ export function VirtualizedGrid<T>({
     const isMobile = useIsCompactScreen();
     const fabClearancePx = useListBottomClearance(!!hasFab);
     const mbPx = hasFab ? fabClearancePx : (isMobile ? APP_SPACING.xs : px) * SPACING_UNIT_PX;
-    const effectiveMinItemWidth = getEffectiveMinItemWidth(minItemWidth, isMobile);
 
     const handleEndReached = () => {
         if (!onLoadMore || !hasNextPage || fetchingRef.current) return;
@@ -95,7 +94,7 @@ export function VirtualizedGrid<T>({
             endReached={handleEndReached}
             scrollerRef={scrollerRef}
             computeItemKey={(index, item) => (getKey ? getKey(item, index) : index)}
-            context={{ header, gap, padding: px, minItemWidth: effectiveMinItemWidth, bottomInset: mbPx }}
+            context={{ header, gap, padding: px, minItemWidth, bottomInset: mbPx }}
             components={header ? { List: GridList, Header: GridHeader } : { List: GridList }}
             itemContent={(index, item) => renderItem(item, index)}
         />

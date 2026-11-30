@@ -1,4 +1,5 @@
 import { Box, Stack } from '@mui/material';
+import { getResponsiveGridColumns } from 'layouts/grid.model';
 import { PageLayout, useListBottomClearance } from 'layouts/PageLayout';
 import EmptyVector from 'features/performance/shared/vector/EmptyVector';
 import { GradeCard } from 'features/performance/analyze/widget/GradeCard';
@@ -127,7 +128,7 @@ export default function AnalyzeLayout() {
                         <Box
                             sx={{
                                 display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))',
+                                gridTemplateColumns: getResponsiveGridColumns(260, 'auto-fit'),
                                 gap: APP_SPACING,
                             }}
                         >

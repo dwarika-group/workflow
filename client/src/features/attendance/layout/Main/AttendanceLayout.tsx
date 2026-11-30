@@ -5,6 +5,7 @@ import { EmployeeCard } from 'features/attendance/records/widget/EmployeeCard';
 import { AttendanceSummaryCard } from 'features/attendance/records/widget/AttendanceSummaryCard';
 import { AttendanceItemRecord } from 'features/attendance/records/record';
 import { DeviceItemRecord } from 'features/attendance/devices/record/Device';
+import { getResponsiveGridColumns } from 'layouts/grid.model';
 import { PageLayout } from 'layouts/PageLayout';
 import { AttendanceAveragesCard, ConfirmDialog, ContentDialog } from 'components';
 import { FilterDialog } from 'features/attendance/records/dialog/Filter';
@@ -263,7 +264,7 @@ export default function AttendanceLayout() {
                             <Box
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(385px, 100%), 1fr))',
+                                    gridTemplateColumns: getResponsiveGridColumns(385, 'auto-fit'),
                                     gap: APP_SPACING,
                                 }}
                             >

@@ -1,3 +1,4 @@
+import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
 import { useState, useEffect, useMemo, useCallback, useRef, startTransition } from 'react';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useIdSet } from 'hooks/useIdSet';
@@ -30,8 +31,9 @@ export function useTimetableLayoutViewModel() {
     const { enqueue } = useToastContext();
     const { page } = useNavigationContext();
     const appBar = useAppBar('TIMETABLES');
-    const { query, filters, register, setEnabled, setHintText, setHistorySource } = appBar.search;
+    const { query: draftQuery, onSearch, filters, register, setEnabled, setHintText, setHistorySource } = appBar.search;
     const { setFakeBusy } = appBar;
+    const query = useSubmittedSearch(draftQuery, onSearch, setFakeBusy);
     const { employees: employeeRecords, getEmployeeById } = useEmployeeContext();
     const { canWrite, writeLocked } = useModuleMode('TIMETABLES');
 
@@ -98,15 +100,6 @@ export function useTimetableLayoutViewModel() {
         setHistorySource(tab);
         return () => setHistorySource(null);
     }, [page, tab, activeTabConfig, setEnabled, setHintText, setHistorySource]);
-
-    const isFirstQueryRef = useRef(true);
-    useEffect(() => {
-        if (isFirstQueryRef.current) {
-            isFirstQueryRef.current = false;
-            return;
-        }
-        setFakeBusy();
-    }, [query, setFakeBusy]);
 
     const hasOpenedRef = useRef(false);
     useEffect(() => {

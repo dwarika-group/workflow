@@ -35,6 +35,11 @@ export function getAvailableTimeOptions<T extends { value: string; label: string
     return isToday(date) ? options.filter((o) => Number(o.value.slice(0, 2)) > now.hour()) : [...options];
 }
 
+export function getPlanningDateRange(): { minDate: Dayjs; maxDate: Dayjs } {
+    const today = zonedDayjs().startOf('day');
+    return { minDate: today.subtract(7, 'day'), maxDate: today.add(2, 'month') };
+}
+
 export function getDateDialogRange(): { minDate: Dayjs; maxDate: Dayjs } {
     return { minDate: zonedDayjs().add(1, 'day'), maxDate: zonedDayjs().add(7, 'day') };
 }

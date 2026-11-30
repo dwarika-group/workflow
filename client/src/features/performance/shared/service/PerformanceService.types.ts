@@ -51,6 +51,7 @@ export type DetailStatus = 'PENDING' | 'DELAYED';
 export interface DetailItem {
     id: string;
     name: string;
+    serial_number: number | null;
     source: string;
     planned_at: string;
     status: DetailStatus;

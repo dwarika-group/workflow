@@ -4,12 +4,14 @@ import { TimetableService } from 'features/timetables/shared';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
+import dayjs, { getPlanningDateRange } from 'utils/dayjs';
 import { jsonEqual, replaceByIdStable } from 'utils/pagination';
 import {
     getCachedTimetable,
     cacheTimetableItem,
     removeCachedTimetableItem,
     reconcileCachedTimetable,
+    cacheTimetableItems,
 } from './CalendarProvider.cache';
 import { expandClosedWeekdays, scrapeAll } from './CalendarProvider.model';
 import type { ClosureCreatedHandler, LeaveCreatedHandler, CalendarContextValue } from './CalendarProvider.types';
@@ -17,7 +19,12 @@ import type { ClosureCreatedHandler, LeaveCreatedHandler, CalendarContextValue }
 export function useCalendarViewModel(): CalendarContextValue {
     const { user } = useAuthContext();
     const employeeId = user?.id ?? null;
-    const year = new Date().getFullYear();
+    const year = dayjs().year();
+    const { minDate, maxDate } = getPlanningDateRange();
+    const rangeStart = minDate.format('YYYY-MM-DD');
+    const rangeEnd = maxDate.format('YYYY-MM-DD');
+    const minYear = minDate.year();
+    const maxYear = maxDate.year();
 
     const [weeks, setWeeks] = useState<WeekItem[]>([]);
     const [holidays, setHolidays] = useState<HolidayItem[]>([]);
@@ -102,6 +109,23 @@ export function useCalendarViewModel(): CalendarContextValue {
             return;
         }
         let stale = false;
+        const loadDated = <T extends HolidayItem | ClosureItem | LeaveItem>(
+            kind: 'holiday' | 'closure' | 'leave',
+            fetch: (page: number, selectedYear: number) => Promise<{ items: T[]; hasNext: boolean }>,
+        ) =>
+            Promise.all(
+                [...new Set([minYear, year, maxYear])].map(async (selectedYear) => {
+                    const items = await scrapeAll((page) => fetch(page, selectedYear));
+                    if (selectedYear === year) {
+                        if (!stale) void reconcileCachedTimetable(user.id, kind, items, year);
+                        return items;
+                    }
+                    const inRange = items.filter(({ date }) => date >= rangeStart && date <= rangeEnd);
+                    if (!stale) void cacheTimetableItems(user.id, kind, inRange);
+                    return inRange;
+                }),
+            ).then((lists) => lists.flat());
+
         void Promise.all([
             scrapeAll((p) =>
                 TimetableService.getWeeks(p).then((r) => ({
@@ -114,8 +138,8 @@ export function useCalendarViewModel(): CalendarContextValue {
                 startTransition(() => setWeeks((prev) => replaceByIdStable(prev, data, jsonEqual)));
                 void reconcileCachedTimetable(user.id, 'week', data);
             }),
-            scrapeAll((p) =>
-                TimetableService.getHolidays({ page: p, year }).then((r) => ({
+            loadDated('holiday', (page, selectedYear) =>
+                TimetableService.getHolidays({ page, year: selectedYear }).then((r) => ({
                     items: r.holidays,
                     hasNext: r.pagination.has_next,
                 })),
@@ -123,10 +147,9 @@ export function useCalendarViewModel(): CalendarContextValue {
                 if (stale) return;
                 hasFreshDataRef.current = true;
                 startTransition(() => setHolidays((prev) => replaceByIdStable(prev, data, jsonEqual)));
-                void reconcileCachedTimetable(user.id, 'holiday', data, year);
             }),
-            scrapeAll((p) =>
-                TimetableService.getClosures({ page: p, year }).then((r) => ({
+            loadDated('closure', (page, selectedYear) =>
+                TimetableService.getClosures({ page, year: selectedYear }).then((r) => ({
                     items: r.closures,
                     hasNext: r.pagination.has_next,
                 })),
@@ -134,10 +157,9 @@ export function useCalendarViewModel(): CalendarContextValue {
                 if (stale) return;
                 hasFreshDataRef.current = true;
                 startTransition(() => setClosures((prev) => replaceByIdStable(prev, data, jsonEqual)));
-                void reconcileCachedTimetable(user.id, 'closure', data, year);
             }),
-            scrapeAll((p) =>
-                TimetableService.getLeaves({ page: p, year }).then((r) => ({
+            loadDated('leave', (page, selectedYear) =>
+                TimetableService.getLeaves({ page, year: selectedYear }).then((r) => ({
                     items: r.leaves,
                     hasNext: r.pagination.has_next,
                 })),
@@ -145,14 +167,13 @@ export function useCalendarViewModel(): CalendarContextValue {
                 if (stale) return;
                 hasFreshDataRef.current = true;
                 startTransition(() => setLeaves((prev) => replaceByIdStable(prev, data, jsonEqual)));
-                void reconcileCachedTimetable(user.id, 'leave', data, year);
             }),
         ]);
         return () => {
             stale = true;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user?.id, reconnectTick, year]);
+    }, [user?.id, reconnectTick, year, minYear, maxYear, rangeStart, rangeEnd]);
 
     useSocketEvents(
         {
@@ -238,11 +259,15 @@ export function useCalendarViewModel(): CalendarContextValue {
     }, [weeks]);
 
     const closedDates = useMemo(() => {
-        const set = expandClosedWeekdays(weeks, year);
+        const set = new Set(
+            [...new Set([minYear, year, maxYear])].flatMap((selectedYear) => [
+                ...expandClosedWeekdays(weeks, selectedYear),
+            ]),
+        );
         holidays.filter((h) => h.status === 'CLOSED').forEach((h) => set.add(h.date));
         closures.filter((c) => c.status === 'CLOSED').forEach((c) => set.add(c.date));
         return set;
-    }, [weeks, holidays, closures, year]);
+    }, [weeks, holidays, closures, year, minYear, maxYear]);
 
     const leaveDates = useMemo(() => {
         const map = new Map<string, Set<string>>();

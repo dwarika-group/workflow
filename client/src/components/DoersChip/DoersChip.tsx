@@ -10,10 +10,10 @@ export interface DoersChipProps {
     doers: DoersChipDoer[];
 }
 
-const MAX_NAME_CHARS = 5;
+const SINGLE_DOER_NAME_LIMIT = 10;
+const MULTIPLE_DOER_NAME_LIMIT = 5;
 
-const shortenName = (name: string): string =>
-    name.length > MAX_NAME_CHARS ? `${name.slice(0, MAX_NAME_CHARS)}…` : name;
+const shortenName = (name: string, limit: number): string => (name.length > limit ? `${name.slice(0, limit)}…` : name);
 
 export const DoersChip = memo(function DoersChip({ doers }: DoersChipProps) {
     const { user } = useAuthContext();
@@ -24,8 +24,8 @@ export const DoersChip = memo(function DoersChip({ doers }: DoersChipProps) {
     const othersCount = doers.length - 1;
     const label =
         doers.length === 1
-            ? getFirstName(primary.name)
-            : `${shortenName(getFirstName(primary.name))} + ${othersCount} other${othersCount > 1 ? 's' : ''}`;
+            ? shortenName(getFirstName(primary.name), SINGLE_DOER_NAME_LIMIT)
+            : `${shortenName(getFirstName(primary.name), MULTIPLE_DOER_NAME_LIMIT)} + ${othersCount} other${othersCount > 1 ? 's' : ''}`;
 
     const chip = (
         <Chip

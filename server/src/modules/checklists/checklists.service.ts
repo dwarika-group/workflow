@@ -47,7 +47,9 @@ import type {
 
 const validatePlannedAt = async (planned_at: Date, doer_id: string): Promise<void> => {
     const today = toZonedUTCDay(new Date());
-    if (planned_at < today) throw err('Date cannot be in past.', 422);
+    const earliest = new Date(today);
+    earliest.setUTCDate(earliest.getUTCDate() - 7);
+    if (planned_at < earliest) throw err('Date cannot be more than 7 days in the past.', 422);
 
     const cal = await createCalendar();
     const closedReason = cal.officeCloseReason(planned_at);

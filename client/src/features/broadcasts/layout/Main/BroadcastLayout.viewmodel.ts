@@ -10,7 +10,7 @@ import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import { applyPageResult, jsonEqual, replaceByIdStable } from 'utils/pagination';
+import { applyPageResult, jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
 import {
     getCachedBroadcasts,
     cacheBroadcasts,
@@ -27,7 +27,7 @@ import type {
 import { BroadcastService } from 'features/broadcasts/service/BroadcastService';
 import { useContentDialogServerErrors } from 'components';
 import { readTabId } from 'utils/tabs';
-import { TABS, API_TAB_KEY } from './BroadcastLayout.model';
+import { TABS, API_TAB_KEY, matchesBroadcastYear, orderBroadcasts } from './BroadcastLayout.model';
 import type { DialogMode, SearchState } from './BroadcastLayout.types';
 import { failureMessage } from 'services/apiClient';
 
@@ -43,6 +43,7 @@ export function useBroadcastLayoutViewModel() {
 
     const [broadcasts, setBroadcasts] = useState<BroadcastItemData[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
+    const [hasLoadedList, setHasLoadedList] = useState(false);
     const [hasNextPage, setHasNextPage] = useState(false);
     const pendingAdd = useIdSet();
     const pendingChange = useIdSet();
@@ -76,18 +77,6 @@ export function useBroadcastLayoutViewModel() {
 
     useEffect(() => {
         employeeIdRef.current = employeeId;
-    }, [employeeId]);
-
-    useEffect(() => {
-        if (!employeeId) return;
-        let cancelled = false;
-        getCachedBroadcasts(employeeId).then((cached) => {
-            if (cancelled || hasFreshDataRef.current || cached.length === 0) return;
-            startTransition(() => setBroadcasts(cached));
-        });
-        return () => {
-            cancelled = true;
-        };
     }, [employeeId]);
 
     const [searchResults, setSearchResults] = useState<SearchState | null>(null);
@@ -126,47 +115,73 @@ export function useBroadcastLayoutViewModel() {
     }, [reconnectTick]);
 
     useEffect(() => {
-        if (page !== 'BROADCASTS') return;
-        const isBootstrap = !fetchedRef.current;
+        if (page !== 'BROADCASTS' || !employeeId) return;
         const filterChanged =
             activeFiltersRef.current !== null &&
             (activeFiltersRef.current.order !== filters.order || activeFiltersRef.current.year !== filters.year);
         if (fetchedRef.current && !filterChanged) return;
         fetchedRef.current = true;
-        activeFiltersRef.current = { order: filters.order, year: filters.year };
-        BroadcastService.getList({ page: 1, order: filters.order, year: filters.year })
+        const requested = { order: filters.order, year: filters.year };
+        activeFiltersRef.current = requested;
+        const isCurrent = () => employeeIdRef.current === employeeId && activeFiltersRef.current === requested;
+        BroadcastService.getList({ page: 1, ...requested })
             .then((result) => {
+                if (!isCurrent()) return;
                 hasFreshDataRef.current = true;
-                if (isBootstrap) {
-                    startTransition(() =>
-                        setBroadcasts((prev) => replaceByIdStable(prev, result.broadcasts, jsonEqual)),
-                    );
-                    if (employeeIdRef.current) void cacheBroadcasts(employeeIdRef.current, result.broadcasts);
+                startTransition(() =>
+                    setBroadcasts((prev) => [
+                        ...replaceByIdStable(prev, result.broadcasts, jsonEqual),
+                        ...prev.filter((item) => pendingTempIdsRef.current.includes(item.id)),
+                    ]),
+                );
+                if (result.pagination.has_next) {
+                    void cacheBroadcasts(employeeId, result.broadcasts);
                 } else {
-                    startTransition(() => setBroadcasts(result.broadcasts));
-                    if (employeeIdRef.current) void reconcileCachedBroadcasts(employeeIdRef.current, result.broadcasts);
+                    void reconcileCachedBroadcasts(employeeId, result.broadcasts, (item) =>
+                        matchesBroadcastYear(item, requested.year),
+                    );
                 }
                 setCurrentPage(result.pagination.current_page);
                 setHasNextPage(result.pagination.has_next);
+                setHasLoadedList(true);
             })
-            .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load broadcasts') }));
-    }, [page, filters, enqueue, reconnectTick]);
+            .catch(async (error) => {
+                if (!isCurrent()) return;
+                fetchedRef.current = false;
+                enqueue({ message: failureMessage(error, 'Failed to load broadcasts') });
+                if (!hasFreshDataRef.current || filterChanged) {
+                    const cached = await getCachedBroadcasts(employeeId);
+                    if (!isCurrent()) return;
+                    setBroadcasts((prev) =>
+                        mergeById(
+                            cached.filter((item) => !item.id.startsWith('temp_')),
+                            prev,
+                        ),
+                    );
+                    setHasNextPage(false);
+                }
+                setHasLoadedList(true);
+            });
+    }, [page, employeeId, filters, enqueue, reconnectTick]);
 
     const handleReachedEnd = useCallback(async () => {
         if (!hasNextPage) return;
+        const requested = activeFiltersRef.current;
+        if (!requested || requested.order !== filters.order || requested.year !== filters.year) return;
         try {
             const result = await BroadcastService.getList({
                 page: currentPage + 1,
                 order: filters.order,
                 year: filters.year,
             });
+            if (activeFiltersRef.current !== requested) return;
             applyPageResult(
                 setBroadcasts,
                 setCurrentPage,
                 setHasNextPage,
                 result.broadcasts,
                 result.pagination,
-                'append',
+                'bootstrap',
             );
             if (employeeIdRef.current) void cacheBroadcasts(employeeIdRef.current, result.broadcasts);
         } catch (error) {
@@ -251,7 +266,7 @@ export function useBroadcastLayoutViewModel() {
         setSearchResults((prev) =>
             prev
                 ? {
-                      broadcasts: [...prev.broadcasts, ...result.broadcasts],
+                      broadcasts: mergeById(prev.broadcasts, result.broadcasts),
                       page: result.pagination.current_page,
                       hasNext: result.pagination.has_next,
                   }
@@ -259,10 +274,21 @@ export function useBroadcastLayoutViewModel() {
         );
     }, [searchResults, searchQuery, tab, filters]);
 
-    const scheduledBroadcasts = useMemo(() => broadcasts.filter((b) => b.broadcast.is_scheduled), [broadcasts]);
-    const sentBroadcasts = useMemo(() => broadcasts.filter((b) => !b.broadcast.is_scheduled), [broadcasts]);
+    const orderedBroadcasts = useMemo(() => orderBroadcasts(broadcasts, filters), [broadcasts, filters]);
+    const scheduledBroadcasts = useMemo(
+        () => orderedBroadcasts.filter((b) => b.broadcast.is_scheduled),
+        [orderedBroadcasts],
+    );
+    const sentBroadcasts = useMemo(
+        () => orderedBroadcasts.filter((b) => !b.broadcast.is_scheduled),
+        [orderedBroadcasts],
+    );
     const tabBroadcasts =
-        searchResults !== null ? searchResults.broadcasts : tab === 'SCHEDULED' ? scheduledBroadcasts : sentBroadcasts;
+        searchResults !== null
+            ? orderBroadcasts(searchResults.broadcasts, filters)
+            : tab === 'SCHEDULED'
+              ? scheduledBroadcasts
+              : sentBroadcasts;
     const tabHasNext = searchResults !== null ? searchResults.hasNext : hasNextPage;
 
     const buildOptimisticBroadcast = useCallback(
@@ -493,6 +519,7 @@ export function useBroadcastLayoutViewModel() {
         tab,
         setTab,
         tabBroadcasts,
+        hasLoadedList,
         tabHasNext,
         scheduledBroadcasts,
         dialogOpen,

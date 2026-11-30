@@ -17,7 +17,7 @@ export function getAssignableOptions(
         filterIds && filterMode === 'removed'
             ? active.filter((e) => !isIdMatched(e.id, filterIds, filterType))
             : active;
-    return kept.sort((a, b) => (a.department ?? '').localeCompare(b.department ?? ''));
+    return kept.sort((a, b) => (a.department ?? '').localeCompare(b.department ?? '') || a.name.localeCompare(b.name));
 }
 
 export function isOptionDisabled(

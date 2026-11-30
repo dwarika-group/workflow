@@ -10,7 +10,7 @@ export const DetailItem = memo(function DetailItem({ item, index }: DetailItemPr
             index={index}
             leading={{ kind: 'avatar', icon: <InfoIcon fontSize="small" /> }}
             primaryText={item.source}
-            secondaryText={item.name}
+            secondaryText={item.serial_number == null ? item.name : `${item.name}: #${item.serial_number}`}
             leftChip={{ label: formatShortDate(item.planned_at) }}
             rightChip={{ label: item.status === 'DELAYED' ? 'Delayed' : 'Pending' }}
         />

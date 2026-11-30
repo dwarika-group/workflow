@@ -269,7 +269,7 @@ export default function WorkspaceTaskDetails({
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                     <TimelineDot
                                         color="primary.main"
-                                        icon={<PlannedIcon sx={{ fontSize: 12, color: 'primary.main' }} />}
+                                        icon={<PlannedIcon sx={{ fontSize: 12, color: 'success.main' }} />}
                                     />
                                     <Typography variant="caption" component="p" sx={{ m: 0 }} noWrap>
                                         {formatTimelineDate(task.planned_at)}

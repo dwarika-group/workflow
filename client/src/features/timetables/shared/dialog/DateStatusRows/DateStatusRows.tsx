@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import { Stack } from '@mui/material';
-import dayjs from 'utils/dayjs';
+import { getPlanningDateRange } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { OptionPicker, DatePicker, ContentDialogRowList, useContentDialogField } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
@@ -16,6 +16,7 @@ interface DateStatusRowItemProps<S extends string> {
     index: number;
     row: DateStatusRow<S>;
     canRemove: boolean;
+    disablePast?: boolean;
     statusOptions: StatusOption<S>[];
     error: boolean;
     serverErrors?: Record<string, string>;
@@ -31,6 +32,7 @@ function DateStatusRowItem<S extends string>({
     index,
     row,
     canRemove,
+    disablePast,
     statusOptions,
     error,
     serverErrors,
@@ -57,8 +59,8 @@ function DateStatusRowItem<S extends string>({
             <DatePicker
                 label={`Date ${index + 1}`}
                 value={row.date}
-                disablePast
-                maxDate={dayjs().endOf('year')}
+                disablePast={disablePast}
+                {...getPlanningDateRange()}
                 onChange={(v) => onDateChange(index, v)}
                 shouldDisableDate={shouldDisableDate}
                 onDelete={() => onRemove(index)}
@@ -109,6 +111,7 @@ export function DateStatusRows<S extends string>({
                         rowsApi.inputRefs.current[i] = el;
                     }}
                     shouldDisableDate={(day) => shouldDisableDateForRow(index, day)}
+                    disablePast={singleRow}
                 />
             )}
         />

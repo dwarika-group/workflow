@@ -15,6 +15,7 @@ const detailStatus = (t: { completed_at: Date | null }): Status => (t.completed_
 export const shapeChecklistDetail = (t: ChecklistReportRow, employeeId: string) => ({
     id: t.id,
     name: t.name,
+    serial_number: null,
     source: checklistSource(t, employeeId),
     planned_at: t.planned_at,
     status: detailStatus(t),
@@ -23,6 +24,7 @@ export const shapeChecklistDetail = (t: ChecklistReportRow, employeeId: string) 
 export const shapeChainlistDetail = (t: ChainlistReportRow) => ({
     id: t.id,
     name: t.step.name,
+    serial_number: t.row.serial_number,
     source: `${CHAINLISTS}/${t.blueprint.name}/${t.project.name}`,
     planned_at: t.planned_at!,
     status: detailStatus(t),

@@ -36,8 +36,9 @@ export const listDetails = async (
     const cacheKey = DETAILS_KEY(employeeId, start.toISOString(), endOfDay.toISOString());
 
     const cached = await redisRecord.get(cacheKey);
-    const items: ShapedDetail[] = cached
-        ? (JSON.parse(cached) as ShapedDetail[])
+    const cachedItems = cached ? (JSON.parse(cached) as ShapedDetail[]) : null;
+    const items = cachedItems?.every((item) => 'serial_number' in item)
+        ? cachedItems
         : await singleFlight(cacheKey, async () => {
               const result = await buildDetails(employeeId, start, endOfDay);
               await redisRecord.set(cacheKey, result, jitter(REDIS_TTL));

@@ -1,7 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { TextField, Stack, InputAdornment } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import dayjs from 'utils/dayjs';
+import { getPlanningDateRange } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { TooltipButton } from 'components';
 import {
@@ -213,8 +213,7 @@ export default function ChecklistDialog({
                         {...fieldErrorProps(sharedServerErrors, 'frequency', frequencyError, '')}
                     />
                     <DatePicker
-                        disablePast
-                        maxDate={dayjs().endOf('year')}
+                        {...getPlanningDateRange()}
                         shouldDisableDate={shouldDisableDate}
                         value={date}
                         onChange={(v: Dayjs | null) => {

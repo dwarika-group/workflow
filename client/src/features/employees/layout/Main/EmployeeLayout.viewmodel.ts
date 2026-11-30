@@ -1,3 +1,4 @@
+import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
 import { useState, useMemo, useRef, useEffect, startTransition } from 'react';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
@@ -19,8 +20,9 @@ import { failureMessage } from 'services/apiClient';
 export function useEmployeeLayoutViewModel() {
     const { enqueue } = useToastContext();
     const appBar = useAppBar('EMPLOYEES');
-    const { query, register } = appBar.search;
+    const { query: draftQuery, onSearch, register } = appBar.search;
     const { setFakeBusy } = appBar;
+    const query = useSubmittedSearch(draftQuery, onSearch, setFakeBusy);
     const { navigate, page } = useNavigationContext();
     const {
         employees: items,
@@ -60,15 +62,6 @@ export function useEmployeeLayoutViewModel() {
     const fetchSeqRef = useRef(0);
 
     if (page === 'EMPLOYEES') register({ searchEnabled: true, hint: 'Search employees…' });
-
-    const isFirstQueryRef = useRef(true);
-    useEffect(() => {
-        if (isFirstQueryRef.current) {
-            isFirstQueryRef.current = false;
-            return;
-        }
-        setFakeBusy();
-    }, [query, setFakeBusy]);
 
     const hasOpenedRef = useRef(false);
     useEffect(() => {

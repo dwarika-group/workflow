@@ -13,7 +13,8 @@ vi.mock('providers/EmployeeProvider', () => ({
 }));
 vi.mock('components', () => ({
     ConfirmDialog: () => null,
-    EmployeePicker: () => null,
+    EmployeePicker: ({ emptyValueLabel, disabled }: { emptyValueLabel?: string; disabled: boolean }) =>
+        createElement('input', { placeholder: emptyValueLabel, disabled }),
     OptionPicker: () => null,
     TooltipButton: ({ label, disabled }: { label: string; disabled: boolean }) =>
         createElement('button', { disabled }, label),
@@ -30,6 +31,21 @@ describe('Choose Doer controls', () => {
             }),
         );
         expect(html).toContain('<button>Everyone</button>');
+        expect(html).toContain('<button>Skip</button>');
+    });
+
+    it('shows Everyone in the editable picker and disables the Everyone button when assigned to all doers', () => {
+        const html = renderToStaticMarkup(
+            createElement(DoerChoiceControls, {
+                assigned: true,
+                chosenDoerId: null,
+                doerIds: ['assigned-doer'],
+                onChoose: vi.fn(),
+            }),
+        );
+
+        expect(html).toContain('<input placeholder="Everyone"/>');
+        expect(html).toContain('<button disabled="">Everyone</button>');
         expect(html).toContain('<button>Skip</button>');
     });
 

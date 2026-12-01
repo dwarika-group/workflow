@@ -29,6 +29,7 @@ export interface EmployeePickerMultipleProps extends EmployeePickerBaseProps {
 
 export interface EmployeePickerSingleProps extends EmployeePickerBaseProps {
     pickerMode: 'single';
+    emptyValueLabel?: string;
     value: Employee | null;
     onChange: (value: Employee | null) => void;
 }

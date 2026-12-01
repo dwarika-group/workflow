@@ -27,6 +27,7 @@ export function DoerChoiceControls({
 }) {
     const { getEmployeeById } = useEmployeeContext();
     const actionsDisabled = disabled || readOnly;
+    const everyoneAssigned = assigned && !chosenDoerId;
     const choose = (pick: DoerPick) => {
         if (!actionsDisabled) onChoose(toDoerChoice(pick));
     };
@@ -37,7 +38,7 @@ export function DoerChoiceControls({
         ...actionIconBoxSx,
         width: '100%',
         boxSizing: 'border-box',
-        ...(!actionsDisabled && { '&:hover': { borderColor: 'text.primary' } }),
+        '&:hover:has(button:enabled)': { borderColor: 'text.primary' },
     } as const;
 
     return (
@@ -57,7 +58,7 @@ export function DoerChoiceControls({
                         options={choiceLabel ? [{ value: choiceLabel, label: choiceLabel }] : []}
                         value={choiceLabel ?? null}
                         onChange={() => {}}
-                        label={assigned && !chosenDoerId ? 'Doers' : 'Doer'}
+                        label={everyoneAssigned ? 'Doers' : 'Doer'}
                         disabled
                     />
                 ) : (
@@ -65,6 +66,7 @@ export function DoerChoiceControls({
                         pickerMode="single"
                         required
                         label="Doer"
+                        emptyValueLabel={everyoneAssigned ? EVERYONE_LABEL : undefined}
                         value={chosenEmployee ?? null}
                         onChange={(employee) => {
                             if (employee) choose(employee);
@@ -80,10 +82,8 @@ export function DoerChoiceControls({
                 <TooltipButton
                     label="Everyone"
                     aria-label="assign step to everyone"
-                    aria-pressed={assigned && !chosenDoerId}
-                    color={assigned && !chosenDoerId ? 'primary' : 'default'}
                     onClick={() => choose(EVERYONE)}
-                    disabled={actionsDisabled}
+                    disabled={actionsDisabled || everyoneAssigned}
                 >
                     <GroupAddIcon />
                 </TooltipButton>

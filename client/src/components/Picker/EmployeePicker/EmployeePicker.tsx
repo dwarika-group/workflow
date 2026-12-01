@@ -114,7 +114,8 @@ function EmployeePickerComponent(props: EmployeePickerProps) {
     }
 
     if (props.pickerMode === 'single') {
-        const { value, onChange } = props;
+        const { value, onChange, emptyValueLabel } = props;
+        const showEmptyValueLabel = value === null && Boolean(emptyValueLabel);
         return (
             <Autocomplete
                 disabled={disabled}
@@ -136,11 +137,15 @@ function EmployeePickerComponent(props: EmployeePickerProps) {
                         {...params}
                         required={required}
                         label={label}
-                        placeholder={value === null ? `Select ${label.toLowerCase()}…` : ''}
+                        placeholder={value === null ? (emptyValueLabel ?? `Select ${label.toLowerCase()}…`) : ''}
+                        sx={showEmptyValueLabel ? { '& input::placeholder': { opacity: 1 } } : undefined}
                         error={error}
                         helperText={helperText}
                         slotProps={{
                             ...params.slotProps,
+                            ...(showEmptyValueLabel && {
+                                inputLabel: { ...params.slotProps.inputLabel, shrink: true },
+                            }),
                             htmlInput: { ...params.slotProps.htmlInput, maxLength: MAX_FILTER_CHARS },
                         }}
                     />

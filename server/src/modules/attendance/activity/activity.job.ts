@@ -3,7 +3,7 @@ import { Worker } from 'worker_threads';
 import logger from 'util/logger.util';
 import { emitToAll } from 'core/emitter';
 import { register } from 'job/manager.job';
-import { isZonedMidnightHour, toZonedUTCDay, toZonedDateKey, toNaiveZonedTimestamp } from 'util/timezone.util';
+import { fromZonedWallClock, isZonedMidnightHour, toZonedDateKey, toNaiveZonedTimestamp } from 'util/timezone.util';
 import { SYSTEM_DEVICE_ID } from 'modules/attendance/devices/devices.constants';
 import { createAttendanceBatch } from 'modules/attendance/records/records.service';
 import { findUnexecutedBefore, markExecutedBatch, markProcessedBatch } from './activity.model';
@@ -23,8 +23,9 @@ const runWorker = (input: ActivityWorkerInput): Promise<ActivityWorkerResult> =>
     });
 
 export const run = async (): Promise<void> => {
-    const todayStart = toZonedUTCDay(new Date());
-    const rows = await findUnexecutedBefore(todayStart);
+    const now = new Date();
+    const todayKey = toZonedDateKey(now);
+    const rows = await findUnexecutedBefore(now);
     if (rows.length === 0) return;
 
     const byEmployee = new Map<string, typeof rows>();
@@ -35,32 +36,58 @@ export const run = async (): Promise<void> => {
 
     await Promise.all(
         [...byEmployee.entries()].map(async ([employeeId, employeeRows]) => {
-            const byDate = new Map<string, typeof rows>();
-            for (const row of employeeRows) {
-                const dateKey = toZonedDateKey(row.created_at);
-                if (!byDate.has(dateKey)) byDate.set(dateKey, []);
-                byDate.get(dateKey)!.push(row);
+            const { start_time, working_hours, break_duration } = employeeRows[0]!.employee;
+            const windows = new Map<string, { start: number; end: number }>();
+            const windowFor = (dateKey: string) => {
+                const existing = windows.get(dateKey);
+                if (existing) return existing;
+                const [hour = 0, minute = 0] = start_time.split(':').map(Number);
+                const wallClock = new Date(`${dateKey}T00:00:00Z`);
+                wallClock.setUTCHours(hour, minute);
+                const start = fromZonedWallClock(wallClock).getTime();
+                const window = { start, end: start + working_hours * 60 * 60 * 1000 };
+                windows.set(dateKey, window);
+                return window;
+            };
+
+            const byDate = new Map<string, { group: ActivityDateGroup; ids: string[] }>();
+            for (const { id, created_at } of employeeRows) {
+                let dateKey = toZonedDateKey(created_at);
+                const ts = created_at.getTime();
+                let window = windowFor(dateKey);
+                if (ts < window.start) {
+                    const previousDate = new Date(`${dateKey}T00:00:00Z`);
+                    previousDate.setUTCDate(previousDate.getUTCDate() - 1);
+                    const previousKey = previousDate.toISOString().slice(0, 10);
+                    const previousWindow = windowFor(previousKey);
+                    if (ts >= previousWindow.start && ts <= previousWindow.end) {
+                        dateKey = previousKey;
+                        window = previousWindow;
+                    }
+                }
+
+                if (dateKey >= todayKey || window.end > now.getTime()) continue;
+                let bucket = byDate.get(dateKey);
+                if (!bucket) {
+                    bucket = { group: { dateKey, points: [] }, ids: [] };
+                    byDate.set(dateKey, bucket);
+                }
+                bucket.ids.push(id);
+                if (ts >= window.start && ts <= window.end) bucket.group.points.push({ id, ts });
             }
-
-            const groups: ActivityDateGroup[] = [...byDate.entries()].map(([dateKey, dateRows]) => ({
-                dateKey,
-                points: dateRows.map((r) => ({ id: r.id, ts: r.created_at.getTime() })),
-            }));
-
-            const idsByDate = new Map(groups.map((g) => [g.dateKey, g.points.map((p) => p.id)]));
-            const { working_hours, break_duration } = employeeRows[0]!.employee;
+            if (byDate.size === 0) return;
 
             try {
                 const { results } = await runWorker({
                     employeeId,
                     workingHours: working_hours,
                     breakDuration: break_duration,
-                    groups,
+                    groups: [...byDate.values()].map(({ group }) => group),
                 });
                 const processedAt = new Date();
 
                 for (const { dateKey, winners } of results) {
-                    const allIds = idsByDate.get(dateKey) ?? [];
+                    const allIds = byDate.get(dateKey)?.ids ?? [];
 
                     if (!winners) {
                         logger.warn(`[EmployeeActivityJob] insufficient activity for ${employeeId} on ${dateKey}`);

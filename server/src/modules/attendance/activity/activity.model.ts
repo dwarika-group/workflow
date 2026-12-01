@@ -22,7 +22,7 @@ export const findUnexecutedBefore = (cutoff: Date) =>
             id: true,
             employee_id: true,
             created_at: true,
-            employee: { select: { working_hours: true, break_duration: true } },
+            employee: { select: { start_time: true, working_hours: true, break_duration: true } },
         },
         orderBy: { created_at: 'asc' },
     });

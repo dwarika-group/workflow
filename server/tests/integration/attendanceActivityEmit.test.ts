@@ -4,6 +4,7 @@ import { prisma } from 'config/database.config';
 import { cacheLatestActivity, loadActivitySnapshots } from 'modules/attendance/activity/activity.cache';
 import { recordActivity } from 'modules/attendance/activity/activity.service';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
+import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
 import { createScope, createEmployee } from '../fixtures';
 
 interface Emission {
@@ -12,7 +13,7 @@ interface Emission {
 }
 
 const emissions = vi.hoisted(() => [] as Emission[]);
-const workerReply = vi.hoisted(() => ({ employeeId: '', winners: [] as { id: string; center: number }[] }));
+const workerReply = vi.hoisted(() => ({ employeeId: '' }));
 
 vi.mock('core/emitter', async (importOriginal) => ({
     ...(await importOriginal<typeof import('core/emitter')>()),
@@ -25,7 +26,14 @@ vi.mock('worker_threads', async (importOriginal) => {
     class FakeWorker extends EventEmitter {
         constructor(
             _path: string,
-            { workerData }: { workerData: { employeeId: string; groups: { dateKey: string }[] } },
+            {
+                workerData,
+            }: {
+                workerData: {
+                    employeeId: string;
+                    groups: import('modules/attendance/activity/activity.types').ActivityDateGroup[];
+                };
+            },
         ) {
             super();
             const ours = workerData.employeeId === workerReply.employeeId;
@@ -33,7 +41,16 @@ vi.mock('worker_threads', async (importOriginal) => {
                 this.emit('message', {
                     employeeId: workerData.employeeId,
                     results: ours
-                        ? workerData.groups.map((g) => ({ dateKey: g.dateKey, winners: workerReply.winners }))
+                        ? workerData.groups.map(({ dateKey, points }) => ({
+                              dateKey,
+                              winners:
+                                  points.length >= 2
+                                      ? [points[0]!, points[points.length - 1]!].map(({ id, ts }) => ({
+                                            id,
+                                            center: ts,
+                                        }))
+                                      : null,
+                          }))
                         : [],
                 }),
             );
@@ -71,39 +88,67 @@ afterEach(async () => {
     emissions.length = 0;
 });
 
-const yesterdayAt = (hour: number) => {
-    const at = new Date();
-    at.setDate(at.getDate() - 1);
-    at.setHours(hour, 0, 0, 0);
-    return at;
+const localTime = (daysAgo: number, hour: number) => {
+    const wallClock = toZonedUTCDay(new Date());
+    wallClock.setUTCDate(wallClock.getUTCDate() - daysAgo);
+    wallClock.setUTCHours(hour);
+    return fromZonedWallClock(wallClock);
 };
 
 describe('attendance made overnight from app activity', () => {
-    it('is sent live to every open Attendance page, like attendance recorded by a device', async () => {
-        const employee = await createEmployee(scope, 'activity attendance');
-        await prisma.employeeSetting.create({
-            data: { employee_id: employee.id, name: EMPLOYEE_SETTING_TYPE.GENERATE_ATTENDANCE, status: true },
-        });
-        const activity = await Promise.all(
-            [9, 18].map((hour) =>
-                prisma.employeeActivity.create({
-                    data: { employee_id: employee.id, created_at: yesterdayAt(hour) },
-                    select: { id: true, created_at: true },
-                }),
-            ),
-        );
-        workerReply.employeeId = employee.id;
-        workerReply.winners = activity.map((a) => ({ id: a.id, center: a.created_at.getTime() }));
+    it.each([
+        { startTime: '09:00', daysAgo: [1, 1, 1, 1], hours: [8, 9, 17, 18] },
+        { startTime: '22:00', daysAgo: [2, 2, 1, 1], hours: [21, 22, 6, 7] },
+    ])(
+        'records only the scheduled window starting at $startTime and marks every activity processed',
+        async ({ startTime, daysAgo, hours }) => {
+            const employee = await createEmployee(scope, 'activity attendance');
+            await prisma.employee.update({
+                where: { id: employee.id },
+                data: { start_time: startTime, working_hours: 8 },
+            });
+            await prisma.employeeSetting.create({
+                data: { employee_id: employee.id, name: EMPLOYEE_SETTING_TYPE.GENERATE_ATTENDANCE, status: true },
+            });
+            const activity = await Promise.all(
+                hours.map((hour, i) =>
+                    prisma.employeeActivity.create({
+                        data: { employee_id: employee.id, created_at: localTime(daysAgo[i]!, hour) },
+                        select: { id: true, created_at: true },
+                    }),
+                ),
+            );
+            workerReply.employeeId = employee.id;
 
-        await run();
+            await run();
 
-        const records = await prisma.attendance.findMany({ where: { employee_id: employee.id }, select: { id: true } });
-        const sent = emissions
-            .filter((e) => e.event === 'attendance:records:create')
-            .map((e) => (e.data as { record: { id: string } }).record.id);
-        expect(records).toHaveLength(2);
-        expect(sent.sort()).toEqual(records.map((r) => r.id).sort());
-    });
+            const records = await prisma.attendance.findMany({
+                where: { employee_id: employee.id },
+                orderBy: { checked_at: 'asc' },
+                select: { id: true, checked_at: true },
+            });
+            expect(records.map(({ checked_at }) => checked_at)).toEqual([
+                activity[1]!.created_at,
+                activity[2]!.created_at,
+            ]);
+            const sent = emissions
+                .filter((e) => e.event === 'attendance:records:create')
+                .map((e) => (e.data as { record: { id: string } }).record.id);
+            expect(sent.sort()).toEqual(records.map((r) => r.id).sort());
+
+            const processed = await prisma.employeeActivity.findMany({
+                where: { employee_id: employee.id },
+                orderBy: { created_at: 'asc' },
+                select: { executed_at: true },
+            });
+            expect(processed.map(({ executed_at }) => executed_at)).toEqual([
+                expect.any(Date),
+                activity[1]!.created_at,
+                activity[2]!.created_at,
+                expect.any(Date),
+            ]);
+        },
+    );
 });
 
 it('keeps and broadcasts the newest activity when writes complete out of order', async () => {

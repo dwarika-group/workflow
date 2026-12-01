@@ -4,7 +4,7 @@ import { TimetableService } from 'features/timetables/shared';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
-import dayjs, { getPlanningDateRange } from 'utils/dayjs';
+import dayjs, { getPastPlanningFloor, getPlanningDateRange } from 'utils/dayjs';
 import { jsonEqual, replaceByIdStable } from 'utils/pagination';
 import {
     getCachedTimetable,
@@ -20,9 +20,9 @@ export function useCalendarViewModel(): CalendarContextValue {
     const { user } = useAuthContext();
     const employeeId = user?.id ?? null;
     const year = dayjs().year();
-    const { minDate, maxDate } = getPlanningDateRange();
+    const { maxDate } = getPlanningDateRange();
     const rangeEnd = maxDate.format('YYYY-MM-DD');
-    const minYear = Math.max(2026, dayjs().month() === 0 ? year - 1 : minDate.year());
+    const minYear = getPastPlanningFloor().year();
     const maxYear = maxDate.year();
     const rangeStart = `${minYear}-01-01`;
 
@@ -114,16 +114,18 @@ export function useCalendarViewModel(): CalendarContextValue {
             fetch: (page: number, selectedYear: number) => Promise<{ items: T[]; hasNext: boolean }>,
         ) =>
             Promise.all(
-                [...new Set([minYear, year, maxYear])].map(async (selectedYear) => {
-                    const items = await scrapeAll((page) => fetch(page, selectedYear));
-                    if (selectedYear === year) {
-                        if (!stale) void reconcileCachedTimetable(user.id, kind, items, year);
-                        return items;
-                    }
-                    const inRange = items.filter(({ date }) => date >= rangeStart && date <= rangeEnd);
-                    if (!stale) void cacheTimetableItems(user.id, kind, inRange);
-                    return inRange;
-                }),
+                Array.from({ length: maxYear - minYear + 1 }, (_, index) => minYear + index).map(
+                    async (selectedYear) => {
+                        const items = await scrapeAll((page) => fetch(page, selectedYear));
+                        if (selectedYear === year) {
+                            if (!stale) void reconcileCachedTimetable(user.id, kind, items, year);
+                            return items;
+                        }
+                        const inRange = items.filter(({ date }) => date >= rangeStart && date <= rangeEnd);
+                        if (!stale) void cacheTimetableItems(user.id, kind, inRange);
+                        return inRange;
+                    },
+                ),
             ).then((lists) => lists.flat());
 
         void Promise.all([
@@ -260,14 +262,14 @@ export function useCalendarViewModel(): CalendarContextValue {
 
     const closedDates = useMemo(() => {
         const set = new Set(
-            [...new Set([minYear, year, maxYear])].flatMap((selectedYear) => [
+            Array.from({ length: maxYear - minYear + 1 }, (_, index) => minYear + index).flatMap((selectedYear) => [
                 ...expandClosedWeekdays(weeks, selectedYear),
             ]),
         );
         holidays.filter((h) => h.status === 'CLOSED').forEach((h) => set.add(h.date));
         closures.filter((c) => c.status === 'CLOSED').forEach((c) => set.add(c.date));
         return set;
-    }, [weeks, holidays, closures, year, minYear, maxYear]);
+    }, [weeks, holidays, closures, minYear, maxYear]);
 
     const leaveDates = useMemo(() => {
         const map = new Map<string, Set<string>>();

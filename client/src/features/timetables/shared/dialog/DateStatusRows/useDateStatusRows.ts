@@ -82,7 +82,7 @@ export function useDateStatusRows<S extends string>({
     const shouldDisableDateForRow = (index: number, day: Dayjs) =>
         isUnavailableDate(day) || rowsApi.rows.some((row, i) => i !== index && row.date?.isSame(day, 'day'));
 
-    const planningRange = getPlanningDateRange();
+    const planningRange = getPlanningDateRange(isUnavailableDate);
     const isValidDateForRow = (index: number, day: Dayjs | null) =>
         !!day?.isValid() &&
         !day.isBefore(singleRow ? dayjs() : planningRange.minDate, 'day') &&

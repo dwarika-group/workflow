@@ -40,3 +40,15 @@ it('uses yesterday and the end of the second future month', () => {
         vi.useRealTimers();
     }
 });
+
+it('unlocks the nearest earlier planning date when recent days are blocked', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+        vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+        const blocked = new Set(['2026-11-30', '2026-11-29']);
+        const { minDate } = getPlanningDateRange((date) => blocked.has(date.format('YYYY-MM-DD')));
+        expect(minDate.format('YYYY-MM-DD')).toBe('2026-11-28');
+    } finally {
+        vi.useRealTimers();
+    }
+});

@@ -48,6 +48,23 @@ export const previousZonedDay = (): Date => {
     return day;
 };
 
+export const getPastPlanningFloor = (): Date => new Date(Date.UTC(2026, 0, 1));
+
+export async function isLatestEligiblePastDate(
+    date: Date,
+    today: Date,
+    isBlocked: (day: Date) => boolean | Promise<boolean>,
+): Promise<boolean> {
+    if (date < getPastPlanningFloor() || date >= today) return false;
+    const candidate = new Date(today);
+    candidate.setUTCDate(candidate.getUTCDate() - 1);
+    while (candidate >= date) {
+        if (!(await isBlocked(candidate))) return candidate.getTime() === date.getTime();
+        candidate.setUTCDate(candidate.getUTCDate() - 1);
+    }
+    return false;
+}
+
 export const toZonedUTCDayEnd = (date: string | number | Date): Date =>
     new Date(toZonedUTCDay(date).getTime() + 24 * 60 * 60 * 1000 - 1);
 

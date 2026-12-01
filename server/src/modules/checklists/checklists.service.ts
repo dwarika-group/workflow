@@ -4,9 +4,9 @@ import { redis } from 'config/cache.config';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import logger from 'util/logger.util';
-import { getDueDates } from 'util/repeating.util';
+import { getDueDates, isAllowedRepeatStart } from 'util/repeating.util';
 import { createCalendar, loadSchedule } from 'util/office.util';
-import { toZonedUTCDay, isWithinWorkingHours } from 'util/timezone.util';
+import { fromZonedWallClock, isLatestEligiblePastDate, toZonedUTCDay, isWithinWorkingHours } from 'util/timezone.util';
 import { err } from 'util/errors.util';
 import {
     UNPLANNED_LIST_REVISION_KEY,
@@ -50,6 +50,8 @@ const validatePlannedAt = async (
     doer_id: string,
     assignerId: string,
     cal: Awaited<ReturnType<typeof createCalendar>>,
+    pastDoerIds = [doer_id],
+    repeating = false,
 ): Promise<boolean> => {
     const today = toZonedUTCDay(new Date());
     const day = toZonedUTCDay(planned_at);
@@ -60,9 +62,13 @@ const validatePlannedAt = async (
     if (await cal.isOnLeave(doer_id, planned_at)) throw err('Doer is on leave.', 422);
 
     if (day < today) {
-        const yesterday = new Date(today);
-        yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-        if (day < yesterday) throw err('Only yesterday can be recorded as a past task.', 422);
+        const available = await isLatestEligiblePastDate(day, today, async (date) => {
+            const localDate = fromZonedWallClock(date);
+            if (cal.isOfficeClosed(localDate) || (repeating && !isAllowedRepeatStart(localDate))) return true;
+            const leaves = await Promise.all(pastDoerIds.map((id) => cal.isOnLeave(id, localDate)));
+            return leaves.some(Boolean);
+        });
+        if (!available) throw err('Choose the last available day to record a past task.', 422);
         return true;
     }
 
@@ -83,9 +89,10 @@ const createOne = async (
     { name, doer_id, planned_at, frequency, priority }: CreateItem,
     isWrite: boolean,
     calendar: Awaited<ReturnType<typeof createCalendar>>,
+    pastDoerIds: string[],
 ): Promise<CreateOneResult> => {
     if (assignerId !== doer_id && !isWrite) throw err('Only your own tasks allowed.', 403);
-    const backdated = await validatePlannedAt(planned_at, doer_id, assignerId, calendar);
+    const backdated = await validatePlannedAt(planned_at, doer_id, assignerId, calendar, pastDoerIds, !!frequency);
     const plannedDate = toZonedUTCDay(planned_at);
     const settledFields = (date: Date) => ({ completed_at: date, verified_at: date });
 
@@ -203,9 +210,13 @@ const notifyAssignedTasks = async (assignerId: string, results: CreateOneResult[
 export const createTasks = async (assignerId: string, items: CreateItem[], isWrite: boolean): Promise<CreateResult> => {
     const results: CreateOneResult[] = [];
     const calendar = await createCalendar();
+    const today = toZonedUTCDay(new Date());
+    const pastDoerIds = [
+        ...new Set(items.filter(({ planned_at }) => toZonedUTCDay(planned_at) < today).map(({ doer_id }) => doer_id)),
+    ];
     await runTransaction(async (tx) => {
         for (const item of items) {
-            results.push(await createOne(tx, assignerId, item, isWrite, calendar));
+            results.push(await createOne(tx, assignerId, item, isWrite, calendar, pastDoerIds));
         }
     });
 

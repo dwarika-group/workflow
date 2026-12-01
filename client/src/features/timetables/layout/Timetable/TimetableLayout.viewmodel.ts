@@ -345,7 +345,7 @@ export function useTimetableLayoutViewModel() {
                 const status = statusByDate.get(date);
                 return date >= todayKey || status === 'CLOSED' ? status : undefined;
             },
-            today.subtract(1, 'day').format('YYYY-MM-DD'),
+            entries.reduce((earliest, entry) => (entry.date < earliest ? entry.date : earliest), todayKey),
         );
         applyOfficeDayCascade(addCascade);
 

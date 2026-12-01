@@ -2,8 +2,8 @@ import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
-import { invalidateOffice, isHolidayOrWeekClosed } from 'util/office.util';
-import { toUTCDateOnly, previousZonedDay, getZonedYear, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
+import { createCalendar, invalidateOffice, isHolidayOrWeekClosed } from 'util/office.util';
+import { toUTCDateOnly, getZonedYear, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
 import { CLOSURES_IDS_KEY, CLOSURES_IDS_ALL_PATTERN, CLOSURE_KEY } from './closures.constants';
 import { purgeLeavesByDate, EMPTY_PURGE } from 'modules/timetables/leaves/leaves.service';
 import type {
@@ -117,19 +117,17 @@ const ensureClosureOfficeOpen = async (date: Date): Promise<void> => {
 
 export const createClosures = async (items: CreateClosureItem[]): Promise<CreateClosuresResult> => {
     const entries = items.map((item) => ({ ...item, date: toUTCDateOnly(item.date) }));
-    const earliest = previousZonedDay();
-    if (entries.some(({ date }) => date < earliest)) {
-        throw err('Only yesterday can be recorded as a past closure.', 422);
-    }
     await Promise.all(entries.map(({ date }) => ensureClosureOfficeOpen(date)));
 
-    const closures = await createClosuresTx(entries);
+    const today = toZonedUTCDay(new Date());
+    const calendar = entries.some(({ date }) => date < today) ? await createCalendar() : undefined;
+    const closures = await createClosuresTx(entries, today, calendar);
     const shapedClosures = closures.map(shapeClosure);
 
     const purgeResults = await Promise.all(
         shapedClosures.map((c) =>
             c.status === 'CLOSED' || c.status === 'HALF_DAY'
-                ? purgeLeavesByDate(c.date, c.status, { includeYesterday: c.status === 'CLOSED' })
+                ? purgeLeavesByDate(c.date, c.status, { includePast: c.status === 'CLOSED' })
                 : Promise.resolve(EMPTY_PURGE),
         ),
     );

@@ -34,7 +34,10 @@ vi.mock('config/cache.config', () => ({
     PAGE_SIZE: 10,
     dropByPattern: mocks.dropByPattern,
 }));
-vi.mock('util/office.util', () => ({ invalidateOffice: mocks.invalidateOffice }));
+vi.mock('util/office.util', () => ({
+    invalidateOffice: mocks.invalidateOffice,
+    isHolidayOrWeekClosed: async () => ({ closed: false, reason: null }),
+}));
 vi.mock('modules/timetables/leaves/leaves.service', () => ({
     purgeLeavesByDate: mocks.purgeLeavesByDate,
     EMPTY_PURGE: { purged: [], converted: [] },

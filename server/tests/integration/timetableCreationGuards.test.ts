@@ -68,6 +68,14 @@ describe('leave creation is blocked on a fully-closed office date (holiday)', ()
         ]);
         createdLeaveIds.push(...onDuty.map((l) => l.id));
         expect(onDuty).toHaveLength(1);
+        await expect(
+            modifyLeave(onDuty[0]!.id, {
+                employee_id: emp!.id,
+                note: 'Cannot schedule regular leave here',
+                date,
+                status: 'LEAVE',
+            }),
+        ).rejects.toThrow(/office closed on/i);
     });
 
     it('allows a leave on a date with no holiday/week/closure conflict', async () => {
@@ -96,6 +104,21 @@ describe('closure creation is blocked when a holiday or week-off already covers 
         await expect(createClosures([{ note: 'closure on top of a holiday', date, status: 'CLOSED' }])).rejects.toThrow(
             /office already closed on/i,
         );
+        const existing = await createClosures([
+            {
+                note: 'Existing half-day closure',
+                date: new Date('2099-12-15T00:00:00.000Z'),
+                status: 'HALF_DAY',
+            },
+        ]);
+        createdClosureIds.push(...existing.closures.map(({ id }) => id));
+        await expect(
+            modifyClosure(existing.closures[0]!.id, {
+                note: 'Attempt to move onto a closed holiday',
+                date,
+                status: 'CLOSED',
+            }),
+        ).rejects.toThrow(/office already closed on/i);
     });
 
     it('rejects a closure on a Closed weekly off-day, restores the week afterward', async () => {

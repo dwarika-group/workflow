@@ -33,7 +33,10 @@ vi.mock('config/cache.config', () => ({
     PAGE_SIZE: 10,
     dropByPattern: mocks.dropByPattern,
 }));
-vi.mock('util/office.util', () => ({ invalidateLeave: mocks.invalidateLeave }));
+vi.mock('util/office.util', () => ({
+    invalidateLeave: mocks.invalidateLeave,
+    createCalendar: async () => ({ officeCloseReason: () => null }),
+}));
 
 let service: typeof import('modules/timetables/leaves/leaves.service');
 

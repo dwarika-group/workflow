@@ -110,17 +110,18 @@ export const purgeClosuresByWeekday = async (
     return purgeClosures(ids, await findClosuresByIds(ids));
 };
 
+const ensureClosureOfficeOpen = async (date: Date): Promise<void> => {
+    const { closed } = await isHolidayOrWeekClosed(date);
+    if (closed) throw err(`Office already closed on ${date.toISOString().slice(0, 10)}.`, 409);
+};
+
 export const createClosures = async (items: CreateClosureItem[]): Promise<CreateClosuresResult> => {
     const entries = items.map((item) => ({ ...item, date: toUTCDateOnly(item.date) }));
     const earliest = previousZonedDay();
     if (entries.some(({ date }) => date < earliest)) {
         throw err('Only yesterday can be recorded as a past closure.', 422);
     }
-    const checks = await Promise.all(entries.map((item) => isHolidayOrWeekClosed(item.date)));
-    const conflictIndex = checks.findIndex((c) => c.closed);
-    if (conflictIndex !== -1) {
-        throw err(`Office already closed on ${toZonedDateKey(entries[conflictIndex]!.date)}.`, 409);
-    }
+    await Promise.all(entries.map(({ date }) => ensureClosureOfficeOpen(date)));
 
     const closures = await createClosuresTx(entries);
     const shapedClosures = closures.map(shapeClosure);
@@ -160,6 +161,7 @@ export const modifyClosure = async (id: string, data: UpdateClosureBody): Promis
 
     const date = toUTCDateOnly(data.date);
     if (date < toZonedUTCDay(new Date())) throw err('Cannot move a closure to a past date.', 409);
+    await ensureClosureOfficeOpen(date);
 
     const closure = await updateClosureRow(id, { ...data, date });
     const shaped = shapeClosure(closure);

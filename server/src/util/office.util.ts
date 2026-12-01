@@ -139,19 +139,15 @@ export const loadSchedule = async (employeeId: string): Promise<EmployeeSchedule
     return emp;
 };
 
-export const isHolidayOrWeekClosed = async (
-    date: string | number | Date,
-): Promise<{ closed: boolean; reason: string | null }> => {
-    const zonedWeekday = toZonedUTCDay(date).getUTCDay();
-    const dateKey = toZonedDateKey(date);
-    const start = new Date(`${dateKey}T00:00:00.000Z`);
-    const end = new Date(start);
+export const isHolidayOrWeekClosed = async (date: Date): Promise<{ closed: boolean; reason: string | null }> => {
+    const weekday = date.getUTCDay();
+    const end = new Date(date);
     end.setUTCDate(end.getUTCDate() + 1);
 
     const [week, holiday] = await Promise.all([
-        prisma.timetableWeek.findUnique({ where: { day: zonedWeekday }, select: { status: true } }),
+        prisma.timetableWeek.findUnique({ where: { day: weekday }, select: { status: true } }),
         prisma.timetableHoliday.findFirst({
-            where: { date: { gte: start, lt: end }, status: 'CLOSED' },
+            where: { date: { gte: date, lt: end }, status: 'CLOSED' },
             select: { holiday_name: { select: { name: true } } },
         }),
     ]);

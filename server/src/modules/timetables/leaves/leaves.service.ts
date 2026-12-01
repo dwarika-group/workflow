@@ -3,7 +3,14 @@ import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateLeave, createCalendar } from 'util/office.util';
-import { getZonedYear, toUTCDateOnly, previousZonedDay, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
+import {
+    fromZonedWallClock,
+    getZonedYear,
+    toUTCDateOnly,
+    previousZonedDay,
+    toZonedDateKey,
+    toZonedUTCDay,
+} from 'util/timezone.util';
 import { LEAVES_IDS_KEY, LEAVES_IDS_ALL_PATTERN, LEAVE_KEY } from './leaves.constants';
 import type { LeaveRow } from './leaves.model';
 import type {
@@ -183,6 +190,16 @@ export const purgeLeavesByWeekday = async (
     return convertAndPurgeLeaves(convertIds, purgeIds, toConvert, toPurge);
 };
 
+const ensureLeaveOfficeOpen = (
+    calendar: Awaited<ReturnType<typeof createCalendar>>,
+    date: Date,
+    status: CreateLeaveItem['status'],
+): void => {
+    if (status !== 'ON_DUTY' && calendar.officeCloseReason(fromZonedWallClock(date))) {
+        throw err(`Office closed on ${date.toISOString().slice(0, 10)}.`, 409);
+    }
+};
+
 export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeave[]> => {
     const calendar = await createCalendar();
 
@@ -199,13 +216,7 @@ export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeav
             if (!employee) throw err('Employee could not be found.', 404);
             if (employee.deleted_at) throw err('Employee account is deactivated.', 409);
 
-            if (data.status !== 'ON_DUTY') {
-                const closeReason = calendar.officeCloseReason(date);
-                if (closeReason) {
-                    throw err(`Office closed on ${toZonedDateKey(date)}.`, 409);
-                }
-            }
-
+            ensureLeaveOfficeOpen(calendar, date, data.status);
             await ensureLeaveDateAvailable(tx, date, data.employee_id);
             const leave = await createLeaveRow(
                 {
@@ -248,6 +259,7 @@ export const modifyLeave = async (id: string, data: UpdateLeaveBody): Promise<Sh
 
     const date = toUTCDateOnly(data.date);
     if (date < toZonedUTCDay(new Date())) throw err('Cannot move a leave to a past date.', 409);
+    if (data.status !== 'ON_DUTY') ensureLeaveOfficeOpen(await createCalendar(), date, data.status);
 
     const leave = await updateLeaveRow(id, {
         employee_id: data.employee_id,

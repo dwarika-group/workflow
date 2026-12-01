@@ -10,6 +10,7 @@ export interface LeaveSnapshot {
 }
 
 export interface LeaveFormData {
+    id?: string;
     employee_id: string;
     note: string;
     rows: { date: string; status: LeaveStatus }[];

@@ -3,7 +3,7 @@ import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateOffice, isHolidayOrWeekClosed } from 'util/office.util';
-import { getZonedYear, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
+import { toUTCDateOnly, getZonedYear, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
 import { CLOSURES_IDS_KEY, CLOSURES_IDS_ALL_PATTERN, CLOSURE_KEY } from './closures.constants';
 import { purgeLeavesByDate, EMPTY_PURGE } from 'modules/timetables/leaves/leaves.service';
 import type {
@@ -111,13 +111,14 @@ export const purgeClosuresByWeekday = async (
 };
 
 export const createClosures = async (items: CreateClosureItem[]): Promise<CreateClosuresResult> => {
-    const checks = await Promise.all(items.map((item) => isHolidayOrWeekClosed(item.date)));
+    const entries = items.map((item) => ({ ...item, date: toUTCDateOnly(item.date) }));
+    const checks = await Promise.all(entries.map((item) => isHolidayOrWeekClosed(item.date)));
     const conflictIndex = checks.findIndex((c) => c.closed);
     if (conflictIndex !== -1) {
-        throw err(`Office already closed on ${toZonedDateKey(items[conflictIndex]!.date)}.`, 409);
+        throw err(`Office already closed on ${toZonedDateKey(entries[conflictIndex]!.date)}.`, 409);
     }
 
-    const closures = await createClosuresTx(items);
+    const closures = await createClosuresTx(entries);
     const shapedClosures = closures.map(shapeClosure);
 
     const purgeResults = await Promise.all(
@@ -153,7 +154,7 @@ export const modifyClosure = async (id: string, data: UpdateClosureBody): Promis
     if (!exists) throw err('Closure could not be found.', 404);
     if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot modify past closure.', 409);
 
-    const closure = await updateClosureRow(id, data);
+    const closure = await updateClosureRow(id, { ...data, date: toUTCDateOnly(data.date) });
     const shaped = shapeClosure(closure);
 
     const [leaveResult] = await Promise.all([

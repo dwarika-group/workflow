@@ -35,11 +35,10 @@ export function useLeaveDialogViewModel({
     const [note, setNote] = useState('');
     const takenDates = useMemo(() => {
         if (!employee) return new Set<string>();
-        const originalDate =
-            singleRow && employee.id === initialData?.employee_id ? initialData.rows[0]?.date : undefined;
+        const editingId = singleRow ? initialData?.id : undefined;
         return new Set(
             existingLeaves
-                .filter((leave) => leave.employee_id === employee.id && leave.date !== originalDate)
+                .filter((leave) => leave.employee_id === employee.id && leave.id !== editingId)
                 .map((leave) => leave.date),
         );
     }, [employee, existingLeaves, singleRow, initialData]);

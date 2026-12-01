@@ -1,17 +1,25 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
-import { invalidateOffice } from 'util/office.util';
-import { createLeaves } from 'modules/timetables/leaves/leaves.service';
-import { createClosures } from 'modules/timetables/closures/closures.service';
+import { invalidateOffice, invalidateLeave } from 'util/office.util';
+import { createLeaves, modifyLeave } from 'modules/timetables/leaves/leaves.service';
+import { createClosures, modifyClosure } from 'modules/timetables/closures/closures.service';
 import { findAllWeeks, updateWeekRow } from 'modules/timetables/weeks/weeks.model';
+import { createTasks, postponeTask } from 'modules/checklists/checklists.service';
 import { pickEmployees } from '../fixtures';
 
 const createdLeaveIds: string[] = [];
 const createdClosureIds: string[] = [];
+const createdTaskIds: string[] = [];
+const affectedEmployeeIds = new Set<string>();
 let holidayNameId: string | null = null;
 let restoreWeekDay: { day: number; status: 'OPEN' | 'HALF_DAY' | 'CLOSED' } | null = null;
 
 afterEach(async () => {
+    vi.useRealTimers();
+    if (createdTaskIds.length > 0) {
+        await prisma.checklistTask.deleteMany({ where: { id: { in: createdTaskIds } } });
+        createdTaskIds.length = 0;
+    }
     if (createdLeaveIds.length > 0) {
         await prisma.timetableLeave.deleteMany({ where: { id: { in: createdLeaveIds } } });
         createdLeaveIds.length = 0;
@@ -29,8 +37,11 @@ afterEach(async () => {
         await updateWeekRow(restoreWeekDay.day, restoreWeekDay.status);
         restoreWeekDay = null;
     }
-    await invalidateOffice();
+    await Promise.all([invalidateOffice(), ...[...affectedEmployeeIds].map(invalidateLeave)]);
+    affectedEmployeeIds.clear();
 });
+
+const laterOn = (date: Date) => new Date(date.getTime() + 12 * 60 * 60 * 1000);
 
 describe('leave creation is blocked on a fully-closed office date (holiday)', () => {
     it('rejects LEAVE and HALF_DAY on a Closed holiday, but allows ON_DUTY', async () => {
@@ -107,7 +118,7 @@ describe('closure creation is blocked when a holiday or week-off already covers 
         const date = new Date('2099-11-19T00:00:00.000Z');
         const outcomes = await Promise.allSettled([
             createClosures([{ note: 'first closure on this date', date, status: 'CLOSED' }]),
-            createClosures([{ note: 'second closure same date', date, status: 'HALF_DAY' }]),
+            createClosures([{ note: 'second closure same date', date: laterOn(date), status: 'HALF_DAY' }]),
         ]);
         for (const outcome of outcomes) {
             if (outcome.status === 'fulfilled') createdClosureIds.push(...outcome.value.closures.map(({ id }) => id));
@@ -128,7 +139,7 @@ it('rejects a second leave for the same employee and date even when requests ove
     const common = { employee_id: employee!.id, note: 'leave on the same date', date };
     const outcomes = await Promise.allSettled([
         createLeaves([{ ...common, status: 'HALF_DAY' }]),
-        createLeaves([{ ...common, status: 'LEAVE' }]),
+        createLeaves([{ ...common, date: laterOn(date), status: 'LEAVE' }]),
     ]);
     for (const outcome of outcomes) {
         if (outcome.status === 'fulfilled') createdLeaveIds.push(...outcome.value.map(({ id }) => id));
@@ -140,4 +151,67 @@ it('rejects a second leave for the same employee and date even when requests ove
             reason: expect.objectContaining({ code: 409 }),
         }),
     );
+});
+
+it('rejects modifications onto an occupied date and leaves both original records intact', async () => {
+    const [employee] = await pickEmployees(1);
+    const dates = [new Date('2099-11-18T00:00:00.000Z'), new Date('2099-11-19T00:00:00.000Z')];
+    const note = 'Date collision test';
+    const { closures } = await createClosures(dates.map((date) => ({ date, note, status: 'HALF_DAY' })));
+    createdClosureIds.push(...closures.map(({ id }) => id));
+    const employee_id = employee!.id;
+    affectedEmployeeIds.add(employee_id);
+    const leaves = await createLeaves(dates.map((date) => ({ date, note, status: 'ON_DUTY', employee_id })));
+    createdLeaveIds.push(...leaves.map(({ id }) => id));
+
+    const date = laterOn(dates[1]!);
+    await expect(modifyClosure(closures[0]!.id, { date, note, status: 'CLOSED' })).rejects.toMatchObject({ code: 409 });
+    await expect(modifyLeave(leaves[0]!.id, { date, note, status: 'LEAVE', employee_id })).rejects.toMatchObject({
+        code: 409,
+    });
+    await expect(prisma.timetableClosure.findUnique({ where: { id: closures[0]!.id } })).resolves.toMatchObject({
+        date: dates[0],
+        status: 'HALF_DAY',
+    });
+    await expect(prisma.timetableLeave.findUnique({ where: { id: leaves[0]!.id } })).resolves.toMatchObject({
+        date: dates[0],
+        status: 'ON_DUTY',
+    });
+});
+
+it('blocks creating and postponing Checklist tasks on full leave and closure dates', async () => {
+    const today = new Date('2026-11-16T00:00:00.000Z');
+    const leaveDay = new Date('2026-11-17T00:00:00.000Z');
+    const closureDay = new Date('2026-11-18T00:00:00.000Z');
+    const halfDay = new Date('2026-11-19T00:00:00.000Z');
+    vi.setSystemTime(today);
+
+    const [employee] = await pickEmployees(1);
+    const employee_id = employee!.id;
+    affectedEmployeeIds.add(employee_id);
+    const task = { name: 'Checklist calendar test', doer_id: employee_id, priority: 'LOW' as const };
+    const created = await createTasks(employee_id, [{ ...task, planned_at: today }], true);
+    const taskId = created.results[0]!.data.id;
+    createdTaskIds.push(taskId);
+
+    const leaves = await createLeaves([{ employee_id, note: 'Full day leave', date: leaveDay, status: 'LEAVE' }]);
+    createdLeaveIds.push(...leaves.map(({ id }) => id));
+    const { closures } = await createClosures([
+        { note: 'Office closed', date: closureDay, status: 'CLOSED' },
+        { note: 'Office half day', date: halfDay, status: 'HALF_DAY' },
+    ]);
+    createdClosureIds.push(...closures.map(({ id }) => id));
+
+    for (const [date, message] of [
+        [leaveDay, 'Doer is on leave.'],
+        [closureDay, 'Office is closed that day.'],
+    ] as const) {
+        await expect(createTasks(employee_id, [{ ...task, planned_at: date }], true)).rejects.toMatchObject({
+            code: 422,
+            message,
+        });
+        await expect(postponeTask(taskId, employee_id, date)).rejects.toMatchObject({ code: 422, message });
+    }
+
+    await expect(postponeTask(taskId, employee_id, halfDay)).resolves.toMatchObject({ planned_at: halfDay });
 });

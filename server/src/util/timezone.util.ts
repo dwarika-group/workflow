@@ -31,6 +31,12 @@ export const zonedDateParts = (date: string | number | Date): ZonedDateParts => 
     };
 };
 
+export const toUTCDateOnly = (date: Date): Date => {
+    const day = new Date(date);
+    day.setUTCHours(0, 0, 0, 0);
+    return day;
+};
+
 export const toZonedUTCDay = (date: string | number | Date): Date => {
     const { year, month, day } = zonedDateParts(date);
     return new Date(Date.UTC(year, month - 1, day));

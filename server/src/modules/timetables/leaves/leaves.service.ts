@@ -3,7 +3,7 @@ import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateLeave, createCalendar } from 'util/office.util';
-import { getZonedYear, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
+import { getZonedYear, toUTCDateOnly, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
 import { LEAVES_IDS_KEY, LEAVES_IDS_ALL_PATTERN, LEAVE_KEY } from './leaves.constants';
 import type { LeaveRow } from './leaves.model';
 import type {
@@ -189,24 +189,25 @@ export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeav
         const out: LeaveRow[] = [];
 
         for (const data of items) {
+            const date = toUTCDateOnly(data.date);
             const employee = await findEmployeeBasic(data.employee_id, tx);
 
             if (!employee) throw err('Employee could not be found.', 404);
             if (employee.deleted_at) throw err('Employee account is deactivated.', 409);
 
             if (data.status !== 'ON_DUTY') {
-                const closeReason = calendar.officeCloseReason(data.date);
+                const closeReason = calendar.officeCloseReason(date);
                 if (closeReason) {
-                    throw err(`Office closed on ${toZonedDateKey(data.date)}.`, 409);
+                    throw err(`Office closed on ${toZonedDateKey(date)}.`, 409);
                 }
             }
 
-            await ensureLeaveDateAvailable(tx, data.date, data.employee_id);
+            await ensureLeaveDateAvailable(tx, date, data.employee_id);
             const leave = await createLeaveRow(
                 {
                     employee_id: data.employee_id,
                     note: data.note,
-                    date: data.date,
+                    date,
                     status: data.status,
                 },
                 tx,
@@ -244,7 +245,7 @@ export const modifyLeave = async (id: string, data: UpdateLeaveBody): Promise<Sh
     const leave = await updateLeaveRow(id, {
         employee_id: data.employee_id,
         note: data.note,
-        date: data.date,
+        date: toUTCDateOnly(data.date),
         status: data.status,
     });
     const shaped = shapeLeave(leave);

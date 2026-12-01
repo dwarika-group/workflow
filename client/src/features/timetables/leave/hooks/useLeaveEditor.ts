@@ -149,6 +149,7 @@ export function useLeaveEditor(serverErrors?: ContentDialogServerErrors) {
             restore: () => {
                 setLeaveModifyId(id);
                 setLeaveDialogInitialData({
+                    id,
                     employee_id: entry.employee_id,
                     note: entry.note,
                     rows: [{ date: entry.date, status: entry.status }],

@@ -20,11 +20,12 @@ export default function ChecklistItemRecord({
     onCheckAction,
     onMenuAction,
 }: ChecklistItemRecordProps) {
-    const { closedDates } = useCalendarContext();
+    const { closedDates, leaveDates } = useCalendarContext();
     const { pendingConfirm, setPendingConfirm, menu, setMenu, setAnchor, menuItems, handleMenuOpen } =
         useChecklistItemRecordViewModel(items, currentUserId, pendingAddIds);
     const postponing =
         pendingConfirm?.type === 'postpone' ? items.find((item) => item.id === pendingConfirm.id) : undefined;
+    const postponingDoerId = postponing?.kind === 'delegated' ? postponing.doer_id : currentUserId;
 
     return (
         <>
@@ -51,7 +52,10 @@ export default function ChecklistItemRecord({
             <DateDialog
                 isOpen={Boolean(postponing)}
                 afterDate={postponing ? dayjs(postponing.planned_at) : undefined}
-                shouldDisableDate={(day) => closedDates.has(day.format('YYYY-MM-DD'))}
+                shouldDisableDate={(day) => {
+                    const date = day.format('YYYY-MM-DD');
+                    return closedDates.has(date) || (leaveDates.get(date)?.has(postponingDoerId) ?? false);
+                }}
                 onCancel={() => setPendingConfirm(null)}
                 onConfirm={(date: Dayjs) => {
                     if (!pendingConfirm) return;

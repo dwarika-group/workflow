@@ -37,11 +37,13 @@ export function DoerChoiceControls({
         <Box
             sx={{
                 display: 'grid',
-                gridTemplateColumns: 'minmax(0, 3fr) repeat(2, minmax(0, 1fr))',
+                gridTemplateColumns: assigned
+                    ? 'minmax(0, 3fr) repeat(2, minmax(0, 1fr))'
+                    : `minmax(0, 1fr) repeat(2, ${actionIconBoxSx.width}px)`,
                 alignItems: 'center',
                 gap: APP_SPACING.xs,
                 width: '100%',
-                maxWidth: DOER_CHOICE_WIDTH,
+                maxWidth: assigned ? DOER_CHOICE_WIDTH : undefined,
             }}
         >
             <Box sx={{ minWidth: 0 }}>

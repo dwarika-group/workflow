@@ -1,3 +1,4 @@
+import { toZonedUTCDay } from 'util/timezone.util';
 import { redis } from 'config/cache.config';
 import { buildYearWhere } from 'util/search.util';
 import { err } from 'util/errors.util';
@@ -85,6 +86,7 @@ export const requestRevision = async (id: string, employeeId: string): Promise<R
     if (task.assigner_id !== employeeId) throw err('Only assigner can revise.', 403);
     if (!task.completed_at) throw err('Task not completed yet.', 409);
     if (task.verified_at) throw err('Cannot revise verified task.', 409);
+    if (task.planned_at < toZonedUTCDay(new Date())) throw err('Cannot revise a past task.', 409);
 
     const count = await updateTask(id, { completed_at: null }, { completed_at: { not: null }, verified_at: null });
     if (count === 0) throw err('Task no longer awaits verification.', 409);

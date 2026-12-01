@@ -40,9 +40,9 @@ export const create = async (req: Request, res: Response) => {
                 rule: { id: r.data.id, name: r.data.name, frequency: r.data.frequency },
             });
             for (const task of r.createdTasks) {
-                emitToUser(req.user!.id, 'checklists:create', { task });
+                if (!task.completed_at || !task.verified_at) emitToUser(req.user!.id, 'checklists:create', { task });
             }
-        } else {
+        } else if (!r.data.completed_at || !r.data.verified_at) {
             emitToUser(r.data.doer_id, 'checklists:create', { task: r.data });
             if (r.data.assigner_id !== r.data.doer_id) {
                 emitToUser(r.data.assigner_id, 'checklists:create', { task: r.data });

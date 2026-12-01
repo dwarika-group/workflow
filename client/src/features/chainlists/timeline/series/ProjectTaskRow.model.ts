@@ -82,11 +82,14 @@ export const selectableTimelineCellSx = {
     [`& ${SELECTABLE_TEXT_SELECTOR}, & ${SELECTABLE_TEXT_SELECTOR} *`]: selectableTextSx,
 } as const;
 
-export const DOER_FIELD_WIDTH = actionIconBoxSx.width * 3;
+export const STATUS_FIELD_WIDTH = 112;
+export const COMPACT_STATUS_FIELD_WIDTH = 76;
+export const DOER_FIELD_WIDTH = STATUS_FIELD_WIDTH * 2;
 const UPLOAD_EXTRA_WIDTH = 124;
 const CARD_ROW_GAP = APP_SPACING.xs * 8;
 const CARD_PADDING = APP_SPACING.xs * 8;
-export const DOER_CHOICE_WIDTH = DOER_FIELD_WIDTH + 2 * (actionIconBoxSx.width + CARD_ROW_GAP);
+const DOER_ACTIONS_WIDTH = 2 * (actionIconBoxSx.width + CARD_ROW_GAP);
+export const DOER_CHOICE_WIDTH = DOER_FIELD_WIDTH + DOER_ACTIONS_WIDTH;
 export const TIMESTAMP_COLUMN_WIDTH = 100;
 const ACTION_ICON_WIDTH = 56;
 
@@ -352,5 +355,12 @@ export const getCardWidth = (step: {
         );
     }
     const gaps = 1 + extraFieldWidths.length;
-    return CARD_BORDER_WIDTH + CARD_PADDING * 2 + TIMESTAMP_COLUMN_WIDTH + extrasWidth + 112 + gaps * CARD_ROW_GAP;
+    return (
+        CARD_BORDER_WIDTH +
+        CARD_PADDING * 2 +
+        TIMESTAMP_COLUMN_WIDTH +
+        extrasWidth +
+        STATUS_FIELD_WIDTH +
+        gaps * CARD_ROW_GAP
+    );
 };

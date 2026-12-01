@@ -373,16 +373,17 @@ describe('profile and signout actions', () => {
         );
         const menu = state.accountMenus.at(-1)!;
         const locking = menu.items.find((item) => item.id === 'locking')!;
-        expect(locking.items?.map((item) => item.label)).toEqual(['Offline Lock', 'Change PIN', 'Remove PIN']);
+        expect(locking.items?.map((item) => item.label)).toEqual(['Auto Lock', 'Change PIN', 'Remove PIN']);
         expect(locking.items?.[2]?.color).toBe('error');
         const settings = locking.items![0]!.items!;
         expect(settings.map(({ label, radio, keepOpen }) => [label, radio, keepOpen])).toEqual([
             ['Disabled', false, true],
-            ['Immediately', false, true],
-            ['10 minutes', true, true],
-            ['40 minutes', false, true],
+            ['When Idle', false, true],
+            ['When Offline', false, true],
+            ['Offline + 10m', true, true],
+            ['Offline + 40m', false, true],
         ]);
-        menu.onClick(settings[3]!, Promise.resolve());
+        menu.onClick(settings[4]!, Promise.resolve());
         expect(onOfflineLockChange).toHaveBeenCalledExactlyOnceWith('40');
         menu.onClick(locking.items![1]!, Promise.resolve());
         menu.onClick(locking.items![2]!, Promise.resolve());

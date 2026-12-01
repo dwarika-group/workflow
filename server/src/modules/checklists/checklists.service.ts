@@ -60,12 +60,9 @@ const validatePlannedAt = async (
     if (await cal.isOnLeave(doer_id, planned_at)) throw err('Doer is on leave.', 422);
 
     if (day < today) {
-        const earlier = new Date(today);
-        earlier.setUTCDate(earlier.getUTCDate() - 1);
-        while (earlier > day && (cal.officeCloseReason(earlier) || (await cal.isOnLeave(doer_id, earlier)))) {
-            earlier.setUTCDate(earlier.getUTCDate() - 1);
-        }
-        if (earlier > day) throw err('Choose the last available day to record a past task.', 422);
+        const yesterday = new Date(today);
+        yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+        if (day < yesterday) throw err('Only yesterday can be recorded as a past task.', 422);
         return true;
     }
 
@@ -89,6 +86,7 @@ const createOne = async (
 ): Promise<CreateOneResult> => {
     if (assignerId !== doer_id && !isWrite) throw err('Only your own tasks allowed.', 403);
     const backdated = await validatePlannedAt(planned_at, doer_id, assignerId, calendar);
+    const plannedDate = toZonedUTCDay(planned_at);
     const settledFields = (date: Date) => ({ completed_at: date, verified_at: date });
 
     if (frequency) {
@@ -156,8 +154,8 @@ const createOne = async (
             doer_id,
             name,
             priority,
-            planned_at,
-            ...(backdated ? settledFields(toZonedUTCDay(planned_at)) : {}),
+            planned_at: plannedDate,
+            ...(backdated ? settledFields(plannedDate) : {}),
         },
         tx,
     );
@@ -322,6 +320,7 @@ export const postponeTask = async (
 
     const day = toZonedUTCDay(planned_at);
     const today = toZonedUTCDay(new Date());
+    if (task.planned_at < today) throw err('Cannot postpone a past task.', 409);
     const lastDay = new Date(today);
     lastDay.setUTCDate(lastDay.getUTCDate() + 7);
     if (day <= today || day > lastDay || day <= task.planned_at) {
@@ -348,6 +347,8 @@ export const withdrawTask = async (id: string, employeeId: string): Promise<With
     if (task.assigner_id !== employeeId) throw err('Only assigner can withdraw.', 403);
     if (task.completed_at) throw err('Cannot withdraw completed task.', 409);
     if (task.verified_at) throw err('Cannot withdraw verified task.', 409);
+
+    if (task.planned_at < toZonedUTCDay(new Date())) throw err('Cannot withdraw a past task.', 409);
 
     const count = await deleteTask(id, { completed_at: null, verified_at: null });
     if (count === 0) throw err('Task is already finished.', 409);

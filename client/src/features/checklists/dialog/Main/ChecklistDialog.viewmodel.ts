@@ -112,7 +112,7 @@ export function useChecklistDialogViewModel({
         [closedDates, leaveDates, effectiveDoers],
     );
     const shouldDisableDate = (day: Dayjs) => isUnavailableDate(day) || (isRepeating && isRepeatStartDisabled(day));
-    const planningRange = getPlanningDateRange(isUnavailableDate);
+    const planningRange = getPlanningDateRange();
     const dateInRange =
         !!date?.isValid() &&
         !date.isBefore(planningRange.minDate, 'day') &&

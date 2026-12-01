@@ -350,6 +350,22 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
     });
 
+    it('offers Auto Lock on idle and clears it when activity resumes', () => {
+        fake.values.set('auth:offlineLock', 'idle');
+        storeReceipt();
+        expect(render().context.locked).toBe(false);
+
+        fake.presence = 'idle';
+        render();
+        expect(fake.enqueue).toHaveBeenCalledOnce();
+        const pending = fake.enqueue.mock.lastCall?.[0];
+
+        fake.presence = 'online';
+        render();
+        pending?.onCommit();
+        expect(render().context.locked).toBe(false);
+    });
+
     it('waits ten minutes by default and resets the delay when presence returns online', () => {
         fake.values.delete('auth:offlineLock');
         storeReceipt();

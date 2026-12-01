@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import dayjs from 'utils/dayjs';
 import type { Employee } from 'providers/EmployeeProvider';
+import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useDialogSourceSync } from 'components';
 import { useDateStatusRows } from 'features/timetables/shared/dialog/DateStatusRows';
 import { flattenFieldErrors } from 'utils/fieldErrors';
@@ -42,12 +43,13 @@ export function useLeaveDialogViewModel({
                 .map((leave) => leave.date),
         );
     }, [employee, existingLeaves, singleRow, initialData]);
+    const frozenCalendar = useFrozenWhileOpen({ closedWeekdays, closedDates }, isOpen);
+    const frozenSingleRow = useFrozenWhileOpen(singleRow, isOpen);
     const dateRows = useDateStatusRows<LeaveStatus>({
         defaultStatus: 'LEAVE',
-        singleRow,
-        closedWeekdays,
-        closedDates,
-        takenDates,
+        singleRow: frozenSingleRow,
+        ...frozenCalendar,
+        takenDates: useFrozenWhileOpen(takenDates, isOpen),
     });
     const { rowsApi } = dateRows;
     const [errors, setErrors] = useState({ employee: false, note: false });

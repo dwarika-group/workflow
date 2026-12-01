@@ -1,3 +1,4 @@
+import { encodeSearchCacheTerm } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { STEP_SELECT } from 'modules/pipelines/blueprints/blueprints.constants';
 import { INDEPENDENT_FORM_ROWS_SELECT, SETTING_ROWS_SELECT } from 'util/settings.util';
@@ -29,7 +30,7 @@ export const TIMELINE_LIST_KEY = (
     `chainlists:timeline:${projectId}:list:${blueprintId ?? 'all'}:${order}:${year ?? 'all'}:${page}:${blueprintRevision}:${projectRevision}`;
 
 export const TIMELINE_SEARCH_KEY = (listKey: string, term: string): string =>
-    `${listKey}:search:${encodeURIComponent(term)}`;
+    `${listKey}:search:${encodeSearchCacheTerm(term)}`;
 export const TIMELINE_LIST_TTL = 60;
 
 export const PUBLIC_FORM_PROJECTS_REVISION_KEY = 'chainlists:form:projects:revision';

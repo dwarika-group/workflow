@@ -48,9 +48,13 @@ export const buildYearWhere = (
     };
 };
 
-export const matchesAny = (term: string, ...values: unknown[]): boolean =>
-    values.some((v) => {
-        if (v == null) return false;
-        if (Array.isArray(v)) return v.some((x) => x != null && String(x).toLowerCase().includes(term));
-        return String(v).toLowerCase().includes(term);
-    });
+export const searchKeywords = (query: string): string[] =>
+    [...new Set(query.trim().toLowerCase().split(/\s+/).filter(Boolean))].sort();
+
+export const matchesSearch = (keywords: readonly string[], ...values: unknown[]): boolean => {
+    const fields = values.flat().flatMap((value) => (value == null ? [] : [String(value).toLowerCase()]));
+    return keywords.every((keyword) => fields.some((field) => field.includes(keyword)));
+};
+
+export const encodeSearchCacheTerm = (term: string): string =>
+    `${term.includes(' ') ? 'keywords:' : ''}${encodeURIComponent(term)}`;

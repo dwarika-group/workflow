@@ -2,7 +2,11 @@ import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, singleFlight } from 'config/cache.config';
 import { buildYearWhere } from 'util/search.util';
 import { err } from 'util/errors.util';
-import { REDIS_TTL, REPEATING_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
+import {
+    REDIS_TTL,
+    REPEATING_LIST_REVISION_KEY,
+    UNPLANNED_LIST_REVISION_KEY,
+} from 'modules/checklists/checklists.constants';
 import { BLUEPRINT_IDS_KEY, BLUEPRINT_RULE_KEY } from './repeating.constants';
 import { fetchFilteredTaskList, searchChecklistTasks, dropEmployeeCache } from 'modules/checklists/checklists.cache';
 import {
@@ -14,6 +18,7 @@ import {
 } from './repeating.model';
 import type { RecurringRow } from './repeating.model';
 import { shapeRepeatingTask, shapeBlueprint } from './repeating.view';
+import { shapeCreatedTask } from 'modules/checklists/checklists.view';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { REMINDER_CHECKLIST_TASKS_REVISION } from '../reminder.constants';
 import type {
@@ -58,10 +63,10 @@ export const endRepeating = async (id: string, employeeId: string): Promise<Disc
     if (!rule) throw err('Recurring task not found.', 404);
     if (rule.doer_id !== employeeId) throw err('Only the doer can discontinue.', 403);
 
-    await deleteBlueprintWithTasks(id);
+    const overdue = await deleteBlueprintWithTasks(id);
 
     await Promise.all([
-        redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id)),
+        redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id), UNPLANNED_LIST_REVISION_KEY(rule.doer_id)),
         redis.del(BLUEPRINT_IDS_KEY(rule.doer_id, rule.frequency)),
         redis.del(BLUEPRINT_RULE_KEY(id)),
         dropEmployeeCache(rule.doer_id),
@@ -70,7 +75,7 @@ export const endRepeating = async (id: string, employeeId: string): Promise<Disc
         redis.del(REMINDER_CHECKLIST_TASKS_REVISION(rule.doer_id)),
     ]);
 
-    return { doer_id: rule.doer_id };
+    return { doer_id: rule.doer_id, overdue: overdue.map(shapeCreatedTask) };
 };
 
 export const fetchBlueprintOptions = async (

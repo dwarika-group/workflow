@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { ChangeEvent } from 'react';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -2099,10 +2100,10 @@ export function usePipelinesLayoutViewModel() {
         if (blueprintSearchResults === null) return sortNewestFirst(blueprints);
         const ordered = sortNewestFirst(
             mergeById(blueprintSearchResults, blueprints).filter((b) => {
-                const term = blueprintSearchQuery.toLowerCase();
+                const keywords = searchKeywords(blueprintSearchQuery);
                 return (
                     (!filters.year || new Date(b.created_at).getUTCFullYear() === filters.year) &&
-                    (b.name.toLowerCase().includes(term) || (b.description ?? '').toLowerCase().includes(term))
+                    matchesSearch(keywords, b.name, b.description)
                 );
             }),
         );
@@ -2111,13 +2112,12 @@ export function usePipelinesLayoutViewModel() {
 
     const currentProjects = useMemo(() => {
         if (!projectSearchResults) return sortNewestFirst(projects);
+        const keywords = searchKeywords(projectSearchQuery);
         const ordered = sortNewestFirst(
             withLiveBlueprintNames(mergeById(projects, projectSearchResults.projects), blueprints).filter(
                 (p) =>
                     (!filters.year || new Date(p.created_at).getUTCFullYear() === filters.year) &&
-                    [p.name, p.blueprint.name].some((name) =>
-                        name.toLowerCase().includes(projectSearchQuery.toLowerCase()),
-                    ),
+                    matchesSearch(keywords, p.name, p.blueprint.name),
             ),
         );
         return filters.order === 'OLDEST' ? ordered.reverse() : ordered;

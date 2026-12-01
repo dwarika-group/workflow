@@ -3,7 +3,7 @@ import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateOffice, isHolidayOrWeekClosed } from 'util/office.util';
-import { toUTCDateOnly, getZonedYear, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
+import { toUTCDateOnly, previousZonedDay, getZonedYear, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
 import { CLOSURES_IDS_KEY, CLOSURES_IDS_ALL_PATTERN, CLOSURE_KEY } from './closures.constants';
 import { purgeLeavesByDate, EMPTY_PURGE } from 'modules/timetables/leaves/leaves.service';
 import type {
@@ -112,6 +112,10 @@ export const purgeClosuresByWeekday = async (
 
 export const createClosures = async (items: CreateClosureItem[]): Promise<CreateClosuresResult> => {
     const entries = items.map((item) => ({ ...item, date: toUTCDateOnly(item.date) }));
+    const earliest = previousZonedDay();
+    if (entries.some(({ date }) => date < earliest)) {
+        throw err('Only yesterday can be recorded as a past closure.', 422);
+    }
     const checks = await Promise.all(entries.map((item) => isHolidayOrWeekClosed(item.date)));
     const conflictIndex = checks.findIndex((c) => c.closed);
     if (conflictIndex !== -1) {
@@ -124,7 +128,7 @@ export const createClosures = async (items: CreateClosureItem[]): Promise<Create
     const purgeResults = await Promise.all(
         shapedClosures.map((c) =>
             c.status === 'CLOSED' || c.status === 'HALF_DAY'
-                ? purgeLeavesByDate(c.date, c.status)
+                ? purgeLeavesByDate(c.date, c.status, { includeYesterday: c.status === 'CLOSED' })
                 : Promise.resolve(EMPTY_PURGE),
         ),
     );
@@ -154,7 +158,10 @@ export const modifyClosure = async (id: string, data: UpdateClosureBody): Promis
     if (!exists) throw err('Closure could not be found.', 404);
     if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot modify past closure.', 409);
 
-    const closure = await updateClosureRow(id, { ...data, date: toUTCDateOnly(data.date) });
+    const date = toUTCDateOnly(data.date);
+    if (date < toZonedUTCDay(new Date())) throw err('Cannot move a closure to a past date.', 409);
+
+    const closure = await updateClosureRow(id, { ...data, date });
     const shaped = shapeClosure(closure);
 
     const [leaveResult] = await Promise.all([

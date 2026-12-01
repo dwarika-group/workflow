@@ -2,7 +2,7 @@ import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
 import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, scanKeys, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
-import { matchesAny } from 'util/search.util';
+import { matchesSearch, searchKeywords } from 'util/search.util';
 import { EMPTY_PAGE, paginateRows } from 'util/list.util';
 import { REDIS_TTL, PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from './projects.constants';
 import { findLinkEdges } from 'modules/pipelines/blueprints/blueprints.model';
@@ -120,13 +120,13 @@ export const queryProjects = async (
     isWrite: boolean = true,
     employeeId: string | null = null,
 ): Promise<ProjectSearchResult> => {
-    const term = q.trim().toLowerCase();
-    if (!term) return { projects: [], pagination: EMPTY_PAGE };
+    const term = searchKeywords(q);
+    if (!term.length) return { projects: [], pagination: EMPTY_PAGE };
 
     const matched = (await visibleProjects(isWrite, employeeId)).filter(
         (project) =>
             (!year || new Date(project.created_at).getUTCFullYear() === year) &&
-            matchesAny(term, project.name, project.blueprint.name),
+            matchesSearch(term, project.name, project.blueprint.name),
     );
     if (order === 'OLDEST') matched.reverse();
     const { items, pagination } = paginateRows(matched, page, (project) => project);

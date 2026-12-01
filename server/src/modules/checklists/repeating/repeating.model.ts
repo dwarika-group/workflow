@@ -1,3 +1,4 @@
+import { toZonedUTCDay } from 'util/timezone.util';
 import { buildYearWhere } from 'util/search.util';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
@@ -56,12 +57,17 @@ export const findBlueprintForDiscontinue = (id: string) =>
     });
 
 export const deleteBlueprintWithTasks = (id: string) =>
-    prisma.$transaction([
-        prisma.checklistTask.deleteMany({
-            where: { repeating_id: id, completed_at: null, verified_at: null },
-        }),
-        prisma.checklistTaskRepeating.delete({ where: { id } }),
-    ]);
+    prisma.$transaction(async (tx) => {
+        const today = toZonedUTCDay(new Date());
+        const pending = { repeating_id: id, completed_at: null, verified_at: null };
+        const overdue = await tx.checklistTask.findMany({
+            where: { ...pending, planned_at: { lt: today } },
+            select: SEARCH_TASK_SELECT,
+        });
+        await tx.checklistTask.deleteMany({ where: { ...pending, planned_at: { gte: today } } });
+        await tx.checklistTaskRepeating.delete({ where: { id } });
+        return overdue;
+    });
 
 export const findActiveBlueprints = (
     employeeId: string,

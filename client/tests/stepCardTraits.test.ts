@@ -324,7 +324,7 @@ describe('getCardWidth', () => {
         expect(getCardWidth({ ...base, setting_choose_doer: true })).toBe(
             frame + TIMESTAMP_COLUMN_WIDTH + GAP + DOER_CHOICE_WIDTH + GAP + STATUS,
         );
-        expect(DOER_FIELD_WIDTH).toBe(3 * actionIconBoxSx.width);
+        expect(DOER_FIELD_WIDTH).toBe(2 * STATUS);
         expect(DOER_CHOICE_WIDTH).toBe(DOER_FIELD_WIDTH + 2 * (actionIconBoxSx.width + GAP));
         expect(getCardWidth({ ...base, setting_record_location: true })).toBe(
             frame + TIMESTAMP_COLUMN_WIDTH + GAP + ICON_BOX + GAP + STATUS,

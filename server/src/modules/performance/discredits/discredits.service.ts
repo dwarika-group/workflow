@@ -1,6 +1,6 @@
 import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, dropByPattern } from 'config/cache.config';
-import { matchesAny, buildYearWhere, getDateTokens } from 'util/search.util';
+import { matchesSearch, buildYearWhere, getDateTokens, searchKeywords } from 'util/search.util';
 import { err } from 'util/errors.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import {
@@ -112,8 +112,8 @@ export const withdrawDiscredit = async (id: string): Promise<WithdrawResult> => 
     return { employee_id: existing.employee_id };
 };
 
-const matchesTerm = (d: DiscreditRow, term: string): boolean =>
-    matchesAny(term, d.note, d.employee.name, getDateTokens(d.created_at));
+const matchesTerm = (d: DiscreditRow, term: readonly string[]): boolean =>
+    matchesSearch(term, d.note, d.employee.name, getDateTokens(d.created_at));
 
 export const searchDiscredits = async (
     targetId: string,
@@ -122,15 +122,15 @@ export const searchDiscredits = async (
     order: SearchQuery['order'] = 'NEWEST',
     year: number | null = null,
 ): Promise<DiscreditListResult> => {
-    const term = q.trim().toLowerCase();
-    if (!term)
+    const term = searchKeywords(q);
+    if (!term.length)
         return {
             discredits: [],
             pagination: EMPTY_PAGE,
         };
 
     const { items, pagination } = await cacheAsideList({
-        idsKey: SEARCH_IDS_KEY(targetId, term, order, year),
+        idsKey: SEARCH_IDS_KEY(targetId, term.join(' '), order, year),
         itemKey: DISCREDIT_KEY,
         page,
         pageSize: PAGE_SIZE,

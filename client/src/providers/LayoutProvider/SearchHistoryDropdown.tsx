@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { Box, LinearProgress, List, ListItem, ListItemText, Paper } from '@mui/material';
 import HistoryIcon from '@mui/icons-material/HistoryTwoTone';
 import SearchIcon from '@mui/icons-material/SearchTwoTone';
@@ -22,9 +23,7 @@ export function SearchHistoryDropdown({
     onSearch,
     onRemove,
 }: SearchHistoryDropdownProps) {
-    const filtered = query.trim()
-        ? entries.filter((e) => e.query.toLowerCase().includes(query.trim().toLowerCase()))
-        : entries;
+    const filtered = query.trim() ? entries.filter((e) => matchesSearch(searchKeywords(query), e.query)) : entries;
 
     if (!filtered.length) return null;
 

@@ -136,15 +136,9 @@ describe('past leave changes', () => {
         expect(mocks.delete).toHaveBeenCalledWith({ where: { id: 'leave' } });
     });
 
-    it('retains requested-date behavior, locking a backdated record on subsequent operations', async () => {
-        await expect(service.modifyLeave('leave', body('2026-11-17'))).resolves.toMatchObject({ date: '2026-11-17' });
-        expect(mocks.update).toHaveBeenCalledOnce();
-        mocks.findUnique.mockResolvedValue(stored('2026-11-17'));
-
-        await expect(service.modifyLeave('leave', body())).rejects.toMatchObject({ code: 409 });
-        await expect(service.deleteLeave('leave')).rejects.toMatchObject({ code: 409 });
-        expect(mocks.update).toHaveBeenCalledOnce();
-        expect(mocks.delete).not.toHaveBeenCalled();
+    it('rejects moving a current record to yesterday', async () => {
+        await expect(service.modifyLeave('leave', body('2026-11-17'))).rejects.toMatchObject({ code: 409 });
+        expectNoMutation();
     });
 
     it('locks yesterday as soon as the configured timezone crosses midnight', async () => {

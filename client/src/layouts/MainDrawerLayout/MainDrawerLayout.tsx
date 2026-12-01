@@ -174,7 +174,7 @@ export default memo(function MainDrawerLayout({
                             ? [
                                   {
                                       id: 'offline-lock',
-                                      label: 'Offline Lock',
+                                      label: 'Auto Lock',
                                       icon: LockIcon,
                                       items: OFFLINE_LOCK_OPTIONS.map(({ value, label }) => ({
                                           id: `offline-lock:${value}`,

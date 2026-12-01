@@ -762,7 +762,7 @@ export const assignTaskDoer = async (
         formData: existing.row.form_data,
         serialNumber: existing.row.serial_number,
     };
-    const cascadeResult = await resolveTaskDoerChoice(taskId, doerChoice, ctx);
+    const cascadeResult = await resolveTaskDoerChoice(taskId, doerChoice, ctx, existing);
     if (doerChoice.choice === 'SKIP' && !existing.step.setting_async_mode) {
         await invalidatePurgedReminderCounts(existing.step.setting_skip_action);
     }

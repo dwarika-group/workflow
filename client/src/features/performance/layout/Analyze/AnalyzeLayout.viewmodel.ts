@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { Dayjs } from 'dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -10,7 +11,7 @@ import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import { searchDateTokens } from 'utils/dayjs';
+import dayjs, { searchDateTokens } from 'utils/dayjs';
 import { failureMessage } from 'services/apiClient';
 import { useContentDialogServerErrors } from 'components';
 import { mergeById } from 'utils/pagination';
@@ -83,7 +84,10 @@ export function useAnalyzeLayoutViewModel() {
         setRangeState(rng);
         scoped.set(ScopedKey.dialog.range, rng.value);
     };
-    const [date, setDate] = useState<Dayjs>(() => getDefaultDate('WEEKLY'));
+    const [date, setDate] = useState<Dayjs>(() => {
+        const saved = scoped.get(ScopedKey.dialog.performance.from, '');
+        return saved && dayjs(saved).isValid() ? dayjs(saved) : getDefaultDate(range.value);
+    });
     const [report, setReport] = useState<{ key: string; result: PerformanceResult } | null>(null);
     const result = report?.result ?? null;
     const reportRequestRef = useRef(0);
@@ -214,10 +218,9 @@ export function useAnalyzeLayoutViewModel() {
         if (!navEmp) return;
         autoFetchedRef.current = true;
         const rng = range;
-        const dt = getDefaultDate(rng.value);
         setEmployee(navEmp);
-        setDate(dt);
-        doFetch(navEmp, rng, dt);
+        scoped.set(ScopedKey.dialog.performance.employee, navEmp.id);
+        doFetch(navEmp, rng, date);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [params.performanceEmployee?.id]);
 
@@ -225,14 +228,18 @@ export function useAnalyzeLayoutViewModel() {
         if (page !== 'PERFORMANCE') return;
         if (autoFetchedRef.current) return;
         if (!selfEmployee) return;
+        const savedEmployee = scoped.get(ScopedKey.dialog.performance.employee, '');
+        if (hasWriteAccess && savedEmployee && employeeRecords.length === 0) return;
         autoFetchedRef.current = true;
         const rng = range;
-        const dt = getDefaultDate(rng.value);
-        setEmployee(selfEmployee);
-        setDate(dt);
-        doFetch(selfEmployee, rng, dt);
+        const selected = hasWriteAccess
+            ? activeEmployees.find((candidate) => candidate.id === savedEmployee)
+            : undefined;
+        const target = selected ?? selfEmployee;
+        setEmployee(target);
+        doFetch(target, rng, date);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, selfEmployee?.id]);
+    }, [page, selfEmployee?.id, activeEmployees]);
 
     useEffect(() => {
         if (!authEmployee) return;
@@ -347,6 +354,9 @@ export function useAnalyzeLayoutViewModel() {
         setEmployee(emp);
         setRange(rng);
         setDate(dt);
+        scoped.set(ScopedKey.dialog.performance.from, dt.format('YYYY-MM-DD'));
+        if (emp) scoped.set(ScopedKey.dialog.performance.employee, emp.id);
+        else scoped.remove(ScopedKey.dialog.performance.employee);
         setFilterOpen(false);
         setDetails(null);
         if (!emp) {
@@ -660,12 +670,10 @@ export function useAnalyzeLayoutViewModel() {
         }
     }, [discreditSearch, discreditSearchQuery, employee, filters]);
 
-    const discreditTerm = discreditSearchQuery.toLowerCase();
+    const discreditKeywords = searchKeywords(discreditSearchQuery);
     const matchingLiveDiscredits = discreditSearch
         ? currentDiscredits.filter((item) =>
-              [item.text, employee?.name, searchDateTokens(item.timestamp)].some((value) =>
-                  value?.toLowerCase().includes(discreditTerm),
-              ),
+              matchesSearch(discreditKeywords, item.text, employee?.name, searchDateTokens(item.timestamp)),
           )
         : [];
     const displayDiscredits = (

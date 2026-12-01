@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useSelectableText } from 'hooks/useSelectableText';
 import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
 import { useState, useEffect, useMemo, useCallback, useRef, startTransition } from 'react';
@@ -127,17 +128,14 @@ export function useTimetableLayoutViewModel() {
     }, [subscribeClosureCreated]);
 
     const filteredDayCount = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        return q ? WEEK_DAY_LABELS.filter((d) => d.toLowerCase().includes(q)).length : 7;
+        const keywords = searchKeywords(query);
+        return WEEK_DAY_LABELS.filter((d) => matchesSearch(keywords, d)).length;
     }, [query]);
 
     const filteredHolidays = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        const filtered = q
-            ? holidays.filter(
-                  (h) =>
-                      h.name.toLowerCase().includes(q) || dayjs(h.date).format('MMMM YYYY').toLowerCase().includes(q),
-              )
+        const keywords = searchKeywords(query);
+        const filtered = keywords.length
+            ? holidays.filter((h) => matchesSearch(keywords, h.name, dayjs(h.date).format('MMMM YYYY')))
             : [...holidays];
         return filtered.sort((a, b) =>
             filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
@@ -145,12 +143,9 @@ export function useTimetableLayoutViewModel() {
     }, [holidays, query, filters.order]);
 
     const filteredClosures = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        const filtered = q
-            ? closures.filter(
-                  (c) =>
-                      c.note.toLowerCase().includes(q) || dayjs(c.date).format('MMMM YYYY').toLowerCase().includes(q),
-              )
+        const keywords = searchKeywords(query);
+        const filtered = keywords.length
+            ? closures.filter((c) => matchesSearch(keywords, c.note, dayjs(c.date).format('MMMM YYYY')))
             : [...closures];
         return filtered.sort((a, b) =>
             filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
@@ -158,16 +153,17 @@ export function useTimetableLayoutViewModel() {
     }, [closures, query, filters.order]);
 
     const filteredLeaves = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        const filtered = q
+        const keywords = searchKeywords(query);
+        const filtered = keywords.length
             ? leaves.filter((l) => {
                   const employee = getEmployeeById(l.employee_id);
-                  return (
-                      l.note.toLowerCase().includes(q) ||
-                      (employee?.name ?? '').toLowerCase().includes(q) ||
-                      (employee?.designation ?? '').toLowerCase().includes(q) ||
-                      (employee?.department ?? '').toLowerCase().includes(q) ||
-                      dayjs(l.date).format('MMMM YYYY').toLowerCase().includes(q)
+                  return matchesSearch(
+                      keywords,
+                      l.note,
+                      employee?.name,
+                      employee?.designation,
+                      employee?.department,
+                      dayjs(l.date).format('MMMM YYYY'),
                   );
               })
             : [...leaves];
@@ -176,10 +172,15 @@ export function useTimetableLayoutViewModel() {
         );
     }, [leaves, query, filters.order, getEmployeeById]);
 
-    const handleModifyHoliday = useCallback((id: string) => {
-        setHolidayModifyId(id);
-        setHolidayForceEnable(false);
-    }, []);
+    const handleModifyHoliday = useCallback(
+        (id: string) => {
+            const holiday = holidays.find((item) => item.id === id);
+            if (!holiday || holiday.date < dayjs().format('YYYY-MM-DD')) return;
+            setHolidayModifyId(id);
+            setHolidayForceEnable(false);
+        },
+        [holidays],
+    );
 
     const applyOfficeDayCascade = ({ purgedLeaves, convertedLeaves, purgedClosures }: OfficeDayCascade) => {
         purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
@@ -202,7 +203,7 @@ export function useTimetableLayoutViewModel() {
         const id = holidayModifyId;
         setHolidayModifyId(null);
         const target = holidays.find((h) => h.id === id);
-        if (!target) return;
+        if (!target || target.date < dayjs().format('YYYY-MM-DD')) return;
         const today = dayjs().format('YYYY-MM-DD');
         const affected = holidays.filter((h) => h.id === id || (h.name === target.name && h.date >= today));
         const affectedDates = new Set(affected.map((h) => h.date));
@@ -336,10 +337,15 @@ export function useTimetableLayoutViewModel() {
         setClosures((prev) => [...tempItems, ...prev]);
         pendingClosureAdd.addMany(tempIds);
         const statusByDate = new Map(entries.map((e) => [e.date, e.status]));
+        const today = dayjs();
+        const todayKey = today.format('YYYY-MM-DD');
         const addCascade = previewOfficeDayCascade(
             { leaves, closures: [] },
-            (date) => statusByDate.get(date),
-            dayjs().format('YYYY-MM-DD'),
+            (date) => {
+                const status = statusByDate.get(date);
+                return date >= todayKey || status === 'CLOSED' ? status : undefined;
+            },
+            today.subtract(1, 'day').format('YYYY-MM-DD'),
         );
         applyOfficeDayCascade(addCascade);
 

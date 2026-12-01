@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import dayjs from 'utils/dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -88,8 +89,14 @@ export function useAttendanceLayoutViewModel() {
     const [filterOpen, setFilterOpen] = useState(false);
     const [employee, setEmployee] = useState<Employee | null>(null);
     const [device, setDevice] = useState<AttendanceDevice | null>(null);
-    const [month, setMonth] = useState(now.month() + 1);
-    const [year, setYear] = useState(now.year());
+    const [month, setMonth] = useState(() => {
+        const saved = Number(scoped.get(ScopedKey.dialog.attendance.month, ''));
+        return Number.isInteger(saved) && saved >= 1 && saved <= 12 ? saved : now.month() + 1;
+    });
+    const [year, setYear] = useState(() => {
+        const saved = Number(scoped.get(ScopedKey.dialog.attendance.year, ''));
+        return Number.isInteger(saved) && saved > 0 && saved <= now.year() ? saved : now.year();
+    });
     const [rows, setRows] = useState<AttendanceDayRow[]>([]);
     const [averages, setAverages] = useState<AttendanceAverages | null>(null);
     const [animKey, setAnimKey] = useState(0);
@@ -217,19 +224,34 @@ export function useAttendanceLayoutViewModel() {
         if (navEmp) {
             initializedRef.current = true;
             setEmployee(navEmp);
+            scoped.set(ScopedKey.dialog.attendance.employee, navEmp.id);
             setDevice(dev);
             doFetch(navEmp, dev, month, year);
             return;
         }
 
-        const emp = selfEmployee ?? (hasWriteAccess ? activeEmployees[0] : null);
+        const savedEmployee = scoped.get(ScopedKey.dialog.attendance.employee, '');
+        if (hasWriteAccess && savedEmployee && employees.length === 0) return;
+        const storedEmployee = hasWriteAccess
+            ? activeEmployees.find((candidate) => candidate.id === savedEmployee)
+            : undefined;
+        const emp = storedEmployee ?? selfEmployee ?? (hasWriteAccess ? activeEmployees[0] : null);
         if (!emp) return;
         initializedRef.current = true;
         setEmployee(emp);
         setDevice(dev);
         doFetch(emp, dev, month, year);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, selfEmployee?.id, params.attendanceEmployee?.id, hasWriteAccess, deviceOptions, scoped, doFetch]);
+    }, [
+        page,
+        selfEmployee?.id,
+        params.attendanceEmployee?.id,
+        hasWriteAccess,
+        activeEmployees,
+        deviceOptions,
+        scoped,
+        doFetch,
+    ]);
 
     useEffect(() => {
         if (page !== 'ATTENDANCE') return;
@@ -240,11 +262,8 @@ export function useAttendanceLayoutViewModel() {
         initializedRef.current = true;
         setEmployee(navEmp);
         setDevice(dev);
-        const m = now.month() + 1;
-        const y = now.year();
-        setMonth(m);
-        setYear(y);
-        doFetch(navEmp, dev, m, y);
+        scoped.set(ScopedKey.dialog.attendance.employee, navEmp.id);
+        doFetch(navEmp, dev, month, year);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [params.attendanceEmployee?.id, deviceOptions, doFetch]);
 
@@ -300,6 +319,9 @@ export function useAttendanceLayoutViewModel() {
         setEmployee(emp);
         setDevice(dev);
         scoped.set(ScopedKey.dialog.device, dev.id);
+        scoped.set(ScopedKey.dialog.attendance.employee, emp.id);
+        scoped.set(ScopedKey.dialog.attendance.month, String(m));
+        scoped.set(ScopedKey.dialog.attendance.year, String(y));
         setMonth(m);
         setYear(y);
         doFetch(emp, dev, m, y);
@@ -308,16 +330,17 @@ export function useAttendanceLayoutViewModel() {
     const filteredLeaves = useMemo(() => {
         const targetId = hasWriteAccess ? employee?.id : user?.id;
         const base = targetId ? leaves.filter((l) => l.employee_id === targetId) : [];
-        const q = query.trim().toLowerCase();
-        const filtered = q
+        const keywords = searchKeywords(query);
+        const filtered = keywords.length
             ? base.filter((l) => {
                   const emp = getEmployeeById(l.employee_id);
-                  return (
-                      l.note.toLowerCase().includes(q) ||
-                      (emp?.name ?? '').toLowerCase().includes(q) ||
-                      (emp?.designation ?? '').toLowerCase().includes(q) ||
-                      (emp?.department ?? '').toLowerCase().includes(q) ||
-                      dayjs(l.date).format('MMMM YYYY').toLowerCase().includes(q)
+                  return matchesSearch(
+                      keywords,
+                      l.note,
+                      emp?.name,
+                      emp?.designation,
+                      emp?.department,
+                      dayjs(l.date).format('MMMM YYYY'),
                   );
               })
             : [...base];
@@ -377,20 +400,22 @@ export function useAttendanceLayoutViewModel() {
         [deviceOptions],
     );
 
-    const deviceQuery = query.trim().toLowerCase();
+    const deviceKeywords = useMemo(() => searchKeywords(query), [query]);
     const displayDevices = useMemo(
         () =>
-            tab === 'DEVICES' && deviceQuery
-                ? managedDevices.filter(
-                      (d) =>
-                          d.name.toLowerCase().includes(deviceQuery) ||
-                          d.mac_address.toLowerCase().includes(deviceQuery) ||
-                          d.serial_number.toLowerCase().includes(deviceQuery) ||
-                          (findCountryForTimezone(d.timezone)?.name.toLowerCase().includes(deviceQuery) ?? false) ||
-                          d.wifi_ssid.toLowerCase().includes(deviceQuery),
+            tab === 'DEVICES' && deviceKeywords.length
+                ? managedDevices.filter((d) =>
+                      matchesSearch(
+                          deviceKeywords,
+                          d.name,
+                          d.mac_address,
+                          d.serial_number,
+                          findCountryForTimezone(d.timezone)?.name,
+                          d.wifi_ssid,
+                      ),
                   )
                 : managedDevices,
-        [tab, deviceQuery, managedDevices],
+        [tab, deviceKeywords, managedDevices],
     );
 
     const placeholder =

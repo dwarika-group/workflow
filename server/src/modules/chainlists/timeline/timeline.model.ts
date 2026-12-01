@@ -595,6 +595,7 @@ export const findTaskForChooseDoer = (id: string) =>
                 project_id: true,
                 blueprint_id: true,
                 planned_at: true,
+                doer_id: true,
                 completed_at: true,
                 cancelled_at: true,
                 returned_at: true,
@@ -680,10 +681,18 @@ export const findLastExecutedStepState = (rowId: string, position: number) =>
         })
         .then((task) => task && withTaskStepSettings(task));
 
-export const resolveTaskDoerChoice = (id: string, doerChoice: DoerChoice, ctx: CascadeContext) =>
+export const resolveTaskDoerChoice = (
+    id: string,
+    doerChoice: DoerChoice,
+    ctx: CascadeContext,
+    expected: { planned_at: Date | null; doer_id: string | null },
+) =>
     withCascadeTransaction(async (tx, state) => {
         const task = await readLockedTask(tx, id);
         if (!task || task.completed_at || task.cancelled_at) throw err('Task has already been resolved.', 409);
+        if (task.planned_at?.getTime() !== expected.planned_at?.getTime() || task.doer_id !== expected.doer_id) {
+            throw err('Task has already been assigned. Please try again.', 409);
+        }
         await chooseTaskDoer(tx, { ...ctx, taskId: id, plannedAt: task.planned_at ?? undefined }, doerChoice, state);
         reconcileCascadeRows(state);
         return {

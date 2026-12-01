@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { getDateTokens, matchesAny } from 'util/search.util';
+import { getDateTokens, matchesSearch } from 'util/search.util';
 import { SEARCH_TASK_SELECT } from './checklists.constants';
 
 export type TaskRow = Prisma.ChecklistTaskGetPayload<{ select: typeof SEARCH_TASK_SELECT }>;
@@ -94,8 +94,8 @@ export const findTasksByWhere = (where: Prisma.ChecklistTaskWhereInput, order = 
     });
 };
 
-export const matchesTaskTerm = (t: TaskRow, term: string): boolean =>
-    matchesAny(
+export const matchesTaskTerm = (t: TaskRow, term: readonly string[]): boolean =>
+    matchesSearch(
         term,
         t.name,
         t.priority,

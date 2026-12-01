@@ -3,7 +3,7 @@ import { Prisma, type EmployeeMemberType } from '@prisma/client';
 import { MODULES, type ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
 import { redis, jitter, singleFlight, dropByPattern } from 'config/cache.config';
-import { matchesAny, buildYearWhere } from 'util/search.util';
+import { matchesSearch, buildYearWhere, searchKeywords } from 'util/search.util';
 import { err } from 'util/errors.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import {
@@ -462,8 +462,8 @@ export const removeEmployeeAttachment = async (id: string, _type: AttachmentType
     socketEmployee: await removeAvatar(id),
 });
 
-const matchesEmployeeTerm = (e: SearchEmployeeRow, term: string): boolean =>
-    matchesAny(term, e.name, e.designation ?? '', e.department ?? '', e.phone, e.email ?? '');
+const matchesEmployeeTerm = (e: SearchEmployeeRow, term: readonly string[]): boolean =>
+    matchesSearch(term, e.name, e.designation ?? '', e.department ?? '', e.phone, e.email ?? '');
 
 export const searchEmployees = async (
     q: string,
@@ -472,11 +472,11 @@ export const searchEmployees = async (
     order: SearchQuery['order'] = 'NEWEST',
     year: number | null = null,
 ): Promise<EmployeeListResult> => {
-    const term = q.trim().toLowerCase();
-    if (!term) return { employees: [], pagination: EMPTY_PAGE };
+    const term = searchKeywords(q);
+    if (!term.length) return { employees: [], pagination: EMPTY_PAGE };
 
     const { items, pagination } = await cacheAsideList({
-        idsKey: SEARCH_IDS_KEY(term, status, order, year),
+        idsKey: SEARCH_IDS_KEY(term.join(' '), status, order, year),
         itemKey: EMPLOYEE_KEY,
         page,
         pageSize: PAGE_SIZE,

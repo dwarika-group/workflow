@@ -42,6 +42,12 @@ export const toZonedUTCDay = (date: string | number | Date): Date => {
     return new Date(Date.UTC(year, month - 1, day));
 };
 
+export const previousZonedDay = (): Date => {
+    const day = toZonedUTCDay(new Date());
+    day.setUTCDate(day.getUTCDate() - 1);
+    return day;
+};
+
 export const toZonedUTCDayEnd = (date: string | number | Date): Date =>
     new Date(toZonedUTCDay(date).getTime() + 24 * 60 * 60 * 1000 - 1);
 

@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useTimetableMenu, MODIFY_ACTIONS_MENU } from 'features/timetables/shared/series';
 import { DAYS } from './WeeksItemRecord.model';
 import type { WeeksItemRecordProps } from './WeeksItemRecord.types';
@@ -15,8 +16,8 @@ export function useWeeksItemRecordViewModel({
           ? MODIFY_ACTIONS_MENU.map((m) => ({ ...m, disabled: true }))
           : MODIFY_ACTIONS_MENU;
 
-    const q = query.trim().toLowerCase();
-    const visibleDays = q ? DAYS.filter((d) => d.label.toLowerCase().includes(q)) : DAYS;
+    const keywords = searchKeywords(query);
+    const visibleDays = DAYS.filter((d) => matchesSearch(keywords, d.label));
 
     return { menu, openMenu, setAnchor, runModify, menuItems, visibleDays };
 }

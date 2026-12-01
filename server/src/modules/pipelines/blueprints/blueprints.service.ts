@@ -2,7 +2,7 @@ import { redisRecord } from 'config/redisRecord.config';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { redis, scanKeys, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
-import { matchesAny } from 'util/search.util';
+import { matchesSearch, searchKeywords } from 'util/search.util';
 import {
     REDIS_TTL,
     MAX_BLUEPRINTS,
@@ -178,7 +178,8 @@ const filterBlueprintsForAccess = (
     employeeId: string | null,
 ): ShapedBlueprint[] => (isWrite ? blueprints : blueprints.filter((b) => isBlueprintDoer(b, employeeId!)));
 
-const matchesBlueprintTerm = (b: ShapedBlueprint, term: string): boolean => matchesAny(term, b.name, b.description);
+const matchesBlueprintTerm = (b: ShapedBlueprint, term: readonly string[]): boolean =>
+    matchesSearch(term, b.name, b.description);
 
 const isFirstPosition = (position: number): boolean => position === 0;
 
@@ -332,8 +333,8 @@ export const searchBlueprints = async (
     isWrite: boolean = true,
     employeeId: string | null = null,
 ): Promise<BlueprintSearchResult> => {
-    const term = q.trim().toLowerCase();
-    if (!term) return { blueprints: [] };
+    const term = searchKeywords(q);
+    if (!term.length) return { blueprints: [] };
 
     const allowedIds = isWrite ? null : new Set(await findAccessibleBlueprintIds(employeeId!));
     if (allowedIds?.size === 0) return { blueprints: [] };

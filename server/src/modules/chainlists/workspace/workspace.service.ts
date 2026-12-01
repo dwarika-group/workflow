@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { buildYearWhere, getDateTokens, matchesAny } from 'util/search.util';
+import { buildYearWhere, getDateTokens, matchesSearch, searchKeywords } from 'util/search.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { emitToAll } from 'core/emitter';
 import logger from 'util/logger.util';
@@ -71,17 +71,6 @@ const findChooseDoerTaskIds = async (
         .map((entry) => entry.candidate.id);
 };
 
-const matchesRowTerm = (row: WorkspaceTaskRow['row'], term: string): boolean => {
-    if (String(row.serial_number).includes(term)) return true;
-    return ((row.form_data ?? []) as { label: string; data: string | string[] }[]).some((f) => {
-        const data = f?.data;
-        if (Array.isArray(data)) return data.some((d) => String(d).toLowerCase().includes(term));
-        return String(data ?? '')
-            .toLowerCase()
-            .includes(term);
-    });
-};
-
 const formatDurationTerm = (minutes: number): string => {
     if (minutes % 1440 === 0 && minutes / 1440 <= 30) {
         const days = minutes / 1440;
@@ -94,16 +83,17 @@ const formatDurationTerm = (minutes: number): string => {
     return `${minutes} minute${minutes === 1 ? '' : 's'}`;
 };
 
-const matchesWorkspaceTerm = (t: WorkspaceTaskRow, term: string): boolean => {
-    if (matchesRowTerm(t.row, term)) return true;
+const matchesWorkspaceTerm = (t: WorkspaceTaskRow, term: readonly string[]): boolean => {
     const hasAttachments = ((t.attachments as TaskAttachment[] | null) ?? []).length > 0;
     const { setting_file_upload } = readStepSettings(t.step.settings);
     const availableResolutions = [
         ...(isResolutionBlocked(setting_file_upload, 'COMPLETED', hasAttachments) ? [] : ['Yes']),
         ...(isResolutionBlocked(setting_file_upload, 'CANCELLED', hasAttachments) ? [] : ['No']),
     ];
-    return matchesAny(
+    return matchesSearch(
         term,
+        t.row.serial_number,
+        ...((t.row.form_data ?? []) as { data: string | string[] }[]).map((field) => field?.data),
         t.planned_at ? getDateTokens(t.planned_at) : [],
         formatDurationTerm(t.step.duration),
         availableResolutions,
@@ -182,12 +172,12 @@ export const queryWorkspaceTasks = async (
     order: string = 'NEWEST',
     year: number | null = null,
 ): Promise<WorkspaceTasksResult> => {
-    const term = q.trim().toLowerCase();
-    if (!term) return { tasks: [], pagination: EMPTY_PAGE };
+    const term = searchKeywords(q);
+    if (!term.length) return { tasks: [], pagination: EMPTY_PAGE };
     await requireBlueprintDoer(blueprintId, employeeId);
 
     const { items, pagination } = await cacheAsideList({
-        idsKey: WORKSPACE_SEARCH_IDS_KEY(blueprintId, employeeId, order, year, term),
+        idsKey: WORKSPACE_SEARCH_IDS_KEY(blueprintId, employeeId, order, year, term.join(' ')),
         itemKey: WORKSPACE_TASK_KEY,
         page,
         pageSize: PAGE_SIZE,

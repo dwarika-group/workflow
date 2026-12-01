@@ -110,6 +110,6 @@ describe('timetable dialog payloads', () => {
                 date: '2026-10-14',
                 status: 'HALF_DAY',
             } as never),
-        ).toEqual({ employee_id: 'e1', note: 'Family', rows: [{ date: '2026-10-14', status: 'HALF_DAY' }] });
+        ).toEqual({ id: 'l1', employee_id: 'e1', note: 'Family', rows: [{ date: '2026-10-14', status: 'HALF_DAY' }] });
     });
 });

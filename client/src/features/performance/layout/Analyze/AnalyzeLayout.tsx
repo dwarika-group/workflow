@@ -67,7 +67,7 @@ export default function AnalyzeLayout() {
                       ? {
                             show: true,
                             vector: <EmptyVector />,
-                            title: 'No pending tasks',
+                            title: 'No tasks',
                             readModeDescription: 'No pending or delayed tasks in this period',
                             writeModeDescription: 'No pending or delayed tasks in this period',
                             canWrite,

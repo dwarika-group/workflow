@@ -3,9 +3,10 @@ import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresen
 
 export const OFFLINE_LOCK_OPTIONS = [
     { value: 'disabled', label: 'Disabled' },
-    { value: '0', label: 'Immediately' },
-    { value: '10', label: '10 minutes' },
-    { value: '40', label: '40 minutes' },
+    { value: 'idle', label: 'When Idle' },
+    { value: '0', label: 'When Offline' },
+    { value: '10', label: 'Offline + 10m' },
+    { value: '40', label: 'Offline + 40m' },
 ] as const;
 export type OfflineLock = (typeof OFFLINE_LOCK_OPTIONS)[number]['value'];
 export const DEFAULT_OFFLINE_LOCK: OfflineLock = '10';

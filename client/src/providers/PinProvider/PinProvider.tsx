@@ -78,7 +78,9 @@ export function PinProvider({
     const mounted = useRef(false);
     const busyRef = useRef(false);
     const activity = ownEmployee?.activity ?? user?.activity;
-    const offline = ownEmployee ? presence === 'offline' : getEmployeePresence(activity, Date.now()) === 'offline';
+    const currentPresence = ownEmployee ? presence : getEmployeePresence(activity, Date.now());
+    const offline = currentPresence === 'offline';
+    const autoLockEligible = offlineLock === 'idle' ? currentPresence !== 'online' : offline;
     const [receipt, setReceipt] = useState<PinUnlockReceipt | null>(() =>
         readPinReceipt(storage.get(LocalKey.auth.pinUnlock, '')),
     );
@@ -87,7 +89,7 @@ export function PinProvider({
     const [error, setError] = useState('');
 
     const offlineSince = useRef<number | null>(null);
-    const offlineNow = useRef(offline);
+    const autoLockEligibleNow = useRef(autoLockEligible);
     const dismissLockToast = useRef<(() => void) | null>(null);
     const [skipOfflineLock, setSkipOfflineLock] = useState(false);
     const hasReceipt = hasPinUnlock(metadata, employeeId, receipt, Date.now());
@@ -156,13 +158,13 @@ export function PinProvider({
     );
 
     useEffect(() => {
-        offlineNow.current = offline;
+        autoLockEligibleNow.current = autoLockEligible;
         const dismissPendingLock = () => {
             const dismiss = dismissLockToast.current;
             dismissLockToast.current = null;
             dismiss?.();
         };
-        if (!offline) {
+        if (!autoLockEligible) {
             offlineSince.current = null;
             dismissPendingLock();
             if (skipOfflineLock) setSkipOfflineLock(false);
@@ -185,20 +187,20 @@ export function PinProvider({
                 onCommit: () => {
                     if (dismissLockToast.current !== dismiss) return;
                     dismissLockToast.current = null;
-                    if (mounted.current && offlineNow.current) clearReceipt();
+                    if (mounted.current && autoLockEligibleNow.current) clearReceipt();
                 },
                 onUndo: () => {
                     if (dismissLockToast.current !== dismiss) return;
                     dismissLockToast.current = null;
                     if (!mounted.current) return;
-                    if (offlineNow.current) setSkipOfflineLock(true);
+                    if (autoLockEligibleNow.current) setSkipOfflineLock(true);
                     void PinService.ping().catch(() => undefined);
                 },
             });
             dismissLockToast.current = dismiss;
         };
 
-        const remaining = offlineSince.current + Number(offlineLock) * 60_000 - now;
+        const remaining = offlineLock === 'idle' ? 0 : offlineSince.current + Number(offlineLock) * 60_000 - now;
         if (remaining <= 0) {
             showLockToast();
             return;
@@ -207,7 +209,7 @@ export function PinProvider({
         dismissPendingLock();
         const timer = setTimeout(showLockToast, remaining);
         return () => clearTimeout(timer);
-    }, [activity, offline, offlineLock, hasReceipt, skipOfflineLock, clearReceipt, enqueue]);
+    }, [activity, autoLockEligible, offlineLock, hasReceipt, skipOfflineLock, clearReceipt, enqueue]);
 
     const unlock = (next: PinMetadata, enteredAt = Date.now()) => {
         if (!applyMetadata(next)) throw new Error('Your PIN changed on another device. Enter the current PIN.');

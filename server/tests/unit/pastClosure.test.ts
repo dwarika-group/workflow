@@ -154,18 +154,9 @@ describe('past closure changes', () => {
         expect(mocks.purgeLeavesByDate).toHaveBeenCalledWith('2026-11-18', 'HALF_DAY');
     });
 
-    it('retains requested-date behavior, locking a backdated record on subsequent operations', async () => {
-        await expect(service.modifyClosure('closure', body('2026-11-17'))).resolves.toMatchObject({
-            closure: { date: '2026-11-17' },
-        });
-        expect(mocks.update).toHaveBeenCalledOnce();
-        mocks.findUnique.mockResolvedValue(stored('2026-11-17'));
-
-        await expect(service.modifyClosure('closure', body())).rejects.toMatchObject({ code: 409 });
-        await expect(service.deleteClosure('closure')).rejects.toMatchObject({ code: 409 });
-        expect(mocks.update).toHaveBeenCalledOnce();
-        expect(mocks.purgeLeavesByDate).toHaveBeenCalledOnce();
-        expect(mocks.delete).not.toHaveBeenCalled();
+    it('rejects moving a current record to yesterday', async () => {
+        await expect(service.modifyClosure('closure', body('2026-11-17'))).rejects.toMatchObject({ code: 409 });
+        expectNoMutation();
     });
 
     it('locks yesterday as soon as the configured timezone crosses midnight', async () => {

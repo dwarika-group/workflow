@@ -24,8 +24,9 @@ export function useChecklistItemRecordViewModel(
         if (!menu) return [];
         const isPending = pendingAddIds.has(menu.id);
         const task = items.find((item) => item.id === menu.id);
+        const pastTask = !!task && dayjs(task.planned_at).isBefore(dayjs(), 'day');
         const postponeDisabled =
-            isPending || !task || !dayjs(task.planned_at).isBefore(getDateDialogRange().maxDate, 'day');
+            isPending || pastTask || !task || !dayjs(task.planned_at).isBefore(getDateDialogRange().maxDate, 'day');
 
         if (menu.kind === 'repeating') {
             return [
@@ -40,7 +41,7 @@ export function useChecklistItemRecordViewModel(
         }
         if (menu.kind === 'delegated') {
             if (menu.isIntermediate) {
-                return [{ id: 'revision', label: 'Revision', icon: ReplayIcon, disabled: isPending }];
+                return [{ id: 'revision', label: 'Revision', icon: ReplayIcon, disabled: isPending || pastTask }];
             }
             return [
                 { id: 'postpone', label: 'Postpone', icon: EventRepeatIcon, disabled: postponeDisabled },
@@ -49,7 +50,7 @@ export function useChecklistItemRecordViewModel(
                     label: 'Withdraw',
                     icon: EventBusyIcon,
                     color: 'error' as const,
-                    disabled: isPending,
+                    disabled: isPending || pastTask,
                 },
             ];
         }
@@ -66,7 +67,7 @@ export function useChecklistItemRecordViewModel(
                 label: 'Withdraw',
                 icon: EventBusyIcon,
                 color: 'error' as const,
-                disabled: isPending,
+                disabled: isPending || pastTask,
             });
         }
         return base;

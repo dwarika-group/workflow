@@ -1,3 +1,4 @@
+import { encodeSearchCacheTerm } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { SETTING_ROWS_SELECT } from 'util/settings.util';
 
@@ -14,7 +15,7 @@ export const WORKSPACE_SEARCH_IDS_KEY = (
     year: number | null,
     term: string,
 ): string =>
-    `chainlists:workspace:search:${blueprintId}:${scope}:${order}:${year ?? 'all'}:${encodeURIComponent(term)}:v5`;
+    `chainlists:workspace:search:${blueprintId}:${scope}:${order}:${year ?? 'all'}:${encodeSearchCacheTerm(term)}:v5`;
 
 export { REDIS_TTL, PAGE_SIZE };
 

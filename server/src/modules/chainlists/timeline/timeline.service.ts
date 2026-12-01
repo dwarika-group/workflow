@@ -1,7 +1,7 @@
 import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, scanKeys, getCacheRevision } from 'config/cache.config';
-import { buildYearWhere, paginate } from 'util/search.util';
+import { buildYearWhere, paginate, searchKeywords, matchesSearch } from 'util/search.util';
 import { paginateRows } from 'util/list.util';
 import {
     REDIS_TTL,
@@ -377,16 +377,8 @@ const buildTimelineRows = async (
     return { blueprints };
 };
 
-const matchesRowTerm = (row: Pick<RowRow, 'serial_number' | 'form_data'>, term: string): boolean => {
-    if (String(row.serial_number).includes(term)) return true;
-    return ((row.form_data ?? []) as FormDataEntry[]).some((f) => {
-        const data = f?.data;
-        if (Array.isArray(data)) return data.some((d) => String(d).toLowerCase().includes(term));
-        return String(data ?? '')
-            .toLowerCase()
-            .includes(term);
-    });
-};
+const matchesRowTerm = (row: Pick<RowRow, 'serial_number' | 'form_data'>, term: readonly string[]): boolean =>
+    matchesSearch(term, row.serial_number, ...((row.form_data ?? []) as FormDataEntry[]).map((field) => field?.data));
 
 export const queryTimelineRows = async (
     projectId: string,
@@ -398,8 +390,8 @@ export const queryTimelineRows = async (
     isWrite: boolean = true,
     employeeId: string | null = null,
 ): Promise<TimelineRowsResult> => {
-    const term = q.trim().toLowerCase();
-    if (!term) return { blueprints: [] };
+    const term = searchKeywords(q);
+    if (!term.length) return { blueprints: [] };
 
     const blueprintRevision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
     const blueprintIds = await resolveVisibleBlueprintIds(projectId, blueprintId, isWrite, employeeId);
@@ -416,7 +408,7 @@ export const queryTimelineRows = async (
         blueprintRevision,
         projectRevision,
     );
-    return cacheTimelineRows(TIMELINE_SEARCH_KEY(listKey, term), targetPage, async () => {
+    return cacheTimelineRows(TIMELINE_SEARCH_KEY(listKey, term.join(' ')), targetPage, async () => {
         const allRows = await findTimelineRowsByProject(projectId, blueprintIds, buildYearWhere(year), order);
         const rowsByBlueprint = new Map<string, RowRow[]>(blueprintIds.map((id) => [id, []]));
         for (const row of allRows) {

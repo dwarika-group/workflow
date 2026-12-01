@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useState, useEffect, useMemo, useRef, startTransition } from 'react';
 import type { RefObject } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
@@ -326,7 +327,7 @@ export function usePipelinesRepeating({
 
     const currentRepeating = useMemo(() => {
         const listed = repeatingSearchResults ? mergeById(repeating, repeatingSearchResults.repeating) : repeating;
-        const term = repeatingSearchQuery.toLowerCase();
+        const keywords = searchKeywords(repeatingSearchQuery);
         const nameById = new Map(projects.map((project) => [project.id, project.name]));
         const ordered = sortNewestFirst(
             listed.filter(
@@ -334,8 +335,11 @@ export function usePipelinesRepeating({
                     !projectIdsBeingRemoved.has(r.project.id) &&
                     (repeatingSearchResults === null ||
                         ((!filters.year || new Date(r.starts_at).getUTCFullYear() === filters.year) &&
-                            [r.name, r.blueprint.name, nameById.get(r.project.id) ?? r.project.name].some((name) =>
-                                name.toLowerCase().includes(term),
+                            matchesSearch(
+                                keywords,
+                                r.name,
+                                r.blueprint.name,
+                                nameById.get(r.project.id) ?? r.project.name,
                             ))),
             ),
         );

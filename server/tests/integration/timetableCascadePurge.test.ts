@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
 import { invalidateOffice } from 'util/office.util';
 import { createLeaves } from 'modules/timetables/leaves/leaves.service';
@@ -14,6 +14,7 @@ let holidayNameId: string | null = null;
 let restoreWeekDay: { day: number; status: 'OPEN' | 'HALF_DAY' | 'CLOSED' } | null = null;
 
 afterEach(async () => {
+    vi.useRealTimers();
     if (createdLeaveIds.length > 0) {
         await prisma.timetableLeave.deleteMany({ where: { id: { in: createdLeaveIds } } });
         createdLeaveIds.length = 0;
@@ -128,26 +129,40 @@ describe('existing leaves are wiped when the office later closes on that date', 
 });
 
 describe('existing closures are wiped when a holiday or week-off is later added on that date', () => {
-    it('purges a pre-existing closure when a holiday is later marked Closed on the same date', async () => {
-        const date = new Date('2099-12-23T00:00:00.000Z');
-        const closureResult = await createClosures([{ note: 'pre-existing closure', date, status: 'CLOSED' }]);
-        createdClosureIds.push(...closureResult.closures.map((c) => c.id));
-
+    it('purges full and half leaves and closures when a holiday is marked Closed', async () => {
+        const dates = [new Date('2099-12-23T00:00:00.000Z'), new Date('2100-12-23T00:00:00.000Z')];
         const holidayName = await prisma.timetableHolidayName.create({
             data: { name: `Test closure-cascade holiday ${Date.now()}` },
             select: { id: true },
         });
         holidayNameId = holidayName.id;
-        const holiday = await prisma.timetableHoliday.create({
-            data: { name_id: holidayName.id, date, status: 'OPEN' },
-            select: { id: true },
-        });
+        const [employee] = await pickEmployees(1);
+        const holidays = await Promise.all(
+            dates.map(async (date, index) => {
+                const closure = await prisma.timetableClosure.create({
+                    data: { note: 'Pre-existing closure', date, status: index === 0 ? 'CLOSED' : 'HALF_DAY' },
+                });
+                createdClosureIds.push(closure.id);
+                const leave = await prisma.timetableLeave.create({
+                    data: {
+                        employee_id: employee!.id,
+                        note: 'Pre-existing leave',
+                        date,
+                        status: index === 0 ? 'LEAVE' : 'HALF_DAY',
+                    },
+                });
+                createdLeaveIds.push(leave.id);
+                return prisma.timetableHoliday.create({ data: { name_id: holidayName.id, date, status: 'OPEN' } });
+            }),
+        );
         await invalidateOffice();
 
-        const result = await modifyHoliday(holiday.id, 'CLOSED');
+        const result = await modifyHoliday(holidays[0]!.id, 'CLOSED');
 
-        expect(result.purgedClosures.map((c) => c.id)).toContain(closureResult.closures[0]!.id);
-        expect(await prisma.timetableClosure.findUnique({ where: { id: closureResult.closures[0]!.id } })).toBeNull();
+        expect(result.purgedClosures.map(({ id }) => id)).toEqual(expect.arrayContaining(createdClosureIds));
+        expect(result.purgedLeaves.map(({ id }) => id)).toEqual(expect.arrayContaining(createdLeaveIds));
+        expect(await prisma.timetableClosure.count({ where: { id: { in: createdClosureIds } } })).toBe(0);
+        expect(await prisma.timetableLeave.count({ where: { id: { in: createdLeaveIds } } })).toBe(0);
     });
 
     it('purges a pre-existing closure when a weekday is later marked Closed', async () => {
@@ -239,13 +254,16 @@ describe('cascades only reach today and later', () => {
     it('keeps past leaves and closures on a weekday that is later marked Closed, and purges the upcoming ones', async () => {
         const { day } = await openWeekday();
         const [pastEmp, futureEmp] = await pickEmployees(2);
-        const leaves = await createLeaves([
-            {
+        const pastLeave = await prisma.timetableLeave.create({
+            data: {
                 employee_id: pastEmp!.id,
                 note: 'past leave on this weekday',
                 date: onWeekday(PAST, day),
                 status: 'LEAVE',
             },
+        });
+        createdLeaveIds.push(pastLeave.id);
+        const leaves = await createLeaves([
             {
                 employee_id: futureEmp!.id,
                 note: 'upcoming leave on this weekday',
@@ -254,14 +272,15 @@ describe('cascades only reach today and later', () => {
             },
         ]);
         createdLeaveIds.push(...leaves.map((l) => l.id));
+        const pastClosure = await prisma.timetableClosure.create({
+            data: { note: 'past closure on this weekday', date: onWeekday(PAST, day, 1), status: 'HALF_DAY' },
+        });
+        createdClosureIds.push(pastClosure.id);
         const created = await createClosures([
-            { note: 'past closure on this weekday', date: onWeekday(PAST, day, 1), status: 'HALF_DAY' },
             { note: 'upcoming closure on this weekday', date: onWeekday(FUTURE, day, 1), status: 'HALF_DAY' },
         ]);
         createdClosureIds.push(...created.closures.map((c) => c.id));
-        const pastLeave = leaves.find((l) => l.employee_id === pastEmp!.id)!;
         const futureLeave = leaves.find((l) => l.employee_id === futureEmp!.id)!;
-        const pastClosure = created.closures.find((c) => c.note.startsWith('past'))!;
         const futureClosure = created.closures.find((c) => c.note.startsWith('upcoming'))!;
 
         const result = await modifyWeek(day, 'CLOSED');
@@ -279,13 +298,16 @@ describe('cascades only reach today and later', () => {
     it('leaves past leaves untouched when a weekday is later marked Half Day, and converts the upcoming ones', async () => {
         const { day } = await openWeekday();
         const [pastEmp, futureEmp] = await pickEmployees(2);
-        const leaves = await createLeaves([
-            {
+        const pastLeave = await prisma.timetableLeave.create({
+            data: {
                 employee_id: pastEmp!.id,
                 note: 'past leave on this weekday',
                 date: onWeekday(PAST, day),
                 status: 'LEAVE',
             },
+        });
+        createdLeaveIds.push(pastLeave.id);
+        const leaves = await createLeaves([
             {
                 employee_id: futureEmp!.id,
                 note: 'upcoming leave on this weekday',
@@ -294,7 +316,6 @@ describe('cascades only reach today and later', () => {
             },
         ]);
         createdLeaveIds.push(...leaves.map((l) => l.id));
-        const pastLeave = leaves.find((l) => l.employee_id === pastEmp!.id)!;
         const futureLeave = leaves.find((l) => l.employee_id === futureEmp!.id)!;
 
         const result = await modifyWeek(day, 'HALF_DAY');
@@ -305,18 +326,20 @@ describe('cascades only reach today and later', () => {
         expect((await prisma.timetableLeave.findUnique({ where: { id: futureLeave.id } }))!.status).toBe('HALF_DAY');
     });
 
-    it('adding a closure on a past date leaves the leaves recorded on that date alone', async () => {
-        const [emp] = await pickEmployees(1);
-        const date = new Date('2020-03-10T00:00:00.000Z');
+    it('purges both leave statuses when yesterday is entered as a full closure', async () => {
+        vi.setSystemTime(new Date('2026-11-19T06:00:00.000Z'));
+        const [full, half] = await pickEmployees(2);
+        const date = new Date('2026-11-18T00:00:00.000Z');
         const leaves = await createLeaves([
-            { employee_id: emp!.id, note: 'leave on a past date', date, status: 'LEAVE' },
+            { employee_id: full!.id, note: 'Full day leave', date, status: 'LEAVE' },
+            { employee_id: half!.id, note: 'Half day leave', date, status: 'HALF_DAY' },
         ]);
-        createdLeaveIds.push(...leaves.map((l) => l.id));
+        createdLeaveIds.push(...leaves.map((leave) => leave.id));
 
-        const result = await createClosures([{ note: 'closure added on a past date', date, status: 'CLOSED' }]);
-        createdClosureIds.push(...result.closures.map((c) => c.id));
+        const result = await createClosures([{ note: 'Closure entered for yesterday', date, status: 'CLOSED' }]);
+        createdClosureIds.push(...result.closures.map((closure) => closure.id));
 
-        expect(result.purgedLeaves).toEqual([]);
-        expect(await prisma.timetableLeave.findUnique({ where: { id: leaves[0]!.id } })).not.toBeNull();
+        expect(result.purgedLeaves.map((leave) => leave.id)).toEqual(expect.arrayContaining(createdLeaveIds));
+        expect(await prisma.timetableLeave.count({ where: { id: { in: createdLeaveIds } } })).toBe(0);
     });
 });

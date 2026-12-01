@@ -1,3 +1,4 @@
+import { encodeSearchCacheTerm } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import type { ListQuery } from './broadcasts.validation';
 
@@ -52,5 +53,5 @@ export const SEARCH_LIST_SELECT = {
 };
 
 export const SEARCH_IDS_KEY = (term: string, tab: string, order: Order, year: number | null): string =>
-    `broadcasts:search:${tab}:${order}:${year ?? 'all'}:${encodeURIComponent(term)}`;
+    `broadcasts:search:${tab}:${order}:${year ?? 'all'}:${encodeSearchCacheTerm(term)}`;
 export const SEARCH_ALL_PATTERN = 'broadcasts:search:*';

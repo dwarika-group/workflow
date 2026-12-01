@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { redis, dropByPattern } from 'config/cache.config';
-import { matchesAny, buildYearWhere, getDateTokens } from 'util/search.util';
+import { matchesSearch, buildYearWhere, getDateTokens, searchKeywords } from 'util/search.util';
 import { getZonedYear } from 'util/timezone.util';
 import { err } from 'util/errors.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
@@ -100,9 +100,9 @@ export const discontinueBroadcast = async (id: string): Promise<ShapedBroadcast>
     return shapeBroadcast(broadcast);
 };
 
-const matchesBroadcastRaw = (b: BroadcastSearchRow, term: string): boolean => {
+const matchesBroadcastRaw = (b: BroadcastSearchRow, term: readonly string[]): boolean => {
     const dateVal = b.executed_at ?? b.scheduled_at;
-    return matchesAny(
+    return matchesSearch(
         term,
         b.message,
         b.employee.name,
@@ -122,11 +122,11 @@ export const searchBroadcasts = async (
     order: SearchQuery['order'] = 'NEWEST',
     year: number | null = null,
 ): Promise<BroadcastListResult> => {
-    const term = q.trim().toLowerCase();
-    if (!term) return { broadcasts: [], pagination: EMPTY_PAGE };
+    const term = searchKeywords(q);
+    if (!term.length) return { broadcasts: [], pagination: EMPTY_PAGE };
 
     const { items, pagination } = await cacheAsideList({
-        idsKey: SEARCH_IDS_KEY(term, tab, order, year),
+        idsKey: SEARCH_IDS_KEY(term.join(' '), tab, order, year),
         itemKey: BROADCAST_KEY,
         page,
         pageSize: PAGE_SIZE,

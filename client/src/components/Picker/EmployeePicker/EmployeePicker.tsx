@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { forwardRef, memo } from 'react';
 import type { ComponentProps } from 'react';
 import { Autocomplete, Box, Checkbox, Chip, IconButton, TextField, Typography } from '@mui/material';
@@ -122,6 +123,7 @@ function EmployeePickerComponent(props: EmployeePickerProps) {
                 options={options}
                 groupBy={(o) => o.department ?? ''}
                 getOptionLabel={(o) => o.name}
+                filterOptions={filterEmployeeOptions}
                 value={value}
                 onChange={(_, v) => onChange(v)}
                 isOptionEqualToValue={(a, b) => a.id === b.id}
@@ -195,6 +197,7 @@ function EmployeePickerComponent(props: EmployeePickerProps) {
             options={options}
             groupBy={(o) => o.department ?? ''}
             getOptionLabel={(o) => o.name}
+            filterOptions={filterEmployeeOptions}
             value={value}
             onChange={(_, v) => onChange(v)}
             isOptionEqualToValue={(a, b) => a.id === b.id}
@@ -221,5 +224,12 @@ function EmployeePickerComponent(props: EmployeePickerProps) {
         />
     );
 }
+
+const filterEmployeeOptions = (employees: Employee[], { inputValue }: { inputValue: string }) => {
+    const keywords = searchKeywords(inputValue);
+    return employees.filter((employee) =>
+        matchesSearch(keywords, employee.name, employee.designation, employee.department),
+    );
+};
 
 export const EmployeePicker = memo(EmployeePickerComponent);

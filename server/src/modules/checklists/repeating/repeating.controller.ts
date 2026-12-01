@@ -10,8 +10,9 @@ export const search = searchHandler(searchRepeating);
 
 export const discontinue = async (req: Request, res: Response) => {
     const { repeating_id: id } = req.params as unknown as RepeatingParam;
-    await endRepeating(id, req.user!.id);
+    const { overdue } = await endRepeating(id, req.user!.id);
     emitToUser(req.user!.id, 'checklists:discontinue', { id });
+    for (const task of overdue) emitToUser(req.user!.id, 'checklists:create', { task });
     return sendSuccess(res).message('Recurring task discontinued.').send();
 };
 

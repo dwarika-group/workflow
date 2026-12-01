@@ -11,8 +11,6 @@ import { APP_SPACING } from 'config/theme';
 import { TooltipButton } from 'components';
 import { PlainTextEditor, usePlainTextEditor } from 'components/PlainTextEditor';
 import { OptionPicker } from 'components';
-import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { EVERYONE, EVERYONE_LABEL } from 'features/chainlists/shared/utility/doerChoice';
 import { DoerChoiceControls } from 'features/chainlists/shared/series/DoerChoiceControls';
 import { useTaskAttachmentsViewModel } from './TaskAttachments.viewmodel';
 import {
@@ -28,8 +26,9 @@ import {
     isLinkProgressComplete,
     CONNECTOR_WIDTH,
     getCardWidth,
-    DOER_FIELD_WIDTH,
     DOER_CHOICE_WIDTH,
+    STATUS_FIELD_WIDTH,
+    COMPACT_STATUS_FIELD_WIDTH,
     TIMESTAMP_COLUMN_WIDTH,
     START_CARD_ACTION_WIDTH,
     REMARKS_PREVIEW_WIDTH,
@@ -98,38 +97,6 @@ export function Connector() {
         </Box>
     );
 }
-
-const PendingAssignmentCard = memo(function PendingAssignmentCard({
-    step,
-    cardWidth,
-    canChooseDoer,
-    onChoose,
-}: {
-    step: ChainlistStep;
-    cardWidth: number;
-    canChooseDoer: boolean;
-    onChoose: (doerChoice: DoerChoice) => void;
-}) {
-    return (
-        <Box
-            sx={{
-                width: cardWidth,
-                height: POINT_CARD_HEIGHT,
-                flexShrink: 0,
-                display: 'flex',
-                alignItems: 'center',
-                gap: APP_SPACING.xs,
-                border: '1px solid',
-                borderColor: 'primary.main',
-                borderRadius: 1,
-                p: APP_SPACING.xs,
-                bgcolor: 'searchBar.background',
-            }}
-        >
-            <DoerChoiceControls doerIds={step.doer_ids ?? []} disabled={!canChooseDoer} onChoose={onChoose} />
-        </Box>
-    );
-});
 
 const SkippedCard = memo(function SkippedCard({ cardWidth }: { cardWidth: number }) {
     return (
@@ -347,11 +314,6 @@ const NormalCard = memo(function NormalCard({
     onDeleteAttachment: (taskId: string, url: string) => void;
     onSaveRemarks: (taskId: string, value: string) => void;
 }) {
-    const { getEmployeeById } = useEmployeeContext();
-    const chosenDoer = point.chosen_doer_id ? getEmployeeById(point.chosen_doer_id) : null;
-    const doerOption = point.chosen_doer_id
-        ? chosenDoer && { value: chosenDoer.id, label: chosenDoer.name }
-        : { value: EVERYONE, label: EVERYONE_LABEL };
     const traits = getStepTraits(step);
     const isDelayed =
         point.resolution === 'COMPLETED' &&
@@ -377,8 +339,9 @@ const NormalCard = memo(function NormalCard({
         handleFilesSelected(files);
     };
     const hasAttachmentsBlock = traits.fileUpload || traits.recordLocation;
-    const previewDisabled = point.attachments.length === 0 || previewLoading;
-    const uploadDisabledResolved = point.resolution === 'CANCELLED' || !canAct || uploading || atMax;
+    const previewDisabled = !point.planned_at || point.attachments.length === 0 || previewLoading;
+    const uploadDisabledResolved =
+        !point.planned_at || point.resolution === 'CANCELLED' || !canAct || uploading || atMax;
 
     const remarksEditor = usePlainTextEditor({
         value: point.remarks ?? '',
@@ -398,7 +361,7 @@ const NormalCard = memo(function NormalCard({
                 justifyContent: 'center',
                 gap: 1,
                 border: '1px solid',
-                borderColor: isActive ? 'primary.main' : 'divider',
+                borderColor: isActive || (!point.planned_at && traits.chooseDoer) ? 'primary.main' : 'divider',
                 borderRadius: 1,
                 p: APP_SPACING.xs,
                 bgcolor: 'searchBar.background',
@@ -409,8 +372,12 @@ const NormalCard = memo(function NormalCard({
                     <Box sx={{ width: TIMESTAMP_COLUMN_WIDTH, flexShrink: 0, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                             <TimelineDot
-                                color="info.main"
-                                icon={<PlannedIcon sx={{ fontSize: 12, color: 'info.main' }} />}
+                                color={point.planned_at ? 'info.main' : 'text.disabled'}
+                                icon={
+                                    <PlannedIcon
+                                        sx={{ fontSize: 12, color: point.planned_at ? 'info.main' : 'text.disabled' }}
+                                    />
+                                }
                             />
                             <Typography variant="caption" component="p" sx={{ m: 0 }} noWrap>
                                 {point.planned_at ? formatTimelineDate(point.planned_at) : '—'}
@@ -448,7 +415,7 @@ const NormalCard = memo(function NormalCard({
                             onBlur={remarksEditor.handleBlur}
                             onEnterEdit={remarksEditor.focusTextarea}
                             textareaRef={remarksEditor.textareaRef}
-                            readOnly={!canAct}
+                            readOnly={!point.planned_at || !canAct}
                             maxLength={REMARKS_MAX_LENGTH}
                             placeholder="No remarks yet"
                             editingPlaceholder="Start typing remarks..."
@@ -471,6 +438,23 @@ const NormalCard = memo(function NormalCard({
                         </Typography>
                     </Box>
                 ) : null}
+                {traits.chooseDoer && (
+                    <Box
+                        sx={{
+                            width: DOER_CHOICE_WIDTH,
+                            flexShrink: 0,
+                        }}
+                    >
+                        <DoerChoiceControls
+                            doerIds={step.doer_ids ?? []}
+                            chosenDoerId={point.chosen_doer_id}
+                            assigned={point.planned_at !== null}
+                            readOnly={!canManageDoer}
+                            disabled={isStepSwapPending}
+                            onChoose={onChooseDoer}
+                        />
+                    </Box>
+                )}
                 {hasAttachmentsBlock && (
                     <Box component="span" sx={actionIconBoxSx}>
                         <TooltipButton
@@ -505,35 +489,19 @@ const NormalCard = memo(function NormalCard({
                         />
                     </>
                 )}
-                {canManageDoer && (
-                    <Box sx={{ width: DOER_CHOICE_WIDTH, flexShrink: 0 }}>
-                        <DoerChoiceControls
-                            doerIds={step.doer_ids ?? []}
-                            chosenDoerId={point.chosen_doer_id}
-                            assigned
-                            disabled={isStepSwapPending}
-                            onChoose={onChooseDoer}
-                        />
-                    </Box>
-                )}
-                {traits.chooseDoer && !canManageDoer && (
-                    <OptionPicker
-                        sx={{
-                            width: DOER_FIELD_WIDTH,
-                            flexShrink: 0,
-                            '& input': { textOverflow: 'ellipsis', overflow: 'hidden' },
-                        }}
-                        options={doerOption ? [doerOption] : []}
-                        value={doerOption?.value ?? null}
-                        onChange={() => {}}
-                        label={point.chosen_doer_id ? 'Doer' : 'Doers'}
-                        disabled
-                    />
-                )}
                 {!step.setting_utility_mode && (
                     <OptionPicker
                         required={isActive && canAct}
-                        sx={{ width: { xs: traits.fileUpload ? 76 : 112, sm: 112 }, flexShrink: 0 }}
+                        sx={{
+                            width: {
+                                xs:
+                                    traits.fileUpload && !traits.chooseDoer
+                                        ? COMPACT_STATUS_FIELD_WIDTH
+                                        : STATUS_FIELD_WIDTH,
+                                sm: STATUS_FIELD_WIDTH,
+                            },
+                            flexShrink: 0,
+                        }}
                         options={RESOLUTION_OPTIONS}
                         getOptionDisabled={(o) => disabledResolutions.includes(o.value)}
                         value={point.resolution}
@@ -594,14 +562,6 @@ export default memo(function ProjectTaskRow({
                         {cardTraits.variant === 'future' && <FutureCard cardWidth={cardWidth} />}
                         {!isLightweight && (
                             <RowGate unit={stepUnit(index)} fallback={<FutureCard cardWidth={cardWidth} />}>
-                                {cardTraits.variant === 'pendingAssignment' && (
-                                    <PendingAssignmentCard
-                                        step={step}
-                                        cardWidth={cardWidth}
-                                        canChooseDoer={cardTraits.canChooseDoer}
-                                        onChoose={(doerChoice) => onChooseDoer(row.id, pointIndex, doerChoice)}
-                                    />
-                                )}
                                 {cardTraits.variant === 'link' &&
                                     (step.setting_independent_form ? (
                                         <LinkCard
@@ -635,7 +595,7 @@ export default memo(function ProjectTaskRow({
                                             }
                                         />
                                     ))}
-                                {cardTraits.variant === 'normal' && (
+                                {(cardTraits.variant === 'normal' || cardTraits.variant === 'pendingAssignment') && (
                                     <NormalCard
                                         step={step}
                                         point={point}

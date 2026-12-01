@@ -1,6 +1,6 @@
 import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, singleFlight, getCacheRevision, REDIS_TTL } from 'config/cache.config';
-import { matchesAny } from 'util/search.util';
+import { matchesSearch, searchKeywords } from 'util/search.util';
 import { EMPTY_PAGE, paginateRows } from 'util/list.util';
 import { spawnRow, shapeNewRow } from 'modules/chainlists/timeline/timeline.service';
 import { refreshPublicForms } from 'modules/chainlists/chainlists.service';
@@ -68,8 +68,8 @@ export const verifyRepeatingLimit = async (
     return { limit_reached: count >= 1 };
 };
 
-const matchesRepeatingTerm = (r: ReturnType<typeof shapeRepeating>, term: string): boolean =>
-    matchesAny(term, r.name, r.blueprint?.name, r.project?.name);
+const matchesRepeatingTerm = (r: ReturnType<typeof shapeRepeating>, term: readonly string[]): boolean =>
+    matchesSearch(term, r.name, r.blueprint?.name, r.project?.name);
 
 export const queryRepeating = async (
     q: string,
@@ -79,8 +79,8 @@ export const queryRepeating = async (
     isWrite: boolean = true,
     employeeId: string | null = null,
 ): Promise<RepeatingListResult> => {
-    const term = q.trim().toLowerCase();
-    if (!term) return { repeating: [], pagination: EMPTY_PAGE };
+    const term = searchKeywords(q);
+    if (!term.length) return { repeating: [], pagination: EMPTY_PAGE };
 
     const matched = (await visibleRepeating(isWrite, employeeId)).filter(
         (row) => (!year || new Date(row.starts_at).getUTCFullYear() === year) && matchesRepeatingTerm(row, term),

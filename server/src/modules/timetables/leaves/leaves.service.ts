@@ -3,7 +3,7 @@ import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateLeave, createCalendar } from 'util/office.util';
-import { getZonedYear, toUTCDateOnly, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
+import { getZonedYear, toUTCDateOnly, previousZonedDay, toZonedDateKey, toZonedUTCDay } from 'util/timezone.util';
 import { LEAVES_IDS_KEY, LEAVES_IDS_ALL_PATTERN, LEAVE_KEY } from './leaves.constants';
 import type { LeaveRow } from './leaves.model';
 import type {
@@ -112,8 +112,10 @@ const convertAndPurgeLeaves = async (
 export const purgeLeavesByDate = async (
     dateStr: string,
     parentStatus: 'CLOSED' | 'HALF_DAY',
+    { includeYesterday = false }: { includeYesterday?: boolean } = {},
 ): Promise<PurgeLeavesResult> => {
-    if (dateStr < toZonedDateKey(new Date())) return { purged: [], converted: [] };
+    const earliest = includeYesterday ? previousZonedDay() : toZonedUTCDay(new Date());
+    if (dateStr < earliest.toISOString().slice(0, 10)) return EMPTY_PURGE;
 
     const start = new Date(`${dateStr}T00:00:00.000Z`);
     const end = new Date(start);
@@ -187,9 +189,11 @@ export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeav
     const leaves = await runTransaction(async (tx) => {
         await lockLeaveWrites(tx);
         const out: LeaveRow[] = [];
+        const earliest = previousZonedDay();
 
         for (const data of items) {
             const date = toUTCDateOnly(data.date);
+            if (date < earliest) throw err('Only yesterday can be recorded as a past leave.', 422);
             const employee = await findEmployeeBasic(data.employee_id, tx);
 
             if (!employee) throw err('Employee could not be found.', 404);
@@ -242,10 +246,13 @@ export const modifyLeave = async (id: string, data: UpdateLeaveBody): Promise<Sh
     if (!exists) throw err('Leave could not be found.', 404);
     if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot modify past leave.', 409);
 
+    const date = toUTCDateOnly(data.date);
+    if (date < toZonedUTCDay(new Date())) throw err('Cannot move a leave to a past date.', 409);
+
     const leave = await updateLeaveRow(id, {
         employee_id: data.employee_id,
         note: data.note,
-        date: toUTCDateOnly(data.date),
+        date,
         status: data.status,
     });
     const shaped = shapeLeave(leave);

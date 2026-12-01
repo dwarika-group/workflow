@@ -16,6 +16,8 @@ import { useAuthContext } from 'providers/AuthProvider';
 import {
     formatTimelineDate,
     TIMESTAMP_COLUMN_WIDTH,
+    STATUS_FIELD_WIDTH,
+    COMPACT_STATUS_FIELD_WIDTH,
     RESOLUTION_OPTIONS,
     getDisabledResolutions,
     REMARKS_MAX_LENGTH,
@@ -65,6 +67,8 @@ export default function WorkspaceTaskDetails({
         task.planned_at !== null &&
         (!canChooseDoer ||
             (task.chosen_doer_id ? task.chosen_doer_id === user?.id : !!user && !!step?.doer_ids?.includes(user.id)));
+    const showDoerChoice = canChooseDoer || !!step?.setting_choose_doer;
+    const compactStatus = showDoerChoice || task.setting_file_upload !== 'DISABLED';
     const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
         rowId: task.row_id,
         fields: task.form_data,
@@ -236,22 +240,63 @@ export default function WorkspaceTaskDetails({
                         bgcolor: 'searchBar.background',
                     }}
                 >
-                    {canChooseDoer && (
-                        <DoerChoiceControls
-                            doerIds={step?.doer_ids ?? []}
-                            chosenDoerId={task.chosen_doer_id}
-                            assigned={task.planned_at !== null}
-                            disabled={doerChoicePending}
-                            onChoose={(choice) => onChooseDoer(task.id, choice)}
-                        />
+                    {task.setting_remarks && (
+                        <>
+                            <Box sx={{ height: 56 }}>
+                                <PlainTextEditor
+                                    content={stepRemarksEditor.content}
+                                    focused={stepRemarksEditor.focused}
+                                    onChange={stepRemarksEditor.setContent}
+                                    onFocus={stepRemarksEditor.handleFocus}
+                                    onBlur={stepRemarksEditor.handleBlur}
+                                    onEnterEdit={stepRemarksEditor.focusTextarea}
+                                    textareaRef={stepRemarksEditor.textareaRef}
+                                    readOnly={!task.planned_at}
+                                    maxLength={REMARKS_MAX_LENGTH}
+                                    placeholder="No remarks yet"
+                                    editingPlaceholder="Start typing remarks..."
+                                    placeholderAlign="center"
+                                    sx={{
+                                        p: 0,
+                                        minHeight: 0,
+                                        height: '100%',
+                                        overflowY: 'auto',
+                                        overscrollBehavior: 'contain',
+                                        fontSize: '0.75rem',
+                                        lineHeight: 1.66,
+                                    }}
+                                />
+                            </Box>
+                            <Divider sx={{ mx: -1.5 }} />
+                        </>
                     )}
-                    {canResolve && (
+                    {showDoerChoice && (
+                        <>
+                            <DoerChoiceControls
+                                doerIds={step?.doer_ids ?? []}
+                                chosenDoerId={task.chosen_doer_id}
+                                assigned={task.planned_at !== null}
+                                readOnly={!canChooseDoer}
+                                disabled={doerChoicePending}
+                                onChoose={(choice) => onChooseDoer(task.id, choice)}
+                            />
+                            <Divider sx={{ mx: -1.5 }} />
+                        </>
+                    )}
+                    {(canResolve || canChooseDoer) && (
                         <Box sx={spaceBetween}>
                             <Box sx={{ width: TIMESTAMP_COLUMN_WIDTH, flexShrink: 0, minWidth: 0 }}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                     <TimelineDot
-                                        color="info.main"
-                                        icon={<PlannedIcon sx={{ fontSize: 12, color: 'info.main' }} />}
+                                        color={task.planned_at ? 'info.main' : 'text.disabled'}
+                                        icon={
+                                            <PlannedIcon
+                                                sx={{
+                                                    fontSize: 12,
+                                                    color: task.planned_at ? 'info.main' : 'text.disabled',
+                                                }}
+                                            />
+                                        }
                                     />
                                     <Typography variant="caption" component="p" sx={{ m: 0 }} noWrap>
                                         {formatTimelineDate(task.planned_at)}
@@ -265,7 +310,7 @@ export default function WorkspaceTaskDetails({
                                             label="Preview"
                                             aria-label="preview files"
                                             onClick={openStepPreview}
-                                            disabled={stepPreviewDisabled}
+                                            disabled={!task.planned_at || stepPreviewDisabled}
                                         >
                                             {stepPreviewLoading ? <CircularProgress size={18} /> : <PreviewIcon />}
                                         </TooltipButton>
@@ -278,7 +323,7 @@ export default function WorkspaceTaskDetails({
                                                 label="Upload"
                                                 aria-label="upload files"
                                                 onClick={() => fileInputRef.current?.click()}
-                                                disabled={stepUploadDisabled}
+                                                disabled={!canResolve || stepUploadDisabled}
                                             >
                                                 {stepUploading ? <CircularProgress size={18} /> : <UploadIcon />}
                                             </TooltipButton>
@@ -296,47 +341,21 @@ export default function WorkspaceTaskDetails({
                                 <OptionPicker
                                     required
                                     sx={{
-                                        width: { xs: task.setting_file_upload !== 'DISABLED' ? 76 : 112, sm: 112 },
+                                        width: {
+                                            xs: compactStatus ? COMPACT_STATUS_FIELD_WIDTH : STATUS_FIELD_WIDTH,
+                                            sm: STATUS_FIELD_WIDTH,
+                                        },
                                         flexShrink: 0,
                                     }}
                                     options={RESOLUTION_OPTIONS}
                                     getOptionDisabled={(o) => disabledResolutions.includes(o.value)}
-                                    disabled={doerChoicePending}
+                                    disabled={!canResolve || doerChoicePending}
                                     value={null}
                                     onChange={(resolution) => onResolve(task.id, resolution)}
                                     label="Status"
                                 />
                             </Box>
                         </Box>
-                    )}
-                    {task.setting_remarks && (
-                        <>
-                            <Divider sx={{ mx: -1.5 }} />
-                            <Box sx={{ height: 56 }}>
-                                <PlainTextEditor
-                                    content={stepRemarksEditor.content}
-                                    focused={stepRemarksEditor.focused}
-                                    onChange={stepRemarksEditor.setContent}
-                                    onFocus={stepRemarksEditor.handleFocus}
-                                    onBlur={stepRemarksEditor.handleBlur}
-                                    onEnterEdit={stepRemarksEditor.focusTextarea}
-                                    textareaRef={stepRemarksEditor.textareaRef}
-                                    maxLength={REMARKS_MAX_LENGTH}
-                                    placeholder="No remarks yet"
-                                    editingPlaceholder="Start typing remarks..."
-                                    placeholderAlign="center"
-                                    sx={{
-                                        p: 0,
-                                        minHeight: 0,
-                                        height: '100%',
-                                        overflowY: 'auto',
-                                        overscrollBehavior: 'contain',
-                                        fontSize: '0.75rem',
-                                        lineHeight: 1.66,
-                                    }}
-                                />
-                            </Box>
-                        </>
                     )}
                 </Box>
             </AccordionDetails>

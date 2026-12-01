@@ -29,13 +29,12 @@ describe('repeat start days', () => {
     });
 });
 
-it('chooses the previous available day and the end of the second future month', () => {
+it('uses yesterday and the end of the second future month', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
         vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
-        const blocked = new Set(['2026-11-30', '2026-11-29']);
-        const { minDate, maxDate } = getPlanningDateRange((date) => blocked.has(date.format('YYYY-MM-DD')));
-        expect(minDate.format('YYYY-MM-DD')).toBe('2026-11-28');
+        const { minDate, maxDate } = getPlanningDateRange();
+        expect(minDate.format('YYYY-MM-DD')).toBe('2026-11-30');
         expect(maxDate.format('YYYY-MM-DD')).toBe('2027-02-28');
     } finally {
         vi.useRealTimers();

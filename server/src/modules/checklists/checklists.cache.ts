@@ -1,7 +1,7 @@
 import { redisRecord } from 'config/redisRecord.config';
 import type { Prisma } from '@prisma/client';
 import { redis, jitter, scanKeys, singleFlight, getCacheRevision } from 'config/cache.config';
-import { paginate } from 'util/search.util';
+import { paginate, searchKeywords } from 'util/search.util';
 import { EMPTY_PAGE } from 'util/list.util';
 import {
     REDIS_TTL,
@@ -123,8 +123,8 @@ export const searchChecklistTasks = <Shaped>(
     shape: (t: TaskRow) => Shaped,
     taskId?: string,
 ): Promise<TaskListResult<Shaped>> => {
-    const term = q.trim().toLowerCase();
-    if (!term) return Promise.resolve({ tasks: [], pagination: EMPTY_PAGE });
+    const term = searchKeywords(q);
+    if (!term.length) return Promise.resolve({ tasks: [], pagination: EMPTY_PAGE });
 
     if (taskId) {
         return findTasksByWhere({ ...where, id: taskId }, order).then((rows) => ({
@@ -132,7 +132,7 @@ export const searchChecklistTasks = <Shaped>(
             pagination: EMPTY_PAGE,
         }));
     }
-    const idsKey = SEARCH_IDS_KEY(employeeId, kind, term, order, year);
+    const idsKey = SEARCH_IDS_KEY(employeeId, kind, term.join(' '), order, year);
     const findMatching = async () => {
         const all = await findTasksByWhere(where, order);
         return all.filter((t) => matchesTaskTerm(t, term));

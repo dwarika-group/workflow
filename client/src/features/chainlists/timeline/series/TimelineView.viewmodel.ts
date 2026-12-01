@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
@@ -111,16 +112,7 @@ const applySearchRowUpsert = (
 ): Record<string, RowsBucket> => {
     const bucket = prev[blueprintId];
     if (!bucket || !query) return prev;
-    const term = query.toLowerCase();
-    const matches =
-        String(row.serial_number).includes(term) ||
-        row.form_data.some(({ data }) =>
-            (Array.isArray(data) ? data : [data]).some((value) =>
-                String(value ?? '')
-                    .toLowerCase()
-                    .includes(term),
-            ),
-        );
+    const matches = matchesSearch(searchKeywords(query), row.serial_number, ...row.form_data.map(({ data }) => data));
     const exists = bucket.rows.some((r) => r.id === row.id);
     if (!matches || (year && new Date(row.created_at).getUTCFullYear() !== year)) {
         return exists

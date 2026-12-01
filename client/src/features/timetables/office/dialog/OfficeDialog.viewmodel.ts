@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import dayjs from 'utils/dayjs';
+import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useDialogSourceSync } from 'components';
 import { useDateStatusRows } from 'features/timetables/shared/dialog/DateStatusRows';
 import { flattenFieldErrors } from 'utils/fieldErrors';
@@ -20,11 +21,12 @@ export function useOfficeDialogViewModel({
     'isOpen' | 'initialData' | 'singleRow' | 'closedWeekdays' | 'closedDates' | 'serverFieldErrors' | 'onAdd'
 >) {
     const [note, setNote] = useState('');
+    const frozenCalendar = useFrozenWhileOpen({ closedWeekdays, closedDates }, isOpen);
+    const frozenSingleRow = useFrozenWhileOpen(singleRow, isOpen);
     const dateRows = useDateStatusRows<CustomTimetableStatus>({
         defaultStatus: 'CLOSED',
-        singleRow,
-        closedWeekdays,
-        closedDates,
+        singleRow: frozenSingleRow,
+        ...frozenCalendar,
     });
     const { rowsApi } = dateRows;
     const [noteError, setNoteError] = useState(false);

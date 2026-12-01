@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useState, useMemo, useEffect, useRef, useCallback, startTransition } from 'react';
 import dayjs, { searchDateTokens } from 'utils/dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -303,12 +304,13 @@ export function useBroadcastLayoutViewModel() {
     const listedBroadcasts = tab === 'SCHEDULED' ? scheduledBroadcasts : sentBroadcasts;
     const tabBroadcasts = useMemo(() => {
         if (!searchResults) return listedBroadcasts;
-        const term = searchQuery.toLowerCase();
+        const keywords = searchKeywords(searchQuery);
         const matches = (item: BroadcastItemData) => {
             const author = getEmployeeById(item.employee_id);
             const { broadcast } = item;
             const date = broadcast.executed_at ?? broadcast.scheduled_at;
-            return [
+            return matchesSearch(
+                keywords,
                 broadcast.message,
                 author?.name,
                 author?.designation,
@@ -317,7 +319,7 @@ export function useBroadcastLayoutViewModel() {
                 author?.email,
                 date ? searchDateTokens(date) : undefined,
                 ...broadcast.recipient_ids.map((id) => getEmployeeById(id)?.name),
-            ].some((value) => value?.toLowerCase().includes(term));
+            );
         };
         return orderBroadcasts(
             mergeById(listedBroadcasts.filter(matches), searchResults.broadcasts).filter(

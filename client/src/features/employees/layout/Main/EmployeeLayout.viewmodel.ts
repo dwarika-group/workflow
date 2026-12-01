@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
 import { useState, useMemo, useRef, useEffect, startTransition } from 'react';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -72,15 +73,10 @@ export function useEmployeeLayoutViewModel() {
 
     const { displayItems } = useMemo(() => {
         const pool = tab === 'ACTIVE' ? items.filter((e) => !e.is_deleted) : items.filter((e) => e.is_deleted);
-        const q = query.trim().toLowerCase();
-        if (!q) return { displayItems: pool };
-        const filtered = pool.filter(
-            (e) =>
-                e.name.toLowerCase().includes(q) ||
-                e.email?.toLowerCase().includes(q) ||
-                e.phone.includes(q) ||
-                e.designation?.toLowerCase().includes(q) ||
-                e.department?.toLowerCase().includes(q),
+        const keywords = searchKeywords(query);
+        if (!keywords.length) return { displayItems: pool };
+        const filtered = pool.filter((e) =>
+            matchesSearch(keywords, e.name, e.email, e.phone, e.designation, e.department),
         );
         return { displayItems: filtered };
     }, [items, tab, query]);

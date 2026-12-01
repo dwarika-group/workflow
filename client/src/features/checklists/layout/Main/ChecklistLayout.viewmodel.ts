@@ -1,3 +1,4 @@
+import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { RefObject } from 'react';
 import dayjs, { searchDateTokens } from 'utils/dayjs';
@@ -331,6 +332,7 @@ export function useChecklistLayoutViewModel() {
     useSocketEvents(
         {
             'checklists:create': ({ task }) => {
+                if (task.completed_at && task.verified_at) return;
                 const me = userRef.current?.id;
                 const isDoer = task.doer_id === me;
                 const isAssigner = task.assigner_id === me;
@@ -724,6 +726,15 @@ export function useChecklistLayoutViewModel() {
             if (employeeIdRef.current) void cacheChecklistItems(employeeIdRef.current, 'delegated', optimisticItems);
         }
 
+        const removeTemps = () => {
+            const keep = (task: TaskItemData) => !tempIds.includes(task.id);
+            if (tabKind === 'unplanned') setUnplanned((prev) => prev.filter(keep));
+            else if (tabKind === 'repeating') setRepeating((prev) => prev.filter(keep));
+            else setDelegated((prev) => prev.filter(keep));
+            if (employeeIdRef.current) void removeCachedChecklistItems(employeeIdRef.current, tabKind, tempIds);
+            clearPendingTempIds(tabKind, tempIds);
+        };
+
         addPending(tempIds);
         setDialogOpen(false);
         setDialogInitialData(null);
@@ -743,17 +754,11 @@ export function useChecklistLayoutViewModel() {
                     })),
                 )
                     .then(() => {
+                        if (reportedPastDate) removeTemps();
                         if (tabKind === 'repeating') void loadRepeating(1, false);
                     })
                     .catch((err) => {
-                        if (tabKind === 'unplanned')
-                            setUnplanned((prev) => prev.filter((t) => !tempIds.includes(t.id)));
-                        else if (tabKind === 'repeating')
-                            setRepeating((prev) => prev.filter((t) => !tempIds.includes(t.id)));
-                        else setDelegated((prev) => prev.filter((t) => !tempIds.includes(t.id)));
-                        if (employeeIdRef.current)
-                            void removeCachedChecklistItems(employeeIdRef.current, tabKind, tempIds);
-                        clearPendingTempIds(tabKind, tempIds);
+                        removeTemps();
                         dialogServerErrors.captureFailure(err);
                         enqueue({
                             message: failureMessage(err, 'Failed to create tasks'),
@@ -764,15 +769,7 @@ export function useChecklistLayoutViewModel() {
             },
             onUndo: () => {
                 removePending(tempIds);
-                if (tabKind === 'unplanned') {
-                    setUnplanned((prev) => prev.filter((t) => !tempIds.includes(t.id)));
-                } else if (tabKind === 'repeating') {
-                    setRepeating((prev) => prev.filter((t) => !tempIds.includes(t.id)));
-                } else {
-                    setDelegated((prev) => prev.filter((t) => !tempIds.includes(t.id)));
-                }
-                if (employeeIdRef.current) void removeCachedChecklistItems(employeeIdRef.current, tabKind, tempIds);
-                clearPendingTempIds(tabKind, tempIds);
+                removeTemps();
             },
             restore: () => {
                 setDialogInitialData(payload);
@@ -952,12 +949,14 @@ export function useChecklistLayoutViewModel() {
     const baseItems = activeTab === 'UNPLANNED' ? unplanned : activeTab === 'REPEATING' ? repeating : delegated;
     const searchTerm = searchResults === null ? undefined : getSearchTerm();
     const currentItems = useMemo(() => {
-        const matchingPending = searchTerm
+        const keywords = searchKeywords(searchTerm ?? '');
+        const matchingPending = keywords.length
             ? baseItems.filter((task) => {
                   if (!task.id.startsWith('temp_')) return false;
                   const assigner = getEmployeeById(task.kind === 'unplanned' ? task.assigner_id : (employeeId ?? ''));
                   const doer = getEmployeeById(task.kind === 'delegated' ? task.doer_id : (employeeId ?? ''));
-                  return [
+                  return matchesSearch(
+                      keywords,
                       task.name,
                       task.priority,
                       searchDateTokens(task.planned_at),
@@ -967,7 +966,7 @@ export function useChecklistLayoutViewModel() {
                       doer?.name,
                       doer?.designation,
                       doer?.department,
-                  ].some((value) => value?.toLowerCase().includes(searchTerm.toLowerCase()));
+                  );
               })
             : [];
         return orderChecklistTasks([...loadedItems, ...matchingPending], viewFilters);

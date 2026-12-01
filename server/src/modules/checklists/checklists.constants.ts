@@ -1,3 +1,4 @@
+import { encodeSearchCacheTerm } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { EMPLOYEE_SELECT } from 'util/user.util';
 
@@ -20,7 +21,7 @@ export const SEARCH_IDS_KEY = (
     term: string,
     order: string,
     year: number | null,
-): string => `checklists:search:${employeeId}:${type}:${order}:${year ?? 'all'}:${encodeURIComponent(term)}`;
+): string => `checklists:search:${employeeId}:${type}:${order}:${year ?? 'all'}:${encodeSearchCacheTerm(term)}`;
 export const SEARCH_EMPLOYEE_PATTERN = (employeeId: string): string => `checklists:search:${employeeId}:*`;
 
 export const SEARCH_TASK_SELECT = {

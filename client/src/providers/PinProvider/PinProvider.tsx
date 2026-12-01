@@ -158,9 +158,8 @@ export function PinProvider({
         }
         autoLockPending.current = true;
         enqueue({
-            message: 'Lock screen will be activated',
+            message: 'Lock screen will be enabled',
             undo: true,
-            undoLabel: 'Cancel',
             commitOnDismiss: true,
             onCommit: () => {
                 autoLockPending.current = false;
@@ -168,7 +167,9 @@ export function PinProvider({
             },
             onUndo: () => {
                 autoLockPending.current = false;
-                if (mounted.current && offlineNow.current) setSkipOfflineLock(true);
+                if (!mounted.current) return;
+                if (offlineNow.current) setSkipOfflineLock(true);
+                void PinService.ping().catch(() => undefined);
             },
         });
     }, [metadata.locked_at, offline, receipt, skipOfflineLock, clearReceipt, enqueue, storage]);

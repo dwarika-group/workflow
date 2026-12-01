@@ -611,6 +611,7 @@ const apiRegistry = {
         pinChange: { method: 'POST', path: '/authenticate/pin/change' },
         pinReset: { method: 'POST', path: '/authenticate/pin/reset' },
         pinRemove: { method: 'POST', path: '/authenticate/pin/remove' },
+        pinPing: { method: 'POST', path: '/authenticate/pin/ping' },
         requestOtp: { method: 'POST', path: '/authenticate/otp/request' },
         verifyOtp: { method: 'POST', path: '/authenticate/otp/verify' },
         signout: { method: 'POST', path: '/authenticate/token/revoke' },

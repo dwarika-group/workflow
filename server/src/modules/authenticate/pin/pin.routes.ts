@@ -2,7 +2,7 @@ import { safeRouter } from 'middleware/error.middleware';
 import { csrf } from 'middleware/csrf.middleware';
 import { access } from 'middleware/token.middleware';
 import { validate } from 'middleware/validation.middleware';
-import { change, remove, requestOtp, reset, setup, unlock, verifyOtp } from './pin.controller';
+import { ping, change, remove, requestOtp, reset, setup, unlock, verifyOtp } from './pin.controller';
 import { iChange, iPin, iRemove, iRequest, iVerifyOtp } from './pin.validation';
 
 const router = safeRouter();
@@ -14,4 +14,5 @@ router.post('/otp/verify', verifyOtp, [validate(iVerifyOtp)]);
 router.post('/change', change, [validate(iChange)]);
 router.post('/reset', reset, [validate(iChange)]);
 router.post('/remove', remove, [validate(iRemove)]);
+router.post('/ping', ping);
 export = router;

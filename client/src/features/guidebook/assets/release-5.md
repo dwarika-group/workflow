@@ -43,7 +43,7 @@ Cards stack in a single column on phone-sized screens across the app, including 
 
 # Chapter 6 — Chainlists and Performance
 
-- Drag a Timeline step header with your mouse to scroll sideways. The question mark for an unplanned step uses the theme’s blue info color.
+- Drag a Timeline step header with your mouse to scroll sideways. The question mark and its ring are blue for unplanned steps in Timeline and Workspace.
 - Copy a single Timeline or Workspace answer with **Ctrl+A** or **Cmd+A** after selecting text within it. Timeline serial numbers, Checklist task names and Timetable notes can also be selected this way.
 - For a single doer, the chip shows up to ten characters of their first name. Performance lists each Chainlist step with its row number, for example **#31: Check receipt**.
 
@@ -52,12 +52,15 @@ Cards stack in a single column on phone-sized screens across the app, including 
 # Chapter 7 — Note and Account
 
 - Your note keeps a draft as you type and syncs when you leave editing. The cursor and selection disappear when you click away.
-- A new line inherits the previous line’s alignment. Removing a numbered item keeps the list counting in order. Dividers and other blocks stay outside lists.
-- When your status goes offline, you can cancel the upcoming PIN lock. Close the message to lock immediately.
-- Signing out stays in effect when you reload or reopen the app. Menu actions show a half-second progress bar, or longer if they need to load data.
+- A new line inherits the previous line’s alignment. Deleting an item in the middle of a numbered list keeps the remaining items numbered in order. Dividers and other blocks stay outside lists.
+- When your status goes offline, select **Undo** on the lock message to stay unlocked and go online for five minutes. Close the message to lock immediately.
+- Signing out stays in effect when you reload or reopen the app. Menu actions show a spinner for at least half a second and keep it visible while they load data.
 
 ---
 
 # Chapter 8 — Behind the Scenes
 
-The app now records when cached records were created and updated, and uses consistent names for those fields. The PIN timestamp is stored as `locked_at`. These changes require no action from employees.
+- Cached records now use consistent fields for when they were created and updated.
+- Signout checks that both the access and refresh tokens belong to the same session before revoking them.
+- PIN OTP requests use the action names `SETUP`, `CHANGE`, `RESET` and `REMOVE`. OTP verification returns a single-use `verification` value for the matching action. PIN setup, change and reset take two matching numeric entries under `pin`.
+- PIN messages now follow the sign-in wording. Account responses use `locked_at` when a PIN is configured and omit it otherwise. Unlock returns `locked_at`, and PIN removal returns a success message.

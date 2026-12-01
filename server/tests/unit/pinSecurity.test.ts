@@ -595,6 +595,8 @@ describe('authenticated self PIN HTTP routes', () => {
         expect(
             (await request('/verify', { pin: '0123' }, { headers: { 'X-CSRF-Token': 'wrong' } })).response.status,
         ).toBe(403);
+        expect((await request('/ping', {}, { authenticated: false })).response.status).toBe(401);
+        expect((await request('/ping', {}, { csrf: false })).response.status).toBe(403);
         expect(fake.writes).not.toHaveBeenCalled();
         expect(fake.values.has('pin:attempts:self')).toBe(false);
     });

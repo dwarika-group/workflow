@@ -36,6 +36,7 @@ const fake = vi.hoisted(() => {
         verifyOtp: vi.fn(),
         save: vi.fn(),
         remove: vi.fn(),
+        ping: vi.fn(),
         updateUser: vi.fn(),
         onSignout: vi.fn(),
         enqueue: vi.fn(),
@@ -122,6 +123,7 @@ vi.mock('services/PinService', () => ({
         verifyOtp: fake.verifyOtp,
         save: fake.save,
         remove: fake.remove,
+        ping: fake.ping,
     },
 }));
 vi.mock('services/apiClient', () => ({
@@ -200,6 +202,7 @@ beforeEach(() => {
         .mockResolvedValue({ verification: 'single-use-proof', expires_at: timestamp / 1000 + 300 });
     fake.save.mockReset().mockResolvedValue(nextMetadata);
     fake.remove.mockReset().mockResolvedValue(undefined);
+    fake.ping.mockReset().mockResolvedValue({ success: true });
 });
 
 afterEach(() => {
@@ -320,18 +323,41 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.context.locked).toBe(false);
         expect(fake.enqueue).toHaveBeenLastCalledWith(
             expect.objectContaining({
-                message: 'Lock screen will be activated',
-                undoLabel: 'Cancel',
+                message: 'Lock screen will be enabled',
+                undo: true,
                 commitOnDismiss: true,
             }),
         );
         fake.enqueue.mock.lastCall?.[0].onCommit();
+        expect(fake.ping).not.toHaveBeenCalled();
         expect(render().context.locked).toBe(true);
         expect(fake.values.has('auth:pinUnlock')).toBe(false);
         fake.presence = 'online';
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
+    });
+
+    it('records undo without locking, then shows the toast on the next offline transition', () => {
+        storeReceipt();
+        render();
+        fake.presence = 'offline';
+        render();
+        const toast = fake.enqueue.mock.lastCall?.[0];
+        expect(toast).toMatchObject({ message: 'Lock screen will be enabled', undo: true });
+        expect(toast).not.toHaveProperty('undoLabel');
+        toast.onUndo();
+        expect(fake.ping).toHaveBeenCalledTimes(1);
+        expect(render().context.locked).toBe(false);
+
+        fake.presence = 'online';
+        render();
+        fake.presence = 'idle';
+        render();
+        fake.presence = 'offline';
+        render();
+        expect(fake.enqueue.mock.lastCall?.[0]).not.toBe(toast);
+        expect(render().context.locked).toBe(false);
     });
 
     it('clears the receipt and immediately locks on the manual lock action', async () => {

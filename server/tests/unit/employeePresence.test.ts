@@ -86,6 +86,7 @@ import { shapeAuthEmployee } from 'modules/authenticate/otp/otp.view';
 import { refreshAccessToken } from 'modules/authenticate/token/token.service';
 import { trackActivity } from 'middleware/activity.middleware';
 import employeesRoutes from 'modules/employees/employees.routes';
+import pinRoutes from 'modules/authenticate/pin/pin.routes';
 
 const at = new Date('2026-11-18T10:00:00.000Z');
 const latestRows = () => [
@@ -317,6 +318,37 @@ describe('activity tracking', () => {
             expect(mocks.findMany).not.toHaveBeenCalled();
             expect(mocks.cacheDel).not.toHaveBeenCalled();
             expect(mocks.dropByPattern).not.toHaveBeenCalled();
+        } finally {
+            server.closeAllConnections();
+            await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+        }
+    });
+
+    it('records undoing an automatic PIN lock and broadcasts five minutes of online presence', async () => {
+        vi.useRealTimers();
+        const app = express();
+        app.use(trackActivity);
+        app.use((req, _res, next) => {
+            req.cookies = { csrf: 'csrf-token' };
+            next();
+        });
+        app.use('/api/v1/authenticate/pin', pinRoutes);
+        const server = app.listen(0, '127.0.0.1');
+        try {
+            await once(server, 'listening');
+            const { port } = server.address() as AddressInfo;
+            const response = await fetch(`http://127.0.0.1:${port}/api/v1/authenticate/pin/ping`, {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': 'csrf-token' },
+            });
+            expect(response.status).toBe(200);
+            await expect(response.json()).resolves.toEqual({ success: true, message: 'Lock canceled.' });
+            expect(mocks.createActivity).toHaveBeenCalledExactlyOnceWith({
+                data: { employee_id: 'recent' },
+                select: { created_at: true },
+            });
+            expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: [expected[0]] });
+            expect(mocks.findMany).not.toHaveBeenCalled();
         } finally {
             server.closeAllConnections();
             await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));

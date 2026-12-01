@@ -17,13 +17,12 @@ export function useBlueprintItemRecordViewModel(
     pendingProjectBlueprintIds: Set<string> | undefined,
     onModify: (id: string) => void,
     onModifyForm: (id: string) => void,
-    onPreview: (id: string) => Promise<void>,
+    onPreview: (id: string) => void,
     onExport: (id: string) => void,
     onModifyStep: (blueprintId: string, step: PipelineStep) => void,
-    onPreviewStep: (blueprintId: string, step: PipelineStep) => Promise<void>,
+    onPreviewStep: (blueprintId: string, step: PipelineStep) => void,
 ) {
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingIds);
-    const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
     const [removeTarget, setRemoveTarget] = useState<string | null>(null);
     const reorderArmed = useIdSet();
     const expanded = useIdSet();
@@ -39,7 +38,6 @@ export function useBlueprintItemRecordViewModel(
         openMenu: openStepMenu,
         setAnchor: setStepAnchor,
     } = useRowMenu(pendingIds);
-    const [loadingPreviewStepId, setLoadingPreviewStepId] = useState<string | null>(null);
     const [removeStepTarget, setRemoveStepTarget] = useState<{ blueprintId: string; stepId: string } | null>(null);
 
     const { writeLocked } = useModuleMode('PIPELINES');
@@ -52,7 +50,6 @@ export function useBlueprintItemRecordViewModel(
         const hasProjects = target?.has_projects === true;
         const isChild = (target?.parents.length ?? 0) > 0;
         const showsForm = !isChild || target?.setting_independent_form;
-        const isLoadingPreview = loadingPreviewId === menu?.id;
         return lockWriteActions(
             [
                 {
@@ -67,8 +64,6 @@ export function useBlueprintItemRecordViewModel(
                               id: 'preview',
                               label: 'Preview',
                               icon: PreviewIcon,
-                              loading: isLoadingPreview,
-                              disabled: isLoadingPreview,
                           },
                       ]
                     : []),
@@ -116,7 +111,6 @@ export function useBlueprintItemRecordViewModel(
         pendingIds,
         pendingFormIds,
         pendingProjectBlueprintIds,
-        loadingPreviewId,
         reorderArmed.ids,
         expanded.ids,
         items,
@@ -135,11 +129,8 @@ export function useBlueprintItemRecordViewModel(
             return;
         }
         if (itemId === 'preview') {
-            setLoadingPreviewId(id);
-            onPreview(id).finally(() => {
-                setLoadingPreviewId(null);
-                setMenu(null);
-            });
+            setMenu(null);
+            onPreview(id);
             return;
         }
         if (itemId === 'form') {
@@ -173,13 +164,10 @@ export function useBlueprintItemRecordViewModel(
             stepMenu &&
             (pendingIds?.has(stepMenu.id) || (owner && pendingIds?.has(owner.blueprintId)))
         );
-        const isLoadingPreview = loadingPreviewStepId === stepMenu?.id;
         const previewItem = {
             id: 'preview',
             label: 'Preview',
             icon: PreviewIcon,
-            loading: isLoadingPreview,
-            disabled: isLoadingPreview,
         };
         if (!canWrite) return [previewItem];
         return lockWriteActions(
@@ -196,7 +184,7 @@ export function useBlueprintItemRecordViewModel(
             writeLocked,
             ['preview'],
         );
-    }, [stepMenu, loadingPreviewStepId, pendingIds, canWrite, writeLocked, findStepOwner]);
+    }, [stepMenu, pendingIds, canWrite, writeLocked, findStepOwner]);
 
     const handleStepMenuClick = (itemId: string) => {
         if (!stepMenu) return;
@@ -208,11 +196,8 @@ export function useBlueprintItemRecordViewModel(
         }
         const { blueprintId, step } = owner;
         if (itemId === 'preview') {
-            setLoadingPreviewStepId(stepId);
-            onPreviewStep(blueprintId, step).finally(() => {
-                setLoadingPreviewStepId(null);
-                setStepMenu(null);
-            });
+            setStepMenu(null);
+            onPreviewStep(blueprintId, step);
             return;
         }
         if (itemId === 'modify') {

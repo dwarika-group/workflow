@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useRowMenu } from 'components';
 import { lockWriteActions, useModuleMode } from 'providers/AuthProvider';
-import { BASE_MENU, MIN_EDIT_DELAY_MS } from './DiscreditItemRecord.model';
+import { BASE_MENU } from './DiscreditItemRecord.model';
 
 export function useDiscreditItemRecordViewModel(
     canWrite: boolean,
@@ -11,30 +11,18 @@ export function useDiscreditItemRecordViewModel(
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingAddIds);
     const { writeLocked } = useModuleMode('PERFORMANCE');
     const [withdrawTarget, setWithdrawTarget] = useState<string | null>(null);
-    const [loadingId, setLoadingId] = useState<string | null>(null);
 
     const menuItems = useMemo(() => {
         if (!canWrite) return [];
         if (menu && pendingAddIds?.has(menu.id)) return BASE_MENU.map((m) => ({ ...m, disabled: true }));
-        return lockWriteActions(
-            BASE_MENU.map((m) => (m.id === 'edit' && loadingId === menu?.id ? { ...m, loading: true } : m)),
-            writeLocked,
-        );
-    }, [canWrite, writeLocked, menu, pendingAddIds, loadingId]);
+        return lockWriteActions(BASE_MENU, writeLocked);
+    }, [canWrite, writeLocked, menu, pendingAddIds]);
 
     const handleMenuClick = (itemId: string) => {
         if (!menu) return;
         const id = menu.id;
-        if (itemId === 'edit') {
-            setLoadingId(id);
-            setTimeout(() => {
-                setMenu(null);
-                setLoadingId(null);
-                onEdit(id);
-            }, MIN_EDIT_DELAY_MS);
-            return;
-        }
         setMenu(null);
+        if (itemId === 'edit') onEdit(id);
         if (itemId === 'withdraw') setWithdrawTarget(id);
     };
 

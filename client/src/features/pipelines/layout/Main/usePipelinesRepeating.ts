@@ -190,19 +190,18 @@ export function usePipelinesRepeating({
         setRepeatingDialogOpen(true);
     };
 
-    const openPreviewRepeating = (id: string): Promise<void> =>
-        new Promise<void>((r) => setTimeout(r, 1000)).then(() => {
-            const target = repeating.find((r) => r.id === id);
-            if (!target) return;
-            setRepeatingDialogMode('view');
-            setRepeatingViewRecord({
-                project_id: target.project.id,
-                name: target.name,
-                frequency: target.frequency,
-                starts_at: target.starts_at,
-            });
-            setRepeatingDialogOpen(true);
+    const openPreviewRepeating = (id: string) => {
+        const target = repeating.find((r) => r.id === id);
+        if (!target) return;
+        setRepeatingDialogMode('view');
+        setRepeatingViewRecord({
+            project_id: target.project.id,
+            name: target.name,
+            frequency: target.frequency,
+            starts_at: target.starts_at,
         });
+        setRepeatingDialogOpen(true);
+    };
 
     const handleSaveRepeating = (payload: RepeatingDialogPayload) => {
         const project = projects.find((p) => p.id === payload.project_id);

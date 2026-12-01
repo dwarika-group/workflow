@@ -7,7 +7,6 @@ import GroupIcon from '@mui/icons-material/GroupTwoTone';
 import DebugIcon from '@mui/icons-material/BugReportTwoTone';
 
 export const DEVICE_ITEM_GRID_MIN = 320;
-export const MIN_PREVIEW_DELAY_MS = 1000;
 
 export const DEVICE_MENU = [
     { id: 'employees', label: 'Employees', icon: GroupIcon },

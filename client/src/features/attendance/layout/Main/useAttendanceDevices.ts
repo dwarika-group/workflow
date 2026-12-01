@@ -248,12 +248,10 @@ export function useAttendanceDevices({
         const device = await getBleDevice(id);
         if (!device) return;
 
-        const startedAt = Date.now();
         const release = setBusyMode();
         try {
             const { txChar, rxChar } = await connectDeviceBle(device);
             const ping = await pingDevice(txChar, rxChar);
-            await waitOutMinDuration(startedAt, 1000);
 
             if (!identityMatches(ping, dev)) {
                 try {
@@ -269,7 +267,6 @@ export function useAttendanceDevices({
             setDeviceDialogOpen(true);
             deviceServerErrors.clear();
         } catch {
-            await waitOutMinDuration(startedAt, 1000);
             enqueue({ message: 'Failed to connect to device', immediate: true });
         } finally {
             release();
@@ -643,7 +640,6 @@ export function useAttendanceDevices({
             setEmployeesDialogOpen(true);
         } catch {
             enqueue({ message: 'Failed to fetch device employees', immediate: true });
-            throw new Error('fetch failed');
         } finally {
             release();
         }
@@ -751,12 +747,10 @@ export function useAttendanceDevices({
         const bleDevice = await getBleDevice(id);
         if (!bleDevice) return;
 
-        const startedAt = Date.now();
         const release = setBusyMode();
         try {
             const { txChar, rxChar } = await connectDeviceBle(bleDevice);
             const ping = await pingDevice(txChar, rxChar);
-            await waitOutMinDuration(startedAt, 1000);
 
             if (!identityMatches(ping, dev)) {
                 try {
@@ -777,7 +771,6 @@ export function useAttendanceDevices({
             setLogDialogTitle('Debug device');
             setLogDialogOpen(true);
         } catch {
-            await waitOutMinDuration(startedAt, 1000);
             enqueue({ message: 'Failed to connect to device', immediate: true });
         } finally {
             release();

@@ -8,7 +8,7 @@ export function useLeaveItemRecordViewModel({
     pendingAddIds,
     pendingWithdrawIds,
 }: Pick<LeaveItemRecordProps, 'canWrite' | 'pendingAddIds' | 'pendingWithdrawIds'>) {
-    const { menu, loadingId, openMenu, closeMenu, setAnchor, runModify } = useTimetableMenu();
+    const { menu, openMenu, closeMenu, setAnchor, runModify } = useTimetableMenu();
     const [withdrawTarget, setWithdrawTarget] = useState<string | null>(null);
     const today = dayjs().format('YYYY-MM-DD');
     const isPast = (date: string) => date < today;
@@ -19,9 +19,7 @@ export function useLeaveItemRecordViewModel({
         ? []
         : menu && isPending(menu.id)
           ? MODIFY_WITHDRAW_ACTIONS_MENU.map((m) => ({ ...m, disabled: true }))
-          : MODIFY_WITHDRAW_ACTIONS_MENU.map((m) =>
-                m.id === 'modify' && loadingId === menu?.id ? { ...m, loading: true } : m,
-            );
+          : MODIFY_WITHDRAW_ACTIONS_MENU;
 
     return {
         menu,

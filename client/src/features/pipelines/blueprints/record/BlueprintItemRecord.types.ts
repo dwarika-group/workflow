@@ -10,11 +10,11 @@ export interface BlueprintItemRecordProps {
     onAddStep: (blueprintId: string) => void;
     onAddLinkStep: (blueprintId: string) => void;
     onModifyStep: (blueprintId: string, step: PipelineStep) => void;
-    onPreviewStep: (blueprintId: string, step: PipelineStep) => Promise<void>;
+    onPreviewStep: (blueprintId: string, step: PipelineStep) => void;
     onRemoveStep: (blueprintId: string, stepId: string) => void;
     onSwapSteps: (blueprintId: string, stepAId: string, stepBId: string) => void;
     onMoveSteps: (blueprintId: string, stepAId: string, stepBId: string) => void;
-    onPreview: (id: string) => Promise<void>;
+    onPreview: (id: string) => void;
     pendingIds?: Set<string>;
     pendingFormIds?: Set<string>;
     pendingProjectBlueprintIds?: Set<string>;

@@ -6,7 +6,7 @@ export function usePublicItemRecordViewModel({
     canWrite,
     pendingIds,
 }: Pick<PublicItemRecordProps, 'canWrite' | 'pendingIds'>) {
-    const { menu, loadingId, openMenu, setAnchor, runModify } = useTimetableMenu();
+    const { menu, openMenu, setAnchor, runModify } = useTimetableMenu();
     const today = dayjs().format('YYYY-MM-DD');
     const isPast = (date: string) => date < today;
 
@@ -14,7 +14,7 @@ export function usePublicItemRecordViewModel({
         ? []
         : menu && pendingIds?.has(menu.id)
           ? MODIFY_ACTIONS_MENU.map((m) => ({ ...m, disabled: true }))
-          : MODIFY_ACTIONS_MENU.map((m) => (m.id === 'modify' && loadingId === menu?.id ? { ...m, loading: true } : m));
+          : MODIFY_ACTIONS_MENU;
 
     return { menu, openMenu, setAnchor, runModify, menuItems, isPast };
 }

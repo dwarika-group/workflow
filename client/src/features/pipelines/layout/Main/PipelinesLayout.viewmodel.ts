@@ -268,12 +268,11 @@ export function usePipelinesLayoutViewModel() {
         setPreviewDialogOpen(true);
     };
 
-    const openPreviewParents = (id: string): Promise<void> =>
-        new Promise<void>((r) => setTimeout(r, 1000)).then(() => {
-            const target = blueprints.find((b) => b.id === id);
-            if (!target) return;
-            openPreviewList('Preview blueprint', target.parents);
-        });
+    const openPreviewParents = (id: string) => {
+        const target = blueprints.find((b) => b.id === id);
+        if (!target) return;
+        openPreviewList('Preview blueprint', target.parents);
+    };
 
     const handleExportBlueprint = (id: string) => {
         downloadBlueprintExport(buildBlueprintExport(id, blueprints, employees));
@@ -1257,15 +1256,14 @@ export function usePipelinesLayoutViewModel() {
         setLinkStepDialogOpen(true);
     };
 
-    const openPreviewLinkStep = (blueprintId: string, step: PipelineStep): Promise<void> =>
-        new Promise<void>((r) => setTimeout(r, 1000)).then(() => {
-            setLinkStepDialogMode('view');
-            setLinkStepDialogFormType('modify');
-            setLinkStepDialogContext({ blueprintId, stepId: step.id });
-            setLinkStepViewRecord(toLinkStepDialogPayload(step));
-            setLinkStepDialogNumber(step.position + 1);
-            setLinkStepDialogOpen(true);
-        });
+    const openPreviewLinkStep = (blueprintId: string, step: PipelineStep) => {
+        setLinkStepDialogMode('view');
+        setLinkStepDialogFormType('modify');
+        setLinkStepDialogContext({ blueprintId, stepId: step.id });
+        setLinkStepViewRecord(toLinkStepDialogPayload(step));
+        setLinkStepDialogNumber(step.position + 1);
+        setLinkStepDialogOpen(true);
+    };
 
     const openModifyStep = (blueprintId: string, step: PipelineStep) => {
         if (step.type === 'LINK') {
@@ -1283,7 +1281,7 @@ export function usePipelinesLayoutViewModel() {
         setStepDialogOpen(true);
     };
 
-    const openPreviewStep = async (blueprintId: string, step: PipelineStep): Promise<void> => {
+    const openPreviewStep = (blueprintId: string, step: PipelineStep) => {
         if (step.type === 'LINK') return openPreviewLinkStep(blueprintId, step);
         const siblingSteps = blueprints.find((b) => b.id === blueprintId)?.steps ?? [];
         const stepNameById = (id: string | null): string | null =>

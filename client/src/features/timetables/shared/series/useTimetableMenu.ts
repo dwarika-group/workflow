@@ -1,18 +1,12 @@
-import { useState } from 'react';
 import { useRowMenu } from 'components';
 
 export function useTimetableMenu(pendingIds?: Set<string>) {
-    const { menu, setMenu, openMenu, closeMenu, setAnchor } = useRowMenu(pendingIds);
-    const [loadingId, setLoadingId] = useState<string | null>(null);
+    const { menu, openMenu, closeMenu, setAnchor } = useRowMenu(pendingIds);
 
     const runModify = <T>(id: T, onModify: (id: T) => void) => {
-        setLoadingId(menu?.id ?? null);
-        setTimeout(() => {
-            setMenu(null);
-            setLoadingId(null);
-            onModify(id);
-        }, 1000);
+        closeMenu();
+        onModify(id);
     };
 
-    return { menu, loadingId, openMenu, closeMenu, setAnchor, runModify };
+    return { menu, openMenu, closeMenu, setAnchor, runModify };
 }

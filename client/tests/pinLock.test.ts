@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PinProvider } from 'providers/PinProvider/PinProvider';
 import { hasPinUnlock, readPinReceipt } from 'providers/PinProvider/pinLock';
-import type { PinUnlockReceipt } from 'providers/PinProvider/pinLock';
+import type { OfflineLock, PinUnlockReceipt } from 'providers/PinProvider/pinLock';
 import type { PinMetadata } from 'services/PinService';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
 import type { SigninDialogProps } from 'components/Dialog/SigninDialog/SigninDialog.types';
@@ -107,9 +107,11 @@ vi.mock('providers/EmployeeProvider', () => ({
 }));
 vi.mock('hooks/useLocalStorage', () => ({
     LocalKey: { auth: { pinUnlock: 'auth:pinUnlock' } },
+    ScopedKey: { auth: { offlineLock: 'auth:offlineLock' } },
     STORAGE_KEY_PREFIX: 'test',
     useLocalStorage: () => fake.storage,
 }));
+vi.mock('hooks/useScopedStorage', () => ({ useScopedStorage: () => fake.storage }));
 vi.mock('hooks/useSocketEvents', () => ({
     useSocketEvents: (handlers: typeof fake.handlers) => {
         fake.handlers = handlers;
@@ -139,7 +141,15 @@ const receipt: PinUnlockReceipt = {
     entered_at: timestamp - 60_000,
 };
 type View = {
-    context: { enabled: boolean; locked: boolean; lock: () => void; change: () => void; remove: () => void };
+    context: {
+        enabled: boolean;
+        locked: boolean;
+        lock: () => void;
+        change: () => void;
+        remove: () => void;
+        offlineLock: OfflineLock;
+        selectOfflineLock: (value: OfflineLock) => void;
+    };
     dialog: SigninDialogProps | null;
     workspaceRendered: boolean;
     statusBarMatchesAppBar: boolean;
@@ -188,6 +198,7 @@ beforeEach(() => {
     fake.hooks.length = 0;
     fake.effects.length = 0;
     fake.values.clear();
+    fake.values.set('auth:offlineLock', '0');
     fake.user = { id: 'self', ...metadata };
     fake.authScreenOpen = false;
     fake.presence = 'online';
@@ -337,6 +348,44 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
+    });
+
+    it('waits ten minutes by default and resets the delay when presence returns online', () => {
+        fake.values.delete('auth:offlineLock');
+        storeReceipt();
+        expect(render().context.offlineLock).toBe('10');
+        fake.presence = 'offline';
+        render();
+        vi.advanceTimersByTime(9 * 60_000);
+        expect(fake.enqueue).not.toHaveBeenCalled();
+        fake.presence = 'online';
+        render();
+        vi.advanceTimersByTime(2 * 60_000);
+        expect(fake.enqueue).not.toHaveBeenCalled();
+
+        fake.presence = 'offline';
+        render();
+        vi.advanceTimersByTime(10 * 60_000);
+        expect(fake.enqueue).toHaveBeenCalledOnce();
+        expect(render().context.locked).toBe(false);
+    });
+
+    it('persists the selected delay and disables automatic locking without disabling manual lock', () => {
+        storeReceipt();
+        render().context.selectOfflineLock('40');
+        expect(fake.values.get('auth:offlineLock')).toBe('40');
+        fake.presence = 'offline';
+        render();
+        vi.advanceTimersByTime(39 * 60_000);
+        expect(fake.enqueue).not.toHaveBeenCalled();
+        render().context.selectOfflineLock('disabled');
+        expect(fake.values.get('auth:offlineLock')).toBe('disabled');
+        render();
+        vi.advanceTimersByTime(2 * 60_000);
+        expect(fake.enqueue).not.toHaveBeenCalled();
+        expect(render().context.locked).toBe(false);
+        render().context.lock();
+        expect(render().context.locked).toBe(true);
     });
 
     it('dismisses a pending lock when presence returns online without locking or sending a ping', () => {

@@ -29,6 +29,7 @@ vi.mock('@mui/material', () => ({
     ListItemText: () => null,
     ListItemIcon: () => null,
     Switch: () => null,
+    Radio: () => null,
 }));
 vi.mock('hooks/useFrozenWhileOpen', () => ({ useFrozenWhileOpen: <T>(value: T) => value }));
 

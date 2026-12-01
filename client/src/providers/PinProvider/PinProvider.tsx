@@ -4,15 +4,16 @@ import type { ReactNode } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext, useEmployeePresence } from 'providers/EmployeeProvider';
 import { getEmployeePresence, latestEmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
-import { LocalKey, STORAGE_KEY_PREFIX, useLocalStorage } from 'hooks/useLocalStorage';
+import { LocalKey, ScopedKey, STORAGE_KEY_PREFIX, useLocalStorage } from 'hooks/useLocalStorage';
+import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { PinService } from 'services/PinService';
 import type { PinMetadata, PinOtpAction, PinRemoval } from 'services/PinService';
 import { failureMessage } from 'services/apiClient';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
 import { MobileStatusBar } from 'providers/LayoutProvider/MobileStatusBar';
-import { hasPinUnlock, readPinReceipt } from './pinLock';
-import type { PinUnlockReceipt } from './pinLock';
+import { DEFAULT_OFFLINE_LOCK, getOfflineSince, hasPinUnlock, readOfflineLock, readPinReceipt } from './pinLock';
+import type { OfflineLock, PinUnlockReceipt } from './pinLock';
 
 const SigninDialog = lazy(() =>
     import('components/Dialog/SigninDialog').then(({ SigninDialog }) => ({ default: SigninDialog })),
@@ -26,6 +27,8 @@ type PinFlow =
 interface PinContextValue {
     enabled: boolean;
     locked: boolean;
+    offlineLock: OfflineLock;
+    selectOfflineLock: (value: OfflineLock) => void;
     lock: () => void;
     change: () => void;
     remove: () => void;
@@ -58,6 +61,14 @@ export function PinProvider({
     const presence = useEmployeePresence(employeeId);
     const ownEmployee = employees.find((employee) => employee.id === employeeId);
     const storage = useLocalStorage();
+    const scoped = useScopedStorage();
+    const [offlineLock, setOfflineLock] = useState(() =>
+        readOfflineLock(scoped.get(ScopedKey.auth.offlineLock, DEFAULT_OFFLINE_LOCK)),
+    );
+    const selectOfflineLock = (value: OfflineLock) => {
+        scoped.set(ScopedKey.auth.offlineLock, value);
+        setOfflineLock(value);
+    };
     const { enqueue } = useToastContext();
     const lockedAt = user?.locked_at;
     const [metadata, setMetadata] = useState<PinMetadata>({ locked_at: lockedAt });
@@ -66,17 +77,16 @@ export function PinProvider({
     const metadataRevision = useRef(0);
     const mounted = useRef(false);
     const busyRef = useRef(false);
-    const offline = ownEmployee
-        ? presence === 'offline'
-        : getEmployeePresence(user?.activity, Date.now()) === 'offline';
+    const activity = ownEmployee?.activity ?? user?.activity;
+    const offline = ownEmployee ? presence === 'offline' : getEmployeePresence(activity, Date.now()) === 'offline';
     const [receipt, setReceipt] = useState<PinUnlockReceipt | null>(() =>
-        offline ? null : readPinReceipt(storage.get(LocalKey.auth.pinUnlock, '')),
+        readPinReceipt(storage.get(LocalKey.auth.pinUnlock, '')),
     );
     const [flow, setFlow] = useState<PinFlow | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
-    const wasOffline = useRef(offline);
+    const offlineSince = useRef<number | null>(null);
     const offlineNow = useRef(offline);
     const dismissLockToast = useRef<(() => void) | null>(null);
     const [skipOfflineLock, setSkipOfflineLock] = useState(false);
@@ -124,13 +134,19 @@ export function PinProvider({
             if (event.key === null || event.key === `${STORAGE_KEY_PREFIX}:${LocalKey.auth.pinUnlock}`) {
                 setReceipt(readPinReceipt(storage.get(LocalKey.auth.pinUnlock, '')));
             }
+            if (
+                event.key === null ||
+                event.key === `${STORAGE_KEY_PREFIX}:${employeeId}:${ScopedKey.auth.offlineLock}`
+            ) {
+                setOfflineLock(readOfflineLock(scoped.get(ScopedKey.auth.offlineLock, DEFAULT_OFFLINE_LOCK)));
+            }
         };
         window.addEventListener('storage', onStorage);
         return () => {
             mounted.current = false;
             window.removeEventListener('storage', onStorage);
         };
-    }, [storage]);
+    }, [storage, scoped, employeeId]);
 
     useSocketEvents(
         {
@@ -141,43 +157,57 @@ export function PinProvider({
 
     useEffect(() => {
         offlineNow.current = offline;
-        const justWentOffline = offline && !wasOffline.current;
-        wasOffline.current = offline;
-        if (!offline) {
+        const dismissPendingLock = () => {
             const dismiss = dismissLockToast.current;
             dismissLockToast.current = null;
             dismiss?.();
+        };
+        if (!offline) {
+            offlineSince.current = null;
+            dismissPendingLock();
             if (skipOfflineLock) setSkipOfflineLock(false);
             return;
         }
-        if (!metadata.locked_at || skipOfflineLock || dismissLockToast.current) return;
-        if (!receipt) {
-            if (!justWentOffline) storage.remove(LocalKey.auth.pinUnlock);
+
+        const now = Date.now();
+        offlineSince.current ??= getOfflineSince(activity, now);
+        if (offlineLock === 'disabled' || !hasReceipt || skipOfflineLock) {
+            dismissPendingLock();
             return;
         }
-        if (!justWentOffline) {
-            clearReceipt();
+
+        const showLockToast = () => {
+            if (dismissLockToast.current) return;
+            const dismiss = enqueue({
+                message: 'Lock screen will be enabled',
+                undo: true,
+                commitOnDismiss: true,
+                onCommit: () => {
+                    if (dismissLockToast.current !== dismiss) return;
+                    dismissLockToast.current = null;
+                    if (mounted.current && offlineNow.current) clearReceipt();
+                },
+                onUndo: () => {
+                    if (dismissLockToast.current !== dismiss) return;
+                    dismissLockToast.current = null;
+                    if (!mounted.current) return;
+                    if (offlineNow.current) setSkipOfflineLock(true);
+                    void PinService.ping().catch(() => undefined);
+                },
+            });
+            dismissLockToast.current = dismiss;
+        };
+
+        const remaining = offlineSince.current + Number(offlineLock) * 60_000 - now;
+        if (remaining <= 0) {
+            showLockToast();
             return;
         }
-        const dismiss = enqueue({
-            message: 'Lock screen will be enabled',
-            undo: true,
-            commitOnDismiss: true,
-            onCommit: () => {
-                if (dismissLockToast.current !== dismiss) return;
-                dismissLockToast.current = null;
-                if (mounted.current && offlineNow.current) clearReceipt();
-            },
-            onUndo: () => {
-                if (dismissLockToast.current !== dismiss) return;
-                dismissLockToast.current = null;
-                if (!mounted.current) return;
-                if (offlineNow.current) setSkipOfflineLock(true);
-                void PinService.ping().catch(() => undefined);
-            },
-        });
-        dismissLockToast.current = dismiss;
-    }, [metadata.locked_at, offline, receipt, skipOfflineLock, clearReceipt, enqueue, storage]);
+
+        dismissPendingLock();
+        const timer = setTimeout(showLockToast, remaining);
+        return () => clearTimeout(timer);
+    }, [activity, offline, offlineLock, hasReceipt, skipOfflineLock, clearReceipt, enqueue]);
 
     const unlock = (next: PinMetadata, enteredAt = Date.now()) => {
         if (!applyMetadata(next)) throw new Error('Your PIN changed on another device. Enter the current PIN.');
@@ -300,6 +330,8 @@ export function PinProvider({
     const context = {
         enabled: Boolean(metadata.locked_at),
         locked,
+        offlineLock,
+        selectOfflineLock,
         lock,
         change: () => startOtp('CHANGE'),
         remove: () => startOtp('REMOVE'),

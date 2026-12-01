@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ElementType } from 'react';
+import type { ElementType, MouseEventHandler, ReactNode } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { createDocument, Extension } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
@@ -26,6 +26,7 @@ import {
     EXTRA_FORMAT_BUTTONS,
     FORMAT_BUTTONS,
     INDENT_BUTTON,
+    INLINE_CODE_BUTTON,
     LINK_BUTTON,
     LIST_BUTTONS,
     OUTDENT_BUTTON,
@@ -37,6 +38,7 @@ import {
     countOversizedTableRowsAndColumns,
     countUnsupportedNoteListBlocks,
     continueOrderedNoteLists,
+    noteContentForEditing,
     normalizeNoteLink,
     noteEditorSx,
     readNoteTableSelection,
@@ -139,7 +141,7 @@ export default function NoteEditor(props: NoteEditorProps) {
 
     const editor = useEditor({
         extensions,
-        content: props.value,
+        content: noteContentForEditing(props.value),
         immediatelyRender: false,
         shouldRerenderOnTransaction: false,
         editorProps: {
@@ -191,13 +193,15 @@ export default function NoteEditor(props: NoteEditorProps) {
                 : null,
     });
     const active = editing && props.isOpen ? selection : null;
+    const canEdit = Boolean(editor) && editing;
+    const inTableOrList = Boolean(active?.table || active?.list);
     const currentAlignment = active?.alignment ?? (empty ? firstAlignment : props.documentAlignment);
 
     useLayoutEffect(() => {
         if (!editor) return;
         const serialized = JSON.stringify(props.value);
         if (serialized === lastEmitted.current) return;
-        const incoming = createDocument(props.value, editor.schema);
+        const incoming = createDocument(noteContentForEditing(props.value), editor.schema);
         lastEmitted.current = serialized;
         if (incoming.eq(editor.state.doc)) return;
         // A replacement document starts a new undo history. Publish the state to toolbar subscribers.
@@ -231,13 +235,29 @@ export default function NoteEditor(props: NoteEditorProps) {
     }, [props.isOpen, editing, finishEditing]);
 
     const format = (key: string) => {
-        if (!editor || (key === 'codeblock' && (active?.table || active?.list))) return;
+        if (!editor || (key === 'codeblock' && inTableOrList)) return;
+        if (key === 'link') {
+            setLinkValue(editor.getAttributes('link').href ?? '');
+            setLinkTarget(editor.state.doc);
+            return;
+        }
         const chain = editor.chain().focus();
+        if (key === 'code') {
+            chain.toggleCode().run();
+            return;
+        }
+        if (key === 'codeblock') {
+            chain.toggleCodeBlock().run();
+            return;
+        }
+        if (key === 'underlined' && active?.link) {
+            chain.extendMarkRange('link').updateAttributes('link', { underlined: !active.underlined });
+            if (active.underlined) chain.unsetUnderline();
+            chain.run();
+            return;
+        }
+        chain.unsetCode();
         switch (key) {
-            case 'link':
-                setLinkValue(editor.getAttributes('link').href ?? '');
-                setLinkTarget(editor.state.doc);
-                break;
             case 'bold':
                 chain.toggleBold().run();
                 break;
@@ -245,20 +265,10 @@ export default function NoteEditor(props: NoteEditorProps) {
                 chain.toggleItalic().run();
                 break;
             case 'underlined':
-                if (active?.link) {
-                    chain.extendMarkRange('link').updateAttributes('link', { underlined: !active.underlined });
-                    if (active.underlined) chain.unsetUnderline();
-                    chain.run();
-                } else chain.toggleUnderline().run();
+                chain.toggleUnderline().run();
                 break;
             case 'strikethrough':
                 chain.toggleStrike().run();
-                break;
-            case 'code':
-                chain.toggleCode().run();
-                break;
-            case 'codeblock':
-                chain.toggleCodeBlock().run();
                 break;
             case 'highlight':
                 chain.toggleHighlight().run();
@@ -272,21 +282,43 @@ export default function NoteEditor(props: NoteEditorProps) {
         }
     };
 
-    const button = ({ key, label, icon: Icon }: { key: string; label: string; icon: ElementType }) => (
+    const toolbarButton = (
+        label: string,
+        children: ReactNode,
+        onClick: MouseEventHandler<HTMLButtonElement>,
+        options: {
+            key?: string | number;
+            blocked?: boolean;
+            pressed?: boolean;
+            active?: boolean;
+            heading?: boolean;
+        } = {},
+    ) => (
         <TooltipButton
-            key={key}
+            key={options.key}
             label={label}
             aria-label={label}
             size="small"
-            disabled={!editor || !editing || (key === 'codeblock' && Boolean(active?.table || active?.list))}
-            color={active?.[key as keyof typeof active] ? 'primary' : 'default'}
-            aria-pressed={Boolean(active?.[key as keyof typeof active])}
-            onClick={() => format(key)}
-            sx={iconBtnSx}
+            disabled={!canEdit || options.blocked}
+            color={(options.pressed ?? options.active) ? 'primary' : 'default'}
+            aria-pressed={options.pressed}
+            onClick={onClick}
+            sx={
+                options.heading
+                    ? { ...iconBtnSx, fontSize: '0.65rem', fontWeight: 800, fontFamily: 'inherit' }
+                    : iconBtnSx
+            }
         >
-            <Icon fontSize="small" />
+            {children}
         </TooltipButton>
     );
+
+    const formatButton = ({ key, label, icon: Icon }: { key: string; label: string; icon: ElementType }) =>
+        toolbarButton(label, <Icon fontSize="small" />, () => format(key), {
+            key,
+            blocked: key === 'codeblock' && inTableOrList,
+            pressed: Boolean(active?.[key as keyof typeof active]),
+        });
 
     const indent = (increase: boolean) => {
         if (!editor) return;
@@ -344,8 +376,20 @@ export default function NoteEditor(props: NoteEditorProps) {
         if (!href) chain.unsetLink().run();
         else if (editor.state.selection.empty && !active?.link)
             chain.insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }).run();
-        else chain.setLink({ href }).run();
+        else chain.unsetCode().setLink({ href }).run();
         closeLink();
+    };
+
+    const changeAlignment = (value: NoteAlignment) => {
+        props.onAlignmentChange(value);
+        editor
+            ?.chain()
+            .focus()
+            .command(({ tr }) => {
+                alignCurrentNoteBlock(tr, value);
+                return true;
+            })
+            .run();
     };
 
     return (
@@ -365,145 +409,73 @@ export default function NoteEditor(props: NoteEditorProps) {
                 aria-label="Note formatting"
             >
                 <Box sx={toolbarRowSx}>
-                    {FORMAT_BUTTONS.map(button)}
-                    {button(LINK_BUTTON)}
+                    {FORMAT_BUTTONS.map(formatButton)}
+                    {formatButton(LINK_BUTTON)}
+                    {formatButton(INLINE_CODE_BUTTON)}
                 </Box>
                 <Divider />
                 <Box sx={toolbarRowSx}>
-                    {([1, 2, 3, 4, 5, 6] as const).map((level) => (
-                        <TooltipButton
-                            key={level}
-                            label={`Heading ${level}`}
-                            aria-label={`Heading ${level}`}
-                            size="small"
-                            disabled={!editor || !editing || Boolean(active?.table || active?.list)}
-                            color={active?.heading === level ? 'primary' : 'default'}
-                            aria-pressed={active?.heading === level}
-                            onClick={() => editor?.chain().focus().toggleHeading({ level }).run()}
-                            sx={{ ...iconBtnSx, fontSize: '0.65rem', fontWeight: 800, fontFamily: 'inherit' }}
-                        >
-                            H{level}
-                        </TooltipButton>
-                    ))}
-                    <TooltipButton
-                        label="Blockquote"
-                        aria-label="Blockquote"
-                        size="small"
-                        disabled={!editor || !editing || Boolean(active?.table || active?.list)}
-                        color={active?.blockquote ? 'primary' : 'default'}
-                        aria-pressed={active?.blockquote || false}
-                        onClick={() => editor?.chain().focus().toggleBlockquote().run()}
-                        sx={iconBtnSx}
-                    >
-                        <FormatQuoteIcon fontSize="small" />
-                    </TooltipButton>
+                    {([1, 2, 3, 4, 5, 6] as const).map((level) =>
+                        toolbarButton(
+                            `Heading ${level}`,
+                            `H${level}`,
+                            () => editor?.chain().focus().toggleHeading({ level }).run(),
+                            { key: level, blocked: inTableOrList, pressed: active?.heading === level, heading: true },
+                        ),
+                    )}
+                    {toolbarButton(
+                        'Blockquote',
+                        <FormatQuoteIcon fontSize="small" />,
+                        () => editor?.chain().focus().toggleBlockquote().run(),
+                        { blocked: inTableOrList, pressed: Boolean(active?.blockquote) },
+                    )}
                 </Box>
                 <Divider />
                 <Box sx={toolbarRowSx}>
-                    <TooltipButton
-                        label="Divider"
-                        aria-label="Divider"
-                        size="small"
-                        disabled={!editor || !editing || Boolean(active?.table || active?.list)}
-                        onClick={() => editor?.chain().focus().setHorizontalRule().run()}
-                        sx={iconBtnSx}
-                    >
-                        <HorizontalRuleIcon fontSize="small" />
-                    </TooltipButton>
-                    {EXTRA_FORMAT_BUTTONS.map(button)}
-                    {button(CODE_BLOCK_BUTTON)}
-                    <TooltipButton
-                        label={active?.table ? 'Table settings' : 'Table'}
-                        aria-label={active?.table ? 'Table settings' : 'Table'}
-                        size="small"
-                        disabled={!editor || !editing || Boolean(active?.list && !active?.table)}
-                        color={active?.table ? 'primary' : 'default'}
-                        onClick={(event) => (active?.table ? setTableMenuAnchor(event.currentTarget) : insertTable())}
-                        sx={iconBtnSx}
-                    >
-                        {active?.table ? <SettingsIcon fontSize="small" /> : <TableChartIcon fontSize="small" />}
-                    </TooltipButton>
-                    <TooltipButton
-                        label={INDENT_BUTTON.label}
-                        aria-label={INDENT_BUTTON.label}
-                        size="small"
-                        disabled={!editor || !editing}
-                        onClick={() => indent(true)}
-                        sx={iconBtnSx}
-                    >
-                        <INDENT_BUTTON.icon fontSize="small" />
-                    </TooltipButton>
-                    <TooltipButton
-                        label={OUTDENT_BUTTON.label}
-                        aria-label={OUTDENT_BUTTON.label}
-                        size="small"
-                        disabled={!editor || !editing}
-                        onClick={() => indent(false)}
-                        sx={iconBtnSx}
-                    >
-                        <OUTDENT_BUTTON.icon fontSize="small" />
-                    </TooltipButton>
+                    {toolbarButton(
+                        'Divider',
+                        <HorizontalRuleIcon fontSize="small" />,
+                        () => editor?.chain().focus().setHorizontalRule().run(),
+                        { blocked: inTableOrList },
+                    )}
+                    {EXTRA_FORMAT_BUTTONS.map(formatButton)}
+                    {formatButton(CODE_BLOCK_BUTTON)}
+                    {toolbarButton(
+                        active?.table ? 'Table settings' : 'Table',
+                        active?.table ? <SettingsIcon fontSize="small" /> : <TableChartIcon fontSize="small" />,
+                        (event) => (active?.table ? setTableMenuAnchor(event.currentTarget) : insertTable()),
+                        { blocked: Boolean(active?.list && !active?.table), active: Boolean(active?.table) },
+                    )}
+                    {toolbarButton(INDENT_BUTTON.label, <INDENT_BUTTON.icon fontSize="small" />, () => indent(true))}
+                    {toolbarButton(OUTDENT_BUTTON.label, <OUTDENT_BUTTON.icon fontSize="small" />, () => indent(false))}
                 </Box>
                 <Divider />
                 <Box sx={toolbarRowSx}>
-                    {LIST_BUTTONS.map(({ key, label, icon: Icon }) => (
-                        <TooltipButton
-                            key={key}
-                            label={label}
-                            aria-label={label}
-                            size="small"
-                            disabled={!editor || !editing}
-                            color={active?.[key as 'ul' | 'ol'] ? 'primary' : 'default'}
-                            aria-pressed={Boolean(active?.[key as 'ul' | 'ol'])}
-                            onClick={() =>
+                    {LIST_BUTTONS.map(({ key, label, icon: Icon }) =>
+                        toolbarButton(
+                            label,
+                            <Icon fontSize="small" />,
+                            () =>
                                 editor
                                     ?.chain()
                                     .focus()
                                     .command(toggleNoteList(key === 'ul' ? 'bulletList' : 'orderedList'))
-                                    .run()
-                            }
-                            sx={iconBtnSx}
-                        >
-                            <Icon fontSize="small" />
-                        </TooltipButton>
-                    ))}
-                    <TooltipButton
-                        label="Checklist"
-                        aria-label="Checklist"
-                        size="small"
-                        disabled={!editor || !editing}
-                        color={active?.checklist ? 'primary' : 'default'}
-                        aria-pressed={active?.checklist || false}
-                        onClick={() => editor?.chain().focus().command(toggleNoteList('taskList')).run()}
-                        sx={iconBtnSx}
-                    >
-                        <ChecklistIcon fontSize="small" />
-                    </TooltipButton>
-                    {ALIGN_BUTTONS.map(({ value, label, icon: Icon }) => (
-                        <TooltipButton
-                            key={value}
-                            label={label}
-                            aria-label={label}
-                            size="small"
-                            disabled={!editor || !editing}
-                            color={editing && currentAlignment === value ? 'primary' : 'default'}
-                            aria-pressed={editing && currentAlignment === value}
-                            onClick={() => {
-                                props.onAlignmentChange(value);
-                                editor
-                                    ?.chain()
-                                    .focus()
-                                    .command(({ tr }) => {
-                                        alignCurrentNoteBlock(tr, value);
-                                        return true;
-                                    })
-                                    .run();
-                            }}
-                            sx={iconBtnSx}
-                        >
-                            <Icon fontSize="small" />
-                        </TooltipButton>
-                    ))}
+                                    .run(),
+                            { key, pressed: Boolean(active?.[key as 'ul' | 'ol']) },
+                        ),
+                    )}
+                    {toolbarButton(
+                        'Checklist',
+                        <ChecklistIcon fontSize="small" />,
+                        () => editor?.chain().focus().command(toggleNoteList('taskList')).run(),
+                        { pressed: Boolean(active?.checklist) },
+                    )}
+                    {ALIGN_BUTTONS.map(({ value, label, icon: Icon }) =>
+                        toolbarButton(label, <Icon fontSize="small" />, () => changeAlignment(value), {
+                            key: value,
+                            pressed: editing && currentAlignment === value,
+                        }),
+                    )}
                 </Box>
             </Box>
             <Box

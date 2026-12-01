@@ -194,7 +194,7 @@ const NoteIndent = Extension.create({
 export function noteExtensions() {
     return [
         StarterKit.configure({
-            trailingNode: { notAfter: ['heading', 'codeBlock', 'blockquote', 'bulletList', 'orderedList', 'taskList'] },
+            trailingNode: { notAfter: ['heading', 'blockquote', 'bulletList', 'orderedList', 'taskList'] },
             link: {
                 openOnClick: false,
                 protocols: ['irc', 'ircs', 'xmpp'],

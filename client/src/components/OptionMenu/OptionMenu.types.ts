@@ -8,6 +8,7 @@ export interface OptionMenuItem {
     disabled?: boolean;
     loading?: boolean;
     toggle?: boolean;
+    radio?: boolean;
     keepOpen?: boolean;
     /** Start the request during the menu delay. Return its promise from onClick to keep the item pending. */
     fetchOnClick?: boolean;
@@ -15,7 +16,7 @@ export interface OptionMenuItem {
 }
 
 export interface OptionMenuProps {
-    nested?: boolean;
+    depth?: number;
     anchor: HTMLElement | null;
     setAnchor: (anchor: HTMLElement | null) => void;
     items: OptionMenuItem[];

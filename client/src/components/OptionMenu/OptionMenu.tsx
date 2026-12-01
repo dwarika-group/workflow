@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import { CircularProgress, Popover, MenuList, MenuItem, ListItemText, ListItemIcon, Switch } from '@mui/material';
+import {
+    CircularProgress,
+    Popover,
+    MenuList,
+    MenuItem,
+    ListItemText,
+    ListItemIcon,
+    Switch,
+    Radio,
+} from '@mui/material';
 import type { PopoverActions } from '@mui/material';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import type { OptionMenuItem, OptionMenuProps } from './OptionMenu.types';
@@ -10,7 +19,8 @@ const ACTION_DELAY_MS = 500;
 const MENU_WIDTH = 200;
 const VIEWPORT_MARGIN = 16;
 
-export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose, nested = false }: OptionMenuProps) {
+export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose, depth = 0 }: OptionMenuProps) {
+    const nested = depth > 0;
     const frozenItems = useFrozenWhileOpen(items, !!anchor);
     const actionRef = useRef<PopoverActions>(null);
     const [pendingItems, setPendingItems] = useState<{ id: string; anchor: HTMLElement }[]>([]);
@@ -86,7 +96,7 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
                     vertical: 'top',
                     horizontal: nested && !openLeft ? 'left' : 'right',
                 }}
-                sx={{ zIndex: (t) => t.zIndex.tooltip + Number(nested), ...(nested && { pointerEvents: 'none' }) }}
+                sx={{ zIndex: (t) => t.zIndex.tooltip + depth, ...(nested && { pointerEvents: 'none' }) }}
                 slotProps={{
                     paper: {
                         sx: {
@@ -106,7 +116,7 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
                         onEntered: (paper: HTMLElement) => {
                             if (document.activeElement === paper)
                                 paper
-                                    .querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')
+                                    .querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')
                                     ?.focus();
                         },
                     },
@@ -120,6 +130,8 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
                             <MenuItem
                                 key={item.id}
                                 disabled={disabled}
+                                role={item.radio === undefined ? undefined : 'menuitemradio'}
+                                aria-checked={item.radio}
                                 aria-haspopup={item.items ? 'menu' : undefined}
                                 aria-expanded={item.items ? submenu?.id === item.id : undefined}
                                 onPointerMove={(event) => {
@@ -152,6 +164,16 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
                                     <ListItemIcon>
                                         <CircularProgress size={18} aria-label={item.label} />
                                     </ListItemIcon>
+                                ) : item.radio !== undefined ? (
+                                    <ListItemIcon aria-hidden="true">
+                                        <Radio
+                                            checked={item.radio}
+                                            disabled={disabled}
+                                            size="small"
+                                            slotProps={{ input: { tabIndex: -1 } }}
+                                            sx={{ ml: '-10px', pointerEvents: 'none' }}
+                                        />
+                                    </ListItemIcon>
                                 ) : item.toggle !== undefined ? (
                                     <ListItemIcon>
                                         <Switch
@@ -180,7 +202,7 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
             </Popover>
             {anchor && submenu && submenuItem?.items && (
                 <OptionMenu
-                    nested
+                    depth={depth + 1}
                     anchor={submenu.anchor}
                     setAnchor={(next) => {
                         if (!next) {

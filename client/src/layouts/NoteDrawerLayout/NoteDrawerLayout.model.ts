@@ -41,11 +41,11 @@ export const FORMAT_BUTTONS = [
     { key: 'italic', label: 'Italic', icon: FormatItalicIcon },
     { key: 'underlined', label: 'Underline', icon: FormatUnderlinedIcon },
     { key: 'strikethrough', label: 'Strikethrough', icon: StrikethroughSIcon },
-    { key: 'code', label: 'Inline code', icon: CodeBlockIcon },
     { key: 'highlight', label: 'Highlight', icon: HighlightIcon },
 ];
 
 export const LINK_BUTTON = { key: 'link', label: 'Link', icon: LinkIcon };
+export const INLINE_CODE_BUTTON = { key: 'code', label: 'Inline code', icon: CodeBlockIcon };
 export const CODE_BLOCK_BUTTON = { key: 'codeblock', label: 'Code block', icon: TerminalIcon };
 
 export const INDENT_BUTTON = { label: 'Indent', icon: FormatIndentIncreaseIcon };

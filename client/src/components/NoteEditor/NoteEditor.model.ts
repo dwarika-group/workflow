@@ -13,6 +13,13 @@ export const NOTE_TABLE_RADIUS = 1;
 export const MAX_NOTE_TABLE_ROWS = 11;
 export const MAX_NOTE_TABLE_COLUMNS = 5;
 
+export function noteContentForEditing(document: JSONContent): JSONContent {
+    const blocks = document.content;
+    return blocks?.at(-1)?.type === 'codeBlock'
+        ? { ...document, content: [...blocks, { type: 'paragraph' }] }
+        : document;
+}
+
 export function alignCurrentNoteBlock(transaction: Transaction, alignment: NoteAlignment) {
     const alignBlock = (node: Node, position: number) => {
         if (!node.isTextblock || !Object.hasOwn(node.attrs, 'textAlign')) return;

@@ -12,6 +12,7 @@ import {
     alignCurrentNoteBlock,
     alignNewNoteBlocks,
     continueOrderedNoteLists,
+    noteContentForEditing,
     removeEmptyMiddleOrderedItem,
 } from 'components/NoteEditor/NoteEditor.model';
 
@@ -21,6 +22,17 @@ function editorDocument(content: JSONContent) {
     document.check();
     return document;
 }
+
+it('adds an editable paragraph after a saved trailing code block exactly once', () => {
+    const code = { type: 'codeBlock', content: [{ type: 'text', text: 'const value = 1;' }] };
+    const saved = { type: 'doc', content: [code] };
+    const forEditing = noteContentForEditing(saved);
+    expect(forEditing.content).toEqual([code, { type: 'paragraph' }]);
+    expect(noteContentForEditing(forEditing)).toBe(forEditing);
+    expect(saved.content).toEqual([code]);
+    const doc = editorDocument(forEditing);
+    expect(TextSelection.atEnd(doc).$head.parent.type.name).toBe('paragraph');
+});
 
 describe('note paragraph alignment', () => {
     it('aligns only the paragraph at the cursor, even with a selection across paragraphs', () => {

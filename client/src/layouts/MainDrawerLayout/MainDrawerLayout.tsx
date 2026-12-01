@@ -24,6 +24,8 @@ import { EmployeeAvatar, OptionMenu, TooltipButton } from 'components';
 import { useNavigationContext, MODULES } from 'routes/NavigationContext';
 import { useMenuContext } from 'providers/MenuProvider';
 import { avatarSx, shortenAppBarTitle, shortenAppBarSubtitle } from 'providers/LayoutProvider/LayoutProvider.model';
+import { DEFAULT_OFFLINE_LOCK, OFFLINE_LOCK_OPTIONS } from 'providers/PinProvider/pinLock';
+import type { OfflineLock } from 'providers/PinProvider/pinLock';
 import { DRAWER_WIDTH, paperSx } from './MainDrawerLayout.model';
 
 interface MainDrawerLayoutProps {
@@ -32,6 +34,8 @@ interface MainDrawerLayoutProps {
     onAccount: (ready: Promise<void>) => Promise<void>;
     accountLoading: boolean;
     pinEnabled?: boolean;
+    offlineLock?: OfflineLock;
+    onOfflineLockChange?: (value: OfflineLock) => void;
     onLock?: () => void;
     onPinChange?: () => void;
     onPinRemove?: () => void;
@@ -43,6 +47,8 @@ export default memo(function MainDrawerLayout({
     onAccount,
     accountLoading,
     pinEnabled = false,
+    offlineLock = DEFAULT_OFFLINE_LOCK,
+    onOfflineLockChange,
     onLock,
     onPinChange,
     onPinRemove,
@@ -166,6 +172,17 @@ export default memo(function MainDrawerLayout({
                         icon: LockIcon,
                         items: pinEnabled
                             ? [
+                                  {
+                                      id: 'offline-lock',
+                                      label: 'Offline Lock',
+                                      icon: LockIcon,
+                                      items: OFFLINE_LOCK_OPTIONS.map(({ value, label }) => ({
+                                          id: `offline-lock:${value}`,
+                                          label,
+                                          radio: value === offlineLock,
+                                          keepOpen: true,
+                                      })),
+                                  },
                                   { id: 'pin-change', label: 'Change PIN', icon: ChangePinIcon },
                                   { id: 'pin-remove', label: 'Remove PIN', icon: RemovePinIcon, color: 'error' },
                               ]
@@ -185,6 +202,13 @@ export default memo(function MainDrawerLayout({
                 ]}
                 onClick={(item, ready) => {
                     if (item.disabled || item.loading || (item.id === 'signout' && signoutDisabled)) return;
+                    const offlineLockOption = OFFLINE_LOCK_OPTIONS.find(
+                        ({ value }) => item.id === `offline-lock:${value}`,
+                    );
+                    if (offlineLockOption) {
+                        onOfflineLockChange?.(offlineLockOption.value);
+                        return;
+                    }
                     if (item.id === 'account') {
                         return onAccount(ready).finally(() => {
                             setAccountAnchor(null);

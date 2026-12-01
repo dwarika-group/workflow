@@ -92,6 +92,8 @@ function LayoutShell({
                     onAccount={openAccount}
                     accountLoading={accountLoading}
                     pinEnabled={pin.enabled}
+                    offlineLock={pin.offlineLock}
+                    onOfflineLockChange={pin.selectOfflineLock}
                     onLock={pin.lock}
                     onPinChange={pin.change}
                     onPinRemove={pin.remove}

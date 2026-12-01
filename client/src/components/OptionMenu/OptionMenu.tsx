@@ -171,7 +171,7 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
                                             disabled={disabled}
                                             size="small"
                                             slotProps={{ input: { tabIndex: -1 } }}
-                                            sx={{ ml: '-10px', pointerEvents: 'none' }}
+                                            sx={{ p: 0, pointerEvents: 'none' }}
                                         />
                                     </ListItemIcon>
                                 ) : item.toggle !== undefined ? (

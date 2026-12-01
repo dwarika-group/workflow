@@ -13,9 +13,9 @@ const VIEWPORT_MARGIN = 16;
 export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose, nested = false }: OptionMenuProps) {
     const frozenItems = useFrozenWhileOpen(items, !!anchor);
     const actionRef = useRef<PopoverActions>(null);
-    const [pendingItem, setPendingItem] = useState<{ id: string; anchor: HTMLElement } | null>(null);
+    const [pendingItems, setPendingItems] = useState<{ id: string; anchor: HTMLElement }[]>([]);
     const actionAnchor = useRef(anchor);
-    const isPending = pendingItem !== null && pendingItem.anchor === anchor;
+    const isItemPending = (id: string) => pendingItems.some((item) => item.anchor === anchor && item.id === id);
     const [submenu, setSubmenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
     const submenuItem = frozenItems.find((item) => item.id === submenu?.id);
     const bounds = nested ? anchor?.getBoundingClientRect() : undefined;
@@ -42,23 +42,24 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
     }, [anchor]);
 
     const selectItem = async (item: OptionMenuItem) => {
-        if (!anchor || isPending) return;
+        if (!anchor || item.disabled || item.loading || isItemPending(item.id)) return;
         if (nested) {
             await onClick(item, Promise.resolve());
             return;
         }
         const pending = { id: item.id, anchor };
-        setPendingItem(pending);
+        setPendingItems((current) => [...current, pending]);
         const ready = new Promise<void>((resolve) => window.setTimeout(resolve, ACTION_DELAY_MS));
         try {
             if (item.fetchOnClick) {
-                await Promise.all([onClick(item, ready), ready]);
+                await onClick(item, ready);
             } else {
                 await ready;
                 if (actionAnchor.current === anchor) await onClick(item, ready);
             }
         } finally {
-            setPendingItem((current) => (current === pending ? null : current));
+            await ready;
+            setPendingItems((current) => current.filter((action) => action !== pending));
         }
     };
 
@@ -70,7 +71,8 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
                 anchorEl={anchor}
                 marginThreshold={VIEWPORT_MARGIN}
                 onClose={(_event, reason) => {
-                    if (isPending || frozenItems.some((i) => i.loading)) return;
+                    if (pendingItems.some((item) => item.anchor === anchor) || frozenItems.some((i) => i.loading))
+                        return;
                     setSubmenu(null);
                     setAnchor(null);
                     onClose?.(reason);
@@ -111,69 +113,69 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
                 }}
             >
                 <MenuList autoFocusItem={nested}>
-                    {frozenItems.map((item) => (
-                        <MenuItem
-                            key={item.id}
-                            disabled={item.disabled || item.loading || isPending}
-                            aria-haspopup={item.items ? 'menu' : undefined}
-                            aria-expanded={item.items ? submenu?.id === item.id : undefined}
-                            onPointerMove={(event) => {
-                                if (
-                                    event.pointerType !== 'mouse' ||
-                                    (!event.movementX && !event.movementY) ||
-                                    isPending ||
-                                    item.disabled ||
-                                    item.loading ||
-                                    item.id === submenu?.id
-                                )
-                                    return;
-                                setSubmenu(item.items ? { id: item.id, anchor: event.currentTarget } : null);
-                            }}
-                            onClick={(event) => {
-                                if (item.items) setSubmenu({ id: item.id, anchor: event.currentTarget });
-                                else if (!item.keepOpen) setSubmenu(null);
-                                if (!item.items) void selectItem(item);
-                            }}
-                            onKeyDown={(event) => {
-                                if (item.items && event.key === 'ArrowRight') {
-                                    event.preventDefault();
-                                    setSubmenu({ id: item.id, anchor: event.currentTarget });
-                                }
-                            }}
-                            sx={{
-                                minHeight: 'auto',
-                                ...(item.color && !item.disabled && !item.loading
-                                    ? { color: `${item.color}.main` }
-                                    : {}),
-                            }}
-                        >
-                            {item.loading || (isPending && pendingItem?.id === item.id) ? (
-                                <ListItemIcon>
-                                    <CircularProgress size={18} aria-label={item.label} />
-                                </ListItemIcon>
-                            ) : item.toggle !== undefined ? (
-                                <ListItemIcon>
-                                    <Switch
-                                        size="small"
-                                        checked={item.toggle}
-                                        disabled={item.disabled || item.loading || isPending}
-                                        onClick={(e) => e.stopPropagation()}
-                                        onChange={() => {
-                                            setSubmenu(null);
-                                            void selectItem(item);
-                                        }}
-                                        sx={{ ml: '-10px' }}
-                                    />
-                                </ListItemIcon>
-                            ) : item.icon ? (
-                                <ListItemIcon sx={item.color && !item.disabled ? { color: 'inherit' } : undefined}>
-                                    <item.icon fontSize="small" />
-                                </ListItemIcon>
-                            ) : null}
-                            <ListItemText>{item.label}</ListItemText>
-                            {item.items && <ChevronRightIcon fontSize="small" />}
-                        </MenuItem>
-                    ))}
+                    {frozenItems.map((item) => {
+                        const loading = item.loading || isItemPending(item.id);
+                        const disabled = item.disabled || loading;
+                        return (
+                            <MenuItem
+                                key={item.id}
+                                disabled={disabled}
+                                aria-haspopup={item.items ? 'menu' : undefined}
+                                aria-expanded={item.items ? submenu?.id === item.id : undefined}
+                                onPointerMove={(event) => {
+                                    if (
+                                        event.pointerType !== 'mouse' ||
+                                        (!event.movementX && !event.movementY) ||
+                                        disabled ||
+                                        item.id === submenu?.id
+                                    )
+                                        return;
+                                    setSubmenu(item.items ? { id: item.id, anchor: event.currentTarget } : null);
+                                }}
+                                onClick={(event) => {
+                                    if (item.items) setSubmenu({ id: item.id, anchor: event.currentTarget });
+                                    else if (!item.keepOpen) setSubmenu(null);
+                                    if (!item.items) void selectItem(item);
+                                }}
+                                onKeyDown={(event) => {
+                                    if (item.items && event.key === 'ArrowRight') {
+                                        event.preventDefault();
+                                        setSubmenu({ id: item.id, anchor: event.currentTarget });
+                                    }
+                                }}
+                                sx={{
+                                    minHeight: 'auto',
+                                    ...(item.color && !disabled ? { color: `${item.color}.main` } : {}),
+                                }}
+                            >
+                                {loading ? (
+                                    <ListItemIcon>
+                                        <CircularProgress size={18} aria-label={item.label} />
+                                    </ListItemIcon>
+                                ) : item.toggle !== undefined ? (
+                                    <ListItemIcon>
+                                        <Switch
+                                            size="small"
+                                            checked={item.toggle}
+                                            disabled={disabled}
+                                            onClick={(e) => e.stopPropagation()}
+                                            onChange={() => {
+                                                setSubmenu(null);
+                                                void selectItem(item);
+                                            }}
+                                            sx={{ ml: '-10px' }}
+                                        />
+                                    </ListItemIcon>
+                                ) : item.icon ? (
+                                    <ListItemIcon sx={item.color && !item.disabled ? { color: 'inherit' } : undefined}>
+                                        <item.icon fontSize="small" />
+                                    </ListItemIcon>
+                                ) : null}
+                                <ListItemText>{item.label}</ListItemText>
+                                {item.items && <ChevronRightIcon fontSize="small" />}
+                            </MenuItem>
+                        );
+                    })}
                 </MenuList>
             </Popover>
             {anchor && submenu && submenuItem?.items && (

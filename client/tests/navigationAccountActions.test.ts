@@ -332,18 +332,27 @@ describe('profile and signout actions', () => {
         expect(state.navigate).not.toHaveBeenCalled();
     });
 
-    it('shows Preview loading on its menu option and prevents duplicate actions while it loads', () => {
+    it('shows Preview loading while leaving Signout available', () => {
         const onAccount = vi.fn().mockResolvedValue(undefined);
         const onSignout = vi.fn();
         renderToStaticMarkup(
-            createElement(MainDrawerLayout, { onSignout, signoutDisabled: false, onAccount, accountLoading: true }),
+            createElement(MainDrawerLayout, {
+                onSignout,
+                signoutDisabled: false,
+                pinEnabled: true,
+                onAccount,
+                accountLoading: true,
+            }),
         );
         const menu = state.accountMenus.at(-1)!;
         expect(menu.items[1]).toMatchObject({ label: 'Preview', loading: true });
         menu.onClick(menu.items[1]!, Promise.resolve());
-        menu.onClick(menu.items[2]!, Promise.resolve());
+        menu.onClick(
+            menu.items.find((item) => item.id === 'signout')!,
+            Promise.resolve(),
+        );
         expect(onAccount).not.toHaveBeenCalled();
-        expect(onSignout).not.toHaveBeenCalled();
+        expect(onSignout).toHaveBeenCalledOnce();
     });
 
     it('offers OTP-protected PIN changes and removal in the Locking submenu', () => {

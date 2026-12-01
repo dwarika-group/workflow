@@ -9,6 +9,7 @@ export interface OptionMenuItem {
     loading?: boolean;
     toggle?: boolean;
     keepOpen?: boolean;
+    /** Start the request during the menu delay. Return its promise from onClick to keep the item pending. */
     fetchOnClick?: boolean;
     items?: OptionMenuItem[];
 }

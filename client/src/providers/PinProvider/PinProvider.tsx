@@ -78,7 +78,7 @@ export function PinProvider({
 
     const wasOffline = useRef(offline);
     const offlineNow = useRef(offline);
-    const autoLockPending = useRef(false);
+    const dismissLockToast = useRef<(() => void) | null>(null);
     const [skipOfflineLock, setSkipOfflineLock] = useState(false);
     const hasReceipt = hasPinUnlock(metadata, employeeId, receipt, Date.now());
     const locked = Boolean(metadata.locked_at) && !hasReceipt;
@@ -144,10 +144,13 @@ export function PinProvider({
         const justWentOffline = offline && !wasOffline.current;
         wasOffline.current = offline;
         if (!offline) {
+            const dismiss = dismissLockToast.current;
+            dismissLockToast.current = null;
+            dismiss?.();
             if (skipOfflineLock) setSkipOfflineLock(false);
             return;
         }
-        if (!metadata.locked_at || skipOfflineLock || autoLockPending.current) return;
+        if (!metadata.locked_at || skipOfflineLock || dismissLockToast.current) return;
         if (!receipt) {
             if (!justWentOffline) storage.remove(LocalKey.auth.pinUnlock);
             return;
@@ -156,22 +159,24 @@ export function PinProvider({
             clearReceipt();
             return;
         }
-        autoLockPending.current = true;
-        enqueue({
+        const dismiss = enqueue({
             message: 'Lock screen will be enabled',
             undo: true,
             commitOnDismiss: true,
             onCommit: () => {
-                autoLockPending.current = false;
+                if (dismissLockToast.current !== dismiss) return;
+                dismissLockToast.current = null;
                 if (mounted.current && offlineNow.current) clearReceipt();
             },
             onUndo: () => {
-                autoLockPending.current = false;
+                if (dismissLockToast.current !== dismiss) return;
+                dismissLockToast.current = null;
                 if (!mounted.current) return;
                 if (offlineNow.current) setSkipOfflineLock(true);
                 void PinService.ping().catch(() => undefined);
             },
         });
+        dismissLockToast.current = dismiss;
     }, [metadata.locked_at, offline, receipt, skipOfflineLock, clearReceipt, enqueue, storage]);
 
     const unlock = (next: PinMetadata, enteredAt = Date.now()) => {

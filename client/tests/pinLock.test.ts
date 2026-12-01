@@ -192,6 +192,7 @@ beforeEach(() => {
     fake.authScreenOpen = false;
     fake.presence = 'online';
     fake.employees = [{ id: 'self', activity: { status: 'ONLINE', expires_at: timestamp / 1000 + 300 } }];
+    fake.enqueue.mockReset().mockImplementation(() => vi.fn());
     fake.updateUser.mockReset();
     fake.onSignout.mockReset();
     fake.verify.mockReset().mockResolvedValue(metadata);
@@ -336,6 +337,25 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
+    });
+
+    it('dismisses a pending lock when presence returns online without locking or sending a ping', () => {
+        storeReceipt();
+        render();
+        fake.presence = 'offline';
+        render();
+        const pendingToast = fake.enqueue.mock.lastCall?.[0];
+        const dismiss = fake.enqueue.mock.results.at(-1)?.value;
+        fake.presence = 'online';
+        render();
+        expect(dismiss).toHaveBeenCalledOnce();
+
+        fake.presence = 'offline';
+        render();
+        expect(fake.enqueue.mock.lastCall?.[0]).not.toBe(pendingToast);
+        pendingToast.onCommit();
+        expect(render().context.locked).toBe(false);
+        expect(fake.ping).not.toHaveBeenCalled();
     });
 
     it('records undo without locking, then shows the toast on the next offline transition', () => {

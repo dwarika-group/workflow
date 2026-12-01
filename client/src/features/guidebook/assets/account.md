@@ -308,7 +308,7 @@ Formatting is explained in the Note guide.
 # Chapter 6 — Locking the App
 
 - Open the account menu and choose **Locking**, then **Setup PIN**. Verify the code sent to your phone. Enter four digits, then re-enter the PIN in the second row.
-- Tap the lock button to lock the app. When your status goes offline, the app shows **Lock screen will be enabled**. Choose **Undo** to skip that lock and go online for five minutes, or close the message with **×** to lock immediately. On a device where the app is locked, enter your PIN after signing in. Your PIN is the same across devices.
+- Tap the lock button to lock the app. When your status goes offline, the app shows **Lock screen will be enabled**. Choose **Undo** to skip that lock and go online for five minutes, or close the message with **×** to lock immediately. The message closes on its own if you return online before the app locks. On a device where the app is locked, enter your PIN after signing in. Your PIN is the same across devices.
 - Use **Forgot** on the lock screen to reset your PIN. Open **Locking** in the account menu to change or remove a PIN. Each action requires a fresh verification code.
 - **Locking** opens beside the account menu. On a narrow screen, its options overlap part of the account menu so they fit on screen.
 - You can request up to three codes for each PIN action per device in five minutes. Only the latest code works for that action.

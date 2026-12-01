@@ -184,8 +184,7 @@ export default memo(function MainDrawerLayout({
                         : []),
                 ]}
                 onClick={(item, ready) => {
-                    if (item.disabled || item.loading || accountLoading || (item.id === 'signout' && signoutDisabled))
-                        return;
+                    if (item.disabled || item.loading || (item.id === 'signout' && signoutDisabled)) return;
                     if (item.id === 'account') {
                         return onAccount(ready).finally(() => {
                             setAccountAnchor(null);

@@ -53,8 +53,8 @@ Cards stack in a single column on phone-sized screens across the app, including 
 
 - Your note keeps a draft as you type and syncs when you leave editing. The cursor and selection disappear when you click away.
 - A new line inherits the previous line’s alignment. Deleting an item in the middle of a numbered list keeps the remaining items numbered in order. Dividers and other blocks stay outside lists.
-- When your status goes offline, select **Undo** on the lock message to stay unlocked and go online for five minutes. Close the message to lock immediately.
-- Signing out stays in effect when you reload or reopen the app. Menu actions show a spinner for at least half a second and keep it visible while they load data.
+- When your status goes offline, select **Undo** on the lock message to stay unlocked and go online for five minutes. Close the message to lock immediately. It disappears if you come back online first.
+- Signing out stays in effect when you reload or reopen the app. The selected menu item shows a spinner for at least half a second, or until its request finishes. The other items remain available.
 
 ---
 

@@ -70,7 +70,7 @@ const renderFieldData = (data: string | string[]) => {
     );
 };
 
-export function TimelineDot({ color, icon }: { color: string; icon: ReactNode }) {
+function TimelineDot({ color, icon }: { color: string; icon: ReactNode }) {
     return (
         <Box
             sx={{
@@ -88,6 +88,11 @@ export function TimelineDot({ color, icon }: { color: string; icon: ReactNode })
             {icon}
         </Box>
     );
+}
+
+export function PlannedTimelineDot() {
+    const color = 'info.main';
+    return <TimelineDot color={color} icon={<PlannedIcon sx={{ fontSize: 12, color }} />} />;
 }
 
 export function Connector() {
@@ -375,14 +380,7 @@ const NormalCard = memo(function NormalCard({
                 {!step.setting_utility_mode && (
                     <Box sx={{ width: TIMESTAMP_COLUMN_WIDTH, flexShrink: 0, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <TimelineDot
-                                color={point.planned_at ? 'info.main' : 'text.disabled'}
-                                icon={
-                                    <PlannedIcon
-                                        sx={{ fontSize: 12, color: point.planned_at ? 'info.main' : 'text.disabled' }}
-                                    />
-                                }
-                            />
+                            <PlannedTimelineDot />
                             <Typography variant="caption" component="p" sx={{ m: 0 }} noWrap>
                                 {point.planned_at ? formatTimelineDate(point.planned_at) : '—'}
                             </Typography>

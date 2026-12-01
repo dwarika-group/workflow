@@ -16,7 +16,7 @@ import type { MetricCardProps } from './MetricCard.types';
 export const MetricCard = memo(function MetricCard(props: MetricCardProps) {
     const { title, completed, delayed, pending, score, index } = props;
     const { palette } = useTheme();
-    const totalColor = palette.secondary.main;
+    const totalColor = palette.info.main;
     const completedColor = palette.success.main;
     const delayedColor = palette.warning.main;
     const pendingColor = palette.error.main;

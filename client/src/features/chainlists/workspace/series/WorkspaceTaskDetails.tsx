@@ -2,7 +2,6 @@ import { selectableTextSx } from 'hooks/useSelectableText';
 import { Fragment, useRef } from 'react';
 import type { ChangeEvent } from 'react';
 import { AccordionDetails, Box, CircularProgress, Divider, Typography } from '@mui/material';
-import PlannedIcon from '@mui/icons-material/QuestionMarkTwoTone';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
 import RemoveIcon from '@mui/icons-material/DeleteTwoTone';
@@ -23,7 +22,7 @@ import {
     REMARKS_MAX_LENGTH,
     actionIconBoxSx,
 } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
-import { TimelineDot } from 'features/chainlists/timeline/series/ProjectTaskRow';
+import { PlannedTimelineDot } from 'features/chainlists/timeline/series/ProjectTaskRow';
 import { useRowStartCardViewModel } from 'features/chainlists/timeline/series/RowStartCard.viewmodel';
 import { useFieldsScroll } from 'features/chainlists/timeline/series/useFieldsScroll';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
@@ -290,17 +289,7 @@ export default function WorkspaceTaskDetails({
                         <Box sx={spaceBetween}>
                             <Box sx={{ width: TIMESTAMP_COLUMN_WIDTH, flexShrink: 0, minWidth: 0 }}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                    <TimelineDot
-                                        color={task.planned_at ? 'info.main' : 'text.disabled'}
-                                        icon={
-                                            <PlannedIcon
-                                                sx={{
-                                                    fontSize: 12,
-                                                    color: task.planned_at ? 'info.main' : 'text.disabled',
-                                                }}
-                                            />
-                                        }
-                                    />
+                                    <PlannedTimelineDot />
                                     <Typography variant="caption" component="p" sx={{ m: 0 }} noWrap>
                                         {formatTimelineDate(task.planned_at)}
                                     </Typography>

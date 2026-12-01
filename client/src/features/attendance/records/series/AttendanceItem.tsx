@@ -11,8 +11,8 @@ import { APP_SPACING, statusBadgeSlotProps } from 'config/theme';
 
 function PunchTimeline({ punches }: { punches: { status: 'IN' | 'OUT'; time: string }[] }) {
     const theme = useTheme();
-    const inColor = theme.palette.secondary.main;
-    const outColor = theme.palette.primary.main;
+    const inColor = theme.palette.success.main;
+    const outColor = theme.palette.info.main;
     const emptyColor = theme.palette.action.disabled;
     const labels = PUNCH_LABELS.slice(0, punches.length > 2 ? PUNCH_COLS : 2);
     const connectorInset = `calc(${50 / labels.length}% + 11px)`;

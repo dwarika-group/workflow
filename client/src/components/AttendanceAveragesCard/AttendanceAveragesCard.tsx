@@ -109,21 +109,21 @@ export const AttendanceAveragesCard = memo(function AttendanceAveragesCard({
     fill = false,
 }: AttendanceAveragesCardProps) {
     const theme = useTheme();
-    const dotColor = theme.palette.primary.main;
-    const secColor = theme.palette.secondary.main;
+    const successColor = theme.palette.success.main;
+    const infoColor = theme.palette.info.main;
 
     const leftPair: [PairItem, PairItem] = [
         {
             label: 'Arrival Hours',
             value: summary.avgCheckInTime,
-            color: dotColor,
-            icon: <ArrowDownwardIcon sx={{ fontSize: 12, color: dotColor }} />,
+            color: successColor,
+            icon: <ArrowDownwardIcon sx={{ fontSize: 12, color: successColor }} />,
         },
         {
             label: 'Checkout Hours',
             value: summary.avgCheckOutTime,
-            color: secColor,
-            icon: <ArrowUpwardIcon sx={{ fontSize: 12, color: secColor }} />,
+            color: infoColor,
+            icon: <ArrowUpwardIcon sx={{ fontSize: 12, color: infoColor }} />,
         },
     ];
 
@@ -131,14 +131,14 @@ export const AttendanceAveragesCard = memo(function AttendanceAveragesCard({
         {
             label: 'Work Hours',
             value: formatDur(summary.avgOfficeDuration),
-            color: dotColor,
-            icon: <DesignServicesIcon sx={{ fontSize: 12, color: dotColor }} />,
+            color: successColor,
+            icon: <DesignServicesIcon sx={{ fontSize: 12, color: successColor }} />,
         },
         {
             label: 'Break Hours',
             value: formatDur(summary.avgOooDuration),
-            color: secColor,
-            icon: <RestaurantIcon sx={{ fontSize: 12, color: secColor }} />,
+            color: infoColor,
+            icon: <RestaurantIcon sx={{ fontSize: 12, color: infoColor }} />,
         },
     ];
 

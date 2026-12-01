@@ -314,13 +314,14 @@ export function useAnalyzeLayoutViewModel() {
         setSearchedDiscredits(empId, drop);
     };
 
-    const restoreDiscredit = (item: Discredit, listIndex: number, searchIndex: number) => {
+    const restoreDiscredit = (item: Discredit, listIndex: number, searchIndex: number, searchKey?: string) => {
         const putBack = (index: number) => (list: Discredit[]) =>
             list.some((d) => d.id === item.id)
                 ? list
                 : [...list.slice(0, Math.max(0, index)), item, ...list.slice(Math.max(0, index))];
         if (listIndex !== -1) setEmployeeDiscredits(item.employee_id, putBack(listIndex), false);
-        if (searchIndex !== -1) setSearchedDiscredits(item.employee_id, putBack(searchIndex));
+        if (searchIndex !== -1 && activeDiscreditSearchRef.current?.cacheKey === searchKey)
+            setSearchedDiscredits(item.employee_id, putBack(searchIndex));
     };
 
     useSocketEvents(
@@ -521,6 +522,7 @@ export function useAnalyzeLayoutViewModel() {
         if (!item) return;
         const listIndex = listed.findIndex((d) => d.id === discreditId);
         const searchIndex = searched.findIndex((d) => d.id === discreditId);
+        const searchKey = activeDiscreditSearchRef.current?.cacheKey;
         applyWithdrawnDiscredit(discreditId, empId, false);
         enqueue({
             message: 'Discredit will be withdrawn',
@@ -529,11 +531,11 @@ export function useAnalyzeLayoutViewModel() {
                 PerformanceService.withdrawDiscredit(discreditId).then(
                     () => applyWithdrawnDiscredit(discreditId, empId),
                     (err) => {
-                        restoreDiscredit(item, listIndex, searchIndex);
+                        restoreDiscredit(item, listIndex, searchIndex, searchKey);
                         enqueue({ message: failureMessage(err, 'Failed to withdraw discredit'), immediate: true });
                     },
                 ),
-            onUndo: () => restoreDiscredit(item, listIndex, searchIndex),
+            onUndo: () => restoreDiscredit(item, listIndex, searchIndex, searchKey),
         });
     };
 
@@ -603,7 +605,8 @@ export function useAnalyzeLayoutViewModel() {
         PerformanceService.searchDiscredits(empId, trimmed, 1, f.order, f.year)
             .then((result) => {
                 discreditCacheRef.current.set(cacheKey, result.discredits);
-                setDiscreditSearch({ discredits: result.discredits, page: 1, hasNext: result.pagination.has_next });
+                if (activeDiscreditSearchRef.current?.cacheKey === cacheKey)
+                    setDiscreditSearch({ discredits: result.discredits, page: 1, hasNext: result.pagination.has_next });
                 if (ownerIdRef.current) {
                     void cacheDiscredits(
                         ownerIdRef.current,
@@ -620,6 +623,7 @@ export function useAnalyzeLayoutViewModel() {
 
     useEffect(() => {
         if (!query.trim()) {
+            activeDiscreditSearchRef.current = null;
             setDiscreditSearch(null);
             setDiscreditSearchQuery('');
         }
@@ -655,7 +659,15 @@ export function useAnalyzeLayoutViewModel() {
         }
     }, [discreditSearch, discreditSearchQuery, employee, filters]);
 
-    const displayDiscredits = discreditSearch !== null ? discreditSearch.discredits : currentDiscredits;
+    const displayDiscredits = (discreditSearch?.discredits ?? currentDiscredits)
+        .filter(
+            (item) =>
+                discreditSearch === null || !filters.year || new Date(item.timestamp).getUTCFullYear() === filters.year,
+        )
+        .sort((a, b) => {
+            const byDate = Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.id.localeCompare(b.id);
+            return discreditSearch !== null && filters.order === 'OLDEST' ? byDate : -byDate;
+        });
     const discreditHasNext = discreditSearch !== null ? discreditSearch.hasNext : false;
 
     const rangeLabel = RANGE_OPTIONS.find((o) => o.value === range.value)?.label ?? '';

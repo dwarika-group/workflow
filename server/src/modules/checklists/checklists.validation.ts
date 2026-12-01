@@ -15,6 +15,7 @@ export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
 
 const searchSchema = z.object({
     q: z.string().min(1).max(50),
+    task_id: z.string().cuid().optional(),
     page: z.coerce.number().int().min(1).default(1),
     order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
     year: z.coerce.number().int().min(2026).max(2100).optional(),

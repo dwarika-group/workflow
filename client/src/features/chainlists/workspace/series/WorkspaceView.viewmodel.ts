@@ -90,6 +90,10 @@ export function useWorkspaceViewModel({
         filtersRef.current = filters;
     }, [filters]);
     const searchQueryRef = useRef(searchQuery);
+    const searchBlueprintRef = useRef(selectedBlueprintId);
+    useEffect(() => {
+        searchBlueprintRef.current = selectedBlueprintId;
+    }, [selectedBlueprintId]);
     useEffect(() => {
         searchQueryRef.current = searchQuery;
     }, [searchQuery]);
@@ -480,9 +484,15 @@ export function useWorkspaceViewModel({
     const removedRows = useRemovedRows();
     const tasks = useMemo(() => {
         const listed = activeBucket?.tasks ?? EMPTY_TASKS;
-        const shown = removedRows.size === 0 ? listed : listed.filter((task) => !removedRows.has(task.row_id));
+        const shown = listed.filter(
+            (task) =>
+                !removedRows.has(task.row_id) &&
+                (!filters.year ||
+                    task.planned_at === null ||
+                    new Date(task.planned_at).getUTCFullYear() === filters.year),
+        );
         return withoutRemovedTaskFiles(sortWorkspaceTasks(shown, filters.order), removedFiles);
-    }, [activeBucket, filters.order, removedRows, removedFiles]);
+    }, [activeBucket, filters.order, filters.year, removedRows, removedFiles]);
     const tasksHasNextPage = activeBucket?.hasNext ?? false;
 
     const updateBucket = useCallback(
@@ -490,7 +500,8 @@ export function useWorkspaceViewModel({
             setTasksByBlueprint((prev) =>
                 prev[blueprintId] ? { ...prev, [blueprintId]: apply(prev[blueprintId]) } : prev,
             );
-            if (inSearch) setSearchResults((prev) => (prev ? apply(prev) : prev));
+            if (inSearch && searchQueryRef.current === inSearch && searchBlueprintRef.current === blueprintId)
+                setSearchResults((prev) => (prev ? apply(prev) : prev));
         },
         [],
     );

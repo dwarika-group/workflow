@@ -85,16 +85,15 @@ export function useEmployeeLayoutViewModel() {
         return { displayItems: filtered };
     }, [items, tab, query]);
 
-    const fetchAndOpen = (id: string, mode: 'view' | 'edit'): Promise<void> => {
+    const fetchAndOpen = (id: string, mode: 'view' | 'edit', ready: Promise<void>): Promise<void> => {
         const seq = ++fetchSeqRef.current;
-        const minDelay = new Promise<void>((r) => setTimeout(r, 1000));
         const cached = items.find((e) => e.id === id);
         setEmployeeForceEnable(false);
         pendingServerErrors.clear();
         setRestorePendingFiles(null);
         const hasPendingLocalEdit = pendingAdd.ids.has(id) || pendingUpdate.ids.has(id);
         if (cached && (cached.is_detailed || hasPendingLocalEdit)) {
-            return minDelay.then(() => {
+            return ready.then(() => {
                 if (fetchSeqRef.current === seq) setDialogTarget({ mode, item: cached });
             });
         }
@@ -107,7 +106,7 @@ export function useEmployeeLayoutViewModel() {
                 if (!cached) enqueue({ message: failureMessage(error, 'Failed to load employee details') });
                 return cached ?? null;
             });
-        return Promise.all([fetch, minDelay]).then(([full]) => {
+        return Promise.all([fetch, ready]).then(([full]) => {
             if (full && fetchSeqRef.current === seq) setDialogTarget({ mode, item: full });
         });
     };
@@ -312,8 +311,8 @@ export function useEmployeeLayoutViewModel() {
         }
     };
 
-    const handleView = (id: string) => fetchAndOpen(id, 'view');
-    const handleEdit = (id: string) => fetchAndOpen(id, 'edit');
+    const handleView = (id: string, ready: Promise<void>) => fetchAndOpen(id, 'view', ready);
+    const handleEdit = (id: string, ready: Promise<void>) => fetchAndOpen(id, 'edit', ready);
 
     const handlePerformance = (id: string) => {
         const emp = items.find((e) => e.id === id);

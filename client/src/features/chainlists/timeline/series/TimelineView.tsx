@@ -285,6 +285,8 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         return ListImpl;
     }, [stepsContentWidth]);
 
+    const headerDrag = useRef<{ start: number; scroll: number; moved: boolean } | null>(null);
+
     if (!selectedProject) return null;
 
     const handleHeaderWheel = (e: WheelEvent<HTMLDivElement>) => {
@@ -429,9 +431,41 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                         ref={headerScrollRef}
                         onScroll={handleHeaderScroll}
                         onWheel={handleHeaderWheel}
+                        onPointerDown={(event) => {
+                            const element = event.currentTarget;
+                            if (
+                                event.pointerType !== 'mouse' ||
+                                event.button !== 0 ||
+                                element.scrollWidth <= element.clientWidth ||
+                                (event.target instanceof Element &&
+                                    event.target.closest('button, a, input, [role="button"]'))
+                            )
+                                return;
+                            headerDrag.current = { start: event.clientX, scroll: element.scrollLeft, moved: false };
+                            element.setPointerCapture(event.pointerId);
+                        }}
+                        onPointerMove={(event) => {
+                            const drag = headerDrag.current;
+                            if (!drag) return;
+                            const delta = event.clientX - drag.start;
+                            if (!drag.moved && Math.abs(delta) < 4) return;
+                            drag.moved = true;
+                            event.currentTarget.scrollLeft = drag.scroll - delta;
+                        }}
+                        onLostPointerCapture={() => {
+                            headerDrag.current = null;
+                        }}
+                        onDragStart={(event) => event.preventDefault()}
                         width="auto"
                         height="auto"
-                        sx={{ overflowX: 'auto', overflowY: 'hidden', flex: 1, minWidth: 0 }}
+                        sx={{
+                            overflowX: 'auto',
+                            overflowY: 'hidden',
+                            flex: 1,
+                            minWidth: 0,
+                            cursor: 'grab',
+                            '&:active': { cursor: 'grabbing' },
+                        }}
                         contentSx={{ width: 'fit-content', p: APP_SPACING, '&:last-child': { pb: APP_SPACING } }}
                     >
                         <Box sx={{ width: stepsContentWidth }}>

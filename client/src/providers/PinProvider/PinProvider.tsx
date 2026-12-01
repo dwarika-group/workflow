@@ -1,3 +1,4 @@
+import { useToastContext } from 'providers/ToastProvider';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
@@ -56,6 +57,7 @@ export function PinProvider({
     const presence = useEmployeePresence(employeeId);
     const ownEmployee = employees.find((employee) => employee.id === employeeId);
     const storage = useLocalStorage();
+    const { enqueue } = useToastContext();
     const pinEnabled = user?.pin_enabled;
     const lockedAt = user?.locked_at ?? null;
     const [metadata, setMetadata] = useState<PinMetadata | null>(() =>
@@ -65,19 +67,22 @@ export function PinProvider({
     const metadataRevision = useRef(0);
     const mounted = useRef(false);
     const busyRef = useRef(false);
+    const offline = ownEmployee
+        ? presence === 'offline'
+        : getEmployeePresence(user?.activity, Date.now()) === 'offline';
     const [receipt, setReceipt] = useState<PinUnlockReceipt | null>(() =>
-        readPinReceipt(storage.get(LocalKey.auth.pinUnlock, '')),
+        offline ? null : readPinReceipt(storage.get(LocalKey.auth.pinUnlock, '')),
     );
     const [flow, setFlow] = useState<PinFlow | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
-    const offline = ownEmployee
-        ? presence === 'offline'
-        : getEmployeePresence(user?.activity, Date.now()) === 'offline';
-    const locked =
-        metadata === null ||
-        (metadata.pin_enabled && (!hasPinUnlock(metadata, employeeId, receipt, Date.now()) || offline));
+    const wasOffline = useRef(offline);
+    const offlineNow = useRef(offline);
+    const autoLockPending = useRef(false);
+    const [skipOfflineLock, setSkipOfflineLock] = useState(false);
+    const hasReceipt = metadata !== null && hasPinUnlock(metadata, employeeId, receipt, Date.now());
+    const locked = metadata === null || (metadata.pin_enabled && !hasReceipt);
 
     const clearReceipt = useCallback(() => {
         storage.remove(LocalKey.auth.pinUnlock);
@@ -129,10 +134,39 @@ export function PinProvider({
         [applyMetadata],
     );
 
-    // Latch a gray-status lock; activity from another device must not unlock this screen.
     useEffect(() => {
-        if (metadata?.pin_enabled && offline && receipt) clearReceipt();
-    }, [metadata?.pin_enabled, offline, receipt, clearReceipt]);
+        offlineNow.current = offline;
+        const justWentOffline = offline && !wasOffline.current;
+        wasOffline.current = offline;
+        if (!offline) {
+            if (skipOfflineLock) setSkipOfflineLock(false);
+            return;
+        }
+        if (!metadata?.pin_enabled || skipOfflineLock || autoLockPending.current) return;
+        if (!receipt) {
+            if (!justWentOffline) storage.remove(LocalKey.auth.pinUnlock);
+            return;
+        }
+        if (!justWentOffline) {
+            clearReceipt();
+            return;
+        }
+        autoLockPending.current = true;
+        enqueue({
+            message: 'Lock screen will be activated',
+            undo: true,
+            undoLabel: 'Cancel',
+            commitOnDismiss: true,
+            onCommit: () => {
+                autoLockPending.current = false;
+                if (mounted.current && offlineNow.current) clearReceipt();
+            },
+            onUndo: () => {
+                autoLockPending.current = false;
+                if (mounted.current && offlineNow.current) setSkipOfflineLock(true);
+            },
+        });
+    }, [metadata?.pin_enabled, offline, receipt, skipOfflineLock, clearReceipt, enqueue, storage]);
 
     const unlock = (next: PinMetadata, enteredAt = Date.now()) => {
         if (!applyMetadata(next)) throw new Error('Your PIN changed on another device. Enter the current PIN.');

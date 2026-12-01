@@ -121,10 +121,17 @@ export const searchChecklistTasks = <Shaped>(
     order: string,
     year: number | null,
     shape: (t: TaskRow) => Shaped,
+    taskId?: string,
 ): Promise<TaskListResult<Shaped>> => {
     const term = q.trim().toLowerCase();
     if (!term) return Promise.resolve({ tasks: [], pagination: EMPTY_PAGE });
 
+    if (taskId) {
+        return findTasksByWhere({ ...where, id: taskId }, order).then((rows) => ({
+            tasks: rows.filter((row) => matchesTaskTerm(row, term)).map(shape),
+            pagination: EMPTY_PAGE,
+        }));
+    }
     const idsKey = SEARCH_IDS_KEY(employeeId, kind, term, order, year);
     const findMatching = async () => {
         const all = await findTasksByWhere(where, order);

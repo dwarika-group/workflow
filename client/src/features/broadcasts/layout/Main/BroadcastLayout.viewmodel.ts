@@ -81,6 +81,10 @@ export function useBroadcastLayoutViewModel() {
 
     const [searchResults, setSearchResults] = useState<SearchState | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const searchScopeRef = useRef({ query: searchQuery, tab });
+    useEffect(() => {
+        searchScopeRef.current = { query: searchQuery, tab };
+    }, [searchQuery, tab]);
 
     if (page === 'BROADCASTS')
         register({ searchEnabled: true, filtersEnabled: true, filtersPersistent: true, hint: 'Search broadcasts…' });
@@ -394,11 +398,12 @@ export function useBroadcastLayoutViewModel() {
         if (!target) return;
         const listIndex = broadcasts.findIndex((b) => b.id === id);
         const searchIndex = searchResults?.broadcasts.findIndex((b) => b.id === id) ?? -1;
+        const searchScope = searchScopeRef.current;
         const putBack = (index: number) => (list: BroadcastItemData[]) =>
             list.some((b) => b.id === id) ? list : [...list.slice(0, index), target, ...list.slice(index)];
         const restore = () => {
             if (listIndex !== -1) setBroadcasts(putBack(listIndex));
-            if (searchIndex !== -1)
+            if (searchIndex !== -1 && searchScopeRef.current === searchScope)
                 setSearchResults((prev) =>
                     prev ? { ...prev, broadcasts: putBack(searchIndex)(prev.broadcasts) } : prev,
                 );
@@ -473,22 +478,20 @@ export function useBroadcastLayoutViewModel() {
         });
     };
 
-    const handlePreview = (id: string): Promise<void> => {
+    const handlePreview = async (id: string): Promise<void> => {
         const target = broadcasts.find((b) => b.id === id);
         if (!target) return Promise.resolve();
-        return new Promise<void>((r) => setTimeout(r, 1000)).then(() => {
-            setViewRecord({
-                message: target.broadcast.message,
-                recipients: target.broadcast.recipient_ids.map((id) => getEmployeeById(id)?.name ?? ''),
-                cc_family: target.broadcast.cc_family,
-                scheduled_at: target.broadcast.scheduled_at,
-                executed_at: target.broadcast.executed_at,
-                is_scheduled: target.broadcast.is_scheduled,
-                frequency: target.broadcast.frequency,
-            });
-            setDialogMode('view');
-            setDialogOpen(true);
+        setViewRecord({
+            message: target.broadcast.message,
+            recipients: target.broadcast.recipient_ids.map((id) => getEmployeeById(id)?.name ?? ''),
+            cc_family: target.broadcast.cc_family,
+            scheduled_at: target.broadcast.scheduled_at,
+            executed_at: target.broadcast.executed_at,
+            is_scheduled: target.broadcast.is_scheduled,
+            frequency: target.broadcast.frequency,
         });
+        setDialogMode('view');
+        setDialogOpen(true);
     };
 
     const handleResend = (id: string) => {

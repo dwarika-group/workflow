@@ -35,8 +35,14 @@ export function useLeaveDialogViewModel({
     const [note, setNote] = useState('');
     const takenDates = useMemo(() => {
         if (!employee) return new Set<string>();
-        return new Set(existingLeaves.filter((l) => l.employee_id === employee.id).map((l) => l.date));
-    }, [employee, existingLeaves]);
+        const originalDate =
+            singleRow && employee.id === initialData?.employee_id ? initialData.rows[0]?.date : undefined;
+        return new Set(
+            existingLeaves
+                .filter((leave) => leave.employee_id === employee.id && leave.date !== originalDate)
+                .map((leave) => leave.date),
+        );
+    }, [employee, existingLeaves, singleRow, initialData]);
     const dateRows = useDateStatusRows<LeaveStatus>({
         defaultStatus: 'LEAVE',
         singleRow,
@@ -104,7 +110,7 @@ export function useLeaveDialogViewModel({
 
     const handleConfirm = () => {
         const newErrors = { employee: !employee, note: note.trim().length < MIN_NOTE_CHARS };
-        const newRowErrors = rowsApi.rows.map((r) => !r.date);
+        const newRowErrors = rowsApi.rows.map((row, index) => !dateRows.isValidDateForRow(index, row.date));
         if (Object.values(newErrors).some(Boolean) || newRowErrors.some(Boolean)) {
             setErrors(newErrors);
             rowsApi.setRowErrors(newRowErrors);

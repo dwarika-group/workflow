@@ -1,3 +1,4 @@
+import { selectableTextSx } from 'hooks/useSelectableText';
 import { Fragment, useRef } from 'react';
 import type { ChangeEvent } from 'react';
 import { AccordionDetails, Box, CircularProgress, Divider, Typography } from '@mui/material';
@@ -160,7 +161,12 @@ export default function WorkspaceTaskDetails({
                                     <Typography variant="caption" component="p" sx={{ m: 0, mb: 1 }}>
                                         Timestamp
                                     </Typography>
-                                    <Typography variant="caption" component="p" sx={{ m: 0 }}>
+                                    <Typography
+                                        variant="caption"
+                                        component="p"
+                                        data-selectable-text
+                                        sx={{ m: 0, ...selectableTextSx }}
+                                    >
                                         {formatTimelineDate(task.row_created_at)}
                                     </Typography>
                                 </Box>
@@ -171,7 +177,12 @@ export default function WorkspaceTaskDetails({
                                             <Typography variant="caption" component="p" sx={{ m: 0, mb: 1 }}>
                                                 {field.label}
                                             </Typography>
-                                            <Typography variant="caption" component="p" sx={{ m: 0 }}>
+                                            <Typography
+                                                variant="caption"
+                                                component="p"
+                                                data-selectable-text
+                                                sx={{ m: 0, ...selectableTextSx }}
+                                            >
                                                 {field.data || '—'}
                                             </Typography>
                                         </Box>
@@ -269,7 +280,7 @@ export default function WorkspaceTaskDetails({
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                     <TimelineDot
                                         color="primary.main"
-                                        icon={<PlannedIcon sx={{ fontSize: 12, color: 'success.main' }} />}
+                                        icon={<PlannedIcon sx={{ fontSize: 12, color: 'info.main' }} />}
                                     />
                                     <Typography variant="caption" component="p" sx={{ m: 0 }} noWrap>
                                         {formatTimelineDate(task.planned_at)}

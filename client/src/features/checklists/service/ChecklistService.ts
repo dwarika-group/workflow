@@ -118,12 +118,14 @@ export const ChecklistService = {
         page = 1,
         order: 'NEWEST' | 'OLDEST' = 'NEWEST',
         year?: number,
+        taskId?: string,
     ): Promise<{
         tasks: TaskItemData[];
         pagination: PaginationMeta;
     }> {
         const params = new URLSearchParams({ q, page: String(page), order });
         if (year) params.set('year', String(year));
+        if (taskId) params.set('task_id', taskId);
         const res = await api.get<{
             tasks: WithoutKind<TaskItemData>[];
             pagination: PaginationMeta;

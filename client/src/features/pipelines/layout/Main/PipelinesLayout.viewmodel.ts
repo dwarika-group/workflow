@@ -1283,43 +1283,41 @@ export function usePipelinesLayoutViewModel() {
         setStepDialogOpen(true);
     };
 
-    const openPreviewStep = (blueprintId: string, step: PipelineStep): Promise<void> => {
+    const openPreviewStep = async (blueprintId: string, step: PipelineStep): Promise<void> => {
         if (step.type === 'LINK') return openPreviewLinkStep(blueprintId, step);
-        return new Promise<void>((r) => setTimeout(r, 1000)).then(() => {
-            const siblingSteps = blueprints.find((b) => b.id === blueprintId)?.steps ?? [];
-            const stepNameById = (id: string | null): string | null =>
-                id ? (siblingSteps.find((s) => s.id === id)?.name ?? null) : null;
-            setStepDialogMode('view');
-            setStepDialogFormType('modify');
-            setStepDialogContext({ blueprintId, stepId: step.id });
-            setStepDialogNumber(step.position + 1);
-            setStepViewRecord({
-                doerNames: (step.doer_ids ?? [])
-                    .map((id) => employees.find((e) => e.id === id)?.name)
-                    .filter((name): name is string => !!name),
-                name: step.name,
-                color: step.color,
-                duration: step.duration,
-                setting_async_mode: step.setting_async_mode,
-                setting_inherit_time: step.setting_inherit_time,
-                setting_examine_timetable: step.setting_examine_timetable,
-                setting_notify_doers: step.setting_notify_doers,
-                setting_choose_doer: step.setting_choose_doer,
-                setting_file_upload: step.setting_file_upload,
-                setting_remarks: step.setting_remarks,
-                setting_record_location: step.setting_record_location,
-                setting_additional_duration: step.setting_additional_duration,
-                setting_utility_mode: step.setting_utility_mode,
-                setting_yes_action: step.setting_yes_action,
-                yesStepName: stepNameById(step.setting_yes_jump_step_id),
-                setting_no_action: step.setting_no_action,
-                noStepName: stepNameById(step.setting_no_jump_step_id),
-                setting_skip_action: step.setting_skip_action,
-                skipStepName: stepNameById(step.setting_skip_jump_step_id),
-            });
-            setStepDialogIsFirstStep(step.position === 0);
-            setStepDialogOpen(true);
+        const siblingSteps = blueprints.find((b) => b.id === blueprintId)?.steps ?? [];
+        const stepNameById = (id: string | null): string | null =>
+            id ? (siblingSteps.find((s) => s.id === id)?.name ?? null) : null;
+        setStepDialogMode('view');
+        setStepDialogFormType('modify');
+        setStepDialogContext({ blueprintId, stepId: step.id });
+        setStepDialogNumber(step.position + 1);
+        setStepViewRecord({
+            doerNames: (step.doer_ids ?? [])
+                .map((id) => employees.find((e) => e.id === id)?.name)
+                .filter((name): name is string => !!name),
+            name: step.name,
+            color: step.color,
+            duration: step.duration,
+            setting_async_mode: step.setting_async_mode,
+            setting_inherit_time: step.setting_inherit_time,
+            setting_examine_timetable: step.setting_examine_timetable,
+            setting_notify_doers: step.setting_notify_doers,
+            setting_choose_doer: step.setting_choose_doer,
+            setting_file_upload: step.setting_file_upload,
+            setting_remarks: step.setting_remarks,
+            setting_record_location: step.setting_record_location,
+            setting_additional_duration: step.setting_additional_duration,
+            setting_utility_mode: step.setting_utility_mode,
+            setting_yes_action: step.setting_yes_action,
+            yesStepName: stepNameById(step.setting_yes_jump_step_id),
+            setting_no_action: step.setting_no_action,
+            noStepName: stepNameById(step.setting_no_jump_step_id),
+            setting_skip_action: step.setting_skip_action,
+            skipStepName: stepNameById(step.setting_skip_jump_step_id),
         });
+        setStepDialogIsFirstStep(step.position === 0);
+        setStepDialogOpen(true);
     };
 
     const settleTempStep = (blueprintId: string, tempId: string, step: PipelineStep) =>
@@ -2082,18 +2080,35 @@ export function usePipelinesLayoutViewModel() {
     );
 
     const currentBlueprints = useMemo(() => {
-        if (blueprintSearchResults === null) return blueprints;
+        if (blueprintSearchResults === null) return sortNewestFirst(blueprints);
         const liveById = new Map(blueprints.map((b) => [b.id, b]));
-        return blueprintSearchResults.map((b) => liveById.get(b.id) ?? b);
-    }, [blueprintSearchResults, blueprints]);
+        const ordered = sortNewestFirst(
+            blueprintSearchResults
+                .map((b) => liveById.get(b.id) ?? b)
+                .filter((b) => {
+                    const term = blueprintSearchQuery.toLowerCase();
+                    return (
+                        (!filters.year || new Date(b.created_at).getUTCFullYear() === filters.year) &&
+                        (b.name.toLowerCase().includes(term) || (b.description ?? '').toLowerCase().includes(term))
+                    );
+                }),
+        );
+        return filters.order === 'OLDEST' ? ordered.reverse() : ordered;
+    }, [blueprintSearchResults, blueprintSearchQuery, blueprints, filters.order, filters.year]);
 
-    const currentProjects = useMemo(
-        () =>
-            projectSearchResults !== null
-                ? withLiveBlueprintNames(projectSearchResults.projects, blueprints)
-                : projects,
-        [projectSearchResults, blueprints, projects],
-    );
+    const currentProjects = useMemo(() => {
+        if (!projectSearchResults) return sortNewestFirst(projects);
+        const ordered = sortNewestFirst(
+            withLiveBlueprintNames(projectSearchResults.projects, blueprints).filter(
+                (p) =>
+                    (!filters.year || new Date(p.created_at).getUTCFullYear() === filters.year) &&
+                    [p.name, p.blueprint.name].some((name) =>
+                        name.toLowerCase().includes(projectSearchQuery.toLowerCase()),
+                    ),
+            ),
+        );
+        return filters.order === 'OLDEST' ? ordered.reverse() : ordered;
+    }, [projectSearchResults, projectSearchQuery, blueprints, projects, filters.order, filters.year]);
     const currentProjectsHasNext = projectSearchResults !== null ? projectSearchResults.hasNext : projectsHasNext;
     const currentLoadMoreProjects =
         projectSearchResults !== null ? handleSearchLoadMoreProjects : handleLoadMoreProjects;

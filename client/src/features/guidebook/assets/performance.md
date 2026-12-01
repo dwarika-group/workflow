@@ -259,7 +259,7 @@ The **Details** tab lists the tasks behind the **Pending** and **Delayed** count
 Each task is a card showing:
 
 - the **source**, on the first line. It tells you where the task comes from;
-- the **task name**, on the second line. For a chainlist step, this is the step's name;
+- the **task name**, on the second line. A Chainlist entry shows the row number before the step name, such as **#31: Check receipt**;
 - a chip with the date it is planned for;
 - a status chip, **Pending** or **Delayed**.
 

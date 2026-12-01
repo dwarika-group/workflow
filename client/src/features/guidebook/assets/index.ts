@@ -17,7 +17,7 @@ const guides: GuideDefinition[] = [
         title: 'General',
         description:
             'Clear old Chrome files when the app looks out of date and match the Android navigation bar to your app theme.',
-        date: '26-11-2026',
+        date: '01-12-2026',
         file: 'general.md',
         chapters: 2,
         type: 'basics',
@@ -27,7 +27,7 @@ const guides: GuideDefinition[] = [
         title: 'Account',
         description:
             'Sign in, preview your profile and manage your PIN. Learn how to open your private note and get back into a locked app.',
-        date: '25-11-2026',
+        date: '01-12-2026',
         file: 'account.md',
         chapters: 6,
         type: 'basics',
@@ -36,8 +36,8 @@ const guides: GuideDefinition[] = [
         key: 'note',
         title: 'Note',
         description:
-            'Write and format a private note with links, checklists and tables. Your note saves as you type and syncs across devices.',
-        date: '25-11-2026',
+            'Write and format a private note with links, checklists and tables. Your note syncs across devices when you finish editing.',
+        date: '01-12-2026',
         file: 'note.md',
         chapters: 5,
         type: 'basics',
@@ -47,7 +47,7 @@ const guides: GuideDefinition[] = [
         title: 'Checklists',
         description:
             'Create, assign and track one-time and repeating tasks. Set due dates, complete your work and review tasks you delegated.',
-        date: '30-11-2026',
+        date: '01-12-2026',
         file: 'checklists.md',
         chapters: 8,
         type: 'basics',
@@ -58,7 +58,7 @@ const guides: GuideDefinition[] = [
         title: 'Chainlists',
         description:
             'Follow a project through its timeline, submit forms and copy answers. Find the steps assigned to you in the Workspace.',
-        date: '25-11-2026',
+        date: '01-12-2026',
         file: 'chainlists.md',
         chapters: 9,
         type: 'others',
@@ -69,7 +69,7 @@ const guides: GuideDefinition[] = [
         title: 'Pipelines',
         description:
             'Build reusable blueprints with steps and forms. Choose who does each step and set up projects to run once or on a schedule.',
-        date: '30-11-2026',
+        date: '01-12-2026',
         file: 'pipelines.md',
         chapters: 7,
         type: 'others',
@@ -80,7 +80,7 @@ const guides: GuideDefinition[] = [
         title: 'Performance',
         description:
             'Review an employee’s score and attendance. See received and delegated tasks, spot late work and record any discredits.',
-        date: '25-11-2026',
+        date: '01-12-2026',
         file: 'performance.md',
         chapters: 6,
         type: 'others',
@@ -91,7 +91,7 @@ const guides: GuideDefinition[] = [
         title: 'Attendance',
         description:
             'Review monthly punch records, absences and leave. Download reports and manage the fingerprint devices used to check in.',
-        date: '25-11-2026',
+        date: '01-12-2026',
         file: 'attendance.md',
         chapters: 4,
         type: 'others',
@@ -102,7 +102,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Add employees and manage their profiles, documents and permissions. See who is online and update account access as needed.',
-        date: '30-11-2026',
+        date: '01-12-2026',
         file: 'employees.md',
         chapters: 7,
         type: 'basics',
@@ -113,7 +113,7 @@ const guides: GuideDefinition[] = [
         title: 'Broadcasts',
         description:
             'Send announcements now, schedule them for later or set them to repeat. Choose who gets each message and review past sends.',
-        date: '30-11-2026',
+        date: '01-12-2026',
         file: 'broadcasts.md',
         chapters: 4,
         type: 'others',
@@ -124,7 +124,7 @@ const guides: GuideDefinition[] = [
         title: 'Timetables',
         description:
             'Set the weekly work schedule and manage holidays, closures and leave. See how these dates affect work and attendance.',
-        date: '25-11-2026',
+        date: '01-12-2026',
         file: 'timetables.md',
         chapters: 6,
         type: 'others',
@@ -134,10 +134,10 @@ const guides: GuideDefinition[] = [
         key: 'release-5',
         title: 'Release 5',
         description:
-            'Get alerts when work is assigned, see one combined pending task reminder and recognize notifications by their email subjects.',
-        date: null,
+            'Get assignment alerts and combined reminders, record past tasks, and find updates to Note, account locking and card lists.',
+        date: '04-12-2026',
         file: 'release-5.md',
-        chapters: 4,
+        chapters: 8,
         type: 'changelog',
     },
     {

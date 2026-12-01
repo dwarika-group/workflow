@@ -501,7 +501,6 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
         handleMenuClick,
         handleSave,
         importFileInputRef,
-        exporting,
         importing,
         handleExportForm,
         handleImportClick,
@@ -589,13 +588,8 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
                             >
                                 {importing ? <CircularProgress size={18} /> : <UploadIcon fontSize="small" />}
                             </TooltipButton>
-                            <TooltipButton
-                                label="Export"
-                                onClick={handleExportForm}
-                                disabled={exporting}
-                                sx={TOOLBAR_ICON_BTN_SX}
-                            >
-                                {exporting ? <CircularProgress size={18} /> : <DownloadIcon fontSize="small" />}
+                            <TooltipButton label="Export" onClick={handleExportForm} sx={TOOLBAR_ICON_BTN_SX}>
+                                <DownloadIcon fontSize="small" />
                             </TooltipButton>
                             <input
                                 ref={importFileInputRef}

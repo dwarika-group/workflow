@@ -285,14 +285,14 @@ describe('profile and signout actions', () => {
             expect(menu.items[0]?.disabled).toBe(true);
             expect(menu.items[3]?.disabled).toBe(disabled);
             expect(menu.items[3]?.color).toBe('error');
-            menu.onClick(menu.items[0]!);
+            menu.onClick(menu.items[0]!, Promise.resolve());
             expect(onSignout).not.toHaveBeenCalled();
             expect(onAccount).not.toHaveBeenCalled();
-            menu.onClick(menu.items[1]!);
+            menu.onClick(menu.items[1]!, Promise.resolve());
             await onAccount.mock.results[0]!.value;
             expect(onAccount).toHaveBeenCalledOnce();
             expect(state.navigate).not.toHaveBeenCalled();
-            menu.onClick({ ...menu.items[3]!, disabled: false });
+            menu.onClick({ ...menu.items[3]!, disabled: false }, Promise.resolve());
             expect(onSignout).toHaveBeenCalledTimes(disabled ? 0 : 1);
         },
     );
@@ -323,7 +323,7 @@ describe('profile and signout actions', () => {
             }),
         );
         const menu = state.accountMenus.at(-1)!;
-        menu.onClick(menu.items[1]!);
+        menu.onClick(menu.items[1]!, Promise.resolve());
         expect(onAccount).toHaveBeenCalledOnce();
         expect(state.closeMain).not.toHaveBeenCalled();
         ready();
@@ -340,8 +340,8 @@ describe('profile and signout actions', () => {
         );
         const menu = state.accountMenus.at(-1)!;
         expect(menu.items[1]).toMatchObject({ label: 'Preview', loading: true });
-        menu.onClick(menu.items[1]!);
-        menu.onClick(menu.items[2]!);
+        menu.onClick(menu.items[1]!, Promise.resolve());
+        menu.onClick(menu.items[2]!, Promise.resolve());
         expect(onAccount).not.toHaveBeenCalled();
         expect(onSignout).not.toHaveBeenCalled();
     });
@@ -364,8 +364,8 @@ describe('profile and signout actions', () => {
         const locking = menu.items.find((item) => item.id === 'locking')!;
         expect(locking.items?.map((item) => item.label)).toEqual(['Change PIN', 'Remove PIN']);
         expect(locking.items?.[1]?.color).toBe('error');
-        menu.onClick(locking.items![0]!);
-        menu.onClick(locking.items![1]!);
+        menu.onClick(locking.items![0]!, Promise.resolve());
+        menu.onClick(locking.items![1]!, Promise.resolve());
         expect(onPinChange).toHaveBeenCalledOnce();
         expect(onPinRemove).toHaveBeenCalledOnce();
         expect(state.tooltipButtons.map(({ label }) => label)).toContain('Lock');
@@ -387,7 +387,7 @@ describe('profile and signout actions', () => {
         const setup = menu.items.find((item) => item.id === 'locking')!.items![0]!;
         expect(setup.label).toBe('Setup PIN');
         expect(menu.items.some((item) => item.id === 'signout')).toBe(false);
-        menu.onClick(setup);
+        menu.onClick(setup, Promise.resolve());
         expect(onLock).toHaveBeenCalledOnce();
         expect(state.tooltipButtons.map(({ label }) => label)).toContain('Signout');
     });

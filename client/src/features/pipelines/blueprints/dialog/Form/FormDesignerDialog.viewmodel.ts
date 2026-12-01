@@ -7,7 +7,6 @@ import type { OptionMenuItem } from 'components';
 import { groupIndicesByRow } from 'components/FormEngine';
 import { useToastContext } from 'providers/ToastProvider';
 import { stableStringify } from 'utils/stableStringify';
-import { MIN_MODIFY_DELAY_MS } from 'features/pipelines/shared/Pipelines.model';
 import {
     MAX_FORM_FIELDS,
     isDraggableField,
@@ -62,9 +61,7 @@ export function useFormDesignerDialogViewModel({
     const [fields, setFields] = useState<FormFieldConfig[]>([]);
     const [error, setError] = useState('');
     const importFileInputRef = useRef<HTMLInputElement>(null);
-    const [exporting, setExporting] = useState(false);
     const [importing, setImporting] = useState(false);
-    const transferTimerRef = useRef<number | undefined>(undefined);
     const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
     const [dragKind, setDragKind] = useState<'slot' | 'row' | null>(null);
     const [dragOverRow, setDragOverRow] = useState<number | null>(null);
@@ -82,8 +79,6 @@ export function useFormDesignerDialogViewModel({
 
     useEffect(() => {
         if (isOpen) return;
-        window.clearTimeout(transferTimerRef.current);
-        setExporting(false);
         setImporting(false);
     }, [isOpen]);
 
@@ -281,11 +276,7 @@ export function useFormDesignerDialogViewModel({
     };
 
     const handleExportForm = () => {
-        setExporting(true);
-        transferTimerRef.current = window.setTimeout(() => {
-            setExporting(false);
-            downloadFormExport(buildFormExport(fields));
-        }, MIN_MODIFY_DELAY_MS);
+        downloadFormExport(buildFormExport(fields));
     };
 
     const handleImportClick = () => {
@@ -317,9 +308,7 @@ export function useFormDesignerDialogViewModel({
         if (!file) return;
 
         setImporting(true);
-        transferTimerRef.current = window.setTimeout(() => {
-            void importFormFile(file);
-        }, MIN_MODIFY_DELAY_MS);
+        void importFormFile(file);
     };
 
     const existingLabels = useMemo(
@@ -365,7 +354,6 @@ export function useFormDesignerDialogViewModel({
         handleMenuClick,
         handleSave,
         importFileInputRef,
-        exporting,
         importing,
         handleExportForm,
         handleImportClick,

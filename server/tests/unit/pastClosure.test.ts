@@ -3,6 +3,7 @@ import type { UpdateClosureBody } from 'modules/timetables/closures/closures.typ
 
 const mocks = vi.hoisted(() => ({
     findUnique: vi.fn(),
+    findFirst: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
     cacheSet: vi.fn(),
@@ -12,11 +13,20 @@ const mocks = vi.hoisted(() => ({
     purgeLeavesByDate: vi.fn(),
 }));
 
-vi.mock('config/database.config', () => ({
-    prisma: {
-        timetableClosure: { findUnique: mocks.findUnique, update: mocks.update, delete: mocks.delete },
-    },
-}));
+vi.mock('config/database.config', () => {
+    const transaction = {
+        timetableClosure: {
+            findFirst: mocks.findFirst,
+            findUnique: mocks.findUnique,
+            update: mocks.update,
+            delete: mocks.delete,
+        },
+        $queryRaw: vi.fn(),
+    };
+    return {
+        prisma: { ...transaction, $transaction: (run: (client: typeof transaction) => unknown) => run(transaction) },
+    };
+});
 vi.mock('config/cache.config', () => ({
     redis: { set: mocks.cacheSet, del: mocks.cacheDelete },
     jitter: (ttl: number) => ttl,

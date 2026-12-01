@@ -6,7 +6,11 @@ import { importLegacyNote } from 'components/NoteEditor/legacyNote';
 import { emptyNoteDocument, readNoteEnvelope, serializeNote } from 'components/NoteEditor/noteDocument';
 import { noteExtensions } from 'components/NoteEditor/noteExtensions';
 import { readNoteAlignment } from 'components/NoteEditor/noteFormat';
-import { alignCurrentNoteBlock, alignNewNoteBlocks } from 'components/NoteEditor/NoteEditor.model';
+import {
+    alignCurrentNoteBlock,
+    alignNewNoteBlocks,
+    continueOrderedNoteLists,
+} from 'components/NoteEditor/NoteEditor.model';
 
 const schema = getSchema(noteExtensions());
 function editorDocument(content: JSONContent) {
@@ -34,6 +38,33 @@ describe('note paragraph alignment', () => {
         const update = alignNewNoteBlocks([split], state.apply(split), 'right');
         expect(update?.doc.firstChild?.attrs.textAlign).toBe('left');
         expect(update?.doc.lastChild?.attrs.textAlign).toBe('right');
+    });
+
+    it('inherits the previous line when it differs from the saved alignment', () => {
+        const paragraph = schema.node('paragraph', { textAlign: 'left' }, schema.text('Previous line'));
+        const doc = schema.node('doc', null, paragraph);
+        const pos = paragraph.nodeSize - 1;
+        const state = EditorState.create({ doc, selection: TextSelection.create(doc, pos) });
+        const split = state.tr.split(pos, 1, [{ type: schema.nodes.paragraph!, attrs: { textAlign: 'right' } }]);
+        const next = state.apply(split);
+        expect(alignNewNoteBlocks([split], next, 'right', state)?.doc.lastChild?.attrs.textAlign).toBe('left');
+    });
+
+    it('repairs a split numbered list after removal without joining unrelated lists', () => {
+        const list = (texts: string[]) =>
+            schema.node(
+                'orderedList',
+                null,
+                texts.map((text) => schema.node('listItem', null, schema.node('paragraph', null, schema.text(text)))),
+            );
+        const gap = schema.node('paragraph');
+        const original = list(['First', 'Remove this item and continue the count', 'Last']);
+        const doc = schema.node('doc', null, [original, gap, list(['Separate 1']), gap, list(['Separate 2'])]);
+        const state = EditorState.create({ doc, selection: TextSelection.create(doc, 5) });
+        const removal = state.tr.replaceWith(0, original.nodeSize, [list(['First']), gap, list(['Last'])]);
+        const update = continueOrderedNoteLists([removal], state, state.apply(removal));
+        expect(update?.doc.firstChild?.childCount).toBe(2);
+        expect(update?.doc.childCount).toBe(5);
     });
 });
 

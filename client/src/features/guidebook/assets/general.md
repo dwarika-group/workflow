@@ -4,6 +4,8 @@ Learn how to clear old Chrome files and match the Android navigation bar to your
 
 # Chapter 1 — When the App Looks Out of Date
 
+On phones, cards stack in one column, even on wider models. When you select a menu action, a short progress bar shows while it opens.
+
 If the app looks stuck, shows an older layout or displays information that should have changed, close and reopen it first. If you’re viewing a list, check the selected tab and any active search or filters.
 
 ## 1.1 Clear Chrome’s Cache

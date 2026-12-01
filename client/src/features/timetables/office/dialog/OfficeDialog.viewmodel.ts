@@ -69,7 +69,7 @@ export function useOfficeDialogViewModel({
 
     const handleConfirm = () => {
         const newNoteError = note.trim().length < MIN_NOTE_CHARS;
-        const newRowErrors = rowsApi.rows.map((r) => !r.date);
+        const newRowErrors = rowsApi.rows.map((row, index) => !dateRows.isValidDateForRow(index, row.date));
         if (newNoteError || newRowErrors.some(Boolean)) {
             setNoteError(newNoteError);
             rowsApi.setRowErrors(newRowErrors);

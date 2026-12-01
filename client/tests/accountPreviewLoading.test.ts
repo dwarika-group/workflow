@@ -37,6 +37,8 @@ vi.mock('services/apiClient', () => ({
     },
 }));
 
+const menuReady = () => new Promise<void>((resolve) => setTimeout(resolve, 500));
+
 const employee = { id: 'self', name: 'Employee' } as Employee;
 
 beforeEach(() => {
@@ -54,13 +56,13 @@ afterEach(() => {
 });
 
 describe('own-profile Preview loading', () => {
-    it('starts fetching immediately but waits at least one second before opening the ready dialog', async () => {
+    it('starts fetching immediately but waits at least half a second before opening the ready dialog', async () => {
         const preview = useAccountPreview();
-        const pending = preview.openAccount();
+        const pending = preview.openAccount(menuReady());
         const [setEmployee, setLoadingId] = state.setters;
         expect(state.fetch).toHaveBeenCalledExactlyOnceWith('self');
         expect(setLoadingId).toHaveBeenLastCalledWith('self');
-        await vi.advanceTimersByTimeAsync(999);
+        await vi.advanceTimersByTimeAsync(499);
         expect(setEmployee).toHaveBeenCalledExactlyOnceWith(null);
         await vi.advanceTimersByTimeAsync(1);
         await pending;
@@ -72,7 +74,7 @@ describe('own-profile Preview loading', () => {
         let respond!: (value: Employee) => void;
         state.fetch.mockReturnValue(new Promise<Employee>((resolve) => (respond = resolve)));
         const preview = useAccountPreview();
-        const pending = preview.openAccount();
+        const pending = preview.openAccount(menuReady());
         await vi.advanceTimersByTimeAsync(1500);
         expect(state.setters[0]).toHaveBeenCalledExactlyOnceWith(null);
         expect(state.setters[1]).toHaveBeenLastCalledWith('self');
@@ -84,18 +86,18 @@ describe('own-profile Preview loading', () => {
 
     it('shares one request when Preview is clicked again while loading', async () => {
         const preview = useAccountPreview();
-        const first = preview.openAccount();
-        expect(preview.openAccount()).toBe(first);
+        const first = preview.openAccount(menuReady());
+        expect(preview.openAccount(menuReady())).toBe(first);
         expect(state.fetch).toHaveBeenCalledOnce();
-        await vi.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(500);
         await first;
     });
 
     it('waits through the minimum delay and reports failures without opening a dialog', async () => {
         state.fetch.mockRejectedValue(new Error('offline'));
         const preview = useAccountPreview();
-        const pending = preview.openAccount();
-        await vi.advanceTimersByTimeAsync(999);
+        const pending = preview.openAccount(menuReady());
+        await vi.advanceTimersByTimeAsync(499);
         expect(state.enqueue).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(1);
         await pending;
@@ -106,9 +108,9 @@ describe('own-profile Preview loading', () => {
 
     it('discards a pending response when its owner changes or the component unmounts', async () => {
         const preview = useAccountPreview();
-        const pending = preview.openAccount();
+        const pending = preview.openAccount(menuReady());
         state.cleanups[0]!();
-        await vi.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(500);
         await pending;
         expect(state.setters[0]).toHaveBeenCalledExactlyOnceWith(null);
         expect(state.enqueue).not.toHaveBeenCalled();
@@ -116,10 +118,10 @@ describe('own-profile Preview loading', () => {
 
     it('clears account state on session wipe and ignores a response from the cleared session', async () => {
         const preview = useAccountPreview();
-        const pending = preview.openAccount();
+        const pending = preview.openAccount(menuReady());
         state.wipe();
         expect(state.setters[1]).toHaveBeenLastCalledWith(null);
-        await vi.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(500);
         await pending;
         expect(state.setters[0]?.mock.calls).toEqual([[null], [null]]);
         expect(state.enqueue).not.toHaveBeenCalled();
@@ -128,7 +130,7 @@ describe('own-profile Preview loading', () => {
     it('does not request a profile without a signed-in employee', async () => {
         state.user = null;
         const preview = useAccountPreview();
-        await preview.openAccount();
+        await preview.openAccount(menuReady());
         expect(state.fetch).not.toHaveBeenCalled();
         expect(state.setters.every((setter) => setter.mock.calls.length === 0)).toBe(true);
     });

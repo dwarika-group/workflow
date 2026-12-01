@@ -59,7 +59,6 @@ export function createNoteDraft(options: NoteDraftOptions) {
             // Undo can match an older echo while a different save is still in flight.
             if (dirty && (earlierEcho || (lastQueued !== null && lastQueued !== content))) {
                 if (lastQueued === content) lastQueued = null;
-                flush();
                 return;
             }
             dirty = false;
@@ -99,7 +98,6 @@ export function createNoteDraft(options: NoteDraftOptions) {
         },
         start: () => {
             disposed = false;
-            if (dirty) scheduleSave();
         },
         setContent: (content: string) => {
             if (disposed || content === snapshot.content) return;
@@ -107,7 +105,6 @@ export function createNoteDraft(options: NoteDraftOptions) {
             snapshot = { ...snapshot, content };
             dirty = true;
             options.persist(content, true);
-            scheduleSave();
             publish();
         },
         setAlignment: (alignment: NoteAlignment) => {
@@ -123,7 +120,7 @@ export function createNoteDraft(options: NoteDraftOptions) {
             return (content: string) => {
                 if (disposed || revision !== expectedRevision) return;
                 receive(content);
-                if (dirty && snapshot.content !== content) {
+                if (dirty && lastQueued === snapshot.content && snapshot.content !== content) {
                     lastQueued = null;
                     flush();
                 }

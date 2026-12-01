@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import dayjs from 'utils/dayjs';
+import { describe, expect, it, vi } from 'vitest';
+import dayjs, { getPlanningDateRange } from 'utils/dayjs';
 import { MAX_REPEAT_START_DAY, isRepeatStartDisabled, repeatStartOrNull } from 'utils/repeatStart';
 
 describe('repeat start days', () => {
@@ -27,4 +27,17 @@ describe('repeat start days', () => {
         expect(repeatStartOrNull(dayjs('2026-10-31'))).toBeNull();
         expect(repeatStartOrNull(null)).toBeNull();
     });
+});
+
+it('chooses the previous available day and the end of the second future month', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+        vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+        const blocked = new Set(['2026-11-30', '2026-11-29']);
+        const { minDate, maxDate } = getPlanningDateRange((date) => blocked.has(date.format('YYYY-MM-DD')));
+        expect(minDate.format('YYYY-MM-DD')).toBe('2026-11-28');
+        expect(maxDate.format('YYYY-MM-DD')).toBe('2027-02-28');
+    } finally {
+        vi.useRealTimers();
+    }
 });

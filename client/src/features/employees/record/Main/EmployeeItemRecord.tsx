@@ -77,17 +77,16 @@ export default function EmployeeItemRecord({
                 anchor={menuOpen ? menu!.anchor : null}
                 setAnchor={setAnchor}
                 items={menuItems}
-                onClick={(menuItem) => {
+                onClick={(menuItem, ready) => {
                     if (!menu) return;
                     const id = menu.id;
                     if (menuItem.id === 'view' || menuItem.id === 'edit') {
                         const action = menuItem.id as 'view' | 'edit';
                         setLoadingItem({ id, action });
-                        (action === 'view' ? onView(id) : onEdit(id)).finally(() => {
+                        return (action === 'view' ? onView(id, ready) : onEdit(id, ready)).finally(() => {
                             setLoadingItem(null);
                             setMenu(null);
                         });
-                        return;
                     }
                     setMenu(null);
                     if (menuItem.id === 'PERFORMANCE') onPerformance?.(id);

@@ -76,6 +76,8 @@ export interface SocketTask {
     name: string;
     priority: 'HIGH' | 'MEDIUM' | 'LOW';
     planned_at: string;
+    completed_at?: string | null;
+    verified_at?: string | null;
     assigner_id?: string;
     doer_id?: string;
 }

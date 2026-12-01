@@ -601,6 +601,21 @@ describe('authenticated self PIN HTTP routes', () => {
         expect(fake.values.has('pin:attempts:self')).toBe(false);
     });
 
+    it('revokes a session using only its refresh cookie when the access cookie is unavailable', async () => {
+        const refresh = jwt.sign({ id: 'self', device: 'device', type: 'refresh' }, process.env.JWT_REFRESH_SECRET!);
+        fake.values.set('refresh:self:device', refresh);
+        const cookies = { Cookie: `refresh=${refresh}; csrf=pin-csrf` };
+        const { response } = await request('/token/refresh/revoke', {}, { headers: cookies });
+        expect(response.status).toBe(200);
+        expect(response.headers.get('set-cookie')).toContain('refresh=;');
+        expect(fake.values.has('refresh:self:device')).toBe(false);
+        const retry = await fetch(`${origin}/token/refresh`, {
+            method: 'POST',
+            headers: { ...cookies, 'X-CSRF-Token': 'pin-csrf' },
+        });
+        expect(retry.status).toBe(401);
+    });
+
     it('returns 404 for the former PIN status route', async () => {
         expect((await request('/status')).response.status).toBe(404);
     });

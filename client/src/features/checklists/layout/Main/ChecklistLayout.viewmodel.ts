@@ -82,15 +82,16 @@ export function useChecklistLayoutViewModel() {
     const [repeatingPage, setRepeatingPage] = useState(1);
     const [repeatingHasNext, setRepeatingHasNext] = useState(false);
 
-    const { searchResults, setSearchResults, handleSearchLoadMore } = useChecklistSearch({
-        page,
-        filters,
-        query,
-        onSearch,
-        enqueue,
-        activeTabKind: activeTabConfig.kind,
-        canWrite,
-    });
+    const { searchResults, setSearchResults, handleSearchLoadMore, refreshAssignedTask, getSearchTerm } =
+        useChecklistSearch({
+            page,
+            filters,
+            query,
+            onSearch,
+            enqueue,
+            activeTabKind: activeTabConfig.kind,
+            canWrite,
+        });
     const searchResultsRef = useRef(searchResults);
     useEffect(() => {
         searchResultsRef.current = searchResults;
@@ -327,11 +328,30 @@ export function useChecklistLayoutViewModel() {
     useSocketEvents(
         {
             'checklists:create': ({ task }) => {
-                if (!fetchedRef.current.unplanned && !fetchedRef.current.delegated && !fetchedRef.current.repeating)
+                if (
+                    !fetchedRef.current.unplanned &&
+                    !fetchedRef.current.delegated &&
+                    !fetchedRef.current.repeating &&
+                    !searchResultsRef.current
+                )
                     return;
                 const me = userRef.current?.id;
                 const isDoer = task.doer_id === me;
                 const isAssigner = task.assigner_id === me;
+                const kind = task.repeating_id
+                    ? isDoer
+                        ? 'repeating'
+                        : null
+                    : isDoer
+                      ? 'unplanned'
+                      : isAssigner
+                        ? 'delegated'
+                        : null;
+                if (kind) {
+                    void refreshAssignedTask(kind, task.id).catch((error) =>
+                        enqueue({ message: failureMessage(error, 'Failed to update checklist search') }),
+                    );
+                }
                 const isTempOf =
                     (pending: RefObject<string[]>) => (t: { id: string; name: string; priority: string }) =>
                         pending.current.includes(t.id) && t.name === task.name && t.priority === task.priority;
@@ -345,8 +365,8 @@ export function useChecklistLayoutViewModel() {
                         name: task.name,
                         priority: task.priority,
                         planned_at: task.planned_at,
-                        completed_at: null,
-                        verified_at: null,
+                        completed_at: task.completed_at ?? null,
+                        verified_at: task.verified_at ?? null,
                         frequency: (task.frequency ?? 'DAILY') as RepeatingTaskData['frequency'],
                     };
                     setRepeating((prev) => {
@@ -369,8 +389,8 @@ export function useChecklistLayoutViewModel() {
                         name: task.name,
                         priority: task.priority,
                         planned_at: task.planned_at,
-                        completed_at: null,
-                        verified_at: null,
+                        completed_at: task.completed_at ?? null,
+                        verified_at: task.verified_at ?? null,
                         assigner_id: task.assigner_id!,
                     };
                     setUnplanned((prev) => {
@@ -402,8 +422,8 @@ export function useChecklistLayoutViewModel() {
                         name: task.name,
                         priority: task.priority,
                         planned_at: task.planned_at,
-                        completed_at: null,
-                        verified_at: null,
+                        completed_at: task.completed_at ?? null,
+                        verified_at: task.verified_at ?? null,
                         doer_id: task.doer_id!,
                     };
                     setDelegated((prev) => {
@@ -648,6 +668,8 @@ export function useChecklistLayoutViewModel() {
             payload.doer.map((doer) => ({ name: task.text, priority: task.priority, doer })),
         );
 
+        const plannedDate = payload.date ?? dayjs();
+        const reportedPastDate = plannedDate.isBefore(dayjs(), 'day') ? toLocalDateStr(plannedDate) : null;
         const tempIds = pairs.map(() => `temp_${Date.now()}_${Math.random()}`);
 
         if (tabKind === 'unplanned' || tabKind === 'repeating') {
@@ -658,8 +680,8 @@ export function useChecklistLayoutViewModel() {
                     name: pair.name,
                     priority: pair.priority,
                     planned_at: toLocalDateStr(payload.date ?? new Date()),
-                    completed_at: null,
-                    verified_at: null,
+                    completed_at: reportedPastDate,
+                    verified_at: reportedPastDate,
                     assigner_id: user?.id ?? '',
                 }));
                 setUnplanned((prev) => [...optimisticItems, ...prev]);
@@ -674,8 +696,8 @@ export function useChecklistLayoutViewModel() {
                     name: pair.name,
                     priority: pair.priority,
                     planned_at: toLocalDateStr(payload.date ?? new Date()),
-                    completed_at: null,
-                    verified_at: null,
+                    completed_at: reportedPastDate,
+                    verified_at: reportedPastDate,
                     frequency: (payload.frequency ?? 'DAILY') as RepeatingTaskData['frequency'],
                 }));
                 setRepeating((prev) => [...optimisticItems, ...prev]);
@@ -690,8 +712,8 @@ export function useChecklistLayoutViewModel() {
                 name: pair.name,
                 priority: pair.priority,
                 planned_at: toLocalDateStr(payload.date ?? new Date()),
-                completed_at: null,
-                verified_at: null,
+                completed_at: reportedPastDate,
+                verified_at: reportedPastDate,
                 doer_id: pair.doer.id,
             }));
             setDelegated((prev) => [...optimisticItems, ...prev]);
@@ -762,9 +784,10 @@ export function useChecklistLayoutViewModel() {
             unplanned: unplannedRef.current.find((t) => t.id === id),
             delegated: delegatedRef.current.find((t) => t.id === id),
             repeating: repeatingRef.current.find((t) => t.id === id),
+            searchTerm: getSearchTerm(),
             searched: searchResultsRef.current ? findSearchedTask(searchResultsRef.current, id) : {},
         }),
-        [],
+        [getSearchTerm],
     );
 
     const restoreTasks = useCallback(
@@ -772,8 +795,15 @@ export function useChecklistLayoutViewModel() {
             setUnplanned((prev) => snapshots.reduce((list, { unplanned: task }) => restoreById(list, task), prev));
             setDelegated((prev) => snapshots.reduce((list, { delegated: task }) => restoreById(list, task), prev));
             setRepeating((prev) => snapshots.reduce((list, { repeating: task }) => restoreById(list, task), prev));
+            const term = getSearchTerm();
             setSearchResults((prev) =>
-                prev ? snapshots.reduce((results, { searched }) => restoreSearchedTask(results, searched), prev) : prev,
+                prev
+                    ? snapshots.reduce(
+                          (results, snapshot) =>
+                              snapshot.searchTerm === term ? restoreSearchedTask(results, snapshot.searched) : results,
+                          prev,
+                      )
+                    : prev,
             );
             const ownerId = employeeIdRef.current;
             if (!ownerId) return;
@@ -781,7 +811,7 @@ export function useChecklistLayoutViewModel() {
             snapshots.forEach(({ delegated: task }) => task && void cacheChecklistItem(ownerId, 'delegated', task));
             snapshots.forEach(({ repeating: task }) => task && void cacheChecklistItem(ownerId, 'repeating', task));
         },
-        [setSearchResults],
+        [setSearchResults, getSearchTerm],
     );
 
     const handleCheck = useCallback(
@@ -915,7 +945,8 @@ export function useChecklistLayoutViewModel() {
               : activeTab === 'REPEATING'
                 ? repeating
                 : delegated;
-    const currentItems = useMemo(() => orderChecklistTasks(loadedItems, listFilters), [loadedItems, listFilters]);
+    const viewFilters = searchResults === null ? listFilters : filters;
+    const currentItems = useMemo(() => orderChecklistTasks(loadedItems, viewFilters), [loadedItems, viewFilters]);
 
     const currentHasNext =
         searchResults !== null

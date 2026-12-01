@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Dayjs } from 'dayjs';
+import dayjs, { getPlanningDateRange } from 'utils/dayjs';
 import { useContentDialogRows } from 'components';
 
 export interface DateStatusRow<S extends string> {
@@ -70,15 +71,23 @@ export function useDateStatusRows<S extends string>({
         clearRowServerError(index);
     };
 
-    const shouldDisableDateForRow = (index: number, day: Dayjs) => {
+    const isUnavailableDate = (day: Dayjs) => {
         const dateStr = day.format('YYYY-MM-DD');
         return (
             (closedWeekdays?.has(day.day()) ?? false) ||
             (closedDates?.has(dateStr) ?? false) ||
-            (takenDates?.has(dateStr) ?? false) ||
-            rowsApi.rows.some((r, i) => i !== index && r.date !== null && r.date.format('YYYY-MM-DD') === dateStr)
+            (takenDates?.has(dateStr) ?? false)
         );
     };
+    const shouldDisableDateForRow = (index: number, day: Dayjs) =>
+        isUnavailableDate(day) || rowsApi.rows.some((row, i) => i !== index && row.date?.isSame(day, 'day'));
+
+    const planningRange = getPlanningDateRange(isUnavailableDate);
+    const isValidDateForRow = (index: number, day: Dayjs | null) =>
+        !!day?.isValid() &&
+        !day.isBefore(singleRow ? dayjs() : planningRange.minDate, 'day') &&
+        !day.isAfter(planningRange.maxDate, 'day') &&
+        !shouldDisableDateForRow(index, day);
 
     return {
         rowsApi,
@@ -88,6 +97,8 @@ export function useDateStatusRows<S extends string>({
         handleDateChange,
         handleStatusChange,
         shouldDisableDateForRow,
+        planningRange,
+        isValidDateForRow,
     };
 }
 

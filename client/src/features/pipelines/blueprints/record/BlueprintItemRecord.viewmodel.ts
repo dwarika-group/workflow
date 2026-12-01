@@ -7,7 +7,6 @@ import DownloadIcon from '@mui/icons-material/DownloadTwoTone';
 import { useRowMenu } from 'components';
 import { lockWriteActions, useModuleMode } from 'providers/AuthProvider';
 import { useIdSet } from 'hooks/useIdSet';
-import { MIN_MODIFY_DELAY_MS } from 'features/pipelines/shared/Pipelines.model';
 import type { PipelineBlueprintData, PipelineStep } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 
 export function useBlueprintItemRecordViewModel(
@@ -24,9 +23,6 @@ export function useBlueprintItemRecordViewModel(
     onPreviewStep: (blueprintId: string, step: PipelineStep) => Promise<void>,
 ) {
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingIds);
-    const [loadingId, setLoadingId] = useState<string | null>(null);
-    const [loadingFormId, setLoadingFormId] = useState<string | null>(null);
-    const [loadingExportId, setLoadingExportId] = useState<string | null>(null);
     const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
     const [removeTarget, setRemoveTarget] = useState<string | null>(null);
     const reorderArmed = useIdSet();
@@ -43,7 +39,6 @@ export function useBlueprintItemRecordViewModel(
         openMenu: openStepMenu,
         setAnchor: setStepAnchor,
     } = useRowMenu(pendingIds);
-    const [loadingStepId, setLoadingStepId] = useState<string | null>(null);
     const [loadingPreviewStepId, setLoadingPreviewStepId] = useState<string | null>(null);
     const [removeStepTarget, setRemoveStepTarget] = useState<{ blueprintId: string; stepId: string } | null>(null);
 
@@ -84,7 +79,6 @@ export function useBlueprintItemRecordViewModel(
                               label: 'Form',
                               icon: FormIcon,
                               disabled: isPending || isFormPending,
-                              loading: loadingFormId === menu?.id,
                           },
                       ]
                     : []),
@@ -93,7 +87,6 @@ export function useBlueprintItemRecordViewModel(
                     label: 'Modify',
                     icon: ModifyIcon,
                     disabled: isPending,
-                    loading: loadingId === menu?.id,
                 },
                 ...(isChild
                     ? []
@@ -103,7 +96,6 @@ export function useBlueprintItemRecordViewModel(
                               label: 'Export',
                               icon: DownloadIcon,
                               disabled: isPending,
-                              loading: loadingExportId === menu?.id,
                           },
                       ]),
                 {
@@ -124,9 +116,6 @@ export function useBlueprintItemRecordViewModel(
         pendingIds,
         pendingFormIds,
         pendingProjectBlueprintIds,
-        loadingId,
-        loadingFormId,
-        loadingExportId,
         loadingPreviewId,
         reorderArmed.ids,
         expanded.ids,
@@ -141,12 +130,8 @@ export function useBlueprintItemRecordViewModel(
             return;
         }
         if (itemId === 'modify') {
-            setLoadingId(id);
-            setTimeout(() => {
-                setMenu(null);
-                setLoadingId(null);
-                onModify(id);
-            }, MIN_MODIFY_DELAY_MS);
+            setMenu(null);
+            onModify(id);
             return;
         }
         if (itemId === 'preview') {
@@ -158,21 +143,13 @@ export function useBlueprintItemRecordViewModel(
             return;
         }
         if (itemId === 'form') {
-            setLoadingFormId(id);
-            setTimeout(() => {
-                setMenu(null);
-                setLoadingFormId(null);
-                onModifyForm(id);
-            }, MIN_MODIFY_DELAY_MS);
+            setMenu(null);
+            onModifyForm(id);
             return;
         }
         if (itemId === 'export') {
-            setLoadingExportId(id);
-            setTimeout(() => {
-                setMenu(null);
-                setLoadingExportId(null);
-                onExport(id);
-            }, MIN_MODIFY_DELAY_MS);
+            setMenu(null);
+            onExport(id);
             return;
         }
         setMenu(null);
@@ -213,14 +190,13 @@ export function useBlueprintItemRecordViewModel(
                     label: 'Modify',
                     icon: ModifyIcon,
                     disabled: isPending,
-                    loading: loadingStepId === stepMenu?.id,
                 },
                 { id: 'remove', label: 'Remove', icon: DeleteIcon, color: 'error' as const, disabled: isPending },
             ],
             writeLocked,
             ['preview'],
         );
-    }, [stepMenu, loadingStepId, loadingPreviewStepId, pendingIds, canWrite, writeLocked, findStepOwner]);
+    }, [stepMenu, loadingPreviewStepId, pendingIds, canWrite, writeLocked, findStepOwner]);
 
     const handleStepMenuClick = (itemId: string) => {
         if (!stepMenu) return;
@@ -240,12 +216,8 @@ export function useBlueprintItemRecordViewModel(
             return;
         }
         if (itemId === 'modify') {
-            setLoadingStepId(stepId);
-            setTimeout(() => {
-                setStepMenu(null);
-                setLoadingStepId(null);
-                onModifyStep(blueprintId, step);
-            }, MIN_MODIFY_DELAY_MS);
+            setStepMenu(null);
+            onModifyStep(blueprintId, step);
             return;
         }
         setStepMenu(null);

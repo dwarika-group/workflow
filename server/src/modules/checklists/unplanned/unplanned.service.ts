@@ -26,7 +26,8 @@ export const searchUnplanned = (
     page: number = 1,
     order: SearchQuery['order'] = 'NEWEST',
     year: number | null = null,
+    taskId?: string,
 ): Promise<UnplannedSearchResult> => {
     const where = { doer_id: employeeId, repeating_id: null, ...buildYearWhere(year, 'planned_at') };
-    return searchChecklistTasks(employeeId, 'unplanned', where, q, page, order, year, shapeUnplanned);
+    return searchChecklistTasks(employeeId, 'unplanned', where, q, page, order, year, shapeUnplanned, taskId);
 };

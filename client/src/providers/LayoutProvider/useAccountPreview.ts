@@ -37,35 +37,37 @@ export function useAccountPreview() {
         [],
     );
 
-    const openAccount = useCallback((): Promise<void> => {
-        if (!employeeId) return Promise.resolve();
-        if (pendingRef.current) return pendingRef.current.promise;
+    const openAccount = useCallback(
+        (ready: Promise<void>): Promise<void> => {
+            if (!employeeId) return Promise.resolve();
+            if (pendingRef.current) return pendingRef.current.promise;
 
-        setEmployee(null);
-        setLoadingId(employeeId);
-        const pending: PendingPreview = { cancelled: false, promise: Promise.resolve() };
-        pendingRef.current = pending;
-        const minDelay = new Promise<void>((resolve) => setTimeout(resolve, 1000));
-        const fetch = EmployeeService.getEmployee(employeeId).then(
-            (full) => ({ success: true as const, employee: full }),
-            (error: unknown) => ({ success: false as const, error }),
-        );
-        pending.promise = Promise.all([fetch, minDelay])
-            .then(([result]) => {
-                if (pending.cancelled) return;
-                if (result.success) {
-                    setEmployee(result.employee);
-                } else {
-                    enqueue({ message: failureMessage(result.error, 'Failed to load account'), immediate: true });
-                }
-            })
-            .finally(() => {
-                if (pendingRef.current !== pending) return;
-                pendingRef.current = null;
-                setLoadingId(null);
-            });
-        return pending.promise;
-    }, [employeeId, enqueue]);
+            setEmployee(null);
+            setLoadingId(employeeId);
+            const pending: PendingPreview = { cancelled: false, promise: Promise.resolve() };
+            pendingRef.current = pending;
+            const fetch = EmployeeService.getEmployee(employeeId).then(
+                (full) => ({ success: true as const, employee: full }),
+                (error: unknown) => ({ success: false as const, error }),
+            );
+            pending.promise = Promise.all([fetch, ready])
+                .then(([result]) => {
+                    if (pending.cancelled) return;
+                    if (result.success) {
+                        setEmployee(result.employee);
+                    } else {
+                        enqueue({ message: failureMessage(result.error, 'Failed to load account'), immediate: true });
+                    }
+                })
+                .finally(() => {
+                    if (pendingRef.current !== pending) return;
+                    pendingRef.current = null;
+                    setLoadingId(null);
+                });
+            return pending.promise;
+        },
+        [employeeId, enqueue],
+    );
 
     const closeAccount = useCallback(() => setEmployee(null), []);
 

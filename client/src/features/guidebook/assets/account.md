@@ -72,7 +72,7 @@ To go back to the phone number screen, for example to fix a typo:
 
 After you sign in, your session stays active for **30 days**.
 
-- You do not need to sign in again in that time, even if you close and reopen the app.
+- You do not need to sign in again in that time unless you sign out. After **Signout**, reopening or reloading the app stays on the sign-in screen.
 - This depends on your browser keeping its cookies. If you clear them, the session ends.
 
 ## 2.1 Automatic Sign-Out
@@ -296,7 +296,7 @@ Your account includes a personal note. Use it for anything you want to keep clos
 
 Tap into the text area and type. It shows **Take a note...** while it is empty.
 
-- The note saves automatically as you type. Clicking or tapping away also sends any pending change.
+- The app keeps a draft on this device while you type. Click or tap outside the note to sync it to your account.
 - There is no save button.
 - If you change the note on another device or tab, the new text appears here automatically.
 - If that change arrives while you are typing, your text stays. You see **Changes were made from another device.** instead.
@@ -308,7 +308,7 @@ Formatting is explained in the Note guide.
 # Chapter 6 — Locking the App
 
 - Open the account menu and choose **Locking**, then **Setup PIN**. Verify the code sent to your phone. Enter four digits, then re-enter the PIN in the second row.
-- Tap the lock button to lock the app. The app also locks when your status goes offline. On a device where the app is locked, enter your PIN after signing in. Your PIN is the same across devices.
+- Tap the lock button to lock the app. When your status goes offline, the app shows **Lock screen will be activated**. Choose **Cancel** to skip that lock, or close the message with **×** to lock immediately. On a device where the app is locked, enter your PIN after signing in. Your PIN is the same across devices.
 - Use **Forgot** on the lock screen to reset your PIN. Open **Locking** in the account menu to change or remove a PIN. Each action requires a fresh verification code.
 - **Locking** opens beside the account menu. On a narrow screen, its options overlap part of the account menu so they fit on screen.
 - You can request up to three codes for each PIN action per device in five minutes. Only the latest code works for that action.

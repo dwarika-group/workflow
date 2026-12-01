@@ -21,12 +21,13 @@ export const searchHandler =
             page: number,
             order: SearchQuery['order'],
             year: number | null,
+            taskId?: string,
         ) => Promise<T>,
     ) =>
     async (req: Request, res: Response) => {
-        const { q, page, order, year } = req.query as unknown as SearchQuery;
+        const { q, page, order, year, task_id } = req.query as unknown as SearchQuery;
         return sendSuccess(res)
-            .data(await searchFn(req.user!.id, q, page, order, year ?? null))
+            .data(await searchFn(req.user!.id, q, page, order, year ?? null, task_id))
             .send();
     };
 
@@ -38,7 +39,7 @@ export const create = async (req: Request, res: Response) => {
             emitToUser(req.user!.id, 'checklists:blueprint:create', {
                 rule: { id: r.data.id, name: r.data.name, frequency: r.data.frequency },
             });
-            for (const task of r.todayTasks) {
+            for (const task of r.createdTasks) {
                 emitToUser(req.user!.id, 'checklists:create', { task });
             }
         } else {

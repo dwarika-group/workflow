@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
+import { err } from 'util/errors.util';
+import type { CreateClosureItem, UpdateClosureBody } from './closures.types';
 import { CLOSURE_LIST_SELECT } from './closures.constants';
 
 export type ClosureRow = Prisma.TimetableClosureGetPayload<{ select: typeof CLOSURE_LIST_SELECT }>;
@@ -17,8 +19,24 @@ export const findClosuresByIds = (ids: string[]): Promise<ClosureRow[]> =>
         select: CLOSURE_LIST_SELECT,
     });
 
-export const createClosuresTx = (items: Prisma.TimetableClosureCreateInput[]): Promise<ClosureRow[]> =>
-    prisma.$transaction(items.map((data) => prisma.timetableClosure.create({ data, select: CLOSURE_LIST_SELECT })));
+async function ensureClosureDateAvailable(tx: Prisma.TransactionClient, date: Date, excludeId?: string) {
+    const existing = await tx.timetableClosure.findFirst({
+        where: { date, ...(excludeId && { id: { not: excludeId } }) },
+        select: { id: true },
+    });
+    if (existing) throw err('A closure already exists on this date.', 409);
+}
+
+export const createClosuresTx = (items: CreateClosureItem[]): Promise<ClosureRow[]> =>
+    prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('timetable-closure'))::text`;
+        const rows: ClosureRow[] = [];
+        for (const data of items) {
+            await ensureClosureDateAvailable(tx, data.date);
+            rows.push(await tx.timetableClosure.create({ data, select: CLOSURE_LIST_SELECT }));
+        }
+        return rows;
+    });
 
 export const findClosureExists = (id: string) =>
     prisma.timetableClosure.findUnique({
@@ -28,11 +46,11 @@ export const findClosureExists = (id: string) =>
 
 export const deleteClosureRow = (id: string) => prisma.timetableClosure.delete({ where: { id } });
 
-export const updateClosureRow = (id: string, data: Prisma.TimetableClosureUpdateInput): Promise<ClosureRow> =>
-    prisma.timetableClosure.update({
-        where: { id },
-        data,
-        select: CLOSURE_LIST_SELECT,
+export const updateClosureRow = (id: string, data: UpdateClosureBody): Promise<ClosureRow> =>
+    prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('timetable-closure'))::text`;
+        await ensureClosureDateAvailable(tx, data.date, id);
+        return tx.timetableClosure.update({ where: { id }, data, select: CLOSURE_LIST_SELECT });
     });
 
 export const findClosuresByDateAndStatus = (

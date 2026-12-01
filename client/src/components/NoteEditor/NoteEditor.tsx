@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ElementType } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { createDocument, Extension } from '@tiptap/core';
@@ -35,6 +35,8 @@ import {
     alignCurrentNoteBlock,
     alignNewNoteBlocks,
     countOversizedTableRowsAndColumns,
+    countUnsupportedNoteListBlocks,
+    continueOrderedNoteLists,
     normalizeNoteLink,
     noteEditorSx,
     readNoteTableSelection,
@@ -73,13 +75,13 @@ export default function NoteEditor(props: NoteEditorProps) {
             !firstBlock.attrs?.indent);
     const firstAlignment = (firstBlock?.attrs?.textAlign as NoteAlignment | null) ?? props.documentAlignment;
     const [editing, setEditing] = useState(false);
+    const editorBoundary = useRef<HTMLDivElement>(null);
     const [tableMenuAnchor, setTableMenuAnchor] = useState<HTMLElement | null>(null);
 
     const [linkTarget, setLinkTarget] = useState<EditorState['doc'] | null>(null);
     const [linkValue, setLinkValue] = useState('');
 
-    if (!props.isOpen && (editing || tableMenuAnchor || linkTarget)) {
-        setEditing(false);
+    if (!props.isOpen && (tableMenuAnchor || linkTarget)) {
         setTableMenuAnchor(null);
         setLinkTarget(null);
     }
@@ -94,8 +96,15 @@ export default function NoteEditor(props: NoteEditorProps) {
                 addProseMirrorPlugins() {
                     return [
                         new Plugin({
-                            appendTransaction: (transactions, _previous, state) =>
-                                alignNewNoteBlocks(transactions, state, callbacks.current.alignment),
+                            appendTransaction: (transactions, previous, state) =>
+                                continueOrderedNoteLists(transactions, previous, state) ??
+                                alignNewNoteBlocks(
+                                    transactions,
+                                    state,
+                                    callbacks.current.alignment,
+                                    previous,
+                                    callbacks.current.documentAlignment,
+                                ),
                             filterTransaction: (transaction, state) => {
                                 if (!transaction.docChanged) return true;
                                 if (
@@ -105,6 +114,11 @@ export default function NoteEditor(props: NoteEditorProps) {
                                     callbacks.current.onTableLimitReached?.();
                                     return false;
                                 }
+                                if (
+                                    countUnsupportedNoteListBlocks(transaction.doc) >
+                                    countUnsupportedNoteListBlocks(state.doc)
+                                )
+                                    return false;
                                 const next = transaction.doc.toJSON() as JSONContent;
                                 if (
                                     !callbacks.current.canChange ||
@@ -143,7 +157,6 @@ export default function NoteEditor(props: NoteEditorProps) {
             callbacks.current.onChange(document);
         },
         onFocus: () => setEditing(true),
-        onBlur: () => callbacks.current.onBlur(),
     });
 
     const selection = useEditorState({
@@ -161,6 +174,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                       strikethrough: current.isActive('strike'),
                       code: current.isActive('code'),
                       codeblock: current.isActive('codeBlock'),
+                      list: current.isActive('listItem') || current.isActive('taskItem'),
                       highlight: current.isActive('highlight'),
                       superscript: current.isActive('superscript'),
                       subscript: current.isActive('subscript'),
@@ -176,7 +190,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                   }
                 : null,
     });
-    const active = editing ? selection : null;
+    const active = editing && props.isOpen ? selection : null;
     const currentAlignment = active?.alignment ?? (empty ? firstAlignment : props.documentAlignment);
 
     useLayoutEffect(() => {
@@ -194,8 +208,30 @@ export default function NoteEditor(props: NoteEditorProps) {
         if (!editor.isFocused) setEditing(false);
     }, [editor, props.value]);
 
+    const finishEditing = useCallback(() => {
+        const selection = document.getSelection();
+        if (selection?.anchorNode && editor?.view.dom.contains(selection.anchorNode)) selection.removeAllRanges();
+        if (editor?.view.hasFocus()) editor.view.dom.blur();
+        setEditing(false);
+        callbacks.current.onBlur();
+    }, [editor]);
+
+    useEffect(() => {
+        if (!editing || tableMenuAnchor || linkTarget) return;
+        const leaveNote = (event: PointerEvent) => {
+            const target = event.target;
+            if (!(target instanceof Node) || !editorBoundary.current?.contains(target)) finishEditing();
+        };
+        document.addEventListener('pointerdown', leaveNote, true);
+        return () => document.removeEventListener('pointerdown', leaveNote, true);
+    }, [editing, tableMenuAnchor, linkTarget, finishEditing]);
+
+    useEffect(() => {
+        if (!props.isOpen && editing) finishEditing();
+    }, [props.isOpen, editing, finishEditing]);
+
     const format = (key: string) => {
-        if (!editor || (key === 'codeblock' && active?.table)) return;
+        if (!editor || (key === 'codeblock' && (active?.table || active?.list))) return;
         const chain = editor.chain().focus();
         switch (key) {
             case 'link':
@@ -242,7 +278,7 @@ export default function NoteEditor(props: NoteEditorProps) {
             label={label}
             aria-label={label}
             size="small"
-            disabled={!editor || !editing || (key === 'codeblock' && Boolean(active?.table))}
+            disabled={!editor || !editing || (key === 'codeblock' && Boolean(active?.table || active?.list))}
             color={active?.[key as keyof typeof active] ? 'primary' : 'default'}
             aria-pressed={Boolean(active?.[key as keyof typeof active])}
             onClick={() => format(key)}
@@ -269,7 +305,7 @@ export default function NoteEditor(props: NoteEditorProps) {
     };
 
     const insertTable = () => {
-        if (!editor || active?.table) return;
+        if (!editor || active?.table || active?.list) return;
         const { from, to } = editor.state.selection;
         const selected = editor.state.doc.textBetween(from, to, '\n', (node) =>
             node.type.name === 'hardBreak' ? '\n' : '',
@@ -314,9 +350,11 @@ export default function NoteEditor(props: NoteEditorProps) {
 
     return (
         <Box
+            ref={editorBoundary}
             onBlur={(event) => {
-                if (!tableMenuAnchor && !linkTarget && !event.currentTarget.contains(event.relatedTarget))
-                    setEditing(false);
+                if (!editing || tableMenuAnchor || linkTarget || event.currentTarget.contains(event.relatedTarget))
+                    return;
+                finishEditing();
             }}
             sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
         >
@@ -338,7 +376,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                             label={`Heading ${level}`}
                             aria-label={`Heading ${level}`}
                             size="small"
-                            disabled={!editor || !editing || Boolean(active?.table)}
+                            disabled={!editor || !editing || Boolean(active?.table || active?.list)}
                             color={active?.heading === level ? 'primary' : 'default'}
                             aria-pressed={active?.heading === level}
                             onClick={() => editor?.chain().focus().toggleHeading({ level }).run()}
@@ -351,7 +389,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label="Blockquote"
                         aria-label="Blockquote"
                         size="small"
-                        disabled={!editor || !editing || Boolean(active?.table)}
+                        disabled={!editor || !editing || Boolean(active?.table || active?.list)}
                         color={active?.blockquote ? 'primary' : 'default'}
                         aria-pressed={active?.blockquote || false}
                         onClick={() => editor?.chain().focus().toggleBlockquote().run()}
@@ -366,7 +404,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label="Divider"
                         aria-label="Divider"
                         size="small"
-                        disabled={!editor || !editing || Boolean(active?.table)}
+                        disabled={!editor || !editing || Boolean(active?.table || active?.list)}
                         onClick={() => editor?.chain().focus().setHorizontalRule().run()}
                         sx={iconBtnSx}
                     >
@@ -378,7 +416,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         label={active?.table ? 'Table settings' : 'Table'}
                         aria-label={active?.table ? 'Table settings' : 'Table'}
                         size="small"
-                        disabled={!editor || !editing}
+                        disabled={!editor || !editing || Boolean(active?.list && !active?.table)}
                         color={active?.table ? 'primary' : 'default'}
                         onClick={(event) => (active?.table ? setTableMenuAnchor(event.currentTarget) : insertTable())}
                         sx={iconBtnSx}
@@ -488,7 +526,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                 setAnchor={setTableMenuAnchor}
                 onClose={(reason) => {
                     if (reason === 'escapeKeyDown') editor?.commands.focus();
-                    else setEditing(false);
+                    else finishEditing();
                 }}
                 items={[
                     {

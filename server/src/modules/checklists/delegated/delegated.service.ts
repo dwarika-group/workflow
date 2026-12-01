@@ -42,9 +42,10 @@ export const searchDelegated = (
     page: number = 1,
     order: SearchQuery['order'] = 'NEWEST',
     year: number | null = null,
+    taskId?: string,
 ): Promise<DelegatedSearchResult> => {
     const where = { assigner_id: employeeId, doer_id: { not: employeeId }, ...buildYearWhere(year, 'planned_at') };
-    return searchChecklistTasks(employeeId, 'delegated', where, q, page, order, year, shapeDelegated);
+    return searchChecklistTasks(employeeId, 'delegated', where, q, page, order, year, shapeDelegated, taskId);
 };
 
 export const verifyTask = async (id: string, employeeId: string): Promise<VerifyResult> => {

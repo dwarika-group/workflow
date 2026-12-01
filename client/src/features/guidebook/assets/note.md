@@ -19,7 +19,7 @@ Click or tap anywhere in the writing area to edit. An empty note shows **Take a 
 - Use **H1** through **H6** for headings, **Blockquote** for a quote and **Divider** to separate sections.
 - Use **Inline code** for a short command and **Code block** for several lines.
 - Select **Link** and enter an address. Links start underlined. Select a link and use **Underline** to turn its underline off or on. Choose **Remove link** in the Link dialog to remove the link itself.
-- Use the alignment buttons to line up the paragraph under the cursor. The app remembers your last choice on this device and applies it to new paragraphs and cells. Right alignment uses right-to-left direction. Left, center and justify use left-to-right direction.
+- Use the alignment buttons to line up the paragraph under the cursor. Press **Enter** to start a new line with the previous line’s alignment. The app remembers your last alignment choice on this device for new notes and cells. Right alignment uses right-to-left direction. Left, center and justify use left-to-right direction.
 
 Older notes open with their existing formatting. Editing them saves them in the visual editor's format.
 
@@ -30,6 +30,7 @@ Older notes open with their existing formatting. Editing them saves them in the 
 - Use **Bullet List** for items in any order, **Numbered List** for steps, or **Checklist** for items to tick off.
 - Press Enter to add the next item. Press Enter on an empty item to finish the list.
 - Use **Indent** and **Outdent** to change levels. Tab and Shift+Tab also work inside lists.
+- Deleting a numbered item closes the gap in the numbering. Start a new list or leave the list to add a divider, heading or other block.
 - Bullets, numbers and checkboxes sit on the right for right alignment and on the left for every other alignment.
 
 ---
@@ -48,7 +49,7 @@ Older notes open with their existing formatting. Editing them saves them in the 
 
 # Chapter 5 — Saving and Privacy
 
-- Your changes save as you type. Leaving the writing area also sends any unsaved change.
+- Typing keeps a draft on this device. Click or tap outside the note to exit editing and sync your changes. Closing the drawer also saves your draft.
 - Your note syncs across devices. If you lose your connection, the draft stays on this device and syncs when you reconnect.
 - Release 4 opens the last version saved to your account. Drafts still waiting to sync from an older release stay in that release’s browser storage.
 - Changes from another device appear automatically. If you already have an unsent draft, the app keeps it and tells you that the note changed elsewhere.

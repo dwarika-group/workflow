@@ -9,8 +9,8 @@ export interface EmployeeItemRecordProps {
     canReadAttendance?: boolean;
     canWriteAttendance?: boolean;
     authEmployeeId?: string;
-    onView: (id: string) => Promise<void>;
-    onEdit: (id: string) => Promise<void>;
+    onView: (id: string, ready: Promise<void>) => Promise<void>;
+    onEdit: (id: string, ready: Promise<void>) => Promise<void>;
     onDelete: (id: string) => void;
     onRestore?: (id: string) => void;
     onPerformance?: (id: string) => void;

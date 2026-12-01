@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe('employee note draft', () => {
-    it('stores edits immediately and sends only the latest after a pause', async () => {
+    it('stores edits immediately and sends only the latest when editing ends', async () => {
         const { draft, persist, save } = openDraft();
         draft.setContent('first');
         draft.setContent('second');
@@ -38,8 +38,9 @@ describe('employee note draft', () => {
         ]);
         expect(save).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(250);
-        expect(save).toHaveBeenCalledExactlyOnceWith('second');
+        expect(save).not.toHaveBeenCalled();
         draft.flush();
+        expect(save).toHaveBeenCalledExactlyOnceWith('second');
         expect(save).toHaveBeenCalledTimes(1);
     });
 
@@ -99,6 +100,7 @@ describe('employee note draft', () => {
         draft.flush();
         draft.setContent('A');
         draft.receive('A');
+        draft.flush();
         expect(save.mock.calls).toEqual([['A'], ['B'], ['A']]);
         expect(persist).toHaveBeenLastCalledWith('A', true);
         draft.receive('B');
@@ -150,6 +152,8 @@ describe('employee note draft', () => {
         const { draft, save, persist, notifyConflict } = openDraft('offline draft');
         expect(draft.getSnapshot().content).toBe('offline draft');
         await vi.advanceTimersByTimeAsync(250);
+        expect(save).not.toHaveBeenCalled();
+        draft.flush();
         expect(save).toHaveBeenCalledExactlyOnceWith('offline draft');
         draft.beginRefresh()('from server');
         expect(save.mock.calls).toEqual([['offline draft'], ['offline draft']]);
@@ -196,6 +200,8 @@ describe('employee note draft', () => {
         draft.setContent('new');
         reject(new Error('storage unavailable'));
         await vi.advanceTimersByTimeAsync(250);
+        expect(save).toHaveBeenLastCalledWith('old');
+        draft.flush();
         expect(save).toHaveBeenLastCalledWith('new');
     });
 

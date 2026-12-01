@@ -48,6 +48,7 @@ export interface ChecklistTaskSnapshot {
     unplanned?: UnplannedTaskData;
     delegated?: DelegatedTaskData;
     repeating?: RepeatingTaskData;
+    searchTerm?: string;
     searched: SearchedTasks;
 }
 

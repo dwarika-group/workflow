@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import dayjs from 'utils/dayjs';
+import dayjs, { getPlanningDateRange } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext, isEmployeeOffDuty } from 'providers/EmployeeProvider';
@@ -81,31 +81,43 @@ export function useChecklistDialogViewModel({
 
     const offDutyIds = useMemo(() => {
         if (!date) return [];
-        return effectiveDoers.filter((d) => isEmployeeOffDuty(date, d.start_time, d.working_hours)).map((d) => d.id);
-    }, [date, effectiveDoers]);
+        return effectiveDoers
+            .filter((d) => d.id !== user?.id && isEmployeeOffDuty(date, d.start_time, d.working_hours))
+            .map((d) => d.id);
+    }, [date, effectiveDoers, user?.id]);
 
     const filterIds = useMemo(() => {
         if (!date) return [];
         const dateStr = date.format('YYYY-MM-DD');
         return employees
-            .filter((e) => leaveDates.get(dateStr)?.has(e.id) || isEmployeeOffDuty(date, e.start_time, e.working_hours))
+            .filter(
+                (e) =>
+                    leaveDates.get(dateStr)?.has(e.id) ||
+                    (e.id !== user?.id && isEmployeeOffDuty(date, e.start_time, e.working_hours)),
+            )
             .map((e) => e.id);
-    }, [date, employees, leaveDates]);
+    }, [date, employees, leaveDates, user?.id]);
 
     const isDateClosed = useMemo(() => {
         if (!date) return false;
         return closedDates.has(date.format('YYYY-MM-DD'));
     }, [date, closedDates]);
 
-    const shouldDisableDate = useCallback(
+    const isUnavailableDate = useCallback(
         (day: Dayjs) => {
-            if (isRepeating && isRepeatStartDisabled(day)) return true;
             const dateStr = day.format('YYYY-MM-DD');
             if (closedDates.has(dateStr)) return true;
             return effectiveDoers.some((d) => leaveDates.get(dateStr)?.has(d.id));
         },
-        [isRepeating, closedDates, leaveDates, effectiveDoers],
+        [closedDates, leaveDates, effectiveDoers],
     );
+    const shouldDisableDate = (day: Dayjs) => isUnavailableDate(day) || (isRepeating && isRepeatStartDisabled(day));
+    const planningRange = getPlanningDateRange(isUnavailableDate);
+    const dateInRange =
+        !!date?.isValid() &&
+        !date.isBefore(planningRange.minDate, 'day') &&
+        !date.isAfter(planningRange.maxDate, 'day') &&
+        !(isRepeating && isRepeatStartDisabled(date));
     const textDataRef = useRef(textData);
     if (isOpen) textDataRef.current = textData;
 
@@ -213,7 +225,7 @@ export function useChecklistDialogViewModel({
         if (noDoer) setDoerError(true);
         if (noFrequency) setFrequencyError(true);
         if (invalid || noDoer || noFrequency) return;
-        if (isDateClosed || onLeaveIds.length > 0 || offDutyIds.length > 0) return;
+        if (!dateInRange || isDateClosed || onLeaveIds.length > 0 || offDutyIds.length > 0) return;
 
         onConfirm({
             doer,
@@ -250,6 +262,8 @@ export function useChecklistDialogViewModel({
         filterIds,
         isDateClosed,
         shouldDisableDate,
+        planningRange,
+        dateInRange,
         textDataRef,
         initialFormRef,
         currentForm,

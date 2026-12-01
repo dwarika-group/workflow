@@ -16,21 +16,15 @@ export interface TaskListResult<Shaped> {
     pagination: Pagination;
 }
 
-export interface TodayTaskItem {
-    id: string;
+export interface CreatedRepeatingTaskItem extends ShapedCreatedTask {
     repeating_id: string;
     frequency: RecurringRow['frequency'];
-    name: string;
-    priority: 'HIGH' | 'MEDIUM' | 'LOW';
-    planned_at: Date;
-    assigner_id: string;
-    doer_id: string;
 }
 
 export interface CreateRecurringResult {
     type: 'recurring';
     data: RecurringRow;
-    todayTasks: TodayTaskItem[];
+    createdTasks: CreatedRepeatingTaskItem[];
     invalidate: { repeating: string; blueprint: { doer: string; frequency: RecurringRow['frequency'] } };
     analyzeDoerId: string | null;
 }

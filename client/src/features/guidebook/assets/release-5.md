@@ -4,6 +4,9 @@
 - Get one reminder every three hours with your total pending tasks from Checklists and Chainlists.
 - Recognize task reminders, assignments, broadcasts and birthday greetings from their email subjects.
 - See cards in a single full-width column on phones, including wider phone models.
+- Record yesterday’s work, keep cards in the selected order and find new Checklist assignments in an open search.
+- Copy form answers in Workspace, drag the Timeline header and see row numbers in Performance.
+- Sync your note when you finish editing, and cancel the offline lock if you need more time.
 
 ---
 
@@ -11,7 +14,7 @@
 
 Checklist assignments now notify the person who will do the task. Chainlist step alerts show the step name and row number, such as **Assigned: Purchasing of Depot: Check receipt: #31.** Turn off **Task Reminders** in an employee’s settings to stop both assignment alerts and pending task reminders for that employee.
 
-Pending task reminders now follow fixed times in the app’s time zone, from midnight and every three hours after that. They go out only during duty hours, even when some work is overdue. The single total leaves out completed tasks, including tasks waiting for verification.
+Pending task reminders now follow fixed times in the app’s time zone, from midnight and every three hours after that. They go out only during duty hours, even when some work is overdue. The single total leaves out completed tasks, including tasks waiting for verification. Unsent reminders expire at the end of their scheduled hour. The app reuses recent reminder counts and broadcast schedules until changes make them stale.
 
 ---
 
@@ -24,3 +27,37 @@ Look for **Task Reminder**, **Task Assigned** or **Happy Birthday** at the start
 # Chapter 4 — Phone Layout
 
 Cards stack in a single column on phone-sized screens across the app, including Attendance and Performance. Each card uses the available width, so names and details have more room. On wider screens, cards still arrange into multiple columns when there’s space.
+
+
+---
+
+# Chapter 5 — Tasks, Dates and Search
+
+- In Checklists, plan through the end of the second month after this one. Record a forgotten task for the last available day before today. A past task is already checked and verified when saved, including delegated tasks. Full-day leave and closures still block task entry.
+- You can assign yourself a task outside your shift. Assignments to others for today still follow their duty hours.
+- New and restored cards respect the current filters and order. Matching Checklist assignments appear in the open search, and checking a self-assigned task in Search shows a full tick.
+- Timetables uses the extended calendar for new entries. Each employee can have only one leave record per day, and each date can have only one closure. Existing past records stay protected from editing.
+- Press **Enter** to search in Employees and Timetables. Employee pickers sort departments and names alphabetically. Broadcast lists wait for current data before first display.
+
+---
+
+# Chapter 6 — Chainlists and Performance
+
+- Drag a Timeline step header with your mouse to scroll sideways. The question mark for an unplanned step uses the theme’s blue info color.
+- Copy a single Timeline or Workspace answer with **Ctrl+A** or **Cmd+A** after selecting text within it. Timeline serial numbers, Checklist task names and Timetable notes can also be selected this way.
+- For a single doer, the chip shows up to ten characters of their first name. Performance lists each Chainlist step with its row number, for example **#31: Check receipt**.
+
+---
+
+# Chapter 7 — Note and Account
+
+- Your note keeps a draft as you type and syncs when you leave editing. The cursor and selection disappear when you click away.
+- A new line inherits the previous line’s alignment. Removing a numbered item keeps the list counting in order. Dividers and other blocks stay outside lists.
+- When your status goes offline, you can cancel the upcoming PIN lock. Close the message to lock immediately.
+- Signing out stays in effect when you reload or reopen the app. Menu actions show a half-second progress bar, or longer if they need to load data.
+
+---
+
+# Chapter 8 — Behind the Scenes
+
+The app now records when cached records were created and updated, and uses consistent names for those fields. The PIN timestamp is stored as `locked_at`. These changes require no action from employees.

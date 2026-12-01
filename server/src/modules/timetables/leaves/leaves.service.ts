@@ -18,6 +18,7 @@ import {
     createLeaveRow,
     deleteLeaveRow,
     deleteManyLeaves,
+    ensureLeaveDateAvailable,
     findEmployeeBasic,
     findLeaveExists,
     findLeaveForWithdraw,
@@ -26,6 +27,7 @@ import {
     findLeavesByDateAndStatus,
     findLeavesByIds,
     findLeavesInYear,
+    lockLeaveWrites,
     runTransaction,
     updateLeaveRow,
     updateManyLeaveStatus,
@@ -183,6 +185,7 @@ export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeav
     const calendar = await createCalendar();
 
     const leaves = await runTransaction(async (tx) => {
+        await lockLeaveWrites(tx);
         const out: LeaveRow[] = [];
 
         for (const data of items) {
@@ -198,6 +201,7 @@ export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeav
                 }
             }
 
+            await ensureLeaveDateAvailable(tx, data.date, data.employee_id);
             const leave = await createLeaveRow(
                 {
                     employee_id: data.employee_id,

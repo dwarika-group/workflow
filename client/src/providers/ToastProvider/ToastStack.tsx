@@ -78,7 +78,7 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                             </Typography>
                             {item.undo && (
                                 <Button size="small" color="secondary" onClick={() => onStartExit(item.key, 'undo')}>
-                                    Undo
+                                    {item.undoLabel ?? 'Undo'}
                                 </Button>
                             )}
                             <TooltipButton

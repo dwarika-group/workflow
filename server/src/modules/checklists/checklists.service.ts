@@ -32,12 +32,12 @@ import {
     createBlueprintRule,
     createManyTasksForBlueprint,
     touchBlueprint,
-    findTodaysBlueprintTasks,
+    findCreatedBlueprintTasks,
 } from './repeating/repeating.model';
 import type { RecurringRow } from './repeating/repeating.model';
 import type { CreateItem, PostponeBody } from './checklists.validation';
 import type {
-    TodayTaskItem,
+    CreatedRepeatingTaskItem,
     CreateOneResult,
     CreateResult,
     CompleteResult,
@@ -45,19 +45,31 @@ import type {
     WithdrawResult,
 } from './checklists.types';
 
-const validatePlannedAt = async (planned_at: Date, doer_id: string): Promise<void> => {
+const validatePlannedAt = async (
+    planned_at: Date,
+    doer_id: string,
+    assignerId: string,
+    cal: Awaited<ReturnType<typeof createCalendar>>,
+): Promise<boolean> => {
     const today = toZonedUTCDay(new Date());
-    const earliest = new Date(today);
-    earliest.setUTCDate(earliest.getUTCDate() - 7);
-    if (planned_at < earliest) throw err('Date cannot be more than 7 days in the past.', 422);
-
-    const cal = await createCalendar();
+    const day = toZonedUTCDay(planned_at);
+    const maxDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 3, 0));
+    if (day > maxDate) throw err('Choose a date within the next two months.', 422);
     const closedReason = cal.officeCloseReason(planned_at);
     if (closedReason) throw err('Office is closed that day.', 422);
     if (await cal.isOnLeave(doer_id, planned_at)) throw err('Doer is on leave.', 422);
 
-    const isToday = toZonedUTCDay(planned_at).getTime() === today.getTime();
-    if (isToday) {
+    if (day < today) {
+        const earlier = new Date(today);
+        earlier.setUTCDate(earlier.getUTCDate() - 1);
+        while (earlier > day && (cal.officeCloseReason(earlier) || (await cal.isOnLeave(doer_id, earlier)))) {
+            earlier.setUTCDate(earlier.getUTCDate() - 1);
+        }
+        if (earlier > day) throw err('Choose the last available day to record a past task.', 422);
+        return true;
+    }
+
+    if (day.getTime() === today.getTime() && assignerId !== doer_id) {
         const schedule = await loadSchedule(doer_id);
         if (schedule?.start_time && schedule.working_hours != null) {
             if (!isWithinWorkingHours(schedule.start_time, schedule.working_hours)) {
@@ -65,6 +77,7 @@ const validatePlannedAt = async (planned_at: Date, doer_id: string): Promise<voi
             }
         }
     }
+    return false;
 };
 
 const createOne = async (
@@ -72,8 +85,11 @@ const createOne = async (
     assignerId: string,
     { name, doer_id, planned_at, frequency, priority }: CreateItem,
     isWrite: boolean,
+    calendar: Awaited<ReturnType<typeof createCalendar>>,
 ): Promise<CreateOneResult> => {
-    await validatePlannedAt(planned_at, doer_id);
+    if (assignerId !== doer_id && !isWrite) throw err('Only your own tasks allowed.', 403);
+    const backdated = await validatePlannedAt(planned_at, doer_id, assignerId, calendar);
+    const settledFields = (date: Date) => ({ completed_at: date, verified_at: date });
 
     if (frequency) {
         if (assignerId !== doer_id) throw err('Own recurring tasks only.', 403);
@@ -92,8 +108,16 @@ const createOne = async (
             tx,
         );
 
+        const today = toZonedUTCDay(new Date());
+        const firstDay = toZonedUTCDay(planned_at);
         const dueDates = getDueDates(rule.starts_at, rule.frequency, null);
-        let todayTasks: TodayTaskItem[] = [];
+        if (backdated) {
+            const dueToday = dueDates.some((date) => date.getTime() === today.getTime());
+            const next = dueToday ? await calendar.nextAvailable(today, doer_id) : null;
+            dueDates.splice(0, dueDates.length, firstDay);
+            if (next) dueDates.push(next);
+        }
+        let createdTasks: CreatedRepeatingTaskItem[] = [];
         if (dueDates.length > 0) {
             await createManyTasksForBlueprint(
                 dueDates.map((d) => ({
@@ -103,37 +127,28 @@ const createOne = async (
                     name: rule.name,
                     priority,
                     planned_at: d,
+                    ...(backdated && d < today ? settledFields(d) : {}),
                 })),
                 tx,
             );
             await touchBlueprint(rule.id, tx);
 
-            const todayUTC = toZonedUTCDay(new Date());
-            if (dueDates.some((d) => d.getTime() === todayUTC.getTime())) {
-                const rows = await findTodaysBlueprintTasks(rule.id, todayUTC, tx);
-                todayTasks = rows.map((t) => ({
-                    id: t.id,
-                    repeating_id: rule.id,
-                    frequency: rule.frequency,
-                    name: t.name,
-                    priority: t.priority,
-                    planned_at: t.planned_at,
-                    assigner_id: t.assigner_id,
-                    doer_id: t.doer_id,
-                }));
-            }
+            const rows = await findCreatedBlueprintTasks(rule.id, dueDates, tx);
+            createdTasks = rows.map((task) => ({
+                ...shapeCreatedTask(task),
+                repeating_id: rule.id,
+                frequency: rule.frequency,
+            }));
         }
 
         return {
             type: 'recurring',
             data: rule,
-            todayTasks,
+            createdTasks,
             invalidate: { repeating: assignerId, blueprint: { doer: assignerId, frequency } },
             analyzeDoerId: dueDates.length > 0 ? doer_id : null,
         };
     }
-
-    if (assignerId !== doer_id && !isWrite) throw err('Only your own tasks allowed.', 403);
 
     const task = await createSingleTask(
         {
@@ -142,6 +157,7 @@ const createOne = async (
             name,
             priority,
             planned_at,
+            ...(backdated ? settledFields(toZonedUTCDay(planned_at)) : {}),
         },
         tx,
     );
@@ -160,7 +176,7 @@ const createOne = async (
 
 const notifyAssignedTasks = async (assignerId: string, results: CreateOneResult[]): Promise<void> => {
     const assignments = results.flatMap((result) =>
-        result.type === 'task' && result.data.doer_id !== assignerId ? [result.data] : [],
+        result.type === 'task' && !result.data.completed_at && result.data.doer_id !== assignerId ? [result.data] : [],
     );
     if (assignments.length === 0) return;
 
@@ -188,9 +204,10 @@ const notifyAssignedTasks = async (assignerId: string, results: CreateOneResult[
 
 export const createTasks = async (assignerId: string, items: CreateItem[], isWrite: boolean): Promise<CreateResult> => {
     const results: CreateOneResult[] = [];
+    const calendar = await createCalendar();
     await runTransaction(async (tx) => {
         for (const item of items) {
-            results.push(await createOne(tx, assignerId, item, isWrite));
+            results.push(await createOne(tx, assignerId, item, isWrite, calendar));
         }
     });
 
@@ -301,7 +318,7 @@ export const postponeTask = async (
     if (day <= today || day > lastDay || day <= task.planned_at) {
         throw err('Choose a later date within the next 7 days.', 422);
     }
-    await validatePlannedAt(planned_at, task.doer_id);
+    await validatePlannedAt(planned_at, task.doer_id, employeeId, await createCalendar());
 
     const count = await updateTaskPlannedAt(id, day, {
         completed_at: null,

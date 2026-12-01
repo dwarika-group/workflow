@@ -24,7 +24,7 @@ Together, the four tabs define the working calendar for your organisation.
 
 - The Leaves, Closures and Holidays tabs show entries for the current calendar year.
 - The Weeks tab always shows all seven days.
-- The search bar at the top filters whichever tab is open.
+- Type in the search bar and press **Enter** to filter the open tab.
 - Every tab except Weeks can also be sorted. Click into the search bar, tap the **Filter results** button, and choose **Newest** or **Oldest** in the **Order** field.
 - The **Year** field is disabled on this page.
 
@@ -175,14 +175,14 @@ Working with date rows:
 - Use the delete (**Remove**) button on a row to remove it. The last remaining row cannot be removed.
 - **Save** stays disabled until the note is long enough and every row has a date. So delete the spare empty row if you do not need it.
 
-Dates must be today or later and within the current calendar year. These dates cannot be selected:
+When adding records, choose today, a date through the end of the second month after this one, or the last available day before today. If yesterday is blocked, the picker goes back to the nearest available day. These dates cannot be selected:
 
 - Days closed by the weekly schedule
 - Dates with a Closed public holiday
-- Dates already covered by an existing Closed closure (a Half Day closure does not block the date)
+- Dates already covered by a closure, including a Half Day closure
 - Dates already entered in the current form
 
-When the closure is saved, the server checks the dates again.
+When the closure is saved, the server checks the dates again and prevents duplicate closures on a date.
 
 - Suppose a Closed public holiday or a Closed weekly day off already covers one of the dates. For example, someone changed the schedule while you were filling in the form.
 - Then none of the entries are created.
@@ -236,7 +236,7 @@ Use the **Order** filter to sort closures by date.
 | **Newest** | Shows the latest dates first |
 | **Oldest** | Shows the earliest dates first |
 
-You can also search by note, or by month and year.
+You can also search by note, or by month and year. To copy a note, select text in it and press **Ctrl+A** or **Cmd+A** to select the whole note.
 
 ---
 
@@ -272,14 +272,14 @@ Working with date rows:
 - Use the delete (**Remove**) button on a row to remove it. The last remaining row cannot be removed.
 - **Save** stays disabled until an employee is chosen, the note is long enough and every row has a date. So delete the spare empty row if you do not need it.
 
-Dates must be today or later and within the current calendar year. These dates cannot be selected for a given employee:
+When adding records, choose today, a date through the end of the second month after this one, or the last available day before today. If yesterday is blocked, the picker goes back to the nearest available day. These dates cannot be selected for a given employee:
 
 - Days closed by the weekly schedule
 - Days closed by a closure or public holiday
 - Dates already covered by an existing leave entry for that employee, whatever its status
 - Dates already entered in the current form
 
-When the leave is saved, the server checks the dates again.
+When the leave is saved, the server checks the dates again and prevents duplicate leave for the same employee and date.
 
 - A **Leave** or **Half Day** entry is refused for a date on which the office is fully closed. The closure can come from the weekly schedule, a public holiday or a closure. For example, someone changed the schedule while you were filling in the form.
 - None of the entries are created.

@@ -666,9 +666,15 @@ export function useTimelineViewModel({
         : undefined;
     const rows = useMemo(() => {
         const listed = activeBucket?.rows ?? EMPTY_ROWS;
-        const shown = removedRows.size === 0 ? listed : listed.filter((row) => !removedRows.has(row.id));
-        return withoutRemovedRowFiles(shown, removedFiles);
-    }, [activeBucket, removedRows, removedFiles]);
+        const shown = listed.filter(
+            (row) =>
+                !removedRows.has(row.id) &&
+                (!filters.year ||
+                    new Date(row.created_at).getUTCFullYear() === filters.year ||
+                    (!searchQuery && row.points.some((point) => point.planned_at && !point.resolution))),
+        );
+        return withoutRemovedRowFiles(sortTimelineRows(shown, filters.order), removedFiles);
+    }, [activeBucket, filters.order, filters.year, removedRows, removedFiles, searchQuery]);
     const rowsLoaded = activeBucket !== undefined;
     const rowsHasNextPage = activeBucket?.hasNext ?? false;
 

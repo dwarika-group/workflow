@@ -53,7 +53,7 @@ export default function ChainlistsLayout() {
     } = useChainlistsLayoutViewModel();
 
     const isTimelineTab = tab !== WORKSPACE_TAB_ID;
-    useSelectableText(isTimelineTab);
+    useSelectableText(true);
     const noProjectSelected =
         isTimelineTab && !noBlueprints && visibleProjects.length > 0 && !currentTimelineState?.selectedProject;
     const noBlueprintSelected = !isTimelineTab && blueprintOptions.length > 0 && !workspaceState?.selectedBlueprint;

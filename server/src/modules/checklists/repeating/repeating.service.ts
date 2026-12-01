@@ -45,9 +45,10 @@ export const searchRepeating = (
     page: number = 1,
     order: SearchQuery['order'] = 'NEWEST',
     year: number | null = null,
+    taskId?: string,
 ): Promise<RepeatingSearchResult> => {
     const where = { doer_id: employeeId, repeating_id: { not: null }, ...buildYearWhere(year, 'planned_at') };
-    return searchChecklistTasks(employeeId, 'repeating', where, q, page, order, year, shapeRepeatingTask);
+    return searchChecklistTasks(employeeId, 'repeating', where, q, page, order, year, shapeRepeatingTask, taskId);
 };
 
 export const endRepeating = async (id: string, employeeId: string): Promise<DiscontinueResult> => {

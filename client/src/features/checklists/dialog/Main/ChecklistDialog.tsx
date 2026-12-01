@@ -1,7 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { TextField, Stack, InputAdornment } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import { getPlanningDateRange } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { TooltipButton } from 'components';
 import {
@@ -135,6 +134,8 @@ export default function ChecklistDialog({
         filterIds,
         isDateClosed,
         shouldDisableDate,
+        planningRange,
+        dateInRange,
         textDataRef,
         initialFormRef,
         currentForm,
@@ -162,7 +163,7 @@ export default function ChecklistDialog({
                 valid={isFieldsValid([
                     !isDelegated || doer.length > 0,
                     !isRepeating || !!frequency,
-                    date !== null && !isDateClosed && onLeaveIds.length === 0 && offDutyIds.length === 0,
+                    dateInRange && !isDateClosed && onLeaveIds.length === 0 && offDutyIds.length === 0,
                 ])}
                 current={currentForm}
                 initialRef={initialFormRef}
@@ -213,7 +214,7 @@ export default function ChecklistDialog({
                         {...fieldErrorProps(sharedServerErrors, 'frequency', frequencyError, '')}
                     />
                     <DatePicker
-                        {...getPlanningDateRange()}
+                        {...planningRange}
                         shouldDisableDate={shouldDisableDate}
                         value={date}
                         onChange={(v: Dayjs | null) => {
@@ -224,6 +225,7 @@ export default function ChecklistDialog({
                         slotProps={{
                             textField: {
                                 error:
+                                    (!!date && !dateInRange) ||
                                     isDateClosed ||
                                     onLeaveIds.length > 0 ||
                                     offDutyIds.length > 0 ||
@@ -240,7 +242,9 @@ export default function ChecklistDialog({
                                             ? isDelegated
                                                 ? 'Some doers are not available.'
                                                 : 'You are not available.'
-                                            : ''),
+                                            : date && !dateInRange
+                                              ? 'Choose an available date.'
+                                              : ''),
                             },
                         }}
                     />

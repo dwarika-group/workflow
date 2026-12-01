@@ -59,10 +59,6 @@ export function useNoteDraft() {
 
     useEffect(() => {
         draft.start();
-        const onVisibility = () => {
-            if (document.visibilityState === 'hidden') draft.flush();
-        };
-        document.addEventListener('visibilitychange', onVisibility);
         window.addEventListener('pagehide', draft.flush);
         const unsubscribeWipe = queueSignal.onSessionWipe(draft.discard);
         const unsubscribeRefresh = AuthService.onSessionRefresh((request) => {
@@ -72,7 +68,6 @@ export function useNoteDraft() {
             });
         });
         return () => {
-            document.removeEventListener('visibilitychange', onVisibility);
             window.removeEventListener('pagehide', draft.flush);
             unsubscribeWipe();
             unsubscribeRefresh();

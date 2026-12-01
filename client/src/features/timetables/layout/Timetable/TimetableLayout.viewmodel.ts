@@ -1,3 +1,4 @@
+import { useSelectableText } from 'hooks/useSelectableText';
 import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
 import { useState, useEffect, useMemo, useCallback, useRef, startTransition } from 'react';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
@@ -30,6 +31,7 @@ import { failureMessage } from 'services/apiClient';
 export function useTimetableLayoutViewModel() {
     const { enqueue } = useToastContext();
     const { page } = useNavigationContext();
+    useSelectableText(page === 'TIMETABLES');
     const appBar = useAppBar('TIMETABLES');
     const { query: draftQuery, onSearch, filters, register, setEnabled, setHintText, setHistorySource } = appBar.search;
     const { setFakeBusy } = appBar;
@@ -92,6 +94,14 @@ export function useTimetableLayoutViewModel() {
 
     const [closureModifyId, setClosureModifyId] = useState<string | null>(null);
     const [closureForceEnable, setClosureForceEnable] = useState(false);
+    const closureBlockedDates = useMemo(
+        () =>
+            new Set([
+                ...holidays.filter((holiday) => holiday.status === 'CLOSED').map((holiday) => holiday.date),
+                ...closures.filter((closure) => closure.id !== closureModifyId).map((closure) => closure.date),
+            ]),
+        [closures, closureModifyId, holidays],
+    );
 
     useEffect(() => {
         if (page !== 'TIMETABLES') return;
@@ -572,6 +582,7 @@ export function useTimetableLayoutViewModel() {
         closures,
         leaves,
         closedDates,
+        closureBlockedDates,
         closedWeekdays,
         weekSchedule,
         pendingClosureAddIds: pendingClosureAdd.ids,

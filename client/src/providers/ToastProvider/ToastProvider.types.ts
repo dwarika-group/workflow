@@ -7,11 +7,14 @@ export interface EnqueueOptions {
     onUndo?: () => void;
     restore?: () => void;
     undo?: boolean;
+    undoLabel?: string;
+    commitOnDismiss?: boolean;
     immediate?: boolean;
 }
 
 export type InternalItem = QueueItem & {
     onCommit: () => void | Promise<unknown>;
+    commitOnDismiss?: boolean;
     onUndo?: () => void;
     restore?: () => void;
     module?: ModuleId;

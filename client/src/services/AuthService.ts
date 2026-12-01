@@ -3,7 +3,6 @@ import {
     apiInterceptor,
     getCsrfToken,
     busySignal,
-    operationQueue,
     ApiEndpoint,
     hasFieldError,
     isCertificateMismatch,
@@ -159,7 +158,7 @@ export const AuthService = {
 
     async signout(): Promise<void> {
         try {
-            await operationQueue.runOrQueue(ApiEndpoint.auth.signout, {}, undefined, { includeAuth: false });
+            await apiCall(ApiEndpoint.auth.signout, { body: {}, includeAuth: false });
         } catch {}
     },
 };

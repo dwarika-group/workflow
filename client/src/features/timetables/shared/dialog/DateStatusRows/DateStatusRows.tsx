@@ -1,6 +1,5 @@
 import type { KeyboardEvent } from 'react';
 import { Stack } from '@mui/material';
-import { getPlanningDateRange } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { OptionPicker, DatePicker, ContentDialogRowList, useContentDialogField } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
@@ -26,6 +25,9 @@ interface DateStatusRowItemProps<S extends string> {
     onKeyDown: (e: KeyboardEvent<HTMLDivElement>, index: number) => void;
     setInputRef: (index: number, el: HTMLInputElement | null) => void;
     shouldDisableDate: (day: Dayjs) => boolean;
+    minDate: Dayjs;
+    maxDate: Dayjs;
+    valid: boolean;
 }
 
 function DateStatusRowItem<S extends string>({
@@ -42,8 +44,11 @@ function DateStatusRowItem<S extends string>({
     onKeyDown,
     setInputRef,
     shouldDisableDate,
+    minDate,
+    maxDate,
+    valid,
 }: DateStatusRowItemProps<S>) {
-    useContentDialogField(row.date !== null);
+    useContentDialogField(valid);
 
     return (
         <Stack direction="row" spacing={APP_SPACING} sx={{ alignItems: 'flex-start' }}>
@@ -60,7 +65,8 @@ function DateStatusRowItem<S extends string>({
                 label={`Date ${index + 1}`}
                 value={row.date}
                 disablePast={disablePast}
-                {...getPlanningDateRange()}
+                minDate={minDate}
+                maxDate={maxDate}
                 onChange={(v) => onDateChange(index, v)}
                 shouldDisableDate={shouldDisableDate}
                 onDelete={() => onRemove(index)}
@@ -68,7 +74,12 @@ function DateStatusRowItem<S extends string>({
                 deleteDisabled={!canRemove}
                 slotProps={{
                     textField: {
-                        ...fieldErrorProps(serverErrors, 'date', error, 'Please select a date.'),
+                        ...fieldErrorProps(
+                            serverErrors,
+                            'date',
+                            error || (!!row.date && !valid),
+                            'Please select an available date.',
+                        ),
                         inputRef: (el) => setInputRef(index, el),
                         onKeyDown: (e) => onKeyDown(e as KeyboardEvent<HTMLDivElement>, index),
                     },
@@ -87,8 +98,16 @@ export function DateStatusRows<S extends string>({
     statusOptions: StatusOption<S>[];
     singleRow?: boolean;
 }) {
-    const { rowsApi, rowServerErrors, handleDateChange, handleStatusChange, handleRemoveRow, shouldDisableDateForRow } =
-        dateRows;
+    const {
+        rowsApi,
+        rowServerErrors,
+        handleDateChange,
+        handleStatusChange,
+        handleRemoveRow,
+        shouldDisableDateForRow,
+        planningRange,
+        isValidDateForRow,
+    } = dateRows;
 
     return (
         <ContentDialogRowList
@@ -110,6 +129,8 @@ export function DateStatusRows<S extends string>({
                     setInputRef={(i, el) => {
                         rowsApi.inputRefs.current[i] = el;
                     }}
+                    {...planningRange}
+                    valid={isValidDateForRow(index, row.date)}
                     shouldDisableDate={(day) => shouldDisableDateForRow(index, day)}
                     disablePast={singleRow}
                 />

@@ -103,13 +103,41 @@ describe('closure creation is blocked when a holiday or week-off already covers 
         ).rejects.toThrow(/office already closed on/i);
     });
 
-    it('does not block a closure just because another closure already exists on that date', async () => {
+    it('rejects a second closure on the same date even when requests overlap', async () => {
         const date = new Date('2099-11-19T00:00:00.000Z');
-        const first = await createClosures([{ note: 'first closure on this date', date, status: 'CLOSED' }]);
-        createdClosureIds.push(...first.closures.map((c) => c.id));
-
-        const second = await createClosures([{ note: 'second closure same date', date, status: 'HALF_DAY' }]);
-        createdClosureIds.push(...second.closures.map((c) => c.id));
-        expect(second.closures).toHaveLength(1);
+        const outcomes = await Promise.allSettled([
+            createClosures([{ note: 'first closure on this date', date, status: 'CLOSED' }]),
+            createClosures([{ note: 'second closure same date', date, status: 'HALF_DAY' }]),
+        ]);
+        for (const outcome of outcomes) {
+            if (outcome.status === 'fulfilled') createdClosureIds.push(...outcome.value.closures.map(({ id }) => id));
+        }
+        expect(createdClosureIds).toHaveLength(1);
+        expect(outcomes).toContainEqual(
+            expect.objectContaining({
+                status: 'rejected',
+                reason: expect.objectContaining({ code: 409 }),
+            }),
+        );
     });
+});
+
+it('rejects a second leave for the same employee and date even when requests overlap', async () => {
+    const [employee] = await pickEmployees(1);
+    const date = new Date('2099-11-18T00:00:00.000Z');
+    const common = { employee_id: employee!.id, note: 'leave on the same date', date };
+    const outcomes = await Promise.allSettled([
+        createLeaves([{ ...common, status: 'HALF_DAY' }]),
+        createLeaves([{ ...common, status: 'LEAVE' }]),
+    ]);
+    for (const outcome of outcomes) {
+        if (outcome.status === 'fulfilled') createdLeaveIds.push(...outcome.value.map(({ id }) => id));
+    }
+    expect(createdLeaveIds).toHaveLength(1);
+    expect(outcomes).toContainEqual(
+        expect.objectContaining({
+            status: 'rejected',
+            reason: expect.objectContaining({ code: 409 }),
+        }),
+    );
 });

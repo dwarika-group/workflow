@@ -2,6 +2,7 @@ export interface QueueItem {
     key: string;
     message: string;
     undo: boolean;
+    undoLabel?: string;
     enqueuedAt: number;
     showProgress?: boolean;
 }

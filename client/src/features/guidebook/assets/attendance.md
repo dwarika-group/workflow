@@ -187,11 +187,11 @@ How each day is written:
 
 # Chapter 3 — Leaves
 
-The Leaves tab in Attendance uses the same leave entries and the same leave form as the Leaves tab in Timetables. A leave created, changed or withdrawn in one place shows up in both.
+The Leaves tab in Attendance uses the same leave entries and the same leave form as the Leaves tab in Timetables. A leave created, changed or withdrawn in one place shows up in both. New entries follow the same date range and duplicate checks as Timetables.
 
 ## 3.1 What You Can See
 
-The tab lists the leaves of the employee whose report is open in the Records tab. The list shows the current year, newest first.
+The tab lists the leaves of the employee whose report is open in the Records tab. The list shows recent leave records. Use **Filter results** to choose newest or oldest first.
 
 | With write access | Without write access |
 | --- | --- |

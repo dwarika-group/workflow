@@ -21,6 +21,7 @@ export default function TimetableLayout() {
         weeks,
         holidays,
         closedDates,
+        closureBlockedDates,
         closedWeekdays,
         weekSchedule,
         leaves,
@@ -115,7 +116,7 @@ export default function TimetableLayout() {
                         singleRow={closureDialogView.singleRow}
                         forceEnable={closureDialogView.forceEnable}
                         closedWeekdays={closedWeekdays}
-                        closedDates={closedDates}
+                        closedDates={closureBlockedDates}
                         serverFieldErrors={closureServerErrors}
                         onAdd={closureDialogView.onAdd}
                         onCancel={() => {

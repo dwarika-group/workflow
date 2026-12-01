@@ -240,6 +240,7 @@ These decide what happens once the step is resolved Yes or No.
 
 **Notify Doers**
 
+- A chip for one doer shows up to ten characters of their first name. Hover to see the full details.
 - The app starts sending the message as soon as the step becomes active. It includes the step name and row number, such as **Assigned: Purchasing of Depot: Check receipt: #31.** The email subject starts with **Task Assigned**.
 - On a Choose Doer step, it goes only to the chosen doer. A distributed step reminds all of its doers.
 - A doer is reminded only if all of these are true:

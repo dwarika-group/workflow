@@ -53,11 +53,10 @@ export default function BroadcastItemRecord({
                     const id = menu.id;
                     if (item.id === 'preview') {
                         setLoadingPreviewId(id);
-                        onPreview(id).finally(() => {
+                        return onPreview(id).finally(() => {
                             setLoadingPreviewId(null);
                             setMenu(null);
                         });
-                        return;
                     }
                     setMenu(null);
                     if (item.id === 'resend') onResend(id);

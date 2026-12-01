@@ -11,7 +11,7 @@ The Broadcasts section has two tabs: **Scheduled** and **Sent**.
 | **Scheduled** | Messages waiting for their scheduled time or for the Undo countdown to end. Repeating messages wait here until they go out for the first time. |
 | **Sent** | Messages that have gone out. A repeating message stays here after its first send until you stop it (3.4). |
 
-The Scheduled tab has a badge with the number of scheduled broadcasts in the list you are viewing.
+The list waits for current data on first load, so old or duplicate cards do not appear briefly. The Scheduled tab has a badge with the number of scheduled broadcasts in the list you are viewing.
 
 - It follows the **Year** filter (Chapter 4).
 - It is hidden when there are none.

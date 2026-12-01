@@ -25,6 +25,7 @@ export const TimetableItem = memo(function TimetableItem({
             primaryText={title}
             secondaryText={subtitle}
             body={body}
+            bodySelectable
             isMenuOpen={isMenuOpen}
             onMenuOpen={onMenuOpen}
             menuDisabled={disabled}

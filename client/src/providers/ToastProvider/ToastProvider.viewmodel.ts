@@ -74,6 +74,10 @@ export function useToastViewModel() {
         (key: string, action: 'dismiss' | 'undo') => {
             const pending = timersRef.current.get(key);
             if (pending !== undefined) clearTimeout(pending);
+            if (action === 'dismiss' && queueRef.current.find((entry) => entry.key === key)?.commitOnDismiss) {
+                commitItem(key);
+                return;
+            }
             setExitingKeys((prev) => new Map(prev).set(key, action));
 
             // Finish the action even when the auth screen unmounts the toast viewport.
@@ -99,7 +103,16 @@ export function useToastViewModel() {
     );
 
     const enqueue = useCallback(
-        ({ message, onCommit, onUndo, restore, undo = false, immediate = false }: EnqueueOptions) => {
+        ({
+            message,
+            onCommit,
+            onUndo,
+            restore,
+            undo = false,
+            undoLabel,
+            commitOnDismiss,
+            immediate = false,
+        }: EnqueueOptions) => {
             const safeCommit = onCommit ?? (() => {});
             const key = `${Date.now()}-${Math.random()}`;
             const dismiss = () => handleStartExit(key, 'dismiss');
@@ -123,6 +136,8 @@ export function useToastViewModel() {
                 key,
                 message,
                 undo,
+                undoLabel,
+                commitOnDismiss,
                 enqueuedAt: Date.now(),
                 onCommit: safeCommit,
                 onUndo,

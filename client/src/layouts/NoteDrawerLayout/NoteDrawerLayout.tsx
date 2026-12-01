@@ -11,7 +11,7 @@ const RichNoteContent = lazy(() => import('components/NoteEditor/RichNoteContent
 
 function NoteLoading() {
     return (
-        <Box sx={{ display: 'flex', justifyContent: 'center', p: 1.5 }}>
+        <Box sx={{ display: 'flex', flex: 1, alignItems: 'center', justifyContent: 'center', p: 1.5 }}>
             <CircularProgress size={22} aria-label="Opening note" />
         </Box>
     );

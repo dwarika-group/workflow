@@ -39,7 +39,7 @@ export default function RichNoteContent({
     const { enqueue } = useToastContext();
     const warned = useRef(false);
 
-    // Preserve the live editor document and selection across local autosaves.
+    // Preserve the live editor document and selection across local draft updates.
     const savedDocument = useMemo(() => {
         if (local?.source === content) return local;
         if (!content) return { document: emptyNote, alignment: initialAlignment };
@@ -66,7 +66,7 @@ export default function RichNoteContent({
     const note = savedDocument ?? (imported?.source === content ? imported : null);
     if (!note) {
         return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', p: 1.5 }}>
+            <Box sx={{ display: 'flex', flex: 1, alignItems: 'center', justifyContent: 'center', p: 1.5 }}>
                 {failedSource === content ? (
                     <Button
                         onClick={() => {

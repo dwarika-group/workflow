@@ -39,7 +39,7 @@ export function useAttendanceLayoutViewModel() {
     const { page, params } = useNavigationContext();
     const { enqueue } = useToastContext();
     const appBar = useAppBar('ATTENDANCE');
-    const { query, register, setEnabled, setHintText, setHistorySource } = appBar.search;
+    const { query, filters, register, setEnabled, setHintText, setHistorySource } = appBar.search;
     const { setBusyMode, setFakeBusy } = appBar;
     const { canRead: hasAttendance, canWrite: hasWriteAccess } = useModulePermission('ATTENDANCE');
     const { canWrite, writeLocked } = useModuleMode('ATTENDANCE');
@@ -320,8 +320,10 @@ export function useAttendanceLayoutViewModel() {
                   );
               })
             : [...base];
-        return filtered.sort((a, b) => b.date.localeCompare(a.date));
-    }, [leaves, hasWriteAccess, employee?.id, user?.id, query, getEmployeeById]);
+        return filtered.sort((a, b) =>
+            filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
+        );
+    }, [leaves, hasWriteAccess, employee?.id, user?.id, query, getEmployeeById, filters.order]);
 
     const {
         leaves: reportLeaves,

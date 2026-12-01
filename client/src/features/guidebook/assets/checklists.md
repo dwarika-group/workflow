@@ -167,7 +167,7 @@ When a date is selected, an employee who is unavailable that day is **disabled**
 An employee is unavailable if:
 
 - they are on a full-day **Leave** on that date; or
-- the date is today and the current time is outside their duty hours (the **Start Time** and **Working Hours** on their employee profile).
+- you are assigning someone else a task due today and they are outside their duty hours. You can assign yourself tasks outside your own duty hours.
 
 Half Day and On Duty entries never make an employee unavailable.
 
@@ -198,12 +198,11 @@ More about repeating tasks:
 
 ## 3.3 Date
 
-Select the date by which the task should be completed. The date starts as today.
+Select the date by which the task should be completed. The date starts as today. You can plan through the end of the second month after this one. For example, in December you can plan through the end of February.
+
+You can also record a task for the last available day before today. If yesterday was an office closure or the doer was on full-day leave, the picker goes back to the nearest available day. A past task is saved as completed and verified, even when delegated. Find it in Search.
 
 You cannot select:
-
-- dates in the past;
-- dates beyond the end of the current year;
 - days the office is closed:
   - a weekday closed in the weekly schedule;
   - a holiday set to Closed;
@@ -222,7 +221,7 @@ While a conflict exists, the **Save** button stays disabled. The date field expl
 | --- | --- |
 | The office is closed | "Office is closed that day." |
 | A doer is on leave | "Some doers are on leave that day." ("You are on leave that day." on your own forms) |
-| Today is outside a doer's duty hours | "Some doers are not available." ("You are not available.") |
+| A task due today is assigned to someone outside their duty hours | "Some doers are not available." |
 
 On the Delegated form, the **Doers** field is also outlined in red.
 
@@ -488,14 +487,14 @@ If someone assigns you a Checklist task, you receive a separate **Task Assigned*
 
 # Chapter 8 — Real-Time Updates
 
-The Checklists section updates in real time. You do not need to refresh the page.
+The Checklists section updates in real time. An incoming assignment appears in the open search if it matches the submitted term. New and restored cards follow the selected order and year.
 
 | When this happens | What you see |
 | --- | --- |
 | Someone assigns a task to you | It appears in your Unplanned tab at once |
 | You assign a task | It appears in your Delegated tab on every device you are signed in on |
 | A doer completes a task you delegated | Your Delegated tab updates at once. The checkbox changes to its half-filled (awaiting verification) state. |
-| You complete a task on one device | Your other devices update too |
+| You complete a task on one device | Your other devices update too. A task you assigned yourself shows a full tick in Search. |
 | You verify a task | It leaves your Delegated tab at once. It disappears from the doer's Unplanned tab automatically. |
 | You postpone a task | Its date changes on your card at once. The doer's date chip updates automatically on every device where they are signed in. |
 | You withdraw a task | It disappears from your list at once, and from the doer's list automatically |

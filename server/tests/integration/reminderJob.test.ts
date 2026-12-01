@@ -311,6 +311,29 @@ describe('task notifications', () => {
         ]);
     });
 
+    it('records a past delegated task as completed and verified without sending an assignment alert', async () => {
+        const assigner = await createEmployee(scope, 'late entry assigner');
+        const doer = await createEmployee(scope, 'late entry doer');
+        const planned_at = toZonedUTCDay(base);
+        planned_at.setUTCDate(planned_at.getUTCDate() - 1);
+        const { results } = await createTasks(
+            assigner.id,
+            [
+                {
+                    name: 'Record the work from yesterday',
+                    doer_id: doer.id,
+                    planned_at,
+                    priority: 'LOW',
+                },
+            ],
+            true,
+        );
+        const task = results[0]!.data;
+        checklistTaskIds.push(task.id);
+        expect(task).toMatchObject({ planned_at, completed_at: planned_at, verified_at: planned_at });
+        expect(sent).toHaveLength(0);
+    });
+
     it('includes the Chainlist row number and respects the same master setting', async () => {
         const enabled = await createEmployee(scope, 'chainlist notify enabled');
         const muted = await createEmployee(scope, 'chainlist notify muted');

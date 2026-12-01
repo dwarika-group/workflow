@@ -2,7 +2,7 @@ import type { Editor, JSONContent } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { isHistoryTransaction } from '@tiptap/pm/history';
-import { Mapping } from '@tiptap/pm/transform';
+import { canJoin, Mapping } from '@tiptap/pm/transform';
 import { CellSelection, isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
 import type { Theme } from '@mui/material/styles';
 import { NOTE_MAX_LENGTH, type NoteAlignment } from './noteFormat';
@@ -30,7 +30,13 @@ export function alignCurrentNoteBlock(transaction: Transaction, alignment: NoteA
     if ($head.depth) alignBlock($head.parent, $head.before());
 }
 
-export function alignNewNoteBlocks(transactions: readonly Transaction[], state: EditorState, alignment: NoteAlignment) {
+export function alignNewNoteBlocks(
+    transactions: readonly Transaction[],
+    state: EditorState,
+    alignment: NoteAlignment,
+    previousState?: EditorState,
+    documentAlignment = alignment,
+) {
     const mapping = new Mapping();
     let inserted = false;
     for (const transaction of transactions) {
@@ -56,17 +62,74 @@ export function alignNewNoteBlocks(transactions: readonly Transaction[], state: 
         return update.docChanged ? update : null;
     }
     if (!inserted) return null;
+    const previousBlock = previousState?.selection.$head.parent;
+    const newBlockAlignment = previousBlock?.isTextblock
+        ? ((previousBlock.attrs.textAlign as NoteAlignment | null | undefined) ?? documentAlignment)
+        : alignment;
     const previous = mapping.invert();
     const update = state.tr;
     state.doc.descendants((node, position) => {
         if (!node.isTextblock || !Object.hasOwn(node.attrs, 'textAlign')) return;
         // A new block has no opening token at this position in the previous document.
-        if (node.attrs.textAlign !== alignment && previous.mapResult(position, 1).deleted) {
-            update.setNodeMarkup(position, undefined, { ...node.attrs, textAlign: alignment });
+        if (node.attrs.textAlign !== newBlockAlignment && previous.mapResult(position, 1).deleted) {
+            update.setNodeMarkup(position, undefined, { ...node.attrs, textAlign: newBlockAlignment });
         }
         return false;
     });
     return update.docChanged ? update : null;
+}
+
+export function continueOrderedNoteLists(
+    transactions: readonly Transaction[],
+    previous: EditorState,
+    state: EditorState,
+): Transaction | null {
+    if (!transactions.some((tr) => tr.docChanged) || state.doc.content.size >= previous.doc.content.size) return null;
+    if (transactions.some((tr) => isHistoryTransaction(tr))) return null;
+    const cursor = previous.selection.$head;
+    let depth = cursor.depth;
+    while (depth > 0 && cursor.node(depth).type.name !== 'orderedList') depth--;
+    if (depth === 0) return null;
+    const mapping = new Mapping();
+    for (const transaction of transactions) mapping.appendMapping(transaction.mapping);
+    const listStart = mapping.map(cursor.before(depth), -1);
+    const listEnd = mapping.map(cursor.after(depth), 1);
+
+    const update = state.tr;
+    const gaps: { from: number; to: number }[] = [];
+    const collect = (container: Node, start: number) => {
+        let previousListEnd: number | null = null;
+        container.forEach((child, offset) => {
+            const pos = start + offset;
+            if (child.type.name === 'orderedList') {
+                if (previousListEnd !== null && previousListEnd > listStart && pos < listEnd)
+                    gaps.push({ from: previousListEnd, to: pos });
+                previousListEnd = pos + child.nodeSize;
+            } else if (child.type.name !== 'paragraph' || child.content.size > 0 || child.attrs.indent) {
+                previousListEnd = null;
+            }
+            if (!child.isLeaf && !child.isTextblock) collect(child, pos + 1);
+        });
+    };
+    collect(state.doc, 0);
+    for (const { from, to } of gaps.sort((a, b) => b.from - a.from)) {
+        if (from < to) update.delete(from, to);
+        if (canJoin(update.doc, from)) update.join(from);
+    }
+    return update.docChanged ? update : null;
+}
+
+const LIST_ITEM_BLOCKS = new Set(['paragraph', 'bulletList', 'orderedList', 'taskList']);
+
+export function countUnsupportedNoteListBlocks(document: Node): number {
+    let unsupported = 0;
+    document.descendants((node) => {
+        if (node.type.name !== 'listItem' && node.type.name !== 'taskItem') return;
+        node.forEach((child) => {
+            if (!LIST_ITEM_BLOCKS.has(child.type.name)) unsupported++;
+        });
+    });
+    return unsupported;
 }
 
 export function countOversizedTableRowsAndColumns(document: Node): number {

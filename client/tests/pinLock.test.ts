@@ -39,6 +39,7 @@ const fake = vi.hoisted(() => {
         remove: vi.fn(),
         updateUser: vi.fn(),
         onSignout: vi.fn(),
+        enqueue: vi.fn(),
         storage: {
             get: (key: string, fallback: string) => state.values.get(key) ?? fallback,
             set: (key: string, value: string) => state.values.set(key, value),
@@ -89,6 +90,7 @@ vi.mock('react', async () => ({
     useCallback: fake.useCallback,
     useEffect: fake.useEffect,
 }));
+vi.mock('providers/ToastProvider', () => ({ useToastContext: () => ({ enqueue: fake.enqueue }) }));
 vi.mock('providers/AuthProvider', () => ({
     useAuthContext: () => ({ user: fake.user, authScreenOpen: fake.authScreenOpen, updateUser: fake.updateUser }),
 }));
@@ -305,9 +307,20 @@ describe('PIN screen lock lifecycle', () => {
         let view = render();
         await settle();
         expect(view.context.locked).toBe(false);
+        fake.presence = 'idle';
+        render();
         fake.presence = 'offline';
         view = render();
-        expect(view.context.locked).toBe(true);
+        expect(view.context.locked).toBe(false);
+        expect(fake.enqueue).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                message: 'Lock screen will be activated',
+                undoLabel: 'Cancel',
+                commitOnDismiss: true,
+            }),
+        );
+        fake.enqueue.mock.lastCall?.[0].onCommit();
+        expect(render().context.locked).toBe(true);
         expect(fake.values.has('auth:pinUnlock')).toBe(false);
         fake.presence = 'online';
         view = render();

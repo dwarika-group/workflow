@@ -117,6 +117,7 @@ export function useAuthViewModel() {
             apiInterceptor.forceExpire();
             const active = readRestrictions(storage);
             storage.clear();
+            storage.set(LocalKey.auth.signedOut, 'true');
             if (Object.keys(active).length) storage.set(LocalKey.auth.restrict, JSON.stringify(active));
             restrictionsRef.current = active;
             setRestrictions(active);
@@ -153,7 +154,12 @@ export function useAuthViewModel() {
     }, []);
 
     const attemptSessionRefresh = useCallback(() => {
+        if (storage.get(LocalKey.auth.signedOut, '') === 'true') {
+            setSigninOpen(true);
+            return Promise.resolve();
+        }
         return AuthService.refreshToken().then((result) => {
+            if (storage.get(LocalKey.auth.signedOut, '') === 'true') return;
             if (result.success) {
                 applySession(result.session);
                 return;
@@ -162,7 +168,7 @@ export function useAuthViewModel() {
             apiInterceptor.forceExpire();
             setSigninOpen(true);
         });
-    }, [applySession]);
+    }, [applySession, storage]);
 
     const sessionInitRef = useRef(false);
     useEffect(() => {
@@ -186,12 +192,13 @@ export function useAuthViewModel() {
     }, [resetAuthState]);
 
     useEffect(() => {
-        apiInterceptor.setTokenRefresher(() =>
-            AuthService.refreshToken().then((r) => {
-                if (r.success) applySession(r.session);
-                return !r.success && r.networkError ? 'deferred' : r.success;
-            }),
-        );
+        apiInterceptor.setTokenRefresher(async () => {
+            if (storage.get(LocalKey.auth.signedOut, '') === 'true') return false;
+            const result = await AuthService.refreshToken();
+            if (storage.get(LocalKey.auth.signedOut, '') === 'true') return false;
+            if (result.success) applySession(result.session);
+            return !result.success && result.networkError ? 'deferred' : result.success;
+        });
 
         const unsubRateLimit = apiInterceptor.subscribeRateLimit((releasedAt, message) => {
             setRestriction('quota', {
@@ -226,7 +233,7 @@ export function useAuthViewModel() {
             unsubServerDown();
             unsubSessionExpired();
         };
-    }, [applySession, signout, setRestriction]);
+    }, [applySession, signout, setRestriction, storage]);
 
     const restriction = restrictions.server_down ?? restrictions.clock_skew ?? restrictions.quota;
     const releasedAt = useMemo(() => (restriction ? new Date(restriction.releaseAt) : null), [restriction]);
@@ -278,6 +285,7 @@ export function useAuthViewModel() {
                 return false;
             }
             storage.remove(LocalKey.auth.pinUnlock);
+            storage.remove(LocalKey.auth.signedOut);
             applySession(res.session);
             setSigninOpen(false);
             setOtpExpiresAt(undefined);

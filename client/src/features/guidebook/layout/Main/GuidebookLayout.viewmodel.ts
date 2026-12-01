@@ -43,23 +43,23 @@ export function useGuidebookViewModel() {
     const [menu, setMenu] = useState<MenuState | null>(null);
     const [loadingKey, setLoadingKey] = useState<string | null>(null);
 
-    const handlePreview = async (key: string): Promise<void> => {
+    const handlePreview = async (key: string, ready: Promise<void>): Promise<void> => {
         const meta = GUIDES.find((g) => g.key === key);
         const entry = indexData.find((e) => e.key === key);
         if (!meta || !entry) return;
         const loader = rawModules[`../../assets/${entry.file}`];
         if (!loader) return;
-        const minDelay = new Promise<void>((r) => setTimeout(r, 1000));
         try {
             const [content] = await Promise.all([
                 loader().then(async (text) => {
                     await preloadMarkdown(text);
                     return text;
                 }),
-                minDelay,
+                ready,
             ]);
             setPreview({ ...meta, content });
         } catch {
+            await ready;
             enqueue({ message: meta.type === 'changelog' ? 'Failed to load changelog' : 'Failed to load guide' });
         }
     };
@@ -67,6 +67,7 @@ export function useGuidebookViewModel() {
     const menuItems = [
         {
             id: 'preview',
+            fetchOnClick: true,
             label: 'Preview',
             icon: PreviewIcon,
             loading: loadingKey === menu?.key,
@@ -76,12 +77,12 @@ export function useGuidebookViewModel() {
 
     const handleMenuOpen = useCallback((key: string, anchor: HTMLElement) => setMenu({ key, anchor }), []);
 
-    const handleMenuClick = (menuItem: { id: string }) => {
+    const handleMenuClick = (menuItem: { id: string }, ready: Promise<void>) => {
         if (!menu) return;
         const key = menu.key;
         if (menuItem.id === 'preview') {
             setLoadingKey(key);
-            handlePreview(key).finally(() => {
+            return handlePreview(key, ready).finally(() => {
                 setMenu(null);
                 setLoadingKey(null);
             });

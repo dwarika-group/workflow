@@ -21,10 +21,10 @@ export function useCalendarViewModel(): CalendarContextValue {
     const employeeId = user?.id ?? null;
     const year = dayjs().year();
     const { minDate, maxDate } = getPlanningDateRange();
-    const rangeStart = minDate.format('YYYY-MM-DD');
     const rangeEnd = maxDate.format('YYYY-MM-DD');
-    const minYear = minDate.year();
+    const minYear = Math.max(2026, dayjs().month() === 0 ? year - 1 : minDate.year());
     const maxYear = maxDate.year();
+    const rangeStart = `${minYear}-01-01`;
 
     const [weeks, setWeeks] = useState<WeekItem[]>([]);
     const [holidays, setHolidays] = useState<HolidayItem[]>([]);

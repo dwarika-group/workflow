@@ -29,7 +29,7 @@ import { DRAWER_WIDTH, paperSx } from './MainDrawerLayout.model';
 interface MainDrawerLayoutProps {
     onSignout: () => void;
     signoutDisabled: boolean;
-    onAccount: () => Promise<void>;
+    onAccount: (ready: Promise<void>) => Promise<void>;
     accountLoading: boolean;
     pinEnabled?: boolean;
     onLock?: () => void;
@@ -159,7 +159,7 @@ export default memo(function MainDrawerLayout({
                         icon: BuildIcon,
                         disabled: true,
                     },
-                    { id: 'account', label: 'Preview', icon: ViewIcon, loading: accountLoading },
+                    { id: 'account', fetchOnClick: true, label: 'Preview', icon: ViewIcon, loading: accountLoading },
                     {
                         id: 'locking',
                         label: 'Locking',
@@ -183,11 +183,11 @@ export default memo(function MainDrawerLayout({
                           ]
                         : []),
                 ]}
-                onClick={(item) => {
+                onClick={(item, ready) => {
                     if (item.disabled || item.loading || accountLoading || (item.id === 'signout' && signoutDisabled))
                         return;
                     if (item.id === 'account') {
-                        void onAccount().finally(() => {
+                        return onAccount(ready).finally(() => {
                             setAccountAnchor(null);
                             if (!isDesktop) onClose();
                         });

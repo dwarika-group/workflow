@@ -39,13 +39,13 @@ export const createManyTasksForBlueprint = (data: Prisma.ChecklistTaskCreateMany
 export const touchBlueprint = (id: string, client: Client = prisma) =>
     client.checklistTaskRepeating.update({ where: { id }, data: {} });
 
-export const findTodaysBlueprintTasks = (
+export const findCreatedBlueprintTasks = (
     recurringId: string,
-    todayUTC: Date,
+    dates: Date[],
     client: Client = prisma,
 ): Promise<TaskRow[]> =>
     client.checklistTask.findMany({
-        where: { repeating_id: recurringId, planned_at: todayUTC },
+        where: { repeating_id: recurringId, planned_at: { in: dates } },
         select: SEARCH_TASK_SELECT,
     });
 

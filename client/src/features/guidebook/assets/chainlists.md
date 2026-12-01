@@ -82,7 +82,7 @@ Doer Access is set when the project is modified in Pipelines. If it changes whil
 The view has three parts:
 
 - **Left:** the project's details. These are the project name, the name of the blueprint you are viewing, and the blueprint tabs (Chapter 6).
-- **Top:** the chain of steps.
+- **Top:** the chain of steps. Drag a step card left or right with your mouse to scroll the timeline. A blue question mark on a step shows that it does not have a planned date yet.
 - **Below:** a grid of step cards. There is one row per submission and one column per step.
 
 Rows are listed by serial number, highest first. Rows that share a serial number, such as linked entries for the same parent row, are listed newest first. See 3.3 to reverse this.
@@ -91,7 +91,7 @@ Each row starts with its own **Start Card**. It shows:
 
 - the row's serial number (`#N`);
 - a **Timestamp** for when the row was created;
-- the row's own form answers.
+- the row's own form answers. You can select and copy each answer or the serial number with **Ctrl+A** or **Cmd+A** after selecting text in that cell.
 
 Next to the Start Card:
 
@@ -612,7 +612,7 @@ Resolving a task here works exactly like resolving it in the Timeline grid.
 - The 30-second undo window applies (4.1). **Undo** brings the card back.
 - Workspace shows only pending work. It never shows a history of what is already done.
 
-Workspace has its own search and the same **Filter results** options as the Timeline (3.3). More tasks load as you scroll.
+Workspace has its own search and the same **Filter results** options as the Timeline (3.3). More tasks load as you scroll. Select text in a form answer and use **Ctrl+A** or **Cmd+A** to select that whole answer.
 
 The search (**Search workspaces…**) matches any part of:
 

@@ -395,7 +395,7 @@ const readLockedTask = async (tx: Prisma.TransactionClient, id: string) => {
     await lockTask(tx, id);
     return tx.chainlistRowTask.findUnique({
         where: { id },
-        select: { attachments: true, completed_at: true, cancelled_at: true },
+        select: { attachments: true, completed_at: true, cancelled_at: true, planned_at: true, doer_id: true },
     });
 };
 
@@ -535,14 +535,14 @@ export const resolveTaskWithCascade = (
     field: 'completed_at' | 'cancelled_at',
     at: Date,
     ctx: CascadeContext,
+    expectedDoerId: string | null,
     settleAttachments: (attachments: TaskAttachment[]) => TaskAttachment[] | undefined,
 ) =>
     withCascadeTransaction(async (tx, state) => {
         const locked = await readLockedTask(tx, id);
-        const attachments =
-            locked && !locked.completed_at && !locked.cancelled_at
-                ? settleAttachments(attachmentsOf(locked))
-                : undefined;
+        if (!locked || locked.completed_at || locked.cancelled_at) throw err('Task has already been resolved.', 409);
+        if (!locked.planned_at || locked.doer_id !== expectedDoerId) throw err('Task assignment has changed.', 409);
+        const attachments = settleAttachments(attachmentsOf(locked));
         const result = await tx.chainlistRowTask.updateMany({
             where: { id, completed_at: null, cancelled_at: null },
             data: {
@@ -595,6 +595,8 @@ export const findTaskForChooseDoer = (id: string) =>
                 project_id: true,
                 blueprint_id: true,
                 planned_at: true,
+                completed_at: true,
+                cancelled_at: true,
                 returned_at: true,
                 project: { select: { name: true } },
                 blueprint: { select: { name: true } },
@@ -678,11 +680,15 @@ export const findLastExecutedStepState = (rowId: string, position: number) =>
         })
         .then((task) => task && withTaskStepSettings(task));
 
-export const resolveChooseDoor = (id: string, doerChoice: DoerChoice, ctx: CascadeContext) =>
+export const resolveTaskDoerChoice = (id: string, doerChoice: DoerChoice, ctx: CascadeContext) =>
     withCascadeTransaction(async (tx, state) => {
-        await chooseTaskDoer(tx, { ...ctx, taskId: id }, doerChoice, state);
+        const task = await readLockedTask(tx, id);
+        if (!task || task.completed_at || task.cancelled_at) throw err('Task has already been resolved.', 409);
+        await chooseTaskDoer(tx, { ...ctx, taskId: id, plannedAt: task.planned_at ?? undefined }, doerChoice, state);
         reconcileCascadeRows(state);
         return {
+            previousDoerId: task.doer_id,
+            wasAssigned: task.planned_at !== null,
             tasks: dedupeTasks(state.updated),
             notifications: state.notifications,
             newRows: state.newRows,

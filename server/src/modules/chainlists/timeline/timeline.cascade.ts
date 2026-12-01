@@ -194,11 +194,10 @@ export function reconcileCascadeRows(state: CascadeState): void {
     if (state.modifiedRow) state.modifiedRow = { ...state.modifiedRow, row: patchRow(state.modifiedRow.row) };
 }
 
-export async function activateStep(tx: Client, ctx: CascadeContext, state: CascadeState): Promise<void> {
+function queueStepDoerNotification(ctx: CascadeContext, state: CascadeState, chosenDoerId?: string | null) {
     const step = ctx.step!;
-
     if (step.setting_notify_doers) {
-        const doerIds = ctx.chosenDoerId ? [ctx.chosenDoerId] : step.doers.map((d) => d.doer_id);
+        const doerIds = chosenDoerId ? [chosenDoerId] : step.doers.map((d) => d.doer_id);
         if (doerIds.length > 0) {
             state.notifications.push(
                 buildNotification({
@@ -211,6 +210,12 @@ export async function activateStep(tx: Client, ctx: CascadeContext, state: Casca
             );
         }
     }
+}
+
+export async function activateStep(tx: Client, ctx: CascadeContext, state: CascadeState): Promise<void> {
+    const step = ctx.step!;
+
+    queueStepDoerNotification(ctx, state, ctx.chosenDoerId);
 
     const { chosenDoerId: _chosenDoerId, ...forwardCtx } = ctx;
 
@@ -253,35 +258,35 @@ export async function chooseTaskDoer(
     doerChoice: DoerChoice,
     state: CascadeState,
 ): Promise<void> {
-    const scheduledAt = await computeNextPlannedAt(
-        ctx.step!,
-        ctx.previousPlannedAt!,
-        ctx.previousResolvedAt!,
-        ctx.formData,
-    );
+    const pending = { id: ctx.taskId, completed_at: null, cancelled_at: null };
 
     if (doerChoice.choice !== 'SKIP') {
         const doerId = doerChoice.choice === 'DOER' ? doerChoice.employee_id : null;
+        const firstAssignment = ctx.plannedAt === undefined;
+        const scheduledAt =
+            ctx.plannedAt ??
+            (await computeNextPlannedAt(ctx.step!, ctx.previousPlannedAt!, ctx.previousResolvedAt!, ctx.formData));
         const result = await tx.chainlistRowTask.updateMany({
-            where: { id: ctx.taskId, planned_at: null },
-            data: { planned_at: scheduledAt, doer_id: doerId, cancelled_at: null, returned_at: null },
+            where: pending,
+            data: { planned_at: scheduledAt, doer_id: doerId, returned_at: null },
         });
-        if (result.count === 0) throw err('Step has already been assigned.', 409);
+        if (result.count === 0) throw err('Task has already been resolved.', 409);
         const updated = await tx.chainlistRowTask.findUniqueOrThrow({
             where: { id: ctx.taskId },
             select: TASK_SELECT,
         });
         state.updated.push(updated);
-        await activateStep(tx, { ...ctx, plannedAt: scheduledAt, chosenDoerId: doerId }, state);
+        if (firstAssignment) await activateStep(tx, { ...ctx, plannedAt: scheduledAt, chosenDoerId: doerId }, state);
+        else queueStepDoerNotification(ctx, state, doerId);
         return;
     }
 
     const skippedAt = new Date();
     const skipResult = await tx.chainlistRowTask.updateMany({
-        where: { id: ctx.taskId, planned_at: null },
-        data: { cancelled_at: skippedAt, returned_at: null },
+        where: pending,
+        data: { planned_at: null, doer_id: null, cancelled_at: skippedAt, returned_at: null },
     });
-    if (skipResult.count === 0) throw err('Step has already been assigned.', 409);
+    if (skipResult.count === 0) throw err('Task has already been resolved.', 409);
     const skipped = await tx.chainlistRowTask.findUniqueOrThrow({ where: { id: ctx.taskId }, select: TASK_SELECT });
     const step = ctx.step!;
     const action = step.setting_async_mode ? 'CONTINUE_NEXT' : step.setting_skip_action;

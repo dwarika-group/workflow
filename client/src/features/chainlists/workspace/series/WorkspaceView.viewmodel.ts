@@ -5,6 +5,7 @@ import type { PaginationMeta } from 'utils/pagination';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
+import { useIdSet } from 'hooks/useIdSet';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -84,6 +85,7 @@ export function useWorkspaceViewModel({
     const [tasksByBlueprint, setTasksByBlueprint] = useState<Record<string, TasksBucket>>({});
     const [searchResults, setSearchResults] = useState<TasksBucket | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const { ids: pendingDoerChoices, add: startDoerChoice, remove: finishDoerChoice } = useIdSet();
     const fetchedBlueprintIdsRef = useRef<Set<string>>(new Set());
     const filtersRef = useRef(filters);
     useEffect(() => {
@@ -347,11 +349,18 @@ export function useWorkspaceViewModel({
     useSocketEvents(
         {
             'chainlists:timeline:task:resolve': ({ tasks }) => {
+                const chooserIds = new Set(
+                    [...Object.values(tasksByBlueprint), ...(searchResults ? [searchResults] : [])]
+                        .flatMap(({ tasks }) => tasks)
+                        .filter((task) => task.can_choose_doer ?? task.planned_at === null)
+                        .map((task) => task.id),
+                );
                 const resolvedTaskIds = new Set(
                     tasks
                         .filter((t) => {
-                            if (t.resolution !== null || t.planned_at === null) return true;
-                            if (t.chosen_doer_id === null) return false;
+                            if (t.resolution !== null) return true;
+                            if (chooserIds.has(t.id)) return false;
+                            if (t.planned_at === null) return true;
                             const blueprint = blueprints.find((b) => b.id === t.blueprint_id);
                             return !isEligibleForNewTask(
                                 blueprint,
@@ -372,12 +381,23 @@ export function useWorkspaceViewModel({
                         (task) => stillActiveById.has(task.id),
                         (task) => {
                             const update = stillActiveById.get(task.id)!;
-                            return { ...task, remarks: update.remarks, attachments: update.attachments };
+                            return {
+                                ...task,
+                                planned_at: update.planned_at,
+                                chosen_doer_id: update.chosen_doer_id,
+                                can_choose_doer: chooserIds.has(task.id),
+                                remarks: update.remarks,
+                                attachments: update.attachments,
+                            };
                         },
                     );
                 }
             },
             'chainlists:timeline:row:modify': ({ row }) => {
+                const activeIds = new Set(
+                    row.points.filter((point) => point.resolution === null).map((point) => point.id),
+                );
+                dropTasks((task) => task.row_id === row.id && !activeIds.has(task.id));
                 patchTasks(
                     (task) => task.row_id === row.id,
                     (task) => ({ ...task, form_data: row.form_data }),
@@ -398,6 +418,7 @@ export function useWorkspaceViewModel({
                     step_id: task.step_id,
                     step_name: task.step_name,
                     planned_at: task.planned_at,
+                    chosen_doer_id: task.chosen_doer_id,
                     duration: task.duration,
                     setting_file_upload: task.setting_file_upload,
                     setting_remarks: task.setting_remarks,
@@ -462,7 +483,7 @@ export function useWorkspaceViewModel({
                 );
             },
         },
-        [blueprints, employeeId],
+        [blueprints, employeeId, tasksByBlueprint, searchResults],
     );
 
     const openDialog = () => setDialogOpen(true);
@@ -585,20 +606,56 @@ export function useWorkspaceViewModel({
 
     const chooseDoer = useCallback(
         (taskId: string, doerChoice: DoerChoice) => {
-            if (!selectedBlueprintId) return;
+            if (!selectedBlueprintId || pendingDoerChoices.has(taskId)) return;
             const blueprintId = selectedBlueprintId;
             const bucket = searchQuery ? searchResults : tasksByBlueprint[blueprintId];
             const task = bucket?.tasks.find((t) => t.id === taskId);
-            if (!task) return;
+            if (!task || !(task.can_choose_doer ?? task.planned_at === null)) return;
 
-            removeTaskWithUndo(
-                blueprintId,
-                task,
-                () => ChainlistService.chooseTaskDoer(task.project_id, taskId, doerChoice),
-                'Failed to assign doer',
-            );
+            const commit = () => ChainlistService.chooseTaskDoer(task.project_id, taskId, doerChoice);
+            if (doerChoice.choice === 'SKIP') {
+                removeTaskWithUndo(blueprintId, task, commit, 'Failed to skip step');
+                return;
+            }
+
+            startDoerChoice(taskId);
+            enqueue({
+                message:
+                    doerChoice.choice === 'EVERYONE' ? 'Step will be assigned to everyone' : 'Doer will be assigned',
+                undo: true,
+                onUndo: () => finishDoerChoice(taskId),
+                onCommit: async () => {
+                    try {
+                        const { tasks } = await commit();
+                        const updated = tasks.find((item) => item.id === taskId);
+                        if (updated?.resolution === null) {
+                            patchActiveTask(blueprintId, taskId, (current) => ({
+                                ...current,
+                                planned_at: updated.planned_at,
+                                chosen_doer_id: updated.chosen_doer_id,
+                                can_choose_doer: true,
+                            }));
+                        }
+                    } catch (error) {
+                        enqueue({ message: failureMessage(error, 'Failed to assign doer'), immediate: true });
+                    } finally {
+                        finishDoerChoice(taskId);
+                    }
+                },
+            });
         },
-        [selectedBlueprintId, searchQuery, tasksByBlueprint, searchResults, removeTaskWithUndo],
+        [
+            selectedBlueprintId,
+            searchQuery,
+            tasksByBlueprint,
+            searchResults,
+            removeTaskWithUndo,
+            pendingDoerChoices,
+            startDoerChoice,
+            finishDoerChoice,
+            enqueue,
+            patchActiveTask,
+        ],
     );
 
     const uploadTaskFiles = useCallback(
@@ -710,6 +767,7 @@ export function useWorkspaceViewModel({
         uploadTaskFiles,
         saveRemarks,
         chooseDoer,
+        pendingDoerChoices,
         deleteTaskAttachment,
         deleteFormPhoto,
         removeRow,

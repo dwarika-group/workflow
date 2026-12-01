@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { buildYearWhere, getDateTokens, matchesAny } from 'util/search.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { emitToAll } from 'core/emitter';
@@ -9,12 +10,7 @@ import { isResolutionBlocked } from 'util/fileUpload.util';
 import { readStepSettings } from 'util/settings.util';
 import type { WorkspaceTaskRow } from './workspace.model';
 import type { WorkspaceTasksResult } from './workspace.types';
-import {
-    findChooseDoerCandidates,
-    findChosenDoerIds,
-    findPendingTasksForBlueprints,
-    findWorkspaceTasksByIds,
-} from './workspace.model';
+import { findChooseDoerCandidates, findPendingTasksForBlueprints, findWorkspaceTasksByIds } from './workspace.model';
 import { findVisibleRootBlueprintIds } from 'modules/chainlists/chainlists.model';
 import {
     findLinkEdges,
@@ -25,7 +21,7 @@ import {
 import { wasPreviousStepContinued } from 'modules/chainlists/timeline/timeline.service';
 import { buildLinkGraph, findReachableIds } from 'modules/chainlists/timeline/timeline.reachability';
 import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
-import { shapeBroadcastWorkspaceTask, shapeWorkspaceTask } from './workspace.view';
+import { shapeWorkspaceTask } from './workspace.view';
 
 const requireBlueprintDoer = async (blueprintId: string, employeeId: string): Promise<void> => {
     const visibleRootIds = await findVisibleRootBlueprintIds(employeeId);
@@ -37,8 +33,12 @@ const resolveDescendantBlueprintIds = async (rootBlueprintId: string): Promise<s
     return findReachableIds(buildLinkGraph(edges), rootBlueprintId);
 };
 
-const findChooseDoerPendingRows = async (blueprintIds: string[], employeeId: string): Promise<WorkspaceTaskRow[]> => {
-    const candidates = await findChooseDoerCandidates(blueprintIds, employeeId);
+const findChooseDoerTaskIds = async (
+    blueprintIds: string[],
+    employeeId: string,
+    extraWhere?: Prisma.ChainlistRowTaskWhereInput,
+): Promise<string[]> => {
+    const candidates = await findChooseDoerCandidates(blueprintIds, employeeId, extraWhere);
     if (candidates.length === 0) return [];
 
     const previousStates = await Promise.all(
@@ -63,14 +63,12 @@ const findChooseDoerPendingRows = async (blueprintIds: string[], employeeId: str
         deciders.filter((decider) => !decider.doer_id).map((decider) => decider.step_id),
         employeeId,
     );
-    const authorizedIds = continued
+    return continued
         .filter((_, i) => {
             const decider = deciders[i]!;
             return decider.doer_id ? decider.doer_id === employeeId : doerStepIds.has(decider.step_id);
         })
         .map((entry) => entry.candidate.id);
-
-    return authorizedIds.length > 0 ? findWorkspaceTasksByIds(authorizedIds) : [];
 };
 
 const matchesRowTerm = (row: WorkspaceTaskRow['row'], term: string): boolean => {
@@ -122,11 +120,32 @@ const findPendingWorkspaceRows = async (
     year: number | null,
 ) => {
     const blueprintIds = await resolveDescendantBlueprintIds(blueprintId);
-    const [rows, chooseDoerRows] = await Promise.all([
-        findPendingTasksForBlueprints(blueprintIds, employeeId, buildYearWhere(year, 'planned_at'), order),
-        findChooseDoerPendingRows(blueprintIds, employeeId),
+    const plannedYear = buildYearWhere(year, 'planned_at');
+    const [rows, chooseDoerIds] = await Promise.all([
+        findPendingTasksForBlueprints(blueprintIds, employeeId, plannedYear, order),
+        findChooseDoerTaskIds(blueprintIds, employeeId, year ? { OR: [{ planned_at: null }, plannedYear] } : undefined),
     ]);
-    return [...chooseDoerRows, ...rows];
+    const present = new Set(rows.map(({ id }) => id));
+    const missingIds = chooseDoerIds.filter((id) => !present.has(id));
+    const choiceRows = missingIds.length ? await findWorkspaceTasksByIds(missingIds) : [];
+    const direction = order === 'OLDEST' ? 1 : -1;
+    return [...rows, ...choiceRows].sort((a, b) => {
+        if ((a.planned_at === null) !== (b.planned_at === null)) return a.planned_at === null ? -1 : 1;
+        return (
+            direction * ((a.planned_at?.getTime() ?? 0) - (b.planned_at?.getTime() ?? 0)) || a.id.localeCompare(b.id)
+        );
+    });
+};
+
+const includeChoiceAccess = async (items: ReturnType<typeof shapeWorkspaceTask>[], employeeId: string) => {
+    const choices = items.filter((task) => task.setting_choose_doer);
+    if (!choices.length) return items;
+    const allowed = new Set(
+        await findChooseDoerTaskIds([...new Set(choices.map((task) => task.blueprint_id))], employeeId, {
+            id: { in: choices.map((task) => task.id) },
+        }),
+    );
+    return items.map((task) => (allowed.has(task.id) ? { ...task, can_choose_doer: true } : task));
 };
 
 export const fetchWorkspaceTasks = async (
@@ -152,7 +171,7 @@ export const fetchWorkspaceTasks = async (
         shape: shapeWorkspaceTask,
     });
 
-    return { tasks: items, pagination };
+    return { tasks: await includeChoiceAccess(items, employeeId), pagination };
 };
 
 export const queryWorkspaceTasks = async (
@@ -183,21 +202,16 @@ export const queryWorkspaceTasks = async (
         shape: shapeWorkspaceTask,
     });
 
-    return { tasks: items, pagination };
+    return { tasks: await includeChoiceAccess(items, employeeId), pagination };
 };
 
 export const broadcastNewWorkspaceTasks = async (taskIds: string[]): Promise<void> => {
     if (taskIds.length === 0) return;
     try {
-        const [rows, chosenDoerRows] = await Promise.all([
-            findWorkspaceTasksByIds(taskIds),
-            findChosenDoerIds(taskIds),
-        ]);
-        const chosenDoerById = new Map(chosenDoerRows.map((t) => [t.id, t.doer_id]));
+        const rows = await findWorkspaceTasksByIds(taskIds);
         rows.forEach((row) => {
             if (!row.row || !row.project || !row.blueprint || !row.step) return;
-            const task = shapeBroadcastWorkspaceTask(row, chosenDoerById.get(row.id) ?? null);
-            emitToAll('chainlists:workspace:task:create', { task });
+            emitToAll('chainlists:workspace:task:create', { task: shapeWorkspaceTask(row) });
         });
     } catch (e) {
         logger.warn(`[Workspace] Could not broadcast new tasks: ${(e as Error).message}`);

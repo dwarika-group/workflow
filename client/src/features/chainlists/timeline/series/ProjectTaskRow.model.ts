@@ -139,6 +139,7 @@ export interface StepCardTraits {
     isActive: boolean;
     canAct: boolean;
     canChooseDoer: boolean;
+    canManageDoer: boolean;
 }
 
 const getJumpTargetStepId = (step: ChainlistStep, point: TaskPoint): string | null => {
@@ -207,13 +208,12 @@ export const getStepCardTraits = (
             ({ step: earlierStep, point: earlierPoint }) =>
                 !earlierStep.setting_utility_mode && earlierPoint.planned_at !== null,
         );
-    const canChooseDoer =
+    const isPreviousDoer =
         !!currentEmployeeId &&
         !!lastExecuted &&
         (lastExecuted.point.chosen_doer_id
             ? lastExecuted.point.chosen_doer_id === currentEmployeeId
-            : (lastExecuted.step.doer_ids ?? []).includes(currentEmployeeId)) &&
-        !isStepSwapPending;
+            : (lastExecuted.step.doer_ids ?? []).includes(currentEmployeeId));
 
     const reachedByJump = earlierPoints.some(
         ({ step: earlierStep, point: earlierPoint }) => getJumpTargetStepId(earlierStep, earlierPoint) === step.id,
@@ -257,7 +257,9 @@ export const getStepCardTraits = (
               ? 'link'
               : 'normal';
 
-    return { variant, isActive, canAct, canChooseDoer };
+    const canManageDoer =
+        traits.chooseDoer && point.resolution === null && (isActive || isPendingAssignment) && isPreviousDoer;
+    return { variant, isActive, canAct, canChooseDoer: canManageDoer && !isStepSwapPending, canManageDoer };
 };
 
 export const countActionablePoints = (

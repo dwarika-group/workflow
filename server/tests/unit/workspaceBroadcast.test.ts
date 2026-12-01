@@ -19,7 +19,6 @@ vi.mock('modules/chainlists/workspace/workspace.model', async (importOriginal) =
         if (reads.fail) throw new Error('database unavailable');
         return reads.tasks;
     },
-    findChosenDoerIds: async () => [],
 }));
 
 import { broadcastNewWorkspaceTasks } from 'modules/chainlists/workspace/workspace.service';

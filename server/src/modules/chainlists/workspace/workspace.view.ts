@@ -8,6 +8,8 @@ export const shapeWorkspaceTask = (t: WorkspaceTaskRow) => {
         step_id: t.step_id,
         step_name: t.step.name,
         planned_at: t.planned_at,
+        chosen_doer_id: t.doer_id ?? null,
+        setting_choose_doer: settings.setting_choose_doer,
         duration: t.step.duration,
         setting_file_upload: settings.setting_file_upload,
         setting_remarks: settings.setting_remarks,
@@ -24,8 +26,3 @@ export const shapeWorkspaceTask = (t: WorkspaceTaskRow) => {
         blueprint_name: t.blueprint.name,
     };
 };
-
-export const shapeBroadcastWorkspaceTask = (t: WorkspaceTaskRow, chosenDoerId: string | null) => ({
-    ...shapeWorkspaceTask(t),
-    chosen_doer_id: chosenDoerId,
-});

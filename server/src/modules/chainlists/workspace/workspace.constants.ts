@@ -6,7 +6,7 @@ export const WORKSPACE_LIST_IDS_KEY = (
     scope: string,
     order: string,
     year: number | null,
-): string => `chainlists:workspace:list:${blueprintId}:${scope}:${order}:${year ?? 'all'}`;
+): string => `chainlists:workspace:list:${blueprintId}:${scope}:${order}:${year ?? 'all'}:v5`;
 export const WORKSPACE_SEARCH_IDS_KEY = (
     blueprintId: string,
     scope: string,
@@ -14,7 +14,7 @@ export const WORKSPACE_SEARCH_IDS_KEY = (
     year: number | null,
     term: string,
 ): string =>
-    `chainlists:workspace:search:${blueprintId}:${scope}:${order}:${year ?? 'all'}:${encodeURIComponent(term)}`;
+    `chainlists:workspace:search:${blueprintId}:${scope}:${order}:${year ?? 'all'}:${encodeURIComponent(term)}:v5`;
 
 export { REDIS_TTL, PAGE_SIZE };
 
@@ -25,6 +25,7 @@ export const WORKSPACE_TASK_SELECT = {
     project_id: true,
     blueprint_id: true,
     planned_at: true,
+    doer_id: true,
     attachments: true,
     remarks: true,
     step: {

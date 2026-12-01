@@ -14,6 +14,7 @@ interface WorkspaceTaskItemProps {
     task: WorkspaceTask;
     canWrite: boolean;
     writeDisabled?: boolean;
+    doerChoicePending?: boolean;
     step: ChainlistStep | undefined;
     stepNumber: number;
     index: number;
@@ -30,6 +31,7 @@ export default memo(function WorkspaceTaskItem({
     task,
     canWrite,
     writeDisabled,
+    doerChoicePending,
     step,
     stepNumber,
     index,
@@ -95,6 +97,7 @@ export default memo(function WorkspaceTaskItem({
                     task={task}
                     canWrite={canWrite}
                     writeDisabled={writeDisabled}
+                    doerChoicePending={doerChoicePending}
                     step={step}
                     stepNumber={stepNumber}
                     onResolve={onResolve}

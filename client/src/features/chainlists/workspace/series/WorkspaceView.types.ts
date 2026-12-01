@@ -15,6 +15,8 @@ export interface WorkspaceTask {
     step_id: string;
     step_name: string;
     planned_at: string | null;
+    chosen_doer_id?: string | null;
+    can_choose_doer?: boolean;
     duration: number;
     setting_file_upload: ChainlistFileUpload;
     setting_remarks: boolean;

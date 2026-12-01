@@ -1,10 +1,14 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import Module from 'node:module';
 import { prisma } from 'config/database.config';
 import { assignTaskDoer, resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
+import { fetchWorkspaceTasks } from 'modules/chainlists/workspace/workspace.service';
 import { analyzeEmployee } from 'modules/performance/analyze/analyze.service';
 import { createScope, createBlueprint, createEmployee, createProject, createRow } from '../fixtures';
 import type { StepSpec } from '../fixtures';
+
+const notifications = vi.hoisted(() => vi.fn(async (_data: { doerIds: string[] }) => undefined));
+vi.mock('modules/chainlists/timeline/timeline.notify', () => ({ notifyDoers: notifications }));
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -30,6 +34,7 @@ afterAll(() => {
 });
 
 afterEach(async () => {
+    notifications.mockClear();
     await scope.cleanup();
     scope = createScope();
 });
@@ -44,7 +49,7 @@ const awaitingDoerChoice = async (label: string, lastStep: StepSpec = {}) => {
     const blueprint = await createBlueprint(
         scope,
         label,
-        [{}, { chooseDoer: true, doerIds: [first.id, second.id] }, lastStep],
+        [{}, { chooseDoer: true, notifyDoers: true, doerIds: [first.id, second.id] }, lastStep],
         lead.id,
     );
     const project = await createProject(scope, blueprint.id, label);
@@ -54,7 +59,7 @@ const awaitingDoerChoice = async (label: string, lastStep: StepSpec = {}) => {
         blueprint.steps.map((s) => s.id),
         (i) => (i === 0 ? { planned: ago(4 * HOUR), completed: ago(3 * HOUR) } : {}),
     );
-    return { lead, first, second, row };
+    return { lead, first, second, row, blueprint };
 };
 
 const taskState = (taskId: string) =>
@@ -88,6 +93,48 @@ describe('Choose Doer: Everyone', () => {
         await resolveTaskSubmission(row.tasks[1]!.id, 'COMPLETED', second.id);
 
         expect((await taskState(row.tasks[1]!.id)).completed_at).not.toBeNull();
+    });
+
+    it('keeps the Workspace chooser open after reassignment and notifies only the selected doers', async () => {
+        const { lead, first, second, row, blueprint } = await awaitingDoerChoice('reassign doer');
+        const id = row.tasks[1]!.id;
+        const choose = (employee_id: string) => assignTaskDoer(id, { choice: 'DOER', employee_id }, lead.id);
+        await choose(first.id);
+        const original = await taskState(id);
+        await choose(second.id);
+
+        expect(await taskState(id)).toMatchObject({ planned_at: original.planned_at, doer_id: second.id });
+        const mine = await fetchWorkspaceTasks(blueprint.id, lead.id);
+        expect(mine.tasks).toContainEqual(
+            expect.objectContaining({ id, can_choose_doer: true, chosen_doer_id: second.id }),
+        );
+        const previous = await fetchWorkspaceTasks(blueprint.id, first.id);
+        expect(previous.tasks.some((task) => task.id === id)).toBe(false);
+        const assigned = await fetchWorkspaceTasks(blueprint.id, second.id);
+        expect(assigned.tasks.find((task) => task.id === id)).not.toHaveProperty('can_choose_doer');
+
+        await assignEveryone(id, lead.id);
+        expect(notifications.mock.calls.map(([message]) => message.doerIds)).toEqual([
+            [first.id],
+            [second.id],
+            expect.arrayContaining([first.id, second.id]),
+        ]);
+
+        await resolveTaskSubmission(id, 'COMPLETED', first.id);
+        await expect(assignEveryone(id, lead.id)).rejects.toMatchObject({ code: 409 });
+        expect((await fetchWorkspaceTasks(blueprint.id, lead.id)).tasks.some((task) => task.id === id)).toBe(false);
+    });
+
+    it('allows the previous doer to skip an assigned step and does not reopen it', async () => {
+        const { lead, first, row } = await awaitingDoerChoice('skip assigned');
+        const id = row.tasks[1]!.id;
+        await assignTaskDoer(id, { choice: 'DOER', employee_id: first.id }, lead.id);
+        await expect(assignEveryone(id, first.id)).rejects.toMatchObject({ code: 403 });
+        await assignTaskDoer(id, { choice: 'SKIP' }, lead.id);
+        expect(await taskState(id)).toMatchObject({ planned_at: null, doer_id: null, cancelled_at: expect.any(Date) });
+        expect((await taskState(row.tasks[2]!.id)).planned_at).not.toBeNull();
+        await expect(assignEveryone(id, lead.id)).rejects.toMatchObject({ code: 409 });
+        expect(notifications).toHaveBeenCalledTimes(1);
     });
 
     it('scores the step for every doer of the step', async () => {

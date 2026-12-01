@@ -1,27 +1,19 @@
-import { Fragment, memo, useRef, useState } from 'react';
+import { Fragment, memo, useRef } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { Box, CircularProgress, Divider, Typography } from '@mui/material';
 import PlannedIcon from '@mui/icons-material/QuestionMarkTwoTone';
 import CheckIcon from '@mui/icons-material/CheckTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import SkipIcon from '@mui/icons-material/SkipNextTwoTone';
-import EveryoneIcon from '@mui/icons-material/GroupAddTwoTone';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
 import { APP_SPACING } from 'config/theme';
-import { TooltipButton, ConfirmDialog } from 'components';
+import { TooltipButton } from 'components';
 import { PlainTextEditor, usePlainTextEditor } from 'components/PlainTextEditor';
-import { EmployeePicker, OptionPicker } from 'components';
-import type { Employee } from 'providers/EmployeeProvider';
+import { OptionPicker } from 'components';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { useConfirmAction } from 'features/chainlists/shared/hooks/useConfirmAction';
-import {
-    EVERYONE,
-    EVERYONE_LABEL,
-    toDoerChoice,
-    doerPickConfirmMessage,
-} from 'features/chainlists/shared/utility/doerChoice';
-import type { DoerPick } from 'features/chainlists/shared/utility/doerChoice';
+import { EVERYONE, EVERYONE_LABEL } from 'features/chainlists/shared/utility/doerChoice';
+import { DoerChoiceControls } from 'features/chainlists/shared/series/DoerChoiceControls';
 import { useTaskAttachmentsViewModel } from './TaskAttachments.viewmodel';
 import {
     formatTimelineDate,
@@ -117,18 +109,6 @@ const PendingAssignmentCard = memo(function PendingAssignmentCard({
     canChooseDoer: boolean;
     onChoose: (doerChoice: DoerChoice) => void;
 }) {
-    const [selectedDoer, setSelectedDoer] = useState<Employee | null>(null);
-    const doerConfirm = useConfirmAction<DoerPick>((pick) => onChoose(toDoerChoice(pick)));
-    const choiceBoxSx = {
-        ...actionIconBoxSx,
-        ...(canChooseDoer && { '&:hover': { borderColor: 'text.primary' } }),
-    };
-
-    const handleCancel = () => {
-        setSelectedDoer(null);
-        doerConfirm.cancel();
-    };
-
     return (
         <Box
             sx={{
@@ -145,48 +125,7 @@ const PendingAssignmentCard = memo(function PendingAssignmentCard({
                 bgcolor: 'searchBar.background',
             }}
         >
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-                <EmployeePicker
-                    pickerMode="single"
-                    required
-                    label="Doer"
-                    value={selectedDoer}
-                    onChange={(emp) => {
-                        setSelectedDoer(emp);
-                        if (emp) doerConfirm.request(emp);
-                    }}
-                    filterIds={step.doer_ids ?? []}
-                    filterType="whitelist"
-                    filterMode="removed"
-                    disabled={!canChooseDoer}
-                />
-            </Box>
-            <Box component="span" sx={choiceBoxSx}>
-                <TooltipButton
-                    label="Distribute"
-                    aria-label="distribute step"
-                    onClick={() => doerConfirm.request(EVERYONE)}
-                    disabled={!canChooseDoer}
-                >
-                    <EveryoneIcon />
-                </TooltipButton>
-            </Box>
-            <Box component="span" sx={choiceBoxSx}>
-                <TooltipButton
-                    label="Skip"
-                    aria-label="skip step"
-                    onClick={() => doerConfirm.request(null)}
-                    disabled={!canChooseDoer}
-                >
-                    <SkipIcon />
-                </TooltipButton>
-            </Box>
-            <ConfirmDialog
-                isOpen={doerConfirm.pending !== null}
-                description={doerPickConfirmMessage(doerConfirm.pending?.value)}
-                onCancel={handleCancel}
-                onConfirm={doerConfirm.confirm}
-            />
+            <DoerChoiceControls doerIds={step.doer_ids ?? []} disabled={!canChooseDoer} onChoose={onChoose} />
         </Box>
     );
 });
@@ -382,6 +321,8 @@ const NormalCard = memo(function NormalCard({
     cardWidth,
     isActive,
     canAct,
+    canManageDoer,
+    onChooseDoer,
     canWrite,
     writeDisabled,
     isStepSwapPending,
@@ -395,6 +336,8 @@ const NormalCard = memo(function NormalCard({
     cardWidth: number;
     isActive: boolean;
     canAct: boolean;
+    canManageDoer: boolean;
+    onChooseDoer: (choice: DoerChoice) => void;
     canWrite: boolean;
     writeDisabled?: boolean;
     isStepSwapPending: boolean;
@@ -561,7 +504,18 @@ const NormalCard = memo(function NormalCard({
                         />
                     </>
                 )}
-                {traits.chooseDoer && (
+                {canManageDoer && (
+                    <Box sx={{ width: DOER_FIELD_WIDTH, flexShrink: 0 }}>
+                        <DoerChoiceControls
+                            doerIds={step.doer_ids ?? []}
+                            chosenDoerId={point.chosen_doer_id}
+                            assigned
+                            disabled={isStepSwapPending}
+                            onChoose={onChooseDoer}
+                        />
+                    </Box>
+                )}
+                {traits.chooseDoer && !canManageDoer && (
                     <OptionPicker
                         sx={{
                             width: DOER_FIELD_WIDTH,
@@ -687,6 +641,8 @@ export default memo(function ProjectTaskRow({
                                         cardWidth={cardWidth}
                                         isActive={cardTraits.isActive}
                                         canAct={cardTraits.canAct}
+                                        canManageDoer={cardTraits.canManageDoer}
+                                        onChooseDoer={(choice) => onChooseDoer(row.id, pointIndex, choice)}
                                         canWrite={canWrite}
                                         writeDisabled={writeDisabled}
                                         isStepSwapPending={isStepSwapPending}

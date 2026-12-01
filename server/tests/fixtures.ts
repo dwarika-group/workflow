@@ -13,6 +13,7 @@ export interface StepSpec {
     utility?: boolean;
     inheritTime?: boolean;
     chooseDoer?: boolean;
+    notifyDoers?: boolean;
     doerId?: string;
     doerIds?: string[];
 }
@@ -119,6 +120,7 @@ export const createBlueprint = async (scope: Scope, label: string, steps: StepSp
                                       setting_remarks: spec.utility ?? false,
                                       setting_inherit_time: spec.inheritTime ?? false,
                                       setting_choose_doer: spec.chooseDoer ?? false,
+                                      ...(spec.notifyDoers ? { setting_notify_doers: true } : {}),
                                       setting_file_upload: spec.utility ? 'OPTIONAL' : 'DISABLED',
                                       setting_yes_action: (spec.yes ?? 'CONTINUE_NEXT') as never,
                                       setting_no_action: (spec.no ?? 'STOP') as never,

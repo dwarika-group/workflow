@@ -5,22 +5,14 @@ import { AccordionDetails, Box, CircularProgress, Divider, Typography } from '@m
 import PlannedIcon from '@mui/icons-material/QuestionMarkTwoTone';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
-import SkipIcon from '@mui/icons-material/SkipNextTwoTone';
-import EveryoneIcon from '@mui/icons-material/GroupAddTwoTone';
 import RemoveIcon from '@mui/icons-material/DeleteTwoTone';
-import { TooltipButton, ConfirmDialog, StepSummary } from 'components';
+import { TooltipButton, StepSummary } from 'components';
 import { PlainTextEditor, usePlainTextEditor } from 'components/PlainTextEditor';
-import { EmployeePicker, OptionPicker } from 'components';
+import { OptionPicker } from 'components';
 import { spaceBetween, APP_SPACING } from 'config/theme';
 import { useTaskAttachmentsViewModel } from 'features/chainlists/timeline/series/TaskAttachments.viewmodel';
-import { useConfirmAction } from 'features/chainlists/shared/hooks/useConfirmAction';
-import {
-    EVERYONE,
-    toDoerChoice,
-    pickedEmployee,
-    doerPickConfirmMessage,
-} from 'features/chainlists/shared/utility/doerChoice';
-import type { DoerPick } from 'features/chainlists/shared/utility/doerChoice';
+import { DoerChoiceControls } from 'features/chainlists/shared/series/DoerChoiceControls';
+import { useAuthContext } from 'providers/AuthProvider';
 import {
     formatTimelineDate,
     TIMESTAMP_COLUMN_WIDTH,
@@ -40,6 +32,7 @@ interface WorkspaceTaskDetailsProps {
     task: WorkspaceTask;
     canWrite: boolean;
     writeDisabled?: boolean;
+    doerChoicePending?: boolean;
     step: ChainlistStep | undefined;
     stepNumber: number;
     onResolve: (taskId: string, resolution: PointResolution) => void;
@@ -55,6 +48,7 @@ export default function WorkspaceTaskDetails({
     task,
     canWrite,
     writeDisabled,
+    doerChoicePending,
     step,
     stepNumber,
     onResolve,
@@ -65,7 +59,12 @@ export default function WorkspaceTaskDetails({
     onChooseDoer,
     onRemoveRow,
 }: WorkspaceTaskDetailsProps) {
-    const pendingDoerChoice = task.planned_at === null;
+    const { user } = useAuthContext();
+    const canChooseDoer = task.can_choose_doer ?? task.planned_at === null;
+    const canResolve =
+        task.planned_at !== null &&
+        (!canChooseDoer ||
+            (task.chosen_doer_id ? task.chosen_doer_id === user?.id : !!user && !!step?.doer_ids?.includes(user.id)));
     const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
         rowId: task.row_id,
         fields: task.form_data,
@@ -104,8 +103,6 @@ export default function WorkspaceTaskDetails({
 
     const hasFileAttachments = task.attachments.some((a) => a.type !== 'location');
     const disabledResolutions = getDisabledResolutions(task.setting_file_upload, hasFileAttachments);
-
-    const doerConfirm = useConfirmAction<DoerPick>((pick) => onChooseDoer(task.id, toDoerChoice(pick)));
 
     return (
         <>
@@ -239,42 +236,16 @@ export default function WorkspaceTaskDetails({
                         bgcolor: 'searchBar.background',
                     }}
                 >
-                    {pendingDoerChoice ? (
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
-                                <EmployeePicker
-                                    pickerMode="single"
-                                    required
-                                    label="Doer"
-                                    value={pickedEmployee(doerConfirm.pending?.value)}
-                                    onChange={(emp) => {
-                                        if (emp) doerConfirm.request(emp);
-                                    }}
-                                    filterIds={step?.doer_ids ?? []}
-                                    filterType="whitelist"
-                                    filterMode="removed"
-                                />
-                            </Box>
-                            <Box component="span" sx={actionIconBoxSx}>
-                                <TooltipButton
-                                    label="Distribute"
-                                    aria-label="distribute step"
-                                    onClick={() => doerConfirm.request(EVERYONE)}
-                                >
-                                    <EveryoneIcon />
-                                </TooltipButton>
-                            </Box>
-                            <Box component="span" sx={actionIconBoxSx}>
-                                <TooltipButton
-                                    label="Skip"
-                                    aria-label="skip step"
-                                    onClick={() => doerConfirm.request(null)}
-                                >
-                                    <SkipIcon />
-                                </TooltipButton>
-                            </Box>
-                        </Box>
-                    ) : (
+                    {canChooseDoer && (
+                        <DoerChoiceControls
+                            doerIds={step?.doer_ids ?? []}
+                            chosenDoerId={task.chosen_doer_id}
+                            assigned={task.planned_at !== null}
+                            disabled={doerChoicePending}
+                            onChoose={(choice) => onChooseDoer(task.id, choice)}
+                        />
+                    )}
+                    {canResolve && (
                         <Box sx={spaceBetween}>
                             <Box sx={{ width: TIMESTAMP_COLUMN_WIDTH, flexShrink: 0, minWidth: 0 }}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -330,6 +301,7 @@ export default function WorkspaceTaskDetails({
                                     }}
                                     options={RESOLUTION_OPTIONS}
                                     getOptionDisabled={(o) => disabledResolutions.includes(o.value)}
+                                    disabled={doerChoicePending}
                                     value={null}
                                     onChange={(resolution) => onResolve(task.id, resolution)}
                                     label="Status"
@@ -368,12 +340,6 @@ export default function WorkspaceTaskDetails({
                     )}
                 </Box>
             </AccordionDetails>
-            <ConfirmDialog
-                isOpen={doerConfirm.pending !== null}
-                description={doerPickConfirmMessage(doerConfirm.pending?.value)}
-                onCancel={doerConfirm.cancel}
-                onConfirm={doerConfirm.confirm}
-            />
         </>
     );
 }

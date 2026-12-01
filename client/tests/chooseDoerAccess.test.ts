@@ -67,6 +67,25 @@ describe('who can choose the doer on the Timeline', () => {
         expect(canChoose(LEAD)).toBe(false);
     });
 
+    it('keeps the chooser for the previous doer until the assigned step is resolved', () => {
+        const ordered = [
+            { step: twoChoices[0]!, point: done() },
+            { step: twoChoices[1]!, point: point({ planned_at: PLANNED, chosen_doer_id: FIRST }) },
+        ];
+
+        expect(getStepCardTraits(ordered, 1, LEAD, false)).toMatchObject({
+            variant: 'normal',
+            canManageDoer: true,
+            canChooseDoer: true,
+            canAct: false,
+        });
+        expect(getStepCardTraits(ordered, 1, FIRST, false)).toMatchObject({ canManageDoer: false, canAct: true });
+        expect(getStepCardTraits(ordered, 1, LEAD, true)).toMatchObject({ canManageDoer: true, canChooseDoer: false });
+
+        ordered[1]!.point.resolution = 'COMPLETED';
+        expect(getStepCardTraits(ordered, 1, LEAD, false).canManageDoer).toBe(false);
+    });
+
     it('is every doer of the step before when nobody was picked for it', () => {
         const ordered = [
             { step: twoChoices[0]!, point: done() },

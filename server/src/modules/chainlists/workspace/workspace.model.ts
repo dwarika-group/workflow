@@ -28,24 +28,19 @@ export const findWorkspaceTasksByIds = (ids: string[]): Promise<WorkspaceTaskRow
         select: WORKSPACE_TASK_SELECT,
     });
 
-export const findChosenDoerIds = (ids: string[]): Promise<{ id: string; doer_id: string | null }[]> =>
-    prisma.chainlistRowTask.findMany({
-        where: { id: { in: ids } },
-        select: { id: true, doer_id: true },
-    });
-
 export const findChooseDoerCandidates = async (
     blueprintIds: string[],
     employeeId: string,
+    extraWhere: Prisma.ChainlistRowTaskWhereInput = {},
 ): Promise<{ id: string; row_id: string; step: { id: string; position: number } }[]> =>
     prisma.chainlistRowTask.findMany({
         where: {
             blueprint_id: { in: blueprintIds },
-            planned_at: null,
             completed_at: null,
             cancelled_at: null,
             step: stepFlagIs(STEP_SETTING_TYPE.CHOOSE_DOER, true),
             project: await projectDoerListWhere(employeeId),
+            ...extraWhere,
         },
         select: { id: true, row_id: true, step: { select: { id: true, position: true } } },
     });

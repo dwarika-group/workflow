@@ -44,7 +44,7 @@ export const PUBLIC_FORM_METADATA_KEY = (
 export const PUBLIC_FORM_DEFINITION_KEY = (blueprintId: string, revision: string): string =>
     `chainlists:form:${blueprintId}:definition:${revision}`;
 
-export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}`;
+export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}:v5`;
 export const WORKSPACE_INVALIDATE_PATTERN = (blueprintId: string): string => `chainlists:workspace:*:${blueprintId}:*`;
 
 export { REDIS_TTL, PAGE_SIZE };

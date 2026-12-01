@@ -63,7 +63,7 @@ import {
     findPreviousStepState,
     findLastExecutedStepState,
     resolveTaskWithCascade,
-    resolveChooseDoor,
+    resolveTaskDoerChoice,
     findTaskForFileUpload,
     changeTaskAttachments,
     findTaskForRemarks,
@@ -188,6 +188,7 @@ const invalidatePurgedReminderCounts = async (action: CascadeContext['yesAction'
 const finalizeCascadeResult = async (
     projectId: string,
     { tasks, notifications, newRows, modifiedRow, removedAttachments }: RawCascadeResult,
+    previousDoerIds: string[] = [],
 ): Promise<CascadeFinalizeResult> => {
     await invalidateTimeline(projectId);
     notifications.forEach(sendLinkNotification);
@@ -211,7 +212,7 @@ const finalizeCascadeResult = async (
         .filter((t) => t.planned_at !== null && t.resolution === null)
         .map((t) => t.id);
     await Promise.all([
-        ...analyzeEmployeeIds.map((id) => invalidateAnalyze(id)),
+        ...[...new Set([...analyzeEmployeeIds, ...previousDoerIds])].map(invalidateAnalyze),
         invalidateWorkspaceCaches(analyzeCandidates.map((t) => t.blueprint_id)),
         broadcastNewWorkspaceTasks(newlyPlannedTaskIds),
         analyzeCandidates.length > 0
@@ -700,7 +701,7 @@ export const resolveTaskSubmission = async (
         formData: existing.row.form_data,
         serialNumber: existing.row.serial_number,
     };
-    const cascadeResult = await resolveTaskWithCascade(taskId, field, at, ctx, (attachments) => {
+    const cascadeResult = await resolveTaskWithCascade(taskId, field, at, ctx, existing.doer_id, (attachments) => {
         requireFilesIfNeeded(attachments);
         return lat !== undefined && lng !== undefined
             ? [...attachments.filter((a) => a.type !== 'location'), { type: 'location' as const, lat, lng }]
@@ -721,7 +722,7 @@ export const assignTaskDoer = async (
     const existing = await findTaskForChooseDoer(taskId);
     if (!existing) throw err('Task could not be found.', 404);
     if (!existing.step.setting_choose_doer) throw err('Choose Doer not enabled.', 409);
-    if (existing.planned_at !== null) throw err('Step has already been assigned.', 409);
+    if (existing.completed_at || existing.cancelled_at) throw err('Task has already been resolved.', 409);
     if (doerChoice.choice === 'DOER' && !existing.step.doers.some((d) => d.doer_id === doerChoice.employee_id)) {
         throw err('Not a doer of step.', 400);
     }
@@ -757,12 +758,18 @@ export const assignTaskDoer = async (
         formData: existing.row.form_data,
         serialNumber: existing.row.serial_number,
     };
-    const cascadeResult = await resolveChooseDoor(taskId, doerChoice, ctx);
+    const cascadeResult = await resolveTaskDoerChoice(taskId, doerChoice, ctx);
     if (doerChoice.choice === 'SKIP' && !existing.step.setting_async_mode) {
         await invalidatePurgedReminderCounts(existing.step.setting_skip_action);
     }
 
-    return finalizeCascadeResult(existing.project_id, cascadeResult);
+    const { previousDoerId, wasAssigned } = cascadeResult;
+    const previousDoerIds = !wasAssigned
+        ? []
+        : previousDoerId
+          ? [previousDoerId]
+          : existing.step.doers.map((doer) => doer.doer_id);
+    return finalizeCascadeResult(existing.project_id, cascadeResult, previousDoerIds);
 };
 
 export const updateTaskRemarks = async (

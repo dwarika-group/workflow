@@ -35,7 +35,7 @@ import { getCurrentCoordinates } from 'utils/geolocation';
 import { buildLinkGraph, isReachableInGraph } from 'features/chainlists/timeline/utility/blueprintReachability';
 import { insertTimelineRow, sortTimelineRows } from 'features/chainlists/timeline/utility/rowOrder';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
-import type { BlueprintRows, NewRowEvent, TaskRow, TimelineViewModelInput } from './TimelineView.types';
+import type { BlueprintRows, NewRowEvent, TaskPoint, TaskRow, TimelineViewModelInput } from './TimelineView.types';
 import type {
     DoerChoice,
     PointResolution,
@@ -1071,7 +1071,9 @@ export function useTimelineViewModel({
             if (!selectedProjectId || !selectedBlueprintId) return;
             const projectId = selectedProjectId;
             const blueprintId = selectedBlueprintId;
-            const row = rowsByProject[projectId]?.[blueprintId]?.rows.find((r) => r.id === rowId);
+            const row =
+                searchResults?.[blueprintId]?.rows.find((r) => r.id === rowId) ??
+                rowsByProject[projectId]?.[blueprintId]?.rows.find((r) => r.id === rowId);
             const task = row?.points[pointIndex];
             if (!row || !task) return;
 
@@ -1080,63 +1082,58 @@ export function useTimelineViewModel({
             const previousResolution = task.resolution;
             const step = steps.find((s) => s.id === task.step_id);
             const isSkip = doerChoice.choice === 'SKIP';
-            const nextPlannedAt = !isSkip
-                ? step
-                    ? estimateChosenDoerPlannedAt({
-                          step,
-                          steps,
-                          points: row.points,
-                          formData: row.form_data,
-                          calendar: officeCalendar,
-                          getStartTime: (id) => getEmployeeById(id)?.start_time,
-                      })
-                    : new Date().toISOString()
-                : previousPlannedAt;
-            const applyChosenDoer = (
-                nextDoerId: string | null,
-                nextPlannedAt: string | null,
-                nextResolution: PointResolution | null,
-            ) => {
-                let updatedRow: TaskRow | undefined;
-                setRowsByProject((prev) => {
-                    const buckets = prev[projectId];
-                    const bucket = buckets?.[blueprintId];
-                    if (!bucket) return prev;
-                    return {
-                        ...prev,
-                        [projectId]: {
-                            ...buckets,
-                            [blueprintId]: {
-                                ...bucket,
-                                rows: bucket.rows.map((row) => {
-                                    if (row.id !== rowId) return row;
-                                    updatedRow = {
-                                        ...row,
-                                        points: row.points.map((point, i) =>
-                                            i === pointIndex
-                                                ? {
-                                                      ...point,
-                                                      chosen_doer_id: nextDoerId,
-                                                      planned_at: nextPlannedAt,
-                                                      resolution: nextResolution,
-                                                  }
-                                                : point,
-                                        ),
-                                    };
-                                    return updatedRow;
-                                }),
-                            },
-                        },
-                    };
+            const nextPlannedAt = isSkip
+                ? null
+                : (previousPlannedAt ??
+                  (step
+                      ? estimateChosenDoerPlannedAt({
+                            step,
+                            steps,
+                            points: row.points,
+                            formData: row.form_data,
+                            calendar: officeCalendar,
+                            getStartTime: (id) => getEmployeeById(id)?.start_time,
+                        })
+                      : new Date().toISOString()));
+            const patchRowPoints = (patch: (point: TaskPoint) => TaskPoint) => {
+                const patchBucket = (bucket: RowsBucket) => ({
+                    ...bucket,
+                    rows: bucket.rows.map((item) =>
+                        item.id === rowId ? { ...item, points: item.points.map(patch) } : item,
+                    ),
                 });
-                if (ownerIdRef.current && updatedRow)
-                    void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, updatedRow);
+                const patchBuckets = (buckets: Record<string, RowsBucket>) => {
+                    const bucket = buckets[blueprintId];
+                    return bucket ? { ...buckets, [blueprintId]: patchBucket(bucket) } : buckets;
+                };
+                setRowsByProject((prev) =>
+                    prev[projectId] ? { ...prev, [projectId]: patchBuckets(prev[projectId]!) } : prev,
+                );
+                if (selectedProjectIdRef.current === projectId)
+                    setSearchResults((prev) => (prev ? patchBuckets(prev) : prev));
             };
+            const nextDoerId = doerChoice.choice === 'DOER' ? doerChoice.employee_id : null;
+            const nextResolution = isSkip ? 'CANCELLED' : null;
+            const restoreChoice = () =>
+                patchRowPoints((point) =>
+                    point.id === task.id &&
+                    point.chosen_doer_id === nextDoerId &&
+                    point.planned_at === nextPlannedAt &&
+                    point.resolution === nextResolution &&
+                    point.resolved_at === task.resolved_at
+                        ? {
+                              ...point,
+                              chosen_doer_id: previousChosenDoerId,
+                              planned_at: previousPlannedAt,
+                              resolution: previousResolution,
+                          }
+                        : point,
+                );
 
-            applyChosenDoer(
-                doerChoice.choice === 'DOER' ? doerChoice.employee_id : null,
-                nextPlannedAt,
-                isSkip ? 'CANCELLED' : null,
+            patchRowPoints((point) =>
+                point.id === task.id
+                    ? { ...point, chosen_doer_id: nextDoerId, planned_at: nextPlannedAt, resolution: nextResolution }
+                    : point,
             );
             markDoerChoicePending(task.id);
 
@@ -1152,27 +1149,11 @@ export function useTimelineViewModel({
                     ChainlistService.chooseTaskDoer(projectId, task.id, doerChoice).then(
                         ({ tasks, newRows, modifiedRow }) => {
                             clearDoerChoicePending(task.id);
-                            let updatedRow: TaskRow | undefined;
+                            const updatedTasks = new Map(tasks.map((item) => [item.id, item]));
+                            const patch = (point: TaskPoint) => updatedTasks.get(point.id) ?? point;
+                            patchRowPoints(patch);
                             setRowsByProject((prev) => {
-                                const buckets = prev[projectId];
-                                const bucket = buckets?.[blueprintId];
                                 let next = prev;
-                                if (bucket) {
-                                    const updatedRows = bucket.rows.map((row) => {
-                                        if (row.id !== rowId) return row;
-                                        updatedRow = {
-                                            ...row,
-                                            points: row.points.map(
-                                                (point) => tasks.find((t) => t.id === point.id) ?? point,
-                                            ),
-                                        };
-                                        return updatedRow;
-                                    });
-                                    next = {
-                                        ...prev,
-                                        [projectId]: { ...buckets, [blueprintId]: { ...bucket, rows: updatedRows } },
-                                    };
-                                }
                                 for (const newRow of newRows)
                                     next = applyRowUpsert(next, newRow, filtersRef.current.order);
                                 if (modifiedRow) next = applyRowUpsert(next, modifiedRow, filtersRef.current.order);
@@ -1180,7 +1161,11 @@ export function useTimelineViewModel({
                             });
                             if (ownerIdRef.current) {
                                 const ownerId = ownerIdRef.current;
-                                if (updatedRow) void cacheTimelineRow(ownerId, projectId, blueprintId, updatedRow);
+                                if (tasks.length && modifiedRow?.row.id !== rowId)
+                                    void cacheTimelineRow(ownerId, projectId, blueprintId, {
+                                        ...row,
+                                        points: row.points.map(patch),
+                                    });
                                 for (const newRow of newRows) {
                                     void cacheTimelineRow(ownerId, newRow.project_id, newRow.blueprint_id, newRow.row);
                                 }
@@ -1196,7 +1181,7 @@ export function useTimelineViewModel({
                         },
                         (error: unknown) => {
                             clearDoerChoicePending(task.id);
-                            applyChosenDoer(previousChosenDoerId, previousPlannedAt, previousResolution);
+                            restoreChoice();
                             enqueue({
                                 message: failureMessage(error, 'Failed to assign doer'),
                                 immediate: true,
@@ -1205,14 +1190,16 @@ export function useTimelineViewModel({
                     ),
                 onUndo: () => {
                     clearDoerChoicePending(task.id);
-                    applyChosenDoer(previousChosenDoerId, previousPlannedAt, previousResolution);
+                    restoreChoice();
                 },
             });
         },
         [
             selectedProjectId,
+            selectedProjectIdRef,
             selectedBlueprintId,
             rowsByProject,
+            searchResults,
             steps,
             officeCalendar,
             getEmployeeById,

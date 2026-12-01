@@ -25,6 +25,7 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
         uploadTaskFiles,
         saveRemarks,
         chooseDoer,
+        pendingDoerChoices,
         deleteTaskAttachment,
         deleteFormPhoto,
         removeRow,
@@ -67,6 +68,7 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
                             task={task}
                             canWrite={canWrite}
                             writeDisabled={writeLocked}
+                            doerChoicePending={pendingDoerChoices.has(task.id)}
                             step={step}
                             stepNumber={stepIndex + 1}
                             index={index}

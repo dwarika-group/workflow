@@ -150,7 +150,7 @@ export function useAttendanceDevices({
         const serviceUuid = import.meta.env.VITE_BLE_SERVICE_UUID as string;
         const rxUuid = import.meta.env.VITE_BLE_RX_UUID as string;
         const txUuid = import.meta.env.VITE_BLE_TX_UUID as string;
-        if (!bleDevice.gatt) throw new Error('Bluetooth is not available.');
+        if (!bleDevice.gatt) throw new Error('Bluetooth not available');
         const server = await bleDevice.gatt.connect();
         const service = await server.getPrimaryService(serviceUuid);
         const txChar = await service.getCharacteristic(txUuid);
@@ -191,7 +191,7 @@ export function useAttendanceDevices({
     const handleCreateDevice = async () => {
         const bt = navigator.bluetooth;
         if (!bt) {
-            enqueue({ message: 'Bluetooth is not available' });
+            enqueue({ message: 'Bluetooth not available' });
             return;
         }
         try {
@@ -222,7 +222,7 @@ export function useAttendanceDevices({
         }
         const bt = navigator.bluetooth;
         if (!bt) {
-            enqueue({ message: 'Browser does not support Bluetooth' });
+            enqueue({ message: 'Bluetooth not available' });
             return null;
         }
         try {

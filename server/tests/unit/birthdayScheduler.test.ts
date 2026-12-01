@@ -74,6 +74,7 @@ describe('birthday scheduler', () => {
 
         start();
         await vi.advanceTimersByTimeAsync(9999);
+        expect(fake.findMany).not.toHaveBeenCalled();
         expect(fake.enqueue).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(1);
 

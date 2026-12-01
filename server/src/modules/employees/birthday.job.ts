@@ -1,7 +1,7 @@
 import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
 import logger from 'util/logger.util';
-import { JOB_RETRY_MS, scheduleByDeadline } from 'job/manager.job';
+import { JOB_RETRY_MS, scheduleDailyAtMidnight } from 'job/manager.job';
 import { nextZonedMidnight, zonedDateParts, toZonedDateKey } from 'util/timezone.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
@@ -96,6 +96,6 @@ const run = async (): Promise<number> => {
     return nextAt;
 };
 
-export const start = scheduleByDeadline(run, (error) => {
+export const start = scheduleDailyAtMidnight(run, (error) => {
     logger.error(`[BirthdayJob] Run failed: ${(error as Error).message}`);
 });

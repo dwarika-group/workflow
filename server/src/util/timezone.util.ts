@@ -70,8 +70,6 @@ export const toZonedUTCDayEnd = (date: string | number | Date): Date =>
 
 export const toZonedDateKey = (date: string | number | Date): string => toZonedUTCDay(date).toISOString().slice(0, 10);
 
-export const isZonedMidnightHour = (): boolean => zonedDateParts(new Date()).hour === 0;
-
 export const getZonedYear = (date: string | number | Date = new Date()): number => zonedDateParts(date).year;
 
 export const getZonedMinutesSinceMidnight = (date: string | number | Date = new Date()): number => {

@@ -7,9 +7,8 @@ import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { REMINDER_CHECKLIST_TASKS_REVISION } from '../reminder.constants';
 import { getDueDates } from 'util/repeating.util';
 import logger from 'util/logger.util';
-import { register } from 'job/manager.job';
+import { scheduleDailyAtMidnight } from 'job/manager.job';
 import { createCalendar } from 'util/office.util';
-import { isZonedMidnightHour } from 'util/timezone.util';
 
 const SPAWN_SELECT = {
     id: true,
@@ -104,11 +103,6 @@ export const run = async (): Promise<void> => {
     }
 };
 
-export const start = (): void => {
-    run().catch((e: Error) => logger.error(`[ChecklistJob] Run failed: ${e.message}`));
-    register(() => {
-        if (isZonedMidnightHour()) {
-            run().catch((e: Error) => logger.error(`[ChecklistJob] Run failed: ${e.message}`));
-        }
-    });
-};
+export const start = scheduleDailyAtMidnight(run, (error) => {
+    logger.error(`[ChecklistJob] Run failed: ${(error as Error).message}`);
+});

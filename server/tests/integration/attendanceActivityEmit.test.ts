@@ -81,6 +81,7 @@ afterAll(() => {
 });
 
 afterEach(async () => {
+    vi.useRealTimers();
     await prisma.attendance.deleteMany({ where: { employee_id: { in: scope.employeeIds } } });
     await prisma.employeeActivity.deleteMany({ where: { employee_id: { in: scope.employeeIds } } });
     await scope.cleanup();
@@ -102,6 +103,8 @@ describe('attendance made overnight from app activity', () => {
     ])(
         'records only the scheduled window starting at $startTime and marks every activity processed',
         async ({ startTime, daysAgo, hours }) => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(fromZonedWallClock(new Date('2026-12-02T03:00:00Z')));
             const employee = await createEmployee(scope, 'activity attendance');
             await prisma.employee.update({
                 where: { id: employee.id },
@@ -118,6 +121,13 @@ describe('attendance made overnight from app activity', () => {
                     }),
                 ),
             );
+            const ongoingShift =
+                startTime === '22:00'
+                    ? await prisma.employeeActivity.create({
+                          data: { employee_id: employee.id, created_at: localTime(1, 22) },
+                          select: { id: true },
+                      })
+                    : null;
             workerReply.employeeId = employee.id;
 
             await run();
@@ -137,7 +147,7 @@ describe('attendance made overnight from app activity', () => {
             expect(sent.sort()).toEqual(records.map((r) => r.id).sort());
 
             const processed = await prisma.employeeActivity.findMany({
-                where: { employee_id: employee.id },
+                where: { id: { in: activity.map(({ id }) => id) } },
                 orderBy: { created_at: 'asc' },
                 select: { executed_at: true },
             });
@@ -147,6 +157,12 @@ describe('attendance made overnight from app activity', () => {
                 activity[2]!.created_at,
                 expect.any(Date),
             ]);
+            if (ongoingShift) {
+                expect(await prisma.employeeActivity.findUnique({ where: { id: ongoingShift.id } })).toHaveProperty(
+                    'executed_at',
+                    null,
+                );
+            }
         },
     );
 });

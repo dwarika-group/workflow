@@ -1,3 +1,5 @@
+import { nextZonedMidnight, zonedDateParts } from 'util/timezone.util';
+
 type SubscriberFn = () => unknown;
 
 const subscribers = new Set<SubscriberFn>();
@@ -70,4 +72,22 @@ export const scheduleByDeadline = (
     };
 
     return wake;
+};
+
+export const scheduleDailyAtMidnight = (
+    run: () => Promise<number | void>,
+    onError: (error: unknown) => void,
+): (() => void) => {
+    let nextAt: number | undefined;
+    return scheduleByDeadline(async () => {
+        const now = new Date();
+        if (nextAt === undefined) {
+            const { hour, minute } = zonedDateParts(now);
+            nextAt = hour === 0 && minute === 0 ? now.getTime() : nextZonedMidnight(now).getTime();
+        }
+        if (now.getTime() < nextAt) return nextAt;
+
+        nextAt = (await run()) ?? nextZonedMidnight().getTime();
+        return nextAt;
+    }, onError);
 };

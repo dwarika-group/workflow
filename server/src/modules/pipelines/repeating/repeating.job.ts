@@ -1,7 +1,6 @@
 import { emitToAll } from 'core/emitter';
 import logger from 'util/logger.util';
-import { register } from 'job/manager.job';
-import { isZonedMidnightHour } from 'util/timezone.util';
+import { scheduleDailyAtMidnight } from 'job/manager.job';
 import { broadcastNewWorkspaceTasks } from 'modules/chainlists/workspace/workspace.service';
 import { spawnDueRepeating } from './repeating.service';
 
@@ -15,11 +14,6 @@ export const run = async (): Promise<void> => {
     }
 };
 
-export const start = (): void => {
-    run().catch((e: Error) => logger.error(`[ChainlistJob] Run failed: ${e.message}`));
-    register(() => {
-        if (isZonedMidnightHour()) {
-            run().catch((e: Error) => logger.error(`[ChainlistJob] Run failed: ${e.message}`));
-        }
-    });
-};
+export const start = scheduleDailyAtMidnight(run, (error) => {
+    logger.error(`[ChainlistJob] Run failed: ${(error as Error).message}`);
+});

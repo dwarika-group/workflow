@@ -2,8 +2,8 @@ import path from 'path';
 import { Worker } from 'worker_threads';
 import logger from 'util/logger.util';
 import { emitToAll } from 'core/emitter';
-import { register } from 'job/manager.job';
-import { fromZonedWallClock, isZonedMidnightHour, toZonedDateKey, toNaiveZonedTimestamp } from 'util/timezone.util';
+import { scheduleDailyAtMidnight } from 'job/manager.job';
+import { fromZonedWallClock, toZonedDateKey, toNaiveZonedTimestamp } from 'util/timezone.util';
 import { SYSTEM_DEVICE_ID } from 'modules/attendance/devices/devices.constants';
 import { createAttendanceBatch } from 'modules/attendance/records/records.service';
 import { findUnexecutedBefore, markExecutedBatch, markProcessedBatch } from './activity.model';
@@ -50,7 +50,8 @@ export const run = async (): Promise<void> => {
                 return window;
             };
 
-            const byDate = new Map<string, { group: ActivityDateGroup; ids: string[] }>();
+            const byDate = new Map<string, ActivityDateGroup>();
+            const outsideWindowIds: string[] = [];
             for (const { id, created_at } of employeeRows) {
                 let dateKey = toZonedDateKey(created_at);
                 const ts = created_at.getTime();
@@ -66,28 +67,33 @@ export const run = async (): Promise<void> => {
                     }
                 }
 
-                if (dateKey >= todayKey || window.end > now.getTime()) continue;
-                let bucket = byDate.get(dateKey);
-                if (!bucket) {
-                    bucket = { group: { dateKey, points: [] }, ids: [] };
-                    byDate.set(dateKey, bucket);
+                if (dateKey >= todayKey) continue;
+                if (ts < window.start || ts > window.end) {
+                    outsideWindowIds.push(id);
+                    continue;
                 }
-                bucket.ids.push(id);
-                if (ts >= window.start && ts <= window.end) bucket.group.points.push({ id, ts });
+                if (window.end > now.getTime()) continue;
+                let group = byDate.get(dateKey);
+                if (!group) {
+                    group = { dateKey, points: [] };
+                    byDate.set(dateKey, group);
+                }
+                group.points.push({ id, ts });
             }
-            if (byDate.size === 0) return;
-
             try {
+                if (outsideWindowIds.length > 0) await markProcessedBatch(outsideWindowIds, now);
+                if (byDate.size === 0) return;
+
                 const { results } = await runWorker({
                     employeeId,
                     workingHours: working_hours,
                     breakDuration: break_duration,
-                    groups: [...byDate.values()].map(({ group }) => group),
+                    groups: [...byDate.values()],
                 });
                 const processedAt = new Date();
 
                 for (const { dateKey, winners } of results) {
-                    const allIds = byDate.get(dateKey)?.ids ?? [];
+                    const allIds = byDate.get(dateKey)?.points.map(({ id }) => id) ?? [];
 
                     if (!winners) {
                         logger.warn(`[EmployeeActivityJob] insufficient activity for ${employeeId} on ${dateKey}`);
@@ -117,11 +123,6 @@ export const run = async (): Promise<void> => {
     );
 };
 
-export const start = (): void => {
-    run().catch((e: Error) => logger.error(`[EmployeeActivityJob] Run failed: ${e.message}`));
-    register(() => {
-        if (isZonedMidnightHour()) {
-            run().catch((e: Error) => logger.error(`[EmployeeActivityJob] Run failed: ${e.message}`));
-        }
-    });
-};
+export const start = scheduleDailyAtMidnight(run, (error) => {
+    logger.error(`[EmployeeActivityJob] Run failed: ${(error as Error).message}`);
+});

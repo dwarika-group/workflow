@@ -207,13 +207,13 @@ beforeEach(() => {
     fake.updateUser.mockReset();
     fake.onSignout.mockReset();
     fake.verify.mockReset().mockResolvedValue(metadata);
-    fake.setup.mockReset().mockResolvedValue(metadata);
+    fake.setup.mockReset().mockResolvedValue({ metadata, message: 'PIN set up successfully.' });
     fake.requestOtp.mockReset().mockResolvedValue({ expires_at: timestamp / 1000 + 300 });
     fake.verifyOtp
         .mockReset()
         .mockResolvedValue({ verification: 'single-use-proof', expires_at: timestamp / 1000 + 300 });
-    fake.save.mockReset().mockResolvedValue(nextMetadata);
-    fake.remove.mockReset().mockResolvedValue(undefined);
+    fake.save.mockReset().mockResolvedValue({ metadata: nextMetadata, message: 'PIN changed successfully.' });
+    fake.remove.mockReset().mockResolvedValue('PIN removed successfully.');
     fake.ping.mockReset().mockResolvedValue({ success: true });
 });
 
@@ -606,6 +606,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(await view.dialog!.onVerify!('0007', '0007')).toBe(true);
         view = render();
         expect(fake.setup).toHaveBeenCalledExactlyOnceWith('0007', '0007', 'single-use-proof');
+        expect(fake.enqueue).toHaveBeenCalledExactlyOnceWith({ message: 'PIN set up successfully.', immediate: true });
         expect(view.context.enabled).toBe(true);
         expect(view.context.locked).toBe(false);
     });
@@ -635,6 +636,14 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(fake.save).toHaveBeenCalledExactlyOnceWith(action, '0007', '0007', 'single-use-proof');
         expect(fake.setup).not.toHaveBeenCalled();
+        if (action === 'CHANGE') {
+            expect(fake.enqueue).toHaveBeenCalledExactlyOnceWith({
+                message: 'PIN changed successfully.',
+                immediate: true,
+            });
+        } else {
+            expect(fake.enqueue).not.toHaveBeenCalled();
+        }
         expect(view.context.locked).toBe(false);
         expect(JSON.parse(fake.values.get('auth:pinUnlock')!).locked_at).toBe(nextMetadata.locked_at);
     });
@@ -654,6 +663,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(fake.verifyOtp).toHaveBeenCalledExactlyOnceWith('REMOVE', '4321');
         expect(fake.remove).toHaveBeenCalledExactlyOnceWith('single-use-proof');
+        expect(fake.enqueue).toHaveBeenCalledExactlyOnceWith({ message: 'PIN removed successfully.', immediate: true });
         expect(view.context.enabled).toBe(false);
         expect(view.context.locked).toBe(false);
         expect(fake.values.has('auth:pinUnlock')).toBe(false);

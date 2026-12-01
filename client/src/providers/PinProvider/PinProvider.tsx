@@ -282,13 +282,14 @@ export function PinProvider({
                 const result = await PinService.verifyOtp(currentFlow.action, code);
                 if (!mounted.current || metadataRevision.current !== revision) return;
                 if (currentFlow.action === 'REMOVE') {
-                    await PinService.remove(result.verification);
+                    const message = await PinService.remove(result.verification);
                     if (!mounted.current) return;
                     if (metadataRevision.current !== revision && metadataRef.current.locked_at) {
                         setFlow(null);
                         throw new Error('Your PIN changed on another device. Enter the current PIN.');
                     }
                     unlock({});
+                    if (message) enqueue({ message, immediate: true });
                 } else
                     setFlow({
                         stage: 'setup',
@@ -300,16 +301,19 @@ export function PinProvider({
             }
             if (currentFlow?.stage === 'request') return;
             let next: PinMetadata;
+            let message: string | undefined;
             if (currentFlow?.stage === 'setup') {
                 if (Date.now() >= currentFlow.expires_at * 1000) {
                     setFlow(null);
                     throw new Error('Your OTP code has expired.');
                 }
                 if (confirmPin === undefined) throw new Error('Re-enter your PIN.');
-                next =
+                const result =
                     currentFlow.action === 'SETUP'
                         ? await PinService.setup(code, confirmPin, currentFlow.verification)
                         : await PinService.save(currentFlow.action, code, confirmPin, currentFlow.verification);
+                next = result.metadata;
+                if (currentFlow.action !== 'RESET') message = result.message;
             } else {
                 next = await PinService.verify(code);
             }
@@ -319,6 +323,7 @@ export function PinProvider({
                 throw new Error('Your PIN changed on another device. Enter the current PIN.');
             }
             unlock(next);
+            if (message) enqueue({ message, immediate: true });
         });
     };
 

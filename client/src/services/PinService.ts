@@ -16,17 +16,17 @@ function pinRequestError(response: ApiResponse): Error {
     return Object.assign(new Error(response.message || 'Please try again.'), { expired: data?.expired === true });
 }
 
-async function result<T>(request: Promise<ApiResponse<T>>): Promise<T> {
-    const response = await request;
+function result<T>(response: ApiResponse<T>): T {
     if (!response.success || !response.data) throw pinRequestError(response);
     return response.data;
 }
 
-async function metadataResult<T extends PinMetadata>(request: Promise<ApiResponse<T>>): Promise<T> {
-    const data = await result(request);
-    if (typeof data.locked_at !== 'string' || !Number.isFinite(Date.parse(data.locked_at)))
+async function metadataResult(request: Promise<ApiResponse<PinMetadata>>) {
+    const response = await request;
+    const metadata = result(response);
+    if (typeof metadata.locked_at !== 'string' || !Number.isFinite(Date.parse(metadata.locked_at)))
         throw new Error('Could not check account locking.');
-    return data;
+    return { metadata, message: response.message };
 }
 
 function pinChangeBody(pin: string, confirmPin: string, verification: string) {
@@ -40,12 +40,13 @@ export const PinService = {
         metadataResult(
             apiCall<PinMetadata>(ApiEndpoint.auth.pinSetup, { body: pinChangeBody(pin, confirmPin, verification) }),
         ),
-    verify: (pin: string) => metadataResult(apiCall<PinMetadata>(ApiEndpoint.auth.pinVerify, { body: { pin } })),
-    requestOtp: (action: PinOtpAction) =>
-        result(apiCall<{ expires_at: number }>(ApiEndpoint.auth.pinRequestOtp, { body: { action } })),
-    verifyOtp: (action: PinOtpAction, otp: string) =>
+    verify: async (pin: string) =>
+        (await metadataResult(apiCall<PinMetadata>(ApiEndpoint.auth.pinVerify, { body: { pin } }))).metadata,
+    requestOtp: async (action: PinOtpAction) =>
+        result(await apiCall<{ expires_at: number }>(ApiEndpoint.auth.pinRequestOtp, { body: { action } })),
+    verifyOtp: async (action: PinOtpAction, otp: string) =>
         result(
-            apiCall<{ verification: string; expires_at: number }>(ApiEndpoint.auth.pinVerifyOtp, {
+            await apiCall<{ verification: string; expires_at: number }>(ApiEndpoint.auth.pinVerifyOtp, {
                 body: { action, otp },
             }),
         ),
@@ -59,5 +60,6 @@ export const PinService = {
     async remove(verification: string) {
         const response = await apiCall(ApiEndpoint.auth.pinRemove, { body: { verification } });
         if (!response.success) throw pinRequestError(response);
+        return response.message;
     },
 };

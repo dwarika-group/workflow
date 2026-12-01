@@ -13,10 +13,11 @@ import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import { socket } from 'services/socketClient';
 import { useContentDialogServerErrors } from 'components';
-import { applyPageResult, jsonEqual, replaceByIdStable } from 'utils/pagination';
+import { applyPageResult, jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
 import {
     getCachedBlueprints,
     cacheBlueprint,
+    cacheBlueprints,
     removeCachedBlueprint,
     reconcileCachedBlueprints,
 } from 'features/pipelines/blueprints/series/Blueprint.cache';
@@ -52,6 +53,7 @@ import {
 } from 'features/pipelines/shared/utility/blueprintTransfer';
 import type { BlueprintExportFile } from 'features/pipelines/shared/utility/blueprintTransfer';
 import { PipelineService } from 'features/pipelines/shared/service/PipelineService';
+import { cacheRepeatingItems } from 'features/pipelines/repeating/series/Repeating.cache';
 import { RepeatingService } from 'features/pipelines/repeating/service/RepeatingService';
 import { readTabId } from 'utils/tabs';
 import {
@@ -384,6 +386,7 @@ export function usePipelinesLayoutViewModel() {
 
     onSearch((q, f) => {
         const trimmed = q.trim();
+        const ownerId = ownerIdRef.current;
 
         if (tab === 'BLUEPRINTS') {
             if (!trimmed) {
@@ -394,6 +397,8 @@ export function usePipelinesLayoutViewModel() {
             setBlueprintSearchQuery(trimmed);
             PipelineService.search(trimmed, f.order, f.year)
                 .then((result) => {
+                    if (ownerIdRef.current !== ownerId) return;
+                    if (ownerId) void cacheBlueprints(ownerId, result.blueprints);
                     setBlueprintSearchResults(result.blueprints);
                 })
                 .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
@@ -409,6 +414,8 @@ export function usePipelinesLayoutViewModel() {
             setProjectSearchQuery(trimmed);
             PipelineService.searchProjects(trimmed, 1, f.order, f.year)
                 .then((result) => {
+                    if (ownerIdRef.current !== ownerId) return;
+                    if (ownerId) void cacheProjects(ownerId, result.projects);
                     setProjectSearchResults({
                         projects: result.projects,
                         page: 1,
@@ -427,6 +434,8 @@ export function usePipelinesLayoutViewModel() {
         setRepeatingSearchQuery(trimmed);
         RepeatingService.search(trimmed, 1, f.order, f.year)
             .then((result) => {
+                if (ownerIdRef.current !== ownerId) return;
+                if (ownerId) void cacheRepeatingItems(ownerId, result.repeating);
                 setRepeatingSearchResults({
                     repeating: result.repeating,
                     page: 1,
@@ -438,8 +447,11 @@ export function usePipelinesLayoutViewModel() {
 
     useEffect(() => {
         if (!blueprintSearchQuery || page !== 'PIPELINES') return;
+        const ownerId = ownerIdRef.current;
         PipelineService.search(blueprintSearchQuery, filters.order, filters.year)
             .then((result) => {
+                if (ownerIdRef.current !== ownerId) return;
+                if (ownerId) void cacheBlueprints(ownerId, result.blueprints);
                 setBlueprintSearchResults(result.blueprints);
             })
             .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
@@ -448,8 +460,11 @@ export function usePipelinesLayoutViewModel() {
 
     useEffect(() => {
         if (!projectSearchQuery || page !== 'PIPELINES') return;
+        const ownerId = ownerIdRef.current;
         PipelineService.searchProjects(projectSearchQuery, 1, filters.order, filters.year)
             .then((result) => {
+                if (ownerIdRef.current !== ownerId) return;
+                if (ownerId) void cacheProjects(ownerId, result.projects);
                 setProjectSearchResults({ projects: result.projects, page: 1, hasNext: result.pagination.has_next });
             })
             .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
@@ -517,12 +532,15 @@ export function usePipelinesLayoutViewModel() {
     const handleSearchLoadMoreProjects = async () => {
         if (!projectSearchResults?.hasNext) return;
         const nextPage = projectSearchResults.page + 1;
+        const ownerId = ownerIdRef.current;
         const result = await PipelineService.searchProjects(projectSearchQuery, nextPage, filters.order, filters.year);
+        if (ownerIdRef.current !== ownerId) return;
+        if (ownerId) void cacheProjects(ownerId, result.projects);
         setProjectSearchResults((prev) =>
             !prev
                 ? prev
                 : {
-                      projects: [...prev.projects, ...result.projects],
+                      projects: mergeById(prev.projects, result.projects),
                       page: result.pagination.current_page,
                       hasNext: result.pagination.has_next,
                   },
@@ -2079,17 +2097,14 @@ export function usePipelinesLayoutViewModel() {
 
     const currentBlueprints = useMemo(() => {
         if (blueprintSearchResults === null) return sortNewestFirst(blueprints);
-        const liveById = new Map(blueprints.map((b) => [b.id, b]));
         const ordered = sortNewestFirst(
-            blueprintSearchResults
-                .map((b) => liveById.get(b.id) ?? b)
-                .filter((b) => {
-                    const term = blueprintSearchQuery.toLowerCase();
-                    return (
-                        (!filters.year || new Date(b.created_at).getUTCFullYear() === filters.year) &&
-                        (b.name.toLowerCase().includes(term) || (b.description ?? '').toLowerCase().includes(term))
-                    );
-                }),
+            mergeById(blueprintSearchResults, blueprints).filter((b) => {
+                const term = blueprintSearchQuery.toLowerCase();
+                return (
+                    (!filters.year || new Date(b.created_at).getUTCFullYear() === filters.year) &&
+                    (b.name.toLowerCase().includes(term) || (b.description ?? '').toLowerCase().includes(term))
+                );
+            }),
         );
         return filters.order === 'OLDEST' ? ordered.reverse() : ordered;
     }, [blueprintSearchResults, blueprintSearchQuery, blueprints, filters.order, filters.year]);
@@ -2097,7 +2112,7 @@ export function usePipelinesLayoutViewModel() {
     const currentProjects = useMemo(() => {
         if (!projectSearchResults) return sortNewestFirst(projects);
         const ordered = sortNewestFirst(
-            withLiveBlueprintNames(projectSearchResults.projects, blueprints).filter(
+            withLiveBlueprintNames(mergeById(projects, projectSearchResults.projects), blueprints).filter(
                 (p) =>
                     (!filters.year || new Date(p.created_at).getUTCFullYear() === filters.year) &&
                     [p.name, p.blueprint.name].some((name) =>

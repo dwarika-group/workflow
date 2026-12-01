@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { withCreatedDevice, withPendingDevice, withSavedDevice } from 'features/attendance/devices/deviceList.model';
+import {
+    sortDevicesByName,
+    withCreatedDevice,
+    withPendingDevice,
+    withSavedDevice,
+} from 'features/attendance/devices/deviceList.model';
 import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
 
 const device = (id: string, over: Partial<AttendanceDevice> = {}): AttendanceDevice => ({
@@ -40,6 +45,22 @@ describe('devices while Undo shows', () => {
         const afterEvent = withCreatedDevice([device('a'), temp], created);
         expect(afterEvent.map((d) => d.id)).toEqual(['a', 'real']);
         expect(withSavedDevice(afterEvent, created, 'temp_device_1').map((d) => d.id)).toEqual(['a', 'real']);
+    });
+
+    it('shows temporary, saved, and restored devices in alphabetical order', () => {
+        const list = [device('a', { name: 'Alpha' }), device('z', { name: 'Zulu' })];
+        const temp = device('temp_device_1', { name: 'Middle' });
+        const pending = withPendingDevice(list, { kind: 'show', device: temp });
+        expect(sortDevicesByName(pending).map(({ name }) => name)).toEqual(['Alpha', 'Middle', 'Zulu']);
+
+        const saved = device('m', { name: 'Middle' });
+        expect(sortDevicesByName(withSavedDevice(pending, saved, temp.id)).map(({ id }) => id)).toEqual([
+            'a',
+            'm',
+            'z',
+        ]);
+        const renamed = withSavedDevice(list, device('z', { name: 'First' }));
+        expect(sortDevicesByName(withPendingDevice(renamed, { kind: 'restore', device: list[1]! }))).toEqual(list);
     });
 
     it('adds a device made on another phone at the end', () => {

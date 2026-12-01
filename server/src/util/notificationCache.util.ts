@@ -1,5 +1,5 @@
 import { redisRecord } from 'config/redisRecord.config';
-import { getCacheRevision, jitter, redis, singleFlight } from 'config/cache.config';
+import { getCacheRevision, jitter, singleFlight } from 'config/cache.config';
 
 const NOTIFICATION_CACHE_TTL = 24 * 60 * 60;
 

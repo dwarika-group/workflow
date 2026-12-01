@@ -12,7 +12,9 @@ import {
     TIMESTAMP_COLUMN_WIDTH,
     START_CARD_FIELDS_MAX_WIDTH,
     START_CARD_ACTION_WIDTH,
+    DOER_CHOICE_WIDTH,
     DOER_FIELD_WIDTH,
+    actionIconBoxSx,
 } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { RowFormField, PointResolution } from 'features/chainlists/shared/series/Task.types';
@@ -320,8 +322,10 @@ describe('getCardWidth', () => {
     it('fits every step card variant exactly between its padding and its border', () => {
         expect(getCardWidth(base)).toBe(frame + TIMESTAMP_COLUMN_WIDTH + GAP + STATUS);
         expect(getCardWidth({ ...base, setting_choose_doer: true })).toBe(
-            frame + TIMESTAMP_COLUMN_WIDTH + GAP + DOER_FIELD_WIDTH + GAP + STATUS,
+            frame + TIMESTAMP_COLUMN_WIDTH + GAP + DOER_CHOICE_WIDTH + GAP + STATUS,
         );
+        expect(DOER_FIELD_WIDTH).toBe(3 * actionIconBoxSx.width);
+        expect(DOER_CHOICE_WIDTH).toBe(DOER_FIELD_WIDTH + 2 * (actionIconBoxSx.width + GAP));
         expect(getCardWidth({ ...base, setting_record_location: true })).toBe(
             frame + TIMESTAMP_COLUMN_WIDTH + GAP + ICON_BOX + GAP + STATUS,
         );

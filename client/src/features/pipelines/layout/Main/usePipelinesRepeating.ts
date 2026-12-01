@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useContentDialogServerErrors } from 'components';
-import { applyPageResult, jsonEqual, replaceByIdStable } from 'utils/pagination';
+import { applyPageResult, jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
 import {
     getCachedRepeating,
     cacheRepeatingItems,
@@ -100,8 +100,11 @@ export function usePipelinesRepeating({
 
     useEffect(() => {
         if (!repeatingSearchQuery || page !== 'PIPELINES') return;
+        const ownerId = ownerIdRef.current;
         RepeatingService.search(repeatingSearchQuery, 1, filters.order, filters.year)
             .then((result) => {
+                if (ownerIdRef.current !== ownerId) return;
+                if (ownerId) void cacheRepeatingItems(ownerId, result.repeating);
                 setRepeatingSearchResults({
                     repeating: result.repeating,
                     page: 1,
@@ -129,12 +132,15 @@ export function usePipelinesRepeating({
     const handleSearchLoadMoreRepeating = async () => {
         if (!repeatingSearchResults?.hasNext) return;
         const nextPage = repeatingSearchResults.page + 1;
+        const ownerId = ownerIdRef.current;
         const result = await RepeatingService.search(repeatingSearchQuery, nextPage, filters.order, filters.year);
+        if (ownerIdRef.current !== ownerId) return;
+        if (ownerId) void cacheRepeatingItems(ownerId, result.repeating);
         setRepeatingSearchResults((prev) =>
             !prev
                 ? prev
                 : {
-                      repeating: [...prev.repeating, ...result.repeating],
+                      repeating: mergeById(prev.repeating, result.repeating),
                       page: result.pagination.current_page,
                       hasNext: result.pagination.has_next,
                   },
@@ -319,15 +325,18 @@ export function usePipelinesRepeating({
     };
 
     const currentRepeating = useMemo(() => {
-        const listed = repeatingSearchResults !== null ? repeatingSearchResults.repeating : repeating;
+        const listed = repeatingSearchResults ? mergeById(repeating, repeatingSearchResults.repeating) : repeating;
+        const term = repeatingSearchQuery.toLowerCase();
         const nameById = new Map(projects.map((project) => [project.id, project.name]));
         const ordered = sortNewestFirst(
             listed.filter(
                 (r) =>
                     !projectIdsBeingRemoved.has(r.project.id) &&
                     (repeatingSearchResults === null ||
-                        !filters.year ||
-                        new Date(r.starts_at).getUTCFullYear() === filters.year),
+                        ((!filters.year || new Date(r.starts_at).getUTCFullYear() === filters.year) &&
+                            [r.name, r.blueprint.name, nameById.get(r.project.id) ?? r.project.name].some((name) =>
+                                name.toLowerCase().includes(term),
+                            ))),
             ),
         );
         if (repeatingSearchResults !== null && filters.order === 'OLDEST') ordered.reverse();
@@ -335,7 +344,15 @@ export function usePipelinesRepeating({
             const name = nameById.get(r.project.id);
             return name !== undefined && name !== r.project.name ? { ...r, project: { ...r.project, name } } : r;
         });
-    }, [repeatingSearchResults, repeating, projectIdsBeingRemoved, projects, filters.order, filters.year]);
+    }, [
+        repeatingSearchResults,
+        repeatingSearchQuery,
+        repeating,
+        projectIdsBeingRemoved,
+        projects,
+        filters.order,
+        filters.year,
+    ]);
     const currentRepeatingHasNext = repeatingSearchResults !== null ? repeatingSearchResults.hasNext : repeatingHasNext;
     const currentLoadMoreRepeating =
         repeatingSearchResults !== null ? handleSearchLoadMoreRepeating : handleLoadMoreRepeating;

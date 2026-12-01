@@ -45,7 +45,7 @@ export const FORMAT_BUTTONS = [
 ];
 
 export const LINK_BUTTON = { key: 'link', label: 'Link', icon: LinkIcon };
-export const INLINE_CODE_BUTTON = { key: 'code', label: 'Inline code', icon: CodeBlockIcon };
+export const INLINE_CODE_BUTTON = { key: 'code', label: 'Code inline', icon: CodeBlockIcon };
 export const CODE_BLOCK_BUTTON = { key: 'codeblock', label: 'Code block', icon: TerminalIcon };
 
 export const INDENT_BUTTON = { label: 'Indent', icon: FormatIndentIncreaseIcon };

@@ -50,6 +50,17 @@ describe('opening on a device that already holds a cached copy', () => {
     });
 });
 
+describe('merging pages while live items arrive', () => {
+    it('shows one card per ID even when an item is present in the loaded list and the next page', () => {
+        const live = [project('first', true), project('overlap', false)];
+        const page = [project('overlap', true), project('last', true), project('last', false)];
+        const shown = mergeById(live, page);
+        expect(shown.map((item) => item.id)).toEqual(['first', 'overlap', 'last']);
+        expect(shown[1]).toBe(page[0]);
+        expect(shown[2]).toBe(page[2]);
+    });
+});
+
 describe('cached items arriving before the fresh response', () => {
     it('are replaced by cached data only where the list has no newer copy', () => {
         const merged = mergeById([project('live', true)], [project('cached', false)]);

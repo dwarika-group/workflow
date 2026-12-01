@@ -23,6 +23,8 @@ export function combineDateAndTime(date: Dayjs, time: string): string {
     return zonedDayjs(`${date.format('YYYY-MM-DD')}T${time}:00`).toISOString();
 }
 
+export const searchDateTokens = (date: ConfigType): string => zonedDayjs(date).format('dddd MMMM D');
+
 export const formatShortDate = (date: ConfigType): string => zonedDayjs(date).format('ddd MMM D, YYYY');
 
 export const isToday = (date: Dayjs | null): boolean => !!date && date.isSame(zonedDayjs(), 'day');

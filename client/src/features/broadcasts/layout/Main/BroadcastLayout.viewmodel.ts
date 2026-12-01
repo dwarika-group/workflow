@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, useCallback, startTransition } from 'react';
-import dayjs from 'utils/dayjs';
+import dayjs, { searchDateTokens } from 'utils/dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
@@ -15,6 +15,7 @@ import {
     getCachedBroadcasts,
     cacheBroadcasts,
     cacheBroadcast,
+    cacheCreatedBroadcast,
     removeCachedBroadcast,
     reconcileCachedBroadcasts,
 } from './BroadcastLayout.cache';
@@ -80,36 +81,44 @@ export function useBroadcastLayoutViewModel() {
     }, [employeeId]);
 
     const [searchResults, setSearchResults] = useState<SearchState | null>(null);
-    const [searchQuery, setSearchQuery] = useState('');
-    const searchScopeRef = useRef({ query: searchQuery, tab });
+    const [submittedSearch, setSubmittedSearch] = useState<{ query: string } | null>(null);
+    const searchQuery = submittedSearch?.query ?? '';
+    const searchScopeRef = useRef({ query: searchQuery, tab, filters });
     useEffect(() => {
-        searchScopeRef.current = { query: searchQuery, tab };
-    }, [searchQuery, tab]);
+        searchScopeRef.current = { query: searchQuery, tab, filters };
+    }, [searchQuery, tab, filters]);
 
     if (page === 'BROADCASTS')
         register({ searchEnabled: true, filtersEnabled: true, filtersPersistent: true, hint: 'Search broadcasts…' });
 
-    onSearch((q, f) => {
-        const trimmed = q.trim();
-        if (!trimmed) {
+    onSearch((q) => setSubmittedSearch(q.trim() ? { query: q.trim() } : null));
+
+    useEffect(() => {
+        if (!submittedSearch || page !== 'BROADCASTS') {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setSearchResults(null);
-            setSearchQuery('');
             return;
         }
-        setSearchQuery(trimmed);
-        const tabStr = API_TAB_KEY[tab];
-        BroadcastService.searchBroadcasts({ q: trimmed, page: 1, tab: tabStr, order: f.order, year: f.year })
-            .then((result) =>
-                setSearchResults({ broadcasts: result.broadcasts, page: 1, hasNext: result.pagination.has_next }),
-            )
-            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
-    });
+        let cancelled = false;
+        BroadcastService.searchBroadcasts({ q: submittedSearch.query, page: 1, tab: API_TAB_KEY[tab], ...filters })
+            .then((result) => {
+                if (cancelled) return;
+                if (employeeId) void cacheBroadcasts(employeeId, result.broadcasts);
+                setSearchResults({ broadcasts: result.broadcasts, page: 1, hasNext: result.pagination.has_next });
+            })
+            .catch((error) => {
+                if (!cancelled) enqueue({ message: failureMessage(error, 'Search request failed') });
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [submittedSearch, tab, filters, page, employeeId, enqueue]);
 
     useEffect(() => {
         if (!query.trim()) {
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setSearchResults(null);
-            setSearchQuery('');
+            setSubmittedSearch(null);
         }
     }, [query]);
 
@@ -260,6 +269,8 @@ export function useBroadcastLayoutViewModel() {
     const handleSearchLoadMore = useCallback(async () => {
         if (!searchResults?.hasNext) return;
         const tabStr = API_TAB_KEY[tab];
+        const ownerId = employeeIdRef.current;
+        const scope = searchScopeRef.current;
         const result = await BroadcastService.searchBroadcasts({
             q: searchQuery,
             page: searchResults.page + 1,
@@ -267,6 +278,8 @@ export function useBroadcastLayoutViewModel() {
             order: filters.order,
             year: filters.year,
         });
+        if (employeeIdRef.current !== ownerId || searchScopeRef.current !== scope) return;
+        if (ownerId) void cacheBroadcasts(ownerId, result.broadcasts);
         setSearchResults((prev) =>
             prev
                 ? {
@@ -287,12 +300,32 @@ export function useBroadcastLayoutViewModel() {
         () => orderedBroadcasts.filter((b) => !b.broadcast.is_scheduled),
         [orderedBroadcasts],
     );
-    const tabBroadcasts =
-        searchResults !== null
-            ? orderBroadcasts(searchResults.broadcasts, filters)
-            : tab === 'SCHEDULED'
-              ? scheduledBroadcasts
-              : sentBroadcasts;
+    const listedBroadcasts = tab === 'SCHEDULED' ? scheduledBroadcasts : sentBroadcasts;
+    const tabBroadcasts = useMemo(() => {
+        if (!searchResults) return listedBroadcasts;
+        const term = searchQuery.toLowerCase();
+        const matches = (item: BroadcastItemData) => {
+            const author = getEmployeeById(item.employee_id);
+            const { broadcast } = item;
+            const date = broadcast.executed_at ?? broadcast.scheduled_at;
+            return [
+                broadcast.message,
+                author?.name,
+                author?.designation,
+                author?.department,
+                author?.phone,
+                author?.email,
+                date ? searchDateTokens(date) : undefined,
+                ...broadcast.recipient_ids.map((id) => getEmployeeById(id)?.name),
+            ].some((value) => value?.toLowerCase().includes(term));
+        };
+        return orderBroadcasts(
+            mergeById(listedBroadcasts.filter(matches), searchResults.broadcasts).filter(
+                (item) => item.broadcast.is_scheduled === (tab === 'SCHEDULED'),
+            ),
+            filters,
+        );
+    }, [searchResults, listedBroadcasts, searchQuery, getEmployeeById, tab, filters]);
     const tabHasNext = searchResults !== null ? searchResults.hasNext : hasNextPage;
 
     const buildOptimisticBroadcast = useCallback(
@@ -341,6 +374,7 @@ export function useBroadcastLayoutViewModel() {
                 const scheduleAt = payload.scheduled_at
                     ? dayjs.tz(`${payload.scheduled_at.date}` + `T${payload.scheduled_at.time}:00`).toISOString()
                     : undefined;
+                const ownerId = employeeIdRef.current;
                 return BroadcastService.create({
                     recipients: payload.recipients.map((r) => r.id),
                     message: payload.content,
@@ -349,6 +383,7 @@ export function useBroadcastLayoutViewModel() {
                     frequency: payload.frequency,
                 }).then(
                     (created) => {
+                        if (ownerId && employeeIdRef.current === ownerId) void cacheCreatedBroadcast(ownerId, created);
                         pendingAdd.remove(tempId);
                         pendingTempIdsRef.current = pendingTempIdsRef.current.filter((id) => id !== tempId);
                         setBroadcasts((prev) => {

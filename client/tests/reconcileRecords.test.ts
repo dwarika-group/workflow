@@ -23,6 +23,28 @@ beforeEach(async () => {
     if (existing.length > 0) await reconcileRecords<Row>(OWNER, STORE, []);
 });
 
+describe('mergeRecords', () => {
+    it('can insert a create response without overwriting a newer cached record', async () => {
+        await seed([{ id: 'existing', name: 'Newer update' }]);
+
+        await mergeRecords<Row>(
+            OWNER,
+            STORE,
+            [
+                { id: 'existing', name: 'Create response' },
+                { id: 'new', name: 'Create response' },
+            ],
+            true,
+        );
+
+        const rows = await getAllRecords<Row>(OWNER, STORE);
+        expect(rows.map(({ id, name }) => ({ id, name }))).toEqual([
+            { id: 'existing', name: 'Newer update' },
+            { id: 'new', name: 'Create response' },
+        ]);
+    });
+});
+
 describe('reconcileRecords', () => {
     it('drops cached records the response no longer contains', async () => {
         await seed([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]);

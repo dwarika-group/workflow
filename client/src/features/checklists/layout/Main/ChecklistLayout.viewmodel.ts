@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { RefObject } from 'react';
-import dayjs from 'utils/dayjs';
+import dayjs, { searchDateTokens } from 'utils/dayjs';
+import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
@@ -46,6 +47,7 @@ const toLocalDateStr = (d: Parameters<typeof dayjs>[0]): string => dayjs(d).form
 
 export function useChecklistLayoutViewModel() {
     const { user } = useAuthContext();
+    const { getEmployeeById } = useEmployeeContext();
     const { enqueue } = useToastContext();
     const appBar = useAppBar('CHECKLISTS');
     const { query, filters, register, setHintText, onSearch } = appBar.search;
@@ -82,6 +84,7 @@ export function useChecklistLayoutViewModel() {
     const [repeatingPage, setRepeatingPage] = useState(1);
     const [repeatingHasNext, setRepeatingHasNext] = useState(false);
 
+    const employeeId = user?.id ?? null;
     const { searchResults, setSearchResults, handleSearchLoadMore, refreshAssignedTask, getSearchTerm } =
         useChecklistSearch({
             page,
@@ -91,6 +94,7 @@ export function useChecklistLayoutViewModel() {
             enqueue,
             activeTabKind: activeTabConfig.kind,
             canWrite,
+            employeeId,
         });
     const searchResultsRef = useRef(searchResults);
     useEffect(() => {
@@ -116,7 +120,6 @@ export function useChecklistLayoutViewModel() {
         userRef.current = user;
     }, [user]);
 
-    const employeeId = user?.id ?? null;
     const employeeIdRef = useRef(employeeId);
     useEffect(() => {
         employeeIdRef.current = employeeId;
@@ -328,13 +331,6 @@ export function useChecklistLayoutViewModel() {
     useSocketEvents(
         {
             'checklists:create': ({ task }) => {
-                if (
-                    !fetchedRef.current.unplanned &&
-                    !fetchedRef.current.delegated &&
-                    !fetchedRef.current.repeating &&
-                    !searchResultsRef.current
-                )
-                    return;
                 const me = userRef.current?.id;
                 const isDoer = task.doer_id === me;
                 const isAssigner = task.assigner_id === me;
@@ -352,6 +348,13 @@ export function useChecklistLayoutViewModel() {
                         enqueue({ message: failureMessage(error, 'Failed to update checklist search') }),
                     );
                 }
+                if (
+                    !fetchedRef.current.unplanned &&
+                    !fetchedRef.current.delegated &&
+                    !fetchedRef.current.repeating &&
+                    !searchResultsRef.current
+                )
+                    return;
                 const isTempOf =
                     (pending: RefObject<string[]>) => (t: { id: string; name: string; priority: string }) =>
                         pending.current.includes(t.id) && t.name === task.name && t.priority === task.priority;
@@ -946,7 +949,29 @@ export function useChecklistLayoutViewModel() {
                 ? repeating
                 : delegated;
     const viewFilters = searchResults === null ? listFilters : filters;
-    const currentItems = useMemo(() => orderChecklistTasks(loadedItems, viewFilters), [loadedItems, viewFilters]);
+    const baseItems = activeTab === 'UNPLANNED' ? unplanned : activeTab === 'REPEATING' ? repeating : delegated;
+    const searchTerm = searchResults === null ? undefined : getSearchTerm();
+    const currentItems = useMemo(() => {
+        const matchingPending = searchTerm
+            ? baseItems.filter((task) => {
+                  if (!task.id.startsWith('temp_')) return false;
+                  const assigner = getEmployeeById(task.kind === 'unplanned' ? task.assigner_id : (employeeId ?? ''));
+                  const doer = getEmployeeById(task.kind === 'delegated' ? task.doer_id : (employeeId ?? ''));
+                  return [
+                      task.name,
+                      task.priority,
+                      searchDateTokens(task.planned_at),
+                      assigner?.name,
+                      assigner?.designation,
+                      assigner?.department,
+                      doer?.name,
+                      doer?.designation,
+                      doer?.department,
+                  ].some((value) => value?.toLowerCase().includes(searchTerm.toLowerCase()));
+              })
+            : [];
+        return orderChecklistTasks([...loadedItems, ...matchingPending], viewFilters);
+    }, [loadedItems, viewFilters, baseItems, searchTerm, getEmployeeById, employeeId]);
 
     const currentHasNext =
         searchResults !== null

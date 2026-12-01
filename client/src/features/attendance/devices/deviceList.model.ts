@@ -2,6 +2,9 @@ import { isTempDeviceId } from 'features/attendance/shared/service/AttendanceSer
 import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
 import type { DevicePendingChange } from 'features/attendance/devices/dialog/Device';
 
+export const sortDevicesByName = (devices: AttendanceDevice[]): AttendanceDevice[] =>
+    [...devices].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+
 export const withCreatedDevice = (list: AttendanceDevice[], created: AttendanceDevice): AttendanceDevice[] => {
     if (list.some((d) => d.id === created.id)) return list;
     const twin = list.findIndex(

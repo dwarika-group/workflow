@@ -29,6 +29,7 @@ import {
     CONNECTOR_WIDTH,
     getCardWidth,
     DOER_FIELD_WIDTH,
+    DOER_CHOICE_WIDTH,
     TIMESTAMP_COLUMN_WIDTH,
     START_CARD_ACTION_WIDTH,
     REMARKS_PREVIEW_WIDTH,
@@ -505,7 +506,7 @@ const NormalCard = memo(function NormalCard({
                     </>
                 )}
                 {canManageDoer && (
-                    <Box sx={{ width: DOER_FIELD_WIDTH, flexShrink: 0 }}>
+                    <Box sx={{ width: DOER_CHOICE_WIDTH, flexShrink: 0 }}>
                         <DoerChoiceControls
                             doerIds={step.doer_ids ?? []}
                             chosenDoerId={point.chosen_doer_id}

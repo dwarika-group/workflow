@@ -10,6 +10,7 @@ import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
+import { searchDateTokens } from 'utils/dayjs';
 import { failureMessage } from 'services/apiClient';
 import { useContentDialogServerErrors } from 'components';
 import { mergeById } from 'utils/pagination';
@@ -639,7 +640,7 @@ export function useAnalyzeLayoutViewModel() {
             filters.order,
             filters.year,
         );
-        const merged = [...discreditSearch.discredits, ...result.discredits];
+        const merged = mergeById(discreditSearch.discredits, result.discredits);
         setDiscreditSearch({
             discredits: merged,
             page: result.pagination.current_page,
@@ -659,7 +660,17 @@ export function useAnalyzeLayoutViewModel() {
         }
     }, [discreditSearch, discreditSearchQuery, employee, filters]);
 
-    const displayDiscredits = (discreditSearch?.discredits ?? currentDiscredits)
+    const discreditTerm = discreditSearchQuery.toLowerCase();
+    const matchingLiveDiscredits = discreditSearch
+        ? currentDiscredits.filter((item) =>
+              [item.text, employee?.name, searchDateTokens(item.timestamp)].some((value) =>
+                  value?.toLowerCase().includes(discreditTerm),
+              ),
+          )
+        : [];
+    const displayDiscredits = (
+        discreditSearch ? mergeById(discreditSearch.discredits, matchingLiveDiscredits) : currentDiscredits
+    )
         .filter(
             (item) =>
                 discreditSearch === null || !filters.year || new Date(item.timestamp).getUTCFullYear() === filters.year,

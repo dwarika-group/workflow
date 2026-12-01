@@ -82,10 +82,11 @@ export const selectableTimelineCellSx = {
     [`& ${SELECTABLE_TEXT_SELECTOR}, & ${SELECTABLE_TEXT_SELECTOR} *`]: selectableTextSx,
 } as const;
 
-export const DOER_FIELD_WIDTH = 168;
+export const DOER_FIELD_WIDTH = actionIconBoxSx.width * 3;
 const UPLOAD_EXTRA_WIDTH = 124;
 const CARD_ROW_GAP = APP_SPACING.xs * 8;
 const CARD_PADDING = APP_SPACING.xs * 8;
+export const DOER_CHOICE_WIDTH = DOER_FIELD_WIDTH + 2 * (actionIconBoxSx.width + CARD_ROW_GAP);
 export const TIMESTAMP_COLUMN_WIDTH = 100;
 const ACTION_ICON_WIDTH = 56;
 
@@ -341,7 +342,7 @@ export const getCardWidth = (step: {
             : step.setting_record_location
               ? [REMARKS_FIELD_WIDTH]
               : []),
-        ...(step.setting_choose_doer ? [DOER_FIELD_WIDTH] : []),
+        ...(step.setting_choose_doer ? [DOER_CHOICE_WIDTH] : []),
         ...(step.setting_remarks ? [REMARKS_PREVIEW_WIDTH] : step.setting_utility_mode ? [TIMESTAMP_COLUMN_WIDTH] : []),
     ];
     const extrasWidth = extraFieldWidths.reduce((sum, w) => sum + w, 0);

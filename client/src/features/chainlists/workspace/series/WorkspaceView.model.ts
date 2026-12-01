@@ -1,5 +1,7 @@
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { withoutRemovedAttachments, withoutRemovedFormFiles } from 'features/chainlists/shared/utility/removedFiles';
+import { searchDateTokens } from 'utils/dayjs';
+import { getDisabledResolutions } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import type { WorkspaceTask } from './WorkspaceView.types';
 
 export const WORKSPACE_TASK_GRID_MIN = 560;
@@ -10,6 +12,33 @@ export function sortWorkspaceTasks(tasks: WorkspaceTask[], order: 'NEWEST' | 'OL
         const byDate = (a.planned_at ?? '').localeCompare(b.planned_at ?? '');
         return (order === 'OLDEST' ? byDate : -byDate) || a.id.localeCompare(b.id);
     });
+}
+
+export function matchesWorkspaceSearch(task: WorkspaceTask, term: string): boolean {
+    const { duration, planned_at, setting_file_upload, attachments } = task;
+    const unit =
+        duration % 1440 === 0 && duration / 1440 <= 30
+            ? { name: 'day', minutes: 1440 }
+            : duration % 60 === 0 && duration / 60 <= 23
+              ? { name: 'hour', minutes: 60 }
+              : { name: 'minute', minutes: 1 };
+    const count = duration / unit.minutes;
+    const disabledResolutions = getDisabledResolutions(setting_file_upload, attachments.length > 0);
+    return [
+        task.serial_number,
+        ...task.form_data.flatMap(({ data }) => (Array.isArray(data) ? data : [data])),
+        task.step_name,
+        task.project_name,
+        task.blueprint_name,
+        planned_at ? searchDateTokens(planned_at) : null,
+        `${count} ${unit.name}${count === 1 ? '' : 's'}`,
+        disabledResolutions.includes('COMPLETED') ? null : 'Yes',
+        disabledResolutions.includes('CANCELLED') ? null : 'No',
+    ].some((value) =>
+        String(value ?? '')
+            .toLowerCase()
+            .includes(term),
+    );
 }
 
 export const collectDescendantIds = (blueprints: ChainlistBlueprintData[], rootId: string): Set<string> => {

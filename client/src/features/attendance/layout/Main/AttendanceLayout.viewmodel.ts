@@ -29,6 +29,7 @@ import {
     removeCachedAttendanceMonth,
 } from 'features/attendance/records/AttendanceRecords.cache';
 import { TABS, buildDisplayRows, buildAttendanceCsv, summarizeAttendance } from './AttendanceLayout.model';
+import { sortDevicesByName } from 'features/attendance/devices/deviceList.model';
 import { useAttendanceDevices } from './useAttendanceDevices';
 import { useAttendanceCalendar } from './useAttendanceCalendar';
 import { failureMessage } from 'services/apiClient';
@@ -371,7 +372,10 @@ export function useAttendanceLayoutViewModel() {
         URL.revokeObjectURL(url);
     }, [employee, rows.length, displayRows]);
 
-    const managedDevices = useMemo(() => deviceOptions.filter((d) => d.id !== SYSTEM_DEVICE_ID), [deviceOptions]);
+    const managedDevices = useMemo(
+        () => sortDevicesByName(deviceOptions.filter((d) => d.id !== SYSTEM_DEVICE_ID)),
+        [deviceOptions],
+    );
 
     const deviceQuery = query.trim().toLowerCase();
     const displayDevices = useMemo(

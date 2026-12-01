@@ -13,6 +13,7 @@ import { findDelegatedTasks } from './delegated.model';
 import { shapeDelegated } from './delegated.view';
 import { shapeUnplanned } from 'modules/checklists/unplanned/unplanned.view';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
+import { REMINDER_CHECKLIST_TASKS_REVISION } from '../reminder.constants';
 import type {
     DelegatedListResult,
     DelegatedSearchResult,
@@ -70,6 +71,7 @@ export const verifyTask = async (id: string, employeeId: string): Promise<Verify
         dropEmployeeCache(employeeId),
         dropEmployeeCache(task.doer_id),
         invalidateAnalyze(task.doer_id),
+        redis.del(REMINDER_CHECKLIST_TASKS_REVISION(task.doer_id)),
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
@@ -93,6 +95,7 @@ export const requestRevision = async (id: string, employeeId: string): Promise<R
         dropEmployeeCache(task.doer_id),
         dropEmployeeCache(employeeId),
         invalidateAnalyze(task.doer_id),
+        redis.del(REMINDER_CHECKLIST_TASKS_REVISION(task.doer_id)),
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 

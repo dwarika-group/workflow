@@ -15,6 +15,7 @@ import {
 import type { RecurringRow } from './repeating.model';
 import { shapeRepeatingTask, shapeBlueprint } from './repeating.view';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
+import { REMINDER_CHECKLIST_TASKS_REVISION } from '../reminder.constants';
 import type {
     RepeatingListResult,
     RepeatingSearchResult,
@@ -66,6 +67,7 @@ export const endRepeating = async (id: string, employeeId: string): Promise<Disc
         dropEmployeeCache(rule.doer_id),
         dropEmployeeCache(employeeId),
         invalidateAnalyze(rule.doer_id),
+        redis.del(REMINDER_CHECKLIST_TASKS_REVISION(rule.doer_id)),
     ]);
 
     return { doer_id: rule.doer_id };

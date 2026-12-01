@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { SearchFilters } from 'providers/LayoutProvider';
-import { jsonEqual, replaceByIdStable } from 'utils/pagination';
+import { mergeById, jsonEqual, replaceByIdStable } from 'utils/pagination';
 import type { PaginationMeta } from 'utils/pagination';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
@@ -27,6 +27,7 @@ import {
     collectDescendantIds,
     isEligibleForNewTask,
     sortWorkspaceTasks,
+    matchesWorkspaceSearch,
     withoutRemovedTaskFiles,
 } from './WorkspaceView.model';
 import {
@@ -210,6 +211,15 @@ export function useWorkspaceViewModel({
     }, [page, selectedBlueprintId, enqueue, reconnectTick]);
 
     const appliedFiltersRef = useRef({ order: filters.order, year: filters.year });
+    const applySearchTasks = (
+        ownerId: string | null,
+        result: { tasks: WorkspaceTask[]; pagination: PaginationMeta },
+    ) => {
+        if (ownerIdRef.current !== ownerId) return;
+        if (ownerId) void cacheWorkspaceTasks(ownerId, result.tasks);
+        setSearchResults(toBucket(result));
+    };
+
     useEffect(() => {
         const applied = appliedFiltersRef.current;
         if (applied.order === filters.order && applied.year === filters.year) return;
@@ -218,8 +228,9 @@ export function useWorkspaceViewModel({
             return;
         const blueprintId = selectedBlueprintId;
         if (searchQuery) {
+            const ownerId = ownerIdRef.current;
             ChainlistTimelineService.searchWorkspaceTasks(blueprintId, searchQuery, filters.order, filters.year)
-                .then((result) => setSearchResults(toBucket(result)))
+                .then((result) => applySearchTasks(ownerId, result))
                 .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
             return;
         }
@@ -241,8 +252,9 @@ export function useWorkspaceViewModel({
             return;
         }
         setSearchQuery(trimmed);
+        const ownerId = ownerIdRef.current;
         ChainlistTimelineService.searchWorkspaceTasks(selectedBlueprintId, trimmed, order, year)
-            .then((result) => setSearchResults(toBucket(result)))
+            .then((result) => applySearchTasks(ownerId, result))
             .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
     };
 
@@ -251,6 +263,7 @@ export function useWorkspaceViewModel({
         const blueprintId = selectedBlueprintId;
         const bucket = searchQuery ? searchResults : tasksByBlueprint[blueprintId];
         if (!bucket?.hasNext) return;
+        const ownerId = ownerIdRef.current;
         try {
             const result = searchQuery
                 ? await ChainlistTimelineService.searchMoreWorkspaceTasks(
@@ -267,20 +280,20 @@ export function useWorkspaceViewModel({
                       filters.year,
                   );
             const merged: TasksBucket = {
-                tasks: [...bucket.tasks, ...result.tasks],
+                tasks: mergeById(bucket.tasks, result.tasks),
                 page: result.pagination.current_page,
                 hasNext: result.pagination.has_next,
             };
+            if (ownerIdRef.current !== ownerId) return;
+            if (ownerId) void cacheWorkspaceTasks(ownerId, result.tasks);
             if (searchQuery) setSearchResults(merged);
             else {
                 setTasksByBlueprint((prev) => ({ ...prev, [blueprintId]: merged }));
-                if (ownerIdRef.current) {
-                    void cacheWorkspaceTasks(ownerIdRef.current, result.tasks);
+                if (ownerId)
                     primeFileCache(
                         result.tasks.flatMap((t) => collectTaskFileUrls(t.attachments)),
-                        ownerIdRef.current,
+                        ownerId,
                     );
-                }
             }
         } catch (error) {
             enqueue({ message: failureMessage(error, 'Failed to load more tasks') });
@@ -504,7 +517,16 @@ export function useWorkspaceViewModel({
     const removedFiles = useRemovedFiles();
     const removedRows = useRemovedRows();
     const tasks = useMemo(() => {
-        const listed = activeBucket?.tasks ?? EMPTY_TASKS;
+        const liveTasks = selectedBlueprintId
+            ? (tasksByBlueprint[selectedBlueprintId]?.tasks ?? EMPTY_TASKS)
+            : EMPTY_TASKS;
+        const listed =
+            searchQuery && activeBucket
+                ? mergeById(
+                      liveTasks.filter((task) => matchesWorkspaceSearch(task, searchQuery.toLowerCase())),
+                      activeBucket.tasks,
+                  )
+                : (activeBucket?.tasks ?? EMPTY_TASKS);
         const shown = listed.filter(
             (task) =>
                 !removedRows.has(task.row_id) &&
@@ -513,7 +535,16 @@ export function useWorkspaceViewModel({
                     new Date(task.planned_at).getUTCFullYear() === filters.year),
         );
         return withoutRemovedTaskFiles(sortWorkspaceTasks(shown, filters.order), removedFiles);
-    }, [activeBucket, filters.order, filters.year, removedRows, removedFiles]);
+    }, [
+        activeBucket,
+        filters.order,
+        filters.year,
+        removedRows,
+        removedFiles,
+        searchQuery,
+        selectedBlueprintId,
+        tasksByBlueprint,
+    ]);
     const tasksHasNextPage = activeBucket?.hasNext ?? false;
 
     const updateBucket = useCallback(

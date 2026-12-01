@@ -170,6 +170,7 @@ export async function mergeRecords<T extends { id: string; created_at: number; u
     employeeId: string,
     store: IndexedDbStore,
     records: Array<Partial<T> & { id: string }>,
+    insertOnly = false,
 ): Promise<void> {
     if (records.length === 0) return;
     try {
@@ -181,6 +182,7 @@ export async function mergeRecords<T extends { id: string; created_at: number; u
             const getRequest = objectStore.get(record.id);
             getRequest.onsuccess = () => {
                 const existing = getRequest.result as T | undefined;
+                if (existing && insertOnly) return;
                 const merged = {
                     ...existing,
                     ...record,

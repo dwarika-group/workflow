@@ -52,6 +52,7 @@ import {
     withoutRemovedRows,
 } from './TimelineView.model';
 import type { OfficeCalendarInput } from 'utils/officeCalendar';
+import { mergeById } from 'utils/pagination';
 import { failureMessage } from 'services/apiClient';
 
 interface RowsBucket {
@@ -192,6 +193,10 @@ export function useTimelineViewModel({
     );
     const [searchResults, setSearchResults] = useState<Record<string, RowsBucket> | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const searchQueryRef = useRef(searchQuery);
+    useEffect(() => {
+        searchQueryRef.current = searchQuery;
+    }, [searchQuery]);
     const pendingRows = useIdSet();
     const markRowPending = pendingRows.add;
     const clearRowPending = pendingRows.remove;
@@ -281,6 +286,16 @@ export function useTimelineViewModel({
     }, [page, selectedProjectId, enqueue, reconnectTick]);
 
     const appliedFiltersRef = useRef({ order: filters.order, year: filters.year });
+    const applySearchRows = (ownerId: string | null, projectId: string, blueprints: BlueprintRows[]) => {
+        if (ownerIdRef.current !== ownerId) return;
+        if (ownerId) {
+            for (const { blueprint_id, rows } of blueprints) {
+                void cacheTimelineRows(ownerId, projectId, blueprint_id, rows);
+            }
+        }
+        setSearchResults(toBucketMap(blueprints));
+    };
+
     useEffect(() => {
         const applied = appliedFiltersRef.current;
         if (applied.order === filters.order && applied.year === filters.year) return;
@@ -288,8 +303,9 @@ export function useTimelineViewModel({
         if (page !== 'CHAINLISTS' || !selectedProjectId || !fetchedProjectIdsRef.current.has(selectedProjectId)) return;
         const projectId = selectedProjectId;
         if (searchQuery) {
+            const ownerId = ownerIdRef.current;
             ChainlistTimelineService.searchRows(projectId, searchQuery, filters.order, filters.year)
-                .then((blueprints) => setSearchResults(toBucketMap(blueprints)))
+                .then((blueprints) => applySearchRows(ownerId, projectId, blueprints))
                 .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
             return;
         }
@@ -317,14 +333,17 @@ export function useTimelineViewModel({
             return;
         }
         setSearchQuery(trimmed);
-        ChainlistTimelineService.searchRows(selectedProjectId, trimmed, order, year)
-            .then((blueprints) => setSearchResults(toBucketMap(blueprints)))
+        const projectId = selectedProjectId;
+        const ownerId = ownerIdRef.current;
+        ChainlistTimelineService.searchRows(projectId, trimmed, order, year)
+            .then((blueprints) => applySearchRows(ownerId, projectId, blueprints))
             .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
     };
 
     const loadMoreForBlueprint = async (projectId: string, blueprintId: string) => {
         const bucket = searchQuery ? searchResults?.[blueprintId] : rowsByProject[projectId]?.[blueprintId];
         if (!bucket?.hasNext) return;
+        const ownerId = ownerIdRef.current;
         try {
             const result = searchQuery
                 ? await ChainlistTimelineService.searchMoreRows(
@@ -343,17 +362,16 @@ export function useTimelineViewModel({
                       filters.year,
                   );
             const merged: RowsBucket = {
-                rows: [...bucket.rows, ...result.rows],
+                rows: mergeById(bucket.rows, result.rows),
                 page: result.pagination.current_page,
                 hasNext: result.pagination.has_next,
             };
+            if (ownerIdRef.current !== ownerId) return;
+            if (ownerId) void cacheTimelineRows(ownerId, projectId, blueprintId, result.rows);
             if (searchQuery) setSearchResults((prev) => (prev ? { ...prev, [blueprintId]: merged } : prev));
             else {
                 setRowsByProject((prev) => ({ ...prev, [projectId]: { ...prev[projectId], [blueprintId]: merged } }));
-                if (ownerIdRef.current) {
-                    void cacheTimelineRows(ownerIdRef.current, projectId, blueprintId, result.rows);
-                    primeFileCache(result.rows.flatMap(collectRowFileUrls), ownerIdRef.current);
-                }
+                if (ownerId) primeFileCache(result.rows.flatMap(collectRowFileUrls), ownerId);
             }
         } catch (error) {
             enqueue({ message: failureMessage(error, 'Failed to load more rows') });
@@ -805,6 +823,19 @@ export function useTimelineViewModel({
                                     filtersRef.current.order,
                                 ),
                             );
+                            if (selectedProjectIdRef.current === projectId) {
+                                setSearchResults((prev) =>
+                                    prev
+                                        ? applySearchRowUpsert(
+                                              prev,
+                                              blueprintId,
+                                              row,
+                                              searchQueryRef.current,
+                                              filtersRef.current,
+                                          )
+                                        : prev,
+                                );
+                            }
                             if (ownerIdRef.current) void removeCachedTimelineRow(ownerIdRef.current, tempId);
                             socket.emitLocal('chainlists:timeline:row:remove', {
                                 id: tempId,
@@ -844,6 +875,7 @@ export function useTimelineViewModel({
             clearRowPending,
             selectTimeline,
             selectBlueprintTab,
+            selectedProjectIdRef,
             setFormSubmitInitialData,
             setFormSubmitDialogOpen,
             rekeyPreview,

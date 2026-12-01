@@ -9,8 +9,12 @@ export interface PaginationMeta {
 }
 
 export function mergeById<T extends { id: string }>(prev: T[], items: T[]): T[] {
-    const ids = new Set(items.map((i) => i.id));
-    return [...prev.filter((i) => !ids.has(i.id)), ...items];
+    const byId = new Map(prev.map((item) => [item.id, item]));
+    for (const item of items) {
+        byId.delete(item.id);
+        byId.set(item.id, item);
+    }
+    return [...byId.values()];
 }
 
 export function replaceByIdStable<T extends { id: string }>(
@@ -38,7 +42,6 @@ export function applyPageResult<T extends { id: string }>(
     mode: PageMode,
 ): void {
     setItems((prev) => {
-        if (mode === 'append') return [...prev, ...items];
         if (mode === 'replace') return items;
         return mergeById(prev, items);
     });

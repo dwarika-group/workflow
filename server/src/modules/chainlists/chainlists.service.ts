@@ -1,5 +1,5 @@
 import { redisRecord } from 'config/redisRecord.config';
-import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
+import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
@@ -211,8 +211,12 @@ const finalizeCascadeResult = async (
     const newlyPlannedTaskIds = analyzeCandidates
         .filter((t) => t.planned_at !== null && t.resolution === null)
         .map((t) => t.id);
+    const affectedDoerIds = [...new Set([...analyzeEmployeeIds, ...previousDoerIds])];
     await Promise.all([
-        ...[...new Set([...analyzeEmployeeIds, ...previousDoerIds])].map(invalidateAnalyze),
+        ...affectedDoerIds.map(invalidateAnalyze),
+        affectedDoerIds.length > 0
+            ? redis.del(...affectedDoerIds.map(REMINDER_CHAINLIST_TASKS_REVISION))
+            : Promise.resolve(),
         invalidateWorkspaceCaches(analyzeCandidates.map((t) => t.blueprint_id)),
         broadcastNewWorkspaceTasks(newlyPlannedTaskIds),
         analyzeCandidates.length > 0

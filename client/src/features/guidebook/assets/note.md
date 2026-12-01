@@ -17,7 +17,7 @@ Click or tap anywhere in the writing area to edit. An empty note shows **Take a 
 
 - Select words to make them bold, italic, underlined, crossed out or highlighted, or to make characters sit above or below the line. You can also choose a format before you type.
 - Use **H1** through **H6** for headings, **Blockquote** for a quote and **Divider** to separate sections.
-- Use **Inline code** for a short command and **Code block** for several lines.
+- Use **Code inline** for a short command and **Code block** for several lines.
 - Select **Link** and enter an address. Links start underlined. Select a link and use **Underline** to turn its underline off or on. Choose **Remove link** in the Link dialog to remove the link itself.
 - Use the alignment buttons to line up the paragraph under the cursor. Press **Enter** to start a new line with the previous line’s alignment. The app remembers your last alignment choice on this device for new notes and cells. Right alignment uses right-to-left direction. Left, center and justify use left-to-right direction.
 

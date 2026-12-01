@@ -1,5 +1,5 @@
 import { redisRecord } from 'config/redisRecord.config';
-import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
+import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, scanKeys, getCacheRevision } from 'config/cache.config';
 import { buildYearWhere, paginate } from 'util/search.util';
 import { paginateRows } from 'util/list.util';
@@ -498,6 +498,9 @@ export const spawnRow = async (
     const analyzeEmployeeIds = await collectAnalyzeEmployeeIds(analyzeCandidates);
     await Promise.all([
         ...analyzeEmployeeIds.map((id) => invalidateAnalyze(id)),
+        analyzeEmployeeIds.length > 0
+            ? redis.del(...analyzeEmployeeIds.map(REMINDER_CHAINLIST_TASKS_REVISION))
+            : Promise.resolve(),
         invalidateWorkspaceCaches(analyzeCandidates.map((t) => t.blueprint_id)),
     ]);
 

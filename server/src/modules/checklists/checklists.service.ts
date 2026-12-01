@@ -13,7 +13,7 @@ import {
     DELEGATED_LIST_REVISION_KEY,
     REPEATING_LIST_REVISION_KEY,
 } from './checklists.constants';
-import { taskReminderRecipientWhere } from './reminder.constants';
+import { REMINDER_CHECKLIST_TASKS_REVISION, taskReminderRecipientWhere } from './reminder.constants';
 import { BLUEPRINT_IDS_KEY } from './repeating/repeating.constants';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import {
@@ -217,6 +217,7 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
     const delegatedIds = new Set<string>();
     const employeeIds = new Set<string>();
     const analyzeEmployeeIds = new Set<string>();
+    const reminderDoerIds = new Set<string>();
 
     for (const r of results) {
         if (r.type === 'recurring') {
@@ -233,7 +234,10 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
             }
             r.invalidate.employees.forEach((id) => employeeIds.add(id));
         }
-        if (r.analyzeDoerId) analyzeEmployeeIds.add(r.analyzeDoerId);
+        if (r.analyzeDoerId) {
+            analyzeEmployeeIds.add(r.analyzeDoerId);
+            reminderDoerIds.add(r.analyzeDoerId);
+        }
     }
 
     await Promise.all([
@@ -243,6 +247,9 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
         ...[...delegatedIds].map((id) => redis.del(DELEGATED_LIST_REVISION_KEY(id))),
         ...[...employeeIds].map((id) => dropEmployeeCache(id)),
         ...[...analyzeEmployeeIds].map((id) => invalidateAnalyze(id)),
+        reminderDoerIds.size > 0
+            ? redis.del(...[...reminderDoerIds].map(REMINDER_CHECKLIST_TASKS_REVISION))
+            : Promise.resolve(),
     ]);
 
     await notifyAssignedTasks(assignerId, results).catch((error: Error) => {
@@ -276,6 +283,7 @@ export const completeTask = async (id: string, employeeId: string): Promise<Comp
         dropEmployeeCache(employeeId),
         ...(task.assigner_id !== employeeId ? [dropEmployeeCache(task.assigner_id)] : []),
         invalidateAnalyze(employeeId),
+        redis.del(REMINDER_CHECKLIST_TASKS_REVISION(employeeId)),
         ...(!isSelf ? [invalidateAnalyze(task.assigner_id)] : []),
     ]);
 
@@ -295,6 +303,7 @@ const dropAssignedTaskCaches = (
         dropEmployeeCache(task.doer_id),
         dropEmployeeCache(employeeId),
         invalidateAnalyze(task.doer_id),
+        redis.del(REMINDER_CHECKLIST_TASKS_REVISION(task.doer_id)),
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 

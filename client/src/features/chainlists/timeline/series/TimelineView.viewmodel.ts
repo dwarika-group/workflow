@@ -1097,7 +1097,7 @@ export function useTimelineViewModel({
                     doerChoice.choice === 'DOER'
                         ? 'Doer will be assigned'
                         : doerChoice.choice === 'EVERYONE'
-                          ? 'Step will be assigned to everyone'
+                          ? 'Doers will be assigned'
                           : 'Step will be skipped',
                 undo: true,
                 onCommit: () =>

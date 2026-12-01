@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CHANGED_ELSEWHERE_MESSAGE, createSourceTracker } from 'components/Dialog/ContentDialog/ContentDialog.model';
+import { createSourceTracker } from 'components/Dialog/ContentDialog/ContentDialog.model';
 import { stableStringify } from 'utils/stableStringify';
 import {
     isFormSettingEdited,
@@ -25,10 +25,6 @@ describe('stableStringify', () => {
 });
 
 describe('dialog source tracker', () => {
-    it('says the wording the user asked for when changes were kept', () => {
-        expect(CHANGED_ELSEWHERE_MESSAGE).toBe('Changes were made from another device.');
-    });
-
     it('reports nothing for an equal value, even rebuilt with another key order', () => {
         const tracker = createSourceTracker({ name: 'a', on: true });
         expect(tracker.observe({ on: true, name: 'a' }, true, clean)).toEqual({ kind: 'none' });

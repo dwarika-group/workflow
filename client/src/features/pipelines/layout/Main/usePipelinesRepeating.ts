@@ -232,7 +232,7 @@ export function usePipelinesRepeating({
         if (ownerIdRef.current) void cacheRepeatingItem(ownerIdRef.current, optimistic);
 
         enqueue({
-            message: 'Repeating chaintask will be created',
+            message: 'chaintask will be created',
             undo: true,
             onCommit: () =>
                 RepeatingService.create({
@@ -294,7 +294,7 @@ export function usePipelinesRepeating({
         if (ownerIdRef.current) void removeCachedRepeating(ownerIdRef.current, id);
 
         enqueue({
-            message: 'Repeating chaintask will be discontinued',
+            message: 'Chaintask will be discontinued',
             undo: true,
             onCommit: () => {
                 RepeatingService.discontinue(id).then(

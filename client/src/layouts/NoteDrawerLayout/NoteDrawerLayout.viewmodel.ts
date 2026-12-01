@@ -3,7 +3,6 @@ import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useAuthContext } from 'providers/AuthProvider';
-import { useChangedElsewhereNotice } from 'components/Dialog/ContentDialog/ContentDialog.viewmodel';
 import { isNoteAlignment } from 'components/NoteEditor/noteFormat';
 import { NoteService } from 'services/NoteService';
 import { AuthService } from 'services/AuthService';
@@ -22,7 +21,6 @@ function readLocalDraft(raw: string): string | null {
 export function useNoteDraft() {
     const { user } = useAuthContext();
     const scoped = useScopedStorage();
-    const notifyConflict = useChangedElsewhereNotice();
     const employeeId = user?.id;
     const createSession = () => {
         const keys = ScopedKey.drawer.note;
@@ -45,7 +43,6 @@ export function useNoteDraft() {
                 },
                 persistAlignment: (value) => scoped.set(keys.alignment, value),
                 save: (content) => (employeeId ? NoteService.saveNote(content, employeeId) : Promise.resolve()),
-                notifyConflict,
             }),
         };
     };

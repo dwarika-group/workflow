@@ -382,7 +382,7 @@ const NormalCard = memo(function NormalCard({
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                             <PlannedTimelineDot />
                             <Typography variant="caption" component="p" sx={{ m: 0 }} noWrap>
-                                {point.planned_at ? formatTimelineDate(point.planned_at) : '—'}
+                                {formatTimelineDate(point.planned_at)}
                             </Typography>
                         </Box>
                         {point.resolution && point.resolved_at && (

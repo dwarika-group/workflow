@@ -11,8 +11,7 @@ import {
 } from 'react';
 import type { RefObject } from 'react';
 import { useDialogStackVisibility } from 'components/Dialog/stack';
-import { useToastContext } from 'providers/ToastProvider';
-import { CHANGED_ELSEWHERE_MESSAGE, MAX_DIALOG_ROWS, createSourceTracker } from './ContentDialog.model';
+import { MAX_DIALOG_ROWS, createSourceTracker } from './ContentDialog.model';
 import type { ContentDialogContextValue, ContentDialogProps, DialogRowsResult } from './ContentDialog.types';
 
 export const ContentDialogContext = createContext<ContentDialogContextValue | null>(null);
@@ -182,11 +181,6 @@ export function useFocusOnAddRow(rowCount: number) {
     return { requestFocusOnAdd, scrollRef, innerRef, inputRefs };
 }
 
-export function useChangedElsewhereNotice(): () => void {
-    const { enqueue } = useToastContext();
-    return useCallback(() => enqueue({ message: CHANGED_ELSEWHERE_MESSAGE }), [enqueue]);
-}
-
 export function useDialogSourceSync<S>({
     isOpen,
     source,
@@ -198,7 +192,6 @@ export function useDialogSourceSync<S>({
     isDirty: () => boolean;
     onChange?: (incoming: S, previous: S, dirty: boolean) => void;
 }): number {
-    const notifyChangedElsewhere = useChangedElsewhereNotice();
     const [tracker] = useState(() => createSourceTracker(source));
     const [version, setVersion] = useState(0);
     const latestRef = useRef({ isDirty, onChange });
@@ -222,8 +215,7 @@ export function useDialogSourceSync<S>({
         if (handler) handler(source, change.previous, conflict);
         // eslint-disable-next-line react-hooks/set-state-in-effect
         else if (!conflict) setVersion((v) => v + 1);
-        if (conflict) notifyChangedElsewhere();
-    }, [isOpen, source, tracker, notifyChangedElsewhere]);
+    }, [isOpen, source, tracker]);
 
     return version;
 }

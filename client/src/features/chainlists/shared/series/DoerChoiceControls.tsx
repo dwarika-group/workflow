@@ -6,7 +6,7 @@ import { APP_SPACING } from 'config/theme';
 import { actionIconBoxSx } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useConfirmAction } from '../hooks/useConfirmAction';
-import { doerPickConfirmMessage, EVERYONE, EVERYONE_LABEL, pickedEmployee, toDoerChoice } from '../utility/doerChoice';
+import { EVERYONE, EVERYONE_LABEL, toDoerChoice } from '../utility/doerChoice';
 import type { DoerPick } from '../utility/doerChoice';
 import type { DoerChoice } from './Task.types';
 
@@ -27,9 +27,10 @@ export function DoerChoiceControls({
 }) {
     const { getEmployeeById } = useEmployeeContext();
     const actionsDisabled = disabled || readOnly;
-    const confirm = useConfirmAction<DoerPick>((pick) => {
+    const choose = (pick: DoerPick) => {
         if (!actionsDisabled) onChoose(toDoerChoice(pick));
-    });
+    };
+    const confirmSkip = useConfirmAction<null>(choose);
     const chosenEmployee = chosenDoerId ? getEmployeeById(chosenDoerId) : null;
     const choiceLabel = assigned ? (chosenDoerId ? chosenEmployee?.name : EVERYONE_LABEL) : undefined;
     const choiceBoxSx = {
@@ -64,9 +65,9 @@ export function DoerChoiceControls({
                         pickerMode="single"
                         required
                         label="Doer"
-                        value={pickedEmployee(confirm.pending?.value) ?? chosenEmployee ?? null}
+                        value={chosenEmployee ?? null}
                         onChange={(employee) => {
-                            if (employee) confirm.request(employee);
+                            if (employee) choose(employee);
                         }}
                         filterIds={doerIds}
                         filterType="whitelist"
@@ -81,7 +82,7 @@ export function DoerChoiceControls({
                     aria-label="assign step to everyone"
                     aria-pressed={assigned && !chosenDoerId}
                     color={assigned && !chosenDoerId ? 'primary' : 'default'}
-                    onClick={() => confirm.request(EVERYONE)}
+                    onClick={() => choose(EVERYONE)}
                     disabled={actionsDisabled}
                 >
                     <GroupAddIcon />
@@ -91,17 +92,17 @@ export function DoerChoiceControls({
                 <TooltipButton
                     label="Skip"
                     aria-label="skip step"
-                    onClick={() => confirm.request(null)}
+                    onClick={() => confirmSkip.request(null)}
                     disabled={actionsDisabled}
                 >
                     <SkipIcon />
                 </TooltipButton>
             </Box>
             <ConfirmDialog
-                isOpen={confirm.pending !== null}
-                description={doerPickConfirmMessage(confirm.pending?.value)}
-                onCancel={confirm.cancel}
-                onConfirm={confirm.confirm}
+                isOpen={confirmSkip.pending !== null}
+                description="Do you really want to skip this step?"
+                onCancel={confirmSkip.cancel}
+                onConfirm={confirmSkip.confirm}
             />
         </Box>
     );

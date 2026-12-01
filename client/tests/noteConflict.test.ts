@@ -6,7 +6,6 @@ function openDraft(localDraft: string | null = null) {
     const persist = vi.fn();
     const persistAlignment = vi.fn();
     const save = vi.fn<(content: string) => Promise<void>>().mockResolvedValue(undefined);
-    const notifyConflict = vi.fn();
     const draft = createNoteDraft({
         serverContent: 'from server',
         localDraft,
@@ -14,10 +13,9 @@ function openDraft(localDraft: string | null = null) {
         persist,
         persistAlignment,
         save,
-        notifyConflict,
     });
     draft.start();
-    return { draft, persist, persistAlignment, save, notifyConflict };
+    return { draft, persist, persistAlignment, save };
 }
 
 beforeEach(() => {
@@ -62,7 +60,7 @@ describe('employee note draft', () => {
     });
 
     it('preserves new typing when a previous save echoes and acknowledges the latest save silently', () => {
-        const { draft, persist, notifyConflict } = openDraft();
+        const { draft, persist } = openDraft();
         draft.setContent('first');
         draft.flush();
         draft.setContent('second');
@@ -74,7 +72,6 @@ describe('employee note draft', () => {
         draft.receive('second');
         expect(draft.getSnapshot()).toBe(editing);
         expect(persist).toHaveBeenLastCalledWith('second', false);
-        expect(notifyConflict).not.toHaveBeenCalled();
     });
 
     it('keeps an edited note when the drawer is unmounted for a PIN lock', () => {
@@ -109,7 +106,7 @@ describe('employee note draft', () => {
     });
 
     it('ignores an old echo that matches a repeated, already queued revision', () => {
-        const { draft, persist, notifyConflict } = openDraft();
+        const { draft, persist } = openDraft();
         for (const content of ['A', 'B', 'A']) {
             draft.setContent(content);
             draft.flush();
@@ -120,11 +117,10 @@ describe('employee note draft', () => {
         expect(draft.getSnapshot().content).toBe('A');
         draft.receive('A');
         expect(persist).toHaveBeenLastCalledWith('A', false);
-        expect(notifyConflict).not.toHaveBeenCalled();
     });
 
     it('adopts remote edits when clean and lets the user restore previously saved text', () => {
-        const { draft, save, notifyConflict } = openDraft();
+        const { draft, save } = openDraft();
         draft.setContent('my previous text');
         draft.flush();
         draft.receive('my previous text');
@@ -133,23 +129,21 @@ describe('employee note draft', () => {
         draft.setContent('my previous text');
         draft.flush();
         expect(save.mock.calls).toEqual([['my previous text'], ['my previous text']]);
-        expect(notifyConflict).not.toHaveBeenCalled();
     });
 
     it('preserves dirty text on a conflicting remote deletion and replaces a superseded queued save', async () => {
-        const { draft, save, notifyConflict } = openDraft();
+        const { draft, save } = openDraft();
         draft.setContent('my draft');
         draft.flush();
         draft.receive('');
         draft.receive('');
-        expect(notifyConflict).toHaveBeenCalledTimes(1);
         expect(draft.getSnapshot().content).toBe('my draft');
         await vi.advanceTimersByTimeAsync(250);
         expect(save.mock.calls).toEqual([['my draft'], ['my draft']]);
     });
 
     it('recovers the offline draft after reload and clears it when reconnect confirms delivery', async () => {
-        const { draft, save, persist, notifyConflict } = openDraft('offline draft');
+        const { draft, save, persist } = openDraft('offline draft');
         expect(draft.getSnapshot().content).toBe('offline draft');
         await vi.advanceTimersByTimeAsync(250);
         expect(save).not.toHaveBeenCalled();
@@ -157,7 +151,6 @@ describe('employee note draft', () => {
         expect(save).toHaveBeenCalledExactlyOnceWith('offline draft');
         draft.beginRefresh()('from server');
         expect(save.mock.calls).toEqual([['offline draft'], ['offline draft']]);
-        expect(notifyConflict).not.toHaveBeenCalled();
         draft.beginRefresh()('offline draft');
         expect(persist).toHaveBeenLastCalledWith('offline draft', false);
         draft.receive('saved by another device');
@@ -165,7 +158,7 @@ describe('employee note draft', () => {
     });
 
     it('applies fresh reconnect snapshots and ignores replies superseded by a socket, edit or later refresh', () => {
-        const { draft, notifyConflict } = openDraft();
+        const { draft } = openDraft();
         const first = draft.beginRefresh();
         const second = draft.beginRefresh();
         second('missed offline');
@@ -179,7 +172,6 @@ describe('employee note draft', () => {
         draft.setContent('new typing');
         beforeEdit('out of date');
         expect(draft.getSnapshot().content).toBe('new typing');
-        expect(notifyConflict).not.toHaveBeenCalled();
     });
 
     it('retries a storage failure and keeps a newer draft if the failed write resolves late', async () => {

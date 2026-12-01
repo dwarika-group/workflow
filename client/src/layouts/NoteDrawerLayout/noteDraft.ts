@@ -8,7 +8,6 @@ interface NoteDraftOptions {
     persist: (content: string, dirty: boolean) => void;
     persistAlignment: (alignment: NoteAlignment) => void;
     save: (content: string) => Promise<void>;
-    notifyConflict: () => void;
 }
 
 /** Owns one employee's draft independently from the editor's selection and DOM. */
@@ -74,7 +73,6 @@ export function createNoteDraft(options: NoteDraftOptions) {
                 return;
             }
             if (!earlierEcho && changed) {
-                options.notifyConflict();
                 // A second tab may have replaced our pending operation in the shared queue.
                 if (lastQueued === snapshot.content) {
                     lastQueued = null;

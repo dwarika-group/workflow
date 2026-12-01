@@ -289,7 +289,7 @@ Most actions in Chainlists do not reach the server straight away. The app shows 
 | Action | Toast message |
 | --- | --- |
 | Resolving a step | "Step will be updated" |
-| Choosing a doer, distributing or skipping | "Doer will be assigned" / "Step will be assigned to everyone" / "Step will be skipped" |
+| Choosing a doer, distributing or skipping | "Doer will be assigned" / "Doers will be assigned" / "Step will be skipped" |
 | Submitting with **Form submit** | "Form will be submitted" |
 | Removing an entry | "Entry will be deleted" |
 | Removing a photo or document | "Photo will be removed" / "Document will be removed" |
@@ -318,14 +318,10 @@ Some steps do not have fixed doers. When the chain reaches one, it shows as **Pe
 Whoever did the step before then does one of these:
 
 - picks who does the step from the **Doer** dropdown (limited to that step's doer list);
-- selects **Distribute** to give the step to all of its doers; or
+- selects **Everyone** to give the step to all of its doers; or
 - selects **Skip** to bypass the step without assigning anyone.
 
-Each choice asks you to confirm first, then opens the undo window (4.1):
-
-- "Do you really want to assign this step to …?"
-- "Do you really want to assign this step to everyone?"
-- "Do you really want to skip this step?"
+Picking a doer or selecting **Everyone** opens the undo window immediately (4.1). **Skip** asks “Do you really want to skip this step?” before opening its undo window.
 
 After that:
 

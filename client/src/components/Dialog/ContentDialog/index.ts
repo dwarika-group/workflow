@@ -4,7 +4,6 @@ export {
     useContentDialogPreview,
     useContentDialogType,
     useDialogRows,
-    useChangedElsewhereNotice,
     useDialogSourceSync,
     useFocusOnAddRow,
 } from './ContentDialog.viewmodel';

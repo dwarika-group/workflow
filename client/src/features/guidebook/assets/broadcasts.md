@@ -248,7 +248,7 @@ A repeating broadcast shows **Discontinue** in its options menu instead of Withd
 
 | If the broadcast | What happens |
 | --- | --- |
-| Was already sent at least once | A **30-second undo window** opens with the notice *Broadcast repeat will be discontinued*. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
+| Was already sent at least once | A **30-second undo window** opens with the notice *Broadcast will be discontinued*. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
 | Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the *Broadcast will be withdrawn* notice. |
 
 ---

@@ -744,8 +744,7 @@ export function useWorkspaceViewModel({
 
             startDoerChoice(taskId);
             enqueue({
-                message:
-                    doerChoice.choice === 'EVERYONE' ? 'Step will be assigned to everyone' : 'Doer will be assigned',
+                message: doerChoice.choice === 'EVERYONE' ? 'Doers will be assigned' : 'Doer will be assigned',
                 undo: true,
                 onUndo: () => finishDoerChoice(taskId),
                 onCommit: async () => {

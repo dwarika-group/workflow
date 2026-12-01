@@ -1,12 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { getStepCardTraits } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import { isEligibleForNewTask } from 'features/chainlists/workspace/series/WorkspaceView.model';
-import {
-    EVERYONE,
-    toDoerChoice,
-    pickedEmployee,
-    doerPickConfirmMessage,
-} from 'features/chainlists/shared/utility/doerChoice';
+import { EVERYONE, toDoerChoice } from 'features/chainlists/shared/utility/doerChoice';
 import type { ChainlistBlueprintData, ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { TaskPoint } from 'features/chainlists/timeline/series/TimelineView.types';
 import type { Employee } from 'providers/EmployeeProvider';
@@ -90,17 +85,5 @@ describe('doer picks', () => {
         expect(toDoerChoice(employee)).toEqual({ choice: 'DOER', employee_id: FIRST });
         expect(toDoerChoice(EVERYONE)).toEqual({ choice: 'EVERYONE' });
         expect(toDoerChoice(null)).toEqual({ choice: 'SKIP' });
-    });
-
-    it('asks to confirm each pick', () => {
-        expect(doerPickConfirmMessage(employee)).toBe('Do you really want to assign this step to Asha?');
-        expect(doerPickConfirmMessage(EVERYONE)).toBe('Do you really want to assign this step to everyone?');
-        expect(doerPickConfirmMessage(null)).toBe('Do you really want to skip this step?');
-    });
-
-    it('shows only a real employee in the doer picker', () => {
-        expect(pickedEmployee(employee)).toBe(employee);
-        expect(pickedEmployee(EVERYONE)).toBeNull();
-        expect(pickedEmployee(undefined)).toBeNull();
     });
 });

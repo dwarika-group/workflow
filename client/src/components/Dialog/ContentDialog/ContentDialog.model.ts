@@ -2,8 +2,6 @@ import { stableStringify } from 'utils/stableStringify';
 
 export const MAX_DIALOG_ROWS = 100;
 
-export const CHANGED_ELSEWHERE_MESSAGE = 'Changes were made from another device.';
-
 export const ensureBlankRowOnActiveTab = <T>(rows: T[], isActiveTab: boolean, createRow: () => T): T[] =>
     isActiveTab && rows.length === 0 ? [createRow()] : rows;
 

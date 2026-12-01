@@ -490,7 +490,7 @@ export function useBroadcastLayoutViewModel() {
         pendingChange.add(id);
 
         enqueue({
-            message: 'Broadcast repeat will be discontinued',
+            message: 'Broadcast will be discontinued',
             undo: true,
             onCommit: () =>
                 BroadcastService.discontinue(id)

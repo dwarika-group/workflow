@@ -299,7 +299,7 @@ Tap into the text area and type. It shows **Take a note...** while it is empty.
 - The app keeps a draft on this device while you type. Click or tap outside the note to sync it to your account.
 - There is no save button.
 - If you change the note on another device or tab, the new text appears here automatically.
-- If that change arrives while you are typing, your text stays. You see **Changes were made from another device.** instead.
+- If that change arrives while you are typing, your draft stays in the editor.
 
 Formatting is explained in the Note guide.
 

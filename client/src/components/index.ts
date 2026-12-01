@@ -42,7 +42,6 @@ export {
     useContentDialogPreview,
     useContentDialogType,
     useDialogRows,
-    useChangedElsewhereNotice,
     useDialogSourceSync,
     useFocusOnAddRow,
     FieldValidity,

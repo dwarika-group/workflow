@@ -42,7 +42,7 @@ const timelineDateFormatter = new Intl.DateTimeFormat('en-GB', {
 });
 
 export function formatTimelineDate(value: string | Date | null): string {
-    if (value === null) return '—';
+    if (value === null) return '--/-- --:--';
     if (typeof value === 'string' && !OFFSET_SUFFIX.test(value)) return dayjs(value).format(TIMELINE_DATE_FORMAT);
     const parts = timelineDateFormatter.formatToParts(new Date(value));
     const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)!.value;

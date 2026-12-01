@@ -21,10 +21,9 @@ const fake = vi.hoisted(() => {
         hooks,
         effects,
         cursor: 0,
-        user: { id: 'self', pin_enabled: true, locked_at: version } as {
+        user: { id: 'self', locked_at: version } as {
             id: string;
-            pin_enabled?: boolean;
-            locked_at?: string | null;
+            locked_at?: string;
         },
         employees: [] as Array<{ id: string; activity?: { status: string; expires_at: number | null } }>,
         presence: 'online',
@@ -130,8 +129,8 @@ vi.mock('services/apiClient', () => ({
 }));
 
 const timestamp = Date.parse('2026-11-19T01:00:00.000Z');
-const metadata: PinMetadata = { pin_enabled: true, locked_at: '2026-11-19T00:00:00.000Z' };
-const nextMetadata: PinMetadata = { pin_enabled: true, locked_at: '2026-11-19T00:30:00.000Z' };
+const metadata: PinMetadata = { locked_at: '2026-11-19T00:00:00.000Z' };
+const nextMetadata: PinMetadata = { locked_at: '2026-11-19T00:30:00.000Z' };
 const receipt: PinUnlockReceipt = {
     employee_id: 'self',
     locked_at: metadata.locked_at!,
@@ -196,9 +195,11 @@ beforeEach(() => {
     fake.verify.mockReset().mockResolvedValue(metadata);
     fake.setup.mockReset().mockResolvedValue(metadata);
     fake.requestOtp.mockReset().mockResolvedValue({ expires_at: timestamp / 1000 + 300 });
-    fake.verifyOtp.mockReset().mockResolvedValue({ proof: 'single-use-proof', expires_at: timestamp / 1000 + 300 });
+    fake.verifyOtp
+        .mockReset()
+        .mockResolvedValue({ verification: 'single-use-proof', expires_at: timestamp / 1000 + 300 });
     fake.save.mockReset().mockResolvedValue(nextMetadata);
-    fake.remove.mockReset().mockResolvedValue({ pin_enabled: false, locked_at: nextMetadata.locked_at });
+    fake.remove.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -214,7 +215,7 @@ describe('PIN unlock receipts', () => {
         expect(hasPinUnlock(nextMetadata, 'self', receipt, timestamp)).toBe(false);
         expect(hasPinUnlock(metadata, 'self', null, timestamp)).toBe(false);
         expect(hasPinUnlock(metadata, 'self', { ...receipt, entered_at: timestamp + 1 }, timestamp)).toBe(false);
-        expect(hasPinUnlock({ pin_enabled: true, locked_at: null }, 'self', receipt, timestamp)).toBe(false);
+        expect(hasPinUnlock({}, 'self', receipt, timestamp)).toBe(false);
     });
 
     it('reads an unlock receipt saved before locked_at was renamed', () => {
@@ -229,17 +230,22 @@ describe('PIN unlock receipts', () => {
 });
 
 describe('PIN screen lock lifecycle', () => {
-    it('keeps account data hidden until the session supplies the PIN metadata', async () => {
+    it('opens the workspace when the session has no PIN timestamp', () => {
         fake.user = { id: 'self' };
         const view = render();
-        expect(view.context.locked).toBe(true);
-        expect(view.dialog?.pending).toBe(true);
-        expect(view.workspaceRendered).toBe(false);
-        expect(await view.dialog!.onVerify!('0123')).toBe(false);
-        expect(fake.verify).not.toHaveBeenCalled();
-        fake.user = { id: 'self', pin_enabled: false, locked_at: null };
+        expect(view.context.enabled).toBe(false);
+        expect(view.context.locked).toBe(false);
+        expect(view.workspaceRendered).toBe(true);
+    });
+
+    it('clears the PIN on a remote removal and ignores older socket updates', () => {
+        storeReceipt();
         render();
-        expect(render().workspaceRendered).toBe(true);
+        fake.handlers['employees:pin:modify']!({ updated_at: nextMetadata.locked_at });
+        expect(render().context.enabled).toBe(false);
+        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        fake.handlers['employees:pin:modify']!(metadata);
+        expect(render().context.enabled).toBe(false);
     });
 
     it('locks an enabled account with no receipt and hides the workspace until correct verification', async () => {
@@ -373,9 +379,9 @@ describe('PIN screen lock lifecycle', () => {
     });
 
     it('does not use delayed OTP proof after the PIN revision has changed', async () => {
-        let respond!: (value: { proof: string; expires_at: number }) => void;
+        let respond!: (value: { verification: string; expires_at: number }) => void;
         fake.verifyOtp.mockReturnValue(
-            new Promise<{ proof: string; expires_at: number }>((resolve) => (respond = resolve)),
+            new Promise<{ verification: string; expires_at: number }>((resolve) => (respond = resolve)),
         );
         storeReceipt();
         let view = render();
@@ -385,7 +391,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         const pending = view.dialog!.onVerify!('4321');
         fake.handlers['employees:pin:modify']!(nextMetadata);
-        respond({ proof: 'outdated-proof', expires_at: timestamp / 1000 + 300 });
+        respond({ verification: 'outdated-proof', expires_at: timestamp / 1000 + 300 });
         await pending;
         view = render();
         expect(view.context.locked).toBe(true);
@@ -395,8 +401,8 @@ describe('PIN screen lock lifecycle', () => {
     });
 
     it('does not apply a delayed removal response over a newer remote PIN revision', async () => {
-        let respond!: (value: PinMetadata) => void;
-        fake.remove.mockReturnValue(new Promise<PinMetadata>((resolve) => (respond = resolve)));
+        let respond!: () => void;
+        fake.remove.mockReturnValue(new Promise<void>((resolve) => (respond = resolve)));
         storeReceipt();
         let view = render();
         await settle();
@@ -407,7 +413,7 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         expect(fake.remove).toHaveBeenCalledExactlyOnceWith('single-use-proof');
         fake.handlers['employees:pin:modify']!(nextMetadata);
-        respond({ pin_enabled: false, locked_at: null });
+        respond();
         await pending;
         view = render();
         expect(view.context.enabled).toBe(true);
@@ -427,7 +433,7 @@ describe('PIN screen lock lifecycle', () => {
     });
 
     it('keeps newer socket metadata when an older session response arrives', async () => {
-        fake.user = { id: 'self', pin_enabled: false, locked_at: null };
+        fake.user = { id: 'self' };
         render();
         fake.handlers['employees:pin:modify']!(nextMetadata);
         fake.user = { id: 'self', ...metadata };
@@ -466,7 +472,7 @@ describe('PIN screen lock lifecycle', () => {
     });
 
     it('offers setup when locking an account without a configured PIN', async () => {
-        fake.user = { id: 'self', pin_enabled: false, locked_at: null };
+        fake.user = { id: 'self' };
         let view = render();
         await settle();
         expect(view.context.locked).toBe(false);
@@ -476,7 +482,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.dialog?.mode).toBe(SigninMode.OTP_VERIFY);
         expect(view.workspaceRendered).toBe(true);
         expect(view.dialog).toMatchObject({ showBranding: false, solidBackdrop: false });
-        expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith('setup');
+        expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith('SETUP');
         await view.dialog!.onVerify!('4321');
         view = render();
         expect(view.dialog?.mode).toBe(SigninMode.PIN_GENERATE);
@@ -493,11 +499,11 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.context.locked).toBe(false);
     });
 
-    it.each(['change', 'reset'] as const)('requires OTP proof before saving a %s PIN', async (action) => {
+    it.each(['CHANGE', 'RESET'] as const)('requires OTP proof before saving a %s PIN', async (action) => {
         storeReceipt();
         let view = render();
         await settle();
-        if (action === 'change') view.context.change();
+        if (action === 'CHANGE') view.context.change();
         else {
             view.context.lock();
             view = render();
@@ -506,8 +512,8 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         view = render();
         expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith(action);
-        expect(view.workspaceRendered).toBe(action === 'change');
-        expect(view.dialog).toMatchObject({ mode: SigninMode.OTP_VERIFY, solidBackdrop: action === 'reset' });
+        expect(view.workspaceRendered).toBe(action === 'CHANGE');
+        expect(view.dialog).toMatchObject({ mode: SigninMode.OTP_VERIFY, solidBackdrop: action === 'RESET' });
         expect(fake.save).not.toHaveBeenCalled();
         await view.dialog!.onVerify!('4321');
         view = render();
@@ -529,17 +535,21 @@ describe('PIN screen lock lifecycle', () => {
         view.context.remove();
         await settle();
         view = render();
-        expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith('remove');
+        expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith('REMOVE');
         expect(view.workspaceRendered).toBe(true);
         expect(view.dialog).toMatchObject({ mode: SigninMode.OTP_VERIFY, solidBackdrop: false });
         expect(fake.remove).not.toHaveBeenCalled();
         await view.dialog!.onVerify!('4321');
         view = render();
-        expect(fake.verifyOtp).toHaveBeenCalledExactlyOnceWith('remove', '4321');
+        expect(fake.verifyOtp).toHaveBeenCalledExactlyOnceWith('REMOVE', '4321');
         expect(fake.remove).toHaveBeenCalledExactlyOnceWith('single-use-proof');
         expect(view.context.enabled).toBe(false);
         expect(view.context.locked).toBe(false);
         expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        fake.handlers['employees:pin:modify']!(metadata);
+        expect(render().context.enabled).toBe(false);
+        fake.handlers['employees:pin:modify']!({ updated_at: nextMetadata.locked_at });
+        expect(render().context.enabled).toBe(false);
     });
 
     it('does not proceed to PIN setup or removal when OTP verification fails', async () => {

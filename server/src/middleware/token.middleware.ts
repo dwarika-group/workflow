@@ -15,21 +15,20 @@ const authenticate = async (
     next: NextFunction,
     verifyFn: VerifyFn,
     cookieName: 'access' | 'refresh',
-    keepCookie: (res: Response, token: string) => void,
+    keepCookie: (res: Response, token: string, expiresAt?: number) => void,
 ) => {
     const tokens = cookieValues(req.headers.cookie, cookieName);
     try {
         const { token, decoded } = await verifyFirst(tokens, verifyFn);
         req.cookies = { ...req.cookies, [cookieName]: token };
-        if (tokens.length > 1) {
-            clearForeignAuthCookie(res, req.hostname, cookieName);
-            keepCookie(res, token);
-        }
         const user = await resolveUser(decoded.id);
 
         if (!user || user.deleted_at) {
             throw Object.assign(new Error('User inactive or missing.'), { code: 401 });
         }
+
+        if (tokens.length > 1) clearForeignAuthCookie(res, req.hostname, cookieName);
+        if (tokens.length > 1 || cookieName === 'refresh') keepCookie(res, token, decoded.exp);
 
         req.user = user;
         req.decoded = decoded;

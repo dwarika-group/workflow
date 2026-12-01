@@ -2,19 +2,21 @@ import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 
 export const zPin = z.string().regex(/^\d{4}$/, 'PIN must be 4 digits.');
-const action = z.enum(['setup', 'change', 'reset', 'remove']);
-const proof = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'PIN verification has expired.');
+const action = z.enum(['SETUP', 'CHANGE', 'RESET', 'REMOVE']);
+const verification = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'PIN verification has expired.');
 
 const pinSchema = z.object({ pin: zPin });
 const requestSchema = z.object({ action });
 const verifyOtpSchema = z.object({ action, otp: z.string().regex(/^\d{4}$/, 'OTP must be 4 digits.') });
-const changeSchema = z
-    .object({ pin: zPin, confirm_pin: zPin, proof })
-    .refine(({ pin, confirm_pin }) => pin === confirm_pin, {
+const pinEntry = z.number().int().min(0).max(9999);
+const confirmedPin = z
+    .object({ entry_1: pinEntry, entry_2: pinEntry })
+    .refine(({ entry_1, entry_2 }) => entry_1 === entry_2, {
         message: 'PINs do not match.',
-        path: ['confirm_pin'],
+        path: ['entry_2'],
     });
-const removeSchema = z.object({ proof });
+const changeSchema = z.object({ pin: confirmedPin, verification });
+const removeSchema = z.object({ verification });
 
 export const iPin: ValidationSchema = { schema: pinSchema, type: 'body' };
 export const iRequest: ValidationSchema = { schema: requestSchema, type: 'body' };

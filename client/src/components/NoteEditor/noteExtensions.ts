@@ -12,7 +12,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables';
 import { TableKit } from '@tiptap/extension-table';
 import Image from '@tiptap/extension-image';
-import { isSafeNoteLink, isSafeNoteImage, MAX_NOTE_TABLE_ROWS } from './NoteEditor.model';
+import { isSafeNoteLink, isSafeNoteImage, MAX_NOTE_TABLE_ROWS, removeEmptyMiddleOrderedItem } from './NoteEditor.model';
 
 declare module '@tiptap/core' {
     interface Commands<ReturnType> {
@@ -38,6 +38,21 @@ const NoteLinkUnderline = Extension.create({
                 },
             },
         ];
+    },
+});
+
+const NoteOrderedListDelete = Extension.create({
+    name: 'noteOrderedListDelete',
+    priority: 110,
+    addKeyboardShortcuts() {
+        const remove = () => {
+            const { state, view } = this.editor;
+            const transaction = removeEmptyMiddleOrderedItem(state);
+            if (!transaction) return false;
+            view.dispatch(transaction);
+            return true;
+        };
+        return { Backspace: remove, 'Mod-Backspace': remove, Delete: remove };
     },
 });
 
@@ -195,6 +210,7 @@ export function noteExtensions() {
         TaskItem.configure({ nested: true }),
         TableKit.configure({ table: { resizable: false } }),
         NoteTableEnter,
+        NoteOrderedListDelete,
         Image.extend({
             parseHTML() {
                 return [

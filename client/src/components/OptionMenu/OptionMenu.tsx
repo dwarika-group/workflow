@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import { LinearProgress, Popover, MenuList, MenuItem, ListItemText, ListItemIcon, Switch } from '@mui/material';
+import { CircularProgress, Popover, MenuList, MenuItem, ListItemText, ListItemIcon, Switch } from '@mui/material';
 import type { PopoverActions } from '@mui/material';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import type { OptionMenuItem, OptionMenuProps } from './OptionMenu.types';
@@ -142,13 +142,16 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
                             }}
                             sx={{
                                 minHeight: 'auto',
-                                position: 'relative',
                                 ...(item.color && !item.disabled && !item.loading
                                     ? { color: `${item.color}.main` }
                                     : {}),
                             }}
                         >
-                            {item.toggle !== undefined ? (
+                            {item.loading || (isPending && pendingItem?.id === item.id) ? (
+                                <ListItemIcon>
+                                    <CircularProgress size={18} aria-label={item.label} />
+                                </ListItemIcon>
+                            ) : item.toggle !== undefined ? (
                                 <ListItemIcon>
                                     <Switch
                                         size="small"
@@ -169,12 +172,6 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
                             ) : null}
                             <ListItemText>{item.label}</ListItemText>
                             {item.items && <ChevronRightIcon fontSize="small" />}
-                            {(item.loading || (isPending && pendingItem?.id === item.id)) && (
-                                <LinearProgress
-                                    aria-label={item.label}
-                                    sx={{ position: 'absolute', inset: 'auto 0 0' }}
-                                />
-                            )}
                         </MenuItem>
                     ))}
                 </MenuList>

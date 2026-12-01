@@ -51,6 +51,7 @@ function readRestrictions(storage: Storage): Restrictions {
 
 export function useAuthViewModel() {
     const storage = useLocalStorage();
+    const pinRevision = useRef(0);
     const [user, setUser] = useState<AuthUser | null>(null);
     const [permissions, setPermissions] = useState<Permission[] | undefined>(undefined);
     const [pendingPermissions, setPendingPermissions] = useState<Permission[] | null>(null);
@@ -146,22 +147,31 @@ export function useAuthViewModel() {
         } catch {}
     }, [resetAuthState]);
 
-    const applySession = useCallback((session: { employee: AuthUser; permissions: Permission[] }) => {
-        apiInterceptor.resetSession();
-        setSigninOpen(false);
-        setUser(session.employee);
-        setPermissions(session.permissions);
-    }, []);
+    const applySession = useCallback(
+        (session: { employee: AuthUser; permissions: Permission[] }, revision?: number) => {
+            apiInterceptor.resetSession();
+            setSigninOpen(false);
+            const preservePin = revision !== undefined && pinRevision.current !== revision;
+            setUser((current) =>
+                preservePin && current?.id === session.employee.id
+                    ? { ...session.employee, locked_at: current.locked_at }
+                    : session.employee,
+            );
+            setPermissions(session.permissions);
+        },
+        [],
+    );
 
     const attemptSessionRefresh = useCallback(() => {
         if (storage.get(LocalKey.auth.signedOut, '') === 'true') {
             setSigninOpen(true);
             return Promise.resolve();
         }
+        const revision = pinRevision.current;
         return AuthService.refreshToken().then((result) => {
             if (storage.get(LocalKey.auth.signedOut, '') === 'true') return;
             if (result.success) {
-                applySession(result.session);
+                applySession(result.session, revision);
                 return;
             }
             if (result.networkError) return;
@@ -194,9 +204,10 @@ export function useAuthViewModel() {
     useEffect(() => {
         apiInterceptor.setTokenRefresher(async () => {
             if (storage.get(LocalKey.auth.signedOut, '') === 'true') return false;
+            const revision = pinRevision.current;
             const result = await AuthService.refreshToken();
             if (storage.get(LocalKey.auth.signedOut, '') === 'true') return false;
-            if (result.success) applySession(result.session);
+            if (result.success) applySession(result.session, revision);
             return !result.success && result.networkError ? 'deferred' : result.success;
         });
 
@@ -298,7 +309,10 @@ export function useAuthViewModel() {
     };
 
     const setNote = useCallback((note: string) => setUser((u) => (u ? { ...u, note } : null)), []);
-    const updateUser = useCallback((fields: Partial<AuthUser>) => setUser((u) => (u ? { ...u, ...fields } : null)), []);
+    const updateUser = useCallback((fields: Partial<AuthUser>) => {
+        if ('locked_at' in fields) pinRevision.current++;
+        setUser((u) => (u ? { ...u, ...fields } : null));
+    }, []);
 
     const authScreenOpen = signinOpen || Boolean(restriction);
     const contextValue: AuthContextValue = useMemo(

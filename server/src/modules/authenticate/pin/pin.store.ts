@@ -9,16 +9,18 @@ const ATTEMPT_WINDOW_SECONDS = 5 * 60;
 const MAX_ATTEMPTS = 3;
 
 const deviceKey = (device: string): string => crypto.createHash('sha256').update(device).digest('hex');
+// Keep in-flight codes, proofs, and rate limits on their existing Redis keys.
+const storedAction = (action: PinAction): string => action.toLowerCase();
 export const otpScope = (employeeId: string, device: string, action: PinAction): string =>
-    `pin:${employeeId}:${deviceKey(device)}:${action}`;
+    `pin:${employeeId}:${deviceKey(device)}:${storedAction(action)}`;
 
 const proofKey = (employeeId: string, device: string, action: PinAction, proof: string): string =>
-    `pin:proof:${employeeId}:${deviceKey(device)}:${action}:${crypto.createHash('sha256').update(proof).digest('hex')}`;
+    `pin:proof:${employeeId}:${deviceKey(device)}:${storedAction(action)}:${crypto.createHash('sha256').update(proof).digest('hex')}`;
 
 export const issueProof = async (employeeId: string, device: string, action: PinAction, lockedAt: string | null) => {
     const proof = crypto.randomBytes(32).toString('base64url');
     await redisRecord.set(proofKey(employeeId, device, action, proof), { locked_at: lockedAt }, PROOF_TTL_SECONDS);
-    return { proof, expires_at: Math.floor(Date.now() / 1000) + PROOF_TTL_SECONDS };
+    return { verification: proof, expires_at: Math.floor(Date.now() / 1000) + PROOF_TTL_SECONDS };
 };
 
 export const consumeProof = async (

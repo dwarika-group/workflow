@@ -14,7 +14,9 @@ vi.mock('util/user.util', () => ({ resolveUser: async (id: string) => ({ id, del
 import { cookieValues, verifyAccess, verifyFirst } from 'util/token.util';
 import { refresh } from 'middleware/token.middleware';
 
-const REFRESH_PATH = '/api/v1/authenticate/token/refresh';
+const PREVIOUS_REFRESH_PATH = '/api/v1/authenticate/token';
+const REFRESH_PATH = `${PREVIOUS_REFRESH_PATH}/refresh`;
+const REVOKE_PATH = `${PREVIOUS_REFRESH_PATH}/revoke`;
 const FOREIGN_DOMAINS = ['staging.workflow.example.com', 'workflow.example.com', 'example.com'];
 
 const sign = (secret: string, type: 'access' | 'refresh') => jwt.sign({ id: 'emp-1', device: 'dev-1', type }, secret);
@@ -78,21 +80,31 @@ describe('duplicate auth cookies', () => {
         expect(res.status).not.toHaveBeenCalled();
         expect(req.cookies.refresh).toBe(own);
         expect(res.clearCookie.mock.calls).toEqual(
-            FOREIGN_DOMAINS.map((domain) => ['refresh', { domain, path: REFRESH_PATH }]),
+            expect.arrayContaining(
+                FOREIGN_DOMAINS.flatMap((domain) => [
+                    ['refresh', { domain, path: REFRESH_PATH }],
+                    ['refresh', { domain, path: REVOKE_PATH }],
+                    ['refresh', { domain, path: PREVIOUS_REFRESH_PATH }],
+                ]),
+            ),
         );
         expect(res.cookie).toHaveBeenCalledWith('refresh', own, expect.objectContaining({ path: REFRESH_PATH }));
         expect(res.cookie.mock.calls[0]![2]).not.toHaveProperty('domain');
     });
 
-    it('leaves the cookies alone when there is just one valid refresh cookie', async () => {
-        const own = sign('this-environment-refresh', 'refresh');
+    it('scopes a single valid refresh cookie to refresh and revoke without extending its expiry', async () => {
+        const own = jwt.sign({ id: 'emp-1', device: 'dev-1', type: 'refresh' }, 'this-environment-refresh', {
+            expiresIn: '1h',
+        });
         stored.set('refresh:emp-1:dev-1', own);
 
         const { next, res } = await run(`refresh=${own}`);
 
         expect(next).toHaveBeenCalledOnce();
-        expect(res.clearCookie).not.toHaveBeenCalled();
-        expect(res.cookie).not.toHaveBeenCalled();
+        expect(res.clearCookie).toHaveBeenCalledWith('refresh', { path: PREVIOUS_REFRESH_PATH });
+        expect(res.cookie).toHaveBeenCalledWith('refresh', own, expect.objectContaining({ path: REFRESH_PATH }));
+        expect(res.cookie).toHaveBeenCalledWith('refresh', own, expect.objectContaining({ path: REVOKE_PATH }));
+        for (const [, , options] of res.cookie.mock.calls) expect(options.maxAge).toBeLessThanOrEqual(3_600_000);
     });
 
     it('still refuses when no refresh cookie belongs to this environment', async () => {
@@ -101,7 +113,13 @@ describe('duplicate auth cookies', () => {
         expect(next).not.toHaveBeenCalled();
         expect(res.status).toHaveBeenCalledWith(401);
         expect(res.clearCookie.mock.calls).toEqual(
-            FOREIGN_DOMAINS.map((domain) => ['refresh', { domain, path: REFRESH_PATH }]),
+            expect.arrayContaining(
+                FOREIGN_DOMAINS.flatMap((domain) => [
+                    ['refresh', { domain, path: REFRESH_PATH }],
+                    ['refresh', { domain, path: REVOKE_PATH }],
+                    ['refresh', { domain, path: PREVIOUS_REFRESH_PATH }],
+                ]),
+            ),
         );
     });
 });

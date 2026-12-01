@@ -22,7 +22,9 @@ const loadCookies = async (domain: string) => {
     return import('modules/authenticate/authenticate.cookies');
 };
 
-const REFRESH_PATH = '/api/v1/authenticate/token/refresh';
+const PREVIOUS_REFRESH_PATH = '/api/v1/authenticate/token';
+const REFRESH_PATH = `${PREVIOUS_REFRESH_PATH}/refresh`;
+const REVOKE_PATH = `${PREVIOUS_REFRESH_PATH}/revoke`;
 
 describe('auth cookie scope', () => {
     afterEach(() => {
@@ -38,6 +40,7 @@ describe('auth cookie scope', () => {
         expect(calls.filter((c) => c.kind === 'set')).toEqual([
             { kind: 'set', name: 'access', domain: undefined, path: '/' },
             { kind: 'set', name: 'refresh', domain: undefined, path: REFRESH_PATH },
+            { kind: 'set', name: 'refresh', domain: undefined, path: REVOKE_PATH },
             { kind: 'set', name: 'csrf', domain: '.workflow.example.com', path: '/' },
         ]);
     });
@@ -48,15 +51,13 @@ describe('auth cookie scope', () => {
         cookies.setAccessCookie(res, 'access-token');
         cookies.setRefreshCookie(res, 'refresh-token');
         cookies.clearAuthCookies(res);
-        expect(calls.filter((c) => c.kind === 'clear')).toEqual([
-            { kind: 'clear', name: 'access', domain: '.workflow.example.com', path: '/' },
-            { kind: 'clear', name: 'refresh', domain: '.workflow.example.com', path: REFRESH_PATH },
-            { kind: 'clear', name: 'access', domain: '.workflow.example.com', path: '/' },
-            { kind: 'clear', name: 'refresh', domain: '.workflow.example.com', path: REFRESH_PATH },
-            { kind: 'clear', name: 'access', domain: undefined, path: '/' },
-            { kind: 'clear', name: 'refresh', domain: undefined, path: REFRESH_PATH },
-            { kind: 'clear', name: 'csrf', domain: '.workflow.example.com', path: '/' },
-        ]);
+        const domain = '.workflow.example.com';
+        for (const path of [REFRESH_PATH, REVOKE_PATH, PREVIOUS_REFRESH_PATH]) {
+            expect(calls).toContainEqual({ kind: 'clear', name: 'refresh', domain, path });
+            expect(calls).toContainEqual({ kind: 'clear', name: 'refresh', domain: undefined, path });
+        }
+        expect(calls).toContainEqual({ kind: 'clear', name: 'access', domain, path: '/' });
+        expect(calls).toContainEqual({ kind: 'clear', name: 'csrf', domain, path: '/' });
     });
 
     it('uses no domain at all for local development', async () => {
@@ -67,6 +68,13 @@ describe('auth cookie scope', () => {
         cookies.setCsrfCookie(res, 'csrf-token');
         cookies.clearAuthCookies(res);
         expect(calls.every((c) => c.domain === undefined)).toBe(true);
-        expect(calls.filter((c) => c.kind === 'clear').map((c) => c.name)).toEqual(['access', 'refresh', 'csrf']);
+        expect(calls.filter((c) => c.kind === 'clear').map((c) => [c.name, c.path])).toEqual([
+            ['refresh', PREVIOUS_REFRESH_PATH],
+            ['access', '/'],
+            ['refresh', REFRESH_PATH],
+            ['refresh', REVOKE_PATH],
+            ['refresh', PREVIOUS_REFRESH_PATH],
+            ['csrf', '/'],
+        ]);
     });
 });

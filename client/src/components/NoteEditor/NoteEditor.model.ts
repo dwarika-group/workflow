@@ -1,5 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
+import { Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { isHistoryTransaction } from '@tiptap/pm/history';
 import { canJoin, Mapping } from '@tiptap/pm/transform';
@@ -77,6 +78,31 @@ export function alignNewNoteBlocks(
         return false;
     });
     return update.docChanged ? update : null;
+}
+
+export function removeEmptyMiddleOrderedItem(state: EditorState): Transaction | null {
+    const { selection } = state;
+    if (!(selection instanceof TextSelection) || !selection.empty) return null;
+    const { $cursor } = selection;
+    if (!$cursor || $cursor.depth < 3 || $cursor.parent.type.name !== 'paragraph' || $cursor.parent.content.size)
+        return null;
+
+    const itemDepth = $cursor.depth - 1;
+    const item = $cursor.node(itemDepth);
+    const list = $cursor.node(itemDepth - 1);
+    const index = $cursor.index(itemDepth - 1);
+    if (
+        item.type.name !== 'listItem' ||
+        item.childCount !== 1 ||
+        list.type.name !== 'orderedList' ||
+        index === 0 ||
+        index === list.childCount - 1
+    )
+        return null;
+
+    const from = $cursor.before(itemDepth);
+    const removal = state.tr.delete(from, $cursor.after(itemDepth));
+    return removal.setSelection(Selection.near(removal.doc.resolve(from), 1)).scrollIntoView();
 }
 
 export function continueOrderedNoteLists(

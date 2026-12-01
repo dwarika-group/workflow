@@ -20,7 +20,7 @@ const respond = async (res: Response, perform: () => Promise<unknown>, message: 
     }
 };
 
-const publish = async (req: Request, change: () => Promise<PinMetadata>) => {
+const publish = async (req: Request, change: () => Promise<PinMetadata | { updated_at: string }>) => {
     const metadata = await change();
     emitToUser(req.user!.id, 'employees:pin:modify', metadata);
     return metadata;
@@ -31,29 +31,62 @@ const sessionScope = (req: Request): string => {
     return session_id ? `${device}:${session_id}` : device;
 };
 
+const formatPinEntry = (entry: number): string => String(entry).padStart(4, '0');
+
 export const setup = (req: Request, res: Response) =>
     respond(
         res,
-        () => publish(req, () => setupPin(req.user!.id, sessionScope(req), req.body.pin, req.body.proof)),
-        'PIN set.',
+        () =>
+            publish(req, () =>
+                setupPin(req.user!.id, sessionScope(req), formatPinEntry(req.body.pin.entry_1), req.body.verification),
+            ),
+        'PIN set up successfully.',
     );
 export const unlock = (req: Request, res: Response) =>
-    respond(res, () => verifyPin(req.user!.id, req.body.pin), 'PIN verified.');
+    respond(res, () => verifyPin(req.user!.id, req.body.pin), 'App unlocked successfully.');
 export const requestOtp = (req: Request, res: Response) =>
     respond(res, () => requestPinOtp(req.user!.id, sessionScope(req), req.body.action), 'Enter the code sent.');
 export const verifyOtp = (req: Request, res: Response) =>
-    respond(res, () => verifyPinOtp(req.user!.id, sessionScope(req), req.body.action, req.body.otp), 'OTP verified.');
+    respond(
+        res,
+        () => verifyPinOtp(req.user!.id, sessionScope(req), req.body.action, req.body.otp),
+        'OTP verified successfully.',
+    );
 export const change = (req: Request, res: Response) =>
     respond(
         res,
-        () => publish(req, () => changePin(req.user!.id, sessionScope(req), 'change', req.body.pin, req.body.proof)),
-        'PIN changed.',
+        () =>
+            publish(req, () =>
+                changePin(
+                    req.user!.id,
+                    sessionScope(req),
+                    'CHANGE',
+                    formatPinEntry(req.body.pin.entry_1),
+                    req.body.verification,
+                ),
+            ),
+        'PIN changed successfully.',
     );
 export const reset = (req: Request, res: Response) =>
     respond(
         res,
-        () => publish(req, () => changePin(req.user!.id, sessionScope(req), 'reset', req.body.pin, req.body.proof)),
-        'PIN reset.',
+        () =>
+            publish(req, () =>
+                changePin(
+                    req.user!.id,
+                    sessionScope(req),
+                    'RESET',
+                    formatPinEntry(req.body.pin.entry_1),
+                    req.body.verification,
+                ),
+            ),
+        'PIN reset successfully.',
     );
 export const remove = (req: Request, res: Response) =>
-    respond(res, () => publish(req, () => removePin(req.user!.id, sessionScope(req), req.body.proof)), 'PIN removed.');
+    respond(
+        res,
+        async () => {
+            await publish(req, () => removePin(req.user!.id, sessionScope(req), req.body.verification));
+        },
+        'PIN removed successfully.',
+    );

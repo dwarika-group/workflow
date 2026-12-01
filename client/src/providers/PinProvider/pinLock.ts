@@ -32,7 +32,6 @@ export function hasPinUnlock(
 ): boolean {
     return (
         !!receipt &&
-        metadata.pin_enabled &&
         !!metadata.locked_at &&
         receipt.employee_id === employeeId &&
         receipt.locked_at === metadata.locked_at &&

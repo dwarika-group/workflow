@@ -7,7 +7,7 @@ import { getEmployeePresence, latestEmployeeActivity } from 'providers/EmployeeP
 import { LocalKey, STORAGE_KEY_PREFIX, useLocalStorage } from 'hooks/useLocalStorage';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { PinService } from 'services/PinService';
-import type { PinMetadata, PinOtpAction } from 'services/PinService';
+import type { PinMetadata, PinOtpAction, PinRemoval } from 'services/PinService';
 import { failureMessage } from 'services/apiClient';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
 import { MobileStatusBar } from 'providers/LayoutProvider/MobileStatusBar';
@@ -21,7 +21,7 @@ const SigninDialog = lazy(() =>
 type PinFlow =
     | { stage: 'request'; action: PinOtpAction }
     | { stage: 'otp'; action: PinOtpAction; expires_at: number }
-    | { stage: 'setup'; action: Exclude<PinOtpAction, 'remove'>; proof: string; expires_at: number };
+    | { stage: 'setup'; action: Exclude<PinOtpAction, 'REMOVE'>; verification: string; expires_at: number };
 
 interface PinContextValue {
     enabled: boolean;
@@ -39,8 +39,9 @@ export function usePinContext() {
     return value;
 }
 
-const sameMetadata = (a: PinMetadata | null, b: PinMetadata) =>
-    a?.pin_enabled === b.pin_enabled && a.locked_at === b.locked_at;
+const lockedAtOf = (metadata: PinMetadata | PinRemoval) => ('updated_at' in metadata ? undefined : metadata.locked_at);
+
+const sameMetadata = (a: PinMetadata, b: PinMetadata | PinRemoval) => a.locked_at === lockedAtOf(b);
 
 export function PinProvider({
     children,
@@ -58,12 +59,10 @@ export function PinProvider({
     const ownEmployee = employees.find((employee) => employee.id === employeeId);
     const storage = useLocalStorage();
     const { enqueue } = useToastContext();
-    const pinEnabled = user?.pin_enabled;
-    const lockedAt = user?.locked_at ?? null;
-    const [metadata, setMetadata] = useState<PinMetadata | null>(() =>
-        typeof pinEnabled === 'boolean' ? { pin_enabled: pinEnabled, locked_at: lockedAt } : null,
-    );
+    const lockedAt = user?.locked_at;
+    const [metadata, setMetadata] = useState<PinMetadata>({ locked_at: lockedAt });
     const metadataRef = useRef(metadata);
+    const latestChange = useRef(lockedAt);
     const metadataRevision = useRef(0);
     const mounted = useRef(false);
     const busyRef = useRef(false);
@@ -81,8 +80,8 @@ export function PinProvider({
     const offlineNow = useRef(offline);
     const autoLockPending = useRef(false);
     const [skipOfflineLock, setSkipOfflineLock] = useState(false);
-    const hasReceipt = metadata !== null && hasPinUnlock(metadata, employeeId, receipt, Date.now());
-    const locked = metadata === null || (metadata.pin_enabled && !hasReceipt);
+    const hasReceipt = hasPinUnlock(metadata, employeeId, receipt, Date.now());
+    const locked = Boolean(metadata.locked_at) && !hasReceipt;
 
     const clearReceipt = useCallback(() => {
         storage.remove(LocalKey.auth.pinUnlock);
@@ -90,28 +89,34 @@ export function PinProvider({
     }, [storage]);
 
     const applyMetadata = useCallback(
-        (next: PinMetadata) => {
+        (next: PinMetadata | PinRemoval) => {
             const current = metadataRef.current;
-            if (sameMetadata(current, next)) return true;
-            if (current?.locked_at && (!next.locked_at || next.locked_at < current.locked_at)) {
+            const nextLockedAt = lockedAtOf(next);
+            const changedAt = 'updated_at' in next ? next.updated_at : nextLockedAt;
+            if (
+                latestChange.current &&
+                changedAt &&
+                (changedAt < latestChange.current ||
+                    (changedAt === latestChange.current && nextLockedAt && !current.locked_at))
+            )
                 return false;
-            }
+            if (changedAt) latestChange.current = changedAt;
+            if (sameMetadata(current, next)) return true;
             metadataRevision.current++;
-            if (current) {
-                clearReceipt();
-                setFlow(null);
-            }
-            metadataRef.current = next;
-            setMetadata(next);
-            updateUser(next);
+            clearReceipt();
+            setFlow(null);
+            const nextMetadata = { locked_at: nextLockedAt };
+            metadataRef.current = nextMetadata;
+            setMetadata(nextMetadata);
+            updateUser(nextMetadata);
             return true;
         },
         [updateUser, clearReceipt],
     );
 
     useEffect(() => {
-        if (typeof pinEnabled === 'boolean') applyMetadata({ pin_enabled: pinEnabled, locked_at: lockedAt });
-    }, [applyMetadata, pinEnabled, lockedAt]);
+        applyMetadata({ locked_at: lockedAt });
+    }, [applyMetadata, lockedAt]);
 
     useEffect(() => {
         mounted.current = true;
@@ -142,7 +147,7 @@ export function PinProvider({
             if (skipOfflineLock) setSkipOfflineLock(false);
             return;
         }
-        if (!metadata?.pin_enabled || skipOfflineLock || autoLockPending.current) return;
+        if (!metadata.locked_at || skipOfflineLock || autoLockPending.current) return;
         if (!receipt) {
             if (!justWentOffline) storage.remove(LocalKey.auth.pinUnlock);
             return;
@@ -166,18 +171,18 @@ export function PinProvider({
                 if (mounted.current && offlineNow.current) setSkipOfflineLock(true);
             },
         });
-    }, [metadata?.pin_enabled, offline, receipt, skipOfflineLock, clearReceipt, enqueue, storage]);
+    }, [metadata.locked_at, offline, receipt, skipOfflineLock, clearReceipt, enqueue, storage]);
 
     const unlock = (next: PinMetadata, enteredAt = Date.now()) => {
         if (!applyMetadata(next)) throw new Error('Your PIN changed on another device. Enter the current PIN.');
-        const nextReceipt =
-            next.pin_enabled && next.locked_at
-                ? {
-                      employee_id: employeeId,
-                      locked_at: next.locked_at,
-                      entered_at: enteredAt,
-                  }
-                : null;
+        const nextLockedAt = next.locked_at;
+        const nextReceipt = nextLockedAt
+            ? {
+                  employee_id: employeeId,
+                  locked_at: nextLockedAt,
+                  entered_at: enteredAt,
+              }
+            : null;
         if (nextReceipt) storage.set(LocalKey.auth.pinUnlock, JSON.stringify(nextReceipt));
         else storage.remove(LocalKey.auth.pinUnlock);
         setReceipt(nextReceipt);
@@ -232,26 +237,25 @@ export function PinProvider({
     };
 
     const submit = async (code: string, confirmPin?: string) => {
-        if (metadataRef.current === null) return false;
         const currentFlow = flow;
         const revision = metadataRevision.current;
         return perform(async () => {
             if (currentFlow?.stage === 'otp') {
                 const result = await PinService.verifyOtp(currentFlow.action, code);
                 if (!mounted.current || metadataRevision.current !== revision) return;
-                if (currentFlow.action === 'remove') {
-                    const next = await PinService.remove(result.proof);
+                if (currentFlow.action === 'REMOVE') {
+                    await PinService.remove(result.verification);
                     if (!mounted.current) return;
-                    if (metadataRevision.current !== revision && !sameMetadata(metadataRef.current, next)) {
+                    if (metadataRevision.current !== revision && metadataRef.current.locked_at) {
                         setFlow(null);
                         throw new Error('Your PIN changed on another device. Enter the current PIN.');
                     }
-                    unlock(next);
+                    unlock({});
                 } else
                     setFlow({
                         stage: 'setup',
                         action: currentFlow.action,
-                        proof: result.proof,
+                        verification: result.verification,
                         expires_at: result.expires_at,
                     });
                 return;
@@ -265,9 +269,9 @@ export function PinProvider({
                 }
                 if (confirmPin === undefined) throw new Error('Re-enter your PIN.');
                 next =
-                    currentFlow.action === 'setup'
-                        ? await PinService.setup(code, confirmPin, currentFlow.proof)
-                        : await PinService.save(currentFlow.action, code, confirmPin, currentFlow.proof);
+                    currentFlow.action === 'SETUP'
+                        ? await PinService.setup(code, confirmPin, currentFlow.verification)
+                        : await PinService.save(currentFlow.action, code, confirmPin, currentFlow.verification);
             } else {
                 next = await PinService.verify(code);
             }
@@ -281,18 +285,18 @@ export function PinProvider({
     };
 
     const lock = () => {
-        if (metadata?.pin_enabled) {
+        if (metadata.locked_at) {
             clearReceipt();
             setFlow(null);
             setError('');
-        } else startOtp('setup');
+        } else startOtp('SETUP');
     };
     const context = {
-        enabled: metadata?.pin_enabled ?? false,
+        enabled: Boolean(metadata.locked_at),
         locked,
         lock,
-        change: () => startOtp('change'),
-        remove: () => startOtp('remove'),
+        change: () => startOtp('CHANGE'),
+        remove: () => startOtp('REMOVE'),
     };
     const mode =
         flow?.stage === 'otp'
@@ -324,7 +328,7 @@ export function PinProvider({
                         solidBackdrop={locked}
                         phone={user?.phone}
                         phoneCode={user?.phone_code}
-                        pending={requestPending || (metadata === null && !error)}
+                        pending={requestPending}
                         otpExpiresAt={flow?.stage === 'otp' ? flow.expires_at : undefined}
                         textData={{
                             serverMessage:
@@ -342,7 +346,7 @@ export function PinProvider({
                             setFlow(null);
                             setError('Your OTP code has expired.');
                         }}
-                        onForgot={locked && !flow && metadata?.pin_enabled ? () => startOtp('reset') : undefined}
+                        onForgot={locked && !flow && metadata.locked_at ? () => startOtp('RESET') : undefined}
                         onSignout={locked && !flow ? onSignout : undefined}
                         signoutDisabled={signoutDisabled}
                     />

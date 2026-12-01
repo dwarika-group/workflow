@@ -279,7 +279,7 @@ export default function WorkspaceTaskDetails({
                             <Box sx={{ width: TIMESTAMP_COLUMN_WIDTH, flexShrink: 0, minWidth: 0 }}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                     <TimelineDot
-                                        color="primary.main"
+                                        color="info.main"
                                         icon={<PlannedIcon sx={{ fontSize: 12, color: 'info.main' }} />}
                                     />
                                     <Typography variant="caption" component="p" sx={{ m: 0 }} noWrap>

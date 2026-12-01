@@ -16,8 +16,7 @@ export interface AuthUser {
     activity?: EmployeeActivity;
     note: string;
     is_owner: boolean;
-    pin_enabled?: boolean;
-    locked_at?: string | null;
+    locked_at?: string;
 }
 
 export interface AuthContextValue {

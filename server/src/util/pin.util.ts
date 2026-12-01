@@ -1,6 +1,5 @@
 export interface PinMetadata {
-    pin_enabled: boolean;
-    locked_at: string | null;
+    locked_at?: string;
 }
 
 export interface PinMetadataRow {
@@ -8,7 +7,5 @@ export interface PinMetadataRow {
     locked_at?: Date | null;
 }
 
-export const shapePinMetadata = (employee: PinMetadataRow): PinMetadata => ({
-    pin_enabled: Boolean(employee.pin_hash),
-    locked_at: employee.locked_at?.toISOString() ?? null,
-});
+export const shapePinMetadata = ({ pin_hash, locked_at }: PinMetadataRow): PinMetadata =>
+    pin_hash && locked_at ? { locked_at: locked_at.toISOString() } : {};

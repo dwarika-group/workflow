@@ -12,11 +12,12 @@ export const refreshAccessToken = async (
 ): Promise<RefreshTokenResult> => {
     const access_token = rotateAccessToken(device, user, refresh);
     const permissions = await resolvePermissions(user.id);
-    const [employee] = await withLatestEmployeeActivity([user]);
+    const { locked_at: _cachedLockedAt, ...account } = user;
+    const [employee] = await withLatestEmployeeActivity([account]);
     return { auth: { access_token }, employee: { ...employee!, ...(await pinStatus(user.id)) }, permissions };
 };
 
-export const signout = async (device: string, accessToken: string | undefined, userId: string): Promise<void> => {
-    if (accessToken) await blacklistAccessToken(accessToken);
+export const signout = async (device: string, accessToken: string, userId: string): Promise<void> => {
+    await blacklistAccessToken(accessToken);
     await revokeRefreshToken(userId, device);
 };

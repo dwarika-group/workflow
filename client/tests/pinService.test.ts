@@ -14,9 +14,7 @@ vi.mock('services/apiClient', () => ({
 }));
 
 beforeEach(() => {
-    fake.apiCall
-        .mockReset()
-        .mockResolvedValue({ success: true, data: { pin_enabled: true, locked_at: '2026-11-19T00:00:00.000Z' } });
+    fake.apiCall.mockReset().mockResolvedValue({ success: true, data: { locked_at: '2026-11-19T00:00:00.000Z' } });
 });
 
 describe('PIN API requests', () => {
@@ -24,12 +22,18 @@ describe('PIN API requests', () => {
         await PinService.setup('0007', '0007', 'setup-proof');
         await PinService.verify('0007');
         expect(fake.apiCall.mock.calls).toEqual([
-            ['pinSetup', { body: { pin: '0007', confirm_pin: '0007', proof: 'setup-proof' } }],
+            ['pinSetup', { body: { pin: { entry_1: 7, entry_2: 7 }, verification: 'setup-proof' } }],
             ['pinVerify', { body: { pin: '0007' } }],
         ]);
     });
 
-    it.each(['setup', 'change', 'reset', 'remove'] as const)(
+    it('rejects incomplete entries before converting them to numbers', async () => {
+        await expect(PinService.setup('', '0000', 'setup-proof')).rejects.toThrow('PIN must be 4 digits.');
+        await expect(PinService.save('RESET', '0007', '7', 'reset-proof')).rejects.toThrow('PIN must be 4 digits.');
+        expect(fake.apiCall).not.toHaveBeenCalled();
+    });
+
+    it.each(['SETUP', 'CHANGE', 'RESET', 'REMOVE'] as const)(
         'binds %s OTP requests and verification to the action',
         async (action) => {
             await PinService.requestOtp(action);
@@ -42,22 +46,24 @@ describe('PIN API requests', () => {
     );
 
     it('sends the single-use proof to the matching change, reset or removal endpoint', async () => {
-        await PinService.save('change', '0123', '0123', 'change-proof');
-        await PinService.save('reset', '0456', '0456', 'reset-proof');
+        await PinService.save('CHANGE', '0123', '0123', 'change-proof');
+        await PinService.save('RESET', '0456', '0456', 'reset-proof');
+        fake.apiCall.mockResolvedValueOnce({ success: true, message: 'PIN removed successfully.' });
         await PinService.remove('remove-proof');
         expect(fake.apiCall.mock.calls).toEqual([
-            ['pinChange', { body: { pin: '0123', confirm_pin: '0123', proof: 'change-proof' } }],
-            ['pinReset', { body: { pin: '0456', confirm_pin: '0456', proof: 'reset-proof' } }],
-            ['pinRemove', { body: { proof: 'remove-proof' } }],
+            ['pinChange', { body: { pin: { entry_1: 123, entry_2: 123 }, verification: 'change-proof' } }],
+            ['pinReset', { body: { pin: { entry_1: 456, entry_2: 456 }, verification: 'reset-proof' } }],
+            ['pinRemove', { body: { verification: 'remove-proof' } }],
         ]);
     });
 
     it('never enables offline queueing for PINs, OTPs or verification proofs', async () => {
         await PinService.setup('0123', '0123', 'setup-proof');
         await PinService.verify('0123');
-        await PinService.requestOtp('change');
-        await PinService.verifyOtp('change', '0001');
-        await PinService.save('change', '0123', '0123', 'proof');
+        await PinService.requestOtp('CHANGE');
+        await PinService.verifyOtp('CHANGE', '0001');
+        await PinService.save('CHANGE', '0123', '0123', 'proof');
+        fake.apiCall.mockResolvedValueOnce({ success: true, message: 'PIN removed successfully.' });
         await PinService.remove('proof');
         expect(fake.apiCall.mock.calls.every(([, options]) => !options?.queueOnOffline)).toBe(true);
     });
@@ -69,13 +75,11 @@ describe('PIN API requests', () => {
         await expect(PinService.verify('0000')).rejects.toThrow('Network unavailable');
     });
 
-    it.each([
-        { pin_enabled: true, locked_at: null },
-        { pin_enabled: true, locked_at: 'invalid date' },
-        { pin_enabled: 'false', locked_at: null },
-        { locked_at: null },
-    ])('rejects malformed account locking metadata: %j', async (data) => {
-        fake.apiCall.mockResolvedValue({ success: true, data });
-        await expect(PinService.verify('0000')).rejects.toThrow('Could not check account locking.');
-    });
+    it.each([{ locked_at: null }, { locked_at: 'invalid date' }, {}])(
+        'rejects malformed account locking metadata: %j',
+        async (data) => {
+            fake.apiCall.mockResolvedValue({ success: true, data });
+            await expect(PinService.verify('0000')).rejects.toThrow('Could not check account locking.');
+        },
+    );
 });

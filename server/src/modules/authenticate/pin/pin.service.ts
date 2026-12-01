@@ -12,15 +12,15 @@ import { hashPin, matchesPin } from './pin.crypto';
 import { zPin, type PinAction } from './pin.validation';
 
 const PIN_OTP_PREFIX: Record<PinAction, string> = {
-    setup: 'Setup PIN',
-    reset: 'Forgot PIN',
-    change: 'Change PIN',
-    remove: 'Remove PIN',
+    SETUP: 'Setup PIN',
+    RESET: 'Forgot PIN',
+    CHANGE: 'Change PIN',
+    REMOVE: 'Remove PIN',
 };
 
 const readEmployee = async (id: string) => {
     const employee = await findPinEmployee(id);
-    if (!employee) throw err('Employee could not be found.', 404);
+    if (!employee) throw err('User could not be found.', 404);
     if (employee.deleted_at) throw err('Your account has been deactivated.', 403);
     return employee;
 };
@@ -43,17 +43,17 @@ const savePin = async (employee: Awaited<ReturnType<typeof readEmployee>>, pinHa
         dropByPattern(SEARCH_ALL_PATTERN),
         clearPinAttempts(employee.id),
     ]);
-    return shapePinMetadata({ pin_hash: pinHash, locked_at: updatedAt });
+    return updatedAt.toISOString();
 };
 
 export const setupPin = async (id: string, device: string, pin: string, proof: string) => {
     const value = zPin.parse(pin);
     const employee = await readEmployee(id);
     if (employee.pin_hash) throw err('A PIN is already set. Verify an OTP to change it.', 409);
-    const verifiedVersion = await consumeProof(id, device, 'setup', proof);
+    const verifiedVersion = await consumeProof(id, device, 'SETUP', proof);
     if (verifiedVersion !== (employee.locked_at?.toISOString() ?? null))
         throw err('Your PIN changed. Request a new OTP.', 409);
-    return savePin(employee, await hashPin(value));
+    return { locked_at: await savePin(employee, await hashPin(value)) };
 };
 
 export const verifyPin = async (id: string, pin: string) => {
@@ -69,11 +69,11 @@ export const verifyPin = async (id: string, pin: string) => {
         throw err('Your PIN changed. Please try again.', 409);
     }
     await clearPinAttempts(id);
-    return { ...shapePinMetadata(current), verified_at: new Date().toISOString() };
+    return shapePinMetadata(current);
 };
 
 const readEmployeeForOtp = async (id: string, action: PinAction) => {
-    if (action !== 'setup') return readEnabledEmployee(id);
+    if (action !== 'SETUP') return readEnabledEmployee(id);
     const employee = await readEmployee(id);
     if (employee.pin_hash) throw err('A PIN is already set. Verify an OTP to change it.', 409);
     return employee;
@@ -109,19 +109,19 @@ export const verifyPinOtp = async (id: string, device: string, action: PinAction
     return issueProof(id, device, action, version);
 };
 
-export const changePin = async (id: string, device: string, action: 'change' | 'reset', pin: string, proof: string) => {
+export const changePin = async (id: string, device: string, action: 'CHANGE' | 'RESET', pin: string, proof: string) => {
     const value = zPin.parse(pin);
     const employee = await readEnabledEmployee(id);
     const verifiedVersion = await consumeProof(id, device, action, proof);
     if (verifiedVersion !== (employee.locked_at?.toISOString() ?? null))
         throw err('Your PIN changed. Request a new OTP.', 409);
-    return savePin(employee, await hashPin(value));
+    return { locked_at: await savePin(employee, await hashPin(value)) };
 };
 
 export const removePin = async (id: string, device: string, proof: string) => {
     const employee = await readEnabledEmployee(id);
-    const verifiedVersion = await consumeProof(id, device, 'remove', proof);
+    const verifiedVersion = await consumeProof(id, device, 'REMOVE', proof);
     if (verifiedVersion !== (employee.locked_at?.toISOString() ?? null))
         throw err('Your PIN changed. Request a new OTP.', 409);
-    return savePin(employee, null);
+    return { updated_at: await savePin(employee, null) };
 };

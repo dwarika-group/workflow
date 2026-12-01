@@ -3,6 +3,8 @@ import { API_ORIGIN } from 'services/apiOrigin';
 import type { Frequency } from 'components';
 import type { EmployeeActivity, EmployeeActivityUpdate } from 'providers/EmployeeProvider/employeePresence';
 
+import type { PinRemoval } from './PinService';
+
 export interface SocketEmployee {
     id: string;
     is_owner: boolean;
@@ -254,7 +256,7 @@ interface SocketAttendanceDevice {
 }
 
 export interface ServerToClientEvents {
-    'employees:pin:modify': (data: { pin_enabled: boolean; locked_at: string | null }) => void;
+    'employees:pin:modify': (data: { locked_at: string } | PinRemoval) => void;
     'attendance:records:create': (data: { record: SocketAttendanceRecord }) => void;
     'attendance:device:create': (data: { device: SocketAttendanceDevice }) => void;
     'attendance:device:modify': (data: { device: SocketAttendanceDevice }) => void;

@@ -73,7 +73,7 @@ vi.mock('modules/performance/analyze/analyze.service', () => ({}));
 vi.mock('modules/employees/employees.storage', () => ({}));
 vi.mock('util/file.util', () => ({}));
 vi.mock('modules/authenticate/pin/pin.service', () => ({
-    pinStatus: async () => ({ pin_enabled: false, locked_at: null }),
+    pinStatus: async () => ({}),
 }));
 
 import { employeePresence, getActivityStatus, LATEST_ACTIVITY_SELECT } from 'util/activity.util';
@@ -108,8 +108,6 @@ beforeEach(() => {
         id: 'recent',
         phone_code: '+91',
         deleted_at: null,
-        pin_enabled: false,
-        locked_at: null,
     });
 });
 
@@ -182,7 +180,7 @@ describe('employee presence data', () => {
     it('replaces stale cached list, search, and detail activity without changing employee order', async () => {
         const items = [
             { id: 'never', activity: 'ONLINE' },
-            { id: 'recent', activity: 'OFFLINE' },
+            { id: 'recent', activity: 'OFFLINE', pin_enabled: false, locked_at: at.toISOString() },
         ];
         const pagination = { current_page: 1, total_pages: 1, has_next: false };
         mocks.cacheAsideList.mockResolvedValue({ items, pagination });
@@ -223,8 +221,6 @@ describe('employee presence data', () => {
         expect(shapeAuthEmployee({ ...user, note: richTextNote }).note).toBe(JSON.stringify(richTextNote));
         expect(shapeAuthEmployee({ ...user, activities: [] })).toMatchObject({
             activity: { status: 'OFFLINE', expires_at: null },
-            pin_enabled: false,
-            locked_at: null,
         });
         const result = await refreshAccessToken('device', {
             id: 'recent',
@@ -235,8 +231,6 @@ describe('employee presence data', () => {
             note: '',
             is_owner: false,
             activity: { status: 'OFFLINE', expires_at: null },
-            pin_enabled: false,
-            locked_at: null,
         });
         expect(result.employee).toMatchObject({ ...expected[0], phone_code: '+44' });
     });

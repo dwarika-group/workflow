@@ -55,8 +55,9 @@ export const resolveUser = async (userId: string): Promise<AuthUser | null> => {
     if (
         cached &&
         typeof cached.phone_code === 'string' &&
-        typeof cached.pin_enabled === 'boolean' &&
-        'locked_at' in cached
+        !('pin_enabled' in cached) &&
+        !('pin_updated_at' in cached) &&
+        (cached.locked_at === undefined || typeof cached.locked_at === 'string')
     )
         return cached;
 

@@ -1,5 +1,7 @@
 import { getSchema } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
+import { liftListItem } from '@tiptap/pm/schema-list';
+import { history, undo } from '@tiptap/pm/history';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
 import { importLegacyNote } from 'components/NoteEditor/legacyNote';
@@ -10,6 +12,7 @@ import {
     alignCurrentNoteBlock,
     alignNewNoteBlocks,
     continueOrderedNoteLists,
+    removeEmptyMiddleOrderedItem,
 } from 'components/NoteEditor/NoteEditor.model';
 
 const schema = getSchema(noteExtensions());
@@ -65,6 +68,69 @@ describe('note paragraph alignment', () => {
         const update = continueOrderedNoteLists([removal], state, state.apply(removal));
         expect(update?.doc.firstChild?.childCount).toBe(2);
         expect(update?.doc.childCount).toBe(5);
+    });
+});
+
+describe('removing a numbered note item', () => {
+    it('removes the empty middle item without splitting the list or losing its numbering', () => {
+        const item = (text?: string) =>
+            schema.node('listItem', null, schema.node('paragraph', null, text ? schema.text(text) : undefined));
+        const first = item('First');
+        const list = schema.node('orderedList', { start: 1 }, [first, item(), item('Third'), item('Fourth')]);
+        const doc = schema.node('doc', null, list);
+        const state = EditorState.create({
+            doc,
+            selection: TextSelection.create(doc, first.nodeSize + 3),
+            plugins: [history()],
+        });
+
+        let lifted = state;
+        liftListItem(schema.nodes.listItem!)(state, (tr) => {
+            lifted = state.apply(tr);
+        });
+        expect(lifted.doc.content.content.map((node) => node.type.name)).toEqual([
+            'orderedList',
+            'paragraph',
+            'orderedList',
+        ]);
+        expect(lifted.doc.content.size).toBe(state.doc.content.size);
+
+        const removal = removeEmptyMiddleOrderedItem(state);
+        expect(removal).not.toBeNull();
+        const next = state.apply(removal!);
+        expect(next.doc.childCount).toBe(1);
+        expect(next.doc.firstChild?.attrs.start).toBe(1);
+        expect(next.doc.firstChild?.content.content.map((node) => node.textContent)).toEqual([
+            'First',
+            'Third',
+            'Fourth',
+        ]);
+        expect(next.selection.$head.parent.textContent).toBe('Third');
+        expect(undo(next, (tr) => expect(next.apply(tr).doc.eq(doc)).toBe(true))).toBe(true);
+    });
+
+    it('leaves leading and trailing empty items available for the editor’s normal list behavior', () => {
+        const doc = editorDocument({
+            type: 'doc',
+            content: [
+                {
+                    type: 'orderedList',
+                    content: [
+                        { type: 'listItem', content: [{ type: 'paragraph' }] },
+                        {
+                            type: 'listItem',
+                            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Keep' }] }],
+                        },
+                        { type: 'listItem', content: [{ type: 'paragraph' }] },
+                    ],
+                },
+            ],
+        });
+        const list = doc.firstChild!;
+        for (const pos of [3, 3 + list.child(0).nodeSize + list.child(1).nodeSize]) {
+            const state = EditorState.create({ doc, selection: TextSelection.create(doc, pos) });
+            expect(removeEmptyMiddleOrderedItem(state)).toBeNull();
+        }
     });
 });
 

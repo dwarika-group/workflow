@@ -613,7 +613,7 @@ const apiRegistry = {
         pinRemove: { method: 'POST', path: '/authenticate/pin/remove' },
         requestOtp: { method: 'POST', path: '/authenticate/otp/request' },
         verifyOtp: { method: 'POST', path: '/authenticate/otp/verify' },
-        signout: { method: 'POST', path: '/authenticate/token/refresh/revoke' },
+        signout: { method: 'POST', path: '/authenticate/token/revoke' },
     },
 } as const satisfies Record<string, Record<string, EndpointDef>>;
 

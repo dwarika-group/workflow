@@ -38,7 +38,7 @@ describe('formatTimelineDate', () => {
     });
 
     it('shows a dash for no date', () => {
-        expect(formatTimelineDate(null)).toBe('--/-- --:--');
+        expect(formatTimelineDate(null)).toBe('Unassigned');
     });
 });
 

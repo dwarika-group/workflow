@@ -339,13 +339,17 @@ const NormalCard = memo(function NormalCard({
         handleFilesSelected(files);
     };
     const hasAttachmentsBlock = traits.fileUpload || traits.recordLocation;
-    const previewDisabled = !point.planned_at || point.attachments.length === 0 || previewLoading;
+    const previewDisabled =
+        writeDisabled || isStepSwapPending || !point.planned_at || point.attachments.length === 0 || previewLoading;
     const uploadDisabledResolved =
-        !point.planned_at || point.resolution === 'CANCELLED' || !canAct || uploading || atMax;
+        writeDisabled || !point.planned_at || point.resolution === 'CANCELLED' || !canAct || uploading || atMax;
 
+    const remarksReadOnly = writeDisabled || !point.planned_at || !canAct;
     const remarksEditor = usePlainTextEditor({
         value: point.remarks ?? '',
-        onSave: (value) => onSaveRemarks(point.id, value),
+        onSave: (value) => {
+            if (!remarksReadOnly) onSaveRemarks(point.id, value);
+        },
         maxLength: REMARKS_MAX_LENGTH,
     });
     const { remarksScrollRef } = useRemarksScroll();
@@ -415,7 +419,7 @@ const NormalCard = memo(function NormalCard({
                             onBlur={remarksEditor.handleBlur}
                             onEnterEdit={remarksEditor.focusTextarea}
                             textareaRef={remarksEditor.textareaRef}
-                            readOnly={!point.planned_at || !canAct}
+                            readOnly={remarksReadOnly}
                             maxLength={REMARKS_MAX_LENGTH}
                             placeholder="No remarks yet"
                             editingPlaceholder="Start typing remarks..."
@@ -450,7 +454,7 @@ const NormalCard = memo(function NormalCard({
                             chosenDoerId={point.chosen_doer_id}
                             assigned={point.planned_at !== null}
                             readOnly={!canManageDoer}
-                            disabled={isStepSwapPending}
+                            disabled={writeDisabled || isStepSwapPending}
                             onChoose={onChooseDoer}
                         />
                     </Box>
@@ -483,6 +487,7 @@ const NormalCard = memo(function NormalCard({
                             type="file"
                             accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
                             multiple
+                            disabled={writeDisabled || isStepSwapPending}
                             hidden
                             ref={fileInputRef}
                             onChange={handleFileChange}
@@ -507,7 +512,7 @@ const NormalCard = memo(function NormalCard({
                         value={point.resolution}
                         onChange={onResolve}
                         label="Status"
-                        disabled={!isActive || !canAct}
+                        disabled={writeDisabled || !isActive || !canAct}
                     />
                 )}
             </Box>

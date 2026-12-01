@@ -9,8 +9,9 @@ export function useWorkspaceDialogViewModel({
     isOpen,
     blueprints,
     initialBlueprintId,
+    pendingIds,
     onSave,
-}: Pick<WorkspaceDialogProps, 'isOpen' | 'blueprints' | 'initialBlueprintId' | 'onSave'>) {
+}: Pick<WorkspaceDialogProps, 'isOpen' | 'blueprints' | 'initialBlueprintId' | 'pendingIds' | 'onSave'>) {
     const [blueprintId, setBlueprintId] = useState('');
     const [blueprintIdError, setBlueprintIdError] = useState(false);
     const initialRef = useRef<DirtySnapshot>({ blueprintId: '' });
@@ -26,8 +27,12 @@ export function useWorkspaceDialogViewModel({
 
     const blueprintOptions = blueprints.map((b) => ({ label: b.name, value: b.id }));
 
+    const validSelection = blueprints.some(
+        (blueprint) => blueprint.id === blueprintId && !pendingIds?.has(blueprintId),
+    );
+
     const handleSave = () => {
-        if (!blueprintId) {
+        if (!validSelection) {
             setBlueprintIdError(true);
             return;
         }
@@ -36,6 +41,7 @@ export function useWorkspaceDialogViewModel({
 
     return {
         blueprintId,
+        validSelection,
         setBlueprintId,
         blueprintIdError,
         setBlueprintIdError,

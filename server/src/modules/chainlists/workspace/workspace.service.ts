@@ -52,7 +52,10 @@ const findChooseDoerTaskIds = async (
             ): entry is {
                 candidate: (typeof candidates)[number];
                 previous: NonNullable<(typeof previousStates)[number]>;
-            } => !!entry.previous && wasPreviousStepContinued(entry.previous, entry.candidate.step.id),
+            } =>
+                !!entry.previous &&
+                (entry.candidate.planned_at !== null ||
+                    wasPreviousStepContinued(entry.previous, entry.candidate.step.id)),
         );
 
     const lastExecutedStates = await Promise.all(

@@ -17,12 +17,14 @@ const isDoerOfBlueprint = (blueprint: ChainlistBlueprintData, employeeId: string
 
 export function useTimelineSelection({
     initialProjectId,
+    pendingIds,
     projects,
     blueprints,
     canWrite,
     currentEmployeeId,
 }: {
     initialProjectId: string | null;
+    pendingIds?: Set<string>;
     projects: ChainlistProjectData[];
     blueprints: ChainlistBlueprintData[];
     canWrite: boolean;
@@ -30,7 +32,7 @@ export function useTimelineSelection({
 }) {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [selectedProjectId, setSelectedProjectId] = useState<string | null>(initialProjectId);
-    const [selectedBlueprintId, setSelectedBlueprintId] = useState<string | null>(null);
+    const [storedBlueprintId, setSelectedBlueprintId] = useState<string | null>(null);
     const resolvedProjectIdRef = useRef<string | null>(null);
     const selectedProjectIdRef = useRef(selectedProjectId);
     useEffect(() => {
@@ -56,16 +58,23 @@ export function useTimelineSelection({
 
         const project = projects.find((p) => p.id === selectedProjectId);
         if (!project) {
-            if (projects.length > 0) setSelectedProjectId(null);
+            if (projects.length > 0 && !pendingIds?.has(selectedProjectId)) setSelectedProjectId(null);
             return;
         }
 
         const visible = getVisibleBlueprints(project.blueprint.id);
+        if (
+            storedBlueprintId &&
+            pendingIds?.has(storedBlueprintId) &&
+            !visible.some((blueprint) => blueprint.id === storedBlueprintId)
+        ) {
+            return;
+        }
 
         if (
             resolvedProjectIdRef.current === selectedProjectId &&
-            selectedBlueprintId &&
-            visible.some((b) => b.id === selectedBlueprintId)
+            storedBlueprintId &&
+            visible.some((b) => b.id === storedBlueprintId)
         ) {
             return;
         }
@@ -87,9 +96,10 @@ export function useTimelineSelection({
         };
     }, [
         selectedProjectId,
+        pendingIds,
         projects,
         blueprints,
-        selectedBlueprintId,
+        storedBlueprintId,
         canWrite,
         currentEmployeeId,
         getVisibleBlueprints,
@@ -115,6 +125,13 @@ export function useTimelineSelection({
         () => (selectedProject ? getVisibleBlueprints(selectedProject.blueprint.id) : EMPTY_BLUEPRINTS),
         [selectedProject, getVisibleBlueprints],
     );
+
+    const selectedBlueprintId =
+        storedBlueprintId &&
+        pendingIds?.has(storedBlueprintId) &&
+        !connectedBlueprints.some((blueprint) => blueprint.id === storedBlueprintId)
+            ? (connectedBlueprints[0]?.id ?? null)
+            : storedBlueprintId;
 
     const steps: ChainlistStep[] = useMemo(
         () =>

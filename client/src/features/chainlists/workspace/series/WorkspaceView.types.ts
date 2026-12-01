@@ -2,6 +2,7 @@ import type {
     ChainlistBlueprintData,
     ChainlistFileUpload,
 } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { RowFormField, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
 
@@ -49,6 +50,8 @@ export interface WorkspaceSlotHandle {
 
 export interface WorkspaceViewOwnProps {
     canWrite: boolean;
+    projects: ChainlistProjectData[];
+    pendingIds: Set<string>;
     writeLocked: boolean;
     blueprintOptions: BlueprintOption[];
     blueprints: ChainlistBlueprintData[];

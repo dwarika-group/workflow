@@ -1,0 +1,149 @@
+import { useMemo, useSyncExternalStore } from 'react';
+import type { ChainlistBlueprintData, ChainlistStep } from '../series/BlueprintItem.types';
+import type { ChainlistProjectData } from '../series/ProjectItem.types';
+
+export type PipelinePreview =
+    | { kind: 'step'; blueprintId: string; id: string; step: ChainlistStep | null }
+    | { kind: 'newBlueprint'; id: string; blueprint: ChainlistBlueprintData }
+    | { kind: 'blueprint'; id: string; patch: Partial<ChainlistBlueprintData> | null }
+    | { kind: 'project'; id: string; patch: Partial<ChainlistProjectData> | null }
+    | { kind: 'newProject'; id: string; project: ChainlistProjectData };
+
+class PipelinePreviewStore {
+    private changes: { employeeId: string; previews: PipelinePreview[] }[] = [];
+    private readonly listeners = new Set<() => void>();
+
+    snapshot = () => this.changes;
+
+    subscribe = (listener: () => void) => {
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+    };
+
+    stage(employeeId: string | null | undefined, ...previews: PipelinePreview[]) {
+        if (!employeeId) return () => {};
+        const change = { employeeId, previews };
+        this.changes = [...this.changes, change];
+        this.publish();
+        return () => {
+            if (!this.changes.includes(change)) return;
+            this.changes = this.changes.filter((entry) => entry !== change);
+            this.publish();
+        };
+    }
+
+    private publish() {
+        this.listeners.forEach((listener) => listener());
+    }
+}
+
+export const pipelinePreviewStore = new PipelinePreviewStore();
+
+export function applyPipelinePreviews(
+    confirmedBlueprints: ChainlistBlueprintData[],
+    confirmedProjects: ChainlistProjectData[],
+    previews: PipelinePreview[],
+) {
+    let blueprints = confirmedBlueprints;
+    let projects = confirmedProjects;
+    const pendingIds = new Set<string>();
+    const editedLinkParents = new Set<string>();
+
+    for (const preview of previews) {
+        pendingIds.add(preview.id);
+        switch (preview.kind) {
+            case 'step': {
+                const { blueprintId, id, step } = preview;
+                blueprints = blueprints.map((blueprint) => {
+                    if (blueprint.id !== blueprintId) return blueprint;
+                    const previous = blueprint.steps.find((item) => item.id === id);
+                    if (previous?.link_blueprint?.id !== step?.link_blueprint?.id) {
+                        editedLinkParents.add(blueprintId);
+                        pendingIds.add(blueprintId);
+                    }
+                    const steps = blueprint.steps.filter((item) => item.id !== id);
+                    if (step) steps.push(step);
+                    return { ...blueprint, steps: steps.sort((a, b) => a.position - b.position) };
+                });
+                if (!step) pendingIds.add(blueprintId);
+                break;
+            }
+            case 'newBlueprint':
+                blueprints = [preview.blueprint, ...blueprints];
+                editedLinkParents.add(preview.id);
+                break;
+            case 'blueprint': {
+                const { id, patch } = preview;
+                if (!patch) editedLinkParents.add(id);
+                blueprints = patch
+                    ? blueprints.map((blueprint) => (blueprint.id === id ? { ...blueprint, ...patch } : blueprint))
+                    : blueprints.filter((blueprint) => blueprint.id !== id);
+                break;
+            }
+            case 'project': {
+                const { id, patch } = preview;
+                projects = patch
+                    ? projects.map((project) => (project.id === id ? { ...project, ...patch } : project))
+                    : projects.filter((project) => project.id !== id);
+                break;
+            }
+            case 'newProject':
+                projects = [preview.project, ...projects];
+                break;
+        }
+    }
+
+    if (editedLinkParents.size > 0) {
+        const parentsByChild = new Map<string, ChainlistBlueprintData['parents']>();
+        for (const blueprint of blueprints) {
+            if (!editedLinkParents.has(blueprint.id)) continue;
+            for (const childId of new Set(blueprint.steps.flatMap((step) => step.link_blueprint?.id ?? []))) {
+                const parents = parentsByChild.get(childId) ?? [];
+                parentsByChild.set(childId, [...parents, { id: blueprint.id, name: blueprint.name }]);
+            }
+        }
+        blueprints = blueprints.map((blueprint) => {
+            const updatedParents = parentsByChild.get(blueprint.id);
+            const hasEditedParent = blueprint.parents.some((parent) => editedLinkParents.has(parent.id));
+            if (!updatedParents && !hasEditedParent) return blueprint;
+            pendingIds.add(blueprint.id);
+            const parents = blueprint.parents.filter((parent) => !editedLinkParents.has(parent.id));
+            return { ...blueprint, parents: [...parents, ...(updatedParents ?? [])] };
+        });
+    }
+
+    const blueprintNames = new Map(blueprints.map((blueprint) => [blueprint.id, blueprint.name]));
+    if (
+        projects.some(
+            (project) =>
+                blueprintNames.has(project.blueprint.id) &&
+                blueprintNames.get(project.blueprint.id) !== project.blueprint.name,
+        )
+    ) {
+        projects = projects.map((project) => {
+            const name = blueprintNames.get(project.blueprint.id);
+            return name === undefined || name === project.blueprint.name
+                ? project
+                : { ...project, blueprint: { ...project.blueprint, name } };
+        });
+    }
+
+    return { blueprints, projects, pendingIds };
+}
+
+export function usePipelinePreviews(
+    confirmedBlueprints: ChainlistBlueprintData[],
+    confirmedProjects: ChainlistProjectData[],
+    employeeId: string | null,
+) {
+    const pending = useSyncExternalStore(pipelinePreviewStore.subscribe, pipelinePreviewStore.snapshot);
+    return useMemo(
+        () =>
+            applyPipelinePreviews(
+                confirmedBlueprints,
+                confirmedProjects,
+                pending.filter((entry) => entry.employeeId === employeeId).flatMap((entry) => entry.previews),
+            ),
+        [confirmedBlueprints, confirmedProjects, employeeId, pending],
+    );
+}

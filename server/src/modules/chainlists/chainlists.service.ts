@@ -736,7 +736,9 @@ export const assignTaskDoer = async (
         findLastExecutedStepState(existing.row_id, existing.step.position),
     ]);
     await requireChooseDoerAccess(lastExecuted ?? previous, employeeId);
-    if (!wasPreviousStepContinued(previous, existing.step.id)) throw err('Step not reached yet.', 409);
+    if (existing.planned_at === null && !wasPreviousStepContinued(previous, existing.step.id)) {
+        throw err('Step not reached yet.', 409);
+    }
 
     const timingReference = lastExecuted ?? previous;
 

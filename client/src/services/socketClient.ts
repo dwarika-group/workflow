@@ -296,9 +296,9 @@ export interface ServerToClientEvents {
         tasks: SocketChainlistBackfillTask[];
         replacesId?: string;
     }) => void;
-    'pipelines:step:modify': (data: { blueprint_id: string; step: SocketChainlistStep; pending?: boolean }) => void;
+    'pipelines:step:modify': (data: { blueprint_id: string; step: SocketChainlistStep }) => void;
     'pipelines:step:remove': (data: { blueprint_id: string; id: string }) => void;
-    'pipelines:step:swap': (data: { blueprint_id: string; steps: SocketChainlistStep[]; pending?: boolean }) => void;
+    'pipelines:step:swap': (data: { blueprint_id: string; steps: SocketChainlistStep[] }) => void;
     'pipelines:project:create': (data: { project: SocketChainlistProject }) => void;
     'pipelines:project:modify': (data: { project: SocketChainlistProject }) => void;
     'pipelines:project:remove': (data: { id: string; blueprint_id: string; has_projects: boolean }) => void;

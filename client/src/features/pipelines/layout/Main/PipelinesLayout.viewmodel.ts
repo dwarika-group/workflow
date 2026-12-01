@@ -5,7 +5,7 @@ import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
-import { stageTimelineStep } from 'features/chainlists/shared/utility/pendingTimelineSteps';
+import { pipelinePreviewStore } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import { useIdSet } from 'hooks/useIdSet';
 import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
@@ -320,11 +320,20 @@ export function usePipelinesLayoutViewModel() {
             updated_at: new Date().toISOString(),
         }));
 
+        const finishPreview = pipelinePreviewStore.stage(
+            ownerIdRef.current,
+            ...optimisticBlueprints.map((blueprint) => ({
+                kind: 'newBlueprint' as const,
+                id: blueprint.id,
+                blueprint,
+            })),
+        );
         setBlueprints((prev) => [...optimisticBlueprints, ...prev]);
         tempIds.forEach((tempId) => markPending(tempId));
         pendingTempIdsRef.current.push(...tempIds);
 
         const clearTemps = () => {
+            finishPreview();
             pendingTempIdsRef.current = pendingTempIdsRef.current.filter((t) => !tempIds.includes(t));
             tempIds.forEach((tempId) => clearPending(tempId));
             setBlueprints((prev) => prev.filter((b) => !tempIds.includes(b.id)));
@@ -336,6 +345,8 @@ export function usePipelinesLayoutViewModel() {
             onCommit: () =>
                 PipelineService.importFamily(items).then(
                     (created) => {
+                        created.forEach((blueprint) => socket.emitLocal('pipelines:blueprint:create', { blueprint }));
+                        finishPreview();
                         pendingTempIdsRef.current = pendingTempIdsRef.current.filter((t) => !tempIds.includes(t));
                         tempIds.forEach((tempId) => clearPending(tempId));
                         setBlueprints((prev) => {
@@ -817,7 +828,7 @@ export function usePipelinesLayoutViewModel() {
 
             const merged = { ...previous, ...payload, updated_at: new Date().toISOString() };
             setBlueprints((prev) => prev.map((b) => (b.id === id ? merged : b)));
-            socket.emitLocal('pipelines:blueprint:modify', { blueprint: merged });
+            const finishPreview = pipelinePreviewStore.stage(user?.id, { kind: 'blueprint', id, patch: payload });
             setBlueprintDialogOpen(false);
             setModifyingBlueprintId(null);
             setBlueprintDialogData(null);
@@ -828,10 +839,14 @@ export function usePipelinesLayoutViewModel() {
                 undo: true,
                 onCommit: () => {
                     return PipelineService.update(id, payload).then(
-                        () => clearPending(id),
+                        (blueprint) => {
+                            socket.emitLocal('pipelines:blueprint:modify', { blueprint });
+                            finishPreview();
+                            clearPending(id);
+                        },
                         (err) => {
                             setBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
-                            socket.emitLocal('pipelines:blueprint:modify', { blueprint: previous });
+                            finishPreview();
                             clearPending(id);
                             blueprintDialogServerErrors.captureFailure(err);
                             enqueue({
@@ -844,7 +859,7 @@ export function usePipelinesLayoutViewModel() {
                 },
                 onUndo: () => {
                     setBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
-                    socket.emitLocal('pipelines:blueprint:modify', { blueprint: previous });
+                    finishPreview();
                     clearPending(id);
                 },
                 restore: () => {
@@ -872,6 +887,11 @@ export function usePipelinesLayoutViewModel() {
             updated_at: new Date().toISOString(),
         };
 
+        const finishPreview = pipelinePreviewStore.stage(user?.id, {
+            kind: 'newBlueprint',
+            id: optimistic.id,
+            blueprint: optimistic,
+        });
         setBlueprints((prev) => [optimistic, ...prev]);
         markPending(tempId);
         pendingTempIdsRef.current.push(tempId);
@@ -894,6 +914,8 @@ export function usePipelinesLayoutViewModel() {
                                   ? prev.map((b) => (b.id === tempId ? blueprint : b))
                                   : [blueprint, ...prev],
                         );
+                        socket.emitLocal('pipelines:blueprint:create', { blueprint });
+                        finishPreview();
                         clearPending(tempId);
                         if (ownerIdRef.current) {
                             void removeCachedBlueprint(ownerIdRef.current, tempId);
@@ -901,6 +923,7 @@ export function usePipelinesLayoutViewModel() {
                         }
                     },
                     (err) => {
+                        finishPreview();
                         pendingTempIdsRef.current = pendingTempIdsRef.current.filter((t) => t !== tempId);
                         setBlueprints((prev) => prev.filter((b) => b.id !== tempId));
                         clearPending(tempId);
@@ -914,6 +937,7 @@ export function usePipelinesLayoutViewModel() {
                     },
                 ),
             onUndo: () => {
+                finishPreview();
                 pendingTempIdsRef.current = pendingTempIdsRef.current.filter((t) => t !== tempId);
                 setBlueprints((prev) => prev.filter((b) => b.id !== tempId));
                 clearPending(tempId);
@@ -933,7 +957,7 @@ export function usePipelinesLayoutViewModel() {
         if (!target) return;
 
         setBlueprints((prev) => prev.filter((b) => b.id !== id));
-        socket.emitLocal('pipelines:blueprint:remove', { id });
+        const finishPreview = pipelinePreviewStore.stage(user?.id, { kind: 'blueprint', id, patch: null });
         markPending(
             id,
             target.steps.map((s) => s.link_blueprint?.id),
@@ -944,10 +968,14 @@ export function usePipelinesLayoutViewModel() {
             undo: true,
             onCommit: () => {
                 PipelineService.remove(id).then(
-                    () => clearPending(id),
+                    () => {
+                        socket.emitLocal('pipelines:blueprint:remove', { id });
+                        finishPreview();
+                        clearPending(id);
+                    },
                     (err) => {
                         setBlueprints((prev) => [target, ...prev]);
-                        socket.emitLocal('pipelines:blueprint:create', { blueprint: target });
+                        finishPreview();
                         clearPending(id);
                         enqueue({
                             message: failureMessage(err, 'Failed to remove blueprint'),
@@ -958,7 +986,7 @@ export function usePipelinesLayoutViewModel() {
             },
             onUndo: () => {
                 setBlueprints((prev) => [target, ...prev]);
-                socket.emitLocal('pipelines:blueprint:create', { blueprint: target });
+                finishPreview();
                 clearPending(id);
             },
         });
@@ -971,7 +999,7 @@ export function usePipelinesLayoutViewModel() {
 
         const merged = { ...previous, form, updated_at: new Date().toISOString() };
         setBlueprints((prev) => prev.map((b) => (b.id === id ? merged : b)));
-        socket.emitLocal('pipelines:blueprint:modify', { blueprint: merged });
+        const finishPreview = pipelinePreviewStore.stage(user?.id, { kind: 'blueprint', id, patch: { form } });
         setFormDialogOpen(false);
         setModifyingFormBlueprintId(null);
         markFormPending(id);
@@ -981,10 +1009,14 @@ export function usePipelinesLayoutViewModel() {
             undo: true,
             onCommit: () =>
                 PipelineService.updateForm(id, form).then(
-                    () => clearFormPending(id),
+                    (blueprint) => {
+                        socket.emitLocal('pipelines:blueprint:modify', { blueprint });
+                        finishPreview();
+                        clearFormPending(id);
+                    },
                     (err) => {
                         setBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
-                        socket.emitLocal('pipelines:blueprint:modify', { blueprint: previous });
+                        finishPreview();
                         clearFormPending(id);
                         enqueue({
                             message: failureMessage(err, 'Failed to update form'),
@@ -995,7 +1027,7 @@ export function usePipelinesLayoutViewModel() {
                 ),
             onUndo: () => {
                 setBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
-                socket.emitLocal('pipelines:blueprint:modify', { blueprint: previous });
+                finishPreview();
                 clearFormPending(id);
             },
             restore: () => {
@@ -1020,7 +1052,11 @@ export function usePipelinesLayoutViewModel() {
             updated_at: new Date().toISOString(),
         };
         setProjects((prev) => prev.map((p) => (p.id === id ? merged : p)));
-        socket.emitLocal('pipelines:project:modify', { project: merged });
+        const finishPreview = pipelinePreviewStore.stage(user?.id, {
+            kind: 'project',
+            id,
+            patch: { name: merged.name, doer_mode: merged.doer_mode, doer_list: merged.doer_list },
+        });
         setModifyProjectDialogOpen(false);
         setModifyingProjectId(null);
         setModifyProjectDialogData(null);
@@ -1030,18 +1066,19 @@ export function usePipelinesLayoutViewModel() {
             message: 'Project will be updated',
             undo: true,
             onCommit: () => {
-                const requests: Promise<unknown>[] = [
-                    PipelineService.updateProject(id, {
-                        name: payload.name,
-                        doer_mode: payload.doer_mode,
-                        doer_ids: payload.doer_ids,
-                    }),
-                ];
-                return Promise.all(requests).then(
-                    () => clearPending(id),
+                return PipelineService.updateProject(id, {
+                    name: payload.name,
+                    doer_mode: payload.doer_mode,
+                    doer_ids: payload.doer_ids,
+                }).then(
+                    (project) => {
+                        socket.emitLocal('pipelines:project:modify', { project });
+                        finishPreview();
+                        clearPending(id);
+                    },
                     (err) => {
                         setProjects((prev) => prev.map((p) => (p.id === id ? previous : p)));
-                        socket.emitLocal('pipelines:project:modify', { project: previous });
+                        finishPreview();
                         clearPending(id);
                         modifyProjectDialogServerErrors.captureFailure(err);
                         enqueue({
@@ -1054,7 +1091,7 @@ export function usePipelinesLayoutViewModel() {
             },
             onUndo: () => {
                 setProjects((prev) => prev.map((p) => (p.id === id ? previous : p)));
-                socket.emitLocal('pipelines:project:modify', { project: previous });
+                finishPreview();
                 clearPending(id);
             },
             restore: () => {
@@ -1096,6 +1133,14 @@ export function usePipelinesLayoutViewModel() {
             updated_at: new Date().toISOString(),
         }));
 
+        const finishPreview = pipelinePreviewStore.stage(
+            user?.id,
+            ...optimistic.map((project) => ({
+                kind: 'newProject' as const,
+                id: project.id,
+                project: { ...project, form_settings: {} },
+            })),
+        );
         setProjects((prev) => [...optimistic, ...prev]);
         tempIds.forEach((tempId) => {
             markPending(tempId);
@@ -1117,6 +1162,8 @@ export function usePipelinesLayoutViewModel() {
                     })),
                 ).then(
                     (createdProjects) => {
+                        createdProjects.forEach((project) => socket.emitLocal('pipelines:project:create', { project }));
+                        finishPreview();
                         tempIds.forEach((tempId) => {
                             pendingProjectTempIdsRef.current = pendingProjectTempIdsRef.current.filter(
                                 (t) => t !== tempId,
@@ -1143,6 +1190,7 @@ export function usePipelinesLayoutViewModel() {
                         }
                     },
                     (err) => {
+                        finishPreview();
                         tempIds.forEach((tempId) => {
                             pendingProjectTempIdsRef.current = pendingProjectTempIdsRef.current.filter(
                                 (t) => t !== tempId,
@@ -1165,6 +1213,7 @@ export function usePipelinesLayoutViewModel() {
                 );
             },
             onUndo: () => {
+                finishPreview();
                 tempIds.forEach((tempId) => {
                     pendingProjectTempIdsRef.current = pendingProjectTempIdsRef.current.filter((t) => t !== tempId);
                 });
@@ -1193,7 +1242,7 @@ export function usePipelinesLayoutViewModel() {
         setProjects((prev) => prev.filter((p) => p.id !== id));
         if (wasLastProject)
             setBlueprints((prev) => prev.map((b) => (b.id === blueprintId ? { ...b, has_projects: false } : b)));
-        socket.emitLocal('pipelines:project:remove', { id, blueprint_id: blueprintId, has_projects: !wasLastProject });
+        const finishPreview = pipelinePreviewStore.stage(user?.id, { kind: 'project', id, patch: null });
         markPending(id);
         markProjectPending(id, blueprintId);
 
@@ -1201,7 +1250,7 @@ export function usePipelinesLayoutViewModel() {
             setProjects((prev) => [target, ...prev]);
             if (wasLastProject)
                 setBlueprints((prev) => prev.map((b) => (b.id === blueprintId ? { ...b, has_projects: true } : b)));
-            socket.emitLocal('pipelines:project:create', { project: target });
+            finishPreview();
         };
 
         enqueue({
@@ -1210,6 +1259,7 @@ export function usePipelinesLayoutViewModel() {
             onCommit: () => {
                 PipelineService.removeProject(id).then(
                     () => {
+                        finishPreview();
                         forgetRepeatingOfProject(id);
                         clearPending(id);
                         clearProjectPending(id, blueprintId);
@@ -1419,7 +1469,12 @@ export function usePipelinesLayoutViewModel() {
                           },
                 ),
             );
-            socket.emitLocal('pipelines:step:modify', { blueprint_id: blueprintId, step: optimistic, pending: true });
+            const finishPreview = pipelinePreviewStore.stage(user?.id, {
+                kind: 'step',
+                blueprintId,
+                id: stepId,
+                step: optimistic,
+            });
             setStepDialogOpen(false);
             setStepDialogContext(null);
             setStepDialogData(null);
@@ -1444,8 +1499,8 @@ export function usePipelinesLayoutViewModel() {
                             socket.emitLocal('pipelines:step:modify', {
                                 blueprint_id: blueprintId,
                                 step,
-                                pending: false,
                             });
+                            finishPreview();
                             clearPending(stepId);
                         },
                         (err) => {
@@ -1459,11 +1514,7 @@ export function usePipelinesLayoutViewModel() {
                                           },
                                 ),
                             );
-                            socket.emitLocal('pipelines:step:modify', {
-                                blueprint_id: blueprintId,
-                                step: previous,
-                                pending: false,
-                            });
+                            finishPreview();
                             clearPending(stepId);
                             stepDialogServerErrors.captureFailure(err);
                             enqueue({
@@ -1485,11 +1536,7 @@ export function usePipelinesLayoutViewModel() {
                                   },
                         ),
                     );
-                    socket.emitLocal('pipelines:step:modify', {
-                        blueprint_id: blueprintId,
-                        step: previous,
-                        pending: false,
-                    });
+                    finishPreview();
                     clearPending(stepId);
                 },
                 restore: () => {
@@ -1548,7 +1595,12 @@ export function usePipelinesLayoutViewModel() {
                 return next;
             }),
         );
-        const clearTimelineStep = user && stageTimelineStep(user.id, blueprintId, tempId, optimistic);
+        const clearTimelineStep = pipelinePreviewStore.stage(user?.id, {
+            kind: 'step',
+            blueprintId,
+            id: tempId,
+            step: optimistic,
+        });
         markPending(tempId);
         setStepDialogOpen(false);
         setStepDialogContext(null);
@@ -1561,7 +1613,7 @@ export function usePipelinesLayoutViewModel() {
                 PipelineService.addStep(blueprintId, body, tempId).then(
                     (step) => {
                         settleTempStep(blueprintId, tempId, step);
-                        clearTimelineStep?.();
+                        clearTimelineStep();
                         clearPending(tempId);
                     },
                     (err) => {
@@ -1573,7 +1625,7 @@ export function usePipelinesLayoutViewModel() {
                                 return next;
                             }),
                         );
-                        clearTimelineStep?.();
+                        clearTimelineStep();
                         clearPending(tempId);
                         stepDialogServerErrors.captureFailure(err);
                         enqueue({
@@ -1592,7 +1644,7 @@ export function usePipelinesLayoutViewModel() {
                         return next;
                     }),
                 );
-                clearTimelineStep?.();
+                clearTimelineStep();
                 clearPending(tempId);
             },
             restore: () => {
@@ -1648,8 +1700,12 @@ export function usePipelinesLayoutViewModel() {
                           },
                 ),
             );
-            const clearTimelineStep = user && stageTimelineStep(user.id, blueprintId, stepId, optimistic);
-            socket.emitLocal('pipelines:step:modify', { blueprint_id: blueprintId, step: optimistic, pending: true });
+            const finishPreview = pipelinePreviewStore.stage(user?.id, {
+                kind: 'step',
+                blueprintId,
+                id: stepId,
+                step: optimistic,
+            });
             setLinkStepDialogOpen(false);
             setLinkStepDialogContext(null);
             setLinkStepDialogData(null);
@@ -1674,9 +1730,8 @@ export function usePipelinesLayoutViewModel() {
                             socket.emitLocal('pipelines:step:modify', {
                                 blueprint_id: blueprintId,
                                 step,
-                                pending: false,
                             });
-                            clearTimelineStep?.();
+                            finishPreview();
                             clearPending(stepId);
                         },
                         (err) => {
@@ -1690,12 +1745,7 @@ export function usePipelinesLayoutViewModel() {
                                           },
                                 ),
                             );
-                            socket.emitLocal('pipelines:step:modify', {
-                                blueprint_id: blueprintId,
-                                step: previous,
-                                pending: false,
-                            });
-                            clearTimelineStep?.();
+                            finishPreview();
                             clearPending(stepId);
                             linkStepDialogServerErrors.captureFailure(err);
                             enqueue({
@@ -1717,12 +1767,7 @@ export function usePipelinesLayoutViewModel() {
                                   },
                         ),
                     );
-                    socket.emitLocal('pipelines:step:modify', {
-                        blueprint_id: blueprintId,
-                        step: previous,
-                        pending: false,
-                    });
-                    clearTimelineStep?.();
+                    finishPreview();
                     clearPending(stepId);
                 },
                 restore: () => {
@@ -1781,7 +1826,12 @@ export function usePipelinesLayoutViewModel() {
                 return next;
             }),
         );
-        const clearTimelineStep = user && stageTimelineStep(user.id, blueprintId, tempId, optimistic);
+        const clearTimelineStep = pipelinePreviewStore.stage(user?.id, {
+            kind: 'step',
+            blueprintId,
+            id: tempId,
+            step: optimistic,
+        });
         markPending(tempId, [payload.linkBlueprintId]);
         setLinkStepDialogOpen(false);
         setLinkStepDialogContext(null);
@@ -1794,7 +1844,7 @@ export function usePipelinesLayoutViewModel() {
                 PipelineService.addStep(blueprintId, body, tempId).then(
                     (step) => {
                         settleTempStep(blueprintId, tempId, step);
-                        clearTimelineStep?.();
+                        clearTimelineStep();
                         clearPending(tempId);
                     },
                     (err) => {
@@ -1806,7 +1856,7 @@ export function usePipelinesLayoutViewModel() {
                                 return next;
                             }),
                         );
-                        clearTimelineStep?.();
+                        clearTimelineStep();
                         clearPending(tempId);
                         linkStepDialogServerErrors.captureFailure(err);
                         enqueue({
@@ -1825,7 +1875,7 @@ export function usePipelinesLayoutViewModel() {
                         return next;
                     }),
                 );
-                clearTimelineStep?.();
+                clearTimelineStep();
                 clearPending(tempId);
             },
             restore: () => {
@@ -1853,7 +1903,12 @@ export function usePipelinesLayoutViewModel() {
                       },
             ),
         );
-        const clearTimelineStep = user && stageTimelineStep(user.id, blueprintId, stepId, null);
+        const clearTimelineStep = pipelinePreviewStore.stage(user?.id, {
+            kind: 'step',
+            blueprintId,
+            id: stepId,
+            step: null,
+        });
         markPending(stepId, [target.link_blueprint?.id]);
 
         const restoreStep = () => {
@@ -1867,17 +1922,17 @@ export function usePipelinesLayoutViewModel() {
                           },
                 ),
             );
-            clearTimelineStep?.();
+            clearTimelineStep();
         };
 
         enqueue({
             message: 'Step will be removed',
             undo: true,
             onCommit: () => {
-                PipelineService.removeStep(blueprintId, stepId).then(
+                return PipelineService.removeStep(blueprintId, stepId).then(
                     () => {
                         socket.emitLocal('pipelines:step:remove', { blueprint_id: blueprintId, id: stepId });
-                        clearTimelineStep?.();
+                        clearTimelineStep();
                         clearPending(stepId);
                     },
                     (err) => {
@@ -1920,7 +1975,10 @@ export function usePipelinesLayoutViewModel() {
             setBlueprints((prev) =>
                 prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: swapPositions(b.steps) })),
             );
-            socket.emitLocal('pipelines:step:swap', { blueprint_id: blueprintId, steps: swappedSteps, pending: true });
+            const finishPreview = pipelinePreviewStore.stage(
+                ownerIdRef.current,
+                ...swappedSteps.map((step) => ({ kind: 'step' as const, blueprintId, id: step.id, step })),
+            );
             markPending(stepAId);
             markPending(stepBId);
 
@@ -1928,13 +1986,13 @@ export function usePipelinesLayoutViewModel() {
                 message: 'Steps will be swapped',
                 undo: true,
                 onCommit: () => {
-                    PipelineService.swapSteps(blueprintId, stepAId, stepBId).then(
+                    return PipelineService.swapSteps(blueprintId, stepAId, stepBId).then(
                         (steps) => {
                             socket.emitLocal('pipelines:step:swap', {
                                 blueprint_id: blueprintId,
                                 steps: steps.length > 0 ? steps : swappedSteps,
-                                pending: false,
                             });
+                            finishPreview();
                             clearPending(stepAId);
                             clearPending(stepBId);
                         },
@@ -1942,11 +2000,7 @@ export function usePipelinesLayoutViewModel() {
                             setBlueprints((prev) =>
                                 prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: previousSteps })),
                             );
-                            socket.emitLocal('pipelines:step:swap', {
-                                blueprint_id: blueprintId,
-                                steps: [stepA, stepB],
-                                pending: false,
-                            });
+                            finishPreview();
                             clearPending(stepAId);
                             clearPending(stepBId);
                             enqueue({
@@ -1960,11 +2014,7 @@ export function usePipelinesLayoutViewModel() {
                     setBlueprints((prev) =>
                         prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: previousSteps })),
                     );
-                    socket.emitLocal('pipelines:step:swap', {
-                        blueprint_id: blueprintId,
-                        steps: [stepA, stepB],
-                        pending: false,
-                    });
+                    finishPreview();
                     clearPending(stepAId);
                     clearPending(stepBId);
                 },
@@ -2004,38 +2054,32 @@ export function usePipelinesLayoutViewModel() {
                 .sort((a, c) => a.position - c.position);
 
             const changedNextSteps = nextSteps.filter((s) => changedIds.includes(s.id));
-            const changedPreviousSteps = previousSteps.filter((s) => changedIds.includes(s.id));
 
             setBlueprints((prev) => prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: nextSteps })));
-            socket.emitLocal('pipelines:step:swap', {
-                blueprint_id: blueprintId,
-                steps: changedNextSteps,
-                pending: true,
-            });
+            const finishPreview = pipelinePreviewStore.stage(
+                ownerIdRef.current,
+                ...changedNextSteps.map((step) => ({ kind: 'step' as const, blueprintId, id: step.id, step })),
+            );
             changedIds.forEach((id) => markPending(id));
 
             enqueue({
                 message: 'Step will be moved',
                 undo: true,
                 onCommit: () => {
-                    PipelineService.moveStep(blueprintId, draggedStepId, targetStepId).then(
+                    return PipelineService.moveStep(blueprintId, draggedStepId, targetStepId).then(
                         (steps) => {
                             socket.emitLocal('pipelines:step:swap', {
                                 blueprint_id: blueprintId,
                                 steps: steps.length > 0 ? steps : changedNextSteps,
-                                pending: false,
                             });
+                            finishPreview();
                             changedIds.forEach(clearPending);
                         },
                         (err) => {
                             setBlueprints((prev) =>
                                 prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: previousSteps })),
                             );
-                            socket.emitLocal('pipelines:step:swap', {
-                                blueprint_id: blueprintId,
-                                steps: changedPreviousSteps,
-                                pending: false,
-                            });
+                            finishPreview();
                             changedIds.forEach(clearPending);
                             enqueue({
                                 message: failureMessage(err, 'Failed to move step'),
@@ -2048,11 +2092,7 @@ export function usePipelinesLayoutViewModel() {
                     setBlueprints((prev) =>
                         prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: previousSteps })),
                     );
-                    socket.emitLocal('pipelines:step:swap', {
-                        blueprint_id: blueprintId,
-                        steps: changedPreviousSteps,
-                        pending: false,
-                    });
+                    finishPreview();
                     changedIds.forEach(clearPending);
                 },
             });

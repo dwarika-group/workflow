@@ -26,10 +26,12 @@ export function DoerChoiceControls({
     onChoose: (choice: DoerChoice) => void;
 }) {
     const { getEmployeeById } = useEmployeeContext();
-    const confirm = useConfirmAction<DoerPick>((pick) => onChoose(toDoerChoice(pick)));
+    const actionsDisabled = disabled || readOnly;
+    const confirm = useConfirmAction<DoerPick>((pick) => {
+        if (!actionsDisabled) onChoose(toDoerChoice(pick));
+    });
     const chosenEmployee = chosenDoerId ? getEmployeeById(chosenDoerId) : null;
     const choiceLabel = assigned ? (chosenDoerId ? chosenEmployee?.name : EVERYONE_LABEL) : undefined;
-    const actionsDisabled = disabled || readOnly || assigned;
     const choiceBoxSx = {
         ...actionIconBoxSx,
         width: '100%',

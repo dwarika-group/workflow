@@ -1,4 +1,4 @@
-import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import socket from 'services/socketClient';
 import type { SocketChainlistBackfillTask } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
@@ -151,7 +151,17 @@ export const PipelineService = {
     },
 
     async remove(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.pipeline.removeBlueprint, undefined, { blueprintId: id });
+        const res = await apiCall<{ affectedBlueprints: PipelineBlueprintData[] }>(
+            ApiEndpoint.pipeline.removeBlueprint,
+            {
+                params: { blueprintId: id },
+                queueOnOffline: true,
+            },
+        );
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to remove blueprint');
+        res.data.affectedBlueprints.forEach((blueprint) =>
+            socket.emitLocal('pipelines:blueprint:modify', { blueprint }),
+        );
     },
 
     async updateForm(id: string, form: FormFieldConfig[]): Promise<PipelineBlueprintData> {
@@ -208,7 +218,17 @@ export const PipelineService = {
     },
 
     async removeStep(blueprintId: string, stepId: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.pipeline.removeStep, undefined, { blueprintId, stepId });
+        const res = await apiCall<{
+            affectedBlueprints: PipelineBlueprintData[];
+            affectedProjects: PipelineProjectData[];
+            removedRows?: { id: string; project_id: string; blueprint_id: string }[];
+        }>(ApiEndpoint.pipeline.removeStep, { params: { blueprintId, stepId }, queueOnOffline: true });
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to remove step');
+        res.data.affectedBlueprints.forEach((blueprint) =>
+            socket.emitLocal('pipelines:blueprint:modify', { blueprint }),
+        );
+        res.data.affectedProjects.forEach((project) => socket.emitLocal('pipelines:project:modify', { project }));
+        res.data.removedRows?.forEach((row) => socket.emitLocal('chainlists:timeline:row:remove', row));
     },
 
     async swapSteps(blueprintId: string, stepAId: string, stepBId: string): Promise<PipelineStep[]> {
@@ -278,6 +298,12 @@ export const PipelineService = {
     },
 
     async removeProject(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.pipeline.removeProject, undefined, { id });
+        const res = await apiCall<{ blueprint_id: string; has_projects: boolean }>(ApiEndpoint.pipeline.removeProject, {
+            params: { id },
+            queueOnOffline: true,
+        });
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to remove project');
+        const { blueprint_id, has_projects } = res.data;
+        socket.emitLocal('pipelines:project:remove', { id, blueprint_id, has_projects });
     },
 };

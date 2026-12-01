@@ -7,6 +7,7 @@ export interface WorkspaceDialogPayload {
 export interface WorkspaceDialogProps {
     isOpen: boolean;
     blueprints: BlueprintOption[];
+    pendingIds?: Set<string>;
     initialBlueprintId?: string | null;
     onSave: (payload: WorkspaceDialogPayload) => void;
     onCancel: () => void;

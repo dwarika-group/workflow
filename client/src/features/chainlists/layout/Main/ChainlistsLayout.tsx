@@ -88,6 +88,7 @@ export default function ChainlistsLayout() {
                     <TimelineDialog
                         isOpen={currentTimelineState?.dialogOpen ?? false}
                         projects={timelineDialogProjects}
+                        pendingIds={pendingIds}
                         initialProjectId={currentTimelineState?.selectedProject?.id}
                         onSave={({ project_id }) => handleSelectTimeline(project_id)}
                         onCancel={() =>
@@ -98,6 +99,7 @@ export default function ChainlistsLayout() {
                     <WorkspaceDialog
                         isOpen={workspaceState?.dialogOpen ?? false}
                         blueprints={blueprintOptions}
+                        pendingIds={pendingIds}
                         initialBlueprintId={workspaceState?.selectedBlueprint?.id}
                         onSave={({ blueprint_id }) => workspaceHandleRef.current?.selectBlueprint(blueprint_id)}
                         onCancel={() => workspaceHandleRef.current?.closeDialog()}
@@ -134,6 +136,8 @@ export default function ChainlistsLayout() {
                     ref={workspaceHandleRef}
                     canWrite={canWrite}
                     writeLocked={writeLocked}
+                    projects={projects}
+                    pendingIds={pendingIds}
                     blueprintOptions={blueprintOptions}
                     blueprints={blueprints}
                     hasFreshBlueprints={hasFreshBlueprints}

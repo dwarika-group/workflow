@@ -41,6 +41,7 @@ export interface NewRowEvent {
 }
 
 export interface TimelineViewModelInput {
+    pendingIds?: Set<string>;
     initialProjectId: string | null;
     projects: ChainlistProjectData[];
     setProjects: Dispatch<SetStateAction<ChainlistProjectData[]>>;
@@ -51,6 +52,7 @@ export interface TimelineViewModelInput {
 }
 
 export interface TimelineSlotState {
+    selectedProjectId?: string | null;
     selectedProject: ChainlistProjectData | null;
     dialogOpen: boolean;
     rows: TaskRow[];

@@ -9,8 +9,9 @@ export function useTimelineDialogViewModel({
     isOpen,
     projects,
     initialProjectId,
+    pendingIds,
     onSave,
-}: Pick<TimelineDialogProps, 'isOpen' | 'projects' | 'initialProjectId' | 'onSave'>) {
+}: Pick<TimelineDialogProps, 'isOpen' | 'projects' | 'initialProjectId' | 'pendingIds' | 'onSave'>) {
     const [projectId, setProjectId] = useState('');
     const [projectIdError, setProjectIdError] = useState(false);
     const initialRef = useRef<DirtySnapshot>({ projectId: '' });
@@ -31,8 +32,10 @@ export function useTimelineDialogViewModel({
     const projectGroupBy = (option: { label: string; value: string }) =>
         blueprintNameByProjectId.get(option.value) ?? '';
 
+    const validSelection = projects.some((project) => project.id === projectId && !pendingIds?.has(projectId));
+
     const handleSave = () => {
-        if (!projectId) {
+        if (!validSelection) {
             setProjectIdError(true);
             return;
         }
@@ -41,6 +44,7 @@ export function useTimelineDialogViewModel({
 
     return {
         projectId,
+        validSelection,
         setProjectId,
         projectIdError,
         setProjectIdError,

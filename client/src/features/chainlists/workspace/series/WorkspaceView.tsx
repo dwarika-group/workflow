@@ -7,10 +7,27 @@ import { WORKSPACE_TASK_GRID_MIN } from './WorkspaceView.model';
 import type { WorkspaceSlotHandle, WorkspaceTask, WorkspaceViewOwnProps } from './WorkspaceView.types';
 
 const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(function WorkspaceView(
-    { canWrite, writeLocked, blueprintOptions, blueprints, hasFreshBlueprints, filters, onStateChange },
+    {
+        canWrite,
+        writeLocked,
+        projects,
+        pendingIds,
+        blueprintOptions,
+        blueprints,
+        hasFreshBlueprints,
+        filters,
+        onStateChange,
+    },
     ref,
 ) {
-    const vm = useWorkspaceViewModel({ blueprintOptions, blueprints, hasFreshBlueprints, filters });
+    const vm = useWorkspaceViewModel({
+        blueprintOptions,
+        blueprints,
+        projects,
+        pendingIds,
+        hasFreshBlueprints,
+        filters,
+    });
     const {
         dialogOpen,
         openDialog,
@@ -67,7 +84,12 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
                         <WorkspaceTaskItem
                             task={task}
                             canWrite={canWrite}
-                            writeDisabled={writeLocked}
+                            writeDisabled={
+                                writeLocked ||
+                                pendingIds.has(task.step_id) ||
+                                pendingIds.has(task.blueprint_id) ||
+                                pendingIds.has(task.project_id)
+                            }
                             doerChoicePending={pendingDoerChoices.has(task.id)}
                             step={step}
                             stepNumber={stepIndex + 1}

@@ -22,6 +22,7 @@ import { useRemovedFiles } from 'features/chainlists/shared/hooks/useRemovedFile
 import { useRemovedRows } from 'features/chainlists/shared/hooks/useRemovedRows';
 import { getCurrentCoordinates } from 'utils/geolocation';
 import type { DoerChoice, PointResolution, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
+import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import {
     collectDescendantIds,
@@ -59,6 +60,8 @@ const toBucket = ({ tasks, pagination }: { tasks: WorkspaceTask[]; pagination: P
 interface WorkspaceViewModelInput {
     blueprintOptions: BlueprintOption[];
     blueprints: ChainlistBlueprintData[];
+    projects: ChainlistProjectData[];
+    pendingIds: Set<string>;
     hasFreshBlueprints: boolean;
     filters: SearchFilters;
 }
@@ -66,6 +69,8 @@ interface WorkspaceViewModelInput {
 export function useWorkspaceViewModel({
     blueprintOptions,
     blueprints,
+    projects,
+    pendingIds,
     hasFreshBlueprints,
     filters,
 }: WorkspaceViewModelInput) {
@@ -77,7 +82,8 @@ export function useWorkspaceViewModel({
     const scoped = useScopedStorage();
     const [storedBlueprintId, setStoredBlueprintId] = useState(() => scoped.get(ScopedKey.dialog.blueprint, ''));
     const isStoredBlueprintOffered = !!storedBlueprintId && blueprintOptions.some((b) => b.id === storedBlueprintId);
-    const selectedBlueprintId = isStoredBlueprintOffered ? storedBlueprintId : null;
+    const selectedBlueprintId =
+        isStoredBlueprintOffered || (storedBlueprintId && pendingIds.size > 0) ? storedBlueprintId : null;
     const setSelectedBlueprintId = (id: string | null) => {
         const next = id ?? '';
         setStoredBlueprintId(next);
@@ -86,6 +92,8 @@ export function useWorkspaceViewModel({
     const [tasksByBlueprint, setTasksByBlueprint] = useState<Record<string, TasksBucket>>({});
     const [searchResults, setSearchResults] = useState<TasksBucket | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const [workspaceRevision, setWorkspaceRevision] = useState(0);
+    const workspaceRevisionRef = useRef(0);
     const { ids: pendingDoerChoices, add: startDoerChoice, remove: finishDoerChoice } = useIdSet();
     const fetchedBlueprintIdsRef = useRef<Set<string>>(new Set());
     const filtersRef = useRef(filters);
@@ -131,8 +139,9 @@ export function useWorkspaceViewModel({
     );
 
     useEffect(() => {
-        if (hasFreshBlueprints && storedBlueprintId && !isStoredBlueprintOffered) forgetBlueprint(storedBlueprintId);
-    }, [hasFreshBlueprints, storedBlueprintId, isStoredBlueprintOffered, forgetBlueprint]);
+        if (hasFreshBlueprints && pendingIds.size === 0 && storedBlueprintId && !isStoredBlueprintOffered)
+            forgetBlueprint(storedBlueprintId);
+    }, [hasFreshBlueprints, pendingIds, storedBlueprintId, isStoredBlueprintOffered, forgetBlueprint]);
 
     const applyListedTasks = (blueprintId: string, result: { tasks: WorkspaceTask[]; pagination: PaginationMeta }) => {
         startTransition(() =>
@@ -185,7 +194,12 @@ export function useWorkspaceViewModel({
     }, [reconnectTick]);
 
     useEffect(() => {
-        if (page !== 'CHAINLISTS' || !selectedBlueprintId || fetchedBlueprintIdsRef.current.has(selectedBlueprintId))
+        if (
+            page !== 'CHAINLISTS' ||
+            !selectedBlueprintId ||
+            !isStoredBlueprintOffered ||
+            fetchedBlueprintIdsRef.current.has(selectedBlueprintId)
+        )
             return;
         const blueprintId = selectedBlueprintId;
         fetchedBlueprintIdsRef.current.add(blueprintId);
@@ -200,15 +214,19 @@ export function useWorkspaceViewModel({
                 ),
             );
         }
+        const revision = workspaceRevisionRef.current;
         ChainlistTimelineService.listWorkspaceTasks(blueprintId, filters.order, filters.year)
-            .then((result) => applyListedTasks(blueprintId, result))
+            .then((result) => {
+                if (revision === workspaceRevisionRef.current) applyListedTasks(blueprintId, result);
+            })
             .catch((error: unknown) => {
+                if (revision !== workspaceRevisionRef.current) return;
                 fetchedBlueprintIdsRef.current.delete(blueprintId);
                 if (error instanceof WorkspaceUnavailableError) forgetBlueprint(blueprintId);
                 enqueue({ message: failureMessage(error, 'Failed to load tasks') });
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, selectedBlueprintId, enqueue, reconnectTick]);
+    }, [page, selectedBlueprintId, isStoredBlueprintOffered, enqueue, reconnectTick, workspaceRevision]);
 
     const appliedFiltersRef = useRef({ order: filters.order, year: filters.year });
     const applySearchTasks = (
@@ -242,6 +260,30 @@ export function useWorkspaceViewModel({
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.order, filters.year]);
+
+    useEffect(() => {
+        if (
+            !workspaceRevision ||
+            page !== 'CHAINLISTS' ||
+            !selectedBlueprintId ||
+            !isStoredBlueprintOffered ||
+            !searchQuery
+        )
+            return;
+        const revision = workspaceRevisionRef.current;
+        const ownerId = ownerIdRef.current;
+        ChainlistTimelineService.searchWorkspaceTasks(selectedBlueprintId, searchQuery, filters.order, filters.year)
+            .then((result) => {
+                if (
+                    revision === workspaceRevisionRef.current &&
+                    searchQuery === searchQueryRef.current &&
+                    selectedBlueprintId === searchBlueprintRef.current
+                )
+                    applySearchTasks(ownerId, result);
+            })
+            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [workspaceRevision, page]);
 
     const searchTasks = (q: string, order: 'NEWEST' | 'OLDEST', year: number | null) => {
         if (!selectedBlueprintId) return;
@@ -359,6 +401,20 @@ export function useWorkspaceViewModel({
         if (ownerIdRef.current && ids.length > 0) void removeCachedWorkspaceTasks(ownerIdRef.current, ids);
     };
 
+    const invalidateWorkspace = (blueprintId: string) => {
+        const selectedId = searchBlueprintRef.current;
+        const confirmed = blueprintsRef.current;
+        for (const rootId of fetchedBlueprintIdsRef.current) {
+            if (collectDescendantIds(confirmed, rootId).has(blueprintId)) {
+                fetchedBlueprintIdsRef.current.delete(rootId);
+            }
+        }
+        if (selectedId && collectDescendantIds(confirmed, selectedId).has(blueprintId)) {
+            workspaceRevisionRef.current += 1;
+            setWorkspaceRevision(workspaceRevisionRef.current);
+        }
+    };
+
     useSocketEvents(
         {
             'chainlists:timeline:task:resolve': ({ tasks }) => {
@@ -470,33 +526,19 @@ export function useWorkspaceViewModel({
             'pipelines:project:remove': ({ id }) => {
                 dropTasks((task) => task.project_id === id);
             },
-            'pipelines:step:modify': ({ step }) => {
-                patchTasks(
-                    (task) => task.step_id === step.id,
-                    (task) => ({
-                        ...task,
-                        step_name: step.name,
-                        duration: step.duration,
-                        setting_file_upload: step.setting_file_upload,
-                        setting_remarks: step.setting_remarks,
-                        setting_record_location: step.setting_record_location,
-                    }),
-                );
-            },
-            'pipelines:blueprint:modify': ({ blueprint }) => {
-                patchTasks(
-                    (task) => task.blueprint_id === blueprint.id,
-                    (task) => ({ ...task, blueprint_name: blueprint.name }),
-                );
+            'pipelines:step:modify': ({ blueprint_id }) => invalidateWorkspace(blueprint_id),
+            'pipelines:step:remove': ({ blueprint_id, id }) => {
+                dropTasks((task) => task.step_id === id);
+                invalidateWorkspace(blueprint_id);
             },
             'pipelines:project:modify': ({ project }) => {
-                patchTasks(
-                    (task) => task.project_id === project.id,
-                    (task) => ({ ...task, project_name: project.name }),
-                );
+                const previous = projects.find((item) => item.id === project.id);
+                if (previous?.doer_mode !== project.doer_mode || !jsonEqual(previous?.doer_list, project.doer_list)) {
+                    invalidateWorkspace(project.blueprint.id);
+                }
             },
         },
-        [blueprints, employeeId, tasksByBlueprint, searchResults],
+        [blueprints, projects, employeeId, tasksByBlueprint, searchResults],
     );
 
     const openDialog = () => setDialogOpen(true);
@@ -517,26 +559,74 @@ export function useWorkspaceViewModel({
     const removedFiles = useRemovedFiles();
     const removedRows = useRemovedRows();
     const tasks = useMemo(() => {
+        if (!isStoredBlueprintOffered) return EMPTY_TASKS;
+        const blueprintById = new Map(blueprints.map((blueprint) => [blueprint.id, blueprint]));
+        const projectById = new Map(projects.map((project) => [project.id, project]));
+        const family =
+            selectedBlueprintId && blueprintById.has(selectedBlueprintId)
+                ? collectDescendantIds(blueprints, selectedBlueprintId)
+                : null;
         const liveTasks = selectedBlueprintId
             ? (tasksByBlueprint[selectedBlueprintId]?.tasks ?? EMPTY_TASKS)
             : EMPTY_TASKS;
+        const searchMatchIds = searchQuery ? new Set(activeBucket?.tasks.map((task) => task.id)) : null;
         const listed =
             searchQuery && activeBucket
-                ? mergeById(
-                      liveTasks.filter((task) => matchesWorkspaceSearch(task, searchQuery.toLowerCase())),
-                      activeBucket.tasks,
-                  )
+                ? mergeById(liveTasks, activeBucket.tasks)
                 : (activeBucket?.tasks ?? EMPTY_TASKS);
-        const shown = listed.filter(
-            (task) =>
-                !removedRows.has(task.row_id) &&
-                (!filters.year ||
-                    task.planned_at === null ||
-                    new Date(task.planned_at).getUTCFullYear() === filters.year),
-        );
+        const shown = listed.flatMap((task) => {
+            if (
+                removedRows.has(task.row_id) ||
+                (filters.year &&
+                    task.planned_at !== null &&
+                    new Date(task.planned_at).getUTCFullYear() !== filters.year) ||
+                (family && !family.has(task.blueprint_id)) ||
+                ((hasFreshBlueprints || pendingIds.has(task.project_id)) && !projectById.has(task.project_id)) ||
+                (pendingIds.has(task.blueprint_id) && !blueprintById.has(task.blueprint_id))
+            )
+                return [];
+
+            const blueprint = blueprintById.get(task.blueprint_id);
+            const project = projectById.get(task.project_id);
+            if (project?.doer_mode === 'WHITELIST' && !project.doer_list?.includes(employeeId ?? '')) return [];
+            if (project?.doer_mode === 'BLACKLIST' && project.doer_list?.includes(employeeId ?? '')) return [];
+            const step = blueprint?.steps.find((item) => item.id === task.step_id);
+            if (
+                (!step && (pendingIds.has(task.step_id) || (hasFreshBlueprints && blueprint))) ||
+                (step?.setting_utility_mode && !task.can_choose_doer)
+            )
+                return [];
+            const preview = {
+                ...task,
+                blueprint_name: blueprint?.name ?? task.blueprint_name,
+                project_name: project?.name ?? task.project_name,
+                step_name: step?.name ?? task.step_name,
+                duration: step?.duration ?? task.duration,
+                setting_file_upload: step?.setting_file_upload ?? task.setting_file_upload,
+                setting_remarks: step?.setting_remarks ?? task.setting_remarks,
+                setting_record_location: step?.setting_record_location ?? task.setting_record_location,
+            };
+            const searchFieldsChanged =
+                preview.blueprint_name !== task.blueprint_name ||
+                preview.project_name !== task.project_name ||
+                preview.step_name !== task.step_name ||
+                preview.duration !== task.duration ||
+                preview.setting_file_upload !== task.setting_file_upload;
+            return !searchQuery ||
+                (!searchFieldsChanged && searchMatchIds?.has(task.id)) ||
+                matchesWorkspaceSearch(preview, searchQuery.toLowerCase())
+                ? [preview]
+                : [];
+        });
         return withoutRemovedTaskFiles(sortWorkspaceTasks(shown, filters.order), removedFiles);
     }, [
         activeBucket,
+        blueprints,
+        projects,
+        pendingIds,
+        employeeId,
+        hasFreshBlueprints,
+        isStoredBlueprintOffered,
         filters.order,
         filters.year,
         removedRows,
@@ -614,7 +704,10 @@ export function useWorkspaceViewModel({
 
             let lat: number | undefined;
             let lng: number | undefined;
-            if (task.setting_record_location) {
+            const step = blueprintsRef.current
+                .find((blueprint) => blueprint.id === task.blueprint_id)
+                ?.steps.find((item) => item.id === task.step_id);
+            if (step?.setting_record_location ?? task.setting_record_location) {
                 try {
                     const coords = await getCurrentCoordinates();
                     lat = coords.lat;

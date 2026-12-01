@@ -93,9 +93,9 @@ export function usePlainTextEditor({ value, onSave, debounceMs = 200, maxLength 
         if (current !== valueRef.current) pendingRef.current = current;
         blurTimerRef.current = setTimeout(() => {
             blurTimerRef.current = null;
-            if (current !== valueRef.current) onSave(current);
+            if (current !== valueRef.current) onSaveRef.current(current);
         }, debounceMs);
-    }, [onSave, debounceMs]);
+    }, [debounceMs]);
 
     const focusTextarea = useCallback(() => {
         setFocused(true);

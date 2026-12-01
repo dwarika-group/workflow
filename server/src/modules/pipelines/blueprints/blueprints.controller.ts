@@ -123,7 +123,7 @@ export const removeStep = async (req: Request, res: Response) => {
     for (const row of removedRows) emitToAll('chainlists:timeline:row:remove', row);
     emitAffectedBlueprints(affectedBlueprints);
     emitAffectedProjects(affectedProjects);
-    return sendSuccess(res).message('Step removed.').data({ affectedBlueprints, affectedProjects }).send();
+    return sendSuccess(res).message('Step removed.').data({ affectedBlueprints, affectedProjects, removedRows }).send();
 };
 
 export const swapSteps = async (req: Request, res: Response) => {

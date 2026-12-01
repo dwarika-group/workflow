@@ -32,7 +32,7 @@ export const findChooseDoerCandidates = async (
     blueprintIds: string[],
     employeeId: string,
     extraWhere: Prisma.ChainlistRowTaskWhereInput = {},
-): Promise<{ id: string; row_id: string; step: { id: string; position: number } }[]> =>
+): Promise<{ id: string; row_id: string; planned_at: Date | null; step: { id: string; position: number } }[]> =>
     prisma.chainlistRowTask.findMany({
         where: {
             blueprint_id: { in: blueprintIds },
@@ -42,5 +42,5 @@ export const findChooseDoerCandidates = async (
             project: await projectDoerListWhere(employeeId),
             ...extraWhere,
         },
-        select: { id: true, row_id: true, step: { select: { id: true, position: true } } },
+        select: { id: true, row_id: true, planned_at: true, step: { select: { id: true, position: true } } },
     });

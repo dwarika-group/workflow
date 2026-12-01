@@ -5,8 +5,8 @@ import { useWorkspaceDialogViewModel } from './WorkspaceDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
 
 export default function WorkspaceDialog(props: WorkspaceDialogProps) {
-    const { isOpen, onCancel } = props;
-    const { blueprintId, setBlueprintId, blueprintIdError, blueprintOptions, initialRef, handleSave } =
+    const { isOpen, onCancel, pendingIds } = props;
+    const { blueprintId, validSelection, setBlueprintId, blueprintIdError, blueprintOptions, initialRef, handleSave } =
         useWorkspaceDialogViewModel(props);
 
     return (
@@ -18,7 +18,7 @@ export default function WorkspaceDialog(props: WorkspaceDialogProps) {
             onConfirm={handleSave}
         >
             <ContentDialogState
-                valid={isFieldsValid([!!blueprintId])}
+                valid={isFieldsValid([validSelection])}
                 current={{ blueprintId }}
                 initialRef={initialRef}
             />
@@ -26,6 +26,7 @@ export default function WorkspaceDialog(props: WorkspaceDialogProps) {
                 <OptionPicker
                     fullWidth
                     options={blueprintOptions}
+                    getOptionDisabled={(option) => !!pendingIds?.has(option.value)}
                     value={blueprintId || null}
                     onChange={setBlueprintId}
                     label="Blueprint"

@@ -64,10 +64,10 @@ export default function WorkspaceTaskDetails({
     const { user } = useAuthContext();
     const canChooseDoer = task.can_choose_doer ?? task.planned_at === null;
     const canResolve =
+        !!user &&
         task.planned_at !== null &&
-        (!canChooseDoer ||
-            (task.chosen_doer_id ? task.chosen_doer_id === user?.id : !!user && !!step?.doer_ids?.includes(user.id)));
-    const showDoerChoice = canChooseDoer || !!step?.setting_choose_doer;
+        (task.chosen_doer_id ? task.chosen_doer_id === user.id : (step?.doer_ids?.includes(user.id) ?? !canChooseDoer));
+    const showDoerChoice = step?.setting_choose_doer ?? canChooseDoer;
     const compactStatus = showDoerChoice || task.setting_file_upload !== 'DISABLED';
     const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
         rowId: task.row_id,
@@ -76,9 +76,12 @@ export default function WorkspaceTaskDetails({
         removeDisabled: writeDisabled,
     });
     const { fieldsScrollRef } = useFieldsScroll();
+    const remarksReadOnly = writeDisabled || doerChoicePending || !canResolve;
     const stepRemarksEditor = usePlainTextEditor({
         value: task.remarks ?? '',
-        onSave: (value) => onSaveRemarks(task.id, value),
+        onSave: (value) => {
+            if (!remarksReadOnly) onSaveRemarks(task.id, value);
+        },
         maxLength: REMARKS_MAX_LENGTH,
     });
 
@@ -251,7 +254,7 @@ export default function WorkspaceTaskDetails({
                                     onBlur={stepRemarksEditor.handleBlur}
                                     onEnterEdit={stepRemarksEditor.focusTextarea}
                                     textareaRef={stepRemarksEditor.textareaRef}
-                                    readOnly={!task.planned_at}
+                                    readOnly={remarksReadOnly}
                                     maxLength={REMARKS_MAX_LENGTH}
                                     placeholder="No remarks yet"
                                     editingPlaceholder="Start typing remarks..."
@@ -277,7 +280,7 @@ export default function WorkspaceTaskDetails({
                                 chosenDoerId={task.chosen_doer_id}
                                 assigned={task.planned_at !== null}
                                 readOnly={!canChooseDoer}
-                                disabled={doerChoicePending}
+                                disabled={writeDisabled || doerChoicePending}
                                 onChoose={(choice) => onChooseDoer(task.id, choice)}
                             />
                             <Divider sx={{ mx: -1.5 }} />
@@ -310,7 +313,7 @@ export default function WorkspaceTaskDetails({
                                             label="Preview"
                                             aria-label="preview files"
                                             onClick={openStepPreview}
-                                            disabled={!task.planned_at || stepPreviewDisabled}
+                                            disabled={writeDisabled || !task.planned_at || stepPreviewDisabled}
                                         >
                                             {stepPreviewLoading ? <CircularProgress size={18} /> : <PreviewIcon />}
                                         </TooltipButton>
@@ -323,7 +326,7 @@ export default function WorkspaceTaskDetails({
                                                 label="Upload"
                                                 aria-label="upload files"
                                                 onClick={() => fileInputRef.current?.click()}
-                                                disabled={!canResolve || stepUploadDisabled}
+                                                disabled={writeDisabled || !canResolve || stepUploadDisabled}
                                             >
                                                 {stepUploading ? <CircularProgress size={18} /> : <UploadIcon />}
                                             </TooltipButton>
@@ -332,28 +335,31 @@ export default function WorkspaceTaskDetails({
                                             type="file"
                                             accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
                                             multiple
+                                            disabled={writeDisabled}
                                             hidden
                                             ref={fileInputRef}
                                             onChange={handleFileChange}
                                         />
                                     </>
                                 )}
-                                <OptionPicker
-                                    required
-                                    sx={{
-                                        width: {
-                                            xs: compactStatus ? COMPACT_STATUS_FIELD_WIDTH : STATUS_FIELD_WIDTH,
-                                            sm: STATUS_FIELD_WIDTH,
-                                        },
-                                        flexShrink: 0,
-                                    }}
-                                    options={RESOLUTION_OPTIONS}
-                                    getOptionDisabled={(o) => disabledResolutions.includes(o.value)}
-                                    disabled={!canResolve || doerChoicePending}
-                                    value={null}
-                                    onChange={(resolution) => onResolve(task.id, resolution)}
-                                    label="Status"
-                                />
+                                {!step?.setting_utility_mode && (
+                                    <OptionPicker
+                                        required
+                                        sx={{
+                                            width: {
+                                                xs: compactStatus ? COMPACT_STATUS_FIELD_WIDTH : STATUS_FIELD_WIDTH,
+                                                sm: STATUS_FIELD_WIDTH,
+                                            },
+                                            flexShrink: 0,
+                                        }}
+                                        options={RESOLUTION_OPTIONS}
+                                        getOptionDisabled={(o) => disabledResolutions.includes(o.value)}
+                                        disabled={writeDisabled || !canResolve || doerChoicePending}
+                                        value={null}
+                                        onChange={(resolution) => onResolve(task.id, resolution)}
+                                        label="Status"
+                                    />
+                                )}
                             </Box>
                         </Box>
                     )}

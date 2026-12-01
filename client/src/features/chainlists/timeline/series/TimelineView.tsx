@@ -43,7 +43,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         slotIndex,
         position,
         canWrite,
-        writeLocked,
+        writeLocked: moduleWriteLocked,
         currentEmployeeId,
         pendingIds,
         projects,
@@ -59,6 +59,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
     const isDesktop = useIsDesktop();
     const vm = useTimelineViewModel({
         initialProjectId,
+        pendingIds,
         projects,
         setProjects,
         blueprints,
@@ -72,6 +73,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         closeDialog,
         selectTimeline,
         clearSelectedProject,
+        selectedProjectId,
         selectedBlueprintId,
         selectBlueprintTab,
         connectedBlueprints,
@@ -112,6 +114,11 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         updateFormSetting,
     } = vm;
 
+    const pipelineWriteLocked =
+        (!!selectedProject && !!pendingIds?.has(selectedProject.id)) ||
+        (!!selectedBlueprintId && !!pendingIds?.has(selectedBlueprintId));
+    const writeLocked = moduleWriteLocked || pipelineWriteLocked;
+
     useImperativeHandle(ref, () => ({ openDialog, closeDialog, selectTimeline, searchRows, clearSelectedProject }), [
         openDialog,
         closeDialog,
@@ -125,8 +132,8 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         onStateChangeRef.current = onStateChange;
     }, [onStateChange]);
     useEffect(() => {
-        onStateChangeRef.current(slotIndex, { selectedProject, dialogOpen, rows, steps });
-    }, [slotIndex, selectedProject, dialogOpen, rows, steps]);
+        onStateChangeRef.current(slotIndex, { selectedProjectId, selectedProject, dialogOpen, rows, steps });
+    }, [slotIndex, selectedProjectId, selectedProject, dialogOpen, rows, steps]);
 
     const {
         headerScrollRef,
@@ -317,16 +324,18 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         isFamilyDoer,
         writeLocked,
         internalFormEnabled,
-        formSettingPending: isFormSettingPending(selectedBlueprintId, pendingFormSettingBlueprintIds),
+        formSubmitPending: pipelineWriteLocked,
+        formSettingPending:
+            pipelineWriteLocked || isFormSettingPending(selectedBlueprintId, pendingFormSettingBlueprintIds),
     });
 
     const handleFormMenuClick = (item: OptionMenuItem) => {
         setFormMenuAnchor(null);
         if (item.id === 'select-project') {
             openDialog();
-        } else if (item.id === 'form-submit') {
+        } else if (item.id === 'form-submit' && !pipelineWriteLocked) {
             openFormSubmitDialog();
-        } else if (item.id === 'form-settings') {
+        } else if (item.id === 'form-settings' && !pipelineWriteLocked) {
             openFormSettingsDialog();
         } else if (item.id === 'close-project') {
             onCloseProject();
@@ -539,7 +548,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
             />
             <FormSettingsDialog
                 isOpen={formSettingsDialogOpen}
-                canEdit={(canWrite && !writeLocked) || isFamilyDoer}
+                canEdit={!pipelineWriteLocked && ((canWrite && !writeLocked) || isFamilyDoer)}
                 projectId={selectedProject.id}
                 blueprintId={formSettingsDialogBlueprintId ?? selectedProject.blueprint.id}
                 form={formSettingsDialogForm}

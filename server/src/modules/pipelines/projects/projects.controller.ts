@@ -60,5 +60,8 @@ export const removeProject = async (req: Request, res: Response) => {
     emitToAll('pipelines:project:remove', { id, blueprint_id, has_projects });
     removed_repeating_ids.forEach((repeatingId) => emitToAll('pipelines:repeating:discontinue', { id: repeatingId }));
     removed_rows.forEach((row) => emitToAll('chainlists:timeline:row:remove', row));
-    return sendSuccess(res).message('Project removed.').data({ removed_repeating_ids }).send();
+    return sendSuccess(res)
+        .message('Project removed.')
+        .data({ blueprint_id, has_projects, removed_repeating_ids })
+        .send();
 };

@@ -33,7 +33,6 @@ import { useRemovedRows } from 'features/chainlists/shared/hooks/useRemovedRows'
 import { collectRowFileUrls } from 'features/chainlists/timeline/utility/rowAttachments';
 import { mergeLinkFormData, negateFormFields } from 'features/chainlists/timeline/utility/formulaFields';
 import { getCurrentCoordinates } from 'utils/geolocation';
-import { buildLinkGraph, isReachableInGraph } from 'features/chainlists/timeline/utility/blueprintReachability';
 import { insertTimelineRow, sortTimelineRows } from 'features/chainlists/timeline/utility/rowOrder';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { BlueprintRows, NewRowEvent, TaskPoint, TaskRow, TimelineViewModelInput } from './TimelineView.types';
@@ -127,6 +126,7 @@ const applySearchRowUpsert = (
 
 export function useTimelineViewModel({
     initialProjectId,
+    pendingIds,
     projects,
     setProjects,
     blueprints,
@@ -162,6 +162,7 @@ export function useTimelineViewModel({
         form,
     } = useTimelineSelection({
         initialProjectId,
+        pendingIds,
         projects,
         blueprints,
         canWrite: hasWriteAccess,
@@ -241,8 +242,8 @@ export function useTimelineViewModel({
     };
 
     useEffect(() => {
-        if (page !== 'CHAINLISTS' || !selectedProjectId || fetchedProjectIdsRef.current.has(selectedProjectId)) return;
-        const projectId = selectedProjectId;
+        if (page !== 'CHAINLISTS' || !selectedProject || fetchedProjectIdsRef.current.has(selectedProject.id)) return;
+        const projectId = selectedProject.id;
         fetchedProjectIdsRef.current.add(projectId);
         const cachedForProject = cachedRowsRef.current.filter((c) => c.project_id === projectId);
         if (cachedForProject.length > 0) {
@@ -275,7 +276,7 @@ export function useTimelineViewModel({
                 handleListRowsFailure(projectId, error);
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, selectedProjectId, enqueue, reconnectTick]);
+    }, [page, selectedProjectId, selectedProject, enqueue, reconnectTick]);
 
     const appliedFiltersRef = useRef({ order: filters.order, year: filters.year });
     const applySearchRows = (ownerId: string | null, projectId: string, blueprints: BlueprintRows[]) => {
@@ -588,76 +589,6 @@ export function useTimelineViewModel({
         },
         [searchQuery],
     );
-
-    const addOptimisticStepPlaceholder = (blueprintId: string, tempStepId: string) => {
-        const graph = buildLinkGraph(blueprints);
-        const projectIds = new Set(
-            projects.filter((p) => isReachableInGraph(graph, p.blueprint.id, blueprintId)).map((p) => p.id),
-        );
-        if (projectIds.size === 0) return;
-        setRowsByProject((prev) => {
-            let changed = false;
-            const next = { ...prev };
-            for (const projectId of projectIds) {
-                const buckets = next[projectId];
-                const bucket = buckets?.[blueprintId];
-                if (!bucket) continue;
-                const updatedRows = bucket.rows.map((row) => {
-                    if (row.points.some((p) => p.step_id === tempStepId)) return row;
-                    changed = true;
-                    return {
-                        ...row,
-                        points: [
-                            ...row.points,
-                            {
-                                id: tempStepId,
-                                step_id: tempStepId,
-                                blueprint_id: blueprintId,
-                                planned_at: null,
-                                resolution: null,
-                                resolved_at: null,
-                                attachments: [],
-                                remarks: null,
-                                chosen_doer_id: null,
-                                linked_row_id: null,
-                                link_serial_number: null,
-                                link_form_data: null,
-                            },
-                        ],
-                    };
-                });
-                next[projectId] = { ...buckets, [blueprintId]: { ...bucket, rows: updatedRows } };
-            }
-            return changed ? next : prev;
-        });
-    };
-
-    const removeStepPlaceholder = (tempStepId: string) => {
-        setRowsByProject((prev) => {
-            let changed = false;
-            const next = { ...prev };
-            for (const [projectId, buckets] of Object.entries(next)) {
-                let bucketsChanged = false;
-                const nextBuckets = { ...buckets };
-                for (const [blueprintId, bucket] of Object.entries(buckets)) {
-                    if (!bucket.rows.some((row) => row.points.some((p) => p.step_id === tempStepId))) continue;
-                    nextBuckets[blueprintId] = {
-                        ...bucket,
-                        rows: bucket.rows.map((row) => ({
-                            ...row,
-                            points: row.points.filter((p) => p.step_id !== tempStepId),
-                        })),
-                    };
-                    bucketsChanged = true;
-                }
-                if (bucketsChanged) {
-                    next[projectId] = nextBuckets;
-                    changed = true;
-                }
-            }
-            return changed ? next : prev;
-        });
-    };
 
     const formSettingsDialogForm: FormFieldConfig[] = useMemo(
         () =>
@@ -1325,6 +1256,7 @@ export function useTimelineViewModel({
         closeDialog,
         selectTimeline,
         clearSelectedProject,
+        selectedProjectId,
         selectedBlueprintId,
         selectBlueprintTab,
         connectedBlueprints,
@@ -1343,8 +1275,6 @@ export function useTimelineViewModel({
         uploadTaskFiles,
         saveRemarks,
         removeRow,
-        addOptimisticStepPlaceholder,
-        removeStepPlaceholder,
         deleteTaskAttachment,
         deleteFormPhoto,
         searchRows,

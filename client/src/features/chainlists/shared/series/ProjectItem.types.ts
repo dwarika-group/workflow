@@ -8,6 +8,8 @@ export interface ChainlistProjectData {
     id: string;
     name: string;
     blueprint: { id: string; name: string };
+    doer_mode?: 'EVERYONE' | 'BLACKLIST' | 'WHITELIST';
+    doer_list?: string[];
     start_number: number | null;
     setting_internal_form_enabled: boolean;
     setting_external_form_enabled: boolean;

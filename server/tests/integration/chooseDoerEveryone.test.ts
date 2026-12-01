@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import Module from 'node:module';
 import { prisma } from 'config/database.config';
+import { stepSettingUpserts } from 'util/settings.util';
 import { assignTaskDoer, resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
 import { fetchWorkspaceTasks } from 'modules/chainlists/workspace/workspace.service';
 import { analyzeEmployee } from 'modules/performance/analyze/analyze.service';
@@ -123,6 +124,28 @@ describe('Choose Doer: Everyone', () => {
         await resolveTaskSubmission(id, 'COMPLETED', first.id);
         await expect(assignEveryone(id, lead.id)).rejects.toMatchObject({ code: 409 });
         expect((await fetchWorkspaceTasks(blueprint.id, lead.id)).tasks.some((task) => task.id === id)).toBe(false);
+    });
+
+    it('keeps active doer choices available when the preceding continuation setting is changed', async () => {
+        const { lead, first, row, blueprint } = await awaitingDoerChoice('reached before step edit');
+        const id = row.tasks[1]!.id;
+        await assignTaskDoer(id, { choice: 'DOER', employee_id: first.id }, lead.id);
+        const { planned_at } = await taskState(id);
+
+        const previousStepId = blueprint.steps[0]!.id;
+        await prisma.pipelineBlueprintStep.update({
+            where: { id: previousStepId },
+            data: { settings: { upsert: stepSettingUpserts(previousStepId, { setting_yes_action: 'STOP' }) } },
+        });
+
+        await assignEveryone(id, lead.id);
+        expect(await taskState(id)).toMatchObject({ planned_at, doer_id: null });
+        expect((await fetchWorkspaceTasks(blueprint.id, lead.id)).tasks).toContainEqual(
+            expect.objectContaining({ id, can_choose_doer: true, chosen_doer_id: null }),
+        );
+
+        await assignTaskDoer(id, { choice: 'SKIP' }, lead.id);
+        expect(await taskState(id)).toMatchObject({ planned_at: null, doer_id: null, cancelled_at: expect.any(Date) });
     });
 
     it('allows the previous doer to skip an assigned step and does not reopen it', async () => {

@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
 import { stepSettingCreates } from 'util/settings.util';
-import { fetchWorkspaceTasks } from 'modules/chainlists/workspace/workspace.service';
-import { createScope, pickEmployees } from '../fixtures';
+import { fetchWorkspaceTasks, queryWorkspaceTasks } from 'modules/chainlists/workspace/workspace.service';
+import { updateEmployee } from 'modules/employees/employees.service';
+import { createBlueprint, createEmployee, createProject, createRow, createScope, pickEmployees } from '../fixtures';
 
 let scope = createScope();
 afterEach(async () => {
@@ -79,4 +80,30 @@ describe('workspace choose-doer candidate authorization', () => {
         const forNonDoer = await fetchWorkspaceTasks(bp.id, empB!.id).catch(() => ({ tasks: [] }));
         expect(forNonDoer.tasks.some((t) => t.step_id === step1.id)).toBe(false);
     });
+});
+
+it('matches assigned doer names and designations and refreshes results when a designation changes', async () => {
+    const reader = await createEmployee(scope, 'Workspace reader');
+    const colleague = await createEmployee(scope, 'Workspace locksmith');
+    await updateEmployee(colleague.id, { designation: 'Access Coordinator' }, false);
+
+    const { id: blueprintId, steps } = await createBlueprint(
+        scope,
+        'doer terms',
+        [{ doerIds: [reader.id, colleague.id] }],
+        reader.id,
+    );
+    const project = await createProject(scope, blueprintId, 'doer terms');
+    const shared = await createRow(project.id, blueprintId, [steps[0]!.id], () => ({ planned: new Date() }));
+    const assigned = await createRow(project.id, blueprintId, [steps[0]!.id], () => ({ planned: new Date() }));
+    await prisma.chainlistRowTask.updateMany({ where: { row_id: assigned.id }, data: { doer_id: reader.id } });
+
+    const searchRows = async (term: string) =>
+        (await queryWorkspaceTasks(blueprintId, term, reader.id)).tasks.map(({ row_id }) => row_id);
+
+    expect(await searchRows('locksmith coordinator')).toEqual([shared.id]);
+    expect(await searchRows('workspace reader')).toEqual(expect.arrayContaining([shared.id, assigned.id]));
+    await updateEmployee(colleague.id, { designation: 'Security Technician' }, false);
+    expect(await searchRows('locksmith coordinator')).toEqual([]);
+    expect(await searchRows('locksmith technician')).toEqual([shared.id]);
 });

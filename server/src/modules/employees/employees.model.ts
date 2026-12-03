@@ -43,6 +43,8 @@ export const findForUpdateCheck = (id: string) =>
         select: {
             id: true,
             deleted_at: true,
+            name: true,
+            designation: true,
             settings: { where: { name: EMPLOYEE_SETTING_TYPE.IS_OWNER }, select: { name: true, status: true } },
         },
     });

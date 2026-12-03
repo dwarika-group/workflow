@@ -1,16 +1,28 @@
+import { getCacheRevision } from 'config/cache.config';
 import type { Prisma } from '@prisma/client';
 import { buildYearWhere, getDateTokens, matchesSearch, searchKeywords } from 'util/search.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { emitToAll } from 'core/emitter';
 import logger from 'util/logger.util';
-import { REDIS_TTL, PAGE_SIZE, WORKSPACE_LIST_IDS_KEY, WORKSPACE_SEARCH_IDS_KEY } from './workspace.constants';
+import {
+    REDIS_TTL,
+    PAGE_SIZE,
+    WORKSPACE_LIST_IDS_KEY,
+    WORKSPACE_SEARCH_IDS_KEY,
+    WORKSPACE_DOER_SEARCH_REVISION_KEY,
+} from './workspace.constants';
 import { WORKSPACE_TASK_KEY } from 'modules/chainlists/timeline/timeline.constants';
 import { err } from 'util/errors.util';
 import { isResolutionBlocked } from 'util/fileUpload.util';
 import { readStepSettings } from 'util/settings.util';
 import type { WorkspaceTaskRow } from './workspace.model';
 import type { WorkspaceTasksResult } from './workspace.types';
-import { findChooseDoerCandidates, findPendingTasksForBlueprints, findWorkspaceTasksByIds } from './workspace.model';
+import {
+    findChooseDoerCandidates,
+    findPendingTasksForBlueprints,
+    findWorkspaceTasksByIds,
+    findWorkspaceSearchDoers,
+} from './workspace.model';
 import { findVisibleRootBlueprintIds } from 'modules/chainlists/chainlists.model';
 import {
     findLinkEdges,
@@ -86,7 +98,7 @@ const formatDurationTerm = (minutes: number): string => {
     return `${minutes} minute${minutes === 1 ? '' : 's'}`;
 };
 
-const matchesWorkspaceTerm = (t: WorkspaceTaskRow, term: readonly string[]): boolean => {
+const matchesWorkspaceTerm = (t: WorkspaceTaskRow, term: readonly string[], doers?: string[]): boolean => {
     const hasAttachments = ((t.attachments as TaskAttachment[] | null) ?? []).length > 0;
     const { setting_file_upload } = readStepSettings(t.step.settings);
     const availableResolutions = [
@@ -103,6 +115,7 @@ const matchesWorkspaceTerm = (t: WorkspaceTaskRow, term: readonly string[]): boo
         t.step.name,
         t.project.name,
         t.blueprint.name,
+        doers,
     );
 };
 
@@ -179,16 +192,18 @@ export const queryWorkspaceTasks = async (
     if (!term.length) return { tasks: [], pagination: EMPTY_PAGE };
     await requireBlueprintDoer(blueprintId, employeeId);
 
+    const revision = await getCacheRevision(WORKSPACE_DOER_SEARCH_REVISION_KEY);
     const { items, pagination } = await cacheAsideList({
-        idsKey: WORKSPACE_SEARCH_IDS_KEY(blueprintId, employeeId, order, year, term.join(' ')),
+        idsKey: WORKSPACE_SEARCH_IDS_KEY(blueprintId, employeeId, order, year, term.join(' '), revision),
         itemKey: WORKSPACE_TASK_KEY,
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const matched = (await findPendingWorkspaceRows(blueprintId, employeeId, order, year)).filter((r) =>
-                matchesWorkspaceTerm(r, term),
-            );
+            const rows = await findPendingWorkspaceRows(blueprintId, employeeId, order, year);
+            if (!rows.length) return { ids: [], rows };
+            const doerTerms = await findWorkspaceSearchDoers(rows.map(({ id }) => id));
+            const matched = rows.filter((row) => matchesWorkspaceTerm(row, term, doerTerms.get(row.id)));
             return { ids: matched.map((r) => r.id), rows: matched };
         },
         fetchMissing: findWorkspaceTasksByIds,

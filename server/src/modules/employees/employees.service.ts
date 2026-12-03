@@ -1,3 +1,4 @@
+import { WORKSPACE_DOER_SEARCH_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { Prisma, type EmployeeMemberType } from '@prisma/client';
 import { MODULES, type ModuleName } from 'util/types.util';
@@ -331,6 +332,9 @@ export const updateEmployee = async (
             dropChecklistEmployeeCache(id),
             invalidateEmployeeSummary(id),
             invalidateAnalyze(id),
+            ...(employee.name !== exists.name || employee.designation !== exists.designation
+                ? [redis.del(WORKSPACE_DOER_SEARCH_REVISION_KEY)]
+                : []),
         ]);
         return { employee: shapeEmployee(employee), socketEmployee: shapeSocketEmployee(employee) };
     } catch (e) {
@@ -353,7 +357,7 @@ export const deactivateEmployee = async (id: string): Promise<void> => {
         revokeAllRefreshTokens(id),
         invalidateUser(id),
         invalidateSchedule(id),
-        redis.del(REMINDER_EMPLOYEES_REVISION),
+        redis.del(REMINDER_EMPLOYEES_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY),
         dropSearchCache(),
     ]);
 };
@@ -370,7 +374,7 @@ export const restore = async (id: string): Promise<void> => {
         invalidateEmployee(id),
         invalidateUser(id),
         dropSearchCache(),
-        redis.del(REMINDER_EMPLOYEES_REVISION),
+        redis.del(REMINDER_EMPLOYEES_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY),
     ]);
 };
 

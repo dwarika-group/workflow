@@ -8,14 +8,17 @@ export const WORKSPACE_LIST_IDS_KEY = (
     order: string,
     year: number | null,
 ): string => `chainlists:workspace:list:${blueprintId}:${scope}:${order}:${year ?? 'all'}:v5`;
+export const WORKSPACE_DOER_SEARCH_REVISION_KEY = 'chainlists:workspace:search-doers:revision';
+
 export const WORKSPACE_SEARCH_IDS_KEY = (
     blueprintId: string,
     scope: string,
     order: string,
     year: number | null,
     term: string,
+    revision: string,
 ): string =>
-    `chainlists:workspace:search:${blueprintId}:${scope}:${order}:${year ?? 'all'}:${encodeSearchCacheTerm(term)}:v5`;
+    `chainlists:workspace:search:${blueprintId}:${scope}:${order}:${year ?? 'all'}:${encodeSearchCacheTerm(term)}:${revision}:v5`;
 
 export { REDIS_TTL, PAGE_SIZE };
 

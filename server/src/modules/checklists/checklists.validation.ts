@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
-import { REPEAT_START_DAY_MESSAGE, isAllowedRepeatStart } from 'util/repeating.util';
 
 const paramSchema = z.object({ task_id: z.string().cuid() });
 export const iTaskParam: ValidationSchema = { schema: paramSchema, type: 'params' };
@@ -25,18 +24,13 @@ export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' }
 const frequencyEnum = z.enum(['DAILY', 'WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'QUARTERLY', 'SEMIANNUALLY', 'ANNUALLY']);
 const priorityEnum = z.enum(['HIGH', 'MEDIUM', 'LOW']);
 
-const createItemSchema = z
-    .object({
-        name: z.string().min(10).max(100),
-        doer_id: z.string().cuid(),
-        planned_at: z.coerce.date(),
-        frequency: frequencyEnum.optional(),
-        priority: priorityEnum.default('LOW'),
-    })
-    .refine((item) => !item.frequency || isAllowedRepeatStart(item.planned_at), {
-        message: REPEAT_START_DAY_MESSAGE,
-        path: ['planned_at'],
-    });
+const createItemSchema = z.object({
+    name: z.string().min(10).max(100),
+    doer_id: z.string().cuid(),
+    planned_at: z.coerce.date(),
+    frequency: frequencyEnum.optional(),
+    priority: priorityEnum.default('LOW'),
+});
 const createSchema = z.array(createItemSchema).min(1).max(100);
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
 

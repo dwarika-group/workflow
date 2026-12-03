@@ -4,12 +4,8 @@ import EventRepeatIcon from '@mui/icons-material/EventRepeatTwoTone';
 import ReplayIcon from '@mui/icons-material/ReplayTwoTone';
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabledTwoTone';
 import { useRowMenu } from 'components';
-import dayjs, { getDateDialogRange } from 'utils/dayjs';
-import type {
-    UnplannedTaskData,
-    DelegatedTaskData,
-    TaskItemData,
-} from 'features/checklists/series/Main/ChecklistItem.types';
+import { canPostponeTask, canWithdrawTask } from 'features/checklists/utility/functions';
+import type { TaskItemData } from 'features/checklists/series/Main/ChecklistItem.types';
 import type { MenuState, MenuActionPayload } from './ChecklistItemRecord.types';
 
 export function useChecklistItemRecordViewModel(
@@ -24,9 +20,8 @@ export function useChecklistItemRecordViewModel(
         if (!menu) return [];
         const isPending = pendingAddIds.has(menu.id);
         const task = items.find((item) => item.id === menu.id);
-        const pastTask = !!task && dayjs(task.planned_at).isBefore(dayjs(), 'day');
-        const postponeDisabled =
-            isPending || pastTask || !task || !dayjs(task.planned_at).isBefore(getDateDialogRange().maxDate, 'day');
+        const withdrawDisabled = isPending || !task || !canWithdrawTask(task.planned_at);
+        const postponeDisabled = isPending || !task || !canPostponeTask(task.planned_at);
 
         if (menu.kind === 'repeating') {
             return [
@@ -41,7 +36,7 @@ export function useChecklistItemRecordViewModel(
         }
         if (menu.kind === 'delegated') {
             if (menu.isIntermediate) {
-                return [{ id: 'revision', label: 'Revision', icon: ReplayIcon, disabled: isPending || pastTask }];
+                return [{ id: 'revision', label: 'Revision', icon: ReplayIcon, disabled: withdrawDisabled }];
             }
             return [
                 { id: 'postpone', label: 'Postpone', icon: EventRepeatIcon, disabled: postponeDisabled },
@@ -50,7 +45,7 @@ export function useChecklistItemRecordViewModel(
                     label: 'Withdraw',
                     icon: EventBusyIcon,
                     color: 'error' as const,
-                    disabled: isPending || pastTask,
+                    disabled: withdrawDisabled,
                 },
             ];
         }
@@ -67,7 +62,7 @@ export function useChecklistItemRecordViewModel(
                 label: 'Withdraw',
                 icon: EventBusyIcon,
                 color: 'error' as const,
-                disabled: isPending || pastTask,
+                disabled: withdrawDisabled,
             });
         }
         return base;
@@ -77,13 +72,10 @@ export function useChecklistItemRecordViewModel(
         (id: string, anchor: HTMLElement) => {
             const item = items.find((i) => i.id === id);
             if (!item) return;
+            const isSelfAssigned = item.kind === 'unplanned' && item.assigner_id === currentUserId;
+            if (item.kind === 'unplanned' && (!isSelfAssigned || !canWithdrawTask(item.planned_at))) return;
             pendingRef.current = pendingAddIds.has(id);
-            const isSelfAssigned =
-                item.kind === 'unplanned' && (item as UnplannedTaskData).assigner_id === currentUserId;
-            const isIntermediate =
-                item.kind === 'delegated' &&
-                (item as DelegatedTaskData).completed_at != null &&
-                (item as DelegatedTaskData).verified_at == null;
+            const isIntermediate = item.kind === 'delegated' && item.completed_at != null && item.verified_at == null;
             const repeatingId = item.kind === 'repeating' ? item.repeating_id : undefined;
             setMenu({ id, kind: item.kind, anchor, isSelfAssigned, isIntermediate, repeatingId });
         },

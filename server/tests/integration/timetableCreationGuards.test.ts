@@ -268,10 +268,16 @@ it('allows the full previous, current, and next months for creation and protects
     await invalidateOffice();
 
     const past = new Date('2026-11-01T00:00:00Z');
-    const dates = [past, new Date('2026-11-04T00:00:00Z'), new Date('2027-01-31T00:00:00Z')];
+    const laterPast = new Date('2026-11-04T00:00:00Z');
+    const future = new Date('2027-01-31T00:00:00Z');
+    const dates = [past, laterPast, future];
     const { results } = await createTasks(
         employee_id,
-        dates.map((date) => ({ ...task, planned_at: laterOn(date) })),
+        [
+            { ...task, planned_at: laterOn(past) },
+            { ...task, planned_at: laterOn(laterPast) },
+            { ...task, name: 'Future self-assigned task', doer_id: employee_id, planned_at: laterOn(future) },
+        ],
         true,
     );
     createdTaskIds.push(...results.map(({ data }) => data.id));

@@ -1,6 +1,11 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-slim AS build
+FROM node:22-slim AS base
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -11,7 +16,7 @@ COPY . .
 RUN DB_USER=build DB_PASSWORD=build DB_HOST=build DB_DIRECT_HOST=build DB_DIRECT_PORT=5432 DB_NAME=build npm run db:generate
 RUN npm run build
 
-FROM node:22-slim AS runtime
+FROM base AS runtime
 WORKDIR /app
 
 COPY --from=build /app/package.json ./package.json

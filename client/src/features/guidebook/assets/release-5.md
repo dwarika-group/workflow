@@ -34,6 +34,7 @@ Cards stack in a single column on phone-sized screens across the app, including 
 # Chapter 5 — Tasks, Dates and Search
 
 - The six-month frequency is now called Semiannually.
+- Repeating Checklist tasks can start on the 29th, 30th or 31st. Shorter months use their last day, and later months return to the chosen day when it exists.
 - In Checklists, add a task in the previous, current, or next calendar month. A past task is already checked and verified when saved, including delegated tasks. Full-day leave and closures still block task entry.
 - You can assign yourself a task outside your shift. Assignments to others for today still follow their duty hours.
 - New and restored cards respect the current filters and order. Matching Checklist assignments appear in the open search, and checking a self-assigned task in Search shows a full tick.

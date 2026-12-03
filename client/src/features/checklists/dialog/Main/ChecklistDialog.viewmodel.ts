@@ -8,7 +8,6 @@ import { useContentDialogRows } from 'components';
 import type { Frequency } from 'components';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { flattenFieldErrors } from 'utils/fieldErrors';
-import { isRepeatStartDisabled, repeatStartOrNull } from 'utils/repeatStart';
 import { MAX_TASK_CHARS, MIN_TASK_CHARS } from './ChecklistDialog.model';
 import type { TaskProps, TaskData, TaskInput, InitialForm } from './ChecklistDialog.types';
 
@@ -50,7 +49,6 @@ export function useChecklistDialogViewModel({
     );
     const isRepeating = typeId === 2;
     const isDelegated = typeId === 3;
-    const startDate = () => (isRepeating ? repeatStartOrNull(dayjs()) : dayjs());
     const defaultDoer = !isDelegated && lockedDoer ? [lockedDoer] : [];
 
     const { closedDates, leaveDates } = useCalendarContext();
@@ -64,7 +62,7 @@ export function useChecklistDialogViewModel({
         initial: [emptyTaskInput()],
         isRowValid: (task) => task.text.trim().length >= MIN_TASK_CHARS,
     });
-    const [date, setDate] = useState<Dayjs | null>(startDate);
+    const [date, setDate] = useState<Dayjs | null>(() => dayjs());
     const [rowServerErrors, setRowServerErrors] = useState<Record<number, Record<string, string>>>({});
     const [sharedServerErrors, setSharedServerErrors] = useState<Record<string, string>>({});
 
@@ -111,13 +109,11 @@ export function useChecklistDialogViewModel({
         },
         [closedDates, leaveDates, effectiveDoers],
     );
-    const shouldDisableDate = (day: Dayjs) => isUnavailableDate(day) || (isRepeating && isRepeatStartDisabled(day));
     const planningRange = getPlanningDateRange();
     const dateInRange =
         !!date?.isValid() &&
         !date.isBefore(planningRange.minDate, 'day') &&
-        !date.isAfter(planningRange.maxDate, 'day') &&
-        !(isRepeating && isRepeatStartDisabled(date));
+        !date.isAfter(planningRange.maxDate, 'day');
     const textDataRef = useRef(textData);
     if (isOpen) textDataRef.current = textData;
 
@@ -125,17 +121,17 @@ export function useChecklistDialogViewModel({
         inputs: [emptyTaskInput()],
         doerIds: [],
         frequency: 'DAILY',
-        dateStr: startDate()?.format('YYYY-MM-DD') ?? null,
+        dateStr: dayjs().format('YYYY-MM-DD'),
     });
 
-    const resetForm = () => {
+    const resetForm = (startDate: Dayjs) => {
         rowsApi.setRows([emptyTaskInput()]);
         rowsApi.setRowErrors([false]);
         setDoer(defaultDoer);
         setDoerError(false);
         setFrequency('DAILY');
         setFrequencyError(false);
-        setDate(startDate());
+        setDate(startDate);
     };
 
     useEffect(() => {
@@ -158,12 +154,13 @@ export function useChecklistDialogViewModel({
                 dateStr: initialData.date?.format('YYYY-MM-DD') ?? null,
             };
         } else {
-            resetForm();
+            const startDate = dayjs();
+            resetForm(startDate);
             initialFormRef.current = {
                 inputs: [emptyTaskInput()],
                 doerIds: defaultDoer.map((e) => e.id).sort(),
                 frequency: 'DAILY',
-                dateStr: startDate()?.format('YYYY-MM-DD') ?? null,
+                dateStr: startDate.format('YYYY-MM-DD'),
             };
         }
         const flat = flattenFieldErrors(serverFieldErrors);
@@ -261,7 +258,7 @@ export function useChecklistDialogViewModel({
         offDutyIds,
         filterIds,
         isDateClosed,
-        shouldDisableDate,
+        shouldDisableDate: isUnavailableDate,
         planningRange,
         dateInRange,
         textDataRef,

@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { ChecklistItemProps } from './ChecklistItem.types';
-import { processTime } from 'features/checklists/utility/functions';
+import { canWithdrawTask, processTime } from 'features/checklists/utility/functions';
 import { formatShortDate, FREQUENCY_LABEL, PRIORITY_LABEL } from 'components';
 import { ContentCard } from 'components';
 import type { ContentCardChip } from 'components';
@@ -65,7 +65,7 @@ export default memo(function ChecklistItem({
     const isDelegated = item.kind === 'delegated';
     const checkboxChecked = item.verified_at != null;
     const checkboxIndeterminate = item.completed_at != null && item.verified_at == null;
-    const hasMenuOptions = isSelfAssigned || isDelegated;
+    const hasMenuOptions = isDelegated || (isSelfAssigned && canWithdrawTask(item.planned_at));
     const checkboxTooltip = checkboxIndeterminate
         ? isDelegated
             ? 'Verify'

@@ -30,7 +30,7 @@ How the three types compare:
 | Who can create it | You, for yourself — or someone with write access, assigning it to you |
 | Frequency | Once |
 | Verification | None if you assigned it to yourself; otherwise the assigner verifies it |
-| Card options | Postpone and Withdraw (self-assigned tasks only) |
+| Card options | Postpone and Withdraw for self-assigned tasks due today or later |
 
 **Repeating**
 
@@ -229,7 +229,7 @@ On the Delegated form, the **Doers** field is also outlined in red.
 
 For **Repeating** tasks, the date you pick is the **start date**. It is the first occurrence the rule will create.
 
-- A repeating task cannot start on the 29th, 30th or 31st of a month. Those days are greyed out in the picker. If today is one of them, the date starts empty until you pick another.
+- You can start a repeating task on any available date. If a month is too short for the chosen day, the task is due on that month's last day. For example, a monthly task starting on January 31 is due on February 28 or 29, then on March 31.
 - If the start date is today, today's occurrence is created as soon as the rule is saved. It appears in your Repeating tab.
 - If the start date is later, no occurrence exists yet. The placeholder card shown during the undo window clears once the rule is saved. A scheduled job creates the first occurrence when the date arrives (see Chapter 7).
 - Either way, once the rule is saved, it is listed in the **Repeating blueprint** (see Chapter 6).

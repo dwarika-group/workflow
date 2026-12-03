@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { REPEAT_START_DAY_MESSAGE, isAllowedRepeatStart } from 'util/repeating.util';
+import { describe, expect, it, vi } from 'vitest';
+import { REPEAT_START_DAY_MESSAGE, getDueDates, getNextDueDay, isAllowedRepeatStart } from 'util/repeating.util';
 import { iCreate as iBroadcastCreate } from 'modules/broadcasts/broadcasts.validation';
 import { iCreate as iChecklistCreate } from 'modules/checklists/checklists.validation';
 import { iRepeatingCreate } from 'modules/pipelines/repeating/repeating.validation';
@@ -57,11 +57,9 @@ describe('checklist repeat start day', () => {
         ...(frequency ? { frequency } : {}),
     });
 
-    it('rejects a repeating task that starts on the 29th to 31st', () => {
+    it('accepts a repeating task that starts on the 29th to 31st', () => {
         for (const day of [29, 30, 31]) {
-            const result = iChecklistCreate.schema.safeParse([item(day, 'MONTHLY')]);
-            expect(result.success).toBe(false);
-            expect(messages(result)).toContain(REPEAT_START_DAY_MESSAGE);
+            expect(iChecklistCreate.schema.safeParse([item(day, 'MONTHLY')]).success).toBe(true);
         }
     });
 
@@ -73,8 +71,35 @@ describe('checklist repeat start day', () => {
         expect(iChecklistCreate.schema.safeParse([item(31)]).success).toBe(true);
     });
 
-    it('rejects the whole submission if any repeating row starts on a restricted day', () => {
-        expect(iChecklistCreate.schema.safeParse([item(10, 'DAILY'), item(30, 'DAILY')]).success).toBe(false);
+    it('accepts multiple repeating rows, including a daily task starting at month end', () => {
+        expect(iChecklistCreate.schema.safeParse([item(10, 'DAILY'), item(30, 'DAILY')]).success).toBe(true);
+    });
+});
+
+describe('month-end recurrence', () => {
+    it('uses the last day of shorter months during catch-up and restores the original day afterward', () => {
+        vi.setSystemTime(new Date('2027-06-01T06:00:00Z'));
+        try {
+            const dates = getDueDates('2027-01-31T06:00:00Z', 'MONTHLY', '2027-01-31T18:00:00Z');
+            expect(dates.map((date) => date.toISOString().slice(0, 10))).toEqual([
+                '2027-02-28',
+                '2027-03-31',
+                '2027-04-30',
+                '2027-05-31',
+            ]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it.each([
+        ['2028-01-31', 'MONTHLY', '2028-01-31', '2028-02-29'],
+        ['2026-01-31', 'QUARTERLY', '2026-01-31', '2026-04-30'],
+        ['2027-08-31', 'SEMIANNUALLY', '2028-02-29', '2028-08-31'],
+        ['2028-02-29', 'ANNUALLY', '2028-02-29', '2029-02-28'],
+        ['2028-02-29', 'ANNUALLY', '2031-02-28', '2032-02-29'],
+    ] as const)('advances %s %s after %s to %s', (start, frequency, last, next) => {
+        expect(getNextDueDay(start, frequency, last).toISOString().slice(0, 10)).toBe(next);
     });
 });
 

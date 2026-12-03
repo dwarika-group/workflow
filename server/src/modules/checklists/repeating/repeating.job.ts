@@ -58,14 +58,16 @@ export const run = async (): Promise<void> => {
                     if (await findMatchingTask(tx, rule.doer_id, rule.name, plannedAt)) return;
 
                     const [created] = await tx.checklistTask.createManyAndReturn({
-                        data: [{
-                            repeating_id: rule.id,
-                            assigner_id: rule.doer_id,
-                            doer_id: rule.doer_id,
-                            name: rule.name,
-                            priority: rule.priority,
-                            planned_at: plannedAt,
-                        }],
+                        data: [
+                            {
+                                repeating_id: rule.id,
+                                assigner_id: rule.doer_id,
+                                doer_id: rule.doer_id,
+                                name: rule.name,
+                                priority: rule.priority,
+                                planned_at: plannedAt,
+                            },
+                        ],
                         skipDuplicates: true,
                         select: SPAWN_SELECT,
                     });

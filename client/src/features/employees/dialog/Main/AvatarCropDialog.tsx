@@ -21,6 +21,8 @@ const KEYBOARD_OFFSETS: Record<string, PhotoPosition> = {
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
+const WHEEL_ZOOM_SENSITIVITY = 0.0004;
+const MAX_WHEEL_DELTA = 120;
 
 const clampZoom = (zoom: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
 
@@ -63,10 +65,12 @@ export function AvatarCropDialog({ file, onCancel, onConfirm }: AvatarCropDialog
             if (pointers.current.size) return;
             const rect = element.getBoundingClientRect();
             if (!rect.width) return;
-            const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1);
+            const { deltaMode, deltaY } = event;
+            const delta = deltaY * (deltaMode === 1 ? 16 : deltaMode === 2 ? rect.height : 1);
+            const boundedDelta = Math.max(-MAX_WHEEL_DELTA, Math.min(MAX_WHEEL_DELTA, delta));
             const anchor = relativePosition({ x: event.clientX, y: event.clientY }, rect);
             setViewport((current) => {
-                const nextZoom = clampZoom(current.zoom * Math.exp(-delta * 0.002));
+                const nextZoom = clampZoom(current.zoom * Math.exp(-boundedDelta * WHEEL_ZOOM_SENSITIVITY));
                 return {
                     zoom: nextZoom,
                     position: zoomPhotoAt(photo, current.position, current.zoom, nextZoom, anchor),
@@ -142,7 +146,6 @@ export function AvatarCropDialog({ file, onCancel, onConfirm }: AvatarCropDialog
             isOpen
             title="Profile photo"
             confirmLabel="Save"
-            maxWidth="xs"
             onCancel={onCancel}
             onConfirm={handleConfirm}
             confirmDisabled={saving}

@@ -184,7 +184,11 @@ export default function ChecklistDialog({
                         label="Doers"
                         required
                         error={
-                            doerError || onLeaveIds.length > 0 || offDutyIds.length > 0 || !!sharedServerErrors.doer_id || exceedsAssignmentLimit
+                            doerError ||
+                            onLeaveIds.length > 0 ||
+                            offDutyIds.length > 0 ||
+                            !!sharedServerErrors.doer_id ||
+                            exceedsAssignmentLimit
                         }
                         helperText={
                             sharedServerErrors.doer_id ??
@@ -276,8 +280,8 @@ export default function ChecklistDialog({
                                 duplicateRows[index]
                                     ? 'This task is already in the form.'
                                     : input.text.trim()
-                                    ? `Must be at least ${MIN_TASK_CHARS} characters.`
-                                    : 'Please enter a task.',
+                                      ? `Must be at least ${MIN_TASK_CHARS} characters.`
+                                      : 'Please enter a task.',
                             )}
                             onChange={handleInputChange}
                             onPriorityChange={handlePriorityChange}

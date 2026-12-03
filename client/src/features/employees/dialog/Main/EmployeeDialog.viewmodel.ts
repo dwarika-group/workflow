@@ -81,7 +81,7 @@ export function useEmployeeDialogViewModel({
     const [selectedTab, setActiveTab] = useState<TabId>('general');
     const [idCardForm, setIdCardForm] = useState<EmployeeFormData | null>(null);
     const idCard = useEmployeeIdCard(isOpen ? idCardForm : null, ownerId);
-    const showIdCard = canShowIdCard(form);
+    const showIdCard = isView && canShowIdCard(form);
     const activeTab = selectedTab === 'id-card' && !showIdCard ? 'general' : selectedTab;
     const [errors, setErrors] = useState({
         name: false,

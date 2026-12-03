@@ -18,7 +18,7 @@ A deactivated employee:
 - gets none of the app's notifications (birthday wishes, reminders, broadcasts and so on);
 - keeps all their past data. Chapter 5 lists everything that changes.
 
-Each employee appears as a card. It shows their photo, name, designation, department, and a chip such as **Has 3 permissions**.
+Each employee appears as a card. It shows their photo, name, designation, department, and a chip such as **3 permissions**.
 
 - Cards are ordered alphabetically by department, then by employee name within each department.
 - Both tabs update live when anyone creates, edits, deactivates or reactivates an employee.

@@ -49,14 +49,15 @@ export function useIsBusy(): boolean {
 
 type RateLimitListener = (releasedAt: Date, message: string) => void;
 type ClockSkewListener = (message: string | null) => void;
-type ServerDownListener = (isDown: boolean, message?: string) => void;
+export type AvailabilityIssue = 'server_down' | 'internet_down' | 'app_updating';
+type AvailabilityListener = (issue: AvailabilityIssue | null) => void;
 type SessionExpiredListener = () => void;
 type TokenRefresher = () => Promise<boolean | 'deferred'>;
 
 class ApiInterceptor {
     private rateLimitListeners = new Set<RateLimitListener>();
     private clockSkewListeners = new Set<ClockSkewListener>();
-    private serverDownListeners = new Set<ServerDownListener>();
+    private availabilityListeners = new Set<AvailabilityListener>();
     private sessionExpiredListeners = new Set<SessionExpiredListener>();
     private tokenRefresher: TokenRefresher | null = null;
     private tokenState: 'ok' | 'refreshing' | 'deferred' | 'expired' = 'refreshing';
@@ -80,13 +81,13 @@ class ApiInterceptor {
         return () => this.clockSkewListeners.delete(listener);
     }
 
-    reportServerDown(isDown: boolean, message?: string): void {
-        this.serverDownListeners.forEach((l) => l(isDown, message));
+    reportAvailability(issue: AvailabilityIssue | null): void {
+        this.availabilityListeners.forEach((listener) => listener(issue));
     }
 
-    subscribeServerDown(listener: ServerDownListener): () => void {
-        this.serverDownListeners.add(listener);
-        return () => this.serverDownListeners.delete(listener);
+    subscribeAvailability(listener: AvailabilityListener): () => void {
+        this.availabilityListeners.add(listener);
+        return () => this.availabilityListeners.delete(listener);
     }
 
     setTokenRefresher(fn: TokenRefresher): void {
@@ -152,7 +153,17 @@ export const apiInterceptor = new ApiInterceptor();
 
 const BASE = `${API_ORIGIN}/api/v1`;
 
-export const APP_UPDATING_MESSAGE = 'The app is updating and may need a reload.';
+export const AVAILABILITY_MESSAGES: Record<AvailabilityIssue, string> = {
+    server_down: 'The server is currently unavailable.',
+    internet_down: 'Please check your internet connection.',
+    app_updating: 'The app is updating and may need a reload.',
+};
+
+export function reportServerUnavailable(status: number): boolean {
+    if (status !== 502 && status !== 503 && status !== 504) return false;
+    apiInterceptor.reportAvailability('server_down');
+    return true;
+}
 
 export function isCertificateMismatch(status: number, message: unknown): boolean {
     return status === 401 && message === 'Invalid or missing app certificate.';
@@ -214,7 +225,7 @@ export function failureMessage(error: unknown, fallback: string): string {
 
 function reportApiResult(json: ApiResponse): void {
     if (json.success && json.httpStatus !== undefined && json.httpStatus >= 200 && json.httpStatus < 300) {
-        apiInterceptor.reportServerDown(false);
+        apiInterceptor.reportAvailability(null);
     }
     const data = json.data as { clock_skew?: boolean } | undefined;
     apiInterceptor.reportClockSkew(data?.clock_skew ? (json.message ?? '') : null);
@@ -237,12 +248,12 @@ async function fetchFile(path: string): Promise<Blob | null> {
             () => fetch(apiUrl(path), { credentials: 'include', cache: 'no-store', headers }),
             true,
         );
-        if (!res?.ok) return null;
+        if (!res || reportServerUnavailable(res.status) || !res.ok) return null;
         const file = await res.blob();
-        apiInterceptor.reportServerDown(false);
+        apiInterceptor.reportAvailability(null);
         return file;
     } catch {
-        apiInterceptor.reportServerDown(true);
+        apiInterceptor.reportAvailability('internet_down');
         return null;
     }
 }
@@ -256,7 +267,7 @@ async function withNetworkRetry<T>(fn: () => Promise<T>): Promise<T> {
         try {
             return await fn();
         } catch (err) {
-            if (attempt >= FETCH_RETRY_DELAYS_MS.length) throw err;
+            if (globalThis.navigator?.onLine === false || attempt >= FETCH_RETRY_DELAYS_MS.length) throw err;
             await sleep(FETCH_RETRY_DELAYS_MS[attempt]!);
         }
     }
@@ -269,7 +280,7 @@ async function reportCertificateMismatch(res: Response): Promise<boolean> {
         .json()
         .catch(() => null);
     if (!isCertificateMismatch(res.status, body?.message)) return false;
-    apiInterceptor.reportServerDown(true, APP_UPDATING_MESSAGE);
+    apiInterceptor.reportAvailability('app_updating');
     return true;
 }
 
@@ -318,14 +329,16 @@ async function uploadFile<T>(
         const json = await withNetworkRetry(async (): Promise<ApiResponse<T>> => {
             const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
             if (!res) return { success: false, message: apiInterceptor.tokenUnavailableMessage() };
-            const body = (await res.json()) as ApiResponse<T>;
-            return { ...body, httpStatus: res.status };
+            if (reportServerUnavailable(res.status))
+                return { success: false, message: AVAILABILITY_MESSAGES.server_down, httpStatus: res.status };
+            const body = (await res.json().catch(() => null)) as ApiResponse<T> | null;
+            return { ...(body ?? { success: false }), httpStatus: res.status };
         });
         reportApiResult(json);
         return json;
     } catch {
-        apiInterceptor.reportServerDown(true);
-        return { success: false, message: 'Please check your connection.' };
+        apiInterceptor.reportAvailability('internet_down');
+        return { success: false, message: AVAILABILITY_MESSAGES.internet_down };
     } finally {
         release();
     }
@@ -367,7 +380,10 @@ async function request<T>(
         const json = await withNetworkRetry(async (): Promise<ApiResponse<T>> => {
             const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
             if (!res) return { success: false, message: apiInterceptor.tokenUnavailableMessage() };
-            const parsed = (await res.json()) as ApiResponse<T>;
+            if (reportServerUnavailable(res.status))
+                return { success: false, message: AVAILABILITY_MESSAGES.server_down, httpStatus: res.status };
+            const parsed = (await res.json().catch(() => null)) as ApiResponse<T> | null;
+            if (!parsed) return { success: false, httpStatus: res.status };
             if (res.status === 429) {
                 const resetHeader = res.headers.get('X-RateLimit-Reset');
                 const restriction = (parsed as ApiResponse<{ release_at?: number }>).data;
@@ -381,8 +397,8 @@ async function request<T>(
         reportApiResult(json);
         return json;
     } catch {
-        apiInterceptor.reportServerDown(true);
-        return { success: false, message: 'Please check your connection.' };
+        apiInterceptor.reportAvailability('internet_down');
+        return { success: false, message: AVAILABILITY_MESSAGES.internet_down };
     } finally {
         release();
     }

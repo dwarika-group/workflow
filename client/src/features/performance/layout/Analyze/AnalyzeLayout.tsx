@@ -68,8 +68,8 @@ export default function AnalyzeLayout() {
                             show: true,
                             vector: <EmptyVector />,
                             title: 'No tasks',
-                            readModeDescription: 'No pending or delayed tasks in this period',
-                            writeModeDescription: 'No pending or delayed tasks in this period',
+                            readModeDescription: 'No pending or delayed tasks',
+                            writeModeDescription: 'No pending or delayed tasks',
                             canWrite,
                         }
                       : tab === 'DISCREDITS' && displayDiscredits.length === 0

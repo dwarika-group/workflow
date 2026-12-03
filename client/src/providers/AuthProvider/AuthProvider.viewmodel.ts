@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { apiInterceptor, APP_UPDATING_MESSAGE, operationQueue } from 'services/apiClient';
+import { apiInterceptor, AVAILABILITY_MESSAGES, operationQueue } from 'services/apiClient';
+import type { AvailabilityIssue } from 'services/apiClient';
 import { useLocalStorage, LocalKey } from 'hooks/useLocalStorage';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { AuthService } from 'services/AuthService';
@@ -7,7 +8,7 @@ import { SigninMode } from 'components/Dialog/SigninDialog';
 import { DEFAULT_COUNTDOWN_MS } from 'components/Dialog/RestrictDialog/RestrictDialog.model';
 import type { AuthContextValue, AuthUser, Permission } from './AuthProvider.types';
 
-type RestrictionType = 'quota' | 'clock_skew' | 'server_down';
+type RestrictionType = 'quota' | 'clock_skew' | AvailabilityIssue;
 
 interface RestrictionRecord {
     type: RestrictionType;
@@ -33,14 +34,21 @@ function readRestrictions(storage: Storage): Restrictions {
         for (const record of records) {
             if (
                 record &&
-                ['quota', 'session_limit', 'clock_skew', 'server_down'].includes(record.type) &&
+                ['quota', 'session_limit', 'clock_skew', ...Object.keys(AVAILABILITY_MESSAGES)].includes(record.type) &&
                 typeof record.message === 'string' &&
                 Number.isFinite(record.releaseAt) &&
                 record.releaseAt > now
             ) {
-                const type = record.type === 'session_limit' ? 'quota' : record.type;
+                let type = record.type === 'session_limit' ? 'quota' : record.type;
+                if (type === 'server_down' && record.message === AVAILABILITY_MESSAGES.app_updating)
+                    type = 'app_updating';
+                if (type === 'server_down' && record.message === 'The app cannot reach the server right now.')
+                    type = 'internet_down';
                 const releaseAt = Math.min(record.releaseAt, now + DEFAULT_COUNTDOWN_MS);
-                if (!active[type] || releaseAt > active[type].releaseAt) active[type] = { ...record, type, releaseAt };
+                const message =
+                    type === 'quota' || type === 'clock_skew' ? record.message : AVAILABILITY_MESSAGES[type];
+                const existing = active[type];
+                if (!existing || releaseAt > existing.releaseAt) active[type] = { type, releaseAt, message };
             }
         }
         return active;
@@ -79,18 +87,9 @@ export function useAuthViewModel() {
             const next = { ...current };
             if (record) {
                 const active = current[type];
-                if (active && active.releaseAt > Date.now()) {
-                    if (
-                        type !== 'server_down' ||
-                        record.message !== APP_UPDATING_MESSAGE ||
-                        active.message === record.message
-                    )
-                        return;
-                    next[type] = { ...record, releaseAt: active.releaseAt };
-                } else {
-                    if (!Number.isFinite(record.releaseAt) || record.releaseAt <= Date.now()) return;
-                    next[type] = record;
-                }
+                if (active && active.releaseAt > Date.now()) return;
+                if (!Number.isFinite(record.releaseAt) || record.releaseAt <= Date.now()) return;
+                next[type] = record;
             } else {
                 if (!current[type]) return;
                 delete next[type];
@@ -226,32 +225,50 @@ export function useAuthViewModel() {
                     releaseAt: Date.now() + DEFAULT_COUNTDOWN_MS,
                 });
         });
-        const unsubServerDown = apiInterceptor.subscribeServerDown((isDown, message) => {
-            if (isDown)
-                setRestriction('server_down', {
-                    type: 'server_down',
-                    message: message ?? 'The app cannot reach the server right now.',
+        const unsubAvailability = apiInterceptor.subscribeAvailability((issue) => {
+            if (issue !== 'internet_down') setRestriction('internet_down', null);
+            if (issue === null || issue === 'app_updating') setRestriction('server_down', null);
+            if (issue === null) setRestriction('app_updating', null);
+            if (issue)
+                setRestriction(issue, {
+                    type: issue,
+                    message: AVAILABILITY_MESSAGES[issue],
                     releaseAt: Date.now() + DEFAULT_COUNTDOWN_MS,
                 });
-            else setRestriction('server_down', null);
         });
+
+        const handleOffline = () => apiInterceptor.reportAvailability('internet_down');
+        const handleOnline = () => {
+            setRestriction('internet_down', null);
+            void attemptSessionRefresh();
+        };
+        window.addEventListener('offline', handleOffline);
+        window.addEventListener('online', handleOnline);
+        if (navigator.onLine === false) handleOffline();
 
         const unsubSessionExpired = apiInterceptor.subscribeSessionExpired(signout);
 
         return () => {
             unsubRateLimit();
             unsubClockSkew();
-            unsubServerDown();
+            unsubAvailability();
+            window.removeEventListener('offline', handleOffline);
+            window.removeEventListener('online', handleOnline);
             unsubSessionExpired();
         };
-    }, [applySession, signout, setRestriction, storage]);
+    }, [applySession, signout, setRestriction, storage, attemptSessionRefresh]);
 
-    const restriction = restrictions.server_down ?? restrictions.clock_skew ?? restrictions.quota;
+    const restriction =
+        restrictions.internet_down ??
+        restrictions.app_updating ??
+        restrictions.server_down ??
+        restrictions.clock_skew ??
+        restrictions.quota;
     const releasedAt = useMemo(() => (restriction ? new Date(restriction.releaseAt) : null), [restriction]);
     const handleExhaust = useCallback(() => {
         if (!restriction) return;
         setRestriction(restriction.type, null);
-        if (restriction.type === 'server_down' || restriction.type === 'clock_skew') void attemptSessionRefresh();
+        if (restriction.type !== 'quota') void attemptSessionRefresh();
     }, [restriction, setRestriction, attemptSessionRefresh]);
 
     const handleSignin = async (phone: string): Promise<boolean> => {

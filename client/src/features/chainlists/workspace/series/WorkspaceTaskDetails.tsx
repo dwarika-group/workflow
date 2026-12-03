@@ -12,11 +12,11 @@ import { spaceBetween, APP_SPACING } from 'config/theme';
 import { useTaskAttachmentsViewModel } from 'features/chainlists/timeline/series/TaskAttachments.viewmodel';
 import { DoerChoiceControls } from 'features/chainlists/shared/series/DoerChoiceControls';
 import { useAuthContext } from 'providers/AuthProvider';
+import { useIsCompactScreen } from 'hooks/useResponsive';
 import {
     formatTimelineDate,
     TIMESTAMP_COLUMN_WIDTH,
     STATUS_FIELD_WIDTH,
-    COMPACT_STATUS_FIELD_WIDTH,
     RESOLUTION_OPTIONS,
     getDisabledResolutions,
     REMARKS_MAX_LENGTH,
@@ -28,6 +28,8 @@ import { useFieldsScroll } from 'features/chainlists/timeline/series/useFieldsSc
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { WorkspaceTask } from './WorkspaceView.types';
+
+const SHORT_RESOLUTION_OPTIONS = RESOLUTION_OPTIONS.map(({ label, value }) => ({ label: label[0]!, value }));
 
 interface WorkspaceTaskDetailsProps {
     task: WorkspaceTask;
@@ -73,7 +75,9 @@ export default function WorkspaceTaskDetails({
         task.planned_at !== null &&
         (task.chosen_doer_id ? task.chosen_doer_id === user.id : (step?.doer_ids?.includes(user.id) ?? !canChooseDoer));
     const showDoerChoice = step?.setting_choose_doer ?? canChooseDoer;
-    const compactStatus = showDoerChoice || task.setting_file_upload !== 'DISABLED';
+    const isCompact = useIsCompactScreen();
+    const uploadEnabled = task.setting_file_upload !== 'DISABLED';
+    const compactStatus = isCompact && uploadEnabled;
     const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
         rowId: task.row_id,
         fields: task.form_data,
@@ -109,7 +113,7 @@ export default function WorkspaceTaskDetails({
         e.target.value = '';
         handleFilesSelected(files);
     };
-    const stepHasAttachmentsBlock = task.setting_file_upload !== 'DISABLED' || task.setting_record_location;
+    const stepHasAttachmentsBlock = uploadEnabled || task.setting_record_location;
     const stepPreviewDisabled = task.attachments.length === 0 || stepPreviewLoading;
     const stepUploadDisabled = stepUploading || stepAtMax;
 
@@ -314,7 +318,7 @@ export default function WorkspaceTaskDetails({
                                         </TooltipButton>
                                     </Box>
                                 )}
-                                {task.setting_file_upload !== 'DISABLED' && (
+                                {uploadEnabled && (
                                     <>
                                         <Box component="span" sx={actionIconBoxSx}>
                                             <TooltipButton
@@ -341,18 +345,23 @@ export default function WorkspaceTaskDetails({
                                     <OptionPicker
                                         required
                                         sx={{
-                                            width: {
-                                                xs: compactStatus ? COMPACT_STATUS_FIELD_WIDTH : STATUS_FIELD_WIDTH,
-                                                sm: STATUS_FIELD_WIDTH,
-                                            },
+                                            width: compactStatus ? actionIconBoxSx.width : STATUS_FIELD_WIDTH,
                                             flexShrink: 0,
+                                            ...(compactStatus && {
+                                                '& .MuiInputLabel-root': {
+                                                    maxWidth: '100%',
+                                                    transform: 'translate(8px, -9px) scale(0.75)',
+                                                },
+                                            }),
                                         }}
-                                        options={RESOLUTION_OPTIONS}
+                                        options={compactStatus ? SHORT_RESOLUTION_OPTIONS : RESOLUTION_OPTIONS}
                                         getOptionDisabled={(o) => disabledResolutions.includes(o.value)}
                                         disabled={writeDisabled || !canResolve || doerChoicePending}
                                         value={null}
                                         onChange={(resolution) => onResolve(task.id, resolution)}
                                         label="Status"
+                                        shrinkLabel={compactStatus || undefined}
+                                        placeholder={compactStatus ? '' : undefined}
                                     />
                                 )}
                             </Box>

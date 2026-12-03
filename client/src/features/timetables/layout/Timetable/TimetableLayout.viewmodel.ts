@@ -558,8 +558,8 @@ export function useTimetableLayoutViewModel() {
             show: true,
             ...ph,
             title: 'Nothing here yet',
-            readModeDescription: 'Once public holidays are configured they will appear here',
-            writeModeDescription: 'Once public holidays are configured they will appear here',
+            readModeDescription: 'No public holidays',
+            writeModeDescription: 'No public holidays',
         };
     } else if (tab === 'WEEKS') {
         if (!weekSchedule)
@@ -567,8 +567,8 @@ export function useTimetableLayoutViewModel() {
                 show: true,
                 ...ph,
                 title: 'Nothing here yet',
-                readModeDescription: 'Once the week schedule is set up it will appear here',
-                writeModeDescription: 'Once the week schedule is set up it will appear here',
+                readModeDescription: 'No week days',
+                writeModeDescription: 'No week days',
             };
         else if (filteredDayCount === 0)
             placeholder = {

@@ -4,7 +4,7 @@ import type { EmployeeItemProps } from './EmployeeItem.types';
 
 export default memo(function EmployeeItem({ item, isMenuOpen, index, onMenuOpen }: EmployeeItemProps) {
     const permCount = item.permissions.length;
-    const permLabel = `Has ${permCount} permission${permCount !== 1 ? 's' : ''}`;
+    const permLabel = `${permCount} permission${permCount !== 1 ? 's' : ''}`;
 
     return (
         <ContentCard

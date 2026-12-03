@@ -6,7 +6,7 @@ import {
     ApiEndpoint,
     hasFieldError,
     isCertificateMismatch,
-    APP_UPDATING_MESSAGE,
+    reportServerUnavailable,
 } from './apiClient';
 import { apiUrl } from './apiOrigin';
 import type { AuthUser, Permission } from 'providers/AuthProvider/AuthProvider.types';
@@ -71,15 +71,17 @@ async function refreshSession(): Promise<RefreshResult> {
                 'X-CSRF-Token': getCsrfToken(),
             },
         });
-        const json = await res.json();
+        if (reportServerUnavailable(res.status)) return { success: false, networkError: true };
+        const json = await res.json().catch(() => null);
+        if (!json) return { success: false, networkError: true };
         if (isCertificateMismatch(res.status, json.message)) {
-            apiInterceptor.reportServerDown(true, APP_UPDATING_MESSAGE);
+            apiInterceptor.reportAvailability('app_updating');
             return { success: false, networkError: true };
         }
         apiInterceptor.reportClockSkew(json.data?.clock_skew ? (json.message ?? '') : null);
         if (json.data?.clock_skew) return { success: false, networkError: true };
         if (!res.ok || !json.success || !json.data?.employee) return { success: false };
-        apiInterceptor.reportServerDown(false);
+        apiInterceptor.reportAvailability(null);
         return {
             success: true,
             session: {
@@ -88,7 +90,7 @@ async function refreshSession(): Promise<RefreshResult> {
             },
         };
     } catch {
-        apiInterceptor.reportServerDown(true);
+        apiInterceptor.reportAvailability('internet_down');
         return { success: false, networkError: true };
     } finally {
         release();

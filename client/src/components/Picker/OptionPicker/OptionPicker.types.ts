@@ -7,6 +7,7 @@ export interface OptionPickerProps<T extends string | number = string> {
     onChange: (value: T) => void;
     label: string;
     placeholder?: string;
+    shrinkLabel?: boolean;
     required?: boolean;
     error?: boolean;
     helperText?: string;

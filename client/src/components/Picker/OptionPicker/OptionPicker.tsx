@@ -20,6 +20,7 @@ export function OptionPicker<T extends string | number = string>({
     onChange,
     label,
     placeholder,
+    shrinkLabel,
     required,
     error,
     helperText,
@@ -85,6 +86,7 @@ export function OptionPicker<T extends string | number = string>({
                     helperText={helperText}
                     slotProps={{
                         ...params.slotProps,
+                        inputLabel: { ...params.slotProps.inputLabel, shrink: shrinkLabel },
                         htmlInput: {
                             ...(params.slotProps?.htmlInput as object),
                             readOnly: true,

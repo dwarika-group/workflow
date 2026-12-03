@@ -31,6 +31,15 @@ export const toVerifyWhere = (employeeId: string): Prisma.ChecklistTaskWhereInpu
 
 export const runTransaction = <T>(fn: (tx: Client) => Promise<T>): Promise<T> => prisma.$transaction(fn);
 
+export const lockChecklistDoer = (client: Client, doerId: string) =>
+    client.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('checklist-task'), hashtext(${doerId}))::text`;
+
+export const findMatchingTask = (client: Client, doerId: string, name: string, plannedAt: Date) =>
+    client.checklistTask.findFirst({
+        where: { doer_id: doerId, planned_at: plannedAt, name: { equals: name, mode: 'insensitive' } },
+        select: { id: true },
+    });
+
 export const findTaskById = (id: string): Promise<TaskRow | null> =>
     prisma.checklistTask.findUnique({ where: { id }, select: SEARCH_TASK_SELECT });
 export const findTasksByIds = (ids: string[]): Promise<TaskRow[]> =>
@@ -44,6 +53,7 @@ export const findTaskBasic = (id: string) =>
             assigner_id: true,
             doer_id: true,
             repeating_id: true,
+            name: true,
             completed_at: true,
             verified_at: true,
             planned_at: true,
@@ -69,13 +79,6 @@ export const updateTask = (
     guard: Prisma.ChecklistTaskWhereInput = {},
     client: Client = prisma,
 ): Promise<number> => client.checklistTask.updateMany({ where: { id, ...guard }, data }).then((r) => r.count);
-
-export const updateTaskPlannedAt = (
-    id: string,
-    planned_at: Date,
-    guard: Prisma.ChecklistTaskWhereInput = {},
-): Promise<number> =>
-    prisma.checklistTask.updateMany({ where: { id, ...guard }, data: { planned_at } }).then((r) => r.count);
 
 export const deleteTask = (id: string, guard: Prisma.ChecklistTaskWhereInput = {}): Promise<number> =>
     prisma.checklistTask.deleteMany({ where: { id, ...guard } }).then((r) => r.count);

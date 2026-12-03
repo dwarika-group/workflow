@@ -7,6 +7,7 @@ import logger from 'util/logger.util';
 import { getDueDates } from 'util/repeating.util';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import {
+    fromZonedWallClock,
     isInPlanningDateRange,
     isWithinWorkingHours,
     PLANNING_DATE_RANGE_MESSAGE,
@@ -26,7 +27,8 @@ import {
     findTaskBasic,
     findTaskForComplete,
     updateTask,
-    updateTaskPlannedAt,
+    findMatchingTask,
+    lockChecklistDoer,
     deleteTask,
     createSingleTask,
 } from './checklists.model';
@@ -39,6 +41,7 @@ import {
     touchBlueprint,
     findCreatedBlueprintTasks,
 } from './repeating/repeating.model';
+import { getRepeatingPlannedDay } from './repeating/repeating.schedule';
 import type { RecurringRow } from './repeating/repeating.model';
 import type { CreateItem, PostponeBody } from './checklists.validation';
 import type {
@@ -80,10 +83,8 @@ const createOne = async (
     tx: Prisma.TransactionClient,
     assignerId: string,
     { name, doer_id, planned_at, frequency, priority }: CreateItem,
-    isWrite: boolean,
     calendar: Awaited<ReturnType<typeof createCalendar>>,
 ): Promise<CreateOneResult> => {
-    if (assignerId !== doer_id && !isWrite) throw err('Only your own tasks allowed.', 403);
     const backdated = await validatePlannedAt(planned_at, doer_id, assignerId, calendar);
     const plannedDate = toZonedUTCDay(planned_at);
     const settledFields = (date: Date) => ({ completed_at: date, verified_at: date });
@@ -100,24 +101,28 @@ const createOne = async (
                 name,
                 priority,
                 frequency,
-                starts_at: planned_at,
+                starts_at: plannedDate,
             },
             tx,
         );
 
         const today = toZonedUTCDay(new Date());
-        const firstDay = toZonedUTCDay(planned_at);
-        const dueDates = getDueDates(rule.starts_at, rule.frequency, null);
+        const dueDates = getDueDates(fromZonedWallClock(rule.starts_at), rule.frequency, null);
         if (backdated) {
             const dueToday = dueDates.some((date) => date.getTime() === today.getTime());
-            const next = dueToday ? await calendar.nextAvailable(today, doer_id) : null;
-            dueDates.splice(0, dueDates.length, firstDay);
+            const next = dueToday ? await getRepeatingPlannedDay(calendar, rule, today) : null;
+            dueDates.splice(0, dueDates.length, plannedDate);
             if (next) dueDates.push(next);
         }
+        const availableDates: Date[] = [];
+        for (const date of dueDates) {
+            if (!(await findMatchingTask(tx, doer_id, name, date))) availableDates.push(date);
+        }
         let createdTasks: CreatedRepeatingTaskItem[] = [];
-        if (dueDates.length > 0) {
+        if (dueDates.length > 0) await touchBlueprint(rule.id, tx);
+        if (availableDates.length > 0) {
             await createManyTasksForBlueprint(
-                dueDates.map((d) => ({
+                availableDates.map((d) => ({
                     assigner_id: assignerId,
                     doer_id,
                     repeating_id: rule.id,
@@ -128,9 +133,8 @@ const createOne = async (
                 })),
                 tx,
             );
-            await touchBlueprint(rule.id, tx);
 
-            const rows = await findCreatedBlueprintTasks(rule.id, dueDates, tx);
+            const rows = await findCreatedBlueprintTasks(rule.id, availableDates, tx);
             createdTasks = rows.map((task) => ({
                 ...shapeCreatedTask(task),
                 repeating_id: rule.id,
@@ -143,8 +147,12 @@ const createOne = async (
             data: rule,
             createdTasks,
             invalidate: { repeating: assignerId, blueprint: { doer: assignerId, frequency } },
-            analyzeDoerId: dueDates.length > 0 ? doer_id : null,
+            analyzeDoerId: availableDates.length > 0 ? doer_id : null,
         };
+    }
+
+    if (await findMatchingTask(tx, doer_id, name, plannedDate)) {
+        throw err('A task with this name already exists for the doer on this date.', 409);
     }
 
     const task = await createSingleTask(
@@ -200,11 +208,19 @@ const notifyAssignedTasks = async (assignerId: string, results: CreateOneResult[
 };
 
 export const createTasks = async (assignerId: string, items: CreateItem[], isWrite: boolean): Promise<CreateResult> => {
+    if (!isWrite && items.some((item) => item.doer_id !== assignerId)) {
+        throw err('Only your own tasks allowed.', 403);
+    }
+    const doerIds = [...new Set(items.map((item) => item.doer_id))].sort();
     const results: CreateOneResult[] = [];
     const calendar = await createCalendar();
     await runTransaction(async (tx) => {
+        for (const doerId of doerIds) await lockChecklistDoer(tx, doerId);
+        const activeDoers = await tx.employee.count({ where: { id: { in: doerIds }, deleted_at: null } });
+        if (activeDoers !== doerIds.length) throw err('Choose an active doer.', 422);
+
         for (const item of items) {
-            results.push(await createOne(tx, assignerId, item, isWrite, calendar));
+            results.push(await createOne(tx, assignerId, item, calendar));
         }
     });
 
@@ -314,6 +330,7 @@ export const postponeTask = async (
     if (!task) throw err('Task could not be found.', 404);
     if (task.assigner_id !== employeeId) throw err('Only assigner can postpone.', 403);
 
+    if (task.repeating_id) throw err('Cannot postpone a repeating task.', 409);
     if (task.completed_at) throw err('Cannot postpone completed task.', 409);
     if (task.verified_at) throw err('Cannot postpone verified task.', 409);
 
@@ -327,10 +344,17 @@ export const postponeTask = async (
     }
     await validatePlannedAt(planned_at, task.doer_id, employeeId, await createCalendar());
 
-    const count = await updateTaskPlannedAt(id, day, {
-        completed_at: null,
-        verified_at: null,
-        planned_at: task.planned_at,
+    const count = await runTransaction(async (tx) => {
+        await lockChecklistDoer(tx, task.doer_id);
+        if (await findMatchingTask(tx, task.doer_id, task.name, day)) {
+            throw err('A task with this name already exists for the doer on this date.', 409);
+        }
+
+        return updateTask(id, { planned_at: day }, {
+            completed_at: null,
+            verified_at: null,
+            planned_at: task.planned_at,
+        }, tx);
     });
     if (count === 0) throw err('Task has changed. Please try again.', 409);
 
@@ -344,6 +368,7 @@ export const withdrawTask = async (id: string, employeeId: string): Promise<With
 
     if (!task) throw err('Task could not be found.', 404);
     if (task.assigner_id !== employeeId) throw err('Only assigner can withdraw.', 403);
+    if (task.repeating_id) throw err('Cannot withdraw a repeating task.', 409);
     if (task.completed_at) throw err('Cannot withdraw completed task.', 409);
     if (task.verified_at) throw err('Cannot withdraw verified task.', 409);
 

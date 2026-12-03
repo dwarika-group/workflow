@@ -136,6 +136,8 @@ export default function ChecklistDialog({
         shouldDisableDate,
         planningRange,
         dateInRange,
+        duplicateRows,
+        exceedsAssignmentLimit,
         textDataRef,
         initialFormRef,
         currentForm,
@@ -163,6 +165,7 @@ export default function ChecklistDialog({
                 valid={isFieldsValid([
                     !isDelegated || doer.length > 0,
                     !isRepeating || !!frequency,
+                    !duplicateRows.some(Boolean) && !exceedsAssignmentLimit,
                     dateInRange && !isDateClosed && onLeaveIds.length === 0 && offDutyIds.length === 0,
                 ])}
                 current={currentForm}
@@ -181,9 +184,16 @@ export default function ChecklistDialog({
                         label="Doers"
                         required
                         error={
-                            doerError || onLeaveIds.length > 0 || offDutyIds.length > 0 || !!sharedServerErrors.doer_id
+                            doerError || onLeaveIds.length > 0 || offDutyIds.length > 0 || !!sharedServerErrors.doer_id || exceedsAssignmentLimit
                         }
-                        helperText={sharedServerErrors.doer_id ?? (doerError ? 'No doers were selected.' : '')}
+                        helperText={
+                            sharedServerErrors.doer_id ??
+                            (exceedsAssignmentLimit
+                                ? 'Save up to 100 task assignments at a time.'
+                                : doerError
+                                  ? 'No doers were selected.'
+                                  : '')
+                        }
                         filterIds={filterIds}
                     />
                 ) : (
@@ -262,8 +272,10 @@ export default function ChecklistDialog({
                             {...fieldErrorProps(
                                 rowServerErrors[index],
                                 'name',
-                                rowsApi.rowErrors[index],
-                                input.text.trim()
+                                rowsApi.rowErrors[index] || duplicateRows[index],
+                                duplicateRows[index]
+                                    ? 'This task is already in the form.'
+                                    : input.text.trim()
                                     ? `Must be at least ${MIN_TASK_CHARS} characters.`
                                     : 'Please enter a task.',
                             )}

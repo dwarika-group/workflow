@@ -9,6 +9,10 @@ import { getDueDates } from 'util/repeating.util';
 import logger from 'util/logger.util';
 import { scheduleDailyAtMidnight } from 'job/manager.job';
 import { createCalendar } from 'util/office.util';
+import { fromZonedWallClock } from 'util/timezone.util';
+import { findMatchingTask, lockChecklistDoer, runTransaction } from '../checklists.model';
+import { touchBlueprint } from './repeating.model';
+import { getRepeatingPlannedDay } from './repeating.schedule';
 
 const SPAWN_SELECT = {
     id: true,
@@ -18,8 +22,6 @@ const SPAWN_SELECT = {
     priority: true,
     planned_at: true,
 };
-
-const toDateStr = (d: Date): string => d.toISOString().slice(0, 10);
 
 export const run = async (): Promise<void> => {
     const cal = await createCalendar();
@@ -44,34 +46,32 @@ export const run = async (): Promise<void> => {
                 continue;
             }
 
-            const dueDates = getDueDates(rule.starts_at, rule.frequency, rule.updated_at);
+            const dueDates = getDueDates(fromZonedWallClock(rule.starts_at), rule.frequency, rule.updated_at);
             if (dueDates.length === 0) continue;
 
             for (const dueDate of dueDates) {
-                const plannedAt = await cal.nextAvailable(dueDate, rule.doer_id);
+                const plannedAt = await getRepeatingPlannedDay(cal, rule, dueDate);
+                if (!plannedAt) continue;
 
-                if (!plannedAt) {
-                    logger.warn(`[ChecklistJob] No available date found for rule ${rule.id} due ${toDateStr(dueDate)}`);
-                    continue;
-                }
+                const task = await runTransaction(async (tx) => {
+                    await lockChecklistDoer(tx, rule.doer_id);
+                    if (await findMatchingTask(tx, rule.doer_id, rule.name, plannedAt)) return;
 
-                const duplicate = await prisma.checklistTask.findFirst({
-                    where: { repeating_id: rule.id, planned_at: plannedAt },
-                    select: { id: true },
+                    const [created] = await tx.checklistTask.createManyAndReturn({
+                        data: [{
+                            repeating_id: rule.id,
+                            assigner_id: rule.doer_id,
+                            doer_id: rule.doer_id,
+                            name: rule.name,
+                            priority: rule.priority,
+                            planned_at: plannedAt,
+                        }],
+                        skipDuplicates: true,
+                        select: SPAWN_SELECT,
+                    });
+                    return created;
                 });
-                if (duplicate) continue;
-
-                const task = await prisma.checklistTask.create({
-                    data: {
-                        repeating_id: rule.id,
-                        assigner_id: rule.doer_id,
-                        doer_id: rule.doer_id,
-                        name: rule.name,
-                        priority: rule.priority,
-                        planned_at: plannedAt,
-                    },
-                    select: SPAWN_SELECT,
-                });
+                if (!task) continue;
 
                 const shaped = {
                     id: task.id,
@@ -93,10 +93,7 @@ export const run = async (): Promise<void> => {
                 ]);
             }
 
-            await prisma.checklistTaskRepeating.update({
-                where: { id: rule.id },
-                data: {},
-            });
+            await touchBlueprint(rule.id);
         } catch (e) {
             logger.error(`[ChecklistJob] Failed for rule ${rule.id}: ${(e as Error).message}`);
         }

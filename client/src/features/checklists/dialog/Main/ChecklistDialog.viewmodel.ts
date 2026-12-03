@@ -8,7 +8,7 @@ import { useContentDialogRows } from 'components';
 import type { Frequency } from 'components';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { flattenFieldErrors } from 'utils/fieldErrors';
-import { MAX_TASK_CHARS, MIN_TASK_CHARS } from './ChecklistDialog.model';
+import { MAX_TASK_ASSIGNMENTS, MAX_TASK_CHARS, MIN_TASK_CHARS } from './ChecklistDialog.model';
 import type { TaskProps, TaskData, TaskInput, InitialForm } from './ChecklistDialog.types';
 
 const emptyTaskInput = (): TaskInput => ({ text: '', priority: 'LOW' });
@@ -121,6 +121,9 @@ export function useChecklistDialogViewModel({
         !!date?.isValid() &&
         !date.isBefore(planningRange.minDate, 'day') &&
         !date.isAfter(planningRange.maxDate, 'day');
+    const draftNames = rowsApi.rows.map(({ text }) => text.trim().toLowerCase());
+    const duplicateRows = draftNames.map((name, index) => !isRepeating && !!name && draftNames.indexOf(name) < index);
+    const exceedsAssignmentLimit = rowsApi.rows.length * effectiveDoers.length > MAX_TASK_ASSIGNMENTS;
     const textDataRef = useRef(textData);
     if (isOpen) textDataRef.current = textData;
 
@@ -227,7 +230,7 @@ export function useChecklistDialogViewModel({
         if (invalid) rowsApi.setRowErrors(newErrors);
         if (noDoer) setDoerError(true);
         if (noFrequency) setFrequencyError(true);
-        if (invalid || noDoer || noFrequency) return;
+        if (invalid || noDoer || noFrequency || duplicateRows.some(Boolean) || exceedsAssignmentLimit) return;
         if (!dateInRange || isDateClosed || onLeaveIds.length > 0 || offDutyIds.length > 0) return;
 
         onConfirm({
@@ -267,6 +270,8 @@ export function useChecklistDialogViewModel({
         shouldDisableDate: isUnavailableDate,
         planningRange,
         dateInRange,
+        duplicateRows,
+        exceedsAssignmentLimit,
         textDataRef,
         initialFormRef,
         currentForm,

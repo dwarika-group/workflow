@@ -38,7 +38,7 @@ export const createManyTasksForBlueprint = (data: Prisma.ChecklistTaskCreateMany
     client.checklistTask.createMany({ data, skipDuplicates: true });
 
 export const touchBlueprint = (id: string, client: Client = prisma) =>
-    client.checklistTaskRepeating.update({ where: { id }, data: {} });
+    client.checklistTaskRepeating.update({ where: { id }, data: { updated_at: new Date() } });
 
 export const findCreatedBlueprintTasks = (
     recurringId: string,

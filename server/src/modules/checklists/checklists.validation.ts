@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fromZonedWallClock } from 'util/timezone.util';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 
 const paramSchema = z.object({ task_id: z.string().cuid() });
@@ -24,10 +25,15 @@ export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' }
 const frequencyEnum = z.enum(['DAILY', 'WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'QUARTERLY', 'SEMIANNUALLY', 'ANNUALLY']);
 const priorityEnum = z.enum(['HIGH', 'MEDIUM', 'LOW']);
 
+const plannedDateSchema = z.union([
+    z.iso.date().transform((date) => fromZonedWallClock(new Date(date))),
+    z.iso.datetime({ offset: true }).transform((date) => new Date(date)),
+]);
+
 const createItemSchema = z.object({
-    name: z.string().min(10).max(100),
+    name: z.string().max(100).trim().min(10),
     doer_id: z.string().cuid(),
-    planned_at: z.coerce.date(),
+    planned_at: plannedDateSchema,
     frequency: frequencyEnum.optional(),
     priority: priorityEnum.default('LOW'),
 });
@@ -35,7 +41,7 @@ const createSchema = z.array(createItemSchema).min(1).max(100);
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
 
 const postponeSchema = z.object({
-    planned_at: z.coerce.date(),
+    planned_at: plannedDateSchema,
 });
 export const iPostpone: ValidationSchema = { schema: postponeSchema, type: 'body' };
 

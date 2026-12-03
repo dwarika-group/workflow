@@ -200,7 +200,7 @@ More about repeating tasks:
 
 Select the date by which the task should be completed. The picker starts with today or the next available date. You can choose a date in the previous, current, or next calendar month. For example, in December you can choose a date from November 1 through January 31.
 
-When you add a task for a past date, it is saved as completed and verified, even when delegated. Find it in Search.
+When you add a task for a past date, it is saved as completed and verified, even when delegated. Find it in Search. Different tasks can share a date, but the same task name can only be assigned once to each doer on that date.
 
 You cannot select:
 - days the office is closed:
@@ -466,10 +466,11 @@ How it works for each active rule:
 What this means for you:
 
 - An occurrence can appear in your **Repeating** tab shortly before the date on its card.
-- If a task for that date already exists (a duplicate), it is skipped. So several due dates that all move to the same working day produce a single task on that day. A Daily rule across a weekend is an example.
+- If the doer already has a task with that name on the next available day, the missed occurrence is skipped.
+- If the same rule is already scheduled to repeat on the next available day, only that day’s regular occurrence is created. For example, a daily task missed over a weekend appears once on the next workday.
 - Rules that belong to a deactivated employee are skipped.
 
-When all due dates for a rule are processed, the rule's last-created timestamp is updated. The next midnight run then knows where to continue.
+When all due dates for a rule are processed, the rule's last-processed timestamp is updated. The next midnight run then knows where to continue.
 
 So new occurrences of a repeating task appear in your **Repeating** tab automatically at the start of each day.
 

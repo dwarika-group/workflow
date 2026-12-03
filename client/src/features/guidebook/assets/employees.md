@@ -20,15 +20,15 @@ A deactivated employee:
 
 Each employee appears as a card. It shows their photo, name, designation, department, and a chip such as **Has 3 permissions**.
 
-- Cards are listed in the order the employees were added, oldest first.
+- Cards are ordered alphabetically by department, then by employee name within each department.
 - Both tabs update live when anyone creates, edits, deactivates or reactivates an employee.
 - The dot on an employee photo shows **Online**, **Idle** or **Offline**. Hover over the photo to see the status and, when available, how long the person has been offline.
 
 **Search**
 
-- It works across name, designation, department, phone number and email address, on both tabs.
-- Press **Enter** to run the search. It matches any part of the text and ignores capital letters.
-- Phone numbers are matched without the country code. In employee pickers, departments and the names within each department appear alphabetically.
+- Search both tabs by name, job details, contact information, or the fields in the **General** tab. You can also search by **Online**, **Idle**, or **Offline**, by enabled permission name, or by a phrase such as **3 permissions**.
+- Press **Enter** to run the search. You can combine terms, such as **Engineering online**. Capital letters do not matter.
+- Phone numbers match with or without the country code.
 - If nothing matches, or a tab is empty, the page reads *Nothing here yet*.
 
 **What you can do** depends on your Employees permission (3.10):

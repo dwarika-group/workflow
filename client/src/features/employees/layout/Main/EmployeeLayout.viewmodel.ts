@@ -1,5 +1,5 @@
 import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
-import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
+import { compareEmployeesByDepartmentAndName } from 'utils/employeeOrder';
 import { useState, useMemo, useRef, useEffect, startTransition } from 'react';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
@@ -9,7 +9,7 @@ import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import type { EmployeeFormData } from 'providers/EmployeeProvider';
+import type { Employee, EmployeeFormData } from 'providers/EmployeeProvider';
 import { EmployeeService } from 'services/EmployeeService';
 import { useContentDialogServerErrors } from 'components';
 import { fromFormData, toFormData, matchNewRecordIds } from 'features/employees/utility';
@@ -23,7 +23,20 @@ export function useEmployeeLayoutViewModel() {
     const appBar = useAppBar('EMPLOYEES');
     const { query: draftQuery, onSearch, register } = appBar.search;
     const { setFakeBusy } = appBar;
-    const query = useSubmittedSearch(draftQuery, onSearch, setFakeBusy);
+    const [submittedSearch, setSubmittedSearch] = useState<{ term: string } | null>(null);
+    const [searchResult, setSearchResult] = useState<{
+        search: NonNullable<typeof submittedSearch>;
+        tab: string;
+        employees: Employee[];
+    } | null>(null);
+    const search = draftQuery.trim() ? submittedSearch : null;
+    onSearch((value) => {
+        const term = value.trim();
+        setSubmittedSearch(term ? { term } : null);
+    });
+    useEffect(() => {
+        if (!draftQuery.trim()) setSubmittedSearch(null);
+    }, [draftQuery]);
     const { navigate, page } = useNavigationContext();
     const {
         employees: items,
@@ -71,15 +84,46 @@ export function useEmployeeLayoutViewModel() {
         setFakeBusy();
     }, [page, setFakeBusy]);
 
-    const { displayItems } = useMemo(() => {
-        const pool = tab === 'ACTIVE' ? items.filter((e) => !e.is_deleted) : items.filter((e) => e.is_deleted);
-        const keywords = searchKeywords(query);
-        if (!keywords.length) return { displayItems: pool };
-        const filtered = pool.filter((e) =>
-            matchesSearch(keywords, e.name, e.email, e.phone, e.designation, e.department),
-        );
-        return { displayItems: filtered };
-    }, [items, tab, query]);
+    useEffect(() => {
+        if (!search || page !== 'EMPLOYEES') return;
+
+        let stale = false;
+        const load = async () => {
+            const employees: Employee[] = [];
+            const status = tab === 'ACTIVE' ? 'active' : 'deleted';
+            for (let resultPage = 1; !stale; resultPage += 1) {
+                const result = await EmployeeService.searchEmployees({ q: search.term, page: resultPage, status });
+                employees.push(...result.employees);
+                if (!result.pagination.has_next) break;
+            }
+            if (!stale) setSearchResult({ search, tab, employees });
+        };
+        void load().catch((error: unknown) => {
+            if (!stale) enqueue({ message: failureMessage(error, 'Failed to search employees'), immediate: true });
+        });
+        return () => {
+            stale = true;
+        };
+    }, [search, tab, page, enqueue]);
+
+    const displayItems = useMemo(() => {
+        const isInTab = (employee: Employee) => !!employee.is_deleted === (tab === 'INACTIVE');
+        const pool = items.filter(isInTab);
+        if (!search) return pool.sort(compareEmployeesByDepartmentAndName);
+
+        if (searchResult?.search === search && searchResult.tab === tab) {
+            const currentEmployees = new Map(items.map((employee) => [employee.id, employee]));
+            const employees = new Map(
+                searchResult.employees.map((employee) => [employee.id, currentEmployees.get(employee.id) ?? employee]),
+            );
+            return [...employees.values()].filter(isInTab).sort(compareEmployeesByDepartmentAndName);
+        }
+
+        const keywords = searchKeywords(search.term);
+        return pool
+            .filter((e) => matchesSearch(keywords, e.name, e.email, e.phone, e.designation, e.department))
+            .sort(compareEmployeesByDepartmentAndName);
+    }, [items, tab, search, searchResult]);
 
     const fetchAndOpen = (id: string, mode: 'view' | 'edit', ready: Promise<void>): Promise<void> => {
         const seq = ++fetchSeqRef.current;

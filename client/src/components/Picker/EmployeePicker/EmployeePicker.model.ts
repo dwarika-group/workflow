@@ -1,3 +1,4 @@
+import { compareEmployeesByDepartmentAndName } from 'utils/employeeOrder';
 import type { Employee } from 'providers/EmployeeProvider';
 import type { EmployeePickerFilterMode, EmployeePickerFilterType, EmployeePickerProps } from './EmployeePicker.types';
 
@@ -17,7 +18,7 @@ export function getAssignableOptions(
         filterIds && filterMode === 'removed'
             ? active.filter((e) => !isIdMatched(e.id, filterIds, filterType))
             : active;
-    return kept.sort((a, b) => (a.department ?? '').localeCompare(b.department ?? '') || a.name.localeCompare(b.name));
+    return kept.sort(compareEmployeesByDepartmentAndName);
 }
 
 export function isOptionDisabled(

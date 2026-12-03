@@ -3,9 +3,9 @@ import { Prisma, type EmployeeMemberType } from '@prisma/client';
 import { MODULES, type ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
 import { redis, jitter, singleFlight, dropByPattern } from 'config/cache.config';
-import { matchesSearch, buildYearWhere, searchKeywords } from 'util/search.util';
+import { buildYearWhere } from 'util/search.util';
 import { err } from 'util/errors.util';
-import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
+import { cacheAsideList, EMPTY_PAGE, paginateRows } from 'util/list.util';
 import {
     IDS_KEY,
     EMPLOYEE_KEY,
@@ -72,6 +72,7 @@ import {
 } from './employees.model';
 import { shapeEmployee, shapeListEmployee, shapeSocketEmployee, shapeSocketEmployeeWithAvatar } from './employees.view';
 import { withLatestEmployeeActivity } from './employees.activity';
+import { matchesEmployeeSearch, parseEmployeeSearch } from './employees.search';
 
 const buildPermissions = (
     permissions: PermissionInput[] | undefined,
@@ -462,8 +463,8 @@ export const removeEmployeeAttachment = async (id: string, _type: AttachmentType
     socketEmployee: await removeAvatar(id),
 });
 
-const matchesEmployeeTerm = (e: SearchEmployeeRow, term: readonly string[]): boolean =>
-    matchesSearch(term, e.name, e.designation ?? '', e.department ?? '', e.phone, e.email ?? '');
+const shapeSearchEmployee = ({ birth_date, marital_status, religion, nationality, ...employee }: SearchEmployeeRow) =>
+    shapeListEmployee(employee);
 
 export const searchEmployees = async (
     q: string,
@@ -472,24 +473,32 @@ export const searchEmployees = async (
     order: SearchQuery['order'] = 'NEWEST',
     year: number | null = null,
 ): Promise<EmployeeListResult> => {
-    const term = searchKeywords(q);
-    if (!term.length) return { employees: [], pagination: EMPTY_PAGE };
+    const search = parseEmployeeSearch(q);
+    if (!q.trim()) return { employees: [], pagination: EMPTY_PAGE };
 
+    const { presence, ...staticSearch } = search;
+    const cacheTerm = JSON.stringify(staticSearch);
     const { items, pagination } = await cacheAsideList({
-        idsKey: SEARCH_IDS_KEY(term.join(' '), status, order, year),
+        idsKey: SEARCH_IDS_KEY(cacheTerm, status, order, year),
         itemKey: EMPLOYEE_KEY,
-        page,
-        pageSize: PAGE_SIZE,
+        page: presence.length ? 1 : page,
+        pageSize: presence.length ? Number.MAX_SAFE_INTEGER : PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
             const where: Prisma.EmployeeWhereInput = { ...buildYearWhere(year) };
             if (status === 'active') where.deleted_at = null;
             else if (status === 'deleted') where.deleted_at = { not: null };
             const all = await findForSearch(where, order);
-            return { ids: all.filter((e) => matchesEmployeeTerm(e, term)).map((e) => e.id), rows: all };
+            const rows = all.filter((employee) => matchesEmployeeSearch(employee, staticSearch));
+            return { ids: rows.map(({ id }) => id), rows };
         },
         fetchMissing: findByIdsForSearch,
-        shape: shapeListEmployee,
+        shape: shapeSearchEmployee,
     });
-    return { employees: await withLatestEmployeeActivity(items), pagination };
+    const employees = await withLatestEmployeeActivity(items);
+    if (!presence.length) return { employees, pagination };
+
+    const filtered = employees.filter(({ activity }) => presence.includes(activity.status));
+    const currentPage = paginateRows(filtered, page, (employee) => employee);
+    return { employees: currentPage.items, pagination: currentPage.pagination };
 };

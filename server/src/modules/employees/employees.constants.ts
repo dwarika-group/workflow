@@ -75,12 +75,14 @@ export const DETAIL_SELECT = {
 };
 
 export const SEARCH_IDS_KEY = (term: string, status: string, order: string, year: number | null): string =>
-    `employees:search:${status}:${order}:${year ?? 'all'}:${encodeSearchCacheTerm(term)}`;
+    `employees:search:${status}:${order}:${year ?? 'all'}:${encodeSearchCacheTerm(term)}:v6`;
 export const SEARCH_ALL_PATTERN = 'employees:search:*';
 
 export const SEARCH_LIST_SELECT = {
-    ...BASIC_SELECT,
-    email: true,
-    created_at: true,
-    permissions: { select: { name: true, status: true } },
+    ...LIST_SELECT,
+    settings: { select: { name: true, status: true } },
+    birth_date: true,
+    marital_status: true,
+    religion: true,
+    nationality: true,
 };

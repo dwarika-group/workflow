@@ -1,6 +1,5 @@
 import { Box, CircularProgress, Divider, InputAdornment, Stack, TextField, Typography } from '@mui/material';
 import CameraIcon from '@mui/icons-material/CameraAltTwoTone';
-import BadgeIcon from '@mui/icons-material/BadgeTwoTone';
 import DeleteDocIcon from '@mui/icons-material/DeleteTwoTone';
 import { LocalizationProvider, TimeField } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -22,7 +21,6 @@ import {
     RELIGION_OPTIONS,
     EMPLOYEE_SETTINGS,
     MODULE_ORDER,
-    canPreviewIdCard,
 } from './EmployeeDialog.model';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { EmployeeSettingKey } from './EmployeeDialog.model';
@@ -41,13 +39,11 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
         dupErrors,
         clearDupError,
         avatarPreviewLoading,
-        idCardPreviewLoading,
         fileInputRef,
         hasPendingFile,
         handleAvatarChange,
         requestRemoveAvatar,
         openAvatarPreview,
-        openIdCardPreview,
         toggleModule,
         setPermissionType,
         profileAvatarSrc,
@@ -160,26 +156,11 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                             Click the avatar to upload a photo
                         </Typography>
                     )}
-                    {frozenEmployeeId && (
+                    {frozenEmployeeId && !isView && !hasPendingFile && form.avatar_url && (
                         <Box sx={{ display: 'flex', ml: -1 }}>
-                            {canPreviewIdCard(form) && (
-                                <TooltipButton
-                                    label="Preview ID"
-                                    onClick={openIdCardPreview}
-                                    disabled={idCardPreviewLoading}
-                                >
-                                    {idCardPreviewLoading ? (
-                                        <CircularProgress size={18} />
-                                    ) : (
-                                        <BadgeIcon fontSize="inherit" />
-                                    )}
-                                </TooltipButton>
-                            )}
-                            {!isView && !hasPendingFile && form.avatar_url && (
-                                <TooltipButton label="Remove" color="error" onClick={requestRemoveAvatar}>
-                                    <DeleteDocIcon fontSize="inherit" />
-                                </TooltipButton>
-                            )}
+                            <TooltipButton label="Remove" color="error" onClick={requestRemoveAvatar}>
+                                <DeleteDocIcon fontSize="inherit" />
+                            </TooltipButton>
                         </Box>
                     )}
                 </Box>

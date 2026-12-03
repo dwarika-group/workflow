@@ -3,6 +3,8 @@ import { ContentDialog, ContentDialogState, ConfirmDialog } from 'components';
 import type { EmployeeDialogProps } from './EmployeeDialog.types';
 import { useEmployeeDialogViewModel } from './EmployeeDialog.viewmodel';
 import { toDirtyView } from './EmployeeDialog.model';
+import { AvatarCropDialog } from './AvatarCropDialog';
+import { EmployeeDialogIdCardTab } from './EmployeeDialogIdCardTab';
 import { EmployeeDialogGeneralTab } from './EmployeeDialogGeneralTab';
 import { EmployeeDialogRecordsTab } from './EmployeeDialogRecordsTab';
 import { EmployeeDialogAccountTab } from './EmployeeDialogAccountTab';
@@ -15,8 +17,12 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
     const vm = useEmployeeDialogViewModel(props);
     const {
         frozenMode,
-        isPreviewOpen,
+        isNestedDialogOpen,
+        avatarCropFile,
+        cancelAvatarCrop,
+        confirmAvatarCrop,
         form,
+        idCard,
         recordsRowsApi,
         accountsRowsApi,
         membersRowsApi,
@@ -39,16 +45,19 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
         checking,
     } = vm;
 
+    const showIdCard = isOpen && activeTab === 'id-card';
+
     return (
         <>
             <ContentDialog
-                isOpen={isOpen && !isPreviewOpen}
+                isOpen={isOpen && !isNestedDialogOpen}
                 contentRef={contentRef}
                 title={dialogTitle}
                 type={frozenMode === 'edit' && !forceEnable ? 'modify' : 'create'}
                 onCancel={onCancel}
                 onConfirm={isView ? undefined : handleConfirm}
                 confirmDisabled={checking}
+                fullHeight={showIdCard}
             >
                 <ContentDialogState
                     valid={isFormValid}
@@ -67,6 +76,7 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
                         elevation={24}
                         square
                         sx={{
+                            flexShrink: 0,
                             position: 'sticky',
                             top: '-12px',
                             zIndex: (theme) => theme.zIndex.modal + 1,
@@ -111,14 +121,21 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
                     </Paper>
                 )}
 
-                <Box sx={{ width: '100%' }}>
-                    {activeTab === 'general' && <EmployeeDialogGeneralTab vm={vm} />}
-                    {activeTab === 'records' && <EmployeeDialogRecordsTab vm={vm} />}
-                    {activeTab === 'account' && <EmployeeDialogAccountTab vm={vm} />}
-                    {activeTab === 'members' && <EmployeeDialogMembersTab vm={vm} />}
-                    {activeTab === 'address' && <EmployeeDialogAddressTab vm={vm} />}
-                </Box>
+                {showIdCard ? (
+                    <EmployeeDialogIdCardTab card={idCard} />
+                ) : (
+                    <Box sx={{ width: '100%' }}>
+                        {activeTab === 'general' && <EmployeeDialogGeneralTab vm={vm} />}
+                        {activeTab === 'records' && <EmployeeDialogRecordsTab vm={vm} />}
+                        {activeTab === 'account' && <EmployeeDialogAccountTab vm={vm} />}
+                        {activeTab === 'members' && <EmployeeDialogMembersTab vm={vm} />}
+                        {activeTab === 'address' && <EmployeeDialogAddressTab vm={vm} />}
+                    </Box>
+                )}
             </ContentDialog>
+            {isOpen && avatarCropFile && (
+                <AvatarCropDialog file={avatarCropFile} onCancel={cancelAvatarCrop} onConfirm={confirmAvatarCrop} />
+            )}
             <ConfirmDialog
                 isOpen={avatarRemoveTarget}
                 description="Do you really want to remove this photo?"

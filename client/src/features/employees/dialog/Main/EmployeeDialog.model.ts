@@ -56,6 +56,7 @@ export type EmployeeSettingKey = (typeof EMPLOYEE_SETTINGS)[number]['key'];
 
 export const TABS: { id: TabId; label: string }[] = [
     { id: 'general', label: 'General' },
+    { id: 'id-card', label: 'ID Card' },
     { id: 'records', label: 'Records' },
     { id: 'account', label: 'Account' },
     { id: 'members', label: 'Members' },
@@ -247,7 +248,7 @@ export function avatarUrlToPhotoUrl(avatarUrl: string): string {
     return avatarUrl.replace('/avatar/', '/photo/');
 }
 
-export function canPreviewIdCard(form: EmployeeFormData): boolean {
+export function canShowIdCard(form: EmployeeFormData): boolean {
     return (
         !!form.phone.trim() &&
         !!form.email.trim() &&
@@ -314,11 +315,18 @@ export const renderIdCard = async (form: IdCardForm, photoUrl: string, ownerId?:
 
     const [bgCanvas] = await Promise.all([getIdCardBackground(loadImage), loadMontserrat()]);
 
-    const photoBlob = await fetchProtectedBlob(photoUrl, ownerId);
-    if (!photoBlob) throw new Error('Failed to load photo.');
-    const photoBlobUrl = URL.createObjectURL(photoBlob);
-    const photo = await loadImage(photoBlobUrl);
-    URL.revokeObjectURL(photoBlobUrl);
+    const loadPhoto = async () => {
+        if (photoUrl.startsWith('blob:')) return loadImage(photoUrl);
+        const blob = await fetchProtectedBlob(photoUrl, ownerId);
+        if (!blob) throw new Error('Failed to load photo.');
+        const url = URL.createObjectURL(blob);
+        try {
+            return await loadImage(url);
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    };
+    const photo = await loadPhoto();
 
     const canvas = document.createElement('canvas');
     canvas.width = ID_CARD.BG_W;

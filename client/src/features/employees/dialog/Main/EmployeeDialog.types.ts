@@ -1,6 +1,6 @@
 import type { EmployeeFormData } from 'providers/EmployeeProvider';
 
-export type TabId = 'general' | 'records' | 'account' | 'members' | 'address';
+export type TabId = 'general' | 'id-card' | 'records' | 'account' | 'members' | 'address';
 
 export interface EmployeeDialogProps {
     isOpen: boolean;

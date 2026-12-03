@@ -50,13 +50,14 @@ import {
     newMember,
     scrollToFirstError,
     firstErrorTab,
-    renderIdCard,
+    canShowIdCard,
     parseServerFieldErrors,
     photoPreviewKey,
     recordPreviewKey,
 } from './EmployeeDialog.model';
 import type { EmployeeDialogProps, TabId } from './EmployeeDialog.types';
 import { failureMessage } from 'services/apiClient';
+import { useEmployeeIdCard } from './useEmployeeIdCard';
 
 export function useEmployeeDialogViewModel({
     isOpen,
@@ -79,7 +80,11 @@ export function useEmployeeDialogViewModel({
     const { isOpen: isPreviewOpen, open: openPreviewDialog, close: closePreviewDialog } = usePreviewContext();
     const [previewRecordId, setPreviewRecordId] = useState<string | null>(null);
     const [form, setForm] = useState<EmployeeFormData>(EMPTY_FORM);
-    const [activeTab, setActiveTab] = useState<TabId>('general');
+    const [selectedTab, setActiveTab] = useState<TabId>('general');
+    const [idCardForm, setIdCardForm] = useState<EmployeeFormData | null>(null);
+    const idCard = useEmployeeIdCard(isOpen ? idCardForm : null, ownerId);
+    const showIdCard = canShowIdCard(form);
+    const activeTab = selectedTab === 'id-card' && !showIdCard ? 'general' : selectedTab;
     const [errors, setErrors] = useState({
         name: false,
         phone: false,
@@ -201,6 +206,7 @@ export function useEmployeeDialogViewModel({
     }, [activeTab]);
 
     const handleTabChange = (tab: TabId) => {
+        if (tab === 'id-card' && showIdCard) setIdCardForm((snapshot) => snapshot ?? form);
         if (!isView) {
             if (tab === 'records' && recordsRowsApi.rows.length === 0) recordsRowsApi.addRow();
             if (tab === 'account' && accountsRowsApi.rows.length === 0) accountsRowsApi.addRow();
@@ -211,7 +217,8 @@ export function useEmployeeDialogViewModel({
     };
 
     const [avatarPreviewLoading, setAvatarPreviewLoading] = useState(false);
-    const [idCardPreviewLoading, setIdCardPreviewLoading] = useState(false);
+    const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
+    const isNestedDialogOpen = isPreviewOpen || avatarCropFile !== null;
     const [recordUploading, setRecordUploading] = useState<Record<number, boolean>>({});
     const [recordPreviewLoading, setRecordPreviewLoading] = useState<Record<number, boolean>>({});
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -238,7 +245,7 @@ export function useEmployeeDialogViewModel({
     const { subscribeEmployeeUpdated, patchEmployee, getEmployeeById } = useEmployeeContext();
 
     useEffect(() => {
-        if (isPreviewOpen) return;
+        if (!isOpen || isNestedDialogOpen) return;
         let raf2 = 0;
         const raf1 = requestAnimationFrame(() => {
             raf2 = requestAnimationFrame(() => {
@@ -249,11 +256,14 @@ export function useEmployeeDialogViewModel({
             cancelAnimationFrame(raf1);
             cancelAnimationFrame(raf2);
         };
-    }, [isPreviewOpen]);
+    }, [isOpen, isNestedDialogOpen]);
 
     useEffect(() => {
         if (!isOpen) {
             initializedRef.current = false;
+            scrollPositionRef.current = 0;
+            setIdCardForm(null);
+            setAvatarCropFile(null);
             if (previewUrlRef.current) {
                 URL.revokeObjectURL(previewUrlRef.current);
                 previewUrlRef.current = null;
@@ -404,23 +414,28 @@ export function useEmployeeDialogViewModel({
         });
 
     const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
-        const input = e.target;
-        const file = input.files?.[0];
+        const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
+        if (file.size > 10 * 1024 * 1024) {
+            enqueue({ message: 'Photo must be 10 MB or smaller.' });
+            return;
+        }
 
-        void readFileIntoMemory(file)
-            .then((copy) => {
-                if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-                const preview = URL.createObjectURL(copy);
-                previewUrlRef.current = preview;
-                set('avatar_url', preview);
-                pendingFileRef.current = copy;
-                setHasPendingFile(true);
-            })
-            .catch(() => enqueue({ message: 'Failed to read photo' }))
-            .finally(() => {
-                input.value = '';
-            });
+        scrollPositionRef.current = contentRef.current?.scrollTop ?? 0;
+        setAvatarCropFile(file);
+    };
+
+    const cancelAvatarCrop = () => setAvatarCropFile(null);
+
+    const confirmAvatarCrop = (file: File) => {
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        const preview = URL.createObjectURL(file);
+        previewUrlRef.current = preview;
+        set('avatar_url', preview);
+        pendingFileRef.current = file;
+        setHasPendingFile(true);
+        setAvatarCropFile(null);
     };
 
     const commitRemoveAvatar = () => {
@@ -486,21 +501,6 @@ export function useEmployeeDialogViewModel({
         openAvatarPreviewDialog()
             .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load preview') }))
             .finally(() => setAvatarPreviewLoading(false));
-    };
-
-    const openIdCardPreview = async () => {
-        const photoUrl = form.avatar_url ? avatarUrlToPhotoUrl(form.avatar_url) : undefined;
-        if (!photoUrl || idCardPreviewLoading) return;
-        setIdCardPreviewLoading(true);
-        try {
-            const blob = await renderIdCard(form, photoUrl, ownerId);
-            scrollPositionRef.current = contentRef.current?.scrollTop ?? 0;
-            await openPreviewDialog({ files: [{ blob, label: 'ID card', type: 'photo' }] });
-        } catch {
-            enqueue({ message: 'Failed to generate ID card' });
-        } finally {
-            setIdCardPreviewLoading(false);
-        }
     };
 
     const handleRecordUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -802,12 +802,13 @@ export function useEmployeeDialogViewModel({
 
     const tabHasData: Record<TabId, boolean> = {
         general: true,
+        'id-card': showIdCard,
         records: recordsRowsApi.rows.length > 0,
         account: accountsRowsApi.rows.length > 0,
         members: membersRowsApi.rows.length > 0,
         address: addressesRowsApi.rows.length > 0,
     };
-    const visibleTabs = isView ? TABS.filter((tab) => tabHasData[tab.id]) : TABS;
+    const visibleTabs = TABS.filter(({ id }) => tabHasData[id] || (!isView && id !== 'id-card'));
     const showTabStrip = visibleTabs.length > 1;
 
     const tabsRef = useRef<HTMLDivElement>(null);
@@ -831,8 +832,9 @@ export function useEmployeeDialogViewModel({
         actingIsOwner,
         frozenEmployeeId,
         isView,
-        isPreviewOpen,
+        isNestedDialogOpen,
         form,
+        idCard,
         set,
         activeTab,
         setActiveTab,
@@ -849,7 +851,6 @@ export function useEmployeeDialogViewModel({
         clearRowServerError,
         checking,
         avatarPreviewLoading,
-        idCardPreviewLoading,
         recordUploading,
         recordPreviewLoading,
         pendingRecordIndexes: frozenPendingRecordIndexes,
@@ -864,12 +865,14 @@ export function useEmployeeDialogViewModel({
         initialFormRef,
         contentRef,
         handleAvatarChange,
+        avatarCropFile,
+        cancelAvatarCrop,
+        confirmAvatarCrop,
         requestRemoveAvatar,
         avatarRemoveTarget,
         cancelRemoveAvatar,
         confirmRemoveAvatar,
         openAvatarPreview,
-        openIdCardPreview,
         handleRecordUpload,
         handleRecordRowRemove,
         handleAccountRowRemove,

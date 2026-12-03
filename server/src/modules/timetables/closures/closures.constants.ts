@@ -6,6 +6,7 @@ export const CLOSURE_KEY = (id: string): string => `timetables:closures:${id}`;
 
 export const CLOSURE_LIST_SELECT = {
     id: true,
+    employee_id: true,
     note: true,
     date: true,
     status: true,

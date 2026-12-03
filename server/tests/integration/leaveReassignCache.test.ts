@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { redis } from 'config/cache.config';
 import { prisma } from 'config/database.config';
 import { modifyLeave } from 'modules/timetables/leaves/leaves.service';
@@ -8,6 +8,7 @@ import { pickEmployees } from '../fixtures';
 let leaveId: string | null = null;
 let cacheKeys: string[] = [];
 afterEach(async () => {
+    vi.useRealTimers();
     if (leaveId) {
         await prisma.timetableLeave.delete({ where: { id: leaveId } }).catch(() => {});
         leaveId = null;
@@ -20,6 +21,7 @@ afterEach(async () => {
 
 describe('reassigning a leave to a different employee', () => {
     it("clears the original owner's leave-conflict cache", async () => {
+        vi.setSystemTime(new Date('2031-05-01T06:00:00.000Z'));
         const [empA, empB] = await pickEmployees(2);
         const date = new Date('2031-05-05T00:00:00.000Z');
 
@@ -33,7 +35,7 @@ describe('reassigning a leave to a different employee', () => {
         const calBefore = await createCalendar();
         expect(await calBefore.isOnLeave(empA!.id, date)).toBe(true);
 
-        await modifyLeave(leave.id, { employee_id: empB!.id, note: 'test', date, status: 'LEAVE' } as never);
+        await modifyLeave(leave.id, { employee_id: empB!.id, note: 'Reassigned test leave', date, status: 'LEAVE' });
 
         expect(await redis.get(cacheKeys[0]!)).toBeNull();
 

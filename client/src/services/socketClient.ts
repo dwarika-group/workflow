@@ -43,6 +43,7 @@ interface SocketBroadcast {
 
 export interface SocketClosure {
     id: string;
+    employee_id?: string | null;
     note: string;
     date: string;
     status: 'HALF_DAY' | 'CLOSED';

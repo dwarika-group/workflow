@@ -1,5 +1,5 @@
 import { OptionMenu } from 'components';
-import { LeaveItem } from 'features/timetables/leave/series';
+import { EmployeeTimetableItem } from 'features/timetables/shared/series/EmployeeTimetableItem';
 import { TimetableGrid, WithdrawConfirmDialog } from 'features/timetables/shared/series';
 import type { LeaveItemRecordProps } from './LeaveItemRecord.types';
 import { useLeaveItemRecordViewModel } from './LeaveItemRecord.viewmodel';
@@ -52,7 +52,7 @@ export function LeaveItemRecord(props: LeaveItemRecordProps) {
                 hasFab={canWrite}
                 getKey={(item) => item.id}
                 renderItem={(item, index) => (
-                    <LeaveItem
+                    <EmployeeTimetableItem
                         key={item.id}
                         item={item}
                         isMenuOpen={menu?.id === item.id}

@@ -1,8 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
+import { redis } from 'config/cache.config';
 import { invalidateOffice, invalidateLeave } from 'util/office.util';
 import { createLeaves, modifyLeave } from 'modules/timetables/leaves/leaves.service';
-import { createClosures, modifyClosure } from 'modules/timetables/closures/closures.service';
+import {
+    createClosures,
+    dropClosuresIdsCache,
+    fetchClosures,
+    modifyClosure,
+} from 'modules/timetables/closures/closures.service';
+import { CLOSURE_KEY } from 'modules/timetables/closures/closures.constants';
+import { timetableDateSchema, timetableNoteSchema } from 'modules/timetables/timetables.validation';
 import { findAllWeeks, updateWeekRow } from 'modules/timetables/weeks/weeks.model';
 import { createTasks, postponeTask } from 'modules/checklists/checklists.service';
 import { pickEmployees } from '../fixtures';
@@ -30,6 +38,7 @@ afterEach(async () => {
     }
     if (createdClosureIds.length > 0) {
         await prisma.timetableClosure.deleteMany({ where: { id: { in: createdClosureIds } } });
+        await Promise.all([dropClosuresIdsCache(), redis.del(...createdClosureIds.map(CLOSURE_KEY))]);
         createdClosureIds.length = 0;
     }
     if (holidayNameId) {
@@ -46,6 +55,12 @@ afterEach(async () => {
 });
 
 const laterOn = (date: Date) => new Date(date.getTime() + 12 * 60 * 60 * 1000);
+
+it('rejects invalid calendar dates and notes padded to reach the minimum length', () => {
+    expect(timetableDateSchema.safeParse('2027-02-29').success).toBe(false);
+    expect(timetableDateSchema.safeParse('2028-02-29').success).toBe(true);
+    expect(timetableNoteSchema.safeParse('   Short   ').success).toBe(false);
+});
 
 describe('leave creation is blocked on a fully-closed office date (holiday)', () => {
     it('rejects LEAVE and HALF_DAY on a Closed holiday, but allows ON_DUTY', async () => {
@@ -293,4 +308,40 @@ it('allows the full previous, current, and next months for creation and protects
     createdClosureIds.push(...closures.map(({ id }) => id));
     expect(closures).toHaveLength(3);
     await expect(modifyClosure(closures[0]!.id, { ...closure, date: dates[2]! })).rejects.toMatchObject({ code: 409 });
+});
+
+it('preserves closure authorship and rejects occupied or out-of-range dates on edit', async () => {
+    vi.setSystemTime(new Date('2026-12-15T06:00:00.000Z'));
+    const [employee] = await pickEmployees(1);
+    const employee_id = employee!.id;
+    affectedEmployeeIds.add(employee_id);
+    const date = (day: string) => new Date(`${day}T00:00:00Z`);
+    const leave = { employee_id, note: 'Calendar window leave', status: 'LEAVE' as const };
+    const closure = { note: 'Calendar window closure', status: 'HALF_DAY' as const };
+    const leaves = await createLeaves(['2026-12-16', '2026-12-17'].map((day) => ({ ...leave, date: date(day) })));
+    createdLeaveIds.push(...leaves.map(({ id }) => id));
+    const { closures } = await createClosures(
+        ['2026-12-18', '2026-12-21'].map((day) => ({ ...closure, date: date(day) })),
+        employee_id,
+    );
+    createdClosureIds.push(...closures.map(({ id }) => id));
+    expect(closures[0]?.employee_id).toBe(employee_id);
+    expect((await fetchClosures(1, 'NEWEST', 2026)).closures).toContainEqual(closures[0]);
+
+    for (const [day, code] of [
+        ['2026-12-14', 409],
+        ['2027-02-01', 422],
+    ] as const) {
+        await expect(modifyLeave(leaves[0]!.id, { ...leave, date: date(day) })).rejects.toMatchObject({ code });
+        await expect(modifyClosure(closures[0]!.id, { ...closure, date: date(day) })).rejects.toMatchObject({ code });
+    }
+    await expect(modifyLeave(leaves[0]!.id, { ...leave, date: date('2026-12-17') })).rejects.toMatchObject({
+        code: 409,
+    });
+    await expect(modifyClosure(closures[0]!.id, { ...closure, date: date('2026-12-21') })).rejects.toMatchObject({
+        code: 409,
+    });
+    await expect(modifyClosure(closures[0]!.id, { ...closure, date: date('2026-12-22') })).resolves.toMatchObject({
+        closure: { employee_id, date: '2026-12-22' },
+    });
 });

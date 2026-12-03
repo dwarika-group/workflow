@@ -1,4 +1,4 @@
-import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
+import { searchKeywords } from 'utils/searchKeywords';
 import { useSelectableText } from 'hooks/useSelectableText';
 import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
 import { useState, useEffect, useMemo, useCallback, useRef, startTransition } from 'react';
@@ -7,7 +7,7 @@ import { useIdSet } from 'hooks/useIdSet';
 import dayjs from 'utils/dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
-import { useModuleMode } from 'providers/AuthProvider';
+import { useAuthContext, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -24,13 +24,15 @@ import type { OfficeDayCascade } from 'features/timetables/shared/utility/office
 import type { SocketWeek } from 'services/socketClient';
 import type { WeekDay, DayStatus, ClosureItem, CustomTimetable } from 'features/timetables/shared/utility/types';
 import { readTabId } from 'utils/tabs';
-import { WEEK_DAY_LABELS } from 'features/timetables/shared/utility/weekDayLabels';
+import { getVisibleWeekDays } from 'features/timetables/weeks/record/WeeksItemRecord.model';
+import { matchesTimetableDate, UNKNOWN_TIMETABLE_EMPLOYEE } from 'features/timetables/shared/utility/timetableSearch';
 import { TABS, toClosureDialogData } from './TimetableLayout.model';
 import type { ClosureDialogView, LeaveDialogView } from './TimetableLayout.types';
 import { failureMessage } from 'services/apiClient';
 
 export function useTimetableLayoutViewModel() {
     const { enqueue } = useToastContext();
+    const { user } = useAuthContext();
     const { page } = useNavigationContext();
     useSelectableText(page === 'TIMETABLES');
     const appBar = useAppBar('TIMETABLES');
@@ -127,15 +129,12 @@ export function useTimetableLayoutViewModel() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [subscribeClosureCreated]);
 
-    const filteredDayCount = useMemo(() => {
-        const keywords = searchKeywords(query);
-        return WEEK_DAY_LABELS.filter((d) => matchesSearch(keywords, d)).length;
-    }, [query]);
+    const filteredDayCount = weekSchedule ? getVisibleWeekDays(weekSchedule, query).length : 0;
 
     const filteredHolidays = useMemo(() => {
         const keywords = searchKeywords(query);
         const filtered = keywords.length
-            ? holidays.filter((h) => matchesSearch(keywords, h.name, dayjs(h.date).format('MMMM YYYY')))
+            ? holidays.filter((h) => matchesTimetableDate(keywords, h, h.name))
             : [...holidays];
         return filtered.sort((a, b) =>
             filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
@@ -145,25 +144,36 @@ export function useTimetableLayoutViewModel() {
     const filteredClosures = useMemo(() => {
         const keywords = searchKeywords(query);
         const filtered = keywords.length
-            ? closures.filter((c) => matchesSearch(keywords, c.note, dayjs(c.date).format('MMMM YYYY')))
+            ? closures.filter((closure) => {
+                  const employee = closure.employee_id ? getEmployeeById(closure.employee_id) : undefined;
+                  return matchesTimetableDate(
+                      keywords,
+                      closure,
+                      closure.note,
+                      closure.employee_id ?? UNKNOWN_TIMETABLE_EMPLOYEE,
+                      employee?.name,
+                      employee?.designation,
+                  );
+              })
             : [...closures];
         return filtered.sort((a, b) =>
             filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
         );
-    }, [closures, query, filters.order]);
+    }, [closures, query, filters.order, getEmployeeById]);
 
     const filteredLeaves = useMemo(() => {
         const keywords = searchKeywords(query);
         const filtered = keywords.length
             ? leaves.filter((l) => {
                   const employee = getEmployeeById(l.employee_id);
-                  return matchesSearch(
+                  return matchesTimetableDate(
                       keywords,
+                      l,
                       l.note,
+                      l.employee_id,
                       employee?.name,
                       employee?.designation,
                       employee?.department,
-                      dayjs(l.date).format('MMMM YYYY'),
                   );
               })
             : [...leaves];
@@ -328,6 +338,7 @@ export function useTimetableLayoutViewModel() {
         const now = Date.now();
         const tempItems: ClosureItem[] = entries.map((e, i) => ({
             id: `temp_closure_${now + i}`,
+            employee_id: user?.id,
             note: e.note,
             date: e.date,
             status: e.status,
@@ -355,13 +366,14 @@ export function useTimetableLayoutViewModel() {
             onCommit: async () => {
                 pendingTempClosureIdsRef.current.push(...tempIds);
                 try {
-                    const { purgedLeaves, convertedLeaves } = await TimetableService.createClosure(
+                    const { closures, purgedLeaves, convertedLeaves } = await TimetableService.createClosure(
                         entries.map((e) => ({
                             note: e.note,
                             date: e.date,
                             status: e.status,
                         })),
                     );
+                    closures.forEach((closure) => socket.emitLocal('timetables:closure:create', { closure }));
                     purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
                     convertedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:modify', { leave }));
                     settleOfficeDayCascade(addCascade);
@@ -459,11 +471,12 @@ export function useTimetableLayoutViewModel() {
             undo: true,
             onCommit: async () => {
                 try {
-                    const { purgedLeaves, convertedLeaves } = await TimetableService.updateClosure(id, {
+                    const { closure, purgedLeaves, convertedLeaves } = await TimetableService.updateClosure(id, {
                         note: entry.note,
                         date: entry.date,
                         status: entry.status,
                     });
+                    socket.emitLocal('timetables:closure:modify', { closure });
                     purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
                     convertedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:modify', { leave }));
                 } catch (e) {

@@ -26,6 +26,7 @@ export function useOfficeDialogViewModel({
     const dateRows = useDateStatusRows<CustomTimetableStatus>({
         defaultStatus: 'CLOSED',
         singleRow: frozenSingleRow,
+        autoSelectFirstDate: isOpen && !initialData,
         ...frozenCalendar,
     });
     const { rowsApi } = dateRows;
@@ -58,10 +59,13 @@ export function useOfficeDialogViewModel({
             };
         } else {
             setNote('');
-            rowsApi.setRows([{ date: null, status: 'CLOSED' }]);
+            const date = dateRows.resetDefaultRow();
             setNoteError(false);
             rowsApi.setRowErrors([false]);
-            initialRef.current = { note: '', rows: [{ dateStr: null, status: 'CLOSED' }] };
+            initialRef.current = {
+                note: '',
+                rows: [{ dateStr: date?.format('YYYY-MM-DD') ?? null, status: 'CLOSED' }],
+            };
         }
         const flat = flattenFieldErrors(serverFieldErrors);
         dateRows.loadRowServerErrors(flat);

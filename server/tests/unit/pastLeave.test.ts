@@ -3,6 +3,7 @@ import type { UpdateLeaveBody } from 'modules/timetables/leaves/leaves.types';
 
 const mocks = vi.hoisted(() => ({
     findUnique: vi.fn(),
+    findEmployee: vi.fn(),
     findFirst: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('config/database.config', () => {
     const transaction = {
+        employee: { findUnique: mocks.findEmployee },
         timetableLeave: {
             findFirst: mocks.findFirst,
             findUnique: mocks.findUnique,
@@ -69,6 +71,7 @@ beforeEach(async () => {
     vi.resetAllMocks();
     vi.useFakeTimers();
     mocks.findUnique.mockResolvedValue(stored());
+    mocks.findEmployee.mockResolvedValue({ id: 'new-employee', deleted_at: null });
     mocks.update.mockImplementation(async ({ data }: { data: UpdateLeaveBody }) => ({ id: 'leave', ...data }));
     await load('Asia/Kolkata', '2026-11-17T19:00:00.000Z');
 });

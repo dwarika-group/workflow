@@ -42,6 +42,17 @@ export function getPlanningDateRange(today = zonedDayjs()): { minDate: Dayjs; ma
     return { minDate: month.subtract(1, 'month'), maxDate: month.add(1, 'month').endOf('month') };
 }
 
+export function getNextAvailableDate(
+    today: Dayjs,
+    maxDate: Dayjs,
+    isUnavailable: (date: Dayjs) => boolean,
+): Dayjs | null {
+    for (let date = today.startOf('day'); !date.isAfter(maxDate, 'day'); date = date.add(1, 'day')) {
+        if (!isUnavailable(date)) return date;
+    }
+    return null;
+}
+
 export function getDateDialogRange(): { minDate: Dayjs; maxDate: Dayjs } {
     return { minDate: zonedDayjs().add(1, 'day'), maxDate: zonedDayjs().add(7, 'day') };
 }

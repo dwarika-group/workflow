@@ -67,7 +67,7 @@ export const fetchClosures = async (
     });
 
     return {
-        closures: items,
+        closures: items.map((item) => ({ ...item, employee_id: item.employee_id ?? null })),
         pagination,
     };
 };
@@ -122,13 +122,16 @@ const ensureClosureOfficeOpen = async (date: Date): Promise<void> => {
     if (closed) throw err(`Office already closed on ${date.toISOString().slice(0, 10)}.`, 409);
 };
 
-export const createClosures = async (items: CreateClosureItem[]): Promise<CreateClosuresResult> => {
+export const createClosures = async (
+    items: CreateClosureItem[],
+    employeeId: string | null = null,
+): Promise<CreateClosuresResult> => {
     const entries = items.map((item) => ({ ...item, date: toUTCDateOnly(item.date) }));
     const today = toZonedUTCDay(new Date());
     if (entries.some(({ date }) => !isInPlanningDateRange(date, today))) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);
 
     await Promise.all(entries.map(({ date }) => ensureClosureOfficeOpen(date)));
-    const closures = await createClosuresTx(entries);
+    const closures = await createClosuresTx(entries, employeeId);
     const shapedClosures = closures.map(shapeClosure);
 
     const purgeResults = await Promise.all(
@@ -162,10 +165,12 @@ export const modifyClosure = async (id: string, data: UpdateClosureBody): Promis
     const exists = await findClosureExists(id);
 
     if (!exists) throw err('Closure could not be found.', 404);
-    if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot modify past closure.', 409);
+    const today = toZonedUTCDay(new Date());
+    if (exists.date < today) throw err('Cannot modify past closure.', 409);
 
     const date = toUTCDateOnly(data.date);
-    if (date < toZonedUTCDay(new Date())) throw err('Cannot move a closure to a past date.', 409);
+    if (date < today) throw err('Cannot move a closure to a past date.', 409);
+    if (!isInPlanningDateRange(date, today)) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);
     await ensureClosureOfficeOpen(date);
 
     const closure = await updateClosureRow(id, { ...data, date });

@@ -13,7 +13,10 @@ export const listClosures = async (req: Request, res: Response) => {
 };
 
 export const createClosure = async (req: Request, res: Response) => {
-    const { closures, purgedLeaves, convertedLeaves } = await createClosures(req.body as CreateClosureItem[]);
+    const { closures, purgedLeaves, convertedLeaves } = await createClosures(
+        req.body as CreateClosureItem[],
+        req.user!.id,
+    );
 
     for (const closure of closures) {
         emitToAll('timetables:closure:create', { closure });

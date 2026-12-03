@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 
+export const timetableNoteSchema = z.string().max(100).trim().min(10);
+export const timetableDateSchema = z
+    .union([z.iso.date(), z.iso.datetime({ offset: true })])
+    .transform((value) => new Date(value));
+
 const listSchema = z.object({
     page: z.coerce.number().int().min(1).default(1),
     order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),

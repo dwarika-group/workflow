@@ -28,12 +28,12 @@ export function WeeksItemRecord(props: WeeksItemRecordProps) {
             <TimetableGrid
                 items={visibleDays}
                 getKey={({ key }) => key}
-                renderItem={({ key, label }, index) => (
+                renderItem={({ key, label, dayLabel }, index) => (
                     <TimetableItem
                         key={key}
                         id={String(key)}
                         title={label}
-                        dateLabel={`Day ${key + 1}`}
+                        dateLabel={dayLabel}
                         statusLabel={STATUS_LABEL[schedule[key]]}
                         isMenuOpen={menu?.id === String(key)}
                         disabled={!canWrite || writeLocked || (pendingIds?.has(String(key)) ?? false)}

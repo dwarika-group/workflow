@@ -184,7 +184,12 @@ export function useCalendarViewModel(): CalendarContextValue {
             'timetables:closure:create': ({ closure }) => {
                 const tempId =
                     pendingTempClosureIdsRef.current.find((id) =>
-                        closuresRef.current.some((c) => c.id === id && c.date === closure.date),
+                        closuresRef.current.some(
+                            (c) =>
+                                c.id === id &&
+                                c.date === closure.date &&
+                                (!closure.employee_id || closure.employee_id === c.employee_id),
+                        ),
                     ) ?? null;
                 if (tempId)
                     pendingTempClosureIdsRef.current = pendingTempClosureIdsRef.current.filter((id) => id !== tempId);

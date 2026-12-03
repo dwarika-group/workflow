@@ -198,7 +198,7 @@ More about repeating tasks:
 
 ## 3.3 Date
 
-Select the date by which the task should be completed. The date starts as today. You can choose a date in the previous, current, or next calendar month. For example, in December you can choose a date from November 1 through January 31.
+Select the date by which the task should be completed. The picker starts with today or the next available date. You can choose a date in the previous, current, or next calendar month. For example, in December you can choose a date from November 1 through January 31.
 
 When you add a task for a past date, it is saved as completed and verified, even when delegated. Find it in Search.
 

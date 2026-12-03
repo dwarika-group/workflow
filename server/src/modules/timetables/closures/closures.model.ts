@@ -27,13 +27,18 @@ async function ensureClosureDateAvailable(tx: Prisma.TransactionClient, date: Da
     if (existing) throw err('A closure already exists on this date.', 409);
 }
 
-export const createClosuresTx = (items: CreateClosureItem[]): Promise<ClosureRow[]> =>
+export const createClosuresTx = (items: CreateClosureItem[], employeeId: string | null): Promise<ClosureRow[]> =>
     prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('timetable-closure'))::text`;
         const rows: ClosureRow[] = [];
         for (const data of items) {
             await ensureClosureDateAvailable(tx, data.date);
-            rows.push(await tx.timetableClosure.create({ data, select: CLOSURE_LIST_SELECT }));
+            rows.push(
+                await tx.timetableClosure.create({
+                    data: { ...data, employee_id: employeeId },
+                    select: CLOSURE_LIST_SELECT,
+                }),
+            );
         }
         return rows;
     });

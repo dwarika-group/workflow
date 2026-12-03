@@ -1,6 +1,6 @@
-import { OptionMenu, formatShortDate } from 'components';
-import { STATUS_LABEL } from 'features/timetables/shared/utility/statusOptions';
-import { TimetableItem, TimetableGrid, WithdrawConfirmDialog } from 'features/timetables/shared/series';
+import { OptionMenu } from 'components';
+import { TimetableGrid, WithdrawConfirmDialog } from 'features/timetables/shared/series';
+import { EmployeeTimetableItem } from 'features/timetables/shared/series/EmployeeTimetableItem';
 import type { OfficeItemRecordProps } from './OfficeItemRecord.types';
 import { useOfficeItemRecordViewModel } from './OfficeItemRecord.viewmodel';
 import { useModuleMode } from 'providers/AuthProvider';
@@ -44,12 +44,9 @@ export function OfficeItemRecord(props: OfficeItemRecordProps) {
                 hasFab={canWrite}
                 getKey={(item) => item.id}
                 renderItem={(item, index) => (
-                    <TimetableItem
+                    <EmployeeTimetableItem
                         key={item.id}
-                        id={item.id}
-                        title={item.note}
-                        dateLabel={formatShortDate(item.date)}
-                        statusLabel={STATUS_LABEL[item.status]}
+                        item={item}
                         isMenuOpen={menu?.id === item.id}
                         disabled={
                             !canWrite || writeLocked || (pendingAddIds?.has(item.id) ?? false) || isPast(item.date)

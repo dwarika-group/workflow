@@ -357,6 +357,7 @@ model Employee {
     broadcasts_sent BroadcastMessage[] @relation("BroadcastEmployee")
     broadcast_receipts Broadcast[] @relation("BroadcastRecipients")
     timetable_leaves TimetableLeave[] @relation("EmployeeTimetableLeaves")
+    timetable_closures TimetableClosure[] @relation("EmployeeTimetableClosures")
     checklists_assigned ChecklistTask[] @relation("ChecklistAssigner")
     checklists_to_do ChecklistTask[] @relation("ChecklistDoer")
     repeating_tasks_to_do ChecklistTaskRepeating[] @relation("ChecklistRepeatBlueprintDoer")
@@ -542,6 +543,8 @@ model TimetableHoliday {
 
 model TimetableClosure {
     id String @id @default(cuid())
+    employee_id String?
+    employee Employee? @relation("EmployeeTimetableClosures", fields: [employee_id], references: [id], onDelete: SetNull)
     note String @db.VarChar(100)
     status TimetableStatus @default(CLOSED)
     date DateTime @db.Date

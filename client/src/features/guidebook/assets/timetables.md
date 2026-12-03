@@ -25,6 +25,7 @@ Together, the four tabs define the working calendar for your organisation.
 - The Leaves, Closures and Holidays tabs show entries for the current calendar year.
 - The Weeks tab always shows all seven days.
 - Type in the search bar and press **Enter** to filter the open tab.
+- Search by status, date, weekday, month or year, or by a name or note shown on the card. Weeks also supports searches such as **Day 1 Closed**.
 - Every tab except Weeks can also be sorted. Click into the search bar, tap the **Filter results** button, and choose **Newest** or **Oldest** in the **Order** field.
 - The **Year** field is disabled on this page.
 
@@ -83,7 +84,7 @@ Also good to know:
 - Setting a day to **Closed** or **Half Day** also cleans up existing leaves and closures that fall on that weekday, from today onwards.
 - Leaves and closures on past dates are always kept.
 - See 6.2 for exactly what is removed or converted.
-- Use the search bar to find a day by name.
+- Use the search bar to find a day by name, number or status.
 - The **Order** filter is not available on this tab.
 
 ---
@@ -141,7 +142,7 @@ Use the **Order** filter to sort holidays by date.
 | **Newest** | Shows the latest holidays first |
 | **Oldest** | Shows the earliest holidays first |
 
-You can also search by holiday name, or by month and year.
+You can also search by holiday name, status, weekday or date.
 
 ---
 
@@ -175,7 +176,7 @@ Working with date rows:
 - Use the delete (**Remove**) button on a row to remove it. The last remaining row cannot be removed.
 - **Save** stays disabled until the note is long enough and every row has a date. So delete the spare empty row if you do not need it.
 
-When adding records, choose a date in the previous, current, or next calendar month. These dates cannot be selected:
+The first row selects today, or the next available date if today is blocked. You can choose a date in the previous, current or next calendar month. These dates cannot be selected:
 
 - Days closed by the weekly schedule
 - Dates with a Closed public holiday
@@ -198,7 +199,7 @@ After submitting:
 
 ## 4.2 Modifying a Closure
 
-You can change or withdraw today’s and future closures if you have Write access. The options menu is disabled for past closures.
+You can change or withdraw today’s and future closures if you have Write access. The options menu is disabled for past closures. When changing the date, you can choose today through the end of next month.
 
 1. Tap the options menu on a closure entry.
 2. Select **Modify**. The edit form (**Modify closure**) opens.
@@ -236,7 +237,7 @@ Use the **Order** filter to sort closures by date.
 | **Newest** | Shows the latest dates first |
 | **Oldest** | Shows the earliest dates first |
 
-You can also search by note, or by month and year. To copy a note, select text in it and press **Ctrl+A** or **Cmd+A** to select the whole note.
+Closure cards show who declared the closure when that information is available. Search by creator, note, status or date. To copy a note, select text in it and press **Ctrl+A** or **Cmd+A** to select the whole note.
 
 ---
 
@@ -272,7 +273,9 @@ Working with date rows:
 - Use the delete (**Remove**) button on a row to remove it. The last remaining row cannot be removed.
 - **Save** stays disabled until an employee is chosen, the note is long enough and every row has a date. So delete the spare empty row if you do not need it.
 
-When adding records, choose a date in the previous, current, or next calendar month. These dates cannot be selected for a given employee:
+The first row selects today, or the next available date for the selected employee. You can choose a date in the previous, current or next calendar month. When editing an existing leave, you can choose today through the end of next month.
+
+These dates cannot be selected for a given employee:
 
 - Days closed by the weekly schedule
 - Days closed by a closure or public holiday
@@ -287,7 +290,6 @@ When the leave is saved, the server checks the dates again and prevents duplicat
 - The form reopens with your entries.
 - Days that are only **Half Day** never block an entry.
 - **On Duty** entries are exempt from this check, because they record someone working through a closure.
-- Note that the form's date picker still greys out closed days, whatever status a row has.
 
 After submitting:
 
@@ -334,7 +336,7 @@ You can also search by:
 - designation;
 - department;
 - reason;
-- month and year.
+- status, weekday or date.
 
 ---
 

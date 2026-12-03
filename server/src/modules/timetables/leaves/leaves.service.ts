@@ -256,10 +256,15 @@ export const modifyLeave = async (id: string, data: UpdateLeaveBody): Promise<Sh
     const exists = await findLeaveExists(id);
 
     if (!exists) throw err('Leave could not be found.', 404);
-    if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot modify past leave.', 409);
+    const today = toZonedUTCDay(new Date());
+    if (exists.date < today) throw err('Cannot modify past leave.', 409);
 
     const date = toUTCDateOnly(data.date);
-    if (date < toZonedUTCDay(new Date())) throw err('Cannot move a leave to a past date.', 409);
+    if (date < today) throw err('Cannot move a leave to a past date.', 409);
+    if (!isInPlanningDateRange(date, today)) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);
+    const employee = await findEmployeeBasic(data.employee_id);
+    if (!employee) throw err('Employee could not be found.', 404);
+    if (employee.deleted_at) throw err('Employee account is deactivated.', 409);
     if (data.status !== 'ON_DUTY') ensureLeaveOfficeOpen(await createCalendar(), date, data.status);
 
     const leave = await updateLeaveRow(id, {

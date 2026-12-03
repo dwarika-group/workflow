@@ -21,6 +21,7 @@ export interface HolidayItem {
 
 export interface ClosureItem {
     id: string;
+    employee_id?: string | null;
     note: string;
     date: string;
     status: TimetableStatus;

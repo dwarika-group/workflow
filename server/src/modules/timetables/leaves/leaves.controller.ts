@@ -53,12 +53,13 @@ export const withdrawLeave = async (req: Request, res: Response) => {
 
 export const updateLeave = async (req: Request, res: Response) => {
     const { leave_id: id } = req.params as unknown as LeaveParam;
+    const body = req.body as UpdateLeaveBody;
 
-    if (await isOthersLeave(req, id)) {
+    if ((!req.leaveAnyEmployee && body.employee_id !== req.user!.id) || (await isOthersLeave(req, id))) {
         return sendError(res).message('Only your own leaves allowed.').code(403).send();
     }
 
-    const leave = await modifyLeave(id, req.body as UpdateLeaveBody);
+    const leave = await modifyLeave(id, body);
 
     emitToAll('timetables:leave:modify', { leave });
 

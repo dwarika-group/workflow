@@ -39,6 +39,7 @@ Cards stack in a single column on phone-sized screens across the app, including 
 - You can assign yourself a task outside your shift. Assignments to others for today still follow their duty hours.
 - New and restored cards respect the current filters and order. Matching Checklist assignments appear in the open search, and checking a self-assigned task in Search shows a full tick.
 - Add Timetable leaves and closures in the previous, current, or next calendar month. Each employee can have only one leave record per day, and each date can have only one closure. Existing past records stay protected from editing.
+- Checklists and Timetables select today or the next available date. Closure cards show who declared the closure, and Timetables search includes statuses and full dates.
 - Press **Enter** to search in Employees and Timetables. Employee pickers sort departments and names alphabetically. Broadcast lists wait for current data before first display.
 
 ---

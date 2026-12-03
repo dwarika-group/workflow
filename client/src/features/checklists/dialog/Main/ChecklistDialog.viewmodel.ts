@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import dayjs, { getPlanningDateRange } from 'utils/dayjs';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import dayjs, { getNextAvailableDate, getPlanningDateRange } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext, isEmployeeOffDuty } from 'providers/EmployeeProvider';
@@ -62,7 +62,7 @@ export function useChecklistDialogViewModel({
         initial: [emptyTaskInput()],
         isRowValid: (task) => task.text.trim().length >= MIN_TASK_CHARS,
     });
-    const [date, setDate] = useState<Dayjs | null>(() => dayjs());
+    const [selectedDate, setDate] = useState<Dayjs | null | undefined>(undefined);
     const [rowServerErrors, setRowServerErrors] = useState<Record<number, Record<string, string>>>({});
     const [sharedServerErrors, setSharedServerErrors] = useState<Record<string, string>>({});
 
@@ -70,6 +70,22 @@ export function useChecklistDialogViewModel({
         () => (!isDelegated && lockedDoer ? [lockedDoer] : doer),
         [isDelegated, lockedDoer, doer],
     );
+
+    const isUnavailableDate = (day: Dayjs, doers = effectiveDoers) => {
+        const dateStr = day.format('YYYY-MM-DD');
+        return closedDates.has(dateStr) || doers.some((d) => leaveDates.get(dateStr)?.has(d.id));
+    };
+    const today = dayjs();
+    const planningRange = getPlanningDateRange(today);
+    const defaultDate = (doers: Employee[]) =>
+        getNextAvailableDate(
+            today,
+            planningRange.maxDate,
+            (day) =>
+                isUnavailableDate(day, doers) ||
+                doers.some((d) => d.id !== user?.id && isEmployeeOffDuty(day, d.start_time, d.working_hours)),
+        );
+    const date = selectedDate === undefined ? defaultDate(effectiveDoers) : selectedDate;
 
     const onLeaveIds = useMemo(() => {
         if (!date) return [];
@@ -101,15 +117,6 @@ export function useChecklistDialogViewModel({
         return closedDates.has(date.format('YYYY-MM-DD'));
     }, [date, closedDates]);
 
-    const isUnavailableDate = useCallback(
-        (day: Dayjs) => {
-            const dateStr = day.format('YYYY-MM-DD');
-            if (closedDates.has(dateStr)) return true;
-            return effectiveDoers.some((d) => leaveDates.get(dateStr)?.has(d.id));
-        },
-        [closedDates, leaveDates, effectiveDoers],
-    );
-    const planningRange = getPlanningDateRange();
     const dateInRange =
         !!date?.isValid() &&
         !date.isBefore(planningRange.minDate, 'day') &&
@@ -124,14 +131,14 @@ export function useChecklistDialogViewModel({
         dateStr: dayjs().format('YYYY-MM-DD'),
     });
 
-    const resetForm = (startDate: Dayjs) => {
+    const resetForm = () => {
         rowsApi.setRows([emptyTaskInput()]);
         rowsApi.setRowErrors([false]);
         setDoer(defaultDoer);
         setDoerError(false);
         setFrequency('DAILY');
         setFrequencyError(false);
-        setDate(startDate);
+        setDate(undefined);
     };
 
     useEffect(() => {
@@ -154,13 +161,12 @@ export function useChecklistDialogViewModel({
                 dateStr: initialData.date?.format('YYYY-MM-DD') ?? null,
             };
         } else {
-            const startDate = dayjs();
-            resetForm(startDate);
+            resetForm();
             initialFormRef.current = {
                 inputs: [emptyTaskInput()],
                 doerIds: defaultDoer.map((e) => e.id).sort(),
                 frequency: 'DAILY',
-                dateStr: startDate.format('YYYY-MM-DD'),
+                dateStr: defaultDate(defaultDoer)?.format('YYYY-MM-DD') ?? null,
             };
         }
         const flat = flattenFieldErrors(serverFieldErrors);

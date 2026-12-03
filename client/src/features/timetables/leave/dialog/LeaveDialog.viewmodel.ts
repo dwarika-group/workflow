@@ -48,6 +48,8 @@ export function useLeaveDialogViewModel({
     const dateRows = useDateStatusRows<LeaveStatus>({
         defaultStatus: 'LEAVE',
         singleRow: frozenSingleRow,
+        autoSelectFirstDate: isOpen && !initialData,
+        allowClosedDateForStatus: 'ON_DUTY',
         ...frozenCalendar,
         takenDates: useFrozenWhileOpen(takenDates, isOpen),
     });
@@ -83,13 +85,13 @@ export function useLeaveDialogViewModel({
             const preselected = defaultEmployeeId ? (employees.find((e) => e.id === defaultEmployeeId) ?? null) : null;
             setEmployee(preselected);
             setNote('');
-            rowsApi.setRows([{ date: null, status: 'LEAVE' }]);
+            const date = dateRows.resetDefaultRow();
             setErrors({ employee: false, note: false });
             rowsApi.setRowErrors([false]);
             initialRef.current = {
                 employee_id: preselected?.id ?? null,
                 note: '',
-                rows: [{ dateStr: null, status: 'LEAVE' }],
+                rows: [{ dateStr: date?.format('YYYY-MM-DD') ?? null, status: 'LEAVE' }],
             };
         }
         const flat = flattenFieldErrors(serverFieldErrors);

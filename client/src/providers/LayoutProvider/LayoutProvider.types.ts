@@ -12,6 +12,8 @@ export interface ModuleSearchConfig {
     filtersEnabled?: boolean;
     filtersPersistent?: boolean;
     yearDisabled?: boolean;
+    orderDisabled?: boolean;
+    filterScope?: SearchHistoryModule;
     hint?: string;
 }
 
@@ -21,6 +23,7 @@ export interface AppBarContextValue {
     filtersEnabled: boolean;
     filtersPersistent: boolean;
     yearDisabled: boolean;
+    orderDisabled: boolean;
     filters: SearchFilters;
     searchTrigger: number;
     history: SearchHistoryEntry[];
@@ -32,6 +35,8 @@ export interface AppBarContextValue {
     setFiltersEnabled: (enabled: boolean) => void;
     setFiltersPersistent: (persistent: boolean) => void;
     setYearDisabled: (disabled: boolean) => void;
+    setFilterScope: (scope?: SearchHistoryModule) => void;
+    setOrderDisabled: (disabled: boolean) => void;
     setFilters: (filters: SearchFilters) => void;
     registerModuleSearch: (pageId: ModuleId, config: ModuleSearchConfig) => void;
     applyModuleSearch: (pageId: ModuleId) => void;

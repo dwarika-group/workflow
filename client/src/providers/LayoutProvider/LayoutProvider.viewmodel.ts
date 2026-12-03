@@ -32,31 +32,36 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const [filtersEnabled, setFiltersEnabledState] = useState(false);
     const [filtersPersistent, setFiltersPersistentState] = useState(false);
     const [yearDisabled, setYearDisabledState] = useState(false);
+    const [orderDisabled, setOrderDisabledState] = useState(false);
 
     const { user } = useAuthContext();
     const employeeId = user?.id ?? null;
 
-    const [filters, setFiltersState] = useState<SearchFilters>(DEFAULT_FILTERS);
+    const [filterScope, setFilterScopeState] = useState<SearchHistoryModule | undefined>();
+    const filterModule = filterScope ?? page;
+    const filterKey = `${employeeId ?? ''}:${filterModule}`;
+    const [storedFilters, setFiltersState] = useState<{ key: string; filters: SearchFilters } | null>(null);
+    const filterRevision = useRef(0);
+    const filters = storedFilters?.key === filterKey ? storedFilters.filters : DEFAULT_FILTERS;
     useEffect(() => {
-        if (!employeeId) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setFiltersState(DEFAULT_FILTERS);
-            return;
-        }
+        if (!employeeId) return;
         let cancelled = false;
-        getSearchFilters(employeeId, page).then((stored) => {
-            if (!cancelled) setFiltersState(stored ?? DEFAULT_FILTERS);
+        const revision = filterRevision.current;
+        getSearchFilters(employeeId, filterModule).then((stored) => {
+            if (!cancelled && revision === filterRevision.current)
+                setFiltersState({ key: filterKey, filters: stored ?? DEFAULT_FILTERS });
         });
         return () => {
             cancelled = true;
         };
-    }, [employeeId, page]);
+    }, [employeeId, filterModule, filterKey]);
     const setFilters = useCallback(
         (f: SearchFilters) => {
-            setFiltersState(f);
-            if (employeeId) void setSearchFilters(employeeId, page, f);
+            filterRevision.current++;
+            setFiltersState({ key: filterKey, filters: f });
+            if (employeeId) void setSearchFilters(employeeId, filterModule, f);
         },
-        [employeeId, page],
+        [employeeId, filterKey, filterModule],
     );
 
     const [searchTrigger, setSearchTrigger] = useState(0);
@@ -91,6 +96,8 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
         setFiltersEnabledState(config.filtersEnabled ?? false);
         setFiltersPersistentState(config.filtersPersistent ?? false);
         setYearDisabledState(config.yearDisabled ?? false);
+        setOrderDisabledState(config.orderDisabled ?? false);
+        setFilterScopeState(config.filterScope);
         if (config.hint) setHint(config.hint);
     }, []);
 
@@ -103,7 +110,8 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     useEffect(() => {
         return queueSignal.onSessionWipe(() => {
             setStoreQuery('');
-            setFiltersState(DEFAULT_FILTERS);
+            filterRevision.current++;
+            setFiltersState(null);
         });
     }, []);
 
@@ -133,6 +141,8 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const setFiltersEnabled = useCallback((v: boolean) => setFiltersEnabledState(v), []);
     const setFiltersPersistent = useCallback((v: boolean) => setFiltersPersistentState(v), []);
     const setYearDisabled = useCallback((v: boolean) => setYearDisabledState(v), []);
+    const setFilterScope = useCallback((scope?: SearchHistoryModule) => setFilterScopeState(scope), []);
+    const setOrderDisabled = useCallback((v: boolean) => setOrderDisabledState(v), []);
     const registerModuleSearch = useCallback((pageId: ModuleId, config: ModuleSearchConfig) => {
         configRegistry.current[pageId] = config;
     }, []);
@@ -164,6 +174,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             filtersEnabled,
             filtersPersistent,
             yearDisabled,
+            orderDisabled,
             filters,
             searchTrigger,
             history,
@@ -175,6 +186,8 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             setFiltersEnabled,
             setFiltersPersistent,
             setYearDisabled,
+            setOrderDisabled,
+            setFilterScope,
             setFilters,
             registerModuleSearch,
             applyModuleSearch,
@@ -189,6 +202,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             filtersEnabled,
             filtersPersistent,
             yearDisabled,
+            orderDisabled,
             filters,
             searchTrigger,
             history,
@@ -200,6 +214,8 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             setFiltersEnabled,
             setFiltersPersistent,
             setYearDisabled,
+            setOrderDisabled,
+            setFilterScope,
             setFilters,
             registerModuleSearch,
             applyModuleSearch,

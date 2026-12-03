@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
     closeMain: vi.fn(),
     accountMenus: [] as OptionMenuProps[],
     searchEnabled: false,
+    yearOnlyFilter: false,
     mainMenuOpen: false,
     noteMenuOpen: false,
     toggleMain: vi.fn(),
@@ -146,7 +147,8 @@ vi.mock('providers/LayoutProvider/AppBarLayout.viewmodel', () => ({
         query: 'previous module query',
         hint: 'Search employees…',
         searchEnabled: state.searchEnabled,
-        filtersEnabled: true,
+        filtersEnabled: state.searchEnabled || state.yearOnlyFilter,
+        orderDisabled: state.yearOnlyFilter,
         filtersPersistent: true,
         historyOpen: true,
         filterDialogOpen: true,
@@ -175,6 +177,7 @@ beforeEach(() => {
     state.closeMain.mockClear();
     state.accountMenus.length = 0;
     state.searchEnabled = false;
+    state.yearOnlyFilter = false;
     state.mainMenuOpen = false;
     state.noteMenuOpen = false;
     state.toggleMain.mockClear();
@@ -209,6 +212,14 @@ describe('persistent app bar search', () => {
             expect(html).not.toContain('App Title');
         },
     );
+
+    it('allows the Leaderboard year filter with search disabled', () => {
+        state.yearOnlyFilter = true;
+        const html = renderAppBar();
+        expect(searchInput(html)).toContain('disabled=""');
+        expect(html).toContain('Filter results');
+        expect(html).toContain('Filter dialog');
+    });
 
     it('keeps enabled search and its module hint usable', () => {
         state.searchEnabled = true;

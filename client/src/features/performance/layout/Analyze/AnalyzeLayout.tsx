@@ -2,6 +2,7 @@ import { Box, Stack } from '@mui/material';
 import { getResponsiveGridColumns } from 'layouts/grid.model';
 import { PageLayout, useListBottomClearance } from 'layouts/PageLayout';
 import EmptyVector from 'features/performance/shared/vector/EmptyVector';
+import { LeaderboardView } from 'features/performance/leaderboard/series/LeaderboardView';
 import { GradeCard } from 'features/performance/analyze/widget/GradeCard';
 import { MetricCard } from 'features/performance/analyze/widget/MetricCard';
 import { AttendanceAveragesCard } from 'components';
@@ -40,7 +41,7 @@ export default function AnalyzeLayout() {
         handleDiscreditEdited,
         handleWithdrawDiscredit,
         handleDiscreditSearchLoadMore,
-        displayGrade,
+        leaderboardEntries,
         displayDiscredits,
         discreditHasNext,
         displayDetails,
@@ -54,34 +55,41 @@ export default function AnalyzeLayout() {
     return (
         <PageLayout
             placeholder={
-                tab === 'ANALYZE' && !result
+                tab === 'LEADERBOARD'
                     ? {
-                          show: true,
+                          show: leaderboardEntries?.length === 0,
                           vector: <EmptyVector />,
-                          title: 'Nothing here yet',
-                          readModeDescription: 'Generated reports appear here',
-                          writeModeDescription: 'Tap + to generate a performance report',
-                          canWrite,
+                          title: 'No rankings yet',
+                          readModeDescription: 'Daily performance points will appear here',
                       }
-                    : tab === 'DETAILS' && displayDetails.length === 0
+                    : tab === 'ANALYZE' && !result
                       ? {
                             show: true,
                             vector: <EmptyVector />,
-                            title: 'No tasks',
-                            readModeDescription: 'No pending or delayed tasks',
-                            writeModeDescription: 'No pending or delayed tasks',
+                            title: 'Nothing here yet',
+                            readModeDescription: 'Generated reports appear here',
+                            writeModeDescription: 'Tap + to generate a performance report',
                             canWrite,
                         }
-                      : tab === 'DISCREDITS' && displayDiscredits.length === 0
+                      : tab === 'DETAILS' && displayDetails.length === 0
                         ? {
                               show: true,
                               vector: <EmptyVector />,
-                              title: 'No discredits',
-                              readModeDescription: 'Tap + to add a discredit',
-                              writeModeDescription: 'Tap + to add a discredit',
+                              title: 'No tasks',
+                              readModeDescription: 'No pending or delayed tasks',
+                              writeModeDescription: 'No pending or delayed tasks',
                               canWrite,
                           }
-                        : { show: false }
+                        : tab === 'DISCREDITS' && displayDiscredits.length === 0
+                          ? {
+                                show: true,
+                                vector: <EmptyVector />,
+                                title: 'No discredits',
+                                readModeDescription: 'Tap + to add a discredit',
+                                writeModeDescription: 'Tap + to add a discredit',
+                                canWrite,
+                            }
+                          : { show: false }
             }
             fab={{
                 show: tab === 'ANALYZE' || (tab === 'DISCREDITS' && canWrite && !!employee),
@@ -114,12 +122,13 @@ export default function AnalyzeLayout() {
                 </>
             }
         >
+            {tab === 'LEADERBOARD' && leaderboardEntries && <LeaderboardView entries={leaderboardEntries} />}
             {tab === 'ANALYZE' && result && employee && (
                 <Box sx={{ px: APP_SPACING }}>
                     <Stack key={reportKey} spacing={APP_SPACING} sx={{ pt: APP_SPACING, pb: `${fabClearancePx}px` }}>
                         <GradeCard
                             employee={employee}
-                            grade={displayGrade}
+                            grade={result.grade}
                             rangeLabel={rangeLabel}
                             startDate={result.startDate}
                             endDate={result.endDate}

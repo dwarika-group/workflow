@@ -41,8 +41,9 @@ interface DetailListPage {
 
 interface AnalyzeResponse {
     employee_id: string;
-    received: ReceivedTasks;
-    delegated: DelegatedTasks;
+    grade: string;
+    received: ReceivedTasks & { score: number };
+    delegated: DelegatedTasks & { score: number };
     attendance: {
         id: string;
         name: string;
@@ -54,24 +55,6 @@ interface AnalyzeResponse {
             avg_break_duration: number | null;
         };
     }[];
-}
-
-function computeTaskScore(total: number, completed: number, delayed: number): number {
-    if (total === 0) return -100;
-    return Math.max(-100, Math.min(0, ((completed + delayed - total) / total) * 100));
-}
-
-export function scoreToGrade(score: number): string {
-    if (score >= 0) return 'A+';
-    if (score >= -10) return 'A-';
-    if (score >= -20) return 'B+';
-    if (score >= -30) return 'B-';
-    if (score >= -40) return 'C+';
-    if (score >= -50) return 'C-';
-    if (score >= -60) return 'D+';
-    if (score >= -70) return 'D-';
-    if (score >= -80) return 'E+';
-    return 'E-';
 }
 
 function computeEndDate(range: RangeValue, start: ReturnType<typeof dayjs>): ReturnType<typeof dayjs> {
@@ -111,17 +94,12 @@ export const PerformanceService = {
             `${endpointPath(ApiEndpoint.performance.analyze, { employeeId: payload.employeeId })}?${params}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load performance');
-        const { employee_id, received, delegated, attendance } = res.data;
+        const { employee_id, grade, received, delegated, attendance } = res.data;
         return {
             employee_id,
-            received: {
-                ...received,
-                score: computeTaskScore(received.received, received.completed, received.delayed),
-            },
-            delegated: {
-                ...delegated,
-                score: computeTaskScore(delegated.delegated, delegated.completed, delegated.delayed),
-            },
+            grade,
+            received,
+            delegated,
             startDate: start.format('DD/MM/YYYY'),
             endDate: end.format('DD/MM/YYYY'),
             attendance: (attendance ?? []).map((d) => ({

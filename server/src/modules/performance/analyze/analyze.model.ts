@@ -18,7 +18,7 @@ export type ChainlistRangeRow = Prisma.ChainlistRowTaskGetPayload<{
 export const findEmployeeBasic = (employeeId: string) =>
     prisma.employee.findUnique({
         where: { id: employeeId },
-        select: { id: true, deleted_at: true },
+        select: { start_time: true, working_hours: true, break_duration: true },
     });
 
 export const findTasksInRange = (employeeId: string, start: Date, end: Date): Promise<ChecklistRangeRow[]> =>
@@ -42,3 +42,11 @@ export const findChainlistRowTasksInRange = async (
         where: await reportChainlistTasksWhere(employeeId, start, end),
         select: TASK_RANGE_SELECT,
     });
+
+export const sumDiscreditPoints = async (employeeId: string): Promise<number> => {
+    const { _sum } = await prisma.performanceDiscredit.aggregate({
+        where: { employee_id: employeeId },
+        _sum: { points: true },
+    });
+    return _sum.points ?? 0;
+};

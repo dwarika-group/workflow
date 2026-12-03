@@ -28,7 +28,7 @@ export async function getCachedAnalyze(
                   analyzeKey(employeeId, LEGACY_SEMIANNUAL_FREQUENCY, date),
               )
             : undefined);
-    if (!record?.received || !record.delegated) return undefined;
+    if (!record?.grade || !record.received || !record.delegated) return undefined;
     const { id: _id, created_at: _createdAt, updated_at: _updatedAt, ...result } = record;
     return result;
 }

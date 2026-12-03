@@ -17,6 +17,7 @@ export type DelegatedTasks = TaskCheckpoints & { delegated: number };
 
 export interface PerformanceResult {
     employee_id: string;
+    grade: string;
     received: ReceivedTasks & { score: number };
     delegated: DelegatedTasks & { score: number };
     startDate: string;

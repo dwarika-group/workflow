@@ -8,23 +8,19 @@ import { busySignal } from 'services/apiClient';
 import { startFakeAppBarBusy } from './LayoutProvider.model';
 import { subscribeQuery, getStoreQuery } from './queryStore';
 
-type FilterOpts = { persistent?: boolean; year?: boolean };
-type EnabledConfig = { filter?: boolean | FilterOpts };
+type FilterOpts = { persistent?: boolean; year?: boolean; order?: boolean; scope?: SearchHistoryModule };
+type EnabledConfig = { search?: boolean; filter?: boolean | FilterOpts };
 
 function parseEnabled(cfg?: boolean | EnabledConfig) {
-    if (cfg === false) {
-        return { searchEnabled: false, filtersEnabled: false, filtersPersistent: false, yearDisabled: false };
-    }
-    const filter = cfg === true || cfg == null ? undefined : (cfg as EnabledConfig).filter;
-    if (filter === false) {
-        return { searchEnabled: true, filtersEnabled: false, filtersPersistent: false, yearDisabled: false };
-    }
-    const f: FilterOpts = filter === true || filter == null ? {} : (filter as FilterOpts);
+    const opts = typeof cfg === 'object' ? cfg : undefined;
+    const filter = typeof opts?.filter === 'object' ? opts.filter : undefined;
     return {
-        searchEnabled: true,
-        filtersEnabled: true,
-        filtersPersistent: f.persistent ?? false,
-        yearDisabled: f.year === false,
+        searchEnabled: cfg !== false && opts?.search !== false,
+        filtersEnabled: cfg !== false && opts?.filter !== false,
+        filtersPersistent: filter?.persistent ?? false,
+        yearDisabled: filter?.year === false,
+        orderDisabled: filter?.order === false,
+        filterScope: filter?.scope,
     };
 }
 
@@ -62,9 +58,18 @@ export function useAppBar(moduleId: ModuleId) {
             ctx.setFiltersEnabled(p.filtersEnabled);
             ctx.setFiltersPersistent(p.filtersPersistent);
             ctx.setYearDisabled(p.yearDisabled);
+            ctx.setOrderDisabled(p.orderDisabled);
+            ctx.setFilterScope(p.filterScope);
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [ctx.setSearchEnabled, ctx.setFiltersEnabled, ctx.setFiltersPersistent, ctx.setYearDisabled],
+        [
+            ctx.setSearchEnabled,
+            ctx.setFiltersEnabled,
+            ctx.setFiltersPersistent,
+            ctx.setYearDisabled,
+            ctx.setOrderDisabled,
+            ctx.setFilterScope,
+        ],
     );
 
     // eslint-disable-next-line react-hooks/exhaustive-deps

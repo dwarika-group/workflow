@@ -67,6 +67,7 @@ export default function AppBarLayout() {
         filtersEnabled,
         filtersPersistent,
         yearDisabled,
+        orderDisabled,
         filters,
         history,
         setQuery,
@@ -139,9 +140,9 @@ export default function AppBarLayout() {
                                 <CloseIcon sx={{ fontSize: '1rem' }} />
                             </TooltipButton>
                         )}
-                        {searchEnabled &&
-                            filtersEnabled &&
-                            (filtersPersistent || !!query.trim() || historyOpen || filterDialogOpen) && (
+                        {filtersEnabled &&
+                            (filtersPersistent ||
+                                (searchEnabled && (!!query.trim() || historyOpen || filterDialogOpen))) && (
                                 <TooltipButton
                                     label="Filter results"
                                     color="inherit"
@@ -298,9 +299,10 @@ export default function AppBarLayout() {
             )}
 
             <SearchFilterDialog
-                isOpen={searchEnabled && filterDialogOpen}
+                isOpen={filtersEnabled && filterDialogOpen}
                 filters={filters}
                 yearDisabled={yearDisabled}
+                orderDisabled={orderDisabled}
                 onClose={() => setFilterDialogOpen(false)}
                 onSave={setFilters}
             />

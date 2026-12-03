@@ -8,11 +8,14 @@ The Performance section has three tabs. The app remembers the tab you used last 
 
 | Tab | What it does |
 | --- | --- |
+| **Leaderboard** | See the top employees ranked by their combined daily points for the selected year. |
 | **Analyze** | Build a report for an employee and a date range. Received tasks, delegated tasks and attendance all contribute to the grade. |
 | **Details** | Lists received and delegated tasks that are **Pending** or **Delayed** in the same period. See Chapter 5. |
 | **Discredits** | See discredits recorded for an employee. Each discredit takes points off their score. See Chapter 6. |
 
 The report counts the employee’s own work under **Received** and the checklist tasks they give to other people under **Delegated**.
+
+The **Leaderboard** starts with the current year. Use **Filter results** to view another year. Each night the app converts the previous day’s grades to points, from **A+ = 10** to **E− = 1**. Each employee earns one score per day. The ranks use the sum of those scores for the selected year.
 
 The **Details** and **Discredits** tabs always show the employee whose report is currently loaded.
 
@@ -126,7 +129,7 @@ See Chapter 3.4 for how these figures are averaged and scored.
 
 A report shows the data as it was at the moment you generated it. Saving your private note keeps the report open. Generate the report again to pick up newer task or attendance activity.
 
-The discredit part of the grade is the exception. It updates immediately whenever discredits change (Chapter 6).
+The report grade refreshes after discredit changes are saved (Chapter 6).
 
 ---
 
@@ -365,7 +368,7 @@ Use this when a discredit was raised in error, or the matter has been resolved.
 Then:
 
 - The entry leaves the list immediately.
-- The grade is recalculated without it.
+- The grade updates after the withdrawal is saved.
 - A **30-second undo window** opens. If you tap **Undo**, the discredit comes back.
 - When the window closes, the discredit is permanently removed. Its points are no longer counted in the employee's score.
 
@@ -380,7 +383,7 @@ More facts:
 
 - There is no cap on how many discredits can be active at one time. The final score still never goes below −100 (Chapter 3.6).
 - Discredits count in every report, whenever they were raised (Chapter 3.5).
-- Discredits that other people add, modify or withdraw appear on your screen immediately. The grade updates with them.
+- Saved discredit changes refresh the grade for the open report. Daily leaderboard scores stay as recorded.
 
 ## 6.5 Searching and Filtering
 

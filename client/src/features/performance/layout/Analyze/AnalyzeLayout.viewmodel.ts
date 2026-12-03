@@ -17,7 +17,7 @@ import { failureMessage } from 'services/apiClient';
 import { useContentDialogServerErrors } from 'components';
 import { mergeById } from 'utils/pagination';
 import type { Employee } from 'providers/EmployeeProvider';
-import { PerformanceService, scoreToGrade, mapDiscredit } from 'features/performance/shared/service/PerformanceService';
+import { PerformanceService, mapDiscredit } from 'features/performance/shared/service/PerformanceService';
 import type { PerformanceResult, DiscreditItem } from 'features/performance/shared/service/PerformanceService';
 import { getCachedAnalyze, cacheAnalyze, analyzeKey } from 'features/performance/analyze/Analyze.cache';
 import {
@@ -29,7 +29,7 @@ import {
 } from 'features/performance/discredit/Discredit.cache';
 import { RANGE_OPTIONS, getDefaultDate } from 'features/performance/analyze/utility/ranges';
 import type { RangeOption } from 'features/performance/analyze/utility/ranges';
-import { checkInPasses, officeHrsPasses, oooMinutesPasses } from 'features/performance/analyze/utility/attendance';
+import { useLeaderboardViewModel } from 'features/performance/leaderboard/series/LeaderboardView.viewmodel';
 import type { DiscreditInput } from 'features/performance/discredit/dialog';
 import type { Discredit } from 'features/performance/discredit/record';
 import { readTabId } from 'utils/tabs';
@@ -222,16 +222,17 @@ export function useAnalyzeLayoutViewModel() {
     }, [details, employee, range, date, fetchDetails]);
 
     useEffect(() => {
-        if (page !== 'PERFORMANCE' || !employee) return;
+        if (page !== 'PERFORMANCE' || tab === 'LEADERBOARD' || !employee) return;
         const key = `${employee.id}:${range.value}:${date.toISOString()}`;
         if (details?.key === key) return;
         fetchDetails(employee, range, date, 1);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, employee?.id, range.value, date, fetchDetails]);
+    }, [page, tab, employee?.id, range.value, date, fetchDetails]);
 
     useEffect(() => {
         const navEmp = params.performanceEmployee;
         if (!navEmp) return;
+        setTab('ANALYZE');
         autoFetchedRef.current = true;
         const rng = range;
         setEmployee(navEmp);
@@ -240,14 +241,14 @@ export function useAnalyzeLayoutViewModel() {
     }, [params.performanceEmployee?.id]);
 
     useEffect(() => {
-        if (page !== 'PERFORMANCE') return;
+        if (page !== 'PERFORMANCE' || tab === 'LEADERBOARD') return;
         if (autoFetchedRef.current) return;
         if (!preferredEmployee) return;
         autoFetchedRef.current = true;
         setEmployee(preferredEmployee);
         doFetch(preferredEmployee, range, date);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, preferredEmployee]);
+    }, [page, tab, preferredEmployee]);
 
     useEffect(() => {
         if (!authEmployee) return;
@@ -267,7 +268,7 @@ export function useAnalyzeLayoutViewModel() {
         if (fetchedDiscreditIdsRef.current.has(employee.id)) return;
         fetchDiscredits(employee.id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, employee?.id, fetchDiscredits]);
+    }, [page, tab, employee?.id, fetchDiscredits]);
 
     const stateRef = useRef({ employee, range, date, hasWriteAccess, selfEmployee });
     useEffect(() => {
@@ -293,6 +294,11 @@ export function useAnalyzeLayoutViewModel() {
         fetchedDiscreditIdsRef.current.delete(emp.id);
         fetchDiscredits(emp.id);
     }, [page, reconnectTick, doFetch, fetchDiscredits]);
+
+    const refreshReportAfterDiscredit = (employeeId: string) => {
+        const current = stateRef.current;
+        if (current.employee?.id === employeeId) doFetch(current.employee, current.range, current.date);
+    };
 
     const cacheBaseBucket = (empId: string, rows: DiscreditItem[]) => {
         const cacheKey = baseDiscreditKey(empId);
@@ -345,14 +351,17 @@ export function useAnalyzeLayoutViewModel() {
             'performance:discredit:create': ({ discredit }) => {
                 if (!fetchedDiscreditIdsRef.current.has(discredit.employee_id)) return;
                 applyCreatedDiscredit(mapDiscredit(discredit));
+                refreshReportAfterDiscredit(discredit.employee_id);
             },
             'performance:discredit:modify': ({ discredit }) => {
                 if (!fetchedDiscreditIdsRef.current.has(discredit.employee_id)) return;
                 applyModifiedDiscredit(mapDiscredit(discredit));
+                refreshReportAfterDiscredit(discredit.employee_id);
             },
             'performance:discredit:withdraw': ({ id, employee_id }) => {
                 if (!fetchedDiscreditIdsRef.current.has(employee_id)) return;
                 applyWithdrawnDiscredit(id, employee_id);
+                refreshReportAfterDiscredit(employee_id);
             },
         },
         [],
@@ -412,7 +421,10 @@ export function useAnalyzeLayoutViewModel() {
                         points: inp.points,
                     })),
                 )
-                    .then((created) => created.forEach(applyCreatedDiscredit))
+                    .then((created) => {
+                        created.forEach(applyCreatedDiscredit);
+                        refreshReportAfterDiscredit(empId);
+                    })
                     .catch((err) => {
                         dropTemps();
                         discreditServerErrors.captureFailure(err);
@@ -516,8 +528,8 @@ export function useAnalyzeLayoutViewModel() {
                               },
                           );
 
-                return Promise.all([primaryPromise, extraPromise])
-                    .then(() => {})
+                return Promise.allSettled([primaryPromise, extraPromise])
+                    .then(() => refreshReportAfterDiscredit(empId))
                     .finally(() => pendingDiscredits.removeMany(lockedIds));
             },
             onUndo: () => {
@@ -551,7 +563,10 @@ export function useAnalyzeLayoutViewModel() {
             undo: true,
             onCommit: () =>
                 PerformanceService.withdrawDiscredit(discreditId).then(
-                    () => applyWithdrawnDiscredit(discreditId, empId),
+                    () => {
+                        applyWithdrawnDiscredit(discreditId, empId);
+                        refreshReportAfterDiscredit(empId);
+                    },
                     (err) => {
                         restoreDiscredit(item, listIndex, searchIndex, searchKey);
                         enqueue({ message: failureMessage(err, 'Failed to withdraw discredit'), immediate: true });
@@ -561,40 +576,27 @@ export function useAnalyzeLayoutViewModel() {
         });
     };
 
-    const currentDiscredits = employee ? (discredits[employee.id] ?? []) : [];
-    const totalDiscreditPts = currentDiscredits.reduce((sum, d) => sum + d.points, 0);
-    const received = result?.received;
-    const delegated = result?.delegated;
-    const baseScore =
-        received?.received || delegated?.delegated
-            ? (received?.received ? received.score : 0) + (delegated?.delegated ? delegated.score : 0)
-            : -100;
-    const attendance = result?.attendance;
-    const attendanceOffset =
-        attendance && attendance.length > 0 && employee && employee.start_time != null
-            ? attendance.reduce((totalPenalty, device) => {
-                  const passedChecks =
-                      checkInPasses(device.summary.avgCheckInTime, employee.start_time!) +
-                      officeHrsPasses(device.summary.avgOfficeDuration, employee.working_hours ?? 0) +
-                      oooMinutesPasses(device.summary.avgOooDuration, employee.break_duration ?? 0);
-                  const failedChecks = 3 - passedChecks;
-                  const devicePenalty = -5 * failedChecks;
-                  return totalPenalty + devicePenalty;
-              }, 0) / attendance.length
-            : 0;
-    const adjustedScore = Math.max(-100, Math.min(0, baseScore + totalDiscreditPts + attendanceOffset));
-    const displayGrade = result ? scoreToGrade(adjustedScore) : '';
+    const leaderboardEntries = useLeaderboardViewModel(filters.year, page === 'PERFORMANCE' && tab === 'LEADERBOARD');
 
     if (page === 'PERFORMANCE')
         register({
             searchEnabled: tab === 'DISCREDITS',
-            filtersEnabled: tab === 'DISCREDITS',
+            filtersEnabled: tab === 'DISCREDITS' || tab === 'LEADERBOARD',
+            filtersPersistent: tab === 'LEADERBOARD',
+            orderDisabled: tab === 'LEADERBOARD',
+            filterScope: tab === 'LEADERBOARD' ? 'LEADERBOARD' : undefined,
             hint: 'Search discredits…',
         });
 
     useEffect(() => {
         if (page !== 'PERFORMANCE') return;
-        setEnabled(tab === 'DISCREDITS' ? { filter: true } : false);
+        setEnabled(
+            tab === 'LEADERBOARD'
+                ? { search: false, filter: { persistent: true, order: false, scope: 'LEADERBOARD' } }
+                : tab === 'DISCREDITS'
+                  ? { filter: true }
+                  : false,
+        );
         if (tab === 'DISCREDITS') setHintText('Search discredits…');
         setHistorySource(tab === 'DISCREDITS' ? 'DISCREDITS' : null);
         return () => setHistorySource(null);
@@ -681,6 +683,7 @@ export function useAnalyzeLayoutViewModel() {
         }
     }, [discreditSearch, discreditSearchQuery, employee, filters]);
 
+    const currentDiscredits = employee ? (discredits[employee.id] ?? []) : [];
     const discreditKeywords = searchKeywords(discreditSearchQuery);
     const matchingLiveDiscredits = discreditSearch
         ? currentDiscredits.filter((item) =>
@@ -744,7 +747,7 @@ export function useAnalyzeLayoutViewModel() {
         handleDiscreditEdited,
         handleWithdrawDiscredit,
         handleDiscreditSearchLoadMore,
-        displayGrade,
+        leaderboardEntries,
         displayDiscredits,
         discreditHasNext,
         displayDetails: details?.details ?? [],

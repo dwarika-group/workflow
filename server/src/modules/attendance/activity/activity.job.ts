@@ -2,7 +2,6 @@ import path from 'path';
 import { Worker } from 'worker_threads';
 import logger from 'util/logger.util';
 import { emitToAll } from 'core/emitter';
-import { scheduleDailyAtMidnight } from 'job/manager.job';
 import { fromZonedWallClock, toZonedDateKey, toNaiveZonedTimestamp } from 'util/timezone.util';
 import { SYSTEM_DEVICE_ID } from 'modules/attendance/devices/devices.constants';
 import { createAttendanceBatch } from 'modules/attendance/records/records.service';
@@ -122,7 +121,3 @@ export const run = async (): Promise<void> => {
         }),
     );
 };
-
-export const start = scheduleDailyAtMidnight(run, (error) => {
-    logger.error(`[EmployeeActivityJob] Run failed: ${(error as Error).message}`);
-});

@@ -9,6 +9,7 @@ export type SearchHistoryModule =
     | 'PROJECTS'
     | 'REPEATING'
     | 'DISCREDITS'
+    | 'LEADERBOARD'
     | 'LEAVES'
     | 'DEVICES'
     | 'CLOSURES'

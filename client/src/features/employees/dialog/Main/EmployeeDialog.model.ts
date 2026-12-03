@@ -493,7 +493,7 @@ export const ID_CARD = {
     BOX_W: 665,
     BOX_H: 300,
     NAME_COLOR: '#006B6B',
-    FONT_NAME: 54,
+    FONT_NAME: 52,
     FONT_DESIGNATION: 32,
     FONT_ROW: 22,
 } as const;

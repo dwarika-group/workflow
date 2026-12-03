@@ -431,6 +431,7 @@ model Employee {
   checklists_to_do          ChecklistTask[]             @relation("ChecklistDoer")
   repeating_tasks_to_do     ChecklistTaskRepeating[]    @relation("ChecklistRepeatBlueprintDoer")
   discredits_received       PerformanceDiscredit[]      @relation("DiscreditTarget")
+  leaderboard_scores        PerformanceLeaderboard[]
   pipeline_step_assignments PipelineBlueprintStepDoer[] @relation("ChainlistStepDoerAssignee")
   pipeline_project_doers    PipelineProjectDoer[]       @relation("ChainlistProjectDoerListAssignee")
   chainlist_chosen_tasks    ChainlistRowTask[]          @relation("ChainlistTaskChosenDoer")
@@ -903,4 +904,17 @@ model PerformanceDiscredit {
   updated_at  DateTime @default(now()) @updatedAt()
 
   @@index([employee_id, created_at])
+}
+
+model PerformanceLeaderboard {
+  id          String   @id() @default(cuid())
+  employee_id String
+  employee    Employee @relation(fields: [employee_id], references: [id])
+  points      Int
+  date        DateTime @db.Date()
+  created_at  DateTime @default(now())
+  updated_at  DateTime @default(now()) @updatedAt()
+
+  @@unique([employee_id, date])
+  @@index([date, employee_id, points])
 }

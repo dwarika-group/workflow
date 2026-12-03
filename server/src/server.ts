@@ -16,7 +16,7 @@ import { start as startChecklistJob } from 'modules/checklists/repeating/repeati
 import { start as startReminderJob } from 'modules/checklists/reminder.job';
 import { start as startChainlistJob } from 'modules/pipelines/repeating/repeating.job';
 import { start as startNotificationJob } from 'job/notification.job';
-import { start as startEmployeeActivityJob } from 'modules/attendance/activity/activity.job';
+import { start as startPerformanceLeaderboardJob } from 'modules/performance/leaderboard/leaderboard.job';
 import { start as startEmployeeBirthdayJob } from 'modules/employees/birthday.job';
 
 let server: http.Server | undefined;
@@ -36,7 +36,7 @@ const startServer = async (): Promise<void> => {
             startReminderJob();
             startChainlistJob();
             startNotificationJob();
-            startEmployeeActivityJob();
+            startPerformanceLeaderboardJob();
             startEmployeeBirthdayJob();
         });
     } catch (error) {

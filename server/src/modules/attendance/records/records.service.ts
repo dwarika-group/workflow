@@ -141,12 +141,13 @@ export const createAttendanceBatch = async (entries: CreateEntry[]): Promise<Sha
 export const summarizeAttendance = async (
     employeeId: string,
     { from, to, deviceId }: { from: Date; to: Date; deviceId?: string },
+    useCache = true,
 ): Promise<SummarizeResult> => {
     const fromKey = toZonedDateKey(from);
     const toKey = toZonedDateKey(to);
     const cacheKey = ATTENDANCE_SUMMARY_KEY(employeeId, fromKey, toKey, deviceId);
 
-    const cached = await redisRecord.get(cacheKey);
+    const cached = useCache ? await redisRecord.get(cacheKey) : null;
     if (cached) return JSON.parse(cached) as SummarizeResult;
 
     const start = toZonedUTCDay(from);
@@ -161,7 +162,7 @@ export const summarizeAttendance = async (
 
     if (records.length === 0) {
         const empty: SummarizeResult = { devices: [] };
-        await redisRecord.set(cacheKey, empty, jitter(REDIS_TTL));
+        if (useCache) await redisRecord.set(cacheKey, empty, jitter(REDIS_TTL));
         return empty;
     }
 
@@ -229,6 +230,6 @@ export const summarizeAttendance = async (
     }));
 
     const result: SummarizeResult = { devices };
-    await redisRecord.set(cacheKey, result, jitter(REDIS_TTL));
+    if (useCache) await redisRecord.set(cacheKey, result, jitter(REDIS_TTL));
     return result;
 };

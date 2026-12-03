@@ -13,11 +13,19 @@ interface SearchFilterDialogProps {
     isOpen: boolean;
     filters: SearchFilters;
     yearDisabled?: boolean;
+    orderDisabled?: boolean;
     onClose: () => void;
     onSave: (filters: SearchFilters) => void;
 }
 
-export function SearchFilterDialog({ isOpen, filters, yearDisabled, onClose, onSave }: SearchFilterDialogProps) {
+export function SearchFilterDialog({
+    isOpen,
+    filters,
+    yearDisabled,
+    orderDisabled,
+    onClose,
+    onSave,
+}: SearchFilterDialogProps) {
     const { draft, setDraft, initialRef, handleSave } = useSearchFilterDialogViewModel({
         isOpen,
         filters,
@@ -44,6 +52,7 @@ export function SearchFilterDialog({ isOpen, filters, yearDisabled, onClose, onS
                     fullWidth
                     required
                     label="Order"
+                    disabled={orderDisabled}
                     options={ORDER_OPTIONS}
                     value={draft.order}
                     onChange={(v) => setDraft((prev) => ({ ...prev, order: v as SearchFilters['order'] }))}

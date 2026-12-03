@@ -211,8 +211,8 @@ describe('performance details', () => {
                 [chainlist[2]!.id, 'DELAYED'],
             ]),
         );
-        expect(report.received).toEqual({ received: 7, completed: 2, delayed: 2, pending: 3 });
-        expect(report.delegated).toEqual({ delegated: 0, completed: 0, delayed: 0, pending: 0 });
+        expect(report.received).toMatchObject({ received: 7, completed: 2, delayed: 2, pending: 3 });
+        expect(report.delegated).toMatchObject({ delegated: 0, completed: 0, delayed: 0, pending: 0 });
         expect(details.filter((d) => d.status === 'PENDING')).toHaveLength(report.received.pending);
         expect(details.filter((d) => d.status === 'DELAYED')).toHaveLength(report.received.delayed);
     });
@@ -244,14 +244,14 @@ describe('performance details', () => {
         await redis.set(cacheKey, JSON.stringify({ assignments: { assigned: 8 }, deadlines: {} }), 'EX', 60);
 
         const first = await report();
-        expect(first.delegated).toEqual({ delegated: 1, completed: 0, delayed: 0, pending: 1 });
+        expect(first.delegated).toMatchObject({ delegated: 1, completed: 0, delayed: 0, pending: 1 });
         expect(first.received.received).toBe(0);
-        expect((await doerReport()).received).toEqual({ received: 1, completed: 0, delayed: 0, pending: 1 });
+        expect((await doerReport()).received).toMatchObject({ received: 1, completed: 0, delayed: 0, pending: 1 });
         expect(await taskDetails(assigner.id)).toMatchObject({ source: 'Checklists/Delegated', status: 'PENDING' });
         expect(await taskDetails(doer.id)).toMatchObject({ source: 'Checklists/Unplanned', status: 'PENDING' });
 
         await completeTask(task.id, doer.id);
-        expect((await report()).delegated).toEqual({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
+        expect((await report()).delegated).toMatchObject({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
         expect((await doerReport()).received.completed).toBe(1);
         expect(await taskDetails(assigner.id)).toBeUndefined();
         expect(await taskDetails(doer.id)).toBeUndefined();
@@ -263,7 +263,7 @@ describe('performance details', () => {
         expect(await taskDetails(doer.id)).toMatchObject({ status: 'PENDING' });
 
         await verifyTask(task.id, assigner.id);
-        expect((await report()).delegated).toEqual({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
+        expect((await report()).delegated).toMatchObject({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
     });
 
     it('names and sources a chainlist task by its step, blueprint and project', async () => {

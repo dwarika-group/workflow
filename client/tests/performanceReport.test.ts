@@ -9,34 +9,37 @@ vi.mock('services/apiClient', () => ({
     ApiEndpoint: { performance: { analyze: 'analyze' } },
 }));
 
-describe('performance card scores', () => {
+describe('server performance grades and scores', () => {
     const payload = { employeeId: 'employee', range: 'WEEKLY', date: '2026-11-09' } as const;
 
-    it('counts both on-time and late completions toward each card’s score', async () => {
+    it('uses the server grade and scores in the report', async () => {
         mocks.get.mockResolvedValue({
             success: true,
             data: {
                 employee_id: 'employee',
-                received: { received: 5, completed: 2, delayed: 2, pending: 1 },
-                delegated: { delegated: 4, completed: 1, delayed: 1, pending: 2 },
+                grade: 'D+',
+                received: { received: 5, completed: 2, delayed: 2, pending: 1, score: -20 },
+                delegated: { delegated: 4, completed: 1, delayed: 1, pending: 2, score: -50 },
                 attendance: [],
             },
         });
 
         expect(await PerformanceService.getReport(payload)).toMatchObject({
+            grade: 'D+',
             received: { received: 5, completed: 2, delayed: 2, pending: 1, score: -20 },
             delegated: { delegated: 4, completed: 1, delayed: 1, pending: 2, score: -50 },
         });
         expect(mocks.get).toHaveBeenLastCalledWith('/performance/analyze/employee?from=2026-11-09&to=2026-11-15');
     });
 
-    it('shows the floor for empty cards and zero when all delegated tasks are done', async () => {
+    it('preserves zero and the minimum score from the server', async () => {
         mocks.get.mockResolvedValue({
             success: true,
             data: {
                 employee_id: 'employee',
-                received: { received: 0, completed: 0, delayed: 0, pending: 0 },
-                delegated: { delegated: 1, completed: 0, delayed: 1, pending: 0 },
+                grade: 'A+',
+                received: { received: 0, completed: 0, delayed: 0, pending: 0, score: -100 },
+                delegated: { delegated: 1, completed: 0, delayed: 1, pending: 0, score: 0 },
                 attendance: [],
             },
         });

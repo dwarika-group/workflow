@@ -13,7 +13,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import SignoutIcon from '@mui/icons-material/LogoutTwoTone';
 import ViewIcon from '@mui/icons-material/VisibilityTwoTone';
-import BuildIcon from '@mui/icons-material/InfoTwoTone';
+import BuildIcon from '@mui/icons-material/BuildCircleTwoTone';
 import LockIcon from '@mui/icons-material/LockTwoTone';
 import ChangePinIcon from '@mui/icons-material/PasswordTwoTone';
 import RemovePinIcon from '@mui/icons-material/LockOpenTwoTone';

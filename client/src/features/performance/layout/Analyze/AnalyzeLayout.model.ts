@@ -1,4 +1,4 @@
-import LeaderboardTabIcon from '@mui/icons-material/EmojiEventsTwoTone';
+import LeaderboardTabIcon from '@mui/icons-material/StarsTwoTone';
 import DonutSmallIcon from '@mui/icons-material/DonutSmallTwoTone';
 import InfoIcon from '@mui/icons-material/InfoTwoTone';
 import RemoveCircleIcon from '@mui/icons-material/RemoveCircleTwoTone';

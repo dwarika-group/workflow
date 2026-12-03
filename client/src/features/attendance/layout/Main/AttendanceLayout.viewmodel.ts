@@ -104,11 +104,13 @@ export function useAttendanceLayoutViewModel() {
     const leaveEditor = useLeaveEditor();
 
     const initializedRef = useRef(false);
+    const handledNavigationRef = useRef<Employee | undefined>(undefined);
     const employeeRef = useRef(employee);
     const deviceRef = useRef(device);
     const currentDeviceIdRef = useRef<string | null>(device?.id ?? null);
     const monthRef = useRef(month);
     const yearRef = useRef(year);
+    const reportRequestRef = useRef(0);
     const attendanceCacheRef = useRef<Map<string, AttendanceMonth>>(new Map());
     const ownerIdRef = useRef(user?.id ?? null);
     useEffect(() => {
@@ -132,11 +134,26 @@ export function useAttendanceLayoutViewModel() {
         page,
         ownerId: user?.id ?? null,
         currentDeviceIdRef,
-        onCurrentDeviceRemoved: () => setDevice(null),
+        onCurrentDeviceRemoved: () => {
+            reportRequestRef.current++;
+            initializedRef.current = false;
+            deviceRef.current = null;
+            currentDeviceIdRef.current = null;
+            setDevice(null);
+            setRows([]);
+            setAverages(null);
+        },
         enqueue,
         setBusyMode,
     });
     const { deviceOptions } = attendanceDevices;
+    const preferredDeviceId = scoped.get(ScopedKey.dialog.device, SYSTEM_DEVICE_ID);
+    const preferredDevice = deviceOptions.find((candidate) => candidate.id === preferredDeviceId) ?? null;
+    const preferredEmployeeId = scoped.get(ScopedKey.dialog.attendance.employee, '');
+    const preferredEmployee =
+        hasWriteAccess && preferredEmployeeId
+            ? (activeEmployees.find((candidate) => candidate.id === preferredEmployeeId) ?? null)
+            : selfEmployee;
 
     useEffect(() => {
         if (page !== 'ATTENDANCE') return;
@@ -155,20 +172,26 @@ export function useAttendanceLayoutViewModel() {
     }, [page]);
 
     const loadMonth = useCallback(
-        (emp: Employee, dev: AttendanceDevice, m: number, y: number) => {
+        (emp: Employee, dev: AttendanceDevice, m: number, y: number, request: number) => {
+            const owner = ownerIdRef.current;
             const monthStart = dayjs(`${y}-${String(m).padStart(2, '0')}-01`);
             const start = monthStart.format('YYYY-MM-DD');
             const end = monthStart.endOf('month').format('YYYY-MM-DD');
             AttendanceService.listForEmployee(emp.id, { from: start, to: end, deviceId: dev.id })
                 .then((data) => {
+                    if (request !== reportRequestRef.current || owner !== ownerIdRef.current) return;
                     attendanceCacheRef.current.set(`${emp.id}:${dev.id}:${m}:${y}`, data);
                     startTransition(() => {
                         setRows(data.rows);
                         setAverages(data.averages);
                     });
-                    if (ownerIdRef.current) void cacheAttendanceMonth(ownerIdRef.current, emp.id, dev.id, m, y, data);
+                    if (owner) void cacheAttendanceMonth(owner, emp.id, dev.id, m, y, data);
                 })
-                .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load attendance') }));
+                .catch((error) => {
+                    if (request === reportRequestRef.current) {
+                        enqueue({ message: failureMessage(error, 'Failed to load attendance') });
+                    }
+                });
         },
         [enqueue],
     );
@@ -179,27 +202,29 @@ export function useAttendanceLayoutViewModel() {
 
     const doFetch = useCallback(
         (emp: Employee, dev: AttendanceDevice, m: number, y: number) => {
+            const request = ++reportRequestRef.current;
+            const owner = ownerIdRef.current;
             const cacheKey = `${emp.id}:${dev.id}:${m}:${y}`;
             const cached = attendanceCacheRef.current.get(cacheKey);
-            if (cached) {
-                setRows(cached.rows);
-                setAverages(cached.averages);
-                setAnimKey((k) => k + 1);
-                return;
-            }
-            if (ownerIdRef.current) {
-                getCachedAttendanceMonth(ownerIdRef.current, emp.id, dev.id, m, y).then((cachedMonth) => {
-                    if (!cachedMonth || attendanceCacheRef.current.has(cacheKey)) return;
+            setRows(cached?.rows ?? []);
+            setAverages(cached?.averages ?? null);
+            if (cached) setAnimKey((k) => k + 1);
+            if (!cached && owner) {
+                void getCachedAttendanceMonth(owner, emp.id, dev.id, m, y).then((cachedMonth) => {
+                    if (
+                        !cachedMonth ||
+                        attendanceCacheRef.current.has(cacheKey) ||
+                        request !== reportRequestRef.current
+                    )
+                        return;
                     attendanceCacheRef.current.set(cacheKey, cachedMonth);
-                    if (employeeRef.current?.id === emp.id && deviceRef.current?.id === dev.id) {
-                        startTransition(() => {
-                            setRows(cachedMonth.rows);
-                            setAverages(cachedMonth.averages);
-                        });
-                    }
+                    startTransition(() => {
+                        setRows(cachedMonth.rows);
+                        setAverages(cachedMonth.averages);
+                    });
                 });
             }
-            loadMonth(emp, dev, m, y);
+            loadMonth(emp, dev, m, y, request);
         },
         [loadMonth],
     );
@@ -213,59 +238,23 @@ export function useAttendanceLayoutViewModel() {
         }
     }, [page, reconnectTick, doFetch]);
 
+    const navigationEmployee = params.attendanceEmployee;
     useEffect(() => {
         if (page !== 'ATTENDANCE') return;
-        if (initializedRef.current) return;
-        const storedDeviceId = scoped.get(ScopedKey.dialog.device, '');
-        const dev = deviceOptions.find((d) => d.id === storedDeviceId) ?? deviceOptions[0];
-        if (!dev) return;
+        if (!navigationEmployee) handledNavigationRef.current = undefined;
+        const navigationPending = !!navigationEmployee && navigationEmployee !== handledNavigationRef.current;
+        if (!navigationPending && initializedRef.current) return;
 
-        const navEmp = params.attendanceEmployee;
-        if (navEmp) {
-            initializedRef.current = true;
-            setEmployee(navEmp);
-            scoped.set(ScopedKey.dialog.attendance.employee, navEmp.id);
-            setDevice(dev);
-            doFetch(navEmp, dev, month, year);
-            return;
-        }
+        const emp = navigationPending ? navigationEmployee : (employeeRef.current ?? preferredEmployee);
+        const dev = deviceRef.current ?? preferredDevice;
+        if (!emp || !dev) return;
 
-        const savedEmployee = scoped.get(ScopedKey.dialog.attendance.employee, '');
-        if (hasWriteAccess && savedEmployee && employees.length === 0) return;
-        const storedEmployee = hasWriteAccess
-            ? activeEmployees.find((candidate) => candidate.id === savedEmployee)
-            : undefined;
-        const emp = storedEmployee ?? selfEmployee ?? (hasWriteAccess ? activeEmployees[0] : null);
-        if (!emp) return;
         initializedRef.current = true;
+        handledNavigationRef.current = navigationEmployee;
         setEmployee(emp);
         setDevice(dev);
         doFetch(emp, dev, month, year);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [
-        page,
-        selfEmployee?.id,
-        params.attendanceEmployee?.id,
-        hasWriteAccess,
-        activeEmployees,
-        deviceOptions,
-        scoped,
-        doFetch,
-    ]);
-
-    useEffect(() => {
-        if (page !== 'ATTENDANCE') return;
-        const navEmp = params.attendanceEmployee;
-        const storedDeviceId = scoped.get(ScopedKey.dialog.device, '');
-        const dev = deviceRef.current ?? deviceOptions.find((d) => d.id === storedDeviceId) ?? deviceOptions[0];
-        if (!navEmp || !dev || employee?.id === navEmp.id) return;
-        initializedRef.current = true;
-        setEmployee(navEmp);
-        setDevice(dev);
-        scoped.set(ScopedKey.dialog.attendance.employee, navEmp.id);
-        doFetch(navEmp, dev, month, year);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [params.attendanceEmployee?.id, deviceOptions, doFetch]);
+    }, [page, navigationEmployee, preferredEmployee, preferredDevice, month, year, doFetch]);
 
     useEffect(() => {
         return subscribeEmployeeUpdated((updated) => {
@@ -307,7 +296,7 @@ export function useAttendanceLayoutViewModel() {
 
                 const emp = employeeRef.current;
                 const dev = deviceRef.current;
-                if (emp && dev) loadMonthRef.current(emp, dev, recM, recY);
+                if (emp && dev) loadMonthRef.current(emp, dev, recM, recY, ++reportRequestRef.current);
             },
         },
         [],
@@ -316,6 +305,13 @@ export function useAttendanceLayoutViewModel() {
     const handleApply = ({ employee: emp, device: dev, month: m, year: y }: FilterValues) => {
         setFilterOpen(false);
         if (!emp || !dev) return;
+        initializedRef.current = true;
+        handledNavigationRef.current = navigationEmployee;
+        employeeRef.current = emp;
+        deviceRef.current = dev;
+        currentDeviceIdRef.current = dev.id;
+        monthRef.current = m;
+        yearRef.current = y;
         setEmployee(emp);
         setDevice(dev);
         scoped.set(ScopedKey.dialog.device, dev.id);
@@ -379,7 +375,8 @@ export function useAttendanceLayoutViewModel() {
     const leaveDialogEmployees = hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : [];
     const leaveTargetEmployee = hasWriteAccess ? (employee ?? selfEmployee) : selfEmployee;
 
-    const filterEmployee = hasWriteAccess ? (employee ?? selfEmployee) : selfEmployee;
+    const filterEmployee = hasWriteAccess ? (employee ?? preferredEmployee) : selfEmployee;
+    const filterDevice = device ?? preferredDevice;
 
     const monthLabel = dayjs(`${year}-${String(month).padStart(2, '0')}-01`).format('MMMM YYYY');
 
@@ -460,7 +457,7 @@ export function useAttendanceLayoutViewModel() {
         setFilterOpen,
         handleApply,
         filterEmployee,
-        device,
+        filterDevice,
         month,
         year,
         activeEmployees,

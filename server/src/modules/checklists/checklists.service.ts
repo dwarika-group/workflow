@@ -110,7 +110,7 @@ const createOne = async (
         const dueDates = getDueDates(fromZonedWallClock(rule.starts_at), rule.frequency, null);
         if (backdated) {
             const dueToday = dueDates.some((date) => date.getTime() === today.getTime());
-            const next = dueToday ? await getRepeatingPlannedDay(calendar, rule, today) : null;
+            const next = dueToday ? await getRepeatingPlannedDay(calendar, { ...rule, doer_id }, today) : null;
             dueDates.splice(0, dueDates.length, plannedDate);
             if (next) dueDates.push(next);
         }
@@ -350,11 +350,16 @@ export const postponeTask = async (
             throw err('A task with this name already exists for the doer on this date.', 409);
         }
 
-        return updateTask(id, { planned_at: day }, {
-            completed_at: null,
-            verified_at: null,
-            planned_at: task.planned_at,
-        }, tx);
+        return updateTask(
+            id,
+            { planned_at: day },
+            {
+                completed_at: null,
+                verified_at: null,
+                planned_at: task.planned_at,
+            },
+            tx,
+        );
     });
     if (count === 0) throw err('Task has changed. Please try again.', 409);
 

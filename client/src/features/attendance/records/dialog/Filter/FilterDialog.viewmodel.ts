@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { Employee } from 'providers/EmployeeProvider';
 import { isFieldsValid } from 'components';
 import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
@@ -7,33 +7,27 @@ import type { FilterDialogProps } from './FilterDialog.types';
 export function useFilterDialogViewModel({
     isOpen,
     initial,
-    deviceOptions,
     onApply,
-}: Pick<FilterDialogProps, 'isOpen' | 'initial' | 'deviceOptions' | 'onApply'>) {
-    const [employee, setEmployee] = useState<Employee | null>(initial.employee);
-    const [device, setDevice] = useState<AttendanceDevice | null>(initial.device);
+}: Pick<FilterDialogProps, 'isOpen' | 'initial' | 'onApply'>) {
+    const [pickedEmployee, setEmployee] = useState<Employee | null>();
+    const [pickedDevice, setDevice] = useState<AttendanceDevice | null>();
+    const employee = pickedEmployee === undefined ? initial.employee : pickedEmployee;
+    const device = pickedDevice === undefined ? initial.device : pickedDevice;
     const [month, setMonth] = useState(initial.month);
     const [year, setYear] = useState(initial.year);
     const [attemptedSave, setAttemptedSave] = useState(false);
-    const initialRef = useRef(initial);
+    const initialRef = useMemo(() => ({ current: initial }), [initial]);
 
     useEffect(() => {
         if (isOpen) {
-            setEmployee(initial.employee);
-            setDevice(initial.device);
+            setEmployee(undefined);
+            setDevice(undefined);
             setMonth(initial.month);
             setYear(initial.year);
             setAttemptedSave(false);
-            initialRef.current = initial;
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
-
-    useEffect(() => {
-        if (isOpen && !device && deviceOptions.length > 0) {
-            setDevice(deviceOptions[0]);
-        }
-    }, [isOpen, device, deviceOptions]);
 
     const deviceError = attemptedSave && device === null;
 

@@ -31,7 +31,7 @@ export default function AttendanceLayout() {
         setFilterOpen,
         handleApply,
         filterEmployee,
-        device,
+        filterDevice,
         month,
         year,
         activeEmployees,
@@ -187,7 +187,7 @@ export default function AttendanceLayout() {
                     </ContentDialog>
                     <FilterDialog
                         isOpen={filterOpen}
-                        initial={{ employee: filterEmployee, device, month, year }}
+                        initial={{ employee: filterEmployee, device: filterDevice, month, year }}
                         canChangeEmployee={canWrite && !writeLocked}
                         employeeOptions={hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : []}
                         deviceOptions={deviceOptions}

@@ -8,6 +8,7 @@ import {
     summarizeAttendance,
     invalidateEmployeeSummary,
 } from 'modules/attendance/records/records.service';
+import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { pickEmployees } from '../fixtures';
 
 const range = { from: new Date('2031-03-01T12:00:00Z'), to: new Date('2031-03-31T12:00:00Z') };
@@ -39,7 +40,7 @@ const punch = (employee_id: string, device_id: string, day: string, status: 'IN'
 });
 
 const resetCaches = (id: string) =>
-    Promise.all([invalidateEmployeeSummary(id), dropByPattern(ATTENDANCE_RANGE_PATTERN(id))]);
+    Promise.all([invalidateEmployeeSummary(id), dropByPattern(ATTENDANCE_RANGE_PATTERN(id)), invalidateAnalyze(id)]);
 
 afterEach(async () => {
     if (deviceIds.length > 0) {
@@ -118,6 +119,9 @@ describe('attendance list carries the selected device summary', () => {
 
         const all = await summarizeAttendance(emp!.id, range);
         expect(all.devices.map((d) => d.id).sort()).toEqual([a.id, b.id].sort());
+
+        const report = await analyzeEmployee(emp!.id, range);
+        expect(report.attendance).toEqual(all.devices);
 
         const scopedAgain = await summarizeAttendance(emp!.id, { ...range, deviceId: b.id });
         expect(scopedAgain.devices.map((d) => d.id)).toEqual([b.id]);

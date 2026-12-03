@@ -78,15 +78,16 @@ export function useAnalyzeLayoutViewModel() {
 
     const scoped = useScopedStorage();
     const [employee, setEmployee] = useState<Employee | null>(null);
-    const [range, setRangeState] = useState<RangeOption>(
+    const [range, setRange] = useState<RangeOption>(
         () =>
             RANGE_OPTIONS.find((o) => o.value === normalizeStoredFrequency(scoped.get(ScopedKey.dialog.range, ''))) ??
             RANGE_OPTIONS[0],
     );
-    const setRange = (rng: RangeOption) => {
-        setRangeState(rng);
-        scoped.set(ScopedKey.dialog.range, rng.value);
-    };
+    const preferredEmployeeId = scoped.get(ScopedKey.dialog.performance.employee, '');
+    const preferredEmployee =
+        hasWriteAccess && preferredEmployeeId
+            ? (activeEmployees.find((candidate) => candidate.id === preferredEmployeeId) ?? null)
+            : selfEmployee;
     const [date, setDate] = useState<Dayjs>(() => {
         const saved = scoped.get(ScopedKey.dialog.performance.from, '');
         return saved && dayjs(saved).isValid() ? dayjs(saved) : getDefaultDate(range.value);
@@ -111,7 +112,10 @@ export function useAnalyzeLayoutViewModel() {
     const [discreditSearchQuery, setDiscreditSearchQuery] = useState('');
     const activeDiscreditSearchRef = useRef<{ empId: string; cacheKey: string } | null>(null);
 
-    const [details, setDetails] = useState<DetailsState | null>(null);
+    const [loadedDetails, setDetails] = useState<DetailsState | null>(null);
+    const detailsRequestRef = useRef(0);
+    const detailsKey = employee ? `${employee.id}:${range.value}:${date.toISOString()}` : null;
+    const details = loadedDetails?.key === detailsKey ? loadedDetails : null;
 
     const doFetch = useCallback(
         (emp: Employee, rng: RangeOption, dt: Dayjs) => {
@@ -186,8 +190,13 @@ export function useAnalyzeLayoutViewModel() {
     const fetchDetails = useCallback(
         (emp: Employee, rng: RangeOption, dt: Dayjs, page = 1) => {
             const key = `${emp.id}:${rng.value}:${dt.toISOString()}`;
-            PerformanceService.listDetails({ employeeId: emp.id, range: rng.value, date: dt.toISOString() }, page)
+            const request = ++detailsRequestRef.current;
+            return PerformanceService.listDetails(
+                { employeeId: emp.id, range: rng.value, date: dt.toISOString() },
+                page,
+            )
                 .then((result) => {
+                    if (request !== detailsRequestRef.current) return;
                     setDetails((prev) => ({
                         key,
                         details:
@@ -198,7 +207,11 @@ export function useAnalyzeLayoutViewModel() {
                         hasNext: result.pagination.has_next,
                     }));
                 })
-                .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load details') }));
+                .catch((error) => {
+                    if (request === detailsRequestRef.current) {
+                        enqueue({ message: failureMessage(error, 'Failed to load details') });
+                    }
+                });
         },
         [enqueue],
     );
@@ -222,7 +235,6 @@ export function useAnalyzeLayoutViewModel() {
         autoFetchedRef.current = true;
         const rng = range;
         setEmployee(navEmp);
-        scoped.set(ScopedKey.dialog.performance.employee, navEmp.id);
         doFetch(navEmp, rng, date);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [params.performanceEmployee?.id]);
@@ -230,19 +242,12 @@ export function useAnalyzeLayoutViewModel() {
     useEffect(() => {
         if (page !== 'PERFORMANCE') return;
         if (autoFetchedRef.current) return;
-        if (!selfEmployee) return;
-        const savedEmployee = scoped.get(ScopedKey.dialog.performance.employee, '');
-        if (hasWriteAccess && savedEmployee && employeeRecords.length === 0) return;
+        if (!preferredEmployee) return;
         autoFetchedRef.current = true;
-        const rng = range;
-        const selected = hasWriteAccess
-            ? activeEmployees.find((candidate) => candidate.id === savedEmployee)
-            : undefined;
-        const target = selected ?? selfEmployee;
-        setEmployee(target);
-        doFetch(target, rng, date);
+        setEmployee(preferredEmployee);
+        doFetch(preferredEmployee, range, date);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, selfEmployee?.id, activeEmployees]);
+    }, [page, preferredEmployee]);
 
     useEffect(() => {
         if (!authEmployee) return;
@@ -354,15 +359,18 @@ export function useAnalyzeLayoutViewModel() {
     );
 
     const handleApply = (emp: Employee | null, rng: RangeOption, dt: Dayjs) => {
+        autoFetchedRef.current = true;
         setEmployee(emp);
         setRange(rng);
         setDate(dt);
+        scoped.set(ScopedKey.dialog.range, rng.value);
         scoped.set(ScopedKey.dialog.performance.from, dt.format('YYYY-MM-DD'));
         if (emp) scoped.set(ScopedKey.dialog.performance.employee, emp.id);
         else scoped.remove(ScopedKey.dialog.performance.employee);
         setFilterOpen(false);
-        setDetails(null);
         if (!emp) {
+            detailsRequestRef.current++;
+            setDetails(null);
             reportRequestRef.current++;
             setReport(null);
             return;
@@ -713,7 +721,7 @@ export function useAnalyzeLayoutViewModel() {
         canWrite,
         writeLocked,
         employee,
-        selfEmployee,
+        filterEmployee: employee ?? preferredEmployee,
         filterEmployeeOptions,
         range,
         date,

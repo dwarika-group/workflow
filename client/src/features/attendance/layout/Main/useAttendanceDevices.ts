@@ -113,7 +113,7 @@ export function useAttendanceDevices({
                 startTransition(() => setDeviceOptions((prev) => replaceByIdStable(prev, list, jsonEqual)));
                 if (ownerIdRef.current) void reconcileCachedDevices(ownerIdRef.current, list);
             })
-            .catch(() => setDeviceOptions([]));
+            .catch(() => {});
     }, [page]);
 
     const reconnectTick = useSocketReconnectTick();

@@ -12,6 +12,7 @@ import {
 import { CLOSURE_KEY } from 'modules/timetables/closures/closures.constants';
 import { timetableDateSchema, timetableNoteSchema } from 'modules/timetables/timetables.validation';
 import { findAllWeeks, updateWeekRow } from 'modules/timetables/weeks/weeks.model';
+import { iCreate } from 'modules/checklists/checklists.validation';
 import { createTasks, postponeTask } from 'modules/checklists/checklists.service';
 import { pickEmployees } from '../fixtures';
 
@@ -347,4 +348,44 @@ it('preserves closure authorship and rejects occupied or out-of-range dates on e
     await expect(modifyClosure(closures[0]!.id, { ...closure, date: date('2026-12-22') })).resolves.toMatchObject({
         closure: { employee_id, date: '2026-12-22' },
     });
+});
+
+it('rejects invalid Checklist date inputs and names padded to meet the minimum', () => {
+    const row = { doer_id: 'c000000000000000000000000', name: 'Calendar validation', planned_at: '2028-02-29' };
+    expect(iCreate.schema.safeParse([row]).success).toBe(true);
+    expect(iCreate.schema.safeParse([{ ...row, planned_at: '2027-02-29' }]).success).toBe(false);
+    expect(iCreate.schema.safeParse([{ ...row, name: '    Short    ' }]).success).toBe(false);
+});
+
+it('rejects duplicate Checklist names for a doer and date while allowing distinct tasks on that date', async () => {
+    const [employee] = await pickEmployees(1);
+    const doer_id = employee!.id;
+    const first = new Date('2099-11-18T12:00:00Z');
+    const second = new Date('2099-11-19T12:00:00Z');
+    const task = { name: 'Checklist duplicate test', doer_id, planned_at: first, priority: 'LOW' as const };
+    const outcomes = await Promise.allSettled([
+        createTasks(doer_id, [task], false),
+        createTasks(doer_id, [{ ...task, name: task.name.toUpperCase() }], false),
+    ]);
+    for (const outcome of outcomes) {
+        if (outcome.status === 'fulfilled') createdTaskIds.push(...outcome.value.results.map(({ data }) => data.id));
+    }
+    expect(createdTaskIds).toHaveLength(1);
+    expect(outcomes).toContainEqual(
+        expect.objectContaining({ status: 'rejected', reason: expect.objectContaining({ code: 409 }) }),
+    );
+
+    const other = await createTasks(
+        doer_id,
+        [
+            { ...task, name: 'A different Checklist task' },
+            { ...task, planned_at: second },
+        ],
+        false,
+    );
+    createdTaskIds.push(...other.results.map(({ data }) => data.id));
+    expect(other.results).toHaveLength(2);
+
+    vi.setSystemTime(new Date('2099-11-17T12:00:00Z'));
+    await expect(postponeTask(createdTaskIds[0]!, doer_id, second)).rejects.toMatchObject({ code: 409 });
 });

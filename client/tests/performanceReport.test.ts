@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 
 vi.mock('services/apiClient', () => ({
     api: { get: mocks.get },
-    endpointPath: () => '/performance/analyze',
+    endpointPath: (_endpoint: string, { employeeId }: { employeeId: string }) => `/performance/analyze/${employeeId}`,
     ApiEndpoint: { performance: { analyze: 'analyze' } },
 }));
 
@@ -27,6 +27,7 @@ describe('performance card scores', () => {
             received: { received: 5, completed: 2, delayed: 2, pending: 1, score: -20 },
             delegated: { delegated: 4, completed: 1, delayed: 1, pending: 2, score: -50 },
         });
+        expect(mocks.get).toHaveBeenLastCalledWith('/performance/analyze/employee?from=2026-11-09&to=2026-11-15');
     });
 
     it('shows the floor for empty cards and zero when all delegated tasks are done', async () => {

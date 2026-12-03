@@ -17,7 +17,7 @@ export default function AnalyzeLayout() {
         canWrite,
         writeLocked,
         employee,
-        selfEmployee,
+        filterEmployee,
         filterEmployeeOptions,
         range,
         date,
@@ -96,7 +96,7 @@ export default function AnalyzeLayout() {
                     <AnalyzeDialog
                         isOpen={filterOpen}
                         employeeOptions={filterEmployeeOptions}
-                        initial={{ employee: employee ?? selfEmployee, range, date }}
+                        initial={{ employee: filterEmployee, range, date }}
                         canChangeEmployee={canWrite && !writeLocked}
                         onApply={handleApply}
                         onCancel={() => setFilterOpen(false)}

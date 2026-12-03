@@ -5,7 +5,7 @@ import type { RecurringRow } from './repeating.model';
 
 export const getRepeatingPlannedDay = async (
     calendar: Calendar,
-    rule: Pick<RecurringRow, 'starts_at' | 'frequency' | 'doer_id'>,
+    rule: Pick<RecurringRow, 'starts_at' | 'frequency'> & { doer_id: string },
     dueDay: Date,
 ): Promise<Date | null> => {
     const noon = new Date(dueDay);

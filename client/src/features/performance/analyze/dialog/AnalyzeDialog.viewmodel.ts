@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
     RANGE_OPTIONS,
     HIDE_OUTSIDE_MONTH_RANGES,
@@ -7,6 +7,7 @@ import {
     getDefaultDate,
 } from 'features/performance/analyze/utility/ranges';
 import type { RangeValue, RangeOption } from 'features/performance/analyze/utility/ranges';
+import type { Employee } from 'providers/EmployeeProvider';
 import type { AnalyzeDialogProps } from './AnalyzeDialog.types';
 
 export function useAnalyzeDialogViewModel({
@@ -14,19 +15,19 @@ export function useAnalyzeDialogViewModel({
     initial,
     canChangeEmployee = true,
 }: Pick<AnalyzeDialogProps, 'isOpen' | 'initial' | 'canChangeEmployee'>) {
-    const [employee, setEmployee] = useState(initial.employee);
+    const [draftEmployee, setEmployee] = useState<Employee | null>();
+    const employee = draftEmployee === undefined ? initial.employee : draftEmployee;
     const [range, setRange] = useState<RangeOption>(initial.range);
     const [date, setDate] = useState(initial.date);
-    const initialRef = useRef(initial);
+    const initialRef = useMemo(() => ({ current: initial }), [initial]);
 
     const pickedEmployee = canChangeEmployee ? employee : initial.employee;
 
     useEffect(() => {
         if (!isOpen) return;
-        setEmployee(initial.employee);
+        setEmployee(undefined);
         setRange(initial.range);
         setDate(initial.date);
-        initialRef.current = initial;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
 

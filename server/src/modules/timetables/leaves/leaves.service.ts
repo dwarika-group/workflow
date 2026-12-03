@@ -7,8 +7,8 @@ import {
     fromZonedWallClock,
     getZonedYear,
     toUTCDateOnly,
-    getPastPlanningFloor,
-    isLatestEligiblePastDate,
+    isInPlanningDateRange,
+    PLANNING_DATE_RANGE_MESSAGE,
     toZonedDateKey,
     toZonedUTCDay,
 } from 'util/timezone.util';
@@ -201,29 +201,17 @@ const ensureLeaveOfficeOpen = (
 };
 
 export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeave[]> => {
+    const entries = items.map((item) => ({ ...item, date: toUTCDateOnly(item.date) }));
+    const today = toZonedUTCDay(new Date());
+    if (entries.some(({ date }) => !isInPlanningDateRange(date, today))) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);
+
     const calendar = await createCalendar();
 
     const leaves = await runTransaction(async (tx) => {
         await lockLeaveWrites(tx);
         const out: LeaveRow[] = [];
-        const today = toZonedUTCDay(new Date());
-        const pastEmployeeIds = [
-            ...new Set(items.filter(({ date }) => toUTCDateOnly(date) < today).map(({ employee_id }) => employee_id)),
-        ];
-        const pastLeaves =
-            pastEmployeeIds.length === 0
-                ? []
-                : await tx.timetableLeave.findMany({
-                      where: {
-                          employee_id: { in: pastEmployeeIds },
-                          date: { gte: getPastPlanningFloor(), lt: today },
-                      },
-                      select: { date: true, employee_id: true },
-                  });
-        const takenDates = new Set(pastLeaves.map(({ date, employee_id }) => `${employee_id}:${date.getTime()}`));
-
-        for (const data of items) {
-            const date = toUTCDateOnly(data.date);
+        for (const data of entries) {
+            const { date } = data;
             const employee = await findEmployeeBasic(data.employee_id, tx);
 
             if (!employee) throw err('Employee could not be found.', 404);
@@ -231,17 +219,6 @@ export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeav
 
             ensureLeaveOfficeOpen(calendar, date, data.status);
             await ensureLeaveDateAvailable(tx, date, data.employee_id);
-            if (
-                date < today &&
-                !(await isLatestEligiblePastDate(
-                    date,
-                    today,
-                    (day) =>
-                        calendar.isOfficeClosed(fromZonedWallClock(day)) ||
-                        takenDates.has(`${data.employee_id}:${day.getTime()}`),
-                ))
-            )
-                throw err('Choose the last available day to record a past leave.', 422);
             const leave = await createLeaveRow(
                 {
                     employee_id: data.employee_id,

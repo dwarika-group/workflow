@@ -1,8 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { err } from 'util/errors.util';
-import type { Calendar } from 'util/office.util';
-import { fromZonedWallClock, getPastPlanningFloor, isLatestEligiblePastDate } from 'util/timezone.util';
 import type { CreateClosureItem, UpdateClosureBody } from './closures.types';
 import { CLOSURE_LIST_SELECT } from './closures.constants';
 
@@ -29,29 +27,12 @@ async function ensureClosureDateAvailable(tx: Prisma.TransactionClient, date: Da
     if (existing) throw err('A closure already exists on this date.', 409);
 }
 
-export const createClosuresTx = (items: CreateClosureItem[], today: Date, calendar?: Calendar): Promise<ClosureRow[]> =>
+export const createClosuresTx = (items: CreateClosureItem[]): Promise<ClosureRow[]> =>
     prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('timetable-closure'))::text`;
-        const pastClosures = calendar
-            ? await tx.timetableClosure.findMany({
-                  where: { date: { gte: getPastPlanningFloor(), lt: today } },
-                  select: { date: true },
-              })
-            : [];
-        const takenDates = new Set(pastClosures.map(({ date }) => date.getTime()));
         const rows: ClosureRow[] = [];
         for (const data of items) {
             await ensureClosureDateAvailable(tx, data.date);
-            if (
-                calendar &&
-                data.date < today &&
-                !(await isLatestEligiblePastDate(
-                    data.date,
-                    today,
-                    (day) => calendar.isOfficeClosed(fromZonedWallClock(day)) || takenDates.has(day.getTime()),
-                ))
-            )
-                throw err('Choose the last available day to record a past closure.', 422);
             rows.push(await tx.timetableClosure.create({ data, select: CLOSURE_LIST_SELECT }));
         }
         return rows;

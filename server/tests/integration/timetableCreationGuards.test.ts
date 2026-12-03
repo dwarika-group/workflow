@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
 import { invalidateOffice, invalidateLeave } from 'util/office.util';
 import { createLeaves, modifyLeave } from 'modules/timetables/leaves/leaves.service';
@@ -13,6 +13,10 @@ const createdTaskIds: string[] = [];
 const affectedEmployeeIds = new Set<string>();
 let holidayNameId: string | null = null;
 let restoreWeekDay: { day: number; status: 'OPEN' | 'HALF_DAY' | 'CLOSED' } | null = null;
+
+beforeEach(() => {
+    vi.setSystemTime(new Date('2099-11-01T12:00:00.000Z'));
+});
 
 afterEach(async () => {
     vi.useRealTimers();
@@ -239,60 +243,48 @@ it('blocks creating and postponing Checklist tasks on full leave and closure dat
     await expect(postponeTask(taskId, employee_id, halfDay)).resolves.toMatchObject({ planned_at: halfDay });
 });
 
-it('allows yesterday but rejects older entries for Checklist tasks, leaves, and closures', async () => {
-    vi.setSystemTime(new Date('2026-11-19T06:00:00.000Z'));
-    const yesterday = new Date('2026-11-18T00:00:00.000Z');
-    const older = new Date('2026-11-17T00:00:00.000Z');
-    const [employee] = await pickEmployees(1);
+it('allows the full previous, current, and next months for creation and protects past records', async () => {
+    vi.setSystemTime(new Date('2026-12-15T06:00:00.000Z'));
+    const [employee, doer] = await pickEmployees(2);
     const employee_id = employee!.id;
     affectedEmployeeIds.add(employee_id);
-    const task = { name: 'Backdated completed task', doer_id: employee_id, priority: 'LOW' as const };
-    const leave = { employee_id, note: 'Backdated leave', status: 'HALF_DAY' as const };
-    const closure = { note: 'Backdated closure', status: 'HALF_DAY' as const };
+    affectedEmployeeIds.add(doer!.id);
+    const task = { name: 'Backdated completed task', doer_id: doer!.id, priority: 'LOW' as const };
+    const leave = { employee_id, note: 'Calendar window leave', status: 'HALF_DAY' as const };
+    const closure = { note: 'Calendar window closure', status: 'HALF_DAY' as const };
 
-    await expect(createTasks(employee_id, [{ ...task, planned_at: older }], true)).rejects.toMatchObject({ code: 422 });
-    await expect(createLeaves([{ ...leave, date: older }])).rejects.toMatchObject({ code: 422 });
-    await expect(createClosures([{ ...closure, date: older }])).rejects.toMatchObject({ code: 422 });
+    for (const date of [new Date('2026-10-31T00:00:00Z'), new Date('2027-02-01T00:00:00Z')]) {
+        await expect(createTasks(employee_id, [{ ...task, planned_at: laterOn(date) }], true)).rejects.toMatchObject({
+            code: 422,
+        });
+        await expect(createLeaves([{ ...leave, date }])).rejects.toMatchObject({ code: 422 });
+        await expect(createClosures([{ ...closure, date }])).rejects.toMatchObject({ code: 422 });
+    }
 
-    const { results } = await createTasks(employee_id, [{ ...task, planned_at: laterOn(yesterday) }], true);
-    createdTaskIds.push(results[0]!.data.id);
-    expect(results[0]!.data).toMatchObject({ planned_at: yesterday, completed_at: yesterday, verified_at: yesterday });
-    const leaves = await createLeaves([{ ...leave, date: yesterday }]);
+    // The boundary days are Sundays in the seeded schedule. Open them for the range checks.
+    const sunday = (await findAllWeeks()).find(({ day }) => day === 0)!;
+    restoreWeekDay = { day: sunday.day, status: sunday.status };
+    await updateWeekRow(sunday.day, 'OPEN');
+    await invalidateOffice();
+
+    const past = new Date('2026-11-01T00:00:00Z');
+    const dates = [past, new Date('2026-11-04T00:00:00Z'), new Date('2027-01-31T00:00:00Z')];
+    const { results } = await createTasks(
+        employee_id,
+        dates.map((date) => ({ ...task, planned_at: laterOn(date) })),
+        true,
+    );
+    createdTaskIds.push(...results.map(({ data }) => data.id));
+    expect(results[0]!.data).toMatchObject({ planned_at: past, completed_at: past, verified_at: past });
+    await expect(postponeTask(createdTaskIds[0]!, employee_id, dates[2]!)).rejects.toMatchObject({ code: 409 });
+
+    const leaves = await createLeaves(dates.map((date) => ({ ...leave, date })));
     createdLeaveIds.push(...leaves.map(({ id }) => id));
-    const { closures } = await createClosures([{ ...closure, date: yesterday }]);
+    expect(leaves).toHaveLength(3);
+    await expect(modifyLeave(leaves[0]!.id, { ...leave, date: dates[2]! })).rejects.toMatchObject({ code: 409 });
+
+    const { closures } = await createClosures(dates.map((date) => ({ ...closure, date })));
     createdClosureIds.push(...closures.map(({ id }) => id));
-});
-
-it('unlocks only the latest earlier date when yesterday has a closure or leave', async () => {
-    vi.setSystemTime(new Date('2026-11-19T06:00:00.000Z'));
-    const yesterday = new Date('2026-11-18T00:00:00.000Z');
-    const previous = new Date('2026-11-17T00:00:00.000Z');
-    const older = new Date('2026-11-16T00:00:00.000Z');
-    const [employee] = await pickEmployees(1);
-    const employee_id = employee!.id;
-    affectedEmployeeIds.add(employee_id);
-
-    const leave = { employee_id, note: 'Backdated leave', status: 'LEAVE' as const };
-    const firstLeaves = await createLeaves([{ ...leave, date: yesterday }]);
-    createdLeaveIds.push(...firstLeaves.map(({ id }) => id));
-
-    const task = { name: 'Backdated completed task', doer_id: employee_id, priority: 'LOW' as const };
-    await expect(createTasks(employee_id, [{ ...task, planned_at: laterOn(older) }], true)).rejects.toMatchObject({
-        code: 422,
-    });
-    const { results } = await createTasks(employee_id, [{ ...task, planned_at: laterOn(previous) }], true);
-    createdTaskIds.push(results[0]!.data.id);
-
-    const closure = { note: 'Backdated closure', status: 'CLOSED' as const };
-    const first = await createClosures([{ ...closure, date: yesterday }]);
-    createdClosureIds.push(...first.closures.map(({ id }) => id));
-    expect(first.purgedLeaves.map(({ id }) => id)).toEqual(firstLeaves.map(({ id }) => id));
-    await expect(createLeaves([{ ...leave, date: older }])).rejects.toMatchObject({ code: 422 });
-    await expect(createClosures([{ ...closure, date: older }])).rejects.toMatchObject({ code: 422 });
-
-    const secondLeaves = await createLeaves([{ ...leave, date: previous }]);
-    createdLeaveIds.push(...secondLeaves.map(({ id }) => id));
-    const second = await createClosures([{ ...closure, date: previous }]);
-    createdClosureIds.push(...second.closures.map(({ id }) => id));
-    expect(second.purgedLeaves.map(({ id }) => id)).toEqual(secondLeaves.map(({ id }) => id));
+    expect(closures).toHaveLength(3);
+    await expect(modifyClosure(closures[0]!.id, { ...closure, date: dates[2]! })).rejects.toMatchObject({ code: 409 });
 });

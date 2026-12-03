@@ -4,7 +4,7 @@ import { TimetableService } from 'features/timetables/shared';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
-import dayjs, { getPastPlanningFloor, getPlanningDateRange } from 'utils/dayjs';
+import dayjs, { getPlanningDateRange } from 'utils/dayjs';
 import { jsonEqual, replaceByIdStable } from 'utils/pagination';
 import {
     getCachedTimetable,
@@ -19,10 +19,12 @@ import type { ClosureCreatedHandler, LeaveCreatedHandler, CalendarContextValue }
 export function useCalendarViewModel(): CalendarContextValue {
     const { user } = useAuthContext();
     const employeeId = user?.id ?? null;
-    const year = dayjs().year();
-    const { maxDate } = getPlanningDateRange();
+    const today = dayjs();
+    const year = today.year();
+    const { minDate } = getPlanningDateRange(today);
+    const maxDate = today.add(2, 'month').endOf('month');
     const rangeEnd = maxDate.format('YYYY-MM-DD');
-    const minYear = getPastPlanningFloor().year();
+    const minYear = Math.min(2026, minDate.year());
     const maxYear = maxDate.year();
     const rangeStart = `${minYear}-01-01`;
 

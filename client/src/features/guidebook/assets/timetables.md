@@ -175,7 +175,7 @@ Working with date rows:
 - Use the delete (**Remove**) button on a row to remove it. The last remaining row cannot be removed.
 - **Save** stays disabled until the note is long enough and every row has a date. So delete the spare empty row if you do not need it.
 
-When adding records, choose today, a date through the end of the second month after this one, or the last available day before today. If yesterday is blocked, the picker goes back to the nearest available day. These dates cannot be selected:
+When adding records, choose a date in the previous, current, or next calendar month. These dates cannot be selected:
 
 - Days closed by the weekly schedule
 - Dates with a Closed public holiday
@@ -272,7 +272,7 @@ Working with date rows:
 - Use the delete (**Remove**) button on a row to remove it. The last remaining row cannot be removed.
 - **Save** stays disabled until an employee is chosen, the note is long enough and every row has a date. So delete the spare empty row if you do not need it.
 
-When adding records, choose today, a date through the end of the second month after this one, or the last available day before today. If yesterday is blocked, the picker goes back to the nearest available day. These dates cannot be selected for a given employee:
+When adding records, choose a date in the previous, current, or next calendar month. These dates cannot be selected for a given employee:
 
 - Days closed by the weekly schedule
 - Days closed by a closure or public holiday

@@ -198,9 +198,9 @@ More about repeating tasks:
 
 ## 3.3 Date
 
-Select the date by which the task should be completed. The date starts as today. You can plan through the end of the second month after this one. For example, in December you can plan through the end of February.
+Select the date by which the task should be completed. The date starts as today. You can choose a date in the previous, current, or next calendar month. For example, in December you can choose a date from November 1 through January 31.
 
-You can also record a task for the last available day before today. If yesterday was an office closure or the doer was on full-day leave, the picker goes back to the nearest available day. A past task is saved as completed and verified, even when delegated. Find it in Search.
+When you add a task for a past date, it is saved as completed and verified, even when delegated. Find it in Search.
 
 You cannot select:
 - days the office is closed:

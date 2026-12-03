@@ -37,15 +37,9 @@ export function getAvailableTimeOptions<T extends { value: string; label: string
     return isToday(date) ? options.filter((o) => Number(o.value.slice(0, 2)) > now.hour()) : [...options];
 }
 
-export const getPastPlanningFloor = () => zonedDayjs('2026-01-01');
-
-export function getPlanningDateRange(isBlocked?: (date: Dayjs) => boolean): { minDate: Dayjs; maxDate: Dayjs } {
-    const today = zonedDayjs().startOf('day');
-    const floor = getPastPlanningFloor();
-    let minDate = today.subtract(1, 'day');
-    while (!minDate.isBefore(floor, 'day') && isBlocked?.(minDate)) minDate = minDate.subtract(1, 'day');
-    if (isBlocked && minDate.isBefore(floor, 'day')) minDate = today;
-    return { minDate, maxDate: today.add(2, 'month').endOf('month') };
+export function getPlanningDateRange(today = zonedDayjs()): { minDate: Dayjs; maxDate: Dayjs } {
+    const month = today.startOf('month');
+    return { minDate: month.subtract(1, 'month'), maxDate: month.add(1, 'month').endOf('month') };
 }
 
 export function getDateDialogRange(): { minDate: Dayjs; maxDate: Dayjs } {

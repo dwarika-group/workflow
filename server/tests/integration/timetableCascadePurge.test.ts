@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
 import { invalidateOffice } from 'util/office.util';
 import { createLeaves } from 'modules/timetables/leaves/leaves.service';
@@ -12,6 +12,10 @@ const createdLeaveIds: string[] = [];
 const createdClosureIds: string[] = [];
 let holidayNameId: string | null = null;
 let restoreWeekDay: { day: number; status: 'OPEN' | 'HALF_DAY' | 'CLOSED' } | null = null;
+
+beforeEach(() => {
+    vi.setSystemTime(new Date('2099-12-01T12:00:00.000Z'));
+});
 
 afterEach(async () => {
     vi.useRealTimers();
@@ -236,7 +240,7 @@ describe('the creation guard and the cascade purge chain into each other', () =>
 
 describe('cascades only reach today and later', () => {
     const PAST = new Date('2020-06-01T00:00:00.000Z');
-    const FUTURE = new Date('2099-06-01T00:00:00.000Z');
+    const FUTURE = new Date('2099-12-01T00:00:00.000Z');
 
     const onWeekday = (from: Date, weekday: number, weeksLater = 0) => {
         const date = new Date(from);

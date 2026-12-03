@@ -33,10 +33,10 @@ Cards stack in a single column on phone-sized screens across the app, including 
 
 # Chapter 5 — Tasks, Dates and Search
 
-- In Checklists, plan through the end of the second month after this one. Record a forgotten task for the last available day before today. A past task is already checked and verified when saved, including delegated tasks. Full-day leave and closures still block task entry.
+- In Checklists, add a task in the previous, current, or next calendar month. A past task is already checked and verified when saved, including delegated tasks. Full-day leave and closures still block task entry.
 - You can assign yourself a task outside your shift. Assignments to others for today still follow their duty hours.
 - New and restored cards respect the current filters and order. Matching Checklist assignments appear in the open search, and checking a self-assigned task in Search shows a full tick.
-- Timetables uses the extended calendar for new entries. Each employee can have only one leave record per day, and each date can have only one closure. Existing past records stay protected from editing.
+- Add Timetable leaves and closures in the previous, current, or next calendar month. Each employee can have only one leave record per day, and each date can have only one closure. Existing past records stay protected from editing.
 - Press **Enter** to search in Employees and Timetables. Employee pickers sort departments and names alphabetically. Broadcast lists wait for current data before first display.
 
 ---

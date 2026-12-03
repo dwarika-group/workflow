@@ -276,7 +276,7 @@ It depends on the step's **Yes Action** and **No Action**. They were set when th
 | --- | --- |
 | **Continue (Next)** | Moves the chain to the very next step |
 | **Continue (Jump)** | Moves the chain straight to a specific later step chosen when the blueprint was designed. Everything in between shows as **Skipped** (3.1), not **Future**. |
-| **Previous (Purge)** | Sends the entry back to the step before. Both steps are reset (their files and remarks are discarded). The previous step is planned again, or waits for a new doer pick if it uses Choose Doer. This step waits for it, unless the previous step runs in Async Mode. |
+| **Previous (Purge)** | Sends the entry back to the step before. Both steps and any utility steps between them are reset. The app clears their files, remarks and recorded locations. The previous step is planned again, or waits for a new doer pick if it uses Choose Doer. This step waits for it, unless the previous step runs in Async Mode. |
 | **Restart** options | Either wipe the current submission back to step 1 (discarding the files and remarks on its steps), or create a duplicate alongside it |
 | **Stop** | Leaves the chain where it is |
 

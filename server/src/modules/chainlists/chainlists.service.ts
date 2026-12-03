@@ -178,7 +178,6 @@ interface RawCascadeResult {
     notifications: CascadeNotification[];
     newRows: NewRowEvent[];
     modifiedRow: NewRowEvent | null;
-    removedAttachments: TaskAttachment[];
 }
 
 const invalidatePurgedReminderCounts = async (action: CascadeContext['yesAction']): Promise<void> => {
@@ -189,15 +188,11 @@ const invalidatePurgedReminderCounts = async (action: CascadeContext['yesAction'
 
 const finalizeCascadeResult = async (
     projectId: string,
-    { tasks, notifications, newRows, modifiedRow, removedAttachments }: RawCascadeResult,
+    { tasks, notifications, newRows, modifiedRow }: RawCascadeResult,
     previousDoerIds: string[] = [],
 ): Promise<CascadeFinalizeResult> => {
     await invalidateTimeline(projectId);
     notifications.forEach(sendLinkNotification);
-    await deleteAllChainlistFiles(
-        'task',
-        removedAttachments.filter((a) => a.type !== 'location').map((a) => a.url),
-    );
 
     const shapedTasks = tasks.map(shapeTask);
     const shapedNewRows = newRows.map(shapeNewRow);

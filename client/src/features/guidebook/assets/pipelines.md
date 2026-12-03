@@ -178,14 +178,14 @@ These decide what happens once the step is resolved Yes or No.
 | --- | --- |
 | Continue (Next) | Advances the chain to the very next step. |
 | Continue (Jump) | Advances the chain to a specific later step instead of the next one. See below. |
-| Previous (Purge) | Sends the entry back to the step before this one, and resets both. See below. |
-| Restart (Purge) | Wipes this submission back to step 1. It restarts in place, with the same serial number. |
+| Previous (Purge) | Sends the entry back to the previous actionable step and resets the steps in between. See below. |
+| Restart (Purge) | Restarts this submission at step 1 with the same serial number. It clears the progress, files, remarks and recorded location from every step in the submission. |
 | Restart (Duplicate) | Leaves this submission stopped. Starts a brand-new one from step 1 with the same form answers and the next serial number. It is refused if the project already holds the maximum number of entries for this blueprint (Chapter 6). |
 | Stop | The chain stops here. |
 
 **Previous (Purge)** goes one step back.
 
-- The previous step and this step are both reset. Their resolution, files and remarks are discarded.
+- The previous step, this step and any utility steps between them are reset. Their progress, files, remarks and recorded locations are cleared.
 - The previous step gets a fresh planned time, as if it had just been reached. Its doers are notified if **Notify Doers** is on.
 - If the previous step uses **Choose Doer**, its doer is cleared too, so a doer has to be picked again (or the step skipped). Planned times then count from the moment the entry was sent back.
 - What happens to this step depends on the previous step:

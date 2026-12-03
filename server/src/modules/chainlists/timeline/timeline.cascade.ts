@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { err } from 'util/errors.util';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import { zonedDateAtMinutes, getZonedMinutesSinceMidnight } from 'util/timezone.util';
@@ -6,6 +6,7 @@ import {
     buildFormAttachmentShowUrl,
     copyChainlistFile,
     copyChainlistFileByUrl,
+    formAttachmentUrls,
     parseChainlistFilename,
 } from 'util/storage.util';
 import { withBlueprintStepSettings, withTaskStepSettings } from 'util/settings.util';
@@ -65,7 +66,8 @@ export interface CascadeState {
     notifications: CascadeNotification[];
     newRows: NewRowEvent[];
     modifiedRow: NewRowEvent | null;
-    removedAttachments: TaskAttachment[];
+    purgedTaskFileUrls: string[];
+    purgedFormFileUrls: string[];
     forwardedFileUrls: string[];
     hopsLeft: number;
 }
@@ -178,7 +180,8 @@ export const createLinkState = (): CascadeState => ({
     notifications: [],
     newRows: [],
     modifiedRow: null,
-    removedAttachments: [],
+    purgedTaskFileUrls: [],
+    purgedFormFileUrls: [],
     forwardedFileUrls: [],
     hopsLeft: MAX_LINK_HOPS,
 });
@@ -592,13 +595,32 @@ export async function continueChainToStep(
     await activateNextTask(tx, ctx, next, state);
 }
 
+async function collectPurgedTaskFiles(tx: Client, state: CascadeState, rowId: string, taskIds?: string[]) {
+    const tasks = await tx.$queryRaw<{ id: string; attachments: Prisma.JsonValue }[]>`
+        SELECT id, attachments FROM "ChainlistRowTask"
+        WHERE row_id = ${rowId}
+        ${taskIds ? Prisma.sql`AND id = ANY(${taskIds}::text[])` : Prisma.empty}
+        ORDER BY id
+        FOR UPDATE
+    `;
+    for (const { attachments } of tasks) {
+        for (const attachment of (attachments as TaskAttachment[] | null) ?? []) {
+            if (attachment.type !== 'location') state.purgedTaskFileUrls.push(attachment.url);
+        }
+    }
+    const links = await tx.chainlistRowTaskLink.findMany({
+        where: { row_task_id: { in: tasks.map(({ id }) => id) } },
+        select: { form_data: true },
+    });
+    state.purgedFormFileUrls.push(...links.flatMap(({ form_data }) => formAttachmentUrls(form_data)));
+}
+
 export async function returnToPreviousStep(tx: Client, ctx: CascadeContext, state: CascadeState): Promise<boolean> {
     const rowTasks = await tx.chainlistRowTask.findMany({
         where: { row_id: ctx.rowId!, step: { position: { lte: ctx.position! } } },
         orderBy: { step: { position: 'asc' } },
         select: {
             id: true,
-            attachments: true,
             step: { select: CHAIN_STEP_SELECT },
             linked_row: {
                 select: {
@@ -619,28 +641,27 @@ export async function returnToPreviousStep(tx: Client, ctx: CascadeContext, stat
     if (!current || !previous) return false;
 
     const resetIds = tasks.filter((task) => task.step.position >= previous.step.position).map((task) => task.id);
-    state.removedAttachments.push(
-        ...[previous, current]
-            .flatMap((task) => (task.attachments as TaskAttachment[] | null) ?? [])
-            .filter((a) => a.type !== 'location'),
-    );
+    await collectPurgedTaskFiles(tx, state, ctx.rowId!, resetIds);
 
     const plannedAt = previous.step.setting_choose_doer
         ? null
         : await computeNextPlannedAt(previous.step, ctx.resolvedAt!, ctx.resolvedAt!, ctx.formData);
     await tx.chainlistRowTask.updateMany({
         where: { id: { in: resetIds } },
-        data: { planned_at: null, completed_at: null, cancelled_at: null },
+        data: {
+            planned_at: null,
+            completed_at: null,
+            cancelled_at: null,
+            returned_at: null,
+            doer_id: null,
+            attachments: [],
+            remarks: null,
+        },
     });
-    await tx.chainlistRowTask.update({
-        where: { id: current.id },
-        data: { doer_id: null, attachments: [], remarks: null },
-    });
+    await tx.chainlistRowTaskLink.deleteMany({ where: { row_task_id: { in: resetIds } } });
     await tx.chainlistRowTask.update({
         where: { id: previous.id },
-        data: plannedAt
-            ? { planned_at: plannedAt, attachments: [], remarks: null }
-            : { doer_id: null, attachments: [], remarks: null, returned_at: ctx.resolvedAt },
+        data: plannedAt ? { planned_at: plannedAt } : { returned_at: ctx.resolvedAt },
     });
     state.updated.push(
         ...(await tx.chainlistRowTask.findMany({ where: { id: { in: resetIds } }, select: TASK_SELECT })),
@@ -710,15 +731,7 @@ export async function restartRow(
             where: { row_task: { row_id: ctx.rowId! } },
             select: { id: true, row_task: { select: { step_id: true } } },
         });
-        const purgedTasks = await tx.chainlistRowTask.findMany({
-            where: { row_id: ctx.rowId },
-            select: { attachments: true },
-        });
-        state.removedAttachments.push(
-            ...purgedTasks
-                .flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? [])
-                .filter((a) => a.type !== 'location'),
-        );
+        await collectPurgedTaskFiles(tx, state, ctx.rowId!);
 
         await tx.chainlistRowTask.deleteMany({ where: { row_id: ctx.rowId } });
         await tx.chainlistRowTask.createMany({

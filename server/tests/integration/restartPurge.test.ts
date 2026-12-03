@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'node:crypto';
 import { prisma } from 'config/database.config';
 import { resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
 import { createScope, pickEmployees, createBlueprint, createProject, createRow, taskStates } from '../fixtures';
@@ -18,12 +19,7 @@ afterEach(async () => {
 describe('RESTART_PURGE', () => {
     it('rebuilds the row it runs on, clearing every prior resolution', async () => {
         const [emp] = await pickEmployees(1);
-        const bp = await createBlueprint(
-            scope,
-            'purge-local',
-            [{}, {}, { no: 'RESTART_PURGE' }, {}, {}],
-            emp!.id,
-        );
+        const bp = await createBlueprint(scope, 'purge-local', [{}, {}, { no: 'RESTART_PURGE' }, {}, {}], emp!.id);
         const project = await createProject(scope, bp.id, 'purge-local');
         const now = Date.now();
         const row = await createRow(
@@ -147,43 +143,75 @@ describe('RESTART_PURGE', () => {
         expect(parentAfter).toEqual(parentBefore);
     });
 
-    it('deletes the attachment files of every task it purges', async () => {
+    it('deletes every step upload and clears remarks and locations when it rebuilds the row', async () => {
         const [emp] = await pickEmployees(1);
-        const bp = await createBlueprint(scope, 'purge-attachment', [{}, {}, { no: 'RESTART_PURGE' }], emp!.id);
+        const bp = await createBlueprint(scope, 'purge-attachment', [{}, {}, { no: 'RESTART_PURGE' }, {}], emp!.id);
         const project = await createProject(scope, bp.id, 'purge-attachment');
 
-        const filename = `test-purge-${Date.now()}.webp`;
-        const filePath = path.join(CHAINLISTS_DIR, 'tasks/photos', filename);
-        createdFiles.push(filePath);
-        fs.mkdirSync(path.dirname(filePath), { recursive: true });
-        fs.writeFileSync(filePath, 'fake image data');
-
         const now = Date.now();
-        const row = await prisma.chainlistRow.create({
-            data: {
-                project_id: project.id,
-                blueprint_id: bp.id,
-                serial_number: 1,
-                form_data: [],
-                tasks: {
-                    create: bp.steps.map((s, i) => ({
-                        project_id: project.id,
-                        blueprint_id: bp.id,
-                        step_id: s.id,
-                        planned_at: new Date(now - (3 - i) * 3600000),
-                        completed_at: i <= 1 ? new Date(now - (3 - i) * 3600000 + 600000) : null,
-                        attachments:
-                            i === 1
-                                ? [{ type: 'photo', url: `/api/v1/chainlists/task/x/upload/photo/${filename}/show` }]
-                                : undefined,
-                    })),
-                },
-            },
-            select: { tasks: { select: { id: true }, orderBy: { step: { position: 'asc' } } } },
-        });
+        const row = await createRow(
+            project.id,
+            bp.id,
+            bp.steps.map(({ id }) => id),
+            (index) => ({
+                planned: index <= 2 ? new Date(now - (3 - index) * 3600000) : null,
+                completed: index < 2 ? new Date(now - (3 - index) * 3600000 + 600000) : null,
+            }),
+        );
+
+        const files = await Promise.all(
+            row.tasks.map(async ({ id }, index) => {
+                const type = index % 2 === 0 ? 'photo' : 'document';
+                const filename = `restart-purge-${randomUUID()}.${type === 'photo' ? 'webp' : 'pdf'}`;
+                const filePath = path.join(
+                    CHAINLISTS_DIR,
+                    'tasks',
+                    type === 'photo' ? 'photos' : 'documents',
+                    filename,
+                );
+                createdFiles.push(filePath);
+                fs.mkdirSync(path.dirname(filePath), { recursive: true });
+                fs.writeFileSync(filePath, 'step upload');
+                await prisma.chainlistRowTask.update({
+                    where: { id },
+                    data: {
+                        remarks: 'first attempt',
+                        doer_id: emp!.id,
+                        returned_at: new Date(now - 5000),
+                        ...(index === 3 ? { cancelled_at: new Date(now - 5000) } : {}),
+                        attachments: [
+                            { type, url: `/api/v1/chainlists/task/${id}/upload/${type}/${filename}/show` },
+                            { type: 'location', lat: 22.57, lng: 88.36 },
+                        ],
+                    },
+                });
+                return filePath;
+            }),
+        );
 
         await resolveTaskSubmission(row.tasks[2]!.id, 'CANCELLED', emp!.id);
 
-        expect(fs.existsSync(filePath)).toBe(false);
+        const restarted = await prisma.chainlistRowTask.findMany({
+            where: { row_id: row.id },
+            select: {
+                remarks: true,
+                attachments: true,
+                doer_id: true,
+                returned_at: true,
+                completed_at: true,
+                cancelled_at: true,
+            },
+        });
+        expect(restarted).toEqual(
+            bp.steps.map(() => ({
+                remarks: null,
+                attachments: null,
+                doer_id: null,
+                returned_at: null,
+                completed_at: null,
+                cancelled_at: null,
+            })),
+        );
+        for (const file of files) expect(fs.existsSync(file)).toBe(false);
     });
 });

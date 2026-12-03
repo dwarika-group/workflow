@@ -44,14 +44,25 @@ const dedupeTasks = (tasks: TaskRow[]): TaskRow[] => [...new Map(tasks.map((t) =
 
 const withCascadeTransaction = async <T>(run: (tx: Prisma.TransactionClient, state: CascadeState) => Promise<T>) => {
     const state = createLinkState();
+    let result: T;
     try {
-        return await prisma.$transaction((tx) => run(tx, state));
+        result = await prisma.$transaction((tx) => run(tx, state));
     } catch (error) {
         await deleteAllChainlistFiles('form', state.forwardedFileUrls).catch((cleanupError: unknown) => {
             logger.error(`[Storage] Failed to clean up forwarded uploads: ${String(cleanupError)}`);
         });
         throw error;
     }
+    await Promise.allSettled([
+        deleteAllChainlistFiles('task', state.purgedTaskFileUrls),
+        deleteAllChainlistFiles('form', state.purgedFormFileUrls),
+    ]).then((outcomes) => {
+        for (const outcome of outcomes) {
+            if (outcome.status === 'rejected')
+                logger.error(`[Storage] Could not finish purge file cleanup: ${String(outcome.reason)}`);
+        }
+    });
+    return result;
 };
 
 const rowOrderBy = (order: string): Prisma.ChainlistRowOrderByWithRelationInput[] => {
@@ -560,7 +571,6 @@ export const resolveTaskWithCascade = (
                 notifications: state.notifications,
                 newRows: state.newRows,
                 modifiedRow: state.modifiedRow,
-                removedAttachments: state.removedAttachments,
             };
         }
 
@@ -581,7 +591,6 @@ export const resolveTaskWithCascade = (
             notifications: state.notifications,
             newRows: state.newRows,
             modifiedRow: state.modifiedRow,
-            removedAttachments: state.removedAttachments,
         };
     });
 
@@ -702,7 +711,6 @@ export const resolveTaskDoerChoice = (
             notifications: state.notifications,
             newRows: state.newRows,
             modifiedRow: state.modifiedRow,
-            removedAttachments: state.removedAttachments,
         };
     });
 

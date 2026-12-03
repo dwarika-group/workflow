@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import Module from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { prisma } from 'config/database.config';
 import { assignTaskDoer, resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
 import { addBlueprintStep, swapBlueprintSteps } from 'modules/pipelines/blueprints/blueprints.service';
@@ -15,6 +18,7 @@ const moduleInternals = Module as unknown as { _load: ModuleLoader };
 const originalLoad = moduleInternals._load;
 
 let scope = createScope();
+const createdFiles: string[] = [];
 
 beforeAll(() => {
     moduleInternals._load = function (this: unknown, request: string, ...rest: unknown[]) {
@@ -30,6 +34,7 @@ afterAll(() => {
 });
 
 afterEach(async () => {
+    for (const file of createdFiles.splice(0)) fs.rmSync(file, { force: true });
     await scope.cleanup();
     scope = createScope();
 });
@@ -124,29 +129,83 @@ describe('Previous (Purge)', () => {
         expect(current!.planned_at!.getTime()).toBe(previous!.planned_at!.getTime() + HOUR);
     });
 
-    it('looks past a utility step and runs it again, keeping its remarks', async () => {
+    it('resets the previous and current steps and purges every utility step between them', async () => {
         const [doer] = await pickEmployees(1);
         const blueprint = await createBlueprint(
             scope,
             'previous utility',
-            [{}, { utility: true }, { yes: 'PREVIOUS_PURGE' }],
+            [{}, {}, { utility: true }, { yes: 'PREVIOUS_PURGE' }, {}],
             doer!.id,
         );
-        const row = await startRow(blueprint, 'previous utility', 2);
-        await prisma.chainlistRowTask.update({ where: { id: row.tasks[1]!.id }, data: { remarks: 'utility note' } });
+        const row = await startRow(blueprint, 'previous utility', 3);
+        const metadata = await Promise.all(
+            row.tasks.map(async ({ id }, index) => {
+                const type = index % 2 === 0 ? 'photo' : 'document';
+                const filename = `previous-purge-${randomUUID()}.${type === 'photo' ? 'webp' : 'pdf'}`;
+                const filePath = path.join(
+                    __dirname,
+                    '../../uploads/chainlists/tasks',
+                    type === 'photo' ? 'photos' : 'documents',
+                    filename,
+                );
+                createdFiles.push(filePath);
+                fs.mkdirSync(path.dirname(filePath), { recursive: true });
+                fs.writeFileSync(filePath, 'step upload');
+                const data = {
+                    attachments: [
+                        { type, url: `/api/v1/chainlists/task/${id}/upload/${type}/${filename}/show` },
+                        { type: 'location', lat: 22.57, lng: 88.36 },
+                    ],
+                    remarks: 'first attempt',
+                };
+                await prisma.chainlistRowTask.update({
+                    where: { id },
+                    data: {
+                        ...data,
+                        doer_id: doer!.id,
+                        returned_at: ago(5 * HOUR),
+                        ...(index === 2 ? { completed_at: null, cancelled_at: ago(2 * HOUR) } : {}),
+                    },
+                });
+                return { id, filePath, data };
+            }),
+        );
 
-        await resolveTaskSubmission(row.tasks[2]!.id, 'COMPLETED', doer!.id);
+        await resolveTaskSubmission(row.tasks[3]!.id, 'COMPLETED', doer!.id);
 
-        const [previous, utility, current] = await taskStates(row.id);
-        expect(previous!.completed_at).toBeNull();
-        expect(previous!.planned_at).not.toBeNull();
+        const [earlier, previous, utility, current] = await taskStates(row.id);
+        expect(earlier!.completed_at).not.toBeNull();
+        expect(previous).toMatchObject({ planned_at: expect.any(Date), completed_at: null });
         expect(utility).toMatchObject({ planned_at: null, completed_at: null });
         expect(current).toMatchObject({ planned_at: null, completed_at: null });
-        const { remarks } = await prisma.chainlistRowTask.findUniqueOrThrow({
-            where: { id: row.tasks[1]!.id },
-            select: { remarks: true },
-        });
-        expect(remarks).toBe('utility note');
+
+        for (const [index, { id, filePath, data }] of metadata.entries()) {
+            const affected = index >= 1 && index <= 3;
+            const task = await prisma.chainlistRowTask.findUniqueOrThrow({
+                where: { id },
+                select: {
+                    remarks: true,
+                    attachments: true,
+                    doer_id: true,
+                    returned_at: true,
+                    completed_at: true,
+                    cancelled_at: true,
+                },
+            });
+            if (affected) {
+                expect(task).toEqual({
+                    remarks: null,
+                    attachments: [],
+                    doer_id: null,
+                    returned_at: null,
+                    completed_at: null,
+                    cancelled_at: null,
+                });
+            } else {
+                expect(task).toMatchObject({ ...data, doer_id: doer!.id, returned_at: expect.any(Date) });
+            }
+            expect(fs.existsSync(filePath)).toBe(!affected);
+        }
     });
 
     it('passes a finished sync link again at once and gives this step a fresh planned time', async () => {
@@ -164,12 +223,27 @@ describe('Previous (Purge)', () => {
             where: { id: row.id },
             select: { project_id: true },
         });
+        const formUploads = ['snapshot', 'child'].map((label) => {
+            const filename = `purge-${label}-${randomUUID()}.pdf`;
+            const filePath = path.join(__dirname, '../../uploads/chainlists/forms/documents', filename);
+            createdFiles.push(filePath);
+            fs.mkdirSync(path.dirname(filePath), { recursive: true });
+            fs.writeFileSync(filePath, 'form upload');
+            return { filePath, url: `/api/v1/chainlists/form/upload/document/${filename}/show` };
+        });
+        const [snapshot, shared] = formUploads;
+        await prisma.chainlistRowTaskLink.create({
+            data: {
+                row_task_id: row.tasks[0]!.id,
+                form_data: [{ type: 'documents', label: 'Link files', data: [snapshot!.url, shared!.url] }],
+            },
+        });
         await prisma.chainlistRow.create({
             data: {
                 project_id: childProject.project_id,
                 blueprint_id: child.id,
                 serial_number: 1,
-                form_data: [],
+                form_data: [{ type: 'documents', label: 'Child file', data: [shared!.url] }],
                 row_task_id: row.tasks[0]!.id,
                 tasks: {
                     create: [
@@ -192,6 +266,9 @@ describe('Previous (Purge)', () => {
         expect(current!.completed_at).toBeNull();
         expect(current!.planned_at).not.toBeNull();
         expect(await prisma.chainlistRow.count({ where: { row_task_id: row.tasks[0]!.id } })).toBe(1);
+        expect(await prisma.chainlistRowTaskLink.findUnique({ where: { row_task_id: row.tasks[0]!.id } })).toBeNull();
+        expect(fs.existsSync(snapshot!.filePath)).toBe(false);
+        expect(fs.existsSync(shared!.filePath)).toBe(true);
     });
 
     it('clears the doer of a Choose Doer step so it has to be chosen again', async () => {

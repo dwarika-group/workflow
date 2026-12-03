@@ -52,13 +52,14 @@ export function DoerChoiceControls({
             }}
         >
             <Box sx={{ minWidth: 0 }}>
-                {readOnly ? (
+                {readOnly || (disabled && everyoneAssigned) ? (
                     <OptionPicker
                         fullWidth
                         options={choiceLabel ? [{ value: choiceLabel, label: choiceLabel }] : []}
                         value={choiceLabel ?? null}
                         onChange={() => {}}
-                        label={everyoneAssigned ? 'Doers' : 'Doer'}
+                        label={readOnly && everyoneAssigned ? 'Doers' : 'Doer'}
+                        required={!readOnly}
                         disabled
                     />
                 ) : (

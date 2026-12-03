@@ -5,7 +5,6 @@ import type { PaginationMeta } from 'utils/pagination';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
-import { useIdSet } from 'hooks/useIdSet';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -94,7 +93,14 @@ export function useWorkspaceViewModel({
     const [searchQuery, setSearchQuery] = useState('');
     const [workspaceRevision, setWorkspaceRevision] = useState(0);
     const workspaceRevisionRef = useRef(0);
-    const { ids: pendingDoerChoices, add: startDoerChoice, remove: finishDoerChoice } = useIdSet();
+    const [pendingDoerChoices, setPendingDoerChoices] = useState(() => new Map<string, DoerChoice>());
+    const finishDoerChoice = useCallback((taskId: string) => {
+        setPendingDoerChoices((previous) => {
+            const next = new Map(previous);
+            next.delete(taskId);
+            return next;
+        });
+    }, []);
     const fetchedBlueprintIdsRef = useRef<Set<string>>(new Set());
     const filtersRef = useRef(filters);
     useEffect(() => {
@@ -742,7 +748,7 @@ export function useWorkspaceViewModel({
                 return;
             }
 
-            startDoerChoice(taskId);
+            setPendingDoerChoices((previous) => new Map(previous).set(taskId, doerChoice));
             enqueue({
                 message: doerChoice.choice === 'EVERYONE' ? 'Doers will be assigned' : 'Doer will be assigned',
                 undo: true,
@@ -774,7 +780,6 @@ export function useWorkspaceViewModel({
             searchResults,
             removeTaskWithUndo,
             pendingDoerChoices,
-            startDoerChoice,
             finishDoerChoice,
             enqueue,
             patchActiveTask,

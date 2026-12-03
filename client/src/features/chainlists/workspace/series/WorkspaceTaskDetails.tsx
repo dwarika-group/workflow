@@ -33,7 +33,7 @@ interface WorkspaceTaskDetailsProps {
     task: WorkspaceTask;
     canWrite: boolean;
     writeDisabled?: boolean;
-    doerChoicePending?: boolean;
+    pendingDoerChoice?: DoerChoice;
     step: ChainlistStep | undefined;
     stepNumber: number;
     onResolve: (taskId: string, resolution: PointResolution) => void;
@@ -49,7 +49,7 @@ export default function WorkspaceTaskDetails({
     task,
     canWrite,
     writeDisabled,
-    doerChoicePending,
+    pendingDoerChoice,
     step,
     stepNumber,
     onResolve,
@@ -61,6 +61,12 @@ export default function WorkspaceTaskDetails({
     onRemoveRow,
 }: WorkspaceTaskDetailsProps) {
     const { user } = useAuthContext();
+    const doerChoicePending = pendingDoerChoice !== undefined;
+    const chooseDoerId = pendingDoerChoice
+        ? pendingDoerChoice.choice === 'DOER'
+            ? pendingDoerChoice.employee_id
+            : null
+        : task.chosen_doer_id;
     const canChooseDoer = task.can_choose_doer ?? task.planned_at === null;
     const canResolve =
         !!user &&
@@ -276,8 +282,8 @@ export default function WorkspaceTaskDetails({
                         <>
                             <DoerChoiceControls
                                 doerIds={step?.doer_ids ?? []}
-                                chosenDoerId={task.chosen_doer_id}
-                                assigned={task.planned_at !== null}
+                                chosenDoerId={chooseDoerId}
+                                assigned={doerChoicePending || task.planned_at !== null}
                                 readOnly={!canChooseDoer}
                                 disabled={writeDisabled || doerChoicePending}
                                 onChoose={(choice) => onChooseDoer(task.id, choice)}

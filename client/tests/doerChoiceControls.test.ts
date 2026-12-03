@@ -15,7 +15,8 @@ vi.mock('components', () => ({
     ConfirmDialog: () => null,
     EmployeePicker: ({ emptyValueLabel, disabled }: { emptyValueLabel?: string; disabled: boolean }) =>
         createElement('input', { placeholder: emptyValueLabel, disabled }),
-    OptionPicker: () => null,
+    OptionPicker: ({ value, disabled }: { value: string; disabled: boolean }) =>
+        createElement('input', { defaultValue: value, disabled }),
     TooltipButton: ({ label, disabled }: { label: string; disabled: boolean }) =>
         createElement('button', { disabled }, label),
 }));
@@ -47,6 +48,21 @@ describe('Choose Doer controls', () => {
         expect(html).toContain('<input placeholder="Everyone"/>');
         expect(html).toContain('<button disabled="">Everyone</button>');
         expect(html).toContain('<button>Skip</button>');
+    });
+
+    it('renders Everyone as the disabled field value while the assignment is pending', () => {
+        const html = renderToStaticMarkup(
+            createElement(DoerChoiceControls, {
+                assigned: true,
+                chosenDoerId: null,
+                disabled: true,
+                doerIds: ['assigned-doer'],
+                onChoose: vi.fn(),
+            }),
+        );
+
+        expect(html).toContain('<input disabled="" value="Everyone"/>');
+        expect(html.match(/<button disabled="">/g)).toHaveLength(2);
     });
 
     it('keeps pending or read-only actions disabled', () => {

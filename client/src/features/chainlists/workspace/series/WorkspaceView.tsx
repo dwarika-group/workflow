@@ -90,7 +90,7 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
                                 pendingIds.has(task.blueprint_id) ||
                                 pendingIds.has(task.project_id)
                             }
-                            doerChoicePending={pendingDoerChoices.has(task.id)}
+                            pendingDoerChoice={pendingDoerChoices.get(task.id)}
                             step={step}
                             stepNumber={stepIndex + 1}
                             index={index}

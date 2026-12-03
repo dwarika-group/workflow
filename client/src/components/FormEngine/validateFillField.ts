@@ -1,5 +1,5 @@
 import { toMinutes } from './duration';
-import { FORM_RESPONSE_MAX_CHARS } from './FormEngine.model';
+import { FORM_RESPONSE_MAX_CHARS, formatDecimalNumber, isDecimalNumber } from './FormEngine.model';
 import type { DurationUnit } from './duration';
 import type { FormFieldConfig, FieldValue } from './FormEngine.types';
 
@@ -30,7 +30,11 @@ export function validateFillField(field: FormFieldConfig, value: FieldValue): st
     }
 
     if (field.type === 'duration' || field.type === 'number' || field.type === 'serial') {
-        if (!/^\d+$/.test(str)) return fail('Must be a whole number.');
+        if (field.type === 'number' && field.decimal) {
+            if (!isDecimalNumber(str)) return fail('Must be a number.');
+        } else if (!/^\d+$/.test(str)) {
+            return fail('Must be a whole number.');
+        }
         if (field.type === 'number') {
             if (field.minLength !== undefined && str.length < field.minLength)
                 return fail(`Must be at least ${field.minLength} characters.`);
@@ -65,6 +69,9 @@ export const defaultValue = (field: FormFieldConfig): FieldValue => {
     }
     if (field.type === 'options') {
         return (field.options ?? []).map((o) => String(o)).includes(String(field.default)) ? String(field.default) : '';
+    }
+    if (field.type === 'number' && field.decimal && typeof field.default === 'number') {
+        return formatDecimalNumber(field.default);
     }
     return String(field.default);
 };

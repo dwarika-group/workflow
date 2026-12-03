@@ -1,3 +1,4 @@
+import { isDecimalNumber } from 'components/FormEngine/FormEngine.model';
 import type { SettingDef } from 'components';
 
 interface NumericBound {
@@ -49,7 +50,14 @@ export const MAX_OPTIONS = 20;
 export const OPTION_MAX_CHARS = 25;
 
 export const FORM_FIELD_SETTINGS = [
+    { key: 'decimal', name: 'Decimal', description: 'Doers can enter numbers with decimal places' },
     { key: 'required', name: 'Required', description: 'Doers must fill this field before continuing' },
 ] as const satisfies readonly SettingDef[];
 
 export type FormFieldSettingKey = (typeof FORM_FIELD_SETTINGS)[number]['key'];
+
+export const parseOptionalNumericSetting = (value: string): number | undefined =>
+    value.trim() === '' ? undefined : Number(value);
+
+export const isOptionalNumericSettingValid = (value: string, decimal: boolean): boolean =>
+    value.trim() === '' || (decimal ? isDecimalNumber(value.trim()) : Number.isInteger(Number(value)));

@@ -103,7 +103,7 @@ export function FormField({
             value={typeof value === 'string' ? value : ''}
             onChange={(e) =>
                 onChange(
-                    field.type === 'number' || field.type === 'serial'
+                    (field.type === 'number' && !field.decimal) || field.type === 'serial'
                         ? e.target.value.replace(/\D/g, '')
                         : e.target.value,
                 )
@@ -113,7 +113,14 @@ export function FormField({
             slotProps={{
                 htmlInput: {
                     maxLength: FORM_RESPONSE_MAX_CHARS,
-                    inputMode: field.type === 'number' || field.type === 'serial' ? 'numeric' : undefined,
+                    inputMode:
+                        field.type === 'number'
+                            ? field.decimal
+                                ? 'decimal'
+                                : 'numeric'
+                            : field.type === 'serial'
+                              ? 'numeric'
+                              : undefined,
                 },
             }}
         />

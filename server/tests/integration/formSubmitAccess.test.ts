@@ -124,3 +124,34 @@ describe('submitting a project form from the Timeline', () => {
         expect(await rowCount(projectId)).toBe(0);
     });
 });
+
+it('applies decimal settings to Timeline and public form submissions', async () => {
+    const writer = await signin('decimal form writer', 'WRITE');
+    const { blueprintId, projectId } = await projectFor('decimal form', writer.employee.id);
+    const field = { label: 'Quantity', type: 'number', minLength: 1, maxLength: 5, min: -0.5, max: 2.75 };
+    await prisma.pipelineBlueprint.update({
+        where: { id: blueprintId },
+        data: { form: [{ ...field, decimal: true }] },
+    });
+    await upsertProjectFormSetting(projectId, blueprintId, {
+        setting_internal_form_enabled: true,
+        setting_external_form_enabled: true,
+    });
+    const timeline = (data: string) =>
+        writer.call('POST', `/timeline/project/${projectId}/row/create`, {
+            blueprint_id: blueprintId,
+            items: [{ label: field.label, data }],
+        });
+    const publicForm = (data: string) =>
+        fetch(`${baseUrl}/project/${projectId}/blueprint/${blueprintId}/form/create`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify([{ label: field.label, data }]),
+        });
+
+    expect((await timeline('2.76')).status).toBe(400);
+    expect((await timeline('2.75')).status).toBe(201);
+    expect((await publicForm('-0.51')).status).toBe(400);
+    expect((await publicForm('-0.5')).status).toBe(201);
+    expect(await rowCount(projectId)).toBe(2);
+});

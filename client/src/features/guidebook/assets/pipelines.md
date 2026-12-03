@@ -722,7 +722,7 @@ More settings appear depending on the type:
 | Type | Extra settings |
 | --- | --- |
 | `text` | Hint Message, Min Length and Max Length (both required), Regular Expression, Error Message, Default Value |
-| `number` | Hint Message, Min Length and Max Length (both required), Min Value / Max Value, Default Value |
+| `number` | Hint Message, Min Length and Max Length (both required), Min Value / Max Value, Default Value, Decimal |
 | `options` | The list of choices, Default Option |
 | `photos` / `documents` | Min Files / Max Files |
 | `duration` | Default Unit (Minutes, Hours, Days or Months) and Default Value only. See 5.4. |
@@ -740,7 +740,8 @@ Limits on some of these settings:
 
 - A `number` field only accepts digits as you type it in. Anything else is blocked outright. It is not flagged after the fact.
 - Min/Max Value bound the number itself. For example, a value of 5 fails a Min Value of 10.
-- Min/Max Length bound how many digits it can have. For example, 5 fails a Min Length of 2.
+- Turn on **Decimal** to accept values such as 2.5. The minimum, maximum, and default can also include decimal places.
+- Min/Max Length counts characters, including the decimal point and minus sign. For example, 5 fails a Min Length of 2.
 - The two checks are independent. Both apply if set.
 
 ## 5.3 Arranging Fields

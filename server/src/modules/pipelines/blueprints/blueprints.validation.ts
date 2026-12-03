@@ -28,11 +28,12 @@ const formFieldSchema = z
         label: z.string().min(1).max(LABEL_MAX_CHARS),
         type: z.enum(['text', 'number', 'options', 'photos', 'documents', 'duration', 'serial']),
         required: z.boolean().optional(),
+        decimal: z.boolean().optional(),
         regex: z.string().min(1).max(REGEX_MAX_CHARS).optional(),
         error: z.string().min(1).max(200).optional(),
         hint: z.string().min(1).max(HINT_MAX_CHARS).optional(),
-        min: z.number().int().optional(),
-        max: z.number().int().optional(),
+        min: z.number().optional(),
+        max: z.number().optional(),
         minLength: z.number().int().optional(),
         maxLength: z.number().int().optional(),
         options: z
@@ -43,6 +44,22 @@ const formFieldSchema = z
         row: z.number().int().min(1).optional(),
     })
     .strict()
+    .superRefine((field, ctx) => {
+        const allowDecimals = field.type === 'number' && field.decimal === true;
+        if (field.type !== 'number' && field.decimal !== undefined) {
+            ctx.addIssue({ code: 'custom', path: ['decimal'], message: 'Decimal is only allowed for number fields.' });
+        }
+        if (!allowDecimals) {
+            for (const key of ['min', 'max'] as const) {
+                if (field[key] !== undefined && !Number.isInteger(field[key])) {
+                    ctx.addIssue({ code: 'custom', path: [key], message: 'Must be a whole number.' });
+                }
+            }
+            if (field.type === 'number' && typeof field.default === 'number' && !Number.isInteger(field.default)) {
+                ctx.addIssue({ code: 'custom', path: ['default'], message: 'Default must be a whole number.' });
+            }
+        }
+    })
     .refine((field) => !((field.type === 'photos' || field.type === 'documents') && field.row !== undefined), {
         message: 'Row not allowed here.',
         path: ['row'],

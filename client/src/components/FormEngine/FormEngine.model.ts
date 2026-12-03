@@ -15,3 +15,10 @@ export function groupIndicesByRow(form: Pick<FormFieldConfig, 'row'>[]): number[
     });
     return groups;
 }
+
+export const isDecimalNumber = (value: string): boolean =>
+    /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(value) && Number.isFinite(Number(value));
+
+const DECIMAL_FORMAT = new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits: 21 });
+
+export const formatDecimalNumber = (value: number): string => DECIMAL_FORMAT.format(value);

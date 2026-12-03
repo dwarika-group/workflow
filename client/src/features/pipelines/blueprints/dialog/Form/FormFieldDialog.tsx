@@ -93,6 +93,12 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
         setMaxLength,
         required,
         setRequired,
+        decimal,
+        setDecimal,
+        invalidMin,
+        invalidMax,
+        invalidDefault,
+        invalidNumericSettings,
         regex,
         setRegex,
         errorMessage,
@@ -116,22 +122,26 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
 
     const bindings: Record<FormFieldSettingKey, { checked: boolean; onChange: (checked: boolean) => void }> = {
         required: { checked: required, onChange: setRequired },
+        decimal: { checked: decimal, onChange: setDecimal },
     };
 
     const numberInput = (
-        value: number | null,
-        onChange: (v: number | null) => void,
+        value: string,
+        onChange: (v: string) => void,
         fieldLabel: string,
-        placeholder?: string,
-        required?: boolean,
+        placeholder: string,
+        { required = false, allowDecimals = false, invalid = false } = {},
     ) => (
         <TextField
             fullWidth
             required={required}
-            type="number"
+            type={allowDecimals ? 'text' : 'number'}
             label={fieldLabel}
-            value={value ?? ''}
-            onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            error={invalid}
+            helperText={invalid ? (allowDecimals ? 'Enter a number.' : 'Enter a whole number.') : undefined}
+            slotProps={{ htmlInput: { inputMode: allowDecimals ? 'decimal' : 'numeric' } }}
             placeholder={placeholder}
             sx={{
                 '& input[type=number]': { MozAppearance: 'textfield' },
@@ -153,13 +163,18 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                 valid={isFieldsValid([
                     label.trim().length > 0,
                     !existingLabels.includes(label.trim()),
-                    ...(field.type === 'text' ? [min, max] : []),
+                    !invalidNumericSettings,
+                    ...(field.type === 'text' ? [min.trim() !== '', max.trim() !== ''] : []),
                     ...(field.type === 'number' ? [minLength, maxLength] : []),
                     ...(['text', 'number', 'photos', 'documents'].includes(field.type)
-                        ? [min === null || max === null || min <= max]
+                        ? [!min.trim() || !max.trim() || Number(min) <= Number(max)]
                         : []),
                     ...(field.type === 'number'
-                        ? [minLength === null || maxLength === null || minLength <= maxLength]
+                        ? [
+                              Number.isInteger(minLength),
+                              Number.isInteger(maxLength),
+                              minLength === null || maxLength === null || minLength <= maxLength,
+                          ]
                         : []),
                 ])}
                 current={{
@@ -170,6 +185,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                     minLength,
                     maxLength,
                     required,
+                    decimal,
                     regex,
                     errorMessage,
                     textDefault,
@@ -209,18 +225,18 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                     {field.type === 'number' && (
                         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
                             {numberInput(
-                                minLength,
-                                setMinLength,
+                                minLength === null ? '' : String(minLength),
+                                (value) => setMinLength(value === '' ? null : Number(value)),
                                 NUMBER_LENGTH_BOUNDS.min.label,
                                 NUMBER_LENGTH_BOUNDS.min.hint,
-                                true,
+                                { required: true },
                             )}
                             {numberInput(
-                                maxLength,
-                                setMaxLength,
+                                maxLength === null ? '' : String(maxLength),
+                                (value) => setMaxLength(value === '' ? null : Number(value)),
                                 NUMBER_LENGTH_BOUNDS.max.label,
                                 NUMBER_LENGTH_BOUNDS.max.hint,
-                                true,
+                                { required: true },
                             )}
                         </Stack>
                     )}
@@ -235,14 +251,22 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                                 setMin,
                                 NUMERIC_BOUNDS[field.type].min.label,
                                 NUMERIC_BOUNDS[field.type].min.hint,
-                                field.type === 'text',
+                                {
+                                    required: field.type === 'text',
+                                    allowDecimals: field.type === 'number' && decimal,
+                                    invalid: invalidMin,
+                                },
                             )}
                             {numberInput(
                                 max,
                                 setMax,
                                 NUMERIC_BOUNDS[field.type].max.label,
                                 NUMERIC_BOUNDS[field.type].max.hint,
-                                field.type === 'text',
+                                {
+                                    required: field.type === 'text',
+                                    allowDecimals: field.type === 'number' && decimal,
+                                    invalid: invalidMax,
+                                },
                             )}
                         </Stack>
                     )}
@@ -277,7 +301,11 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                             placeholder="eg. John Doe"
                         />
                     )}
-                    {field.type === 'number' && numberInput(numberDefault, setNumberDefault, 'Default Value', 'eg. 3')}
+                    {field.type === 'number' &&
+                        numberInput(numberDefault, setNumberDefault, 'Default Value', 'eg. 3', {
+                            allowDecimals: decimal,
+                            invalid: invalidDefault,
+                        })}
 
                     {field.type === 'options' && (
                         <ContentDialogRowList
@@ -337,7 +365,9 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                     <Box>
                         <SectionLabel>Settings</SectionLabel>
                         <Stack spacing={APP_SPACING}>
-                            {FORM_FIELD_SETTINGS.map((setting) => (
+                            {FORM_FIELD_SETTINGS.filter(
+                                (setting) => setting.key !== 'decimal' || field.type === 'number',
+                            ).map((setting) => (
                                 <SettingToggleRow
                                     key={setting.key}
                                     checked={bindings[setting.key].checked}

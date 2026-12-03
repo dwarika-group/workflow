@@ -515,7 +515,10 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
         }
 
         if (field.type === 'duration' || field.type === 'number' || field.type === 'serial') {
-            if (!/^\d+$/.test(value)) {
+            const allowDecimals = field.type === 'number' && field.decimal === true;
+            const num = Number(value);
+            const numeric = allowDecimals ? /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(value) : /^\d+$/.test(value);
+            if (!numeric || !Number.isFinite(num)) {
                 fail(`${field.label} must be numeric.`);
                 continue;
             }
@@ -525,7 +528,6 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
                 if (field.maxLength !== undefined && value.length > field.maxLength)
                     fail(`${field.label} is too long.`);
             }
-            const num = Number(value);
             if (field.min !== undefined && num < field.min) fail(`${field.label} is too low.`);
             if (field.max !== undefined && num > field.max) fail(`${field.label} is too high.`);
             continue;

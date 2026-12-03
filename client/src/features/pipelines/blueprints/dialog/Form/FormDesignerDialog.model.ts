@@ -1,5 +1,5 @@
 import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
-import { groupIndicesByRow } from 'components/FormEngine';
+import { groupIndicesByRow } from 'components/FormEngine/FormEngine.model';
 import { UNIT_MAX_VALUE } from 'components/FormEngine/duration';
 import { OPTION_MAX_CHARS } from './FormFieldDialog.model';
 
@@ -225,6 +225,16 @@ export function validateForm(
         if (entry.type === 'number' && entry.maxLength === undefined) {
             return { error: `${prefix} "number" fields must have a "maxLength" value.` };
         }
+        if (entry.decimal !== undefined && (entry.type !== 'number' || typeof entry.decimal !== 'boolean')) {
+            return { error: `${prefix} "decimal" must be a boolean on number fields.` };
+        }
+        const allowDecimals = entry.type === 'number' && entry.decimal === true;
+        for (const key of ['min', 'max'] as const) {
+            const value = entry[key];
+            if (value !== undefined && !(allowDecimals ? Number.isFinite(value) : Number.isInteger(value))) {
+                return { error: `${prefix} "${key}" must be a ${allowDecimals ? 'number' : 'whole number'}.` };
+            }
+        }
         if (entry.min !== undefined && entry.max !== undefined && entry.min > entry.max) {
             return { error: `${prefix} "min" cannot be greater than "max".` };
         }
@@ -267,8 +277,11 @@ export function validateForm(
             if (entry.type === 'text' && typeof entry.default !== 'string') {
                 return { error: `${prefix} "text" fields must have a string "default".` };
             }
-            if (entry.type === 'number' && typeof entry.default !== 'number') {
-                return { error: `${prefix} "number" fields must have a numeric "default".` };
+            if (
+                entry.type === 'number' &&
+                !(allowDecimals ? Number.isFinite(entry.default) : Number.isInteger(entry.default))
+            ) {
+                return { error: `${prefix} "default" must be a ${allowDecimals ? 'number' : 'whole number'}.` };
             }
             if (entry.type === 'duration') {
                 const d = entry.default;

@@ -131,6 +131,7 @@ export interface FormField {
     label: string;
     type: 'text' | 'number' | 'options' | 'photos' | 'documents' | 'duration' | 'serial';
     required?: boolean;
+    decimal?: boolean;
     regex?: string;
     error?: string;
     hint?: string;

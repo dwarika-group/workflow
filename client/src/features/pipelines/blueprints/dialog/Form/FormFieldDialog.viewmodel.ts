@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useContentDialogRows } from 'components';
+import { formatDecimalNumber } from 'components/FormEngine/FormEngine.model';
 import type { DurationUnit } from 'components/FormEngine/duration';
 import type { FormFieldConfig } from 'features/pipelines/blueprints/series/BlueprintItem.types';
-import { MAX_OPTIONS } from './FormFieldDialog.model';
+import { isOptionalNumericSettingValid, MAX_OPTIONS, parseOptionalNumericSetting } from './FormFieldDialog.model';
 import type { FormFieldDialogProps } from './FormFieldDialog.types';
 
 interface DirtySnapshot {
     label: string;
     hint: string;
-    min: number | null;
-    max: number | null;
+    min: string;
+    max: string;
     minLength: number | null;
     maxLength: number | null;
     required: boolean;
+    decimal: boolean;
     regex: string;
     errorMessage: string;
     textDefault: string;
-    numberDefault: number | null;
+    numberDefault: string;
     options: (string | number)[];
     optionsDefault: string;
     durationUnit: DurationUnit;
@@ -33,15 +35,16 @@ export function useFormFieldDialogViewModel({
     const [labelError, setLabelError] = useState(false);
     const [labelErrorMessage, setLabelErrorMessage] = useState('');
     const [hint, setHint] = useState('');
-    const [min, setMin] = useState<number | null>(null);
-    const [max, setMax] = useState<number | null>(null);
+    const [min, setMin] = useState('');
+    const [max, setMax] = useState('');
     const [minLength, setMinLength] = useState<number | null>(null);
     const [maxLength, setMaxLength] = useState<number | null>(null);
     const [required, setRequired] = useState(false);
+    const [decimal, setDecimal] = useState(false);
     const [regex, setRegex] = useState('');
     const [errorMessage, setErrorMessage] = useState('');
     const [textDefault, setTextDefault] = useState('');
-    const [numberDefault, setNumberDefault] = useState<number | null>(null);
+    const [numberDefault, setNumberDefault] = useState('');
     const optionsCountRef = useRef(0);
     const optionsRowsApi = useContentDialogRows<string>({
         createRow: () => '',
@@ -56,15 +59,16 @@ export function useFormFieldDialogViewModel({
     const initialRef = useRef<DirtySnapshot>({
         label: '',
         hint: '',
-        min: null,
-        max: null,
+        min: '',
+        max: '',
         minLength: null,
         maxLength: null,
         required: false,
+        decimal: false,
         regex: '',
         errorMessage: '',
         textDefault: '',
-        numberDefault: null,
+        numberDefault: '',
         options: [],
         optionsDefault: '',
         durationUnit: 'HOURS',
@@ -74,15 +78,18 @@ export function useFormFieldDialogViewModel({
     useEffect(() => {
         if (!isOpen || !field) return;
         const nextHint = field.hint ?? '';
-        const nextMin = field.min ?? (field.type === 'text' ? 1 : null);
-        const nextMax = field.max ?? (field.type === 'text' ? 25 : null);
+        const nextDecimal = field.type === 'number' && field.decimal === true;
+        const format = nextDecimal ? formatDecimalNumber : String;
+        const nextMin = field.min === undefined ? (field.type === 'text' ? '1' : '') : format(field.min);
+        const nextMax = field.max === undefined ? (field.type === 'text' ? '25' : '') : format(field.max);
         const nextMinLength = field.minLength ?? (field.type === 'number' ? 1 : null);
         const nextMaxLength = field.maxLength ?? (field.type === 'number' ? 25 : null);
         const nextRequired = field.required === true;
         const nextRegex = field.regex ?? '';
         const nextErrorMessage = field.error ?? '';
         const nextTextDefault = field.type === 'text' && typeof field.default === 'string' ? field.default : '';
-        const nextNumberDefault = field.type === 'number' && typeof field.default === 'number' ? field.default : null;
+        const nextNumberDefault =
+            field.type === 'number' && typeof field.default === 'number' ? format(field.default) : '';
         const nextOptions = field.options && field.options.length > 0 ? field.options.map(String) : [''];
         const nextOptionsDefault = field.type === 'options' && field.default !== undefined ? String(field.default) : '';
         const [nextDurationUnit, nextDurationValue]: [DurationUnit, number | null] =
@@ -99,6 +106,7 @@ export function useFormFieldDialogViewModel({
         setMinLength(nextMinLength);
         setMaxLength(nextMaxLength);
         setRequired(nextRequired);
+        setDecimal(nextDecimal);
         setRegex(nextRegex);
         setErrorMessage(nextErrorMessage);
         setTextDefault(nextTextDefault);
@@ -116,6 +124,7 @@ export function useFormFieldDialogViewModel({
             minLength: nextMinLength,
             maxLength: nextMaxLength,
             required: nextRequired,
+            decimal: nextDecimal,
             regex: nextRegex,
             errorMessage: nextErrorMessage,
             textDefault: nextTextDefault,
@@ -151,6 +160,12 @@ export function useFormFieldDialogViewModel({
         setDurationValue(null);
     };
 
+    const allowDecimals = field?.type === 'number' && decimal;
+    const invalidMin = !isOptionalNumericSettingValid(min, allowDecimals);
+    const invalidMax = !isOptionalNumericSettingValid(max, allowDecimals);
+    const invalidDefault = !isOptionalNumericSettingValid(numberDefault, allowDecimals);
+    const invalidNumericSettings = invalidMin || invalidMax || invalidDefault;
+
     const handleSave = () => {
         const trimmed = label.trim();
         if (trimmed.length === 0) {
@@ -163,31 +178,32 @@ export function useFormFieldDialogViewModel({
             setLabelErrorMessage('A field with this label already exists.');
             return;
         }
-        if (!field) return;
+        if (!field || invalidNumericSettings) return;
 
         const patch: Partial<FormFieldConfig> = { label: trimmed, required };
 
         if (field.type === 'text') {
             patch.hint = hint.trim() || undefined;
-            patch.min = min ?? undefined;
-            patch.max = max ?? undefined;
+            patch.min = parseOptionalNumericSetting(min);
+            patch.max = parseOptionalNumericSetting(max);
             patch.regex = regex.trim() || undefined;
             patch.error = errorMessage.trim() || undefined;
             patch.default = textDefault.trim() || undefined;
         } else if (field.type === 'number') {
+            patch.decimal = decimal || undefined;
             patch.hint = hint.trim() || undefined;
-            patch.min = min ?? undefined;
-            patch.max = max ?? undefined;
+            patch.min = parseOptionalNumericSetting(min);
+            patch.max = parseOptionalNumericSetting(max);
             patch.minLength = minLength ?? undefined;
             patch.maxLength = maxLength ?? undefined;
-            patch.default = numberDefault ?? undefined;
+            patch.default = parseOptionalNumericSetting(numberDefault);
         } else if (field.type === 'options') {
             const cleaned = optionsRowsApi.rows.map((o) => o.trim()).filter((o) => o.length > 0);
             patch.options = cleaned.length > 0 ? cleaned : undefined;
             patch.default = cleaned.includes(optionsDefault) ? optionsDefault : undefined;
         } else if (field.type === 'photos' || field.type === 'documents') {
-            patch.min = min ?? undefined;
-            patch.max = max ?? undefined;
+            patch.min = parseOptionalNumericSetting(min);
+            patch.max = parseOptionalNumericSetting(max);
         } else if (field.type === 'duration') {
             patch.required = true;
             patch.default = durationValue !== null ? [durationUnit, durationValue] : undefined;
@@ -216,6 +232,12 @@ export function useFormFieldDialogViewModel({
         setMaxLength,
         required,
         setRequired,
+        decimal,
+        setDecimal,
+        invalidMin,
+        invalidMax,
+        invalidDefault,
+        invalidNumericSettings,
         regex,
         setRegex,
         errorMessage,

@@ -4,6 +4,7 @@ export interface FormFieldConfig {
     label: string;
     type: FormFieldType;
     required?: boolean;
+    decimal?: boolean;
     regex?: string;
     error?: string;
     hint?: string;

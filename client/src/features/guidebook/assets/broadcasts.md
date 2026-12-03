@@ -130,7 +130,7 @@ Turning it on also:
 | Fortnightly | Once every two weeks |
 | Monthly | Once every month |
 | Quarterly | Once every three months |
-| Half-yearly | Once every six months |
+| Semiannually | Once every six months |
 | Annually | Once every year |
 
 How repeats work:

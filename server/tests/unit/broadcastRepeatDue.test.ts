@@ -65,6 +65,11 @@ describe('getNextRepeatAt', () => {
         expect(isRepeatDue(scheduledAt, 'WEEKLY', executedAt)).toBe(true);
     });
 
+    it('repeats semiannually six calendar months later at the same local time', () => {
+        const start = at('2026-09-21', 10);
+        expect(getNextRepeatAt(start, 'SEMIANNUALLY', start)).toEqual(at('2027-03-21', 10));
+    });
+
     it('is not due on days between weekly repeats', () => {
         vi.useFakeTimers();
         const scheduledAt = at('2026-09-21', 10);

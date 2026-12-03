@@ -36,7 +36,7 @@ const DUE_SELECT = {
 };
 
 const loadBroadcastSchedule = () =>
-    cachedNotificationCheck('broadcasts:schedule', [BROADCAST_SCHEDULE_REVISION], async () => {
+    cachedNotificationCheck('broadcasts:schedule:v6', [BROADCAST_SCHEDULE_REVISION], async () => {
         const rows = await prisma.broadcastMessage.findMany({
             where: {
                 OR: [{ executed_at: null }, { frequency: { not: null }, scheduled_at: { not: null } }],

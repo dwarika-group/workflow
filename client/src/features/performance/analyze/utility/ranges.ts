@@ -9,15 +9,15 @@ export const RANGE_OPTIONS = [
     { value: 'FORTNIGHTLY' as RangeValue, label: 'Fortnightly' },
     { value: 'MONTHLY' as RangeValue, label: 'Monthly' },
     { value: 'QUARTERLY' as RangeValue, label: 'Quarterly' },
-    { value: 'HALF_YEARLY' as RangeValue, label: 'Half-yearly' },
+    { value: 'SEMIANNUALLY' as RangeValue, label: 'Semiannually' },
     { value: 'ANNUALLY' as RangeValue, label: 'Annually' },
 ];
 
 export type RangeOption = (typeof RANGE_OPTIONS)[number];
 
 const QUARTERLY_MONTHS = new Set([0, 3, 6, 9]);
-const SEMESTERLY_MONTHS = new Set([0, 6]);
-export const HIDE_OUTSIDE_MONTH_RANGES = new Set<RangeValue>(['QUARTERLY', 'HALF_YEARLY', 'ANNUALLY']);
+const SEMIANNUAL_MONTHS = new Set([0, 6]);
+export const HIDE_OUTSIDE_MONTH_RANGES = new Set<RangeValue>(['QUARTERLY', 'SEMIANNUALLY', 'ANNUALLY']);
 
 export function buildShouldDisableDate(range: RangeValue) {
     return (date: Dayjs): boolean => {
@@ -33,8 +33,8 @@ export function buildShouldDisableDate(range: RangeValue) {
                 return d !== 1;
             case 'QUARTERLY':
                 return d !== 1 || !QUARTERLY_MONTHS.has(m);
-            case 'HALF_YEARLY':
-                return d !== 1 || !SEMESTERLY_MONTHS.has(m);
+            case 'SEMIANNUALLY':
+                return d !== 1 || !SEMIANNUAL_MONTHS.has(m);
             case 'ANNUALLY':
                 return d !== 1 || m !== 0;
         }
@@ -47,8 +47,8 @@ export function buildShouldDisableMonth(range: RangeValue) {
         switch (range) {
             case 'QUARTERLY':
                 return !QUARTERLY_MONTHS.has(m);
-            case 'HALF_YEARLY':
-                return !SEMESTERLY_MONTHS.has(m);
+            case 'SEMIANNUALLY':
+                return !SEMIANNUAL_MONTHS.has(m);
             case 'ANNUALLY':
                 return m !== 0;
             default:
@@ -77,9 +77,9 @@ export function getDefaultDate(range: RangeValue): Dayjs {
             const qStart = Math.floor(today.month() / 3) * 3;
             return today.startOf('month').month(qStart).subtract(3, 'month');
         }
-        case 'HALF_YEARLY': {
-            const sStart = today.month() >= 6 ? 6 : 0;
-            return today.startOf('month').month(sStart).subtract(6, 'month');
+        case 'SEMIANNUALLY': {
+            const halfStartMonth = today.month() >= 6 ? 6 : 0;
+            return today.startOf('month').month(halfStartMonth).subtract(6, 'month');
         }
         case 'ANNUALLY':
             return today.startOf('year').subtract(1, 'year');

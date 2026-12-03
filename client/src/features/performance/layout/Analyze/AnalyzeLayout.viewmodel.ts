@@ -1,4 +1,5 @@
 import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
+import { normalizeStoredFrequency } from 'utils/storedFrequency';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { Dayjs } from 'dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -78,7 +79,9 @@ export function useAnalyzeLayoutViewModel() {
     const scoped = useScopedStorage();
     const [employee, setEmployee] = useState<Employee | null>(null);
     const [range, setRangeState] = useState<RangeOption>(
-        () => RANGE_OPTIONS.find((o) => o.value === scoped.get(ScopedKey.dialog.range, '')) ?? RANGE_OPTIONS[0],
+        () =>
+            RANGE_OPTIONS.find((o) => o.value === normalizeStoredFrequency(scoped.get(ScopedKey.dialog.range, ''))) ??
+            RANGE_OPTIONS[0],
     );
     const setRange = (rng: RangeOption) => {
         setRangeState(rng);

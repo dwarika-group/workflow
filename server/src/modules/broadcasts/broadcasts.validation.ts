@@ -12,7 +12,7 @@ const listSchema = z.object({
 });
 export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
 
-const frequencyEnum = z.enum(['DAILY', 'WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUALLY']);
+const frequencyEnum = z.enum(['DAILY', 'WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'QUARTERLY', 'SEMIANNUALLY', 'ANNUALLY']);
 
 const createSchema = z
     .object({

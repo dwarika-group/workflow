@@ -22,7 +22,7 @@ const searchSchema = z.object({
 });
 export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' };
 
-const frequencyEnum = z.enum(['DAILY', 'WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUALLY']);
+const frequencyEnum = z.enum(['DAILY', 'WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'QUARTERLY', 'SEMIANNUALLY', 'ANNUALLY']);
 const priorityEnum = z.enum(['HIGH', 'MEDIUM', 'LOW']);
 
 const createItemSchema = z

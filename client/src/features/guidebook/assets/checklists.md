@@ -38,7 +38,7 @@ How the three types compare:
 | --- | --- |
 | Doer | You |
 | Who can create it | You, for yourself |
-| Frequency | Daily, Weekly, Fortnightly, Monthly, Quarterly, Half-yearly, or Annually |
+| Frequency | Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually, or Annually |
 | Verification | None — completing it finishes it |
 | Card options | Discontinue |
 
@@ -134,7 +134,7 @@ Two chips appear at the bottom of the card.
 | Chip | What it shows |
 | --- | --- |
 | **Date chip** | How close the planned date is: "Due today", "1 day left", "3 days left" and so on, or "Overdue" once the date has passed. Hover over it to see the full date. Finished tasks (which appear only in search results) show the full date directly. |
-| **Frequency chip** | "Once" for Unplanned and Delegated tasks. For Repeating tasks, the recurrence label (Daily, Weekly, Fortnightly, Monthly, Quarterly, Half-yearly or Annually). |
+| **Frequency chip** | "Once" for Unplanned and Delegated tasks. For Repeating tasks, the recurrence label (Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually or Annually). |
 
 The frequency chip shows a badge in its top-right corner for higher-priority tasks.
 
@@ -184,7 +184,7 @@ For **Repeating** tasks, select how often the task repeats.
 | Fortnightly | Once every two weeks |
 | Monthly | Once every month |
 | Quarterly | Once every three months |
-| Half-yearly | Once every six months |
+| Semiannually | Once every six months |
 | Annually | Once every year |
 
 For Unplanned and Delegated tasks, the frequency is fixed to **Once**. It cannot be changed.
@@ -405,7 +405,7 @@ The **Repeating blueprint** dialog shows all your active repeating task rules. Y
 The dialog shows:
 
 - **Doer** — your own account, locked and pre-filled. Repeating tasks can belong only to you.
-- **Frequency** — a picker that filters which rules you see. It starts on Daily. You can switch between Daily, Weekly, Fortnightly, Monthly, Quarterly, Half-yearly and Annually. Only rules matching the selected frequency are shown.
+- **Frequency** — a picker that filters which rules you see. It starts on Daily. You can switch between Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually and Annually. Only rules matching the selected frequency are shown.
 - **Task list** — all your active rules for the selected frequency, as read-only fields, ordered by start date, earliest first.
   - The whole list loads at once. The limit is 100 active rules per frequency, so there is nothing more to load.
   - Scroll inside the box if there are many.

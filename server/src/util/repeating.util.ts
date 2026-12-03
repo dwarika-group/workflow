@@ -1,6 +1,6 @@
 import { toZonedUTCDay, zonedDateParts } from './timezone.util';
 
-export type Frequency = 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY';
+export type Frequency = 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'ANNUALLY';
 
 export const FREQUENCY_LABEL: Record<Frequency, string> = {
     DAILY: 'Daily',
@@ -8,7 +8,7 @@ export const FREQUENCY_LABEL: Record<Frequency, string> = {
     FORTNIGHTLY: 'Fortnightly',
     MONTHLY: 'Monthly',
     QUARTERLY: 'Quarterly',
-    HALF_YEARLY: 'Half-yearly',
+    SEMIANNUALLY: 'Semiannually',
     ANNUALLY: 'Annually',
 };
 
@@ -36,7 +36,7 @@ const advanceRepeatDay = (current: Date, frequency: Frequency): void => {
         case 'QUARTERLY':
             current.setUTCMonth(current.getUTCMonth() + 3);
             break;
-        case 'HALF_YEARLY':
+        case 'SEMIANNUALLY':
             current.setUTCMonth(current.getUTCMonth() + 6);
             break;
         case 'ANNUALLY':

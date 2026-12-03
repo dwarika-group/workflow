@@ -902,7 +902,7 @@ Tap the **+** button to open **Create repeating chaintask** and fill in:
 
 | Field | Details |
 | --- | --- |
-| **Frequency** | How often it recurs: Daily, Weekly, Fortnightly, Monthly, Quarterly, Half-yearly or Annually. It is Daily by default. |
+| **Frequency** | How often it recurs: Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually or Annually. It is Daily by default. |
 | **Date** | The date of the first occurrence. Today or later. It cannot be the 29th, 30th or 31st of a month. Those days are greyed out. If today is one of them, the date starts out empty. |
 | **Time** | The time of day each occurrence is scheduled for. You choose from fixed hourly slots (00:00 through 23:00). Each is labelled with the app's time zone. For today, only hours later than the current one are offered. |
 

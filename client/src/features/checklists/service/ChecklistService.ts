@@ -30,7 +30,7 @@ export interface CreateTaskPayload {
     priority: 'HIGH' | 'MEDIUM' | 'LOW';
     doer_id: string;
     planned_at: string;
-    frequency?: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY';
+    frequency?: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'ANNUALLY';
 }
 
 const listQuery = (page: number, filters?: SearchFilters): string => {

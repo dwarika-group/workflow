@@ -230,7 +230,7 @@ export interface SocketChainlistRepeating {
     blueprint: { id: string; name: string };
     project: { id: string; name: string };
     name: string;
-    frequency: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY';
+    frequency: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'ANNUALLY';
     starts_at: string;
     created_at: string;
 }

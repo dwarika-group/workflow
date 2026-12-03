@@ -10,10 +10,10 @@ export const REPEATING_LIST_REVISION_KEY = (employeeId: string): string =>
     `checklists:list:repeating:${employeeId}:revision`;
 
 export const TASK_CACHE_KEY = (assignerId: string, doerId: string, taskId: string): string =>
-    `checklists:tasks:${assignerId}:${doerId}:${taskId}`;
+    `checklists:tasks:v6:${assignerId}:${doerId}:${taskId}`;
 export const TASK_REF_KEY = (taskId: string): string => `checklists:tasks:ref:${taskId}`;
-export const TASK_BY_ASSIGNER_PATTERN = (assignerId: string): string => `checklists:tasks:${assignerId}:*`;
-export const TASK_BY_DOER_PATTERN = (doerId: string): string => `checklists:tasks:*:${doerId}:*`;
+export const TASK_BY_ASSIGNER_PATTERN = (assignerId: string): string => `checklists:tasks:v6:${assignerId}:*`;
+export const TASK_BY_DOER_PATTERN = (doerId: string): string => `checklists:tasks:v6:*:${doerId}:*`;
 
 export const SEARCH_IDS_KEY = (
     employeeId: string,

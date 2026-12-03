@@ -14,7 +14,7 @@ export interface TaskInput {
 
 export interface TaskData {
     doer: Employee[];
-    frequency: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY' | null;
+    frequency: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'ANNUALLY' | null;
     tasks: TaskInput[];
     date: Dayjs | null;
 }

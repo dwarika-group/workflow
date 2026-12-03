@@ -84,7 +84,7 @@ function computeEndDate(range: RangeValue, start: ReturnType<typeof dayjs>): Ret
             return start.endOf('month').startOf('day');
         case 'QUARTERLY':
             return start.add(3, 'month').subtract(1, 'day');
-        case 'HALF_YEARLY':
+        case 'SEMIANNUALLY':
             return start.add(6, 'month').subtract(1, 'day');
         case 'ANNUALLY':
             return start.add(1, 'year').subtract(1, 'day');

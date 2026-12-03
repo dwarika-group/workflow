@@ -1,4 +1,5 @@
 import { STORAGE_KEY_PREFIX } from 'config/storage';
+import { normalizeStoredFrequencyRecord } from 'utils/storedFrequency';
 
 export type IndexedDbStore =
     | 'SystemQueue'
@@ -97,11 +98,16 @@ export async function getRecord<T>(employeeId: string, store: IndexedDbStore, id
     }
 }
 
+const FREQUENCY_STORES = new Set<IndexedDbStore>(['DataBroadcasts', 'DataChecklistRepeating', 'DataPipelineRepeating']);
+
 export async function getAllRecords<T>(employeeId: string, store: IndexedDbStore): Promise<T[]> {
     try {
         const request = (await openDatabase(employeeId)).transaction(store, 'readonly').objectStore(store).getAll();
         return await new Promise<T[]>((resolve) => {
-            request.onsuccess = () => resolve((request.result as T[] | undefined) ?? []);
+            request.onsuccess = () => {
+                const records = (request.result as T[] | undefined) ?? [];
+                resolve(FREQUENCY_STORES.has(store) ? records.map(normalizeStoredFrequencyRecord) : records);
+            };
             request.onerror = () => resolve([]);
         });
     } catch {

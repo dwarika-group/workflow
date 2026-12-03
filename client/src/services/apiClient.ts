@@ -8,6 +8,7 @@ import {
     updateQueuedFailure,
 } from 'services/indexedDb';
 import { newCuid } from 'utils/cuid';
+import { normalizeStoredFrequencyRecord } from 'utils/storedFrequency';
 import { API_ORIGIN, apiUrl } from 'services/apiOrigin';
 
 type BusyListener = () => void;
@@ -845,8 +846,17 @@ class OperationQueueManager {
     }
 
     private async execute(op: StoredOp): Promise<void> {
+        let body = op.body;
+        if (op.endpoint === ApiEndpoint.checklist.create && Array.isArray(body)) {
+            body = body.map(normalizeStoredFrequencyRecord);
+        } else if (
+            op.endpoint === ApiEndpoint.broadcast.create ||
+            op.endpoint === ApiEndpoint.pipeline.createRepeating
+        ) {
+            body = normalizeStoredFrequencyRecord(body);
+        }
         const res = await apiCall(op.endpoint, {
-            body: op.body,
+            body,
             params: op.params,
             query: op.query,
             includeAuth: op.includeAuth,

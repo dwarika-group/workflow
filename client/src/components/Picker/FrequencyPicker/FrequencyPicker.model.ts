@@ -4,7 +4,7 @@ export const FREQUENCY_OPTIONS = [
     { value: 'FORTNIGHTLY', label: 'Fortnightly' },
     { value: 'MONTHLY', label: 'Monthly' },
     { value: 'QUARTERLY', label: 'Quarterly' },
-    { value: 'HALF_YEARLY', label: 'Half-yearly' },
+    { value: 'SEMIANNUALLY', label: 'Semiannually' },
     { value: 'ANNUALLY', label: 'Annually' },
 ] as const;
 

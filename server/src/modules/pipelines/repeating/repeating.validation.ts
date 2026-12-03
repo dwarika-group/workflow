@@ -12,7 +12,7 @@ const REPEATING_FREQUENCY_ENUM = z.enum([
     'FORTNIGHTLY',
     'MONTHLY',
     'QUARTERLY',
-    'HALF_YEARLY',
+    'SEMIANNUALLY',
     'ANNUALLY',
 ]);
 

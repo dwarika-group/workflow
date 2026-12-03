@@ -31,7 +31,7 @@ export interface RepeatingTaskData {
     planned_at: string;
     completed_at: string | null;
     verified_at: string | null;
-    frequency: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY';
+    frequency: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'ANNUALLY';
 }
 
 export type TaskItemData = UnplannedTaskData | DelegatedTaskData | RepeatingTaskData;

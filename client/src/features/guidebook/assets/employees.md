@@ -57,15 +57,15 @@ The window is called *Preview employee*. Choose **Close** when you finish viewin
 The profile uses the same tabs as the create form (Chapter 3):
 
 - **General** always appears.
+- **Settings** and **Permissions** are available when creating or modifying an employee.
 - **Records**, **Account**, **Members** and **Address** each appear only if the employee has data in them.
 - If someone else changes the profile while you have it open, it refreshes by itself.
 
 **Photo and ID card**
 
 - The dot on a profile photo shows whether the person is **Online** (active in the last five minutes), **Idle** (amber, last active five to 15 minutes ago) or **Offline**. Hover to see the status and how long they have been offline, when available. It updates in the profile as well as on the card.
-- Click the employee's photo to see it full size in a **Preview** window. Its **Options** button (top right) has **Download**.
 - **ID Card** appears after **General** once the employee has a photo, name, designation, phone number, email address and blood group. Open the tab to view the digital card.
-- On the **Records** tab, the eye icon on a row opens that row's PDF the same way.
+- On the **Records** tab, the eye icon on a row opens that row's PDF in a preview window.
 
 **Shortcuts**
 
@@ -105,7 +105,7 @@ On the Records, Account, Members and Address tabs:
 Click the avatar to upload a photo. It is optional.
 
 - Allowed types: JPEG or PNG, up to 10 MB.
-- Drag the photo to position it. Zoom with the mouse wheel, a two-finger pinch, or the Zoom slider. Use the circle and grid as guides, then select **Use photo** to return to the employee form.
+- Drag the photo to position it. Zoom with the mouse wheel or a two-finger pinch. Use the circle and grid as guides, then select **Save** to return to the employee form.
 - It is uploaded after the employee is saved, which is after the undo window described in 3.11.
 - If the upload fails (for example, the file is too large), you see an error. The employee is still saved. The form reopens with your photo still attached, so you can retry or choose another.
 

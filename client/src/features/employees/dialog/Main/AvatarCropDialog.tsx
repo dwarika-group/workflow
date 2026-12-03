@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
-import { Box, CircularProgress, Slider, Stack, Typography } from '@mui/material';
+import { Box, CircularProgress, Stack, Typography } from '@mui/material';
 import { ContentDialog, FieldValidity } from 'components';
 import { APP_SPACING } from 'config/theme';
 import { CENTERED_PHOTO, cropAvatar, getPhotoCrop, movePhoto, zoomPhotoAt } from './AvatarCropDialog.model';
@@ -140,8 +140,8 @@ export function AvatarCropDialog({ file, onCancel, onConfirm }: AvatarCropDialog
     return (
         <ContentDialog
             isOpen
-            title="Crop profile photo"
-            confirmLabel="Use photo"
+            title="Profile photo"
+            confirmLabel="Save"
             maxWidth="xs"
             onCancel={onCancel}
             onConfirm={handleConfirm}
@@ -150,9 +150,6 @@ export function AvatarCropDialog({ file, onCancel, onConfirm }: AvatarCropDialog
         >
             <FieldValidity valid={crop !== null} />
             <Stack spacing={APP_SPACING} sx={{ alignItems: 'center' }}>
-                <Typography variant="body2" color="text.secondary">
-                    Drag to position the photo. Scroll or pinch to zoom.
-                </Typography>
                 <Box
                     ref={cropRef}
                     role="group"
@@ -245,31 +242,11 @@ export function AvatarCropDialog({ file, onCancel, onConfirm }: AvatarCropDialog
                         </Box>
                     )}
                 </Box>
-                <Box sx={{ width: '100%', maxWidth: 360 }}>
-                    <Typography variant="body2" id="avatar-crop-zoom">
-                        Zoom
+                {error && (
+                    <Typography role="alert" variant="body2" color="error">
+                        {error}
                     </Typography>
-                    <Slider
-                        aria-labelledby="avatar-crop-zoom"
-                        value={zoom}
-                        min={MIN_ZOOM}
-                        max={MAX_ZOOM}
-                        step={0.05}
-                        disabled={!crop || saving}
-                        onChange={(_, value) => {
-                            if (!photo) return;
-                            setViewport((current) => ({
-                                zoom: value,
-                                position: zoomPhotoAt(photo, current.position, current.zoom, value, CENTERED_PHOTO),
-                            }));
-                        }}
-                    />
-                    {error && (
-                        <Typography role="alert" variant="body2" color="error">
-                            {error}
-                        </Typography>
-                    )}
-                </Box>
+                )}
             </Stack>
         </ContentDialog>
     );

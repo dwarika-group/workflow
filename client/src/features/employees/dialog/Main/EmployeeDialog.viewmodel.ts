@@ -41,7 +41,6 @@ import {
     memberIsBlank,
     memberIsComplete,
     membersIncomplete,
-    avatarUrlToPhotoUrl,
     computeFormErrors,
     recordsIncomplete,
     newAccount,
@@ -52,7 +51,6 @@ import {
     firstErrorTab,
     canShowIdCard,
     parseServerFieldErrors,
-    photoPreviewKey,
     recordPreviewKey,
 } from './EmployeeDialog.model';
 import type { EmployeeDialogProps, TabId } from './EmployeeDialog.types';
@@ -216,7 +214,6 @@ export function useEmployeeDialogViewModel({
         setActiveTab(tab);
     };
 
-    const [avatarPreviewLoading, setAvatarPreviewLoading] = useState(false);
     const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
     const isNestedDialogOpen = isPreviewOpen || avatarCropFile !== null;
     const [recordUploading, setRecordUploading] = useState<Record<number, boolean>>({});
@@ -480,27 +477,6 @@ export function useEmployeeDialogViewModel({
     const confirmRemoveAvatar = () => {
         setAvatarRemoveTarget(false);
         commitRemoveAvatar();
-    };
-
-    const avatarPreviewFiles = useMemo<PreviewFile[]>(
-        () =>
-            form.avatar_url
-                ? [{ url: avatarUrlToPhotoUrl(form.avatar_url), label: 'Profile photo', type: 'photo' }]
-                : [],
-        [form.avatar_url],
-    );
-    const openAvatarPreviewDialog = usePreviewSource(
-        frozenEmployeeId ? photoPreviewKey(frozenEmployeeId) : null,
-        avatarPreviewFiles,
-    );
-
-    const openAvatarPreview = () => {
-        if (!form.avatar_url || !frozenEmployeeId || avatarPreviewLoading) return;
-        scrollPositionRef.current = contentRef.current?.scrollTop ?? 0;
-        setAvatarPreviewLoading(true);
-        openAvatarPreviewDialog()
-            .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load preview') }))
-            .finally(() => setAvatarPreviewLoading(false));
     };
 
     const handleRecordUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -850,7 +826,6 @@ export function useEmployeeDialogViewModel({
         rowServerErrors,
         clearRowServerError,
         checking,
-        avatarPreviewLoading,
         recordUploading,
         recordPreviewLoading,
         pendingRecordIndexes: frozenPendingRecordIndexes,
@@ -872,7 +847,6 @@ export function useEmployeeDialogViewModel({
         avatarRemoveTarget,
         cancelRemoveAvatar,
         confirmRemoveAvatar,
-        openAvatarPreview,
         handleRecordUpload,
         handleRecordRowRemove,
         handleAccountRowRemove,

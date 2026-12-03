@@ -1,4 +1,4 @@
-import { Box, CircularProgress, Divider, InputAdornment, Stack, TextField, Typography } from '@mui/material';
+import { Box, Divider, InputAdornment, Stack, TextField, Typography } from '@mui/material';
 import CameraIcon from '@mui/icons-material/CameraAltTwoTone';
 import DeleteDocIcon from '@mui/icons-material/DeleteTwoTone';
 import { LocalizationProvider, TimeField } from '@mui/x-date-pickers';
@@ -38,12 +38,10 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
         clearError,
         dupErrors,
         clearDupError,
-        avatarPreviewLoading,
         fileInputRef,
         hasPendingFile,
         handleAvatarChange,
         requestRemoveAvatar,
-        openAvatarPreview,
         toggleModule,
         setPermissionType,
         profileAvatarSrc,
@@ -82,16 +80,10 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                     sx={{
                         position: 'relative',
                         display: 'inline-flex',
-                        cursor: isView ? (form.avatar_url ? 'pointer' : 'default') : 'pointer',
+                        cursor: isView ? 'default' : 'pointer',
                         flexShrink: 0,
                     }}
-                    onClick={() => {
-                        if (isView) {
-                            openAvatarPreview();
-                            return;
-                        }
-                        fileInputRef.current?.click();
-                    }}
+                    onClick={isView ? undefined : () => fileInputRef.current?.click()}
                 >
                     <EmployeeAvatar
                         employeeId={frozenEmployeeId || undefined}
@@ -105,21 +97,6 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                             fontSize: '1.4rem',
                         }}
                     />
-                    {isView && avatarPreviewLoading && (
-                        <Box
-                            sx={{
-                                position: 'absolute',
-                                inset: 0,
-                                borderRadius: '50%',
-                                bgcolor: 'rgba(0, 0, 0, 0.4)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                            }}
-                        >
-                            <CircularProgress size={20} sx={{ color: 'common.white' }} />
-                        </Box>
-                    )}
                     {!isView && (
                         <Box
                             sx={{
@@ -483,53 +460,57 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                 </Box>
             </Box>
 
-            <Box>
-                <SectionLabel>Settings</SectionLabel>
-                <Stack spacing={APP_SPACING}>
-                    {EMPLOYEE_SETTINGS.map((setting) => (
-                        <SettingToggleRow
-                            key={setting.key}
-                            checked={bindings[setting.key].checked}
-                            disabled={isView || (setting.key === 'systemOwner' && !actingIsOwner)}
-                            onChange={bindings[setting.key].onChange}
-                            label={setting.name}
-                            description={setting.description}
-                            trailing={hiddenPermissionTypePicker}
-                        />
-                    ))}
-                </Stack>
-            </Box>
-
-            <Box>
-                <SectionLabel>Permissions</SectionLabel>
-                <Stack spacing={APP_SPACING}>
-                    {PERMISSIONS.map((module) => {
-                        const perm = form.permissions.find((p) => p.module === module.id);
-                        const permissionsLocked = form.is_owner;
-                        return (
+            {!isView && (
+                <Box>
+                    <SectionLabel>Settings</SectionLabel>
+                    <Stack spacing={APP_SPACING}>
+                        {EMPLOYEE_SETTINGS.map((setting) => (
                             <SettingToggleRow
-                                key={module.id}
-                                checked={!!perm}
-                                disabled={isView || permissionsLocked}
-                                onChange={() => toggleModule(module.id as Permission['module'])}
-                                label={module.label}
-                                description={module.description}
-                                trailing={
-                                    <OptionPicker<'READ' | 'WRITE'>
-                                        sx={{ width: 112, flexShrink: 0 }}
-                                        disabled={!perm || isView || permissionsLocked}
-                                        options={PERMISSION_TYPE_OPTIONS}
-                                        value={perm?.type ?? 'READ'}
-                                        onChange={(v) => setPermissionType(module.id as Permission['module'], v)}
-                                        label="Type"
-                                        required={!!perm && !isView && !permissionsLocked}
-                                    />
-                                }
+                                key={setting.key}
+                                checked={bindings[setting.key].checked}
+                                disabled={setting.key === 'systemOwner' && !actingIsOwner}
+                                onChange={bindings[setting.key].onChange}
+                                label={setting.name}
+                                description={setting.description}
+                                trailing={hiddenPermissionTypePicker}
                             />
-                        );
-                    })}
-                </Stack>
-            </Box>
+                        ))}
+                    </Stack>
+                </Box>
+            )}
+
+            {!isView && (
+                <Box>
+                    <SectionLabel>Permissions</SectionLabel>
+                    <Stack spacing={APP_SPACING}>
+                        {PERMISSIONS.map((module) => {
+                            const perm = form.permissions.find((p) => p.module === module.id);
+                            const permissionsLocked = form.is_owner;
+                            return (
+                                <SettingToggleRow
+                                    key={module.id}
+                                    checked={!!perm}
+                                    disabled={permissionsLocked}
+                                    onChange={() => toggleModule(module.id as Permission['module'])}
+                                    label={module.label}
+                                    description={module.description}
+                                    trailing={
+                                        <OptionPicker<'READ' | 'WRITE'>
+                                            sx={{ width: 112, flexShrink: 0 }}
+                                            disabled={!perm || permissionsLocked}
+                                            options={PERMISSION_TYPE_OPTIONS}
+                                            value={perm?.type ?? 'READ'}
+                                            onChange={(v) => setPermissionType(module.id as Permission['module'], v)}
+                                            label="Type"
+                                            required={!!perm && !permissionsLocked}
+                                        />
+                                    }
+                                />
+                            );
+                        })}
+                    </Stack>
+                </Box>
+            )}
         </Stack>
     );
 }

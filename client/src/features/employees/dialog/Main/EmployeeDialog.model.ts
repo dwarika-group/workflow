@@ -15,7 +15,6 @@ import type { TabId } from './EmployeeDialog.types';
 
 export const MODULE_ORDER = PERMISSIONS.map((m) => m.id as Permission['module']);
 
-export const photoPreviewKey = (employeeId: string): string => `employee-photo:${employeeId}`;
 export const recordPreviewKey = (recordId: string): string => `employee-record:${recordId}`;
 
 export const MIN_NAME_CHARS = 1;

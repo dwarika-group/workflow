@@ -57,7 +57,7 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
                 onCancel={onCancel}
                 onConfirm={isView ? undefined : handleConfirm}
                 confirmDisabled={checking}
-                fullHeight={showIdCard}
+                sx={showIdCard ? { '& .MuiDialogContent-root': { pb: 0 } } : undefined}
             >
                 <ContentDialogState
                     valid={isFormValid}
@@ -82,7 +82,7 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
                             zIndex: (theme) => theme.zIndex.modal + 1,
                             mx: -1.5,
                             px: 1.5,
-                            mb: APP_SPACING,
+                            mb: showIdCard ? 0 : APP_SPACING,
                             borderBottom: 1,
                             borderColor: 'divider',
                             boxShadow: 'none',
@@ -121,17 +121,14 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
                     </Paper>
                 )}
 
-                {showIdCard ? (
-                    <EmployeeDialogIdCardTab card={idCard} />
-                ) : (
-                    <Box sx={{ width: '100%' }}>
-                        {activeTab === 'general' && <EmployeeDialogGeneralTab vm={vm} />}
-                        {activeTab === 'records' && <EmployeeDialogRecordsTab vm={vm} />}
-                        {activeTab === 'account' && <EmployeeDialogAccountTab vm={vm} />}
-                        {activeTab === 'members' && <EmployeeDialogMembersTab vm={vm} />}
-                        {activeTab === 'address' && <EmployeeDialogAddressTab vm={vm} />}
-                    </Box>
-                )}
+                <Box sx={{ width: '100%' }}>
+                    {activeTab === 'general' && <EmployeeDialogGeneralTab vm={vm} />}
+                    {showIdCard && <EmployeeDialogIdCardTab card={idCard} />}
+                    {activeTab === 'records' && <EmployeeDialogRecordsTab vm={vm} />}
+                    {activeTab === 'account' && <EmployeeDialogAccountTab vm={vm} />}
+                    {activeTab === 'members' && <EmployeeDialogMembersTab vm={vm} />}
+                    {activeTab === 'address' && <EmployeeDialogAddressTab vm={vm} />}
+                </Box>
             </ContentDialog>
             {isOpen && avatarCropFile && (
                 <AvatarCropDialog file={avatarCropFile} onCancel={cancelAvatarCrop} onConfirm={confirmAvatarCrop} />

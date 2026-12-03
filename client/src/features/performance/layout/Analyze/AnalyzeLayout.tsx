@@ -60,15 +60,15 @@ export default function AnalyzeLayout() {
                           show: leaderboardEntries?.length === 0,
                           vector: <EmptyVector />,
                           title: 'No rankings yet',
-                          readModeDescription: 'Daily performance points will appear here',
+                          readModeDescription: 'Top performers will appear here',
                       }
                     : tab === 'ANALYZE' && !result
                       ? {
                             show: true,
                             vector: <EmptyVector />,
                             title: 'Nothing here yet',
-                            readModeDescription: 'Generated reports appear here',
-                            writeModeDescription: 'Tap + to generate a performance report',
+                            readModeDescription: 'Tap + to create a report',
+                            writeModeDescription: 'Tap + to create a report',
                             canWrite,
                         }
                       : tab === 'DETAILS' && displayDetails.length === 0
@@ -76,8 +76,8 @@ export default function AnalyzeLayout() {
                               show: true,
                               vector: <EmptyVector />,
                               title: 'No tasks',
-                              readModeDescription: 'No pending or delayed tasks',
-                              writeModeDescription: 'No pending or delayed tasks',
+                              readModeDescription: 'Disputed tasks will appear here',
+                              writeModeDescription: 'Disputed tasks will appear here',
                               canWrite,
                           }
                         : tab === 'DISCREDITS' && displayDiscredits.length === 0
@@ -85,7 +85,7 @@ export default function AnalyzeLayout() {
                                 show: true,
                                 vector: <EmptyVector />,
                                 title: 'No discredits',
-                                readModeDescription: 'Tap + to add a discredit',
+                                readModeDescription: 'Discredits will appear here',
                                 writeModeDescription: 'Tap + to add a discredit',
                                 canWrite,
                             }

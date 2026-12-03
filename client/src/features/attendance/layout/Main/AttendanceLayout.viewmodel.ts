@@ -420,7 +420,7 @@ export function useAttendanceLayoutViewModel() {
             ? {
                   show: true,
                   title: 'Nothing here yet',
-                  readModeDescription: 'No attendance records for this period',
+                  readModeDescription: 'Records will appear here',
                   writeModeDescription: 'Tap + to create a report',
                   canWrite,
               }
@@ -428,7 +428,7 @@ export function useAttendanceLayoutViewModel() {
               ? {
                     show: true,
                     title: 'Nothing here yet',
-                    readModeDescription: 'Once a leave is logged it will appear here',
+                    readModeDescription: 'Leaves will appear here',
                     writeModeDescription: 'Tap + to create a leave',
                     canWrite,
                 }
@@ -436,7 +436,7 @@ export function useAttendanceLayoutViewModel() {
                 ? {
                       show: true,
                       title: 'Nothing here yet',
-                      readModeDescription: 'No devices have been added yet',
+                      readModeDescription: 'Devices will appear here',
                       writeModeDescription: 'Tap + to create a device',
                       canWrite,
                   }

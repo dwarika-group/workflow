@@ -132,8 +132,8 @@ export default function PipelinesLayout() {
                 title: 'Nothing here yet',
                 readModeDescription:
                     tab === 'REPEATING'
-                        ? 'No repeating chaintasks here yet'
-                        : `No ${activeTabConfig.label.toLowerCase()} here yet`,
+                        ? 'Repeating chaintasks will appear here'
+                        : `${activeTabConfig.label} will appear here`,
                 writeModeDescription:
                     tab === 'REPEATING'
                         ? 'Tap + to create a repeating chaintask'

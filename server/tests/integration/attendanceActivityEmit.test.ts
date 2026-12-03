@@ -23,16 +23,14 @@ vi.mock('core/emitter', async (importOriginal) => ({
 vi.mock('worker_threads', async (importOriginal) => {
     const actual = await importOriginal<typeof import('worker_threads')>();
     const { EventEmitter } = await import('node:events');
+    const { inferAttendance } = await import('modules/attendance/activity/activity.attendance');
     class FakeWorker extends EventEmitter {
         constructor(
             _path: string,
             {
                 workerData,
             }: {
-                workerData: {
-                    employeeId: string;
-                    groups: import('modules/attendance/activity/activity.types').ActivityDateGroup[];
-                };
+                workerData: import('modules/attendance/activity/activity.types').ActivityWorkerInput;
             },
         ) {
             super();
@@ -41,16 +39,9 @@ vi.mock('worker_threads', async (importOriginal) => {
                 this.emit('message', {
                     employeeId: workerData.employeeId,
                     results: ours
-                        ? workerData.groups.map(({ dateKey, points }) => ({
-                              dateKey,
-                              winners:
-                                  points.length >= 2
-                                      ? [points[0]!, points[points.length - 1]!].map(({ id, ts }) => ({
-                                            id,
-                                            center: ts,
-                                        }))
-                                      : null,
-                          }))
+                        ? workerData.groups.map((group) =>
+                              inferAttendance(group, workerData.workingHours, workerData.breakDuration, 2),
+                          )
                         : [],
                 }),
             );
@@ -101,7 +92,7 @@ describe('attendance made overnight from app activity', () => {
         { startTime: '09:00', daysAgo: [1, 1, 1, 1], hours: [8, 9, 17, 18] },
         { startTime: '22:00', daysAgo: [2, 2, 1, 1], hours: [21, 22, 6, 7] },
     ])(
-        'records only the scheduled window starting at $startTime and marks every activity processed',
+        'records early arrivals and overtime for a shift starting at $startTime',
         async ({ startTime, daysAgo, hours }) => {
             vi.useFakeTimers({ toFake: ['Date'] });
             vi.setSystemTime(fromZonedWallClock(new Date('2026-12-02T03:00:00Z')));
@@ -138,8 +129,8 @@ describe('attendance made overnight from app activity', () => {
                 select: { id: true, checked_at: true },
             });
             expect(records.map(({ checked_at }) => checked_at)).toEqual([
-                activity[1]!.created_at,
-                activity[2]!.created_at,
+                activity[0]!.created_at,
+                activity[3]!.created_at,
             ]);
             const sent = emissions
                 .filter((e) => e.event === 'attendance:records:create')
@@ -152,10 +143,10 @@ describe('attendance made overnight from app activity', () => {
                 select: { executed_at: true },
             });
             expect(processed.map(({ executed_at }) => executed_at)).toEqual([
+                activity[0]!.created_at,
                 expect.any(Date),
-                activity[1]!.created_at,
-                activity[2]!.created_at,
                 expect.any(Date),
+                activity[3]!.created_at,
             ]);
             if (ongoingShift) {
                 expect(await prisma.employeeActivity.findUnique({ where: { id: ongoingShift.id } })).toHaveProperty(

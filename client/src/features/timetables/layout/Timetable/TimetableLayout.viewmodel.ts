@@ -542,7 +542,7 @@ export function useTimetableLayoutViewModel() {
             show: true,
             ...ph,
             title: 'Nothing here yet',
-            readModeDescription: 'Once a leave is logged it will appear here',
+            readModeDescription: 'Leaves will appear here',
             writeModeDescription: 'Tap + to create a leave',
         };
     } else if (tab === 'CLOSURES' && filteredClosures.length === 0) {
@@ -550,7 +550,7 @@ export function useTimetableLayoutViewModel() {
             show: true,
             ...ph,
             title: 'Nothing here yet',
-            readModeDescription: 'Once a closure is scheduled it will appear here',
+            readModeDescription: 'Closures will appear here',
             writeModeDescription: 'Tap + to create a closure',
         };
     } else if (tab === 'HOLIDAYS' && filteredHolidays.length === 0) {
@@ -558,26 +558,17 @@ export function useTimetableLayoutViewModel() {
             show: true,
             ...ph,
             title: 'Nothing here yet',
-            readModeDescription: 'No public holidays',
-            writeModeDescription: 'No public holidays',
+            readModeDescription: 'Public holidays will appear here',
+            writeModeDescription: 'Public holidays will appear here',
         };
-    } else if (tab === 'WEEKS') {
-        if (!weekSchedule)
-            placeholder = {
-                show: true,
-                ...ph,
-                title: 'Nothing here yet',
-                readModeDescription: 'No week days',
-                writeModeDescription: 'No week days',
-            };
-        else if (filteredDayCount === 0)
-            placeholder = {
-                show: true,
-                ...ph,
-                title: 'Nothing here yet',
-                readModeDescription: 'No days match your search, try a different term',
-                writeModeDescription: 'No days match your search, try a different term',
-            };
+    } else if (tab === 'WEEKS' && filteredDayCount === 0) {
+        placeholder = {
+            show: true,
+            ...ph,
+            title: 'Nothing here yet',
+            readModeDescription: 'Weekdays will appear here',
+            writeModeDescription: 'Weekdays will appear here',
+        };
     }
 
     const pendingLeaveIds = useMemo(

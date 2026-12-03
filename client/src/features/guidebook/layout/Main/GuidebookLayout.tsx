@@ -30,7 +30,16 @@ export default function GuidebookLayout() {
                 items={menuItems}
                 onClick={handleMenuClick}
             />
-            <PageLayout disableScroll nav={{ tabs, value: tab, onChange: setTab }}>
+            <PageLayout
+                disableScroll
+                nav={{ tabs, value: tab, onChange: setTab }}
+                placeholder={{
+                    show: GUIDES.length === 0,
+                    title: 'Nothing here yet',
+                    readModeDescription:
+                        tab === 'CHANGELOG' ? 'Change logs will appear here' : 'Guidebooks will appear here',
+                }}
+            >
                 <VirtualizedGrid
                     items={GUIDES}
                     minItemWidth={GRID_MIN}

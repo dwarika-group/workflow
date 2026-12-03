@@ -46,7 +46,7 @@ export default function BroadcastLayout() {
                 show: hasLoadedList && tabBroadcasts.length === 0,
                 vector: <EmptyVector />,
                 title: 'Nothing here yet',
-                readModeDescription: 'No broadcasts here yet',
+                readModeDescription: 'Broadcasts will appear here',
                 writeModeDescription: 'Tap + to create a broadcast',
                 canWrite,
             }}

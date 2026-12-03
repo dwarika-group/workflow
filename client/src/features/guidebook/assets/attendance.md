@@ -40,7 +40,7 @@ The device list also has a **System** entry.
 
 - It covers attendance that the app creates by itself from in-app activity. No physical device is involved.
 - Pick it to see those records.
-- System records are created after the day ends.
+- System records are created after the workday ends. Your work schedule helps the app identify breaks and overnight shifts. Early starts and overtime can count, and a day without a clear break has only a check-in and checkout.
 - They are created only for employees who have the **Generate Attendance** setting turned on and enough in-app activity that day.
 
 What the dialog remembers:

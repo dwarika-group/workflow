@@ -61,10 +61,11 @@ export default function ChainlistsLayout() {
     const showPlaceholder = isTimelineTab
         ? noBlueprints || visibleProjects.length === 0 || noProjectSelected
         : blueprintOptions.length === 0 || noBlueprintSelected || workspaceTaskCount === 0;
-    const workspaceEmptyDescription =
-        noBlueprintSelected || blueprintOptions.length === 0
-            ? 'Tap + to select a blueprint'
-            : 'No pending tasks for this blueprint';
+    const emptyDescription = isTimelineTab
+        ? 'Tap + to select a project'
+        : noBlueprintSelected || blueprintOptions.length === 0
+          ? 'Tap + to select a blueprint'
+          : 'Pending tasks will appear here';
 
     return (
         <PageLayout
@@ -72,8 +73,8 @@ export default function ChainlistsLayout() {
                 show: showPlaceholder,
                 vector: <EmptyVector />,
                 title: 'Nothing here yet',
-                readModeDescription: isTimelineTab ? 'Tap + to select a project' : workspaceEmptyDescription,
-                writeModeDescription: isTimelineTab ? 'Tap + to select a project' : workspaceEmptyDescription,
+                readModeDescription: emptyDescription,
+                writeModeDescription: emptyDescription,
                 canWrite,
             }}
             nav={{ tabs: tabsWithBadges, value: tab, onChange: setTab }}

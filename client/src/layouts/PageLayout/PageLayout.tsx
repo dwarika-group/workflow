@@ -106,7 +106,7 @@ export function PageLayout({
                         gap: 3,
                     }}
                 >
-                    <Box sx={imageContainerSx}>{placeholder!.vector}</Box>
+                    {placeholder!.vector && <Box sx={imageContainerSx}>{placeholder!.vector}</Box>}
                     <Box
                         sx={{
                             display: 'flex',

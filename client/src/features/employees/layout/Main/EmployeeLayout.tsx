@@ -48,9 +48,9 @@ export default function EmployeeLayout() {
                 show: displayItems.length === 0,
                 vector: <EmptyVector />,
                 title: 'Nothing here yet',
-                readModeDescription: 'Once an employee is added it will appear here',
+                readModeDescription: 'Employees will appear here',
                 writeModeDescription: 'Tap + to create an employee',
-                canWrite,
+                canWrite: tab === 'ACTIVE' && canWrite,
             }}
             fab={{
                 show: tab === 'ACTIVE' && canWrite,

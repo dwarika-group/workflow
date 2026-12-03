@@ -5,6 +5,7 @@ export interface ActivityPoint {
 
 export interface ActivityDateGroup {
     dateKey: string;
+    scheduledStart: number;
     points: ActivityPoint[];
 }
 

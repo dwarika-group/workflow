@@ -23,7 +23,6 @@ const runWorker = (input: ActivityWorkerInput): Promise<ActivityWorkerResult> =>
 
 export const run = async (): Promise<void> => {
     const now = new Date();
-    const todayKey = toZonedDateKey(now);
     const rows = await findUnexecutedBefore(now);
     if (rows.length === 0) return;
 
@@ -36,51 +35,48 @@ export const run = async (): Promise<void> => {
     await Promise.all(
         [...byEmployee.entries()].map(async ([employeeId, employeeRows]) => {
             const { start_time, working_hours, break_duration } = employeeRows[0]!.employee;
-            const windows = new Map<string, { start: number; end: number }>();
-            const windowFor = (dateKey: string) => {
-                const existing = windows.get(dateKey);
+            const [hour = 0, minute = 0] = start_time.split(':').map(Number);
+            const workingMs = working_hours * 60 * 60 * 1000;
+            const workdays = new Map<string, { scheduledStart: number; closesAt: number }>();
+            const workdayFor = (dateKey: string) => {
+                const existing = workdays.get(dateKey);
                 if (existing) return existing;
-                const [hour = 0, minute = 0] = start_time.split(':').map(Number);
+
                 const wallClock = new Date(`${dateKey}T00:00:00Z`);
                 wallClock.setUTCHours(hour, minute);
-                const start = fromZonedWallClock(wallClock).getTime();
-                const window = { start, end: start + working_hours * 60 * 60 * 1000 };
-                windows.set(dateKey, window);
-                return window;
+                const scheduledStart = fromZonedWallClock(wallClock).getTime();
+                const scheduledEnd = scheduledStart + workingMs;
+                wallClock.setUTCDate(wallClock.getUTCDate() + 1);
+                const nextScheduledStart = fromZonedWallClock(wallClock).getTime();
+                wallClock.setUTCHours(0, 0);
+                const midnight = fromZonedWallClock(wallClock).getTime();
+                // Overnight shifts switch workdays halfway between the expected checkout and the next shift.
+                const closesAt =
+                    scheduledEnd < midnight ? midnight : Math.max(midnight, (scheduledEnd + nextScheduledStart) / 2);
+                const workday = { scheduledStart, closesAt };
+                workdays.set(dateKey, workday);
+                return workday;
             };
 
             const byDate = new Map<string, ActivityDateGroup>();
-            const outsideWindowIds: string[] = [];
             for (const { id, created_at } of employeeRows) {
-                let dateKey = toZonedDateKey(created_at);
+                const calendarDateKey = toZonedDateKey(created_at);
+                const previousDate = new Date(`${calendarDateKey}T00:00:00Z`);
+                previousDate.setUTCDate(previousDate.getUTCDate() - 1);
+                const previousKey = previousDate.toISOString().slice(0, 10);
                 const ts = created_at.getTime();
-                let window = windowFor(dateKey);
-                if (ts < window.start) {
-                    const previousDate = new Date(`${dateKey}T00:00:00Z`);
-                    previousDate.setUTCDate(previousDate.getUTCDate() - 1);
-                    const previousKey = previousDate.toISOString().slice(0, 10);
-                    const previousWindow = windowFor(previousKey);
-                    if (ts >= previousWindow.start && ts <= previousWindow.end) {
-                        dateKey = previousKey;
-                        window = previousWindow;
-                    }
-                }
+                const dateKey = ts < workdayFor(previousKey).closesAt ? previousKey : calendarDateKey;
+                const { scheduledStart, closesAt } = workdayFor(dateKey);
+                if (closesAt > now.getTime()) continue;
 
-                if (dateKey >= todayKey) continue;
-                if (ts < window.start || ts > window.end) {
-                    outsideWindowIds.push(id);
-                    continue;
-                }
-                if (window.end > now.getTime()) continue;
                 let group = byDate.get(dateKey);
                 if (!group) {
-                    group = { dateKey, points: [] };
+                    group = { dateKey, scheduledStart, points: [] };
                     byDate.set(dateKey, group);
                 }
                 group.points.push({ id, ts });
             }
             try {
-                if (outsideWindowIds.length > 0) await markProcessedBatch(outsideWindowIds, now);
                 if (byDate.size === 0) return;
 
                 const { results } = await runWorker({

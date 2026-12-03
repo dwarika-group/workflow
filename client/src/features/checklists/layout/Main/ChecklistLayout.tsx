@@ -10,6 +10,7 @@ export default function ChecklistLayout() {
     useSelectableText(true);
     const {
         user,
+        canWrite,
         tab,
         setTab,
         currentItems,
@@ -40,9 +41,9 @@ export default function ChecklistLayout() {
                 show: currentItems.length === 0,
                 vector: <EmptyVector />,
                 title: 'Nothing here yet',
-                readModeDescription: 'No tasks here yet',
+                readModeDescription: 'Tasks will appear here',
                 writeModeDescription: 'Tap + to create a task',
-                canWrite: true,
+                canWrite: tab !== 'DELEGATED' || canWrite,
             }}
             fab={{
                 show: true,

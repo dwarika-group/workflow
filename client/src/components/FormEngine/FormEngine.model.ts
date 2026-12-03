@@ -1,6 +1,15 @@
 import type { FormFieldConfig } from './FormEngine.types';
 
-export const FORM_RESPONSE_MAX_CHARS = 25;
+export const FORM_TEXT_MAX_CHARS = 100;
+export const FORM_NON_TEXT_MAX_CHARS = 25;
+
+export function getFormResponseMaxChars(field: FormFieldConfig): number {
+    if (field.type === 'text') return Math.max(0, Math.min(field.max ?? FORM_TEXT_MAX_CHARS, FORM_TEXT_MAX_CHARS));
+    if (field.type === 'number') {
+        return Math.max(0, Math.min(field.maxLength ?? FORM_NON_TEXT_MAX_CHARS, FORM_NON_TEXT_MAX_CHARS));
+    }
+    return FORM_NON_TEXT_MAX_CHARS;
+}
 
 export function groupIndicesByRow(form: Pick<FormFieldConfig, 'row'>[]): number[][] {
     const groups: number[][] = [];

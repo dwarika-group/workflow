@@ -155,3 +155,38 @@ it('applies decimal settings to Timeline and public form submissions', async () 
     expect((await publicForm('-0.5')).status).toBe(201);
     expect(await rowCount(projectId)).toBe(2);
 });
+
+it('enforces the configured text length up to 100 in Timeline and public form submissions', async () => {
+    const writer = await signin('text form writer', 'WRITE');
+    const { blueprintId, projectId } = await projectFor('text limits', writer.employee.id);
+    const setLimit = (max: number) =>
+        prisma.pipelineBlueprint.update({
+            where: { id: blueprintId },
+            data: { form: [{ label: 'Name', type: 'text', min: 1, max, required: true }] },
+        });
+    await setLimit(100);
+    await upsertProjectFormSetting(projectId, blueprintId, {
+        setting_internal_form_enabled: true,
+        setting_external_form_enabled: true,
+    });
+    const timeline = (length: number) =>
+        writer.call('POST', `/timeline/project/${projectId}/row/create`, {
+            blueprint_id: blueprintId,
+            items: [{ label: 'Name', data: 'x'.repeat(length) }],
+        });
+    const publicForm = (length: number) =>
+        fetch(`${baseUrl}/project/${projectId}/blueprint/${blueprintId}/form/create`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify([{ label: 'Name', data: 'x'.repeat(length) }]),
+        });
+
+    expect((await timeline(100)).status).toBe(201);
+    expect((await publicForm(100)).status).toBe(201);
+    expect((await timeline(101)).status).toBe(422);
+    expect((await publicForm(101)).status).toBe(422);
+    await setLimit(40);
+    expect((await timeline(41)).status).toBe(400);
+    expect((await publicForm(41)).status).toBe(400);
+    expect(await rowCount(projectId)).toBe(2);
+});

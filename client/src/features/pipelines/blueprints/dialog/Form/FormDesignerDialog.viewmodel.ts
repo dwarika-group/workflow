@@ -5,6 +5,7 @@ import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import { useDialogSourceSync, useRowMenu } from 'components';
 import type { OptionMenuItem } from 'components';
 import { groupIndicesByRow } from 'components/FormEngine';
+import { FORM_TEXT_MAX_CHARS } from 'components/FormEngine/FormEngine.model';
 import { useToastContext } from 'providers/ToastProvider';
 import { stableStringify } from 'utils/stableStringify';
 import {
@@ -38,7 +39,7 @@ const APPEND_LABEL: Record<AppendableFieldType, string> = {
 };
 const DEFAULT_OPTIONS = ['Apple', 'Banana', 'Cherry'];
 const FIELD_DEFAULTS: Record<AppendableFieldType, Partial<FormFieldConfig>> = {
-    text: { hint: 'eg. John Doe', min: 1, max: 25 },
+    text: { hint: 'eg. John Doe', min: 1, max: FORM_TEXT_MAX_CHARS },
     number: { hint: 'eg. 3', min: 1, max: 100, minLength: 1, maxLength: 25 },
     options: { options: DEFAULT_OPTIONS },
     photos: { min: 1, max: 6 },

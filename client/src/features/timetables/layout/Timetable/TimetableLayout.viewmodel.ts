@@ -1,7 +1,7 @@
 import { searchKeywords } from 'utils/searchKeywords';
 import { useSelectableText } from 'hooks/useSelectableText';
 import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
-import { useState, useEffect, useMemo, useCallback, useRef, startTransition } from 'react';
+import { useState, useEffect, useMemo, useCallback, startTransition } from 'react';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useIdSet } from 'hooks/useIdSet';
 import dayjs from 'utils/dayjs';
@@ -10,6 +10,7 @@ import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useAuthContext, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
+import { MIN_BUSY_MS } from 'providers/LayoutProvider/LayoutProvider.model';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { PlaceholderConfig } from 'providers/LayoutProvider';
@@ -114,11 +115,8 @@ export function useTimetableLayoutViewModel() {
         return () => setHistorySource(null);
     }, [page, tab, activeTabConfig, setEnabled, setHintText, setHistorySource]);
 
-    const hasOpenedRef = useRef(false);
     useEffect(() => {
-        if (page !== 'TIMETABLES' || hasOpenedRef.current) return;
-        hasOpenedRef.current = true;
-        setFakeBusy();
+        if (page === 'TIMETABLES') setFakeBusy(MIN_BUSY_MS);
     }, [page, setFakeBusy]);
 
     useEffect(() => {
@@ -331,14 +329,14 @@ export function useTimetableLayoutViewModel() {
     };
 
     const handleAddClosure = (entries: CustomTimetable[]) => {
-        if (entries.length === 0) return;
+        if (!user || entries.length === 0) return;
         setCustomDialogOpen(false);
         setCustomDialogInitialData(undefined);
 
         const now = Date.now();
         const tempItems: ClosureItem[] = entries.map((e, i) => ({
             id: `temp_closure_${now + i}`,
-            employee_id: user?.id,
+            employee_id: user.id,
             note: e.note,
             date: e.date,
             status: e.status,

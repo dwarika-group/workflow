@@ -3,6 +3,7 @@ import { Button, LinearProgress, Paper, Snackbar, Typography } from '@mui/materi
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import { TooltipButton } from 'components';
 import { fadeUp, fadeDown } from 'config/theme';
+import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
 import {
     ANDROID_NAVIGATION_INSET,
     BOTTOM_NAV_HEIGHT,
@@ -45,7 +46,10 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                         open
                         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
                         sx={{
-                            zIndex: (theme) => theme.zIndex.snackbar + 2,
+                            zIndex: (theme) => ({
+                                xs: theme.zIndex.modal - 1,
+                                [DESKTOP_BREAKPOINT]: theme.zIndex.snackbar + 2,
+                            }),
                             left: { xs: FAB_GAP_MOBILE, md: FAB_GAP },
                             right: { xs: FAB_GAP_MOBILE, md: 'auto' },
                             bottom: {

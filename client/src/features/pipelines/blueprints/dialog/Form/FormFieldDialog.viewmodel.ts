@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useContentDialogRows } from 'components';
-import { formatDecimalNumber } from 'components/FormEngine/FormEngine.model';
+import { FORM_TEXT_MAX_CHARS, formatDecimalNumber } from 'components/FormEngine/FormEngine.model';
 import type { DurationUnit } from 'components/FormEngine/duration';
 import type { FormFieldConfig } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { isOptionalNumericSettingValid, MAX_OPTIONS, parseOptionalNumericSetting } from './FormFieldDialog.model';
@@ -81,7 +81,8 @@ export function useFormFieldDialogViewModel({
         const nextDecimal = field.type === 'number' && field.decimal === true;
         const format = nextDecimal ? formatDecimalNumber : String;
         const nextMin = field.min === undefined ? (field.type === 'text' ? '1' : '') : format(field.min);
-        const nextMax = field.max === undefined ? (field.type === 'text' ? '25' : '') : format(field.max);
+        const nextMax =
+            field.max === undefined ? (field.type === 'text' ? String(FORM_TEXT_MAX_CHARS) : '') : format(field.max);
         const nextMinLength = field.minLength ?? (field.type === 'number' ? 1 : null);
         const nextMaxLength = field.maxLength ?? (field.type === 'number' ? 25 : null);
         const nextRequired = field.required === true;
@@ -162,7 +163,8 @@ export function useFormFieldDialogViewModel({
 
     const allowDecimals = field?.type === 'number' && decimal;
     const invalidMin = !isOptionalNumericSettingValid(min, allowDecimals);
-    const invalidMax = !isOptionalNumericSettingValid(max, allowDecimals);
+    const maxTextLengthExceeded = field?.type === 'text' && Number(max) > FORM_TEXT_MAX_CHARS;
+    const invalidMax = maxTextLengthExceeded || !isOptionalNumericSettingValid(max, allowDecimals);
     const invalidDefault = !isOptionalNumericSettingValid(numberDefault, allowDecimals);
     const invalidNumericSettings = invalidMin || invalidMax || invalidDefault;
 
@@ -236,6 +238,7 @@ export function useFormFieldDialogViewModel({
         setDecimal,
         invalidMin,
         invalidMax,
+        maxTextLengthExceeded,
         invalidDefault,
         invalidNumericSettings,
         regex,

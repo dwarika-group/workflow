@@ -584,8 +584,8 @@ model TimetableHoliday {
 
 model TimetableClosure {
   id          String          @id() @default(cuid())
-  employee_id String?
-  employee    Employee?       @relation("EmployeeTimetableClosures", fields: [employee_id], references: [id], onDelete: SetNull)
+  employee_id String
+  employee    Employee        @relation("EmployeeTimetableClosures", fields: [employee_id], references: [id])
   note        String          @db.VarChar(100)
   status      TimetableStatus @default(CLOSED)
   date        DateTime        @db.Date()

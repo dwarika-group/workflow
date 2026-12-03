@@ -82,3 +82,35 @@ it('disables each selected item only until its delay and any request have finish
     await vi.advanceTimersByTimeAsync(0);
     expect(render().map((item) => !!item.disabled)).toEqual([false, false, false]);
 });
+
+it('delays opted-in submenu actions while keeping the selected item open', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', { setTimeout, innerWidth: 400 });
+    const anchor = { getBoundingClientRect: () => ({ left: 10, right: 100 }) } as HTMLElement;
+    const onClick = vi.fn<OptionMenuProps['onClick']>();
+    const props: OptionMenuProps = {
+        depth: 1,
+        delayNestedActions: true,
+        anchor,
+        setAnchor: vi.fn(),
+        items: [{ id: 'append-row', label: 'Row', keepOpen: true }],
+        onClick,
+    };
+    type MenuItem = ReactElement<{ disabled?: boolean; onClick: (event: { currentTarget: HTMLElement }) => void }>;
+    const render = () => {
+        hooks.cursor = 0;
+        const [popover] = OptionMenu(props).props.children as [
+            ReactElement<{ children: ReactElement<{ children: MenuItem[] }> }>,
+        ];
+        return popover.props.children.props.children[0]!.props;
+    };
+
+    render().onClick({ currentTarget: anchor });
+    expect(render().disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(onClick).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onClick).toHaveBeenCalledWith(props.items[0], expect.any(Promise));
+    expect(render().disabled).toBe(false);
+    expect(props.setAnchor).not.toHaveBeenCalled();
+});

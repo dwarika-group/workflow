@@ -4,6 +4,7 @@ import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import { ContentDialog, ContentDialogState, ContentDialogRowList, isFieldsValid, OptionPicker } from 'components';
 import { SectionLabel, SettingToggleRow, TooltipButton } from 'components';
 import { UNIT_OPTIONS, VALUE_OPTIONS } from 'components/FormEngine/duration';
+import { FORM_TEXT_MAX_CHARS } from 'components/FormEngine/FormEngine.model';
 import { LABEL_MAX_CHARS, HINT_MAX_CHARS, ERROR_MAX_CHARS, REGEX_MAX_CHARS } from './FormDesignerDialog.model';
 import {
     NUMERIC_BOUNDS,
@@ -97,6 +98,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
         setDecimal,
         invalidMin,
         invalidMax,
+        maxTextLengthExceeded,
         invalidDefault,
         invalidNumericSettings,
         regex,
@@ -130,7 +132,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
         onChange: (v: string) => void,
         fieldLabel: string,
         placeholder: string,
-        { required = false, allowDecimals = false, invalid = false } = {},
+        { required = false, allowDecimals = false, invalid = false, message = '' } = {},
     ) => (
         <TextField
             fullWidth
@@ -140,7 +142,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
             value={value}
             onChange={(e) => onChange(e.target.value)}
             error={invalid}
-            helperText={invalid ? (allowDecimals ? 'Enter a number.' : 'Enter a whole number.') : undefined}
+            helperText={invalid ? message || (allowDecimals ? 'Enter a number.' : 'Enter a whole number.') : undefined}
             slotProps={{ htmlInput: { inputMode: allowDecimals ? 'decimal' : 'numeric' } }}
             placeholder={placeholder}
             sx={{
@@ -266,6 +268,9 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                                     required: field.type === 'text',
                                     allowDecimals: field.type === 'number' && decimal,
                                     invalid: invalidMax,
+                                    message: maxTextLengthExceeded
+                                        ? `Enter ${FORM_TEXT_MAX_CHARS} or less.`
+                                        : undefined,
                                 },
                             )}
                         </Stack>
@@ -299,6 +304,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                             value={textDefault}
                             onChange={(e) => setTextDefault(e.target.value)}
                             placeholder="eg. John Doe"
+                            slotProps={{ htmlInput: { maxLength: FORM_TEXT_MAX_CHARS } }}
                         />
                     )}
                     {field.type === 'number' &&

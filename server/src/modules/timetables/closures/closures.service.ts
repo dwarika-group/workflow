@@ -67,7 +67,7 @@ export const fetchClosures = async (
     });
 
     return {
-        closures: items.map((item) => ({ ...item, employee_id: item.employee_id ?? null })),
+        closures: items,
         pagination,
     };
 };
@@ -122,10 +122,7 @@ const ensureClosureOfficeOpen = async (date: Date): Promise<void> => {
     if (closed) throw err(`Office already closed on ${date.toISOString().slice(0, 10)}.`, 409);
 };
 
-export const createClosures = async (
-    items: CreateClosureItem[],
-    employeeId: string | null = null,
-): Promise<CreateClosuresResult> => {
+export const createClosures = async (items: CreateClosureItem[], employeeId: string): Promise<CreateClosuresResult> => {
     const entries = items.map((item) => ({ ...item, date: toUTCDateOnly(item.date) }));
     const today = toZonedUTCDay(new Date());
     if (entries.some(({ date }) => !isInPlanningDateRange(date, today))) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);

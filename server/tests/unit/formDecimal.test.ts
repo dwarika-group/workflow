@@ -22,3 +22,10 @@ describe('decimal form definition validation', () => {
         ).toBe(false);
     });
 });
+
+it('accepts text bounds and hints up to 100 characters in Blueprint configuration', () => {
+    const field = { type: 'text', label: 'Name', min: 2, max: 100, hint: 'x'.repeat(100) };
+    expect(iFormUpdate.schema.safeParse({ form: [field] }).success).toBe(true);
+    expect(iFormUpdate.schema.safeParse({ form: [{ ...field, max: 101 }] }).success).toBe(false);
+    expect(iFormUpdate.schema.safeParse({ form: [{ ...field, hint: 'x'.repeat(101) }] }).success).toBe(false);
+});

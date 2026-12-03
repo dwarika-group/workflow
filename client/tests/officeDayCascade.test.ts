@@ -5,7 +5,7 @@ import type { ClosureItem, DayStatus, LeaveItem } from 'features/timetables/shar
 const today = '2026-11-09';
 const leave = (id: string, date: string, status: LeaveItem['status']) => ({ id, date, status }) as LeaveItem;
 const closure = (id: string, date: string, status: ClosureItem['status']) =>
-    ({ id, date, status, note: '' }) as ClosureItem;
+    ({ id, date, status, employee_id: 'employee', note: '' }) as ClosureItem;
 const onDates =
     (status: DayStatus, ...dates: string[]) =>
     (date: string) =>

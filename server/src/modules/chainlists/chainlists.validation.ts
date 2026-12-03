@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
+import { FORM_TEXT_MAX_CHARS } from 'modules/pipelines/blueprints/blueprints.constants';
 import { FORM_PASSWORD_MAX_CHARS, FORM_PASSWORD_MIN_CHARS, FORM_PASSWORD_PATTERN } from './timeline/timeline.constants';
 
 const attachmentFilename = z.string().regex(/^\d{26}\.(webp|pdf)$/);
@@ -34,13 +35,13 @@ export const iFormAttachmentBlueprintFileParam: ValidationSchema = {
     type: 'params',
 };
 
-const FORM_RESPONSE_MAX_CHARS = 25;
+export const FORM_NON_TEXT_MAX_CHARS = 25;
 
 export const formDataSchema = z
     .array(
         z.object({
             label: z.string().min(1).max(50),
-            data: z.union([z.string().max(FORM_RESPONSE_MAX_CHARS), z.array(z.string().max(500)).max(20)]),
+            data: z.union([z.string().max(FORM_TEXT_MAX_CHARS), z.array(z.string().max(500)).max(20)]),
         }),
     )
     .min(1)

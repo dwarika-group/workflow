@@ -1,5 +1,5 @@
 import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
-import { groupIndicesByRow } from 'components/FormEngine/FormEngine.model';
+import { FORM_TEXT_MAX_CHARS, groupIndicesByRow } from 'components/FormEngine/FormEngine.model';
 import { UNIT_MAX_VALUE } from 'components/FormEngine/duration';
 import { OPTION_MAX_CHARS } from './FormFieldDialog.model';
 
@@ -7,7 +7,7 @@ export const MAX_FORM_FIELDS = 10;
 export const LABEL_MAX_CHARS = 25;
 export const ERROR_MAX_CHARS = 200;
 export const REGEX_MAX_CHARS = 300;
-export const HINT_MAX_CHARS = 25;
+export const HINT_MAX_CHARS = 100;
 
 export const ALLOWED_TYPES: FormFieldType[] = [
     'text',
@@ -25,7 +25,7 @@ export const countedFieldCount = (fields: FormFieldConfig[]): number =>
     fields.filter((f) => COUNTED_TYPES.includes(f.type)).length;
 
 export const DEFAULT_FORM_TEMPLATE: FormFieldConfig[] = [
-    { label: 'Name', type: 'text', required: true, row: 1, min: 1, max: 50 },
+    { label: 'Name', type: 'text', required: true, row: 1, min: 1, max: FORM_TEXT_MAX_CHARS },
 ];
 
 const DRAGGABLE_TYPES: FormFieldType[] = ['text', 'number', 'options'];
@@ -219,6 +219,9 @@ export function validateForm(
         if (entry.type === 'text' && entry.max === undefined) {
             return { error: `${prefix} "text" fields must have a "max" value.` };
         }
+        if (entry.type === 'text' && (entry.max ?? 0) > FORM_TEXT_MAX_CHARS) {
+            return { error: `${prefix} "max" cannot exceed ${FORM_TEXT_MAX_CHARS} for a text field.` };
+        }
         if (entry.type === 'number' && entry.minLength === undefined) {
             return { error: `${prefix} "number" fields must have a "minLength" value.` };
         }
@@ -276,6 +279,13 @@ export function validateForm(
             }
             if (entry.type === 'text' && typeof entry.default !== 'string') {
                 return { error: `${prefix} "text" fields must have a string "default".` };
+            }
+            if (
+                entry.type === 'text' &&
+                typeof entry.default === 'string' &&
+                entry.default.length > FORM_TEXT_MAX_CHARS
+            ) {
+                return { error: `${prefix} "default" cannot exceed ${FORM_TEXT_MAX_CHARS} characters.` };
             }
             if (
                 entry.type === 'number' &&
@@ -350,14 +360,13 @@ export function validateForm(
 }
 
 const LEGACY_TEXT_MIN = 1;
-const LEGACY_TEXT_MAX = 25;
 const LEGACY_NUMBER_MIN_LENGTH = 1;
 const LEGACY_NUMBER_MAX_LENGTH = 25;
 
 export function backfillLegacyFieldBounds(fields: FormFieldConfig[]): FormFieldConfig[] {
     return fields.map((f) => {
         if (f.type === 'text') {
-            return { ...f, min: f.min ?? LEGACY_TEXT_MIN, max: f.max ?? LEGACY_TEXT_MAX };
+            return { ...f, min: f.min ?? LEGACY_TEXT_MIN, max: f.max ?? FORM_TEXT_MAX_CHARS };
         }
         if (f.type === 'number') {
             return {

@@ -13,6 +13,7 @@ import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables';
 import { TableKit } from '@tiptap/extension-table';
 import Image from '@tiptap/extension-image';
 import { isSafeNoteLink, isSafeNoteImage, MAX_NOTE_TABLE_ROWS, removeEmptyMiddleOrderedItem } from './NoteEditor.model';
+import { NoteSyntaxHighlighting } from './noteSyntaxHighlighting';
 
 declare module '@tiptap/core' {
     interface Commands<ReturnType> {
@@ -203,6 +204,7 @@ export function noteExtensions() {
             },
         }),
         Highlight,
+        NoteSyntaxHighlighting,
         NoteLinkUnderline,
         Subscript,
         Superscript,

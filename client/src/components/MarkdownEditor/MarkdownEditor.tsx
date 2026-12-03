@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Box } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import { INPUT_HINT_COLOR } from 'config/theme';
 import MarkdownBody from './MarkdownBody';
 import { createMarkdownComponents } from './markdownComponents';
 import { continueList, markdownSx } from './MarkdownEditor.model';
@@ -26,7 +27,7 @@ const centeredPlaceholderSx = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    color: 'text.disabled',
+    color: INPUT_HINT_COLOR,
 } as const;
 
 const withHardBreaks = (text: string): string => text.replace(/([^\n])\n(?!\n)/g, '$1  \n');
@@ -119,7 +120,7 @@ export default function MarkdownEditor({
                 placeholderAlign === 'center' ? (
                     <Box sx={centeredPlaceholderSx}>{placeholder}</Box>
                 ) : (
-                    <Box sx={{ color: 'text.disabled' }}>{placeholder}</Box>
+                    <Box sx={{ color: INPUT_HINT_COLOR }}>{placeholder}</Box>
                 )
             ) : null}
         </Box>

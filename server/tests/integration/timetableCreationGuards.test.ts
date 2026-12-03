@@ -4,7 +4,7 @@ import { redis } from 'config/cache.config';
 import { invalidateOffice, invalidateLeave } from 'util/office.util';
 import { createLeaves, modifyLeave } from 'modules/timetables/leaves/leaves.service';
 import {
-    createClosures,
+    createClosures as createClosuresAsEmployee,
     dropClosuresIdsCache,
     fetchClosures,
     modifyClosure,
@@ -14,6 +14,9 @@ import { timetableDateSchema, timetableNoteSchema } from 'modules/timetables/tim
 import { findAllWeeks, updateWeekRow } from 'modules/timetables/weeks/weeks.model';
 import { createTasks, postponeTask } from 'modules/checklists/checklists.service';
 import { pickEmployees } from '../fixtures';
+
+const createClosures = async (items: Parameters<typeof createClosuresAsEmployee>[0], employeeId?: string) =>
+    createClosuresAsEmployee(items, employeeId ?? (await pickEmployees(1))[0]!.id);
 
 const createdLeaveIds: string[] = [];
 const createdClosureIds: string[] = [];

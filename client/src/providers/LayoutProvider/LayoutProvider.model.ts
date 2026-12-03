@@ -4,6 +4,7 @@ import { blend } from '@mui/system';
 import { APP_SPACING } from 'config/theme';
 import { shortenText } from 'utils/name';
 import type { SearchFilters } from './LayoutProvider.types';
+import { busySignal } from 'services/apiClient';
 
 export const APPBAR_HEIGHT = 64;
 export const APPBAR_HEIGHT_MOBILE = 56;
@@ -15,6 +16,11 @@ export const appBarBackground = ({ palette }: Theme): string =>
         : palette.primary.main;
 
 export const MIN_BUSY_MS = 3000;
+
+export function startFakeAppBarBusy(ms = 1000) {
+    const release = busySignal.push();
+    setTimeout(release, ms);
+}
 
 export const BOTTOM_NAV_HEIGHT = 56;
 export const BOTTOM_NAV_PADDING_MOBILE = 16;

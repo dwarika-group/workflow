@@ -19,7 +19,15 @@ const ACTION_DELAY_MS = 500;
 const MENU_WIDTH = 200;
 const VIEWPORT_MARGIN = 16;
 
-export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose, depth = 0 }: OptionMenuProps) {
+export default function OptionMenu({
+    anchor,
+    setAnchor,
+    items,
+    onClick,
+    onClose,
+    depth = 0,
+    delayNestedActions,
+}: OptionMenuProps) {
     const nested = depth > 0;
     const frozenItems = useFrozenWhileOpen(items, !!anchor);
     const actionRef = useRef<PopoverActions>(null);
@@ -53,7 +61,7 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
 
     const selectItem = async (item: OptionMenuItem) => {
         if (!anchor || item.disabled || item.loading || isItemPending(item.id)) return;
-        if (nested) {
+        if (nested && !delayNestedActions) {
             await onClick(item, Promise.resolve());
             return;
         }
@@ -203,6 +211,7 @@ export default function OptionMenu({ anchor, setAnchor, items, onClick, onClose,
             {anchor && submenu && submenuItem?.items && (
                 <OptionMenu
                     depth={depth + 1}
+                    delayNestedActions={delayNestedActions}
                     anchor={submenu.anchor}
                     setAnchor={(next) => {
                         if (!next) {

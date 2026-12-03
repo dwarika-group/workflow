@@ -5,8 +5,8 @@ import type { LeaveItem } from 'features/timetables/shared/utility/types';
 import type { LeaveItemRecordProps } from 'features/timetables/leave/record/LeaveItemRecord.types';
 
 vi.mock('components', () => ({ OptionMenu: () => null }));
-vi.mock('features/timetables/leave/series', () => ({
-    LeaveItem: ({ item, disabled }: { item: LeaveItem; disabled: boolean }) =>
+vi.mock('features/timetables/shared/series/EmployeeTimetableItem', () => ({
+    EmployeeTimetableItem: ({ item, disabled }: { item: LeaveItem; disabled: boolean }) =>
         createElement('button', { id: item.id, disabled }),
 }));
 vi.mock('features/timetables/shared/series', () => ({

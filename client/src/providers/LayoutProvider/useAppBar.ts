@@ -5,6 +5,7 @@ import type { ModuleId } from 'routes/NavigationContext';
 import type { SearchHistoryModule } from 'hooks/useSearchHistory';
 import type { SearchFilters, ModuleSearchConfig } from './LayoutProvider.types';
 import { busySignal } from 'services/apiClient';
+import { startFakeAppBarBusy } from './LayoutProvider.model';
 import { subscribeQuery, getStoreQuery } from './queryStore';
 
 type FilterOpts = { persistent?: boolean; year?: boolean };
@@ -90,10 +91,8 @@ export function useAppBar(moduleId: ModuleId) {
     const setBusyMode = useCallback(() => busySignal.push(), []);
 
     const setFakeBusy = useCallback(
-        (ms = 1000) => {
-            if (pageRef.current !== moduleId) return;
-            const release = busySignal.push();
-            setTimeout(release, ms);
+        (ms?: number) => {
+            if (pageRef.current === moduleId) startFakeAppBarBusy(ms);
         },
         [moduleId],
     );

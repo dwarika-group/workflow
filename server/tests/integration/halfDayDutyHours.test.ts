@@ -26,12 +26,12 @@ describe('duty hours on a half day', () => {
 
     it('uses only the first half of the working hours when the office has a half day', async () => {
         const day = farDay();
+        const employee = await createEmployee(scope, 'office half');
         const closure = await prisma.timetableClosure.create({
-            data: { note: 'Half day test', status: 'HALF_DAY', date: day },
+            data: { employee_id: employee.id, note: 'Half day test', status: 'HALF_DAY', date: day },
             select: { id: true },
         });
         closureIds.push(closure.id);
-        const employee = await createEmployee(scope, 'office half');
 
         const halfDays = await loadHalfDays(day);
 

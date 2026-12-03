@@ -16,6 +16,8 @@ import {
 import type { PublicFormMessage, PublicFormTarget } from 'core/socket';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { broadcastNewWorkspaceTasks } from './workspace/workspace.service';
+import { FORM_TEXT_MAX_CHARS } from 'modules/pipelines/blueprints/blueprints.constants';
+import { FORM_NON_TEXT_MAX_CHARS } from './chainlists.validation';
 import {
     findBlueprintDoerIds,
     findChainlistsWriteEmployeeIds,
@@ -500,6 +502,16 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
             failures.push(`${field.label} must contain text.`);
             continue;
         }
+        const responseLimit =
+            field.type === 'text'
+                ? Math.max(0, Math.min(field.max ?? FORM_TEXT_MAX_CHARS, FORM_TEXT_MAX_CHARS))
+                : field.type === 'number'
+                  ? Math.max(0, Math.min(field.maxLength ?? FORM_NON_TEXT_MAX_CHARS, FORM_NON_TEXT_MAX_CHARS))
+                  : FORM_NON_TEXT_MAX_CHARS;
+        if (entry.data.length > responseLimit) {
+            fail(`${field.label} is too long.`);
+            continue;
+        }
         const value = entry.data.trim();
 
         if (isFieldRequired(field) && value.length === 0) {
@@ -525,8 +537,6 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
             if (field.type === 'number') {
                 if (field.minLength !== undefined && value.length < field.minLength)
                     fail(`${field.label} is too short.`);
-                if (field.maxLength !== undefined && value.length > field.maxLength)
-                    fail(`${field.label} is too long.`);
             }
             if (field.min !== undefined && num < field.min) fail(`${field.label} is too low.`);
             if (field.max !== undefined && num > field.max) fail(`${field.label} is too high.`);
@@ -534,7 +544,6 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
         }
 
         if (field.min !== undefined && value.length < field.min) fail(`${field.label} is too short.`);
-        if (field.max !== undefined && value.length > field.max) fail(`${field.label} is too long.`);
         if (field.regex) {
             try {
                 if (!new RegExp(field.regex).test(value)) fail(`${field.label} has invalid format.`);

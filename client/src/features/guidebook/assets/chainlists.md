@@ -385,7 +385,7 @@ Open the options menu on the project card. What you see depends on your access a
 The form works the same way in **Form submit**, on the public link and in the Pipelines preview.
 
 - A `number` field accepts only digits as you type.
-- Each answer is limited to 25 characters. A field can have a shorter limit, and its **Required** and pattern rules still apply.
+- Text answers can be up to 100 characters. The Blueprint sets each field's minimum and maximum, and its **Required** and pattern rules still apply.
 
 Photos and documents stay on your device until you submit.
 

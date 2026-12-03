@@ -31,9 +31,16 @@ describe('getSpecialTooltip', () => {
         expect(
             tip({ kind: 'leave', ...leave({ id: 'l', date: '2026-09-01', status: 'HALF_DAY', note: 'Doctor' }) }),
         ).toBe('Half Day: Doctor');
-        expect(tip({ kind: 'closure', id: 'c', date: '2026-09-01', status: 'CLOSED', note: 'Maintenance' })).toBe(
-            'Closed: Maintenance',
-        );
+        expect(
+            tip({
+                kind: 'closure',
+                id: 'c',
+                employee_id: 'employee',
+                date: '2026-09-01',
+                status: 'CLOSED',
+                note: 'Maintenance',
+            }),
+        ).toBe('Closed: Maintenance');
     });
 
     it("uses a holiday's name as its reason", () => {
@@ -79,8 +86,8 @@ describe('buildDisplayRows', () => {
             leave({ id: 'l-other', date: '2020-02-13', employee_id: 'someone-else' }),
         ];
         const closures: ClosureItem[] = [
-            { id: 'c1', date: '2020-02-12', status: 'CLOSED', note: 'loses to the leave' },
-            { id: 'c2', date: '2020-02-14', status: 'HALF_DAY', note: 'beats the holiday' },
+            { id: 'c1', employee_id: 'employee', date: '2020-02-12', status: 'CLOSED', note: 'loses to the leave' },
+            { id: 'c2', employee_id: 'employee', date: '2020-02-14', status: 'HALF_DAY', note: 'beats the holiday' },
         ];
         const holidays: HolidayItem[] = [
             { id: 'h1', date: '2020-02-14', status: 'CLOSED', name: 'loses to the closure' },
@@ -136,6 +143,7 @@ describe('buildAttendanceCsv', () => {
             row('2026-09-03', [punch('IN', '09:00')], {
                 kind: 'closure',
                 id: 'c',
+                employee_id: 'employee',
                 date: '2026-09-03',
                 status: 'CLOSED',
                 note: 'He said "ok"',
@@ -195,8 +203,8 @@ describe('summarizeAttendance', () => {
                 leave({ id: 'l-duty', date: d(7), status: 'ON_DUTY' }),
             ],
             [
-                { id: 'c-full', date: d(10), status: 'CLOSED', note: 'closed' },
-                { id: 'c-half', date: d(11), status: 'HALF_DAY', note: 'half' },
+                { id: 'c-full', employee_id: 'employee', date: d(10), status: 'CLOSED', note: 'closed' },
+                { id: 'c-half', employee_id: 'employee', date: d(11), status: 'HALF_DAY', note: 'half' },
             ],
             [
                 { id: 'h-full', date: d(9), status: 'CLOSED', name: 'worked on a holiday' },

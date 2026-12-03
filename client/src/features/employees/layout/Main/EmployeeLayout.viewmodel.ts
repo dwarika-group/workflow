@@ -7,6 +7,7 @@ import { useIdSet } from 'hooks/useIdSet';
 import { useAuthContext, useModulePermission, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
+import { MIN_BUSY_MS } from 'providers/LayoutProvider/LayoutProvider.model';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { Employee, EmployeeFormData } from 'providers/EmployeeProvider';
@@ -77,11 +78,8 @@ export function useEmployeeLayoutViewModel() {
 
     if (page === 'EMPLOYEES') register({ searchEnabled: true, hint: 'Search employees…' });
 
-    const hasOpenedRef = useRef(false);
     useEffect(() => {
-        if (page !== 'EMPLOYEES' || hasOpenedRef.current) return;
-        hasOpenedRef.current = true;
-        setFakeBusy();
+        if (page === 'EMPLOYEES') setFakeBusy(MIN_BUSY_MS);
     }, [page, setFakeBusy]);
 
     useEffect(() => {

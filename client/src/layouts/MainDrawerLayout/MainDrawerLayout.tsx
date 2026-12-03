@@ -23,7 +23,13 @@ import { useAuthContext, useMyPermissions, hasModuleAccess } from 'providers/Aut
 import { EmployeeAvatar, OptionMenu, TooltipButton } from 'components';
 import { useNavigationContext, MODULES } from 'routes/NavigationContext';
 import { useMenuContext } from 'providers/MenuProvider';
-import { avatarSx, shortenAppBarTitle, shortenAppBarSubtitle } from 'providers/LayoutProvider/LayoutProvider.model';
+import {
+    avatarSx,
+    MIN_BUSY_MS,
+    shortenAppBarTitle,
+    shortenAppBarSubtitle,
+    startFakeAppBarBusy,
+} from 'providers/LayoutProvider/LayoutProvider.model';
 import { DEFAULT_OFFLINE_LOCK, OFFLINE_LOCK_OPTIONS } from 'providers/PinProvider/pinLock';
 import type { OfflineLock } from 'providers/PinProvider/pinLock';
 import { DRAWER_WIDTH, paperSx } from './MainDrawerLayout.model';
@@ -87,6 +93,9 @@ export default memo(function MainDrawerLayout({
                             <ListItemButton
                                 selected={page === item.id}
                                 onClick={() => {
+                                    if (page === item.id && (page === 'EMPLOYEES' || page === 'TIMETABLES')) {
+                                        startFakeAppBarBusy(MIN_BUSY_MS);
+                                    }
                                     navigate(item.id);
                                     if (!isDesktop) onClose();
                                 }}

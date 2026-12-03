@@ -237,7 +237,7 @@ Use the **Order** filter to sort closures by date.
 | **Newest** | Shows the latest dates first |
 | **Oldest** | Shows the earliest dates first |
 
-Closure cards show who declared the closure when that information is available. Search by creator, note, status or date. To copy a note, select text in it and press **Ctrl+A** or **Cmd+A** to select the whole note.
+Closure cards show the employee who declared the closure. The upgrade assigns older closures with no recorded creator to one randomly selected employee. Search by creator, note, status or date. To copy a note, select text in it and press **Ctrl+A** or **Cmd+A** to select the whole note.
 
 ---
 

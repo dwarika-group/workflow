@@ -1,5 +1,5 @@
 import { toMinutes } from './duration';
-import { FORM_RESPONSE_MAX_CHARS, formatDecimalNumber, isDecimalNumber } from './FormEngine.model';
+import { getFormResponseMaxChars, formatDecimalNumber, isDecimalNumber } from './FormEngine.model';
 import type { DurationUnit } from './duration';
 import type { FormFieldConfig, FieldValue } from './FormEngine.types';
 
@@ -18,9 +18,8 @@ export function validateFillField(field: FormFieldConfig, value: FieldValue): st
         return '';
     }
 
-    if (typeof value === 'string' && value.length > FORM_RESPONSE_MAX_CHARS) {
-        return `Must be at most ${FORM_RESPONSE_MAX_CHARS} characters.`;
-    }
+    const maxLength = getFormResponseMaxChars(field);
+    if (typeof value === 'string' && value.length > maxLength) return fail(`Must be at most ${maxLength} characters.`);
     const str = typeof value === 'string' ? value.trim() : '';
     if (required && str.length === 0) return fail('This field is required.');
     if (str.length === 0) return '';
@@ -35,19 +34,14 @@ export function validateFillField(field: FormFieldConfig, value: FieldValue): st
         } else if (!/^\d+$/.test(str)) {
             return fail('Must be a whole number.');
         }
-        if (field.type === 'number') {
-            if (field.minLength !== undefined && str.length < field.minLength)
-                return fail(`Must be at least ${field.minLength} characters.`);
-            if (field.maxLength !== undefined && str.length > field.maxLength)
-                return fail(`Must be at most ${field.maxLength} characters.`);
-        }
+        if (field.type === 'number' && field.minLength !== undefined && str.length < field.minLength)
+            return fail(`Must be at least ${field.minLength} characters.`);
         if (field.min !== undefined && Number(str) < field.min) return fail(`Must be at least ${field.min}.`);
         if (field.max !== undefined && Number(str) > field.max) return fail(`Must be at most ${field.max}.`);
         return '';
     }
 
     if (field.min !== undefined && str.length < field.min) return fail(`Must be at least ${field.min} characters.`);
-    if (field.max !== undefined && str.length > field.max) return fail(`Must be at most ${field.max} characters.`);
     if (field.regex) {
         let matches = true;
         try {

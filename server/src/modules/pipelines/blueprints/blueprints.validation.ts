@@ -4,6 +4,7 @@ import {
     MAX_FORM_FIELDS,
     LABEL_MAX_CHARS,
     HINT_MAX_CHARS,
+    FORM_TEXT_MAX_CHARS,
     REGEX_MAX_CHARS,
     OPTION_MAX_CHARS,
     MAX_BLUEPRINTS,
@@ -84,6 +85,10 @@ const formFieldSchema = z
         message: 'Max value is required.',
         path: ['max'],
     })
+    .refine((field) => field.type !== 'text' || (field.max ?? 0) <= FORM_TEXT_MAX_CHARS, {
+        message: `Max cannot exceed ${FORM_TEXT_MAX_CHARS} for a text field.`,
+        path: ['max'],
+    })
     .refine((field) => !(field.type === 'number' && field.minLength === undefined), {
         message: 'Min length is required.',
         path: ['minLength'],
@@ -116,6 +121,14 @@ const formFieldSchema = z
         message: 'Default must be text.',
         path: ['default'],
     })
+    .refine(
+        (field) =>
+            field.type !== 'text' || typeof field.default !== 'string' || field.default.length <= FORM_TEXT_MAX_CHARS,
+        {
+            message: `Default text cannot exceed ${FORM_TEXT_MAX_CHARS} characters.`,
+            path: ['default'],
+        },
+    )
     .refine((field) => !(field.type === 'number' && field.default !== undefined && typeof field.default !== 'number'), {
         message: 'Default must be a number.',
         path: ['default'],

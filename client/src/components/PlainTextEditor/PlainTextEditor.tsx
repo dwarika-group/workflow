@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box';
 import type { KeyboardEvent, RefObject, WheelEvent } from 'react';
 import type { SxProps, Theme } from '@mui/material/styles';
+import { INPUT_HINT_COLOR } from 'config/theme';
 
 interface PlainTextEditorProps {
     content: string;
@@ -107,7 +108,7 @@ export default function PlainTextEditor({
                 (placeholder && (
                     <Box
                         sx={{
-                            color: 'text.disabled',
+                            color: INPUT_HINT_COLOR,
                             ...(placeholderAlign === 'center'
                                 ? {
                                       display: 'flex',

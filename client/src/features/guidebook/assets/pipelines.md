@@ -669,7 +669,7 @@ To design it:
 1. Open a blueprint's options menu.
 2. Select **Form**. The **Form designer** opens.
 
-Saving goes through the usual undo toast. Form answers are limited to 25 characters in preview and on submission. A field can require a shorter answer.
+Saving goes through the usual undo toast. Text answers can be up to 100 characters in preview and on submission. Each text field uses the minimum and maximum set in the designer.
 
 The designer has two modes. You switch between them with the button at the top right.
 
@@ -731,7 +731,7 @@ Limits on some of these settings:
 
 | Setting | Limit or meaning |
 | --- | --- |
-| Hint Message | Placeholder text. Up to 25 characters. |
+| Hint Message | Placeholder text. Up to 100 characters. |
 | Regular Expression | Optional. 1 to 300 characters when supplied. |
 | Error Message | Up to 200 characters. It is shown instead of the standard message whenever the field fails a check. A check fails when the field is left blank, is too short or too long, or does not match the pattern. |
 | The list of choices | Up to 20 choices, each 1 to 25 characters. Press **Enter** to add another. |

@@ -66,6 +66,16 @@ const lightConfig = DEFAULT_LIGHT_CONFIG;
 const darkConfig = DEFAULT_DARK_CONFIG;
 const MuiLink = { defaultProps: { color: 'text.secondary' } };
 
+export const INPUT_HINT_COLOR = 'var(--app-input-hint)';
+const inputPlaceholder = { color: INPUT_HINT_COLOR, WebkitTextFillColor: INPUT_HINT_COLOR, opacity: 1 } as const;
+const MuiInputBase = {
+    styleOverrides: {
+        input: {
+            '&::placeholder': inputPlaceholder,
+        },
+    },
+};
+
 export const fadeUp = keyframes`
     from { opacity: 0; transform: translateY(12px); }
     to { opacity: 1; transform: translateY(0); }
@@ -93,6 +103,9 @@ const MuiPickersOutlinedInput = {
         root: ({ theme }: { theme: Theme }) => ({
             '&.Mui-disabled *': {
                 color: theme.palette.text.disabled,
+            },
+            '&.Mui-disabled .MuiPickersSectionList-sectionContent[aria-valuetext="Empty"]': {
+                color: INPUT_HINT_COLOR,
             },
         }),
     },
@@ -148,6 +161,7 @@ export const light = createTheme({
         },
         MuiAutocomplete,
         MuiAvatar,
+        MuiInputBase,
         MuiLink,
         MuiPickersOutlinedInput,
     },
@@ -169,6 +183,7 @@ export const dark = createTheme({
     components: {
         MuiAutocomplete,
         MuiAvatar,
+        MuiInputBase,
         MuiLink,
         MuiPickersOutlinedInput,
     },
@@ -178,6 +193,8 @@ export const globalCss = (theme: Theme) =>
     ({
         '*': { userSelect: 'none', scrollbarWidth: 'none' },
         'input, textarea, [contenteditable="true"]': { userSelect: 'text', WebkitUserSelect: 'text' },
+        'input::placeholder, textarea::placeholder': inputPlaceholder,
+        '.MuiPickersSectionList-sectionContent[aria-valuetext="Empty"]': { color: INPUT_HINT_COLOR },
         '*::-webkit-scrollbar': { display: 'none' },
         '::selection': { backgroundColor: 'var(--app-selection)' },
         '[draggable="true"]': { WebkitTouchCallout: 'none' },
@@ -188,6 +205,7 @@ export const globalCss = (theme: Theme) =>
         html: {
             touchAction: 'manipulation',
             '--app-selection': alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.45 : 0.33),
+            '--app-input-hint': theme.palette.text.secondary,
         },
         body: { touchAction: 'pan-x pan-y' },
     }) as const;

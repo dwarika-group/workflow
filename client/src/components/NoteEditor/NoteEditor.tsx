@@ -494,6 +494,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                 <EditorContent editor={editor} />
             </Box>
             <OptionMenu
+                delayNestedActions
                 anchor={tableMenuAnchor}
                 setAnchor={setTableMenuAnchor}
                 onClose={(reason) => {

@@ -4,7 +4,7 @@ import { OptionPicker } from 'components';
 import { PhotosField } from './PhotosField';
 import { DocumentsField } from './DocumentsField';
 import { DurationField } from './DurationField';
-import { FORM_RESPONSE_MAX_CHARS } from '../FormEngine.model';
+import { getFormResponseMaxChars } from '../FormEngine.model';
 import type { FormFieldConfig, FieldValue } from '../FormEngine.types';
 
 export interface FormFieldProps {
@@ -112,7 +112,7 @@ export function FormField({
             helperText={error}
             slotProps={{
                 htmlInput: {
-                    maxLength: FORM_RESPONSE_MAX_CHARS,
+                    maxLength: getFormResponseMaxChars(field),
                     inputMode:
                         field.type === 'number'
                             ? field.decimal

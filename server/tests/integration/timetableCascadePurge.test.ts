@@ -2,11 +2,14 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
 import { invalidateOffice } from 'util/office.util';
 import { createLeaves } from 'modules/timetables/leaves/leaves.service';
-import { createClosures } from 'modules/timetables/closures/closures.service';
+import { createClosures as createClosuresAsEmployee } from 'modules/timetables/closures/closures.service';
 import { modifyHoliday } from 'modules/timetables/holidays/holidays.service';
 import { modifyWeek } from 'modules/timetables/weeks/weeks.service';
 import { findAllWeeks } from 'modules/timetables/weeks/weeks.model';
 import { pickEmployees } from '../fixtures';
+
+const createClosures = async (items: Parameters<typeof createClosuresAsEmployee>[0]) =>
+    createClosuresAsEmployee(items, (await pickEmployees(1))[0]!.id);
 
 const createdLeaveIds: string[] = [];
 const createdClosureIds: string[] = [];
@@ -144,7 +147,12 @@ describe('existing closures are wiped when a holiday or week-off is later added 
         const holidays = await Promise.all(
             dates.map(async (date, index) => {
                 const closure = await prisma.timetableClosure.create({
-                    data: { note: 'Pre-existing closure', date, status: index === 0 ? 'CLOSED' : 'HALF_DAY' },
+                    data: {
+                        employee_id: employee!.id,
+                        note: 'Pre-existing closure',
+                        date,
+                        status: index === 0 ? 'CLOSED' : 'HALF_DAY',
+                    },
                 });
                 createdClosureIds.push(closure.id);
                 const leave = await prisma.timetableLeave.create({
@@ -277,7 +285,12 @@ describe('cascades only reach today and later', () => {
         ]);
         createdLeaveIds.push(...leaves.map((l) => l.id));
         const pastClosure = await prisma.timetableClosure.create({
-            data: { note: 'past closure on this weekday', date: onWeekday(PAST, day, 1), status: 'HALF_DAY' },
+            data: {
+                employee_id: pastEmp!.id,
+                note: 'past closure on this weekday',
+                date: onWeekday(PAST, day, 1),
+                status: 'HALF_DAY',
+            },
         });
         createdClosureIds.push(pastClosure.id);
         const created = await createClosures([

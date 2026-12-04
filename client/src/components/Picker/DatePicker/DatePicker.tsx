@@ -31,16 +31,19 @@ export function DatePicker({
     onOpen: callerOnOpen,
     onClose: callerOnClose,
     onDelete,
+    onRangeChange,
     deleteLabel = 'Delete',
     deleteDisabled = false,
     ...props
 }: DatePickerProps) {
-    const { callerTextField, restSlotProps, suppressed, handleOpen, handleClose } = useDatePickerViewModel({
-        slotProps: callerSlotProps,
-        open: controlledOpen,
-        onOpen: callerOnOpen,
-        onClose: callerOnClose,
-    });
+    const { callerTextField, restSlotProps, suppressed, handleOpen, handleClose, rangeProps, rangeStart } =
+        useDatePickerViewModel({
+            slotProps: callerSlotProps,
+            open: controlledOpen,
+            onOpen: callerOnOpen,
+            onClose: callerOnClose,
+            onRangeChange,
+        });
 
     const openPickerButtonWithDelete = useMemo(
         () =>
@@ -64,7 +67,16 @@ export function DatePicker({
     );
 
     return (
-        <LocalizationProvider dateAdapter={AdapterDayjs} localeText={{ okButtonLabel: 'Save', ...localeText }}>
+        <LocalizationProvider
+            dateAdapter={AdapterDayjs}
+            localeText={{
+                okButtonLabel: 'Save',
+                ...(onRangeChange && {
+                    datePickerToolbarTitle: rangeStart ? 'Select an end date' : 'Select a start date',
+                }),
+                ...localeText,
+            }}
+        >
             <MobileDatePicker
                 format={format}
                 label={label}
@@ -84,6 +96,7 @@ export function DatePicker({
                     ...restSlotProps,
                     dialog: {
                         sx: dialogZIndexSx,
+                        ...(onRangeChange && { onClose: handleClose }),
                         slotProps: {
                             paper: { sx: suppressed ? hiddenDialogSx : {} },
                             backdrop: { sx: suppressed ? hiddenDialogSx : {} },
@@ -93,6 +106,7 @@ export function DatePicker({
                 onOpen={handleOpen}
                 onClose={handleClose}
                 {...props}
+                {...rangeProps}
             />
         </LocalizationProvider>
     );

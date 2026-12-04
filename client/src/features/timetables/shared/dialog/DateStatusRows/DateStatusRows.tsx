@@ -4,7 +4,6 @@ import type { Dayjs } from 'dayjs';
 import { OptionPicker, DatePicker, ContentDialogRowList, useContentDialogField } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import { APP_SPACING } from 'config/theme';
-import { DateStatusRangePicker } from './DateStatusRangePicker';
 import type { DateStatusRow, DateStatusRowsState } from './useDateStatusRows';
 
 interface StatusOption<S extends string> {
@@ -84,9 +83,10 @@ function DateStatusRowItem<S extends string>({
                 {...fieldErrorProps(serverErrors, 'status', false, '')}
             />
             {onRangeChange ? (
-                <DateStatusRangePicker {...datePickerProps} onRangeChange={onRangeChange} />
+                <DatePicker key="range" {...datePickerProps} onRangeChange={onRangeChange} />
             ) : (
                 <DatePicker
+                    key="single"
                     {...datePickerProps}
                     value={row.date}
                     disablePast={disablePast}

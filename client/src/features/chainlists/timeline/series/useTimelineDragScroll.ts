@@ -17,6 +17,7 @@ const interactiveSelector = [
     '.MuiFormControl-root',
     'span:has(> button, > span > button)',
     '[data-timeline-no-drag]',
+    '[data-fields-scrollable="false"]',
     SELECTABLE_TEXT_SELECTOR,
 ].join(', ');
 

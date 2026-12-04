@@ -1,4 +1,3 @@
-import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremiumTwoTone';
 import { ContentCard } from 'components';
 import { VirtualizedGrid } from 'layouts';
 import { PERFORMANCE_CARD_GRID_MIN } from 'features/performance/shared/PerformanceGrid.model';
@@ -24,17 +23,7 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
                     primaryText={entry.name}
                     secondaryText={entry.designation}
                     leftChip={{ label: `#${entry.rank}` }}
-                    rightChip={{
-                        label: String(entry.points),
-                        badge:
-                            entry.rank === 1
-                                ? {
-                                      content: <WorkspacePremiumIcon sx={{ fontSize: 14 }} />,
-                                      color: 'warning',
-                                      label: 'First place',
-                                  }
-                                : undefined,
-                    }}
+                    rightChip={{ label: String(entry.points) }}
                 />
             )}
         />

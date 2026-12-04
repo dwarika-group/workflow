@@ -12,7 +12,7 @@ import {
     selectableTimelineCellSx,
 } from './ProjectTaskRow.model';
 import { useRowStartCardViewModel } from './RowStartCard.viewmodel';
-import { useFieldsScroll } from './useFieldsScroll';
+import { fieldsDragScrollSx, useFieldsScroll } from './useFieldsScroll';
 import type { RowStartCardProps } from './RowStartCard.types';
 
 const rotatedSerialSx = {
@@ -29,7 +29,7 @@ export default memo(function RowStartCard({
     onRemoveRow,
     writeDisabled,
 }: RowStartCardProps) {
-    const { fieldsScrollRef } = useFieldsScroll();
+    const { fieldsScrollProps } = useFieldsScroll();
     const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
         rowId,
         fields,
@@ -73,8 +73,9 @@ export default memo(function RowStartCard({
                 </Typography>
             </Box>
             <Box
-                ref={fieldsScrollRef}
+                {...fieldsScrollProps}
                 sx={{
+                    ...fieldsDragScrollSx,
                     width: fieldsWidth,
                     minWidth: 0,
                     overflowX: 'auto',

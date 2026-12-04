@@ -43,7 +43,7 @@ import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintI
 import { appendFormulaFields } from '../utility/formulaFields';
 import { splitColorSegments } from 'utils/formula';
 import { useProjectTaskRowViewModel } from './ProjectTaskRow.viewmodel';
-import { useFieldsScroll } from './useFieldsScroll';
+import { fieldsDragScrollSx, useFieldsScroll } from './useFieldsScroll';
 import { useRemarksScroll } from './useRemarksScroll';
 import type { DoerChoice, PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
 import type { TaskPoint } from './TimelineView.types';
@@ -182,7 +182,7 @@ const LinkCard = memo(function LinkCard({
     formData: RowFormField[];
 }) {
     const textFields = deriveTextFields(formData);
-    const { fieldsScrollRef } = useFieldsScroll();
+    const { fieldsScrollProps } = useFieldsScroll();
 
     return (
         <Box
@@ -222,8 +222,9 @@ const LinkCard = memo(function LinkCard({
                 </Typography>
             </Box>
             <Box
-                ref={fieldsScrollRef}
+                {...fieldsScrollProps}
                 sx={{
+                    ...fieldsDragScrollSx,
                     flex: 1,
                     minWidth: 0,
                     overflowX: 'auto',
@@ -408,7 +409,11 @@ const NormalCard = memo(function NormalCard({
                     </Box>
                 )}
                 {traits.remarks ? (
-                    <Box ref={remarksScrollRef} sx={{ width: REMARKS_PREVIEW_WIDTH, flexShrink: 0, height: 56 }}>
+                    <Box
+                        ref={remarksScrollRef}
+                        data-timeline-no-drag
+                        sx={{ width: REMARKS_PREVIEW_WIDTH, flexShrink: 0, height: 56 }}
+                    >
                         <PlainTextEditor
                             content={remarksEditor.content}
                             focused={remarksEditor.focused}

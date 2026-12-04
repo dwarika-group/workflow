@@ -1,4 +1,7 @@
 import { useCallback, useRef } from 'react';
+import { useTimelineDragScroll } from './useTimelineDragScroll';
+
+export { timelineDragScrollSx as fieldsDragScrollSx } from './useTimelineDragScroll';
 
 interface ScrollableStrip {
     scrollLeft: number;
@@ -20,6 +23,7 @@ export function scrollStripWithWheel(
 }
 
 export function useFieldsScroll() {
+    const dragScroll = useTimelineDragScroll('x');
     const detachRef = useRef<(() => void) | null>(null);
 
     const fieldsScrollRef = useCallback((strip: HTMLDivElement | null) => {
@@ -33,5 +37,5 @@ export function useFieldsScroll() {
         detachRef.current = () => strip.removeEventListener('wheel', handleWheel);
     }, []);
 
-    return { fieldsScrollRef };
+    return { fieldsScrollProps: { ref: fieldsScrollRef, ...dragScroll } };
 }

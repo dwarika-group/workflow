@@ -24,7 +24,7 @@ import {
 } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import { PlannedTimelineDot } from 'features/chainlists/timeline/series/ProjectTaskRow';
 import { useRowStartCardViewModel } from 'features/chainlists/timeline/series/RowStartCard.viewmodel';
-import { useFieldsScroll } from 'features/chainlists/timeline/series/useFieldsScroll';
+import { fieldsDragScrollSx, useFieldsScroll } from 'features/chainlists/timeline/series/useFieldsScroll';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { WorkspaceTask } from './WorkspaceView.types';
@@ -84,7 +84,7 @@ export default function WorkspaceTaskDetails({
         onDeleteFormPhoto: canWrite ? onDeleteFormPhoto : undefined,
         removeDisabled: writeDisabled,
     });
-    const { fieldsScrollRef } = useFieldsScroll();
+    const { fieldsScrollProps } = useFieldsScroll();
     const remarksReadOnly = writeDisabled || doerChoicePending || !canResolve;
     const stepRemarksEditor = usePlainTextEditor({
         value: task.remarks ?? '',
@@ -152,8 +152,9 @@ export default function WorkspaceTaskDetails({
                 >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                         <Box
-                            ref={fieldsScrollRef}
+                            {...fieldsScrollProps}
                             sx={{
+                                ...fieldsDragScrollSx,
                                 flex: 1,
                                 minWidth: 0,
                                 overflowX: 'auto',

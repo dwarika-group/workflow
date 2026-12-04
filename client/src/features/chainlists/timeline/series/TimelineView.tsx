@@ -8,6 +8,7 @@ import TimelineIcon from '@mui/icons-material/TimelineTwoTone';
 import FullscreenIcon from '@mui/icons-material/FullscreenTwoTone';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExitTwoTone';
 import { ContentCard, OptionMenu, TooltipButton } from 'components';
+import { timelineDragScrollSx, useTimelineDragScroll } from './useTimelineDragScroll';
 import { useTimelineScrollSync } from './useTimelineScrollSync';
 import { setChainlistSlot } from 'features/chainlists/shared/utility/slots';
 import { SPACING_UNIT_PX } from 'layouts/grid.model';
@@ -292,7 +293,9 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         return ListImpl;
     }, [stepsContentWidth]);
 
-    const headerDrag = useRef<{ start: number; scroll: number; moved: boolean } | null>(null);
+    const headerDrag = useTimelineDragScroll('x');
+    const rowStartDrag = useTimelineDragScroll('y');
+    const rowsDrag = useTimelineDragScroll('both');
 
     if (!selectedProject) return null;
 
@@ -360,6 +363,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                             flexShrink: 0,
                             width: (theme) => `calc(${leftColumnWidth}px + ${theme.spacing(3)})`,
                             transition: 'width 0.2s ease',
+                            ...timelineDragScrollSx,
                         }}
                         contentSx={{
                             display: 'flex',
@@ -440,31 +444,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                         ref={headerScrollRef}
                         onScroll={handleHeaderScroll}
                         onWheel={handleHeaderWheel}
-                        onPointerDown={(event) => {
-                            const element = event.currentTarget;
-                            if (
-                                event.pointerType !== 'mouse' ||
-                                event.button !== 0 ||
-                                element.scrollWidth <= element.clientWidth ||
-                                (event.target instanceof Element &&
-                                    event.target.closest('button, a, input, [role="button"]'))
-                            )
-                                return;
-                            headerDrag.current = { start: event.clientX, scroll: element.scrollLeft, moved: false };
-                            element.setPointerCapture(event.pointerId);
-                        }}
-                        onPointerMove={(event) => {
-                            const drag = headerDrag.current;
-                            if (!drag) return;
-                            const delta = event.clientX - drag.start;
-                            if (!drag.moved && Math.abs(delta) < 4) return;
-                            drag.moved = true;
-                            event.currentTarget.scrollLeft = drag.scroll - delta;
-                        }}
-                        onLostPointerCapture={() => {
-                            headerDrag.current = null;
-                        }}
-                        onDragStart={(event) => event.preventDefault()}
+                        {...headerDrag}
                         width="auto"
                         height="auto"
                         sx={{
@@ -472,8 +452,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                             overflowY: 'hidden',
                             flex: 1,
                             minWidth: 0,
-                            cursor: 'grab',
-                            '&:active': { cursor: 'grabbing' },
+                            ...timelineDragScrollSx,
                         }}
                         contentSx={{ width: 'fit-content', p: APP_SPACING, '&:last-child': { pb: APP_SPACING } }}
                     >
@@ -490,6 +469,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                             flexShrink: 0,
                             width: (theme) => `calc(${leftColumnWidth}px + ${theme.spacing(3)})`,
                             transition: 'width 0.2s ease',
+                            ...timelineDragScrollSx,
                         }}
                         contentSx={{
                             display: 'flex',
@@ -500,6 +480,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                         }}
                     >
                         <Virtuoso
+                            {...rowStartDrag}
                             scrollerRef={rowStartScrollerRef}
                             style={{ height: '100%' }}
                             data={rows}
@@ -512,7 +493,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                     <ContentCard
                         width="auto"
                         height="auto"
-                        sx={{ flex: 1, minWidth: 0 }}
+                        sx={{ flex: 1, minWidth: 0, ...timelineDragScrollSx }}
                         contentSx={{
                             display: 'flex',
                             flexDirection: 'column',
@@ -522,6 +503,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                         }}
                     >
                         <Virtuoso
+                            {...rowsDrag}
                             scrollerRef={rowsScrollerRef}
                             style={{ height: '100%' }}
                             data={rows}

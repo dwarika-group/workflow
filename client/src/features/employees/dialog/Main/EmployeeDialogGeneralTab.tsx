@@ -3,6 +3,7 @@ import CameraIcon from '@mui/icons-material/CameraAltTwoTone';
 import DeleteDocIcon from '@mui/icons-material/DeleteTwoTone';
 import { LocalizationProvider, TimeField } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { pickersInputBaseClasses } from '@mui/x-date-pickers/PickersTextField';
 import dayjs, { TIMEZONE } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { EmployeeAvatar, TooltipButton, SectionLabel, SettingToggleRow } from 'components';
@@ -303,7 +304,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                 <Box
                     sx={{
                         display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
+                        gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1.6fr) repeat(2, minmax(0, 1fr))' },
                         gap: APP_SPACING,
                     }}
                 >
@@ -331,17 +332,22 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                                         ),
                                         slotProps: {
                                             input: {
+                                                sx: {
+                                                    [`& .${pickersInputBaseClasses.sectionsContainer}`]: {
+                                                        flex: '0 0 auto',
+                                                        width: 'auto',
+                                                    },
+                                                },
                                                 endAdornment: (
                                                     <InputAdornment
                                                         position="end"
                                                         disablePointerEvents
-                                                        sx={{ ml: 0, minWidth: 0, lineHeight: '1.4375em' }}
+                                                        sx={{ flex: 1, ml: 0, minWidth: 0, lineHeight: '1.4375em' }}
                                                     >
                                                         <AdornmentDivider />
                                                         <Box
                                                             component="span"
                                                             sx={{
-                                                                maxWidth: 285,
                                                                 overflow: 'hidden',
                                                                 textOverflow: 'ellipsis',
                                                                 whiteSpace: 'nowrap',

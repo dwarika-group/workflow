@@ -6,6 +6,7 @@ export type EmployeeActivityStatus = 'ONLINE' | 'IDLE' | 'OFFLINE';
 export interface EmployeeActivity {
     status: EmployeeActivityStatus;
     expires_at: number | null;
+    offline_at?: number;
 }
 
 export const PRESENCE_REFRESH_MS = 60_000;
@@ -31,7 +32,7 @@ export function getEmployeePresence(activity: EmployeeActivity | undefined, now:
     const expiresAt = activity.expires_at * 1000;
     if (activity.status === 'ONLINE') {
         if (now <= expiresAt) return 'online';
-        if (now <= expiresAt + 10 * PRESENCE_REFRESH_MS) return 'idle';
+        if (now <= (activity.offline_at ?? activity.expires_at + 600) * SECOND) return 'idle';
     }
     if (activity.status === 'IDLE' && now <= expiresAt) return 'idle';
     return 'offline';
@@ -45,7 +46,7 @@ export function getEmployeePresenceLabel(activity: EmployeeActivity | undefined,
 
     // ONLINE expires after five minutes; its offline cutoff is ten minutes later.
     // IDLE and OFFLINE snapshots already carry the fifteen-minute cutoff.
-    const offlineAt = activity.expires_at * SECOND + (activity.status === 'ONLINE' ? 10 * MINUTE : 0);
+    const offlineAt = (activity.offline_at ?? activity.expires_at + (activity.status === 'ONLINE' ? 600 : 0)) * SECOND;
     const elapsed = Math.max(0, now - offlineAt);
     const [unit, duration] =
         OFFLINE_DURATION_UNITS.find(([, size]) => elapsed >= size) ??
@@ -56,7 +57,10 @@ export function getEmployeePresenceLabel(activity: EmployeeActivity | undefined,
 
 function activityTime(activity: EmployeeActivity | undefined): number {
     if (!activity || activity.expires_at === null || !Number.isFinite(activity.expires_at)) return -Infinity;
-    return activity.expires_at - (activity.status === 'ONLINE' ? 300 : 900);
+    return Math.max(
+        activity.expires_at - (activity.status === 'ONLINE' ? 300 : 900),
+        (activity.offline_at ?? -Infinity) - 900,
+    );
 }
 
 const STATUS_ORDER = { ONLINE: 0, IDLE: 1, OFFLINE: 2 } as const;
@@ -70,6 +74,15 @@ export function latestEmployeeActivity(
     if (!incoming) return current;
     const currentTime = activityTime(current);
     const incomingTime = activityTime(incoming);
+    const currentOnlineUntil = current.status === 'ONLINE' ? (current.expires_at ?? -Infinity) : -Infinity;
+    const incomingOnlineUntil = incoming.status === 'ONLINE' ? (incoming.expires_at ?? -Infinity) : -Infinity;
+    if (Math.max(currentOnlineUntil, incomingOnlineUntil) >= Date.now() / SECOND) {
+        const [online, other] = incomingOnlineUntil >= currentOnlineUntil ? [incoming, current] : [current, incoming];
+        const cutoff = (activity: EmployeeActivity) =>
+            activity.offline_at ?? (activity.expires_at ?? -Infinity) + (activity.status === 'ONLINE' ? 600 : 0);
+        const otherCutoff = cutoff(other);
+        return otherCutoff > cutoff(online) ? { ...online, offline_at: otherCutoff } : online;
+    }
     if (currentTime > incomingTime) return current;
     if (currentTime === incomingTime && STATUS_ORDER[current.status] >= STATUS_ORDER[incoming.status]) {
         return current;

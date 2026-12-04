@@ -28,7 +28,7 @@ vi.mock('config/database.config', () => ({
 }));
 vi.mock('config/cache.config', () => ({
     redis: {
-        get: mocks.cachedGet,
+        get: (key: string) => mocks.activityCache.get(key) ?? mocks.cachedGet(key) ?? null,
         mget: async (...keys: string[]) => keys.map((key) => mocks.activityCache.get(key) ?? null),
         set: async (key: string, value: string) => {
             if (mocks.activityCache.has(key)) return null;
@@ -86,7 +86,7 @@ import { shapeAuthEmployee } from 'modules/authenticate/otp/otp.view';
 import { refreshAccessToken } from 'modules/authenticate/token/token.service';
 import { trackActivity } from 'middleware/activity.middleware';
 import employeesRoutes from 'modules/employees/employees.routes';
-import pinRoutes from 'modules/authenticate/pin/pin.routes';
+import { recordInteraction } from 'modules/attendance/activity/activity.service';
 
 const at = new Date('2026-11-18T10:00:00.000Z');
 const latestRows = () => [
@@ -120,6 +120,7 @@ describe('employee presence data', () => {
     it('selects only the newest activity when the directory cache needs it', async () => {
         for (const select of [LIST_SELECT, DETAIL_SELECT, SEARCH_LIST_SELECT]) {
             expect(select.activities).toEqual({
+                where: { is_lock_undo: false },
                 orderBy: { created_at: 'desc' },
                 take: 1,
                 select: { created_at: true },
@@ -324,35 +325,41 @@ describe('activity tracking', () => {
         }
     });
 
-    it('records undoing an automatic PIN lock and broadcasts five minutes of online presence', async () => {
-        vi.useRealTimers();
-        const app = express();
-        app.use(trackActivity);
-        app.use((req, _res, next) => {
-            req.cookies = { csrf: 'csrf-token' };
-            next();
+    it('records explicit lock Undo but ordinary interaction only refreshes Idle in Redis', async () => {
+        await recordInteraction('recent');
+        expect(mocks.createActivity).not.toHaveBeenCalled();
+        expect(mocks.emitToAll).toHaveBeenLastCalledWith('employees:activity', {
+            employees: [{ id: 'recent', activity: { status: 'IDLE', expires_at: at.getTime() / 1000 + 900 } }],
         });
-        app.use('/api/v1/authenticate/pin', pinRoutes);
-        const server = app.listen(0, '127.0.0.1');
-        try {
-            await once(server, 'listening');
-            const { port } = server.address() as AddressInfo;
-            const response = await fetch(`http://127.0.0.1:${port}/api/v1/authenticate/pin/ping`, {
-                method: 'POST',
-                headers: { 'X-CSRF-Token': 'csrf-token' },
-            });
-            expect(response.status).toBe(200);
-            await expect(response.json()).resolves.toEqual({ success: true, message: 'Lock canceled.' });
-            expect(mocks.createActivity).toHaveBeenCalledExactlyOnceWith({
-                data: { employee_id: 'recent' },
-                select: { created_at: true },
-            });
-            expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: [expected[0]] });
-            expect(mocks.findMany).not.toHaveBeenCalled();
-        } finally {
-            server.closeAllConnections();
-            await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
-        }
+        vi.advanceTimersByTime(10_000);
+        mocks.createActivity.mockResolvedValueOnce({ created_at: new Date(Date.now()) });
+        await recordInteraction('recent', true);
+        expect(mocks.createActivity).toHaveBeenCalledExactlyOnceWith({
+            data: { employee_id: 'recent', is_lock_undo: true },
+            select: { created_at: true },
+        });
+        expect(mocks.emitToAll).toHaveBeenLastCalledWith('employees:activity', {
+            employees: [{ id: 'recent', activity: { status: 'IDLE', expires_at: Date.now() / 1000 + 900 } }],
+        });
+        expect(mocks.findMany).not.toHaveBeenCalled();
+    });
+
+    it('skips passive reads and token renewal', () => {
+        const { res } = request('/api/v1/authenticate/token/refresh', 'POST', user);
+        res.emit('finish');
+        const passive = new EventEmitter();
+        trackActivity(
+            {
+                method: 'GET',
+                path: '/api/v1/employees/list',
+                headers: { 'x-activity': 'passive' },
+                user,
+            } as unknown as Request,
+            passive as Response,
+            vi.fn(),
+        );
+        passive.emit('finish');
+        expect(mocks.createActivity).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -361,7 +368,6 @@ describe('activity tracking', () => {
         ['PUT', '/api/v1/employees/me/note/modify'],
         ['PATCH', '/api/v1/employees/recent/modify'],
         ['DELETE', '/api/v1/employees/recent/deactivate'],
-        ['POST', '/api/v1/authenticate/token/refresh'],
         ['POST', '/api/v1/authenticate/token/revoke'],
     ])('records %s %s once and broadcasts only that employee after persistence', async (method, path) => {
         let persist!: (row: { created_at: Date }) => void;

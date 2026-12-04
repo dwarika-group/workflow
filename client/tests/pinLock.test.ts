@@ -36,7 +36,8 @@ const fake = vi.hoisted(() => {
         verifyOtp: vi.fn(),
         save: vi.fn(),
         remove: vi.fn(),
-        ping: vi.fn(),
+        interaction: vi.fn(),
+        undo: vi.fn(),
         updateUser: vi.fn(),
         onSignout: vi.fn(),
         enqueue: vi.fn(),
@@ -89,6 +90,7 @@ vi.mock('react', async () => ({
     useRef: fake.useRef,
     useCallback: fake.useCallback,
     useEffect: fake.useEffect,
+    useLayoutEffect: fake.useEffect,
 }));
 vi.mock('providers/ToastProvider', () => ({ useToastContext: () => ({ enqueue: fake.enqueue }) }));
 vi.mock('providers/AuthProvider', () => ({
@@ -107,7 +109,7 @@ vi.mock('providers/EmployeeProvider', () => ({
 }));
 vi.mock('hooks/useLocalStorage', () => ({
     LocalKey: { auth: { pinUnlock: 'auth:pinUnlock' } },
-    ScopedKey: { auth: { offlineLock: 'auth:offlineLock' } },
+    ScopedKey: { auth: { offlineLock: 'auth:offlineLock', deviceActivity: 'auth:deviceActivity' } },
     STORAGE_KEY_PREFIX: 'test',
     useLocalStorage: () => fake.storage,
 }));
@@ -115,6 +117,15 @@ vi.mock('hooks/useScopedStorage', () => ({ useScopedStorage: () => fake.storage 
 vi.mock('hooks/useSocketEvents', () => ({
     useSocketEvents: (handlers: typeof fake.handlers) => {
         fake.handlers = handlers;
+    },
+}));
+vi.mock('services/socketClient', () => ({
+    socket: {
+        on: vi.fn(),
+        off: vi.fn(),
+        connected: true,
+        volatile: { emit: fake.interaction },
+        timeout: () => ({ emitWithAck: fake.undo }),
     },
 }));
 vi.mock('services/PinService', () => ({
@@ -125,7 +136,6 @@ vi.mock('services/PinService', () => ({
         verifyOtp: fake.verifyOtp,
         save: fake.save,
         remove: fake.remove,
-        ping: fake.ping,
     },
 }));
 vi.mock('services/apiClient', () => ({
@@ -195,6 +205,7 @@ beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(timestamp);
     vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
     fake.hooks.length = 0;
     fake.effects.length = 0;
     fake.values.clear();
@@ -214,7 +225,8 @@ beforeEach(() => {
         .mockResolvedValue({ verification: 'single-use-proof', expires_at: timestamp / 1000 + 300 });
     fake.save.mockReset().mockResolvedValue({ metadata: nextMetadata, message: 'PIN changed successfully.' });
     fake.remove.mockReset().mockResolvedValue('PIN removed successfully.');
-    fake.ping.mockReset().mockResolvedValue({ success: true });
+    fake.interaction.mockReset();
+    fake.undo.mockReset().mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -323,126 +335,98 @@ describe('PIN screen lock lifecycle', () => {
         expect(render().context.locked).toBe(true);
     });
 
-    it('latches an offline lock after another device makes the employee online again', async () => {
+    const input = () => {
+        const event = new Event('pointermove');
+        Object.defineProperty(event, 'isTrusted', { value: true });
+        window.dispatchEvent(event);
+    };
+
+    it('locks on a late resume before sending activity, even if another device is online', () => {
         storeReceipt();
-        let view = render();
-        await settle();
-        expect(view.context.locked).toBe(false);
-        fake.presence = 'idle';
-        render();
-        fake.presence = 'offline';
-        view = render();
-        expect(view.context.locked).toBe(false);
-        expect(fake.enqueue).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                message: 'Lock screen will be enabled',
-                undo: true,
-                commitOnDismiss: true,
-            }),
-        );
-        fake.enqueue.mock.lastCall?.[0].onCommit();
-        expect(fake.ping).not.toHaveBeenCalled();
-        expect(render().context.locked).toBe(true);
+        expect(render().context.locked).toBe(false);
+        vi.setSystemTime(timestamp + 16 * 60_000);
+        window.dispatchEvent(new Event('pageshow'));
+        input();
+        expect(fake.interaction).not.toHaveBeenCalled();
+        expect(render().workspaceRendered).toBe(false);
         expect(fake.values.has('auth:pinUnlock')).toBe(false);
-        fake.presence = 'online';
-        view = render();
-        expect(view.context.locked).toBe(true);
-        expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
     });
 
-    it('offers Auto Lock on idle and clears it when activity resumes', () => {
+    it('keeps an interacting device unlocked and throttles socket updates', () => {
         fake.values.set('auth:offlineLock', 'idle');
         storeReceipt();
-        expect(render().context.locked).toBe(false);
-
-        fake.presence = 'idle';
         render();
-        expect(fake.enqueue).toHaveBeenCalledOnce();
-        const pending = fake.enqueue.mock.lastCall?.[0];
-
-        fake.presence = 'online';
-        render();
-        pending?.onCommit();
+        for (let seconds = 0; seconds < 15 * 60; seconds += 30) {
+            input();
+            vi.advanceTimersByTime(30_000);
+        }
+        expect(fake.interaction).toHaveBeenCalledTimes(8);
+        expect(fake.interaction).toHaveBeenLastCalledWith('employees:interaction', 'activity');
+        expect(fake.enqueue).not.toHaveBeenCalled();
         expect(render().context.locked).toBe(false);
     });
 
-    it('waits ten minutes by default and resets the delay when presence returns online', () => {
+    it('uses the default 25-minute deadline and preserves the remaining Undo time on resume', () => {
         fake.values.delete('auth:offlineLock');
         storeReceipt();
         expect(render().context.offlineLock).toBe('10');
-        fake.presence = 'offline';
-        render();
-        vi.advanceTimersByTime(9 * 60_000);
-        expect(fake.enqueue).not.toHaveBeenCalled();
-        fake.presence = 'online';
-        render();
-        vi.advanceTimersByTime(2 * 60_000);
-        expect(fake.enqueue).not.toHaveBeenCalled();
-
-        fake.presence = 'offline';
-        render();
-        vi.advanceTimersByTime(10 * 60_000);
+        const deadline = receipt.entered_at + 25 * 60_000;
+        vi.setSystemTime(deadline + 8_000);
+        window.dispatchEvent(new Event('pageshow'));
         expect(fake.enqueue).toHaveBeenCalledOnce();
-        expect(render().context.locked).toBe(false);
+        expect(fake.enqueue.mock.lastCall?.[0]).toMatchObject({
+            message: 'Lock screen will be enabled',
+            undo: true,
+            commitOnDismiss: true,
+            enqueuedAt: deadline,
+        });
+        fake.enqueue.mock.lastCall?.[0].onCommit();
+        expect(render().context.locked).toBe(true);
+        expect(fake.undo).not.toHaveBeenCalled();
     });
 
     it('persists the selected delay and disables automatic locking without disabling manual lock', () => {
         storeReceipt();
         render().context.selectOfflineLock('40');
         expect(fake.values.get('auth:offlineLock')).toBe('40');
-        fake.presence = 'offline';
         render();
         vi.advanceTimersByTime(39 * 60_000);
         expect(fake.enqueue).not.toHaveBeenCalled();
         render().context.selectOfflineLock('disabled');
         expect(fake.values.get('auth:offlineLock')).toBe('disabled');
         render();
-        vi.advanceTimersByTime(2 * 60_000);
+        vi.advanceTimersByTime(40 * 60_000);
         expect(fake.enqueue).not.toHaveBeenCalled();
         expect(render().context.locked).toBe(false);
         render().context.lock();
         expect(render().context.locked).toBe(true);
     });
 
-    it('dismisses a pending lock when presence returns online without locking or sending a ping', () => {
+    it('dismisses the warning when genuine input resumes during the Undo window', () => {
         storeReceipt();
         render();
-        fake.presence = 'offline';
-        render();
-        const pendingToast = fake.enqueue.mock.lastCall?.[0];
+        vi.advanceTimersByTime(14 * 60_000);
+        const warning = fake.enqueue.mock.lastCall?.[0];
         const dismiss = fake.enqueue.mock.results.at(-1)?.value;
-        fake.presence = 'online';
-        render();
+        expect(warning).toBeDefined();
+        input();
         expect(dismiss).toHaveBeenCalledOnce();
-
-        fake.presence = 'offline';
-        render();
-        expect(fake.enqueue.mock.lastCall?.[0]).not.toBe(pendingToast);
-        pendingToast.onCommit();
+        warning.onCommit();
         expect(render().context.locked).toBe(false);
-        expect(fake.ping).not.toHaveBeenCalled();
+        expect(fake.undo).not.toHaveBeenCalled();
     });
 
-    it('records undo without locking, then shows the toast on the next offline transition', () => {
+    it('records Undo on the socket and starts a new inactivity window', () => {
         storeReceipt();
         render();
-        fake.presence = 'offline';
-        render();
-        const toast = fake.enqueue.mock.lastCall?.[0];
-        expect(toast).toMatchObject({ message: 'Lock screen will be enabled', undo: true });
-        expect(toast).not.toHaveProperty('undoLabel');
-        toast.onUndo();
-        expect(fake.ping).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(14 * 60_000);
+        const warning = fake.enqueue.mock.lastCall?.[0];
+        warning.onUndo();
+        expect(fake.undo).toHaveBeenCalledExactlyOnceWith('employees:interaction', 'lock-undo');
         expect(render().context.locked).toBe(false);
 
-        fake.presence = 'online';
-        render();
-        fake.presence = 'idle';
-        render();
-        fake.presence = 'offline';
-        render();
-        expect(fake.enqueue.mock.lastCall?.[0]).not.toBe(toast);
-        expect(render().context.locked).toBe(false);
+        vi.advanceTimersByTime(15 * 60_000);
+        expect(fake.enqueue.mock.lastCall?.[0]).not.toBe(warning);
     });
 
     it('clears the receipt and immediately locks on the manual lock action', async () => {

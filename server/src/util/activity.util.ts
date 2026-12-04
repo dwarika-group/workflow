@@ -1,6 +1,7 @@
 export const LATEST_ACTIVITY_SELECT = {
     created_at: true,
     activities: {
+        where: { is_lock_undo: false },
         orderBy: { created_at: 'desc' as const },
         take: 1,
         select: { created_at: true },
@@ -15,6 +16,7 @@ export type ActivityStatus = 'ONLINE' | 'IDLE' | 'OFFLINE';
 export interface EmployeeActivity {
     status: ActivityStatus;
     expires_at: number | null;
+    offline_at?: number;
 }
 
 export const getActivityStatus = (lastActivityAt: string | null, now = Date.now()): ActivityStatus => {
@@ -30,15 +32,31 @@ export const employeePresence = (
     activities: { created_at: Date }[] | undefined,
     now = Date.now(),
     createdAt?: Date,
+    interactionAt?: number,
 ) => {
     const lastActivityAt = activityTimestamp(activities);
-    const status = getActivityStatus(lastActivityAt, now);
+    const apiStatus = getActivityStatus(lastActivityAt, now);
+    const interactionExpiry = interactionAt === undefined ? null : interactionAt / 1000 + 900;
+    const status =
+        apiStatus === 'OFFLINE' && interactionExpiry !== null && now <= interactionExpiry * 1000 ? 'IDLE' : apiStatus;
     const expires_at =
         lastActivityAt === null
             ? createdAt
                 ? createdAt.getTime() / 1000
                 : null
             : Date.parse(lastActivityAt) / 1000 + (status === 'ONLINE' ? 300 : 900);
-    const activity: EmployeeActivity = { status, expires_at };
+    const activity: EmployeeActivity =
+        status === 'ONLINE'
+            ? {
+                  status,
+                  expires_at,
+                  ...(interactionExpiry !== null && expires_at !== null && interactionExpiry > expires_at + 600
+                      ? { offline_at: interactionExpiry }
+                      : {}),
+              }
+            : {
+                  status,
+                  expires_at: interactionExpiry === null ? expires_at : Math.max(expires_at ?? 0, interactionExpiry),
+              };
     return { activity };
 };

@@ -2,8 +2,8 @@ import { useToastContext } from 'providers/ToastProvider';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
-import { useEmployeeContext, useEmployeePresence } from 'providers/EmployeeProvider';
-import { getEmployeePresence, latestEmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
+import { useEmployeeContext } from 'providers/EmployeeProvider';
+import { latestEmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 import { LocalKey, ScopedKey, STORAGE_KEY_PREFIX, useLocalStorage } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketEvents } from 'hooks/useSocketEvents';
@@ -12,8 +12,9 @@ import type { PinMetadata, PinOtpAction, PinRemoval } from 'services/PinService'
 import { failureMessage } from 'services/apiClient';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
 import { MobileStatusBar } from 'providers/LayoutProvider/MobileStatusBar';
-import { DEFAULT_OFFLINE_LOCK, getOfflineSince, hasPinUnlock, readOfflineLock, readPinReceipt } from './pinLock';
+import { DEFAULT_OFFLINE_LOCK, hasPinUnlock, readOfflineLock, readPinReceipt } from './pinLock';
 import type { OfflineLock, PinUnlockReceipt } from './pinLock';
+import { useDeviceActivity } from './useDeviceActivity';
 
 const SigninDialog = lazy(() =>
     import('components/Dialog/SigninDialog').then(({ SigninDialog }) => ({ default: SigninDialog })),
@@ -57,9 +58,7 @@ export function PinProvider({
 }) {
     const { user, authScreenOpen, updateUser } = useAuthContext();
     const employeeId = user!.id;
-    const { employees, setEmployees } = useEmployeeContext();
-    const presence = useEmployeePresence(employeeId);
-    const ownEmployee = employees.find((employee) => employee.id === employeeId);
+    const { setEmployees } = useEmployeeContext();
     const storage = useLocalStorage();
     const scoped = useScopedStorage();
     const [offlineLock, setOfflineLock] = useState(() =>
@@ -77,10 +76,6 @@ export function PinProvider({
     const metadataRevision = useRef(0);
     const mounted = useRef(false);
     const busyRef = useRef(false);
-    const activity = ownEmployee?.activity ?? user?.activity;
-    const currentPresence = ownEmployee ? presence : getEmployeePresence(activity, Date.now());
-    const offline = currentPresence === 'offline';
-    const autoLockEligible = offlineLock === 'idle' ? currentPresence !== 'online' : offline;
     const [receipt, setReceipt] = useState<PinUnlockReceipt | null>(() =>
         readPinReceipt(storage.get(LocalKey.auth.pinUnlock, '')),
     );
@@ -88,10 +83,6 @@ export function PinProvider({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
-    const offlineSince = useRef<number | null>(null);
-    const autoLockEligibleNow = useRef(autoLockEligible);
-    const dismissLockToast = useRef<(() => void) | null>(null);
-    const [skipOfflineLock, setSkipOfflineLock] = useState(false);
     const hasReceipt = hasPinUnlock(metadata, employeeId, receipt, Date.now());
     const locked = Boolean(metadata.locked_at) && !hasReceipt;
 
@@ -157,59 +148,15 @@ export function PinProvider({
         [applyMetadata],
     );
 
-    useEffect(() => {
-        autoLockEligibleNow.current = autoLockEligible;
-        const dismissPendingLock = () => {
-            const dismiss = dismissLockToast.current;
-            dismissLockToast.current = null;
-            dismiss?.();
-        };
-        if (!autoLockEligible) {
-            offlineSince.current = null;
-            dismissPendingLock();
-            if (skipOfflineLock) setSkipOfflineLock(false);
-            return;
-        }
-
-        const now = Date.now();
-        offlineSince.current ??= getOfflineSince(activity, now);
-        if (offlineLock === 'disabled' || !hasReceipt || skipOfflineLock) {
-            dismissPendingLock();
-            return;
-        }
-
-        const showLockToast = () => {
-            if (dismissLockToast.current) return;
-            const dismiss = enqueue({
-                message: 'Lock screen will be enabled',
-                undo: true,
-                commitOnDismiss: true,
-                onCommit: () => {
-                    if (dismissLockToast.current !== dismiss) return;
-                    dismissLockToast.current = null;
-                    if (mounted.current && autoLockEligibleNow.current) clearReceipt();
-                },
-                onUndo: () => {
-                    if (dismissLockToast.current !== dismiss) return;
-                    dismissLockToast.current = null;
-                    if (!mounted.current) return;
-                    if (autoLockEligibleNow.current) setSkipOfflineLock(true);
-                    void PinService.ping().catch(() => undefined);
-                },
-            });
-            dismissLockToast.current = dismiss;
-        };
-
-        const remaining = offlineLock === 'idle' ? 0 : offlineSince.current + Number(offlineLock) * 60_000 - now;
-        if (remaining <= 0) {
-            showLockToast();
-            return;
-        }
-
-        dismissPendingLock();
-        const timer = setTimeout(showLockToast, remaining);
-        return () => clearTimeout(timer);
-    }, [activity, autoLockEligible, offlineLock, hasReceipt, skipOfflineLock, clearReceipt, enqueue]);
+    useDeviceActivity({
+        employeeId,
+        active: !authScreenOpen && !locked,
+        unlockedAt: hasReceipt ? receipt?.entered_at : undefined,
+        preference: offlineLock,
+        scoped,
+        enqueue,
+        lock: clearReceipt,
+    });
 
     const unlock = (next: PinMetadata, enteredAt = Date.now()) => {
         if (!applyMetadata(next)) throw new Error('Your PIN changed on another device. Enter the current PIN.');

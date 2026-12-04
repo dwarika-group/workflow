@@ -13,7 +13,7 @@ const localRegistry = {
 } as const;
 
 const scopedRegistry = {
-    auth: { offlineLock: null },
+    auth: { offlineLock: null, deviceActivity: null },
     drawer: {
         note: {
             text: null,

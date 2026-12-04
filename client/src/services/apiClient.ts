@@ -9,6 +9,7 @@ import {
 } from 'services/indexedDb';
 import { newCuid } from 'utils/cuid';
 import { normalizeStoredFrequencyRecord } from 'utils/storedFrequency';
+import { hasRecentForegroundIntent } from './foregroundActivity';
 import { API_ORIGIN, apiUrl } from 'services/apiOrigin';
 
 type BusyListener = () => void;
@@ -245,7 +246,12 @@ async function fetchFile(path: string): Promise<Blob | null> {
     try {
         if (!(await apiInterceptor.acquireToken())) return null;
         const res = await fetchWithTokenRenewal(
-            () => fetch(apiUrl(path), { credentials: 'include', cache: 'no-store', headers }),
+            () =>
+                fetch(apiUrl(path), {
+                    credentials: 'include',
+                    cache: 'no-store',
+                    headers: { ...headers, 'X-Activity': 'passive' },
+                }),
             true,
         );
         if (!res || reportServerUnavailable(res.status) || !res.ok) return null;
@@ -351,6 +357,7 @@ async function request<T>(
     includeAuth = true,
     extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
+    const passive = (method === 'GET' || method === 'HEAD') && !hasRecentForegroundIntent();
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
         return { success: false, message: apiInterceptor.tokenUnavailableMessage() };
     }
@@ -362,6 +369,7 @@ async function request<T>(
             'Content-Type': 'application/json',
             certificate: import.meta.env.VITE_APP_KEY,
             'X-Client-Time': String(Date.now()),
+            ...(passive && { 'X-Activity': 'passive' }),
             ...extraHeaders,
         };
         if (method !== 'GET' && method !== 'HEAD') {
@@ -630,7 +638,6 @@ const apiRegistry = {
         pinChange: { method: 'POST', path: '/authenticate/pin/change' },
         pinReset: { method: 'POST', path: '/authenticate/pin/reset' },
         pinRemove: { method: 'POST', path: '/authenticate/pin/remove' },
-        pinPing: { method: 'POST', path: '/authenticate/pin/ping' },
         requestOtp: { method: 'POST', path: '/authenticate/otp/request' },
         verifyOtp: { method: 'POST', path: '/authenticate/otp/verify' },
         signout: { method: 'POST', path: '/authenticate/token/revoke' },

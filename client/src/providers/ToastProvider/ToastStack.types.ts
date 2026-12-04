@@ -4,6 +4,7 @@ export interface QueueItem {
     undo: boolean;
     undoLabel?: string;
     enqueuedAt: number;
+    ignoreDeviceActivity?: boolean;
     showProgress?: boolean;
 }
 

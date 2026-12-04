@@ -1,5 +1,4 @@
 import type { PinMetadata } from 'services/PinService';
-import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 
 export const OFFLINE_LOCK_OPTIONS = [
     { value: 'disabled', label: 'Disabled' },
@@ -15,10 +14,10 @@ export function readOfflineLock(value: string): OfflineLock {
     return OFFLINE_LOCK_OPTIONS.find((option) => option.value === value)?.value ?? DEFAULT_OFFLINE_LOCK;
 }
 
-export function getOfflineSince(activity: EmployeeActivity | undefined, now: number): number {
-    if (!activity || activity.expires_at === null || !Number.isFinite(activity.expires_at)) return now;
-    const offlineAt = activity.expires_at * 1000 + (activity.status === 'ONLINE' ? 10 * 60_000 : 0);
-    return Math.min(now, offlineAt);
+export function autoLockDeadline(preference: OfflineLock, lastActivity: number): number | null {
+    if (preference === 'disabled') return null;
+    const minutes = preference === 'idle' ? 5 : 15 + Number(preference);
+    return lastActivity + minutes * 60_000;
 }
 
 export interface PinUnlockReceipt {

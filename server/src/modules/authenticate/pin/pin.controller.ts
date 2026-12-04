@@ -90,5 +90,3 @@ export const remove = (req: Request, res: Response) =>
         },
         'PIN removed successfully.',
     );
-
-export const ping = (_req: Request, res: Response) => sendSuccess(res).message('Lock canceled.').send();

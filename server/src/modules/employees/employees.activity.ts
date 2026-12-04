@@ -9,7 +9,7 @@ export const withLatestEmployeeActivity = async <
     const snapshots = await loadActivitySnapshots(employees.map(({ id }) => id));
     const now = Date.now();
     return employees.map(({ pin_enabled, pin_updated_at, locked_at, ...employee }) => {
-        const { activityAt, createdAt } = snapshots.get(employee.id) ?? {};
+        const { activityAt, createdAt, interactionAt } = snapshots.get(employee.id) ?? {};
         const pinTimestamp = locked_at ?? pin_updated_at;
         return {
             ...employee,
@@ -18,6 +18,7 @@ export const withLatestEmployeeActivity = async <
                 activityAt === undefined ? [] : [{ created_at: new Date(activityAt) }],
                 now,
                 createdAt === undefined ? undefined : new Date(createdAt),
+                interactionAt,
             ),
         };
     });

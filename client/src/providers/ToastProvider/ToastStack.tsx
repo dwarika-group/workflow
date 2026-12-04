@@ -59,6 +59,7 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                         }}
                     >
                         <Paper
+                            data-ignore-device-activity={item.ignoreDeviceActivity || undefined}
                             elevation={4}
                             sx={{
                                 animation: isExiting

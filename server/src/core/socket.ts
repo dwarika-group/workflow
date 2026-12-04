@@ -1,7 +1,8 @@
 import type { Server as HttpServer } from 'http';
 import { Server } from 'socket.io';
-import { cookieValues, verifyAccess, verifyFirst } from 'util/token.util';
+import { cookieValues, isCurrentSession, verifyAccess, verifyFirst } from 'util/token.util';
 import logger from 'util/logger.util';
+import { recordInteraction } from 'modules/attendance/activity/activity.service';
 import { clientOrigin } from 'util/origin.util';
 
 declare module 'socket.io' {
@@ -61,6 +62,7 @@ export const setup = (httpServer: HttpServer): Server => {
             if (!tokens.length) return next(new Error('Authentication is required here.'));
             const { decoded } = await verifyFirst(tokens, verifyAccess);
             socket.userId = decoded.id;
+            socket.data.session = decoded;
             next();
         } catch {
             next(new Error('Authentication failed, please retry.'));
@@ -70,6 +72,33 @@ export const setup = (httpServer: HttpServer): Server => {
     io.on('connection', (socket) => {
         socket.join(`user:${socket.userId}`);
         logger.info(`[Socket] ${socket.id} connected → user:${socket.userId}`);
+
+        let lastInteraction = -Infinity;
+        let lastUndo = -Infinity;
+        socket.on('employees:interaction', async (kind: unknown, ack: unknown) => {
+            if (kind !== 'activity' && kind !== 'lock-undo') return;
+            const respond = (ok: boolean) => {
+                if (typeof ack === 'function') ack(ok);
+            };
+            const origin = socket.handshake.headers.origin;
+            if (origin && origin !== clientOrigin()) return respond(false);
+            const now = Date.now();
+            if (kind === 'activity') {
+                if (now - lastInteraction < 120_000) return respond(true);
+                lastInteraction = now;
+            } else {
+                if (now - lastUndo < 5_000) return respond(false);
+                lastUndo = now;
+            }
+            try {
+                if (!socket.userId || !(await isCurrentSession(socket.data.session))) return respond(false);
+                await recordInteraction(socket.userId, kind === 'lock-undo');
+                respond(true);
+            } catch (error) {
+                logger.warn(`[Socket] Could not record interaction: ${(error as Error).message}`);
+                respond(false);
+            }
+        });
 
         socket.on('disconnect', (reason) => {
             logger.info(`[Socket] ${socket.id} disconnected (${reason})`);

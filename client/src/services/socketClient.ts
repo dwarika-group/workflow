@@ -344,7 +344,13 @@ export interface ServerToClientEvents {
 
 const socketOptions = { autoConnect: false, withCredentials: true, path: '/api/v1/ws' };
 
-const rawSocket: Socket<ServerToClientEvents> = API_ORIGIN ? io(API_ORIGIN, socketOptions) : io(socketOptions);
+interface ClientToServerEvents {
+    'employees:interaction': (kind: 'activity' | 'lock-undo', ack?: (recorded: boolean) => void) => void;
+}
+
+const rawSocket: Socket<ServerToClientEvents, ClientToServerEvents> = API_ORIGIN
+    ? io(API_ORIGIN, socketOptions)
+    : io(socketOptions);
 
 type AnyHandler = (...args: never[]) => void;
 const localHandlers = new Map<string, Set<AnyHandler>>();

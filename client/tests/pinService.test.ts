@@ -6,16 +6,9 @@ vi.mock('services/apiClient', () => ({
     apiCall: fake.apiCall,
     ApiEndpoint: {
         auth: Object.fromEntries(
-            [
-                'pinSetup',
-                'pinVerify',
-                'pinRequestOtp',
-                'pinVerifyOtp',
-                'pinChange',
-                'pinReset',
-                'pinRemove',
-                'pinPing',
-            ].map((key) => [key, key]),
+            ['pinSetup', 'pinVerify', 'pinRequestOtp', 'pinVerifyOtp', 'pinChange', 'pinReset', 'pinRemove'].map(
+                (key) => [key, key],
+            ),
         ),
     },
 }));
@@ -73,11 +66,6 @@ describe('PIN API requests', () => {
         fake.apiCall.mockResolvedValueOnce({ success: true, message: 'PIN removed successfully.' });
         await PinService.remove('proof');
         expect(fake.apiCall.mock.calls.every(([, options]) => !options?.queueOnOffline)).toBe(true);
-    });
-
-    it('sends an authenticated lock undo request without a body or offline queueing', async () => {
-        await PinService.ping();
-        expect(fake.apiCall).toHaveBeenCalledExactlyOnceWith('pinPing');
     });
 
     it('rejects denied and network-failed operations instead of treating them as successful unlocks', async () => {

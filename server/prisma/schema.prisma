@@ -883,12 +883,13 @@ model Attendance {
 }
 
 model EmployeeActivity {
-  id          String    @id() @default(cuid())
-  employee_id String
-  employee    Employee  @relation(fields: [employee_id], references: [id])
-  executed_at DateTime?
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @default(now()) @updatedAt()
+  id           String    @id() @default(cuid())
+  employee_id  String
+  employee     Employee  @relation(fields: [employee_id], references: [id])
+  is_lock_undo Boolean   @default(false)
+  executed_at  DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @default(now()) @updatedAt()
 
   @@index([employee_id, created_at])
   @@index([executed_at, created_at])

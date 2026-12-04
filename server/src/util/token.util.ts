@@ -129,6 +129,14 @@ export const verifyRefresh = async (token: string): Promise<JwtPayload> => {
     return decoded;
 };
 
+export const isCurrentSession = async (access: JwtPayload): Promise<boolean> => {
+    const stored = await redis.get(`refresh:${access.id}:${access.device}`);
+    const refresh = stored ? decode(stored) : null;
+    if (!refresh?.exp || refresh.exp <= Date.now() / 1000) return false;
+    const session = refresh.session_id ?? String(refresh.iat);
+    return access.session_id ? access.session_id === session : !refresh.session_id;
+};
+
 export const blacklistAccessToken = async (token: string): Promise<void> => {
     const decoded = decode(token);
     if (!decoded || !decoded.exp) return;

@@ -10,6 +10,8 @@ export interface EnqueueOptions {
     undoLabel?: string;
     commitOnDismiss?: boolean;
     immediate?: boolean;
+    enqueuedAt?: number;
+    ignoreDeviceActivity?: boolean;
 }
 
 export type InternalItem = QueueItem & {

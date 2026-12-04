@@ -81,6 +81,24 @@ describe('employee presence expiration', () => {
         expect(getEmployeePresence(presence('IDLE'), at + 15 * 60_000 + 1)).toBe('offline');
     });
 
+    it('extends Idle after genuine interaction without extending or shortening the Online window', () => {
+        const at = Date.now();
+        const current = presence('ONLINE', at);
+        const next = latestEmployeeActivity(current, presence('IDLE', at + 120_000));
+        expect(next?.expires_at).toBe(current.expires_at);
+        expect(getEmployeePresence(next, at + 5 * 60_000)).toBe('online');
+        expect(getEmployeePresence(next, at + 16 * 60_000)).toBe('idle');
+        expect(getEmployeePresence(next, at + 18 * 60_000)).toBe('offline');
+    });
+
+    it('uses the later API expiry when an older Offline cutoff is longer', () => {
+        const at = Date.now();
+        const current = { ...presence('ONLINE', at), offline_at: at / 1000 + 17 * 60 };
+        const next = latestEmployeeActivity(current, presence('ONLINE', at + 60_000));
+        expect(next?.expires_at).toBe(at / 1000 + 6 * 60);
+        expect(next?.offline_at).toBe(current.offline_at);
+    });
+
     it('shows missing activity, invalid expiry, and offline snapshots as offline', () => {
         expect(getEmployeePresence(undefined, at)).toBe('offline');
         expect(getEmployeePresence({ status: 'OFFLINE', expires_at: null }, at)).toBe('offline');

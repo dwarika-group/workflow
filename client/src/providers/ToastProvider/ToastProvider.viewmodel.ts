@@ -112,6 +112,8 @@ export function useToastViewModel() {
             undoLabel,
             commitOnDismiss,
             immediate = false,
+            enqueuedAt = Date.now(),
+            ignoreDeviceActivity,
         }: EnqueueOptions) => {
             const safeCommit = onCommit ?? (() => {});
             const key = `${Date.now()}-${Math.random()}`;
@@ -138,7 +140,8 @@ export function useToastViewModel() {
                 undo,
                 undoLabel,
                 commitOnDismiss,
-                enqueuedAt: Date.now(),
+                enqueuedAt,
+                ignoreDeviceActivity,
                 onCommit: safeCommit,
                 onUndo,
                 restore,
@@ -147,7 +150,7 @@ export function useToastViewModel() {
             };
             setQueue((prev) => [...prev, item]);
             setHolds((prev) => ({ ...prev, [key]: pageRef.current }));
-            const timer = setTimeout(dismiss, TOAST_DELAY_MS);
+            const timer = setTimeout(dismiss, Math.max(0, enqueuedAt + TOAST_DELAY_MS - Date.now()));
             timersRef.current.set(key, timer);
             return dismiss;
         },

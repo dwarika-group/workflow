@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import Module from 'node:module';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { setup as setupSocket } from 'core/socket';
+import { generateTokens, revokeRefreshToken } from 'util/token.util';
+import { withLatestEmployeeActivity } from 'modules/employees/employees.activity';
 import { prisma } from 'config/database.config';
 import { cacheLatestActivity, loadActivitySnapshots } from 'modules/attendance/activity/activity.cache';
 import { recordActivity } from 'modules/attendance/activity/activity.service';
@@ -170,4 +176,56 @@ it('keeps and broadcasts the newest activity when writes complete out of order',
         event: 'employees:activity',
         data: { employees: [{ id: employee.id, activity: { status: 'ONLINE', expires_at: latest! / 1000 + 300 } }] },
     });
+});
+
+it('receives Idle interaction and acknowledged lock Undo on the authenticated socket', async () => {
+    vi.stubEnv('JWT_ACCESS_SECRET', 'activity-socket-test-access');
+    vi.stubEnv('JWT_REFRESH_SECRET', 'activity-socket-test-refresh');
+    const employee = await createEmployee(scope, 'activity socket');
+    const { access_token } = await generateTokens('activity-test-device', employee);
+    const server = createServer();
+    const io = setupSocket(server);
+    try {
+        server.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const port = (server.address() as AddressInfo).port;
+        const url = `http://127.0.0.1:${port}/api/v1/ws/?EIO=4&transport=polling`;
+        const headers = { Cookie: `access=${access_token}`, 'Content-Type': 'text/plain' };
+        const request = async (path: string, body?: string) => {
+            const response = await fetch(path, {
+                method: body === undefined ? 'GET' : 'POST',
+                headers,
+                body,
+                signal: AbortSignal.timeout(3_000),
+            });
+            expect(response.status).toBe(200);
+            return response.text();
+        };
+        const opening = await request(url);
+        expect(opening[0]).toBe('0');
+        const sid = (JSON.parse(opening.slice(1)) as { sid: string }).sid;
+        const poll = `${url}&sid=${sid}`;
+        await request(poll, '40');
+        expect(await request(poll)).toMatch(/^40/);
+
+        await request(poll, '421["employees:interaction","activity"]');
+        expect(await request(poll)).toContain('431[true]');
+        expect(await prisma.employeeActivity.count({ where: { employee_id: employee.id } })).toBe(0);
+        expect((await withLatestEmployeeActivity([employee]))[0]?.activity.status).toBe('IDLE');
+
+        await recordActivity(employee.id);
+        await request(poll, '422["employees:interaction","lock-undo"]');
+        expect(await request(poll)).toContain('432[true]');
+        const rows = await prisma.employeeActivity.findMany({ where: { employee_id: employee.id } });
+        expect(rows.map((row) => row.is_lock_undo).sort()).toEqual([false, true]);
+        const presence = (await withLatestEmployeeActivity([employee]))[0]?.activity;
+        expect(presence).toMatchObject({
+            status: 'ONLINE',
+            expires_at: rows.find((row) => !row.is_lock_undo)!.created_at.getTime() / 1000 + 300,
+        });
+    } finally {
+        await io.close();
+        await revokeRefreshToken(employee.id, 'activity-test-device');
+        vi.unstubAllEnvs();
+    }
 });

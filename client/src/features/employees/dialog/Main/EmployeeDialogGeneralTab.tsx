@@ -7,6 +7,7 @@ import dayjs, { TIMEZONE } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { EmployeeAvatar, TooltipButton, SectionLabel, SettingToggleRow } from 'components';
 import { OptionPicker, PhoneNumberPicker, NationalityPicker, DatePicker } from 'components';
+import { AdornmentDivider } from 'components/Picker/AdornmentDivider';
 import type { Permission } from 'providers/AuthProvider';
 import type { BloodGroup, MaritalStatus, Religion } from 'providers/EmployeeProvider';
 import { PERMISSIONS } from 'providers/AuthProvider';
@@ -331,7 +332,12 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                                         slotProps: {
                                             input: {
                                                 endAdornment: (
-                                                    <InputAdornment position="end" disablePointerEvents>
+                                                    <InputAdornment
+                                                        position="end"
+                                                        disablePointerEvents
+                                                        sx={{ ml: 0, minWidth: 0, lineHeight: '1.4375em' }}
+                                                    >
+                                                        <AdornmentDivider />
                                                         <Box
                                                             component="span"
                                                             sx={{

@@ -1,4 +1,5 @@
-import { Autocomplete, Box, Divider, TextField } from '@mui/material';
+import { Autocomplete, Box, TextField } from '@mui/material';
+import { AdornmentDivider } from '../AdornmentDivider';
 import { usePhoneNumberPickerViewModel } from './PhoneNumberPicker.viewmodel';
 import type { PhoneNumberPickerProps } from './PhoneNumberPicker.types';
 
@@ -87,7 +88,7 @@ export function PhoneNumberPicker({
                                     />
                                 )}
                             />
-                            <Divider orientation="vertical" flexItem sx={{ ml: 0.5, mr: 1.5, my: 0.5 }} />
+                            <AdornmentDivider />
                         </Box>
                     ),
                     endAdornment,

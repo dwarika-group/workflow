@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import SignoutIcon from '@mui/icons-material/LogoutTwoTone';
+import FeedbackIcon from '@mui/icons-material/FeedbackTwoTone';
 import ViewIcon from '@mui/icons-material/VisibilityTwoTone';
 import BuildIcon from '@mui/icons-material/BuildCircleTwoTone';
 import LockIcon from '@mui/icons-material/LockTwoTone';
@@ -39,6 +40,7 @@ interface MainDrawerLayoutProps {
     signoutDisabled: boolean;
     onAccount: (ready: Promise<void>) => Promise<void>;
     accountLoading: boolean;
+    onFeedback?: () => void;
     pinEnabled?: boolean;
     offlineLock?: OfflineLock;
     onOfflineLockChange?: (value: OfflineLock) => void;
@@ -52,6 +54,7 @@ export default memo(function MainDrawerLayout({
     signoutDisabled,
     onAccount,
     accountLoading,
+    onFeedback,
     pinEnabled = false,
     offlineLock = DEFAULT_OFFLINE_LOCK,
     onOfflineLockChange,
@@ -108,6 +111,21 @@ export default memo(function MainDrawerLayout({
                         </ListItem>
                     </Box>
                 ))}
+                {onFeedback && (
+                    <ListItem disablePadding>
+                        <ListItemButton
+                            onClick={() => {
+                                if (!isDesktop) onClose();
+                                onFeedback();
+                            }}
+                        >
+                            <ListItemIcon>
+                                <FeedbackIcon />
+                            </ListItemIcon>
+                            <ListItemText primary="Feedbacks" />
+                        </ListItemButton>
+                    </ListItem>
+                )}
             </List>
             <Divider />
             <Box

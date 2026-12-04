@@ -1,11 +1,12 @@
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
-import { emitNewRows, emitNewWorkspaceTasks, emitUpdatedTasks } from './timeline.emit';
+import { emitUpdatedTasks } from './timeline.emit';
 import { emitToAll } from 'core/emitter';
 import type { ProjectParam, RowParam, RowListQuery, RowSearchQuery, RowCreateBody } from './timeline.types';
-import { addTimelineRow, refreshPublicForms } from 'modules/chainlists/chainlists.service';
+import { createRowForForm, refreshPublicForms } from 'modules/chainlists/chainlists.service';
 import { fetchTimelineOptions, fetchTimelineRows, queryTimelineRows, removeRow } from './timeline.service';
 import { shapeTask } from './timeline.view';
+import { publishFormSubmission } from '../chainlists.controller';
 
 export const getTimelineOptions = async (req: Request, res: Response) => {
     const result = await fetchTimelineOptions(req.isWrite, req.user!.id);
@@ -44,19 +45,10 @@ export const searchTimelineRows = async (req: Request, res: Response) => {
 };
 
 export const createTimelineRow = async (req: Request, res: Response) => {
-    const { project_id: projectId } = req.params as unknown as ProjectParam;
-    const { blueprint_id: blueprintId, items } = req.body as RowCreateBody;
-    const { project_id, blueprint_id, row, newRows, updatedTasks } = await addTimelineRow(
-        projectId,
-        items,
-        blueprintId ?? null,
-        req.user!.id,
-        req.isWrite,
-    );
-    emitToAll('chainlists:timeline:row:create', { project_id, blueprint_id, row });
-    emitNewWorkspaceTasks(row);
-    emitNewRows(newRows);
-    emitUpdatedTasks(project_id, updatedTasks);
+    const { items } = req.body as RowCreateBody;
+    const result = await createRowForForm(res.locals.formProject, items);
+    publishFormSubmission(result);
+    const { row, newRows } = result;
     return sendSuccess(res).message('Row created.').data({ row, newRows }).code(201).send();
 };
 

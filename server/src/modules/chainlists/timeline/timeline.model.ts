@@ -154,7 +154,14 @@ export const findProjectStartNumber = (id: string) =>
 export const findProjectBase = (id: string) =>
     prisma.pipelineProject.findUnique({
         where: { id },
-        select: { id: true, name: true, start_number: true, blueprint_id: true },
+        select: {
+            id: true,
+            name: true,
+            start_number: true,
+            blueprint_id: true,
+            doer_mode: true,
+            doer_list: { select: { doer_id: true } },
+        },
     });
 
 export const findProjectFormSetting = (projectId: string, blueprintId: string): Promise<ProjectFormSettings | null> =>

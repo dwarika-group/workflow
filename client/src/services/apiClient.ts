@@ -547,6 +547,10 @@ const apiRegistry = {
         listRecords: { method: 'GET', path: '/attendance/records/:employeeId/list' },
     },
     chainlist: {
+        internalFormShow: {
+            method: 'GET',
+            path: '/chainlists/project/:projectId/blueprint/:blueprintId/timeline/form/show',
+        },
         formSetting: { method: 'PUT', path: '/chainlists/project/:projectId/form/setting' },
         formUpload: {
             method: 'POST',

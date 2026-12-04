@@ -1,4 +1,6 @@
-import { apiCall, apiUpload, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { api, apiCall, apiUpload, endpointPath, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { formPasswordHeaders } from '../utility/formPassword';
+import type { FormFieldConfig } from '../series/BlueprintItem.types';
 import { cacheProtectedBlob, evictProtectedBlob } from 'hooks/useProtectedFile';
 import type { TaskRow, NewRowEvent } from 'features/chainlists/timeline/series/TimelineView.types';
 import type { TaskAttachment, PointResolution, DoerChoice } from 'features/chainlists/shared/series/Task.types';
@@ -36,6 +38,14 @@ const groupFilesByType = (files: File[]): { type: AttachmentType; files: File[] 
 };
 
 export const ChainlistService = {
+    getForm(projectId: string, blueprintId: string, password: string | null) {
+        return api.get<{ form: FormFieldConfig[] }>(
+            endpointPath(ApiEndpoint.chainlist.internalFormShow, { projectId, blueprintId }),
+            true,
+            formPasswordHeaders(password),
+        );
+    },
+
     async updateProjectFormSetting(
         projectId: string,
         formSetting: Omit<ChainlistFormSetting, 'setting_password_protect_form'> & {
@@ -58,14 +68,17 @@ export const ChainlistService = {
         files: File[],
         type: AttachmentType,
         ownerId?: string | null,
+        password: string | null = null,
     ): Promise<string[]> {
         const form = new FormData();
         files.forEach((file) => form.append('files', file));
-        const res = await apiUpload<FormUploadResponse>(ApiEndpoint.chainlist.formUpload, form, {
-            projectId,
-            blueprintId,
-            type,
-        });
+        const res = await apiUpload<FormUploadResponse>(
+            ApiEndpoint.chainlist.formUpload,
+            form,
+            { projectId, blueprintId, type },
+            true,
+            formPasswordHeaders(password),
+        );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to upload files');
         res.data.urls.forEach((url, i) => cacheProtectedBlob(url, files[i], ownerId));
         return res.data.urls;

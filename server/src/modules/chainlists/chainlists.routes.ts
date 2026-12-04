@@ -5,11 +5,15 @@ import { csrf } from 'middleware/csrf.middleware';
 import { access } from 'middleware/token.middleware';
 import { permit } from 'middleware/permission.middleware';
 import { chainlistUpload } from 'middleware/upload.middleware';
+import { authorizeFormEntry } from './formEntry.middleware';
 import { formPassword } from 'middleware/formPassword.middleware';
 import timeline from './timeline/timeline.routes';
+import { createTimelineRow } from './timeline/timeline.controller';
+import { iRowCreate } from './timeline/timeline.validation';
 import workspace from './workspace/workspace.routes';
 import {
     getPublicForm,
+    getInternalForm,
     submitPublicForm,
     uploadPublicFormFilesController,
     updateProjectFormSetting,
@@ -58,17 +62,28 @@ router.post('/project/:project_id/blueprint/:blueprint_id/form/upload/:type/crea
 
 router.use([csrf, access]);
 
+router.get('/project/:project_id/blueprint/:blueprint_id/timeline/form/show', getInternalForm, [
+    validate(iProjectBlueprintParam),
+    authorizeFormEntry,
+]);
+router.post(
+    '/project/:project_id/blueprint/:blueprint_id/timeline/form/upload/:type/create',
+    uploadPublicFormFilesController,
+    [validate(iFormUploadBlueprintParam), authorizeFormEntry, chainlistUpload],
+);
+
+router.post('/timeline/project/:project_id/row/create', createTimelineRow, [
+    validate(iProjectParam),
+    validate(iRowCreate),
+    authorizeFormEntry,
+]);
+
 router.use(
     group(permit('CHAINLISTS', 'READ'), (r) => {
         r.put('/project/:project_id/form/setting', updateProjectFormSetting, [
             validate(iProjectParam),
             validate(iProjectFormSettingUpdate),
         ]);
-        r.post(
-            '/project/:project_id/blueprint/:blueprint_id/timeline/form/upload/:type/create',
-            uploadPublicFormFilesController,
-            [validate(iFormUploadBlueprintParam), chainlistUpload],
-        );
         r.get('/project/:project_id/blueprint/:blueprint_id/form/upload/:type/:filename/show', showFormAttachment, [
             validate(iFormAttachmentBlueprintFileParam),
         ]);

@@ -94,6 +94,7 @@ export default defineConfig(({ mode }) => {
         plugins: [react(), tsconfigPaths(), webManifestPlugin(env)],
         define: {
             'import.meta.env.VITE_COMMIT_ID': JSON.stringify(getGitCommit()),
+            'import.meta.env.VITE_FEEDBACK_FORM': JSON.stringify(env.FEEDBACK_FORM ?? ''),
         },
         resolve: {
             alias: {

@@ -52,9 +52,6 @@ export function useTimelineFormSettings({
     };
     const closeFormSettingsDialog = () => setFormSettingsDialogOpen(false);
 
-    const internalFormEnabled = selectedBlueprintId
-        ? (selectedProject?.form_settings[selectedBlueprintId]?.setting_internal_form_enabled ?? false)
-        : false;
     const formSettingsDialogValue = getFormSettingsDialogValue(
         formSettingsDialogBlueprintId,
         formSettingRestoreValues,
@@ -126,7 +123,6 @@ export function useTimelineFormSettings({
         pendingFormSettingBlueprintIds: pendingFormSetting.ids,
         openFormSettingsDialog,
         closeFormSettingsDialog,
-        internalFormEnabled,
         formSettingsDialogValue,
         formSettingForceEnable,
         updateFormSetting,

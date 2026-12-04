@@ -149,7 +149,7 @@ const isBlueprintReachable = async (fromId: string, toId: string): Promise<boole
     return isReachable(buildLinkGraph(edges), fromId, toId);
 };
 
-const resolveProjectForBlueprint = async (projectId: string, blueprintId: string): Promise<ResolvedProject | null> => {
+const resolveProjectForBlueprint = async (projectId: string, blueprintId: string) => {
     const project = await findProjectBase(projectId);
     if (!project) return null;
     if (project.blueprint_id !== blueprintId && !(await isBlueprintReachable(project.blueprint_id, blueprintId))) {
@@ -163,6 +163,8 @@ const resolveProjectForBlueprint = async (projectId: string, blueprintId: string
 
     return {
         id: project.id,
+        doer_mode: project.doer_mode,
+        doer_list: project.doer_list,
         name: project.name,
         start_number: project.start_number,
         blueprint_id: blueprintId,
@@ -314,6 +316,30 @@ export const fetchPublicForm = async (
     projectId: string,
     blueprintId: string | null = null,
 ): Promise<PublicFormResult> => (await loadPublicForm(projectId, blueprintId)).form;
+
+export const requireInternalFormEntry = async (
+    projectId: string,
+    blueprintId: string | null,
+    employeeId: string,
+    password: string | null,
+) => {
+    const metadata = await loadPublicFormMetadata(projectId, blueprintId);
+    const project = await resolveProjectForBlueprint(projectId, metadata.blueprint_id);
+    if (!project || project.blueprint.steps.length === 0) throw err('Form could not be found.', 404);
+    const listed = project.doer_list.some(({ doer_id }) => doer_id === employeeId);
+    const projectAllowsDoer =
+        project.doer_mode === 'EVERYONE' || (project.doer_mode === 'WHITELIST' ? listed : !listed);
+    const hasStep = project.blueprint.steps.some((step) => step.doers.some(({ doer_id }) => doer_id === employeeId));
+    const enabled =
+        hasStep && projectAllowsDoer ? project.setting_internal_form_enabled : project.setting_external_form_enabled;
+    if (!enabled) throw err('Form not accepting responses.', 403);
+    if (!isFormPasswordAccepted(project.setting_password_protect_form, password)) {
+        throw err(password ? 'Password is incorrect.' : 'Password is required.', 403, {
+            error: { form_password: password ? 'incorrect' : 'required' },
+        });
+    }
+    return project;
+};
 
 const resolvePublicForm = async ({
     projectId,
@@ -584,7 +610,14 @@ export const addTimelineRow = async (
     const formEnabled = employeeId ? project.setting_internal_form_enabled : project.setting_external_form_enabled;
     if (!formEnabled) throw err('Form not accepting responses.', 403);
     if (project.blueprint.steps.length === 0) throw err('Blueprint has no steps.', 409);
-    if ((await countProjectBlueprintRows(projectId, targetBlueprintId)) >= MAX_ROWS_PER_PROJECT_BLUEPRINT) {
+    return createRowForForm(project, formData);
+};
+
+export const createRowForForm = async (
+    project: ResolvedProject,
+    formData: FormDataEntry[],
+): Promise<CreateTimelineRowResult> => {
+    if ((await countProjectBlueprintRows(project.id, project.blueprint_id)) >= MAX_ROWS_PER_PROJECT_BLUEPRINT) {
         throw err('Blueprint entry limit reached.', 409);
     }
 

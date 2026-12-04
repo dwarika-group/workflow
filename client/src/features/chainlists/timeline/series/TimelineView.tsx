@@ -14,7 +14,7 @@ import { setChainlistSlot } from 'features/chainlists/shared/utility/slots';
 import { SPACING_UNIT_PX } from 'layouts/grid.model';
 import type { OptionMenuItem } from 'components';
 import { ConfirmDialog } from 'components';
-import { FillFormDialog } from 'features/chainlists/shared/dialog/FillForm';
+import { FormSubmitDialog } from 'components/Dialog/FormSubmitDialog';
 import { FormSettingsDialog } from 'features/chainlists/shared/dialog/FormSettings';
 import { DRAWER_WIDTH } from 'layouts/MainDrawerLayout/MainDrawerLayout.model';
 import ProjectTaskRow, { FutureCard } from './ProjectTaskRow';
@@ -80,7 +80,6 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         connectedBlueprints,
         selectedProject,
         steps,
-        form,
         rows,
         rowsLoaded,
         rowsHasNextPage,
@@ -106,7 +105,6 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         formSettingsDialogOpen,
         formSettingsDialogBlueprintId,
         formSettingsDialogForm,
-        internalFormEnabled,
         formSettingsDialogValue,
         formSettingForceEnable,
         pendingFormSettingBlueprintIds,
@@ -321,12 +319,21 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
     const isFamilyDoer =
         !!currentEmployeeId &&
         connectedBlueprints.some((b) => b.steps.some((s) => (s.doer_ids ?? []).includes(currentEmployeeId)));
+    const doerListed = !!currentEmployeeId && !!selectedProject.doer_list?.includes(currentEmployeeId);
+    const projectAllowsDoer =
+        selectedProject.doer_mode === 'WHITELIST'
+            ? doerListed
+            : selectedProject.doer_mode !== 'BLACKLIST' || !doerListed;
+    const hasStep = !!currentEmployeeId && steps.some((step) => step.doer_ids.includes(currentEmployeeId));
+    const formSetting = selectedBlueprintId ? selectedProject.form_settings[selectedBlueprintId] : undefined;
+    const formAcceptsResponses = !!(hasStep && projectAllowsDoer
+        ? formSetting?.setting_internal_form_enabled
+        : formSetting?.setting_external_form_enabled);
     const formMenuItems = getFormMenuItems({
         canUseFormMenu,
         canWrite,
         isFamilyDoer,
-        writeLocked,
-        internalFormEnabled,
+        formAcceptsResponses,
         formSubmitPending: pipelineWriteLocked,
         formSettingPending:
             pipelineWriteLocked || isFormSettingPending(selectedBlueprintId, pendingFormSettingBlueprintIds),
@@ -516,14 +523,13 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                     </ContentCard>
                 </Box>
             </Box>
-            <FillFormDialog
+            <FormSubmitDialog
                 isOpen={formSubmitDialogOpen}
                 projectId={selectedProject.id}
                 blueprintId={selectedBlueprintId ?? selectedProject.blueprint.id}
-                form={form}
                 initialData={formSubmitInitialData}
-                onSave={(data) => {
-                    addRow(data);
+                onSave={(data, password) => {
+                    addRow(data, password);
                     closeFormSubmitDialog();
                 }}
                 onCancel={closeFormSubmitDialog}

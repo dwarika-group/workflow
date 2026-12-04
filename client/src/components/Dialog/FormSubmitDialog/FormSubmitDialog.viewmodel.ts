@@ -1,26 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { useToastContext } from 'providers/ToastProvider';
-import { useOptionalAuthContext } from 'providers/AuthProvider';
-import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { validateFillField, defaultValue } from 'components/FormEngine';
 import type { FieldValue } from 'components/FormEngine';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
-import type { FillFormDialogProps } from './FillFormDialog.types';
+import type { FormSubmitFieldsProps } from './FormSubmitDialog.types';
 import { failureMessage } from 'services/apiClient';
 
-export function useFillFormDialogViewModel({
-    isOpen,
-    projectId,
-    blueprintId,
+export function useFormSubmitDialogViewModel({
+    uploadFiles,
     form,
     initialData,
     onSave,
-}: Pick<FillFormDialogProps, 'isOpen' | 'projectId' | 'blueprintId' | 'form' | 'initialData' | 'onSave'>) {
+}: Pick<FormSubmitFieldsProps, 'uploadFiles' | 'form' | 'initialData' | 'onSave'>) {
     const { enqueue } = useToastContext();
-    const ownerId = useOptionalAuthContext()?.user?.id ?? null;
     const [values, setValues] = useState<FieldValue[]>([]);
     const [errors, setErrors] = useState<string[]>([]);
     const [saving, setSaving] = useState(false);
+    const savingRef = useRef(false);
     const prevFormRef = useRef<FormFieldConfig[] | null>(null);
     const pendingFilesRef = useRef<Record<string, Map<string, File>>>({});
 
@@ -30,11 +26,6 @@ export function useFillFormDialogViewModel({
     };
 
     useEffect(() => {
-        if (!isOpen) {
-            prevFormRef.current = null;
-            Object.keys(pendingFilesRef.current).forEach(revokePendingFor);
-            return;
-        }
         const prevForm = prevFormRef.current;
         prevFormRef.current = form;
         if (prevForm === form) return;
@@ -68,7 +59,14 @@ export function useFillFormDialogViewModel({
             }),
         );
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, form]);
+    }, [form]);
+
+    useEffect(
+        () => () => {
+            Object.keys(pendingFilesRef.current).forEach(revokePendingFor);
+        },
+        [],
+    );
 
     const handleChange = (index: number, value: string) => {
         setValues((prev) => prev.map((v, i) => (i === index ? value : v)));
@@ -112,14 +110,16 @@ export function useFillFormDialogViewModel({
     };
 
     const handleSave = async () => {
-        if (saving) return;
+        if (savingRef.current || form.length === 0) return;
         const newErrors = form.map((field, i) => validateFillField(field, values[i]));
         if (newErrors.some((e) => e !== '')) {
             setErrors(newErrors);
             return;
         }
 
+        savingRef.current = true;
         setSaving(true);
+        let errorMessage = 'Failed to upload files';
         try {
             const resolvedValues = await Promise.all(
                 form.map(async (field, index) => {
@@ -132,26 +132,22 @@ export function useFillFormDialogViewModel({
                     const type = isDocument ? 'document' : 'photo';
                     const pendingUrls = current.filter((u) => map.has(u));
                     const files = pendingUrls.map((u) => map.get(u)!);
-                    const uploadedUrls = await ChainlistService.uploadFormFiles(
-                        projectId,
-                        blueprintId,
-                        files,
-                        type,
-                        ownerId,
-                    );
+                    const uploadedUrls = await uploadFiles(files, type);
                     let cursor = 0;
                     return current.map((u) => (map.has(u) ? uploadedUrls[cursor++]! : u));
                 }),
             );
             form.forEach((field) => revokePendingFor(field.label));
             setValues(resolvedValues);
-            onSave(form.map((field, i) => ({ label: field.label, data: resolvedValues[i] })));
+            errorMessage = 'Failed to submit form';
+            await onSave(form.map((field, i) => ({ label: field.label, data: resolvedValues[i] })));
         } catch (error) {
             enqueue({
-                message: failureMessage(error, 'Failed to upload files'),
+                message: failureMessage(error, errorMessage),
                 immediate: true,
             });
         } finally {
+            savingRef.current = false;
             setSaving(false);
         }
     };

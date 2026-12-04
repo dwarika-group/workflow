@@ -1,8 +1,8 @@
 import { useProtectedFile } from 'hooks/useProtectedFile';
-import { ContentDialog, FieldValidity } from 'components';
+import { ContentDialog, FieldValidity } from '../ContentDialog';
 import { FileThumb, FormEngineRows, usePdfPageThumbnail, validateFillField } from 'components/FormEngine';
-import type { FillFormDialogProps } from './FillFormDialog.types';
-import { useFillFormDialogViewModel } from './FillFormDialog.viewmodel';
+import type { FormSubmitFieldsProps } from './FormSubmitDialog.types';
+import { useFormSubmitDialogViewModel } from './FormSubmitDialog.viewmodel';
 
 function PhotoThumb({ url, onRemove }: { url: string; onRemove: () => void }) {
     const previewUrl = useProtectedFile(url);
@@ -15,21 +15,22 @@ function DocumentItem({ url, onRemove }: { url: string; onRemove: () => void }) 
     return <FileThumb previewUrl={previewUrl} onRemove={onRemove} label="remove document" />;
 }
 
-export default function FillFormDialog(props: FillFormDialogProps) {
-    const { isOpen, form, onCancel } = props;
+export default function FormSubmitFields(props: FormSubmitFieldsProps) {
+    const { form, onCancel, title } = props;
     const { values, errors, uploading, saving, handleChange, handleFilesAdd, handleFileRemove, handleSave } =
-        useFillFormDialogViewModel(props);
+        useFormSubmitDialogViewModel(props);
 
     const allValid = form.length > 0 && form.every((field, i) => validateFillField(field, values[i]) === '');
 
     return (
         <ContentDialog
-            isOpen={isOpen}
-            title="Form submit"
+            isOpen
+            title={title}
             type="create"
             onCancel={onCancel}
             onConfirm={handleSave}
             confirmDisabled={saving}
+            cancelDisabled={saving}
         >
             <FieldValidity valid={allValid} />
             <FormEngineRows

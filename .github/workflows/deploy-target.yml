@@ -89,6 +89,7 @@ jobs:
                   VITE_APP_KEY: ${{ needs.changes.outputs.app_key }}
                   VITE_APP_NAME: ${{ vars[format('{0}_VITE_APP_NAME', inputs.prefix)] }}
                   VITE_ORG_NAME: ${{ vars[format('{0}_VITE_ORG_NAME', inputs.prefix)] }}
+                  FEEDBACK_FORM: ${{ vars[format('{0}_FEEDBACK_FORM', inputs.prefix)] || 'null' }}
                   VITE_ORG_TYPE: ${{ vars[format('{0}_VITE_ORG_TYPE', inputs.prefix)] }}
                   VITE_UNDO_DELAY: ${{ vars[format('{0}_VITE_UNDO_DELAY', inputs.prefix)] }}
                   VITE_TIMEZONE: ${{ vars[format('{0}_VITE_TIMEZONE', inputs.prefix)] }}

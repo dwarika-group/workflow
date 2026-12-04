@@ -620,7 +620,7 @@ export function useTimelineViewModel({
     const rowsHasNextPage = activeBucket?.hasNext ?? false;
 
     const addRow = useCallback(
-        (formData: RowFormFieldInput[]) => {
+        (formData: RowFormFieldInput[], password: string | null) => {
             if (!selectedProjectId || !selectedBlueprintId || steps.length === 0) return;
             const projectId = selectedProjectId;
             const blueprintId = selectedBlueprintId;
@@ -734,7 +734,7 @@ export function useTimelineViewModel({
                 undo: true,
                 onCommit: () => {
                     clearRowPending(tempId);
-                    return ChainlistTimelineService.createRow(projectId, blueprintId, formData).then(
+                    return ChainlistTimelineService.createRow(projectId, blueprintId, formData, { password }).then(
                         ({ row }) => {
                             pendingRowTempIdsRef.current = pendingRowTempIdsRef.current.filter((t) => t !== tempId);
                             rekeyPreview(rowFilesPreviewKey(tempId), rowFilesPreviewKey(row.id));

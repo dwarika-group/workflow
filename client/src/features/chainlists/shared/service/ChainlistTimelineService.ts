@@ -1,4 +1,5 @@
 import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, ApiError, throwOnFailure } from 'services/apiClient';
+import { formPasswordHeaders } from '../utility/formPassword';
 import type { PaginationMeta } from 'utils/pagination';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
@@ -198,12 +199,26 @@ export const ChainlistTimelineService = {
         return res.data;
     },
 
-    async createRow(projectId: string, blueprintId: string, formData: RowFormFieldInput[]): Promise<RowCreateResponse> {
-        const res = await apiCall<RowCreateResponse>(ApiEndpoint.chainlist.timelineRowCreate, {
-            body: { blueprint_id: blueprintId, items: formData },
-            params: { projectId },
-            queueOnOffline: true,
-        });
+    async createRow(
+        projectId: string,
+        blueprintId: string,
+        formData: RowFormFieldInput[],
+        { password = null, queueOnOffline = true }: { password?: string | null; queueOnOffline?: boolean } = {},
+    ): Promise<RowCreateResponse> {
+        const body = { blueprint_id: blueprintId, items: formData };
+        const res =
+            password || !queueOnOffline
+                ? await api.post<RowCreateResponse>(
+                      endpointPath(ApiEndpoint.chainlist.timelineRowCreate, { projectId }),
+                      body,
+                      true,
+                      formPasswordHeaders(password),
+                  )
+                : await apiCall<RowCreateResponse>(ApiEndpoint.chainlist.timelineRowCreate, {
+                      body,
+                      params: { projectId },
+                      queueOnOffline: true,
+                  });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to create row');
         return res.data;
     },

@@ -2,14 +2,8 @@ import { validate } from 'middleware/validation.middleware';
 import { safeRouter } from 'middleware/error.middleware';
 import { group } from 'middleware/group.middleware';
 import { permit } from 'middleware/permission.middleware';
-import {
-    getTimelineOptions,
-    listTimelineRows,
-    searchTimelineRows,
-    createTimelineRow,
-    removeTimelineRow,
-} from './timeline.controller';
-import { iProjectParam, iRowParam, iRowListQuery, iRowSearchQuery, iRowCreate } from './timeline.validation';
+import { getTimelineOptions, listTimelineRows, searchTimelineRows, removeTimelineRow } from './timeline.controller';
+import { iProjectParam, iRowParam, iRowListQuery, iRowSearchQuery } from './timeline.validation';
 
 const router = safeRouter();
 
@@ -23,10 +17,6 @@ router.use(
         r.get('/timeline/project/:project_id/search', searchTimelineRows, [
             validate(iProjectParam),
             validate(iRowSearchQuery),
-        ]);
-        r.post('/timeline/project/:project_id/row/create', createTimelineRow, [
-            validate(iProjectParam),
-            validate(iRowCreate),
         ]);
     }),
 );

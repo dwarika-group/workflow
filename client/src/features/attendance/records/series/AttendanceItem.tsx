@@ -96,6 +96,7 @@ function PunchTimeline({ punches }: { punches: { status: 'IN' | 'OUT'; time: str
 export default memo(function AttendanceItem({ row, index }: AttendanceItemProps) {
     const d = dayjs(row.date);
     const { special } = row;
+    const specialColor = special && getSpecialColor(special);
 
     const dateBlock = (
         <Box sx={{ width: 44, textAlign: 'center', flexShrink: 0 }}>
@@ -110,7 +111,20 @@ export default memo(function AttendanceItem({ row, index }: AttendanceItemProps)
             <Box sx={{ display: 'flex', alignItems: 'center', gap: APP_SPACING }}>
                 {special ? (
                     <Tooltip title={getSpecialTooltip(special)}>
-                        <Badge badgeContent="i" color={getSpecialColor(special)} slotProps={statusBadgeSlotProps}>
+                        <Badge
+                            badgeContent="i"
+                            color={specialColor === 'text.disabled' ? 'default' : (specialColor ?? 'default')}
+                            slotProps={
+                                specialColor === 'text.disabled'
+                                    ? {
+                                          badge: {
+                                              ...statusBadgeSlotProps.badge,
+                                              sx: { ...statusBadgeSlotProps.badge.sx, bgcolor: specialColor },
+                                          },
+                                      }
+                                    : statusBadgeSlotProps
+                            }
+                        >
                             {dateBlock}
                         </Badge>
                     </Tooltip>

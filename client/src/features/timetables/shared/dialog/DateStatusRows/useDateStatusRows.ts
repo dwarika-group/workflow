@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Dayjs } from 'dayjs';
-import dayjs, { getNextAvailableDate, getPlanningDateRange } from 'utils/dayjs';
+import dayjs, { getPlanningDateRange } from 'utils/dayjs';
 import { useContentDialogRows } from 'components';
+import { getAvailableRangeDates } from './DateStatusRows.model';
 
 export interface DateStatusRow<S extends string> {
     date: Dayjs | null;
@@ -11,7 +12,6 @@ export interface DateStatusRow<S extends string> {
 interface DateStatusRowsOptions<S extends string> {
     defaultStatus: S;
     singleRow?: boolean;
-    autoSelectFirstDate: boolean;
     allowClosedDateForStatus?: S;
     closedWeekdays?: Set<number>;
     closedDates?: Set<string>;
@@ -34,7 +34,6 @@ function extractRowErrors(flat: Record<string, string>, singleRow: boolean): Rec
 export function useDateStatusRows<S extends string>({
     defaultStatus,
     singleRow,
-    autoSelectFirstDate,
     allowClosedDateForStatus,
     closedWeekdays,
     closedDates,
@@ -46,7 +45,7 @@ export function useDateStatusRows<S extends string>({
         canAddOnEnter: !singleRow,
     });
     const [rowServerErrors, setRowServerErrors] = useState<Record<number, Record<string, string>>>({});
-    const [firstDateEdited, setFirstDateEdited] = useState(false);
+    const blankRow = { date: null, status: defaultStatus };
 
     const loadRowServerErrors = (flat: Record<string, string>) =>
         setRowServerErrors(extractRowErrors(flat, !!singleRow));
@@ -60,17 +59,15 @@ export function useDateStatusRows<S extends string>({
         });
 
     const handleRemoveRow = (index: number) => {
-        if (index === 0) setFirstDateEdited(true);
         rowsApi.removeRow(index);
-    };
-
-    const handleDateChange = (index: number, value: Dayjs | null) => {
-        if (index === 0) setFirstDateEdited(true);
-        rowsApi.updateRow(index, { date: value });
-        if (rowsApi.rowErrors[index] && value)
-            rowsApi.setRowErrors((prev) => prev.map((e, i) => (i === index ? false : e)));
-        clearRowServerError(index);
-        if (value && index === rowsApi.rows.length - 1) rowsApi.addRow();
+        setRowServerErrors((previous) =>
+            Object.fromEntries(
+                Object.entries(previous).flatMap(([key, errors]) => {
+                    const rowIndex = Number(key);
+                    return rowIndex === index ? [] : [[rowIndex > index ? rowIndex - 1 : rowIndex, errors]];
+                }),
+            ),
+        );
     };
 
     const handleStatusChange = (index: number, value: S) => {
@@ -93,33 +90,56 @@ export function useDateStatusRows<S extends string>({
     const today = dayjs().startOf('day');
     const range = getPlanningDateRange(today);
     const planningRange = singleRow ? { ...range, minDate: today } : range;
-    const resetDefaultRow = () => {
-        const date = getNextAvailableDate(today, planningRange.maxDate, (day) => isUnavailableDate(day, defaultStatus));
-        rowsApi.setRows([{ date, status: defaultStatus }]);
-        setFirstDateEdited(false);
-        return date;
-    };
-    const { setRows } = rowsApi;
-    const defaultDateKey =
-        autoSelectFirstDate && !firstDateEdited
-            ? (getNextAvailableDate(today, planningRange.maxDate, (day) => shouldDisableDateForRow(0, day))?.format(
-                  'YYYY-MM-DD',
-              ) ?? null)
-            : undefined;
-    useEffect(() => {
-        if (defaultDateKey === undefined) return;
-        setRows((rows) => {
-            const first = rows[0];
-            if (!first || (first.date?.format('YYYY-MM-DD') ?? null) === defaultDateKey) return rows;
-            return [{ ...first, date: defaultDateKey ? dayjs(defaultDateKey) : null }, ...rows.slice(1)];
-        });
-    }, [defaultDateKey, setRows]);
-
     const isValidDateForRow = (index: number, day: Dayjs | null) =>
         !!day?.isValid() &&
         !day.isBefore(planningRange.minDate, 'day') &&
         !day.isAfter(planningRange.maxDate, 'day') &&
         !shouldDisableDateForRow(index, day);
+
+    const loadRows = (rows: DateStatusRow<S>[]) => {
+        const next = singleRow && rows.length ? rows : [...rows, blankRow];
+        rowsApi.setRows(next);
+        rowsApi.setRowErrors(next.map(() => false));
+    };
+
+    const replaceDates = (index: number, dates: Dayjs[]) => {
+        const target = rowsApi.rows[index];
+        if (!target || dates.length === 0) return;
+        const ordered = rowsApi.rows
+            .flatMap<{ row: DateStatusRow<S>; invalid: boolean; errors?: Record<string, string> }>((row, rowIndex) => {
+                if (rowIndex === index) {
+                    return dates.map((date) => ({ row: { ...target, date }, invalid: false, errors: undefined }));
+                }
+                if (!row.date) return [];
+                return [{ row, invalid: rowsApi.rowErrors[rowIndex], errors: rowServerErrors[rowIndex] }];
+            })
+            .sort((a, b) => a.row.date!.diff(b.row.date!));
+        const lastIndex = rowsApi.rows.length - 1;
+        const nextBlank = index === lastIndex ? blankRow : rowsApi.rows[lastIndex];
+        rowsApi.setRows([...ordered.map(({ row }) => row), nextBlank]);
+        rowsApi.setRowErrors([...ordered.map(({ invalid }) => invalid), false]);
+        setRowServerErrors(
+            Object.fromEntries(ordered.flatMap(({ errors }, rowIndex) => (errors ? [[rowIndex, errors]] : []))),
+        );
+    };
+
+    const handleDateChange = (index: number, value: Dayjs | null) => {
+        if (singleRow) {
+            rowsApi.updateRow(index, { date: value });
+            rowsApi.setRowErrors([false]);
+            clearRowServerError(index);
+        } else if (value && isValidDateForRow(index, value)) {
+            replaceDates(index, [value]);
+        }
+    };
+
+    const handleRangeChange = (index: number, first: Dayjs, last: Dayjs) => {
+        if (singleRow || index !== rowsApi.rows.length - 1) return;
+        const dates = getAvailableRangeDates(first, last, (day) => isValidDateForRow(index, day));
+        replaceDates(index, dates);
+    };
+
+    const entries = singleRow ? rowsApi.rows : rowsApi.rows.slice(0, -1);
 
     return {
         rowsApi,
@@ -128,7 +148,9 @@ export function useDateStatusRows<S extends string>({
         handleRemoveRow,
         handleDateChange,
         handleStatusChange,
-        resetDefaultRow,
+        loadRows,
+        handleRangeChange,
+        entries,
         shouldDisableDateForRow,
         planningRange,
         isValidDateForRow,

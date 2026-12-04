@@ -26,14 +26,13 @@ export function useOfficeDialogViewModel({
     const dateRows = useDateStatusRows<CustomTimetableStatus>({
         defaultStatus: 'CLOSED',
         singleRow: frozenSingleRow,
-        autoSelectFirstDate: isOpen && !initialData,
         ...frozenCalendar,
     });
     const { rowsApi } = dateRows;
     const [noteError, setNoteError] = useState(false);
     const [noteServerError, setNoteServerError] = useState<string | undefined>(undefined);
 
-    const initialRef = useRef<OfficeSnapshot>({ note: '', rows: [{ dateStr: null, status: 'CLOSED' }] });
+    const initialRef = useRef<OfficeSnapshot>({ note: '', rows: [] });
     const dirtyCheckRef = useRef<() => boolean>(() => false);
     const syncVersion = useDialogSourceSync({
         isOpen,
@@ -45,26 +44,24 @@ export function useOfficeDialogViewModel({
         if (!isOpen) return;
         if (initialData) {
             setNote(initialData.note);
-            rowsApi.setRows(
+            dateRows.loadRows(
                 initialData.rows.map((r) => ({
                     date: r.date ? dayjs(r.date) : null,
                     status: r.status,
                 })),
             );
             setNoteError(false);
-            rowsApi.setRowErrors(initialData.rows.map(() => false));
             initialRef.current = {
                 note: initialData.note,
                 rows: initialData.rows.map((r) => ({ dateStr: r.date ?? null, status: r.status })),
             };
         } else {
             setNote('');
-            const date = dateRows.resetDefaultRow();
+            dateRows.loadRows([]);
             setNoteError(false);
-            rowsApi.setRowErrors([false]);
             initialRef.current = {
                 note: '',
-                rows: [{ dateStr: date?.format('YYYY-MM-DD') ?? null, status: 'CLOSED' }],
+                rows: [],
             };
         }
         const flat = flattenFieldErrors(serverFieldErrors);
@@ -75,15 +72,15 @@ export function useOfficeDialogViewModel({
 
     const handleConfirm = () => {
         const newNoteError = note.trim().length < MIN_NOTE_CHARS;
-        const newRowErrors = rowsApi.rows.map((row, index) => !dateRows.isValidDateForRow(index, row.date));
-        if (newNoteError || newRowErrors.some(Boolean)) {
+        const newRowErrors = dateRows.entries.map((row, index) => !dateRows.isValidDateForRow(index, row.date));
+        if (newNoteError || dateRows.entries.length === 0 || newRowErrors.some(Boolean)) {
             setNoteError(newNoteError);
-            rowsApi.setRowErrors(newRowErrors);
+            rowsApi.setRowErrors(singleRow ? newRowErrors : [...newRowErrors, false]);
             return;
         }
         const now = Date.now();
         onAdd(
-            rowsApi.rows.map((r, i) => ({
+            dateRows.entries.map((r, i) => ({
                 id: `ch-${now + i}`,
                 note: note.trim(),
                 date: r.date!.format('YYYY-MM-DD'),
@@ -94,7 +91,7 @@ export function useOfficeDialogViewModel({
 
     const currentSnapshot: OfficeSnapshot = {
         note,
-        rows: rowsApi.rows.map((r) => ({ dateStr: r.date?.format('YYYY-MM-DD') ?? null, status: r.status })),
+        rows: dateRows.entries.map((r) => ({ dateStr: r.date?.format('YYYY-MM-DD') ?? null, status: r.status })),
     };
     dirtyCheckRef.current = () => JSON.stringify(currentSnapshot) !== JSON.stringify(initialRef.current);
 

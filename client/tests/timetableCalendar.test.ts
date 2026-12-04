@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import dayjs, { getNextAvailableDate, getPlanningDateRange } from 'utils/dayjs';
 import { searchKeywords } from 'utils/searchKeywords';
+import { getAvailableRangeDates } from 'features/timetables/shared/dialog/DateStatusRows/DateStatusRows.model';
 import { matchesTimetableDate } from 'features/timetables/shared/utility/timetableSearch';
 import { getVisibleWeekDays } from 'features/timetables/weeks/record/WeeksItemRecord.model';
 import type { WeekSchedule } from 'features/timetables/shared/utility/types';
@@ -16,6 +17,26 @@ describe('default calendar date', () => {
             ),
         ).toBe('2027-01-02');
         expect(getNextAvailableDate(today, maxDate, () => true)).toBeNull();
+    });
+});
+
+describe('leave and closure range selection', () => {
+    const first = dayjs('2026-12-30');
+    const last = dayjs('2027-01-03');
+    const unavailable = new Set(['2026-12-31', '2027-01-01']);
+    const isAvailable = (date: ReturnType<typeof dayjs>) => !unavailable.has(date.format('YYYY-MM-DD'));
+
+    it('returns available dates in order across months even when the endpoints are picked in reverse', () => {
+        expect(getAvailableRangeDates(last, first, isAvailable).map((date) => date.format('YYYY-MM-DD'))).toEqual([
+            '2026-12-30',
+            '2027-01-02',
+            '2027-01-03',
+        ]);
+    });
+
+    it('accepts one available date and rejects a blocked endpoint', () => {
+        expect(getAvailableRangeDates(first, first, isAvailable)).toEqual([first]);
+        expect(getAvailableRangeDates(first, dayjs('2027-01-01'), isAvailable)).toEqual([]);
     });
 });
 

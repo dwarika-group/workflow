@@ -19,15 +19,16 @@ export const ATTENDANCE_STATUS_COLORS = {
     fullLeave: 'warning',
     halfClosure: 'info',
     halfLeave: 'success',
+    onDuty: 'text.disabled',
 } as const;
 
-type StatusColorKey = (typeof ATTENDANCE_STATUS_COLORS)[keyof typeof ATTENDANCE_STATUS_COLORS] | 'secondary';
+type StatusColorKey = (typeof ATTENDANCE_STATUS_COLORS)[keyof typeof ATTENDANCE_STATUS_COLORS];
 
 export function getSpecialColor(special: AttendanceSpecialStatus): StatusColorKey {
     if (special.kind === 'leave') {
         if (special.status === 'HALF_DAY') return ATTENDANCE_STATUS_COLORS.halfLeave;
         if (special.status === 'LEAVE') return ATTENDANCE_STATUS_COLORS.fullLeave;
-        return 'secondary';
+        return ATTENDANCE_STATUS_COLORS.onDuty;
     }
     return special.status === 'HALF_DAY' ? ATTENDANCE_STATUS_COLORS.halfClosure : ATTENDANCE_STATUS_COLORS.fullClosure;
 }

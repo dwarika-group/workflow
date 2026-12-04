@@ -48,7 +48,6 @@ export function useLeaveDialogViewModel({
     const dateRows = useDateStatusRows<LeaveStatus>({
         defaultStatus: 'LEAVE',
         singleRow: frozenSingleRow,
-        autoSelectFirstDate: isOpen && !initialData,
         allowClosedDateForStatus: 'ON_DUTY',
         ...frozenCalendar,
         takenDates: useFrozenWhileOpen(takenDates, isOpen),
@@ -60,7 +59,7 @@ export function useLeaveDialogViewModel({
     const initialRef = useRef<LeaveSnapshot>({
         employee_id: null,
         note: '',
-        rows: [{ dateStr: null, status: 'LEAVE' }],
+        rows: [],
     });
     const dirtyCheckRef = useRef<() => boolean>(() => false);
     const syncVersion = useDialogSourceSync({
@@ -73,9 +72,8 @@ export function useLeaveDialogViewModel({
         if (initialData) {
             setEmployee(employees.find((e) => e.id === initialData.employee_id) ?? null);
             setNote(initialData.note);
-            rowsApi.setRows(initialData.rows.map((r) => ({ date: dayjs(r.date), status: r.status })));
+            dateRows.loadRows(initialData.rows.map((r) => ({ date: dayjs(r.date), status: r.status })));
             setErrors({ employee: false, note: false });
-            rowsApi.setRowErrors(initialData.rows.map(() => false));
             initialRef.current = {
                 employee_id: initialData.employee_id,
                 note: initialData.note,
@@ -85,13 +83,12 @@ export function useLeaveDialogViewModel({
             const preselected = defaultEmployeeId ? (employees.find((e) => e.id === defaultEmployeeId) ?? null) : null;
             setEmployee(preselected);
             setNote('');
-            const date = dateRows.resetDefaultRow();
+            dateRows.loadRows([]);
             setErrors({ employee: false, note: false });
-            rowsApi.setRowErrors([false]);
             initialRef.current = {
                 employee_id: preselected?.id ?? null,
                 note: '',
-                rows: [{ dateStr: date?.format('YYYY-MM-DD') ?? null, status: 'LEAVE' }],
+                rows: [],
             };
         }
         const flat = flattenFieldErrors(serverFieldErrors);
@@ -113,15 +110,15 @@ export function useLeaveDialogViewModel({
 
     const handleConfirm = () => {
         const newErrors = { employee: !employee, note: note.trim().length < MIN_NOTE_CHARS };
-        const newRowErrors = rowsApi.rows.map((row, index) => !dateRows.isValidDateForRow(index, row.date));
-        if (Object.values(newErrors).some(Boolean) || newRowErrors.some(Boolean)) {
+        const newRowErrors = dateRows.entries.map((row, index) => !dateRows.isValidDateForRow(index, row.date));
+        if (Object.values(newErrors).some(Boolean) || dateRows.entries.length === 0 || newRowErrors.some(Boolean)) {
             setErrors(newErrors);
-            rowsApi.setRowErrors(newRowErrors);
+            rowsApi.setRowErrors(singleRow ? newRowErrors : [...newRowErrors, false]);
             return;
         }
         const now = Date.now();
         onAdd(
-            rowsApi.rows.map((r, i) => ({
+            dateRows.entries.map((r, i) => ({
                 id: `el-${now + i}`,
                 employee_id: employee!.id,
                 note: note.trim(),
@@ -134,7 +131,7 @@ export function useLeaveDialogViewModel({
     const currentSnapshot: LeaveSnapshot = {
         employee_id: employee?.id ?? null,
         note,
-        rows: rowsApi.rows.map((r) => ({ dateStr: r.date?.format('YYYY-MM-DD') ?? null, status: r.status })),
+        rows: dateRows.entries.map((r) => ({ dateStr: r.date?.format('YYYY-MM-DD') ?? null, status: r.status })),
     };
     dirtyCheckRef.current = () => JSON.stringify(currentSnapshot) !== JSON.stringify(initialRef.current);
 

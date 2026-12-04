@@ -32,7 +32,7 @@ export default function OfficeDialog(props: OfficeDialogProps) {
             onConfirm={handleConfirm}
         >
             <ContentDialogState
-                valid={isFieldsValid([note.trim().length >= MIN_NOTE_CHARS])}
+                valid={isFieldsValid([note.trim().length >= MIN_NOTE_CHARS, dateRows.entries.length > 0])}
                 current={currentSnapshot}
                 initialRef={initialRef}
             />

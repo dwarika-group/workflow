@@ -34,7 +34,7 @@ export default function LeaveDialog(props: LeaveDialogProps) {
             onConfirm={handleConfirm}
         >
             <ContentDialogState
-                valid={isFieldsValid([employee, note.trim().length >= MIN_NOTE_CHARS])}
+                valid={isFieldsValid([employee, note.trim().length >= MIN_NOTE_CHARS, dateRows.entries.length > 0])}
                 current={currentSnapshot}
                 initialRef={initialRef}
             />

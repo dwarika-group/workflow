@@ -38,7 +38,9 @@ export const AttendanceSummaryCard = memo(function AttendanceSummaryCard({
             color: `${ATTENDANCE_STATUS_COLORS.halfClosure}.main`,
         },
         { label: 'Half Leaves', value: summary.halfLeaveCount, color: `${ATTENDANCE_STATUS_COLORS.halfLeave}.main` },
-        ...(summary.onDutyCount > 0 ? [{ label: 'On Duty', value: summary.onDutyCount, color: 'text.disabled' }] : []),
+        ...(summary.onDutyCount > 0
+            ? [{ label: 'On Duty', value: summary.onDutyCount, color: ATTENDANCE_STATUS_COLORS.onDuty }]
+            : []),
     ];
 
     return (

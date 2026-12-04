@@ -180,7 +180,7 @@ describe('buildAttendanceCsv', () => {
 
 describe('summarizeAttendance', () => {
     const colorCounts = (rows: AttendanceDisplayRow[]) => {
-        const counts = { success: 0, info: 0, error: 0, warning: 0, secondary: 0 };
+        const counts = { success: 0, info: 0, error: 0, warning: 0, 'text.disabled': 0 };
         for (const r of rows) if (r.special) counts[getSpecialColor(r.special)]++;
         return counts;
     };
@@ -231,7 +231,7 @@ describe('summarizeAttendance', () => {
             halfClosedCount: byColor.info,
             fullLeaveCount: byColor.warning,
             halfLeaveCount: byColor.success,
-            onDutyCount: byColor.secondary,
+            onDutyCount: byColor['text.disabled'],
         });
     });
 

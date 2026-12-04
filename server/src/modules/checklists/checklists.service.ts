@@ -4,7 +4,6 @@ import { redis } from 'config/cache.config';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import logger from 'util/logger.util';
-import { getDueDates } from 'util/repeating.util';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import {
     fromZonedWallClock,
@@ -28,6 +27,7 @@ import {
     findTaskForComplete,
     updateTask,
     findMatchingTask,
+    findMatchingTaskDates,
     lockChecklistDoer,
     deleteTask,
     createSingleTask,
@@ -38,10 +38,9 @@ import {
     countActiveBlueprints,
     createBlueprintRule,
     createManyTasksForBlueprint,
-    touchBlueprint,
     findCreatedBlueprintTasks,
 } from './repeating/repeating.model';
-import { getRepeatingPlannedDay } from './repeating/repeating.schedule';
+import { planRepeatingCreation } from './repeating/repeating.schedule';
 import type { RecurringRow } from './repeating/repeating.model';
 import type { CreateItem, PostponeBody } from './checklists.validation';
 import type {
@@ -79,47 +78,86 @@ const validatePlannedAt = async (
     return false;
 };
 
+type RepeatingCreateItem = CreateItem & { frequency: RecurringRow['frequency'] };
+type ChecklistCalendar = Awaited<ReturnType<typeof createCalendar>>;
+
+const dateKey = (date: Date) => date.toISOString().slice(0, 10);
+
+const buildRepeatingPlan = async (
+    client: Prisma.TransactionClient,
+    assignerId: string,
+    { name, doer_id, planned_at, frequency }: RepeatingCreateItem,
+    calendar: ChecklistCalendar,
+    today: Date,
+) => {
+    if (assignerId !== doer_id) throw err('Own recurring tasks only.', 403);
+    const starts_at = toZonedUTCDay(planned_at);
+    if (!isInPlanningDateRange(starts_at, today)) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);
+    if (starts_at >= today) await validatePlannedAt(planned_at, doer_id, assignerId, calendar);
+
+    const { dates, resumeFrom } = await planRepeatingCreation(calendar, { starts_at, doer_id, frequency }, today);
+    const occupied = dates.length ? await findMatchingTaskDates(client, doer_id, name, dates) : [];
+    const occupiedDates = new Set(occupied.map(({ planned_at }) => planned_at.getTime()));
+    return { starts_at, resumeFrom, dates: dates.filter((date) => !occupiedDates.has(date.getTime())) };
+};
+
+export const previewRepeatingBackfill = async (assignerId: string, items: RepeatingCreateItem[]) => {
+    const today = toZonedUTCDay(new Date());
+    const calendar = await createCalendar();
+    const reserved = new Set<string>();
+    const schedules: string[][] = [];
+    for (const item of items) {
+        const { dates } = await buildRepeatingPlan(prisma, assignerId, item, calendar, today);
+        schedules.push(
+            dates.map(dateKey).filter((date) => {
+                const key = `${item.name.toLowerCase()}:${date}`;
+                if (reserved.has(key)) return false;
+                reserved.add(key);
+                return true;
+            }),
+        );
+    }
+    return schedules;
+};
+
 const createOne = async (
     tx: Prisma.TransactionClient,
     assignerId: string,
-    { name, doer_id, planned_at, frequency, priority }: CreateItem,
-    calendar: Awaited<ReturnType<typeof createCalendar>>,
+    item: CreateItem,
+    calendar: ChecklistCalendar,
+    today: Date,
 ): Promise<CreateOneResult> => {
-    const backdated = await validatePlannedAt(planned_at, doer_id, assignerId, calendar);
-    const plannedDate = toZonedUTCDay(planned_at);
+    const { name, doer_id, planned_at, frequency, priority, backfill_dates } = item;
     const settledFields = (date: Date) => ({ completed_at: date, verified_at: date });
 
     if (frequency) {
-        if (assignerId !== doer_id) throw err('Own recurring tasks only.', 403);
+        const {
+            starts_at,
+            resumeFrom,
+            dates: availableDates,
+        } = await buildRepeatingPlan(tx, assignerId, { ...item, frequency }, calendar, today);
+        if (starts_at < today) {
+            const expected = availableDates.map(dateKey).sort();
+            const submitted = backfill_dates && [...backfill_dates].sort();
+            if (
+                !submitted ||
+                submitted.length !== expected.length ||
+                expected.some((date, index) => submitted[index] !== date)
+            ) {
+                throw err('Submit all available repeating task dates from the start date through today.', 422);
+            }
+        } else if (backfill_dates !== undefined) {
+            throw err('Backfill dates require a past repeating task start date.', 422);
+        }
 
         const blueprintCount = await countActiveBlueprints(doer_id, frequency, tx);
         if (blueprintCount >= 100) throw err('Repeating task limit reached.', 422);
 
         const rule = await createBlueprintRule(
-            {
-                doer_id,
-                name,
-                priority,
-                frequency,
-                starts_at: plannedDate,
-            },
+            { doer_id, name, priority, frequency, starts_at, updated_at: resumeFrom ?? new Date() },
             tx,
         );
-
-        const today = toZonedUTCDay(new Date());
-        const dueDates = getDueDates(fromZonedWallClock(rule.starts_at), rule.frequency, null);
-        if (backdated) {
-            const dueToday = dueDates.some((date) => date.getTime() === today.getTime());
-            const next = dueToday ? await getRepeatingPlannedDay(calendar, { ...rule, doer_id }, today) : null;
-            dueDates.splice(0, dueDates.length, plannedDate);
-            if (next) dueDates.push(next);
-        }
-        const availableDates: Date[] = [];
-        for (const date of dueDates) {
-            if (!(await findMatchingTask(tx, doer_id, name, date))) availableDates.push(date);
-        }
         let createdTasks: CreatedRepeatingTaskItem[] = [];
-        if (dueDates.length > 0) await touchBlueprint(rule.id, tx);
         if (availableDates.length > 0) {
             await createManyTasksForBlueprint(
                 availableDates.map((d) => ({
@@ -129,7 +167,7 @@ const createOne = async (
                     name: rule.name,
                     priority,
                     planned_at: d,
-                    ...(backdated && d < today ? settledFields(d) : {}),
+                    ...(d < today ? settledFields(d) : {}),
                 })),
                 tx,
             );
@@ -151,6 +189,9 @@ const createOne = async (
         };
     }
 
+    if (backfill_dates !== undefined) throw err('Backfill dates require a repeating task.', 422);
+    const backdated = await validatePlannedAt(planned_at, doer_id, assignerId, calendar);
+    const plannedDate = toZonedUTCDay(planned_at);
     if (await findMatchingTask(tx, doer_id, name, plannedDate)) {
         throw err('A task with this name already exists for the doer on this date.', 409);
     }
@@ -212,6 +253,7 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
         throw err('Only your own tasks allowed.', 403);
     }
     const doerIds = [...new Set(items.map((item) => item.doer_id))].sort();
+    const today = toZonedUTCDay(new Date());
     const results: CreateOneResult[] = [];
     const calendar = await createCalendar();
     await runTransaction(async (tx) => {
@@ -220,7 +262,7 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
         if (activeDoers !== doerIds.length) throw err('Choose an active doer.', 422);
 
         for (const item of items) {
-            results.push(await createOne(tx, assignerId, item, calendar));
+            results.push(await createOne(tx, assignerId, item, calendar, today));
         }
     });
 

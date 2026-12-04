@@ -1,4 +1,4 @@
-import { api, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type {
@@ -30,6 +30,7 @@ export interface CreateTaskPayload {
     priority: 'HIGH' | 'MEDIUM' | 'LOW';
     doer_id: string;
     planned_at: string;
+    backfill_dates?: string[];
     frequency?: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'ANNUALLY';
 }
 
@@ -76,7 +77,18 @@ export const ChecklistService = {
         };
     },
 
+    async previewBackfill(payloads: CreateTaskPayload[]): Promise<string[][]> {
+        const res = await apiCall<string[][]>(ApiEndpoint.checklist.backfillPreview, { body: payloads });
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to preview repeating tasks');
+        return res.data;
+    },
+
     async create(payloads: CreateTaskPayload[]): Promise<void> {
+        if (payloads.some((item) => item.backfill_dates !== undefined)) {
+            const res = await apiCall(ApiEndpoint.checklist.create, { body: payloads });
+            if (!res.success) throwOnFailure(res, 'Failed to create repeating tasks');
+            return;
+        }
         await operationQueue.runOrQueue(ApiEndpoint.checklist.create, payloads);
     },
 

@@ -36,9 +36,16 @@ const createItemSchema = z.object({
     planned_at: plannedDateSchema,
     frequency: frequencyEnum.optional(),
     priority: priorityEnum.default('LOW'),
+    backfill_dates: z.array(z.iso.date()).max(100).optional(),
 });
 const createSchema = z.array(createItemSchema).min(1).max(100);
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
+
+const backfillPreviewSchema = z
+    .array(createItemSchema.omit({ backfill_dates: true }).required({ frequency: true }))
+    .min(1)
+    .max(100);
+export const iBackfillPreview: ValidationSchema = { schema: backfillPreviewSchema, type: 'body' };
 
 const postponeSchema = z.object({
     planned_at: plannedDateSchema,
@@ -49,4 +56,5 @@ export type ListQuery = z.infer<typeof listSchema>;
 export type SearchQuery = z.infer<typeof searchSchema>;
 export type CreateItem = z.infer<typeof createItemSchema>;
 export type CreateBody = z.infer<typeof createSchema>;
+export type BackfillPreviewBody = z.infer<typeof backfillPreviewSchema>;
 export type PostponeBody = z.infer<typeof postponeSchema>;

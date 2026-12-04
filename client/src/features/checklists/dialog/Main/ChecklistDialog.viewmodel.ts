@@ -72,6 +72,7 @@ export function useChecklistDialogViewModel({
     );
 
     const isUnavailableDate = (day: Dayjs, doers = effectiveDoers) => {
+        if (isRepeating && day.isBefore(dayjs(), 'day')) return false;
         const dateStr = day.format('YYYY-MM-DD');
         return closedDates.has(dateStr) || doers.some((d) => leaveDates.get(dateStr)?.has(d.id));
     };
@@ -88,10 +89,10 @@ export function useChecklistDialogViewModel({
     const date = selectedDate === undefined ? defaultDate(effectiveDoers) : selectedDate;
 
     const onLeaveIds = useMemo(() => {
-        if (!date) return [];
+        if (!date || (isRepeating && date.isBefore(dayjs(), 'day'))) return [];
         const dateStr = date.format('YYYY-MM-DD');
         return effectiveDoers.filter((d) => leaveDates.get(dateStr)?.has(d.id)).map((d) => d.id);
-    }, [date, leaveDates, effectiveDoers]);
+    }, [date, leaveDates, effectiveDoers, isRepeating]);
 
     const offDutyIds = useMemo(() => {
         if (!date) return [];
@@ -113,9 +114,9 @@ export function useChecklistDialogViewModel({
     }, [date, employees, leaveDates, user?.id]);
 
     const isDateClosed = useMemo(() => {
-        if (!date) return false;
+        if (!date || (isRepeating && date.isBefore(dayjs(), 'day'))) return false;
         return closedDates.has(date.format('YYYY-MM-DD'));
-    }, [date, closedDates]);
+    }, [date, closedDates, isRepeating]);
 
     const dateInRange =
         !!date?.isValid() &&
@@ -222,7 +223,10 @@ export function useChecklistDialogViewModel({
             return next;
         });
 
-    const makeHandleConfirm = (onConfirm: (data: TaskData) => void) => () => {
+    const [preparing, setPreparing] = useState(false);
+    const preparingRef = useRef(false);
+    const makeHandleConfirm = (onConfirm: TaskProps['onConfirm']) => async () => {
+        if (preparingRef.current) return;
         const newErrors = rowsApi.rows.map((v) => v.text.trim().length < MIN_TASK_CHARS);
         const invalid = newErrors.some(Boolean);
         const noDoer = isDelegated && doer.length === 0;
@@ -233,12 +237,24 @@ export function useChecklistDialogViewModel({
         if (invalid || noDoer || noFrequency || duplicateRows.some(Boolean) || exceedsAssignmentLimit) return;
         if (!dateInRange || isDateClosed || onLeaveIds.length > 0 || offDutyIds.length > 0) return;
 
-        onConfirm({
-            doer,
-            frequency: isRepeating ? (frequency as TaskData['frequency']) : null,
-            tasks: rowsApi.rows,
-            date,
-        });
+        const backdated = isRepeating && !!date?.isBefore(dayjs(), 'day');
+        if (backdated) {
+            preparingRef.current = true;
+            setPreparing(true);
+        }
+        try {
+            await onConfirm({
+                doer: effectiveDoers,
+                frequency: isRepeating ? (frequency as TaskData['frequency']) : null,
+                tasks: rowsApi.rows,
+                date,
+            });
+        } finally {
+            if (backdated) {
+                preparingRef.current = false;
+                setPreparing(false);
+            }
+        }
     };
 
     const currentForm: InitialForm = {
@@ -282,5 +298,6 @@ export function useChecklistDialogViewModel({
         handlePriorityChange,
         handleRemoveField,
         makeHandleConfirm,
+        preparing,
     };
 }

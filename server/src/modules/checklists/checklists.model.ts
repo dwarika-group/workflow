@@ -40,6 +40,12 @@ export const findMatchingTask = (client: Client, doerId: string, name: string, p
         select: { id: true },
     });
 
+export const findMatchingTaskDates = (client: Client, doerId: string, name: string, plannedDates: Date[]) =>
+    client.checklistTask.findMany({
+        where: { doer_id: doerId, planned_at: { in: plannedDates }, name: { equals: name, mode: 'insensitive' } },
+        select: { planned_at: true },
+    });
+
 export const findTaskById = (id: string): Promise<TaskRow | null> =>
     prisma.checklistTask.findUnique({ where: { id }, select: SEARCH_TASK_SELECT });
 export const findTasksByIds = (ids: string[]): Promise<TaskRow[]> =>

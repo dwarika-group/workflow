@@ -1,5 +1,5 @@
 import type { Calendar } from 'util/office.util';
-import { getNextDueDay } from 'util/repeating.util';
+import { getDueDates, getNextDueDay } from 'util/repeating.util';
 import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
 import type { RecurringRow } from './repeating.model';
 
@@ -24,4 +24,31 @@ export const getRepeatingPlannedDay = async (
         fromZonedWallClock(previousDay),
     );
     return scheduled.getTime() === day.getTime() ? null : day;
+};
+
+export const planRepeatingCreation = async (
+    calendar: Calendar,
+    rule: Pick<RecurringRow, 'starts_at' | 'frequency'> & { doer_id: string },
+    today: Date,
+): Promise<{ dates: Date[]; resumeFrom: Date | undefined }> => {
+    const dueDates = getDueDates(fromZonedWallClock(rule.starts_at), rule.frequency, null, { through: today });
+    const planned = new Map<number, Date>();
+    let resumeFrom: Date | undefined;
+
+    for (const dueDay of dueDates) {
+        const day = await getRepeatingPlannedDay(calendar, rule, dueDay);
+        if (!day) continue;
+        if (day > today) {
+            if (!resumeFrom) {
+                // The job scans dates after its checkpoint. Leave the first deferred due day for the job.
+                resumeFrom = new Date(dueDay);
+                resumeFrom.setUTCDate(resumeFrom.getUTCDate() - 1);
+                resumeFrom = fromZonedWallClock(resumeFrom);
+            }
+        } else {
+            planned.set(day.getTime(), day);
+        }
+    }
+
+    return { dates: [...planned.values()], resumeFrom };
 };

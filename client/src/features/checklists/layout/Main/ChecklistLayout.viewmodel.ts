@@ -29,6 +29,7 @@ import type {
 } from 'features/checklists/series/Main/ChecklistItem.types';
 import type { TaskData } from 'features/checklists/dialog/Main/ChecklistDialog.types';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
+import type { CreateTaskPayload } from 'features/checklists/service/ChecklistService';
 import { useChecklistTabs } from './useChecklistTabs';
 import { socket } from 'services/socketClient';
 import type { SocketTask } from 'services/socketClient';
@@ -376,7 +377,12 @@ export function useChecklistLayoutViewModel() {
                     };
                     setRepeating((prev) => {
                         if (prev.some((t) => t.id === task.id)) return prev;
-                        const temp = prev.find(isTempOf(pendingTempRepeatingRef));
+                        const temp = prev.find(
+                            (item) =>
+                                isTempOf(pendingTempRepeatingRef)(item) &&
+                                item.planned_at.slice(0, 10) === task.planned_at.slice(0, 10) &&
+                                item.frequency === repeatingTask.frequency,
+                        );
                         if (!temp) return [repeatingTask, ...prev];
                         if (employeeIdRef.current)
                             void removeCachedChecklistItem(employeeIdRef.current, 'repeating', temp.id);
@@ -666,7 +672,7 @@ export function useChecklistLayoutViewModel() {
         }
     };
 
-    const handleConfirm = (payload: TaskData) => {
+    const handleConfirm = async (payload: TaskData) => {
         const tabKind = activeTabConfig.kind;
 
         const pairs = payload.tasks.flatMap((task) =>
@@ -674,8 +680,32 @@ export function useChecklistLayoutViewModel() {
         );
 
         const plannedDate = payload.date ?? dayjs();
-        const reportedPastDate = plannedDate.isBefore(dayjs(), 'day') ? toLocalDateStr(plannedDate) : null;
-        const tempIds = pairs.map(() => `temp_${Date.now()}_${Math.random()}`);
+        const plannedAt = toLocalDateStr(plannedDate);
+        const today = toLocalDateStr(dayjs());
+        const reportedPastDate = plannedAt < today ? plannedAt : null;
+        const requests: CreateTaskPayload[] = pairs.map((pair) => ({
+            name: pair.name,
+            priority: pair.priority,
+            doer_id: pair.doer.id,
+            planned_at: plannedAt,
+            frequency: payload.frequency ?? undefined,
+        }));
+        let occurrences = pairs.map((pair, ruleIndex) => ({ ...pair, plannedAt, ruleIndex }));
+        if (tabKind === 'repeating' && reportedPastDate) {
+            try {
+                const dates = await ChecklistService.previewBackfill(requests);
+                occurrences = pairs.flatMap((pair, ruleIndex) =>
+                    dates[ruleIndex].map((date) => ({ ...pair, plannedAt: date, ruleIndex })),
+                );
+                requests.forEach((request, index) => {
+                    request.backfill_dates = dates[index];
+                });
+            } catch (error) {
+                enqueue({ message: failureMessage(error, 'Failed to preview repeating tasks'), immediate: true });
+                return;
+            }
+        }
+        const tempIds = occurrences.map(() => `temp_${Date.now()}_${Math.random()}`);
 
         if (tabKind === 'unplanned' || tabKind === 'repeating') {
             if (tabKind === 'unplanned') {
@@ -694,16 +724,17 @@ export function useChecklistLayoutViewModel() {
                 if (employeeIdRef.current)
                     void cacheChecklistItems(employeeIdRef.current, 'unplanned', optimisticItems);
             } else {
-                const optimisticItems: RepeatingTaskData[] = pairs.map((pair, i) => ({
+                const ruleIds = requests.map(() => `temp_recurring_${Date.now()}_${Math.random()}`);
+                const optimisticItems: RepeatingTaskData[] = occurrences.map((occurrence, i) => ({
                     kind: 'repeating',
                     id: tempIds[i],
-                    repeating_id: `temp_recurring_${i}`,
-                    name: pair.name,
-                    priority: pair.priority,
-                    planned_at: toLocalDateStr(payload.date ?? new Date()),
-                    completed_at: reportedPastDate,
-                    verified_at: reportedPastDate,
-                    frequency: (payload.frequency ?? 'DAILY') as RepeatingTaskData['frequency'],
+                    repeating_id: ruleIds[occurrence.ruleIndex],
+                    name: occurrence.name,
+                    priority: occurrence.priority,
+                    planned_at: occurrence.plannedAt,
+                    completed_at: occurrence.plannedAt < today ? occurrence.plannedAt : null,
+                    verified_at: occurrence.plannedAt < today ? occurrence.plannedAt : null,
+                    frequency: payload.frequency ?? 'DAILY',
                 }));
                 setRepeating((prev) => [...optimisticItems, ...prev]);
                 pendingTempRepeatingRef.current.push(...tempIds);
@@ -740,19 +771,10 @@ export function useChecklistLayoutViewModel() {
         setDialogInitialData(null);
 
         enqueue({
-            message: `${pairs.length === 1 ? 'Task' : 'Tasks'} will be created`,
+            message: `${occurrences.length > 1 || pairs.length > 1 ? 'Tasks' : 'Task'} will be created`,
             undo: true,
             onCommit: () => {
-                removePending(tempIds);
-                return ChecklistService.create(
-                    pairs.map((pair) => ({
-                        name: pair.name,
-                        priority: pair.priority,
-                        doer_id: pair.doer.id,
-                        planned_at: toLocalDateStr(payload.date ?? new Date()),
-                        frequency: payload.frequency ?? undefined,
-                    })),
-                )
+                return ChecklistService.create(requests)
                     .then(() => {
                         if (reportedPastDate) removeTemps();
                         if (tabKind === 'repeating') void loadRepeating(1, false);
@@ -765,7 +787,8 @@ export function useChecklistLayoutViewModel() {
                             immediate: true,
                         });
                         throw err;
-                    });
+                    })
+                    .finally(() => removePending(tempIds));
             },
             onUndo: () => {
                 removePending(tempIds);

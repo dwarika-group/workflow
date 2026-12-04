@@ -50,8 +50,12 @@ export const create = async (req: Request, res: Response) => {
         }
     }
 
+    const taskCount = results.reduce(
+        (count, result) => count + (result.type === 'task' ? 1 : result.createdTasks.length),
+        0,
+    );
     return sendSuccess(res)
-        .message(results.length === 1 ? 'Task created.' : 'Tasks created.')
+        .message(taskCount > 1 || results.length > 1 ? 'Tasks created.' : 'Task created.')
         .data(results.map((r) => r.data))
         .code(201)
         .send();

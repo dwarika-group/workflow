@@ -25,7 +25,7 @@ export interface TaskProps {
     textData: TextData;
     initialData?: TaskData;
     serverFieldErrors?: Record<string, string[]>;
-    onConfirm: (data: TaskData) => void;
+    onConfirm: (data: TaskData) => void | Promise<void>;
     onCancel: () => void;
 }
 

@@ -505,6 +505,7 @@ const apiRegistry = {
         listRepeating: { method: 'GET', path: '/checklists/repeating/list' },
         search: { method: 'GET', path: '/checklists/:type/search' },
         blueprintList: { method: 'GET', path: '/checklists/repeating/blueprint/list' },
+        backfillPreview: { method: 'POST', path: '/checklists/repeating/backfill/preview' },
         create: { method: 'POST', path: '/checklists/create' },
         complete: { method: 'PATCH', path: '/checklists/:id/complete' },
         verify: { method: 'PATCH', path: '/checklists/delegated/:id/verify' },

@@ -57,16 +57,15 @@ export const getDueDates = (
     startsAt: string | number | Date,
     frequency: Frequency,
     lastSpawnedAt: string | number | Date | null,
-    { preserveTime = false }: { preserveTime?: boolean } = {},
+    { preserveTime = false, through = toZonedUTCDay(new Date()) }: { preserveTime?: boolean; through?: Date } = {},
 ): Date[] => {
-    const today = toZonedUTCDay(new Date());
     const startDay = toZonedUTCDay(startsAt).getUTCDate();
     const { hour, minute } = preserveTime ? zonedDateParts(startsAt) : { hour: 0, minute: 0 };
 
     const dueDates: Date[] = [];
     const current = getNextDueDay(startsAt, frequency, lastSpawnedAt);
 
-    while (current <= today) {
+    while (current <= through) {
         const due = new Date(current);
         due.setUTCHours(hour, minute, 0, 0);
         dueDates.push(due);

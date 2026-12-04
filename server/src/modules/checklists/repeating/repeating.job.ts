@@ -9,7 +9,7 @@ import { getDueDates } from 'util/repeating.util';
 import logger from 'util/logger.util';
 import { scheduleDailyAtMidnight } from 'job/manager.job';
 import { createCalendar } from 'util/office.util';
-import { fromZonedWallClock } from 'util/timezone.util';
+import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
 import { findMatchingTask, lockChecklistDoer, runTransaction } from '../checklists.model';
 import { touchBlueprint } from './repeating.model';
 import { getRepeatingPlannedDay } from './repeating.schedule';
@@ -24,6 +24,7 @@ const SPAWN_SELECT = {
 };
 
 export const run = async (): Promise<void> => {
+    const today = toZonedUTCDay(new Date());
     const cal = await createCalendar();
 
     const rules = await prisma.checklistTaskRepeating.findMany({
@@ -46,12 +47,14 @@ export const run = async (): Promise<void> => {
                 continue;
             }
 
-            const dueDates = getDueDates(fromZonedWallClock(rule.starts_at), rule.frequency, rule.updated_at);
+            const dueDates = getDueDates(fromZonedWallClock(rule.starts_at), rule.frequency, rule.updated_at, {
+                through: today,
+            });
             if (dueDates.length === 0) continue;
 
             for (const dueDate of dueDates) {
                 const plannedAt = await getRepeatingPlannedDay(cal, rule, dueDate);
-                if (!plannedAt) continue;
+                if (!plannedAt || plannedAt < today) continue;
 
                 const task = await runTransaction(async (tx) => {
                     await lockChecklistDoer(tx, rule.doer_id);

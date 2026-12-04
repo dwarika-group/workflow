@@ -40,6 +40,15 @@ const guides: GuideDefinition[] = [
         type: 'basics',
     },
     {
+        key: 'engineering',
+        title: 'Engineering',
+        description:
+            'Follow a task from the screen to the server and database. See how the app stores files, checks access and ships updates.',
+        date: '04-12-2026',
+        file: 'engineering.md',
+        type: 'basics',
+    },
+    {
         key: 'CHECKLISTS',
         title: 'Checklists',
         description:

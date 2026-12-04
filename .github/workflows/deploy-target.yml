@@ -1,4 +1,4 @@
-name: Deploy target
+name: Target
 
 on:
     workflow_call:

@@ -40,6 +40,7 @@ describe('guidebooks submodules', () => {
                 'settings',
                 'account',
                 'note',
+                'engineering',
             ]);
             expect(guides.filter(({ type }) => type === 'others')).toEqual([]);
             expect(guides.filter(({ type }) => type === 'changelog')).toHaveLength(5);

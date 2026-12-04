@@ -1,4 +1,4 @@
-name: Promote to production
+name: Production
 
 on:
     push:

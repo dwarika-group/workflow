@@ -19,7 +19,7 @@ newest_green_run() {
 if [ "$GITHUB_EVENT_NAME" != push ]; then
     branch=$(newest_green_run '^development$')
     tag=$(newest_green_run '^Release-[0-9]+$')
-    test -n "$branch$tag" || { echo "::error::No successful staging deploy was found. Deploy to staging first."; exit 1; }
+    test -n "$branch$tag" || { echo "::error::No successful staging deploy was found. Run the Staging workflow first."; exit 1; }
     if [ -z "$branch" ] || { [ -n "$tag" ] && git merge-base --is-ancestor "$branch" "$tag"; }; then
         promote "$tag"
     fi
@@ -35,11 +35,11 @@ while [ "$SECONDS" -lt "$wait_limit" ]; do
         promote "$sha"
     fi
     if [ "$active" -eq 0 ] && [ "$SECONDS" -ge "$wait_grace" ]; then
-        echo "::error::Staging was not deployed for $sha: its Deploy to staging run failed or was cancelled. Fix it and re-run that run, then re-run this one."
+        echo "::error::Staging was not deployed for $sha: its Staging run failed or was cancelled. Fix it and re-run that run, then re-run this one."
         exit 1
     fi
     sleep "$poll_every"
 done
 
-echo "::error::Gave up waiting for the Deploy to staging run of $sha. Re-run this workflow once that run is green."
+echo "::error::Gave up waiting for the Staging run of $sha. Re-run this workflow once that run is green."
 exit 1

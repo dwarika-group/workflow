@@ -73,21 +73,17 @@ export const getFormMenuItems = ({
     canUseFormMenu,
     canWrite,
     isFamilyDoer,
-    formAcceptsResponses,
     formSettingPending,
     formSubmitPending,
 }: {
     canUseFormMenu: boolean;
     canWrite: boolean;
     isFamilyDoer: boolean;
-    formAcceptsResponses: boolean;
     formSettingPending: boolean;
     formSubmitPending?: boolean;
 }): OptionMenuItem[] => [
     CHANGE_PROJECT_ITEM,
-    ...(canUseFormMenu && (canWrite || isFamilyDoer || formAcceptsResponses)
-        ? [{ ...FORM_SUBMIT_ITEM, disabled: formSubmitPending || !formAcceptsResponses }]
-        : []),
+    ...(canUseFormMenu ? [{ ...FORM_SUBMIT_ITEM, disabled: !!formSubmitPending }] : []),
     ...(canUseFormMenu && (canWrite || isFamilyDoer) ? [{ ...FORM_SETTINGS_ITEM, disabled: formSettingPending }] : []),
     CLOSE_PROJECT_ITEM,
 ];

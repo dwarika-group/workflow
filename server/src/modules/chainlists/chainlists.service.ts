@@ -4,7 +4,6 @@ import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config
 import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
 import logger from 'util/logger.util';
-import { resolvePermissions } from 'util/user.util';
 import { isResolutionBlocked } from 'util/fileUpload.util';
 import { isFormPasswordAccepted, isIndependentFormStep } from 'util/settings.util';
 import {
@@ -306,42 +305,46 @@ const loadPublicForm = async (
     ]);
     if (isRoot && !project) throw formNotFound();
 
+    const enabled = formSetting?.setting_external_form_enabled ?? false;
     return {
         form: {
             ...metadata,
-            form: targetForm,
-            setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
+            form: enabled ? targetForm : [],
+            setting_external_form_enabled: enabled,
             max_entries_reached: rowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT,
             next_serial_number: project?.start_number ?? (_max.serial_number ?? 0) + 1,
         },
-        password: formSetting?.setting_password_protect_form ?? null,
+        password: enabled ? (formSetting?.setting_password_protect_form ?? null) : null,
     };
 };
 
 export const fetchPublicForm = async (
     projectId: string,
     blueprintId: string | null = null,
-): Promise<PublicFormResult> => (await loadPublicForm(projectId, blueprintId)).form;
+    givenPassword: string | null = null,
+): Promise<PublicFormResult> => {
+    const { form, password } = await loadPublicForm(projectId, blueprintId);
+    if (!isFormPasswordAccepted(password, givenPassword)) {
+        throw err(givenPassword ? 'Password is incorrect.' : 'Password is required.', 401, {
+            error: {
+                form_password: givenPassword ? 'incorrect' : 'required',
+                project_name: form.project_name,
+                blueprint_name: form.blueprint_name,
+            },
+        });
+    }
+    return form;
+};
 
 export const requireAuthenticatedFormEntry = async (
     projectId: string,
     blueprintId: string | null,
-    employeeId: string,
     password: string | null,
 ) => {
     const project = await resolveProjectForBlueprint(projectId, blueprintId);
     if (!project || project.blueprint.steps.length === 0) throw formNotFound();
     if (!project.isRoot) await loadPublicFormMetadata(projectId, project.blueprint_id);
-    const listed = project.doer_list.some(({ doer_id }) => doer_id === employeeId);
-    const projectAllowsDoer =
-        project.doer_mode === 'EVERYONE' || (project.doer_mode === 'WHITELIST' ? listed : !listed);
-    const hasStep = project.blueprint.steps.some((step) => step.doers.some(({ doer_id }) => doer_id === employeeId));
-    const canReadChainlists =
-        hasStep &&
-        projectAllowsDoer &&
-        (await resolvePermissions(employeeId)).some(({ module }) => module === 'CHAINLISTS');
-    const enabled = canReadChainlists ? project.setting_internal_form_enabled : project.setting_external_form_enabled;
-    if (!enabled) throw err('Form is not accepting responses.', 403);
+    if (!project.setting_internal_form_enabled) throw err('Form is not accepting responses.', 403);
     if (!isFormPasswordAccepted(project.setting_password_protect_form, password)) {
         throw err(password ? 'Password is incorrect.' : 'Password is required.', 403, {
             error: { form_password: password ? 'incorrect' : 'required' },

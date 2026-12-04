@@ -1,3 +1,4 @@
+import { FORM_PASSWORD_HEADER } from './timeline/timeline.constants';
 import type { CreateTimelineRowResult } from './timeline/timeline.types';
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
@@ -38,7 +39,7 @@ import {
 
 export const getPublicForm = async (req: Request, res: Response) => {
     const { project_id, blueprint_id } = req.params as unknown as ProjectBlueprintParam;
-    const form = await fetchPublicForm(project_id, blueprint_id);
+    const form = await fetchPublicForm(project_id, blueprint_id, req.get(FORM_PASSWORD_HEADER) || null);
     return sendSuccess(res).data(form).send();
 };
 

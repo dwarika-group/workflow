@@ -368,6 +368,8 @@ describe('what live forms are told', () => {
         broadcasts.length = 0;
 
         const link = await addBlueprintStep(parent.id, linkPayload(child.id, true));
+        expect(lastTo(room, UPDATE)?.data).toMatchObject({ setting_external_form_enabled: false, form: [] });
+        await setProjectFormSetting(project.id, settings(true, true), true, null, child.id);
         expect(lastTo(room, UPDATE)?.data.form?.some((f) => f.type === 'serial')).toBe(true);
 
         await updateForm(child.id, {
@@ -383,6 +385,21 @@ describe('what live forms are told', () => {
 describe('password protected forms', () => {
     const protect = (projectId: string, password: string | null) =>
         setProjectFormSetting(projectId, { ...settings(true, true), setting_password_protect_form: password });
+
+    it('sends the closed status before the password prompt on a join or live update', async () => {
+        const { projectId, blueprintId, room } = await setupProject();
+        await setProjectFormSetting(projectId, {
+            ...settings(true, false),
+            setting_password_protect_form: PASSWORD,
+        });
+        const closed = { setting_external_form_enabled: false, form: [] };
+        expect(lastTo(room, UPDATE)?.data).toMatchObject(closed);
+
+        const { socket, join } = connectSocket();
+        await join({ projectId, blueprintId });
+        expect(socket.emit).toHaveBeenCalledWith(UPDATE, expect.objectContaining(closed));
+        expect(socket.emit).not.toHaveBeenCalledWith(LOCKED, expect.anything());
+    });
 
     it('sends the form only to a join that brings the right password', async () => {
         const { projectId, blueprintId } = await setupProject();

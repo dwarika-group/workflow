@@ -8,17 +8,17 @@ export const FORM_SETTINGS = [
     {
         key: 'acceptInternalResponses',
         name: 'Accept Internal Responses',
-        description: 'Allow doers to submit this project’s form from the timeline',
+        description: 'Allow signed-in users to open and submit the form in the app',
     },
     {
         key: 'acceptExternalResponses',
         name: 'Accept External Responses',
-        description: 'Allow this project’s form link to accept new submissions',
+        description: 'Allow users to open and submit the form through its public link',
     },
     {
         key: 'passwordProtectResponses',
         name: 'Password Protect Responses',
-        description: 'Ask for a password to open or submit this form externally',
+        description: 'Require a password to open or submit this form',
     },
 ] as const satisfies readonly SettingDef[];
 

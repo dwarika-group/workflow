@@ -8,7 +8,6 @@ export const authorizeFormEntry = async (req: Request, res: Response, next: Next
     res.locals.formProject = await requireAuthenticatedFormEntry(
         projectId,
         blueprintId,
-        req.user!.id,
         req.get(FORM_PASSWORD_HEADER) || null,
     );
     next();

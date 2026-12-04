@@ -374,7 +374,7 @@ Open the options menu on the project card. What you see depends on your access a
 - **Select project** — always available. It switches to a different project (Chapter 2).
 - **Form submit** — lets you fill in the blueprint's form yourself to start a new timeline row.
   - It is available only on the project's main blueprint tab. The exception is a linked blueprint's tab whose Link step has **Independent Form** on. That blueprint then has its own form.
-  - The form uses **Accept Internal Responses** when you have Chainlists read or write access, are a doer on the selected blueprint, and are allowed by the project's doer list. Other employees need **Accept External Responses**.
+  - **Accept Internal Responses** controls whether the dialog displays the form and accepts a submission. When responses are off, the dialog shows “Form is not accepting responses.” The same rule applies from Timeline, Feedbacks and step links.
 - **Form settings** — switches the internal and external submission paths on or off, and manages the project's public form (Chapter 8).
   - It is available on the same tabs as **Form submit**.
   - You need write access to Chainlists, or you must be a doer on at least one step anywhere in the project's chain.
@@ -435,11 +435,11 @@ The dialog opens for the blueprint tab you are on. Each blueprint that has a for
 
 | Toggle | What it does |
 | --- | --- |
-| **Accept Internal Responses** | Off by default. Its text reads "Allow doers to submit this project's form from the timeline". It controls access for eligible doers with Chainlists read or write permission, including when they open the form from **Feedbacks** (Chapter 7). |
-| **Accept External Responses** | Off by default. Its text reads "Allow this project's form link to accept new submissions". It applies to the public form, the public API and signed-in employees who do not qualify for internal access. Turn it off to stop accepting external responses. |
-| **Password Protect Responses** | Off by default. Its text reads "Ask for a password to open or submit this form externally". When it is on, anyone opening or submitting the form needs its password. |
+| **Accept Internal Responses** | Off by default. Allows signed-in users to open and submit the form in the app, including from **Feedbacks** (Chapter 7). |
+| **Accept External Responses** | Off by default. Allows opening the public form in a browser and sending responses through the public link or its API. |
+| **Password Protect Responses** | Off by default. Its text reads "Require a password to open or submit this form". When it is on, anyone opening or submitting the form needs its password. |
 
-The switches are independent. You can accept public responses while internal responses are off, or accept only internal responses.
+The response switches are independent. A form checks the setting for the way you opened it, then asks for its password if responses are enabled and password protection is on.
 
 About **Password Protect Responses**:
 

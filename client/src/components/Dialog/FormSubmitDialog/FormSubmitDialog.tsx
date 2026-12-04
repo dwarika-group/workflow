@@ -18,7 +18,7 @@ import {
 } from 'features/chainlists/public/PublicFormPage.model';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 
-const MIN_FORM_LOADING_MS = 3000;
+const MIN_FORM_LOADING_MS = 1000;
 
 type FormSubmitState =
     | { kind: 'loading' }
@@ -43,19 +43,19 @@ function FormSubmitSession({
     const [state, setState] = useState<FormSubmitState>({ kind: 'loading' });
     const [password, setPassword] = useState('');
     const [unlocking, setUnlocking] = useState(false);
-    const minimumLoadingUntil = useRef(performance.now() + MIN_FORM_LOADING_MS);
-    const request = useRef(0);
+    const minimumLoadingUntil = useRef(0);
+    const request = useRef({ latestId: 0 });
     const attemptedPassword = useRef<string | null>(null);
 
     const load = useCallback(
         async (passive = false) => {
-            const id = ++request.current;
+            const id = ++request.current.latestId;
             const attempt = attemptedPassword.current;
             const res = await ChainlistService.getForm(projectId, blueprintId, attempt, passive);
-            if (id !== request.current) return;
+            if (id !== request.current.latestId) return;
             const remaining = minimumLoadingUntil.current - performance.now();
             if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining));
-            if (id !== request.current) return;
+            if (id !== request.current.latestId) return;
             setUnlocking(false);
             if (res.success && res.data) {
                 setState({ kind: 'ready', form: res.data.form, password: attempt });
@@ -88,14 +88,13 @@ function FormSubmitSession({
             'chainlists:form:invalidate': (target) => {
                 if (target.projectId === projectId && target.blueprintId === blueprintId) void load(true);
             },
-            'employees:modify': ({ employee }) => {
-                if (employee.id === user?.id) void load(true);
-            },
         },
-        [load, user?.id],
+        [load],
     );
 
     useEffect(() => {
+        const pending = request.current;
+        minimumLoadingUntil.current = performance.now() + MIN_FORM_LOADING_MS;
         const watch = () => {
             socket.emit('chainlists:form:watch', { projectId, blueprintId });
         };
@@ -105,9 +104,12 @@ function FormSubmitSession({
         };
         socket.on('connect', reconnect);
         if (socket.connected) watch();
-        void load();
+        const initialRequestId = pending.latestId;
+        queueMicrotask(() => {
+            if (pending.latestId === initialRequestId) void load();
+        });
         return () => {
-            request.current++;
+            pending.latestId++;
             socket.off('connect', reconnect);
             if (socket.connected) socket.emit('chainlists:form:watch', null);
         };

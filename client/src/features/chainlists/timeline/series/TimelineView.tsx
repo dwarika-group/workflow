@@ -322,21 +322,10 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
     const isFamilyDoer =
         !!currentEmployeeId &&
         connectedBlueprints.some((b) => b.steps.some((s) => (s.doer_ids ?? []).includes(currentEmployeeId)));
-    const doerListed = !!currentEmployeeId && !!selectedProject.doer_list?.includes(currentEmployeeId);
-    const projectAllowsDoer =
-        selectedProject.doer_mode === 'WHITELIST'
-            ? doerListed
-            : selectedProject.doer_mode !== 'BLACKLIST' || !doerListed;
-    const hasStep = !!currentEmployeeId && steps.some((step) => step.doer_ids.includes(currentEmployeeId));
-    const formSetting = selectedBlueprintId ? selectedProject.form_settings[selectedBlueprintId] : undefined;
-    const formAcceptsResponses = !!(hasStep && projectAllowsDoer
-        ? formSetting?.setting_internal_form_enabled
-        : formSetting?.setting_external_form_enabled);
     const formMenuItems = getFormMenuItems({
         canUseFormMenu,
         canWrite,
         isFamilyDoer,
-        formAcceptsResponses,
         formSubmitPending: pipelineWriteLocked,
         formSettingPending:
             pipelineWriteLocked || isFormSettingPending(selectedBlueprintId, pendingFormSettingBlueprintIds),

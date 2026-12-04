@@ -382,6 +382,57 @@ export default function StepDialog(props: StepDialogProps) {
                             </Collapse>
                         </Stack>
                     </Collapse>
+                    <Collapse in={formSubmitEnabled} unmountOnExit>
+                        <ContentDialogRowList
+                            rows={formRows.rows}
+                            scrollRef={formRows.scrollRef}
+                            innerRef={formRows.innerRef}
+                            emptyText="No form links"
+                            renderRow={(link, index) => {
+                                const label = link.label.trim();
+                                const entered = formRows.rowErrors[index];
+                                const labelMessage =
+                                    !label && entered
+                                        ? 'Enter a label.'
+                                        : label &&
+                                            formRows.rows.some(
+                                                (other, otherIndex) =>
+                                                    otherIndex !== index && other.label.trim() === label,
+                                            )
+                                          ? 'Form labels must be unique.'
+                                          : null;
+                                const valueMessage =
+                                    (link.form.trim() || entered) && !parseStepFormTarget(link.form.trim())
+                                        ? 'Enter a form link from this app.'
+                                        : null;
+                                return (
+                                    <LabeledTextRow
+                                        index={index}
+                                        label={link.label}
+                                        value={link.form}
+                                        labelPlaceholder="eg. Feedback"
+                                        valueLabel="Form"
+                                        valuePlaceholder="Paste a form link"
+                                        labelMaxLength={STEP_FORM_LABEL_MAX_CHARS}
+                                        valueMaxLength={STEP_FORM_URL_MAX_CHARS}
+                                        disabled={isView}
+                                        canRemove={formRows.rows.length > 1}
+                                        labelError={!!labelMessage}
+                                        labelMessage={labelMessage}
+                                        valueError={!!valueMessage}
+                                        valueMessage={valueMessage}
+                                        onLabelChange={(label) => formRows.updateRow(index, { label })}
+                                        onValueChange={(form) => formRows.updateRow(index, { form })}
+                                        onKeyDown={formRows.handleRowKeyDown}
+                                        onRemove={formRows.removeRow}
+                                        setInputRef={(i, el) => {
+                                            formRows.inputRefs.current[i] = el;
+                                        }}
+                                    />
+                                );
+                            }}
+                        />
+                    </Collapse>
                 </Stack>
                 <Box>
                     <SectionLabel>Settings</SectionLabel>
@@ -396,61 +447,6 @@ export default function StepDialog(props: StepDialogProps) {
                                     description={row.description}
                                     trailing={row.trailing}
                                 />
-                                {row.key === 'formSubmit' && (
-                                    <Collapse in={formSubmitEnabled} unmountOnExit>
-                                        <ContentDialogRowList
-                                            rows={formRows.rows}
-                                            scrollRef={formRows.scrollRef}
-                                            innerRef={formRows.innerRef}
-                                            emptyText="No form links"
-                                            renderRow={(link, index) => {
-                                                const label = link.label.trim();
-                                                const entered = formRows.rowErrors[index];
-                                                const labelMessage =
-                                                    !label && entered
-                                                        ? 'Enter a label.'
-                                                        : label &&
-                                                            formRows.rows.some(
-                                                                (other, otherIndex) =>
-                                                                    otherIndex !== index &&
-                                                                    other.label.trim() === label,
-                                                            )
-                                                          ? 'Form labels must be unique.'
-                                                          : null;
-                                                const valueMessage =
-                                                    (link.form.trim() || entered) &&
-                                                    !parseStepFormTarget(link.form.trim())
-                                                        ? 'Enter a form link from this app.'
-                                                        : null;
-                                                return (
-                                                    <LabeledTextRow
-                                                        index={index}
-                                                        label={link.label}
-                                                        value={link.form}
-                                                        labelPlaceholder="eg. Feedback"
-                                                        valueLabel="Form"
-                                                        valuePlaceholder="Paste a form link"
-                                                        labelMaxLength={STEP_FORM_LABEL_MAX_CHARS}
-                                                        valueMaxLength={STEP_FORM_URL_MAX_CHARS}
-                                                        disabled={isView}
-                                                        canRemove={formRows.rows.length > 1}
-                                                        labelError={!!labelMessage}
-                                                        labelMessage={labelMessage}
-                                                        valueError={!!valueMessage}
-                                                        valueMessage={valueMessage}
-                                                        onLabelChange={(label) => formRows.updateRow(index, { label })}
-                                                        onValueChange={(form) => formRows.updateRow(index, { form })}
-                                                        onKeyDown={formRows.handleRowKeyDown}
-                                                        onRemove={formRows.removeRow}
-                                                        setInputRef={(i, el) => {
-                                                            formRows.inputRefs.current[i] = el;
-                                                        }}
-                                                    />
-                                                );
-                                            }}
-                                        />
-                                    </Collapse>
-                                )}
                             </Collapse>
                         ))}
                     </Stack>

@@ -45,10 +45,7 @@ import {
 
 const router = safeRouter();
 
-router.get('/project/:project_id/blueprint/:blueprint_id/form/show', getPublicForm, [
-    validate(iProjectBlueprintParam),
-    formPassword,
-]);
+router.get('/project/:project_id/blueprint/:blueprint_id/form/show', getPublicForm, [validate(iProjectBlueprintParam)]);
 router.post('/project/:project_id/blueprint/:blueprint_id/form/create', submitPublicForm, [
     validate(iProjectBlueprintParam),
     formPassword,

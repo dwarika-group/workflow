@@ -95,70 +95,36 @@ const submitForm = (
 
 const rowCount = (projectId: string) => prisma.chainlistRow.count({ where: { project_id: projectId } });
 
-describe('submitting a project form from the Timeline', () => {
-    it('requires external responses for write users who are not a doer on any step', async () => {
-        const writer = await signin('form writer', 'WRITE');
-        const doer = await createEmployee(scope, 'form writer step doer');
-        const { blueprintId, projectId } = await projectFor('form writer', doer.id);
-
-        expect((await submitForm(writer, projectId, blueprintId)).status).toBe(403);
+describe('form response settings', () => {
+    it.each([
+        [false, false],
+        [false, true],
+        [true, false],
+        [true, true],
+    ])('gates the in-app and public form separately (internal: %s, external: %s)', async (internal, external) => {
+        const user = await signin('employee without Chainlists access');
+        const doer = await createEmployee(scope, 'form step doer');
+        const { blueprintId, projectId } = await projectFor('response settings', doer.id, internal);
         await upsertProjectFormSetting(projectId, blueprintId, {
-            setting_internal_form_enabled: true,
-            setting_external_form_enabled: true,
+            setting_internal_form_enabled: internal,
+            setting_external_form_enabled: external,
         });
-        expect((await submitForm(writer, projectId, blueprintId)).status).toBe(201);
-        expect(await rowCount(projectId)).toBe(1);
+
+        const path = `/project/${projectId}/blueprint/${blueprintId}`;
+        const dialog = await user.call('GET', `${path}/timeline/form/show`);
+        expect(dialog.status).toBe(internal ? 200 : 403);
+        expect((await submitForm(user, projectId, blueprintId)).status).toBe(internal ? 201 : 403);
+
+        const page = await user.call('GET', `${path}/form/show`);
+        expect(await page.json()).toMatchObject({
+            data: {
+                setting_external_form_enabled: external,
+                form: external ? [{ label: 'Name', type: 'text' }] : [],
+            },
+        });
+        const publicResponse = await user.call('POST', `${path}/form/create`, [{ label: 'Name', data: 'one' }]);
+        expect(publicResponse.status).toBe(external ? 201 : 403);
     });
-
-    it('is refused to read users who are not a doer on any step', async () => {
-        const reader = await signin('form reader', 'READ');
-        const doer = await createEmployee(scope, 'form reader step doer');
-        const { blueprintId, projectId } = await projectFor('form reader', doer.id);
-
-        const res = await submitForm(reader, projectId, blueprintId);
-
-        expect(res.status).toBe(403);
-        expect(await res.json()).toMatchObject({ message: 'Form is not accepting responses.' });
-        expect(await rowCount(projectId)).toBe(0);
-    });
-
-    it('stays open to read users who are a doer on a step', async () => {
-        const reader = await signin('form reader doer', 'READ');
-        const { blueprintId, projectId } = await projectFor('form reader doer', reader.employee.id);
-
-        expect((await submitForm(reader, projectId, blueprintId)).status).toBe(201);
-        expect(await rowCount(projectId)).toBe(1);
-    });
-
-    it('still needs Accept Internal Responses on for write users', async () => {
-        const writer = await signin('form writer closed', 'WRITE');
-        const { blueprintId, projectId } = await projectFor('form writer closed', writer.employee.id, false);
-
-        const res = await submitForm(writer, projectId, blueprintId);
-
-        expect(res.status).toBe(403);
-        expect(await res.json()).toMatchObject({ message: 'Form is not accepting responses.' });
-        expect(await rowCount(projectId)).toBe(0);
-    });
-});
-
-it('opens and submits a linked form for an employee without Chainlists access when external responses are enabled', async () => {
-    const user = await signin('global form employee without permission');
-    const { blueprintId, projectId } = await projectFor('global form external access', user.employee.id);
-    const show = `/project/${projectId}/blueprint/${blueprintId}/timeline/form/show`;
-
-    expect((await user.call('GET', show)).status).toBe(403);
-    expect((await submitForm(user, projectId, blueprintId)).status).toBe(403);
-
-    await upsertProjectFormSetting(projectId, blueprintId, {
-        setting_internal_form_enabled: false,
-        setting_external_form_enabled: true,
-    });
-
-    const response = await user.call('GET', show);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ data: { form: [{ label: 'Name', type: 'text' }] } });
-    expect((await submitForm(user, projectId, blueprintId)).status).toBe(201);
 });
 
 it('applies decimal settings to Timeline and public form submissions', async () => {
@@ -235,11 +201,10 @@ it.each([false, true])('asks for a password in the general opener (blacklisted: 
             where: { id: projectId },
             data: { doer_mode: 'BLACKLIST', doer_list: { create: { doer_id: user.employee.id } } },
         });
-        expect((await submitForm(user, projectId, blueprintId)).status).toBe(403);
     }
     await upsertProjectFormSetting(projectId, blueprintId, {
         setting_internal_form_enabled: true,
-        setting_external_form_enabled: blacklisted,
+        setting_external_form_enabled: false,
         setting_password_protect_form: 'form-password',
     });
     const show = `/project/${projectId}/blueprint/${blueprintId}/timeline/form/show`;
@@ -278,4 +243,31 @@ it('accepts URL query fields for public and Timeline submissions and gives expli
         data: { row: { form_data: [{ label: 'Name', data: 'From body' }] } },
     });
     expect((await fetch(`${publicEndpoint}?Name=${'x'.repeat(101)}`, { method: 'POST' })).status).toBe(422);
+});
+
+it('checks whether responses are enabled before asking for a password', async () => {
+    const user = await signin('password precedence');
+    const { projectId, blueprintId } = await projectFor('password precedence', user.employee.id, false);
+    const path = `/project/${projectId}/blueprint/${blueprintId}`;
+    const configure = (external: boolean) =>
+        upsertProjectFormSetting(projectId, blueprintId, {
+            setting_internal_form_enabled: false,
+            setting_external_form_enabled: external,
+            setting_password_protect_form: 'form-password',
+        });
+
+    await configure(false);
+    const dialog = await user.call('GET', `${path}/timeline/form/show`);
+    expect(dialog.status).toBe(403);
+    expect(await dialog.json()).toMatchObject({ message: 'Form is not accepting responses.' });
+    const closedPage = await user.call('GET', `${path}/form/show`);
+    expect(await closedPage.json()).toMatchObject({ data: { setting_external_form_enabled: false, form: [] } });
+    expect((await user.call('POST', `${path}/form/create`, [{ label: 'Name', data: 'one' }])).status).toBe(403);
+    expect((await user.call('POST', `${path}/form/upload/photo/create`)).status).toBe(403);
+
+    await configure(true);
+    const lockedPage = await user.call('GET', `${path}/form/show`);
+    expect(lockedPage.status).toBe(401);
+    expect(await lockedPage.json()).toMatchObject({ error: { form_password: 'required' } });
+    expect((await user.call('GET', `${path}/form/show`, undefined, 'form-password')).status).toBe(200);
 });

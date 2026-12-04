@@ -9,7 +9,6 @@ const menu = (access: Partial<MenuAccess> = {}) =>
         canUseFormMenu: true,
         canWrite: false,
         isFamilyDoer: false,
-        formAcceptsResponses: false,
         formSettingPending: false,
         ...access,
     });
@@ -17,38 +16,29 @@ const menu = (access: Partial<MenuAccess> = {}) =>
 const formSubmit = (access: Partial<MenuAccess> = {}) => menu(access).find((item) => item.id === 'form-submit');
 
 describe('Form submit in the Timeline options menu', () => {
-    it('is disabled for write users when the form does not accept their responses', () => {
-        expect(formSubmit({ canWrite: true })).toMatchObject({ disabled: true });
-    });
-
-    it('is still offered to doers without write access', () => {
-        expect(formSubmit({ isFamilyDoer: true, formAcceptsResponses: true })).toMatchObject({ disabled: false });
-    });
-
-    it('is hidden from read users who are not a doer on any step', () => {
-        expect(formSubmit()).toBeUndefined();
-    });
+    it.each([{ canWrite: true }, { isFamilyDoer: true }, {}])(
+        'lets any Timeline viewer open the form dialog',
+        (access) => {
+            expect(formSubmit(access)).toMatchObject({ disabled: false });
+        },
+    );
 
     it('is hidden on a tab that has no form of its own', () => {
         expect(formSubmit({ canUseFormMenu: false, canWrite: true, isFamilyDoer: true })).toBeUndefined();
     });
 
-    it('offers an externally enabled form even to a user without settings access', () => {
-        expect(menu({ formAcceptsResponses: true }).map((item) => item.id)).toEqual([
-            'select-project',
-            'form-submit',
-            'close-project',
-        ]);
+    it('offers the form dialog to a viewer without settings access', () => {
+        expect(menu().map((item) => item.id)).toEqual(['select-project', 'form-submit', 'close-project']);
     });
 
     it('is disabled while the project is being updated', () => {
-        expect(formSubmit({ canWrite: true, formAcceptsResponses: true, formSubmitPending: true })).toMatchObject({
+        expect(formSubmit({ canWrite: true, formSubmitPending: true })).toMatchObject({
             disabled: true,
         });
     });
 
     it('sits before Form settings, which is greyed out only by its own pending save', () => {
-        const items = menu({ canWrite: true, formSettingPending: true, formAcceptsResponses: true });
+        const items = menu({ canWrite: true, formSettingPending: true });
 
         expect(items.map((item) => item.id)).toEqual([
             'select-project',

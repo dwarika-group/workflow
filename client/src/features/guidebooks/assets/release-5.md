@@ -2,7 +2,7 @@
 
 - **Performance Leaderboard** ranks active employees by the sum of their daily grade points for the selected year. Grades convert to 1–10 points at midnight for the previous day. First place gets a gold medal. Deactivated employees stop earning points and disappear from the list. Their previous points count again if they return.
 - **Feedbacks** opens the organization's configured form from the main menu when a link is set.
-- **Form Submit** adds named form links to Blueprint steps, including utility steps. Labels allow up to 25 characters and URLs up to 300. Timeline shows the links in a scrollable box, with a tooltip explaining each action, and opens each form under its label.
+- **Form Submit** adds named form links to Blueprint steps, including utility steps. Labels allow up to 25 characters and URLs up to 300. Timeline shows the links in a scrollable box, with a tooltip explaining each action, and opens each form under its label. Form submissions from Timeline, step links, and Feedbacks offer Undo and restore your draft.
 - Form links accept prefilled answers by field label. Timeline can fill values from the row with `HEAD()` and `STEP()`. Form submission APIs accept query values alongside the request body, with body values taking priority.
 - **Decimal** lets a Blueprint number field accept decimals and decimal limits in both the designer and submitted forms.
 - Delegated Checklist assignments notify the doer with the full task name. Chainlist step assignments include the blueprint, step and row number. Both use the employee's **Task Reminders** setting.

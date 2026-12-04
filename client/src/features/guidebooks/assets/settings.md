@@ -65,4 +65,4 @@ When an action offers **Undo**, the screen previews the change during the countd
 
 ## 3.4 Send Feedback
 
-If your organization provides a feedback form, choose **Feedbacks** below **Guidebooks** in the main menu. Fill in the form and submit it. If the form is accepting in-app responses and has a password, the dialog asks for that password before showing the fields.
+If your organization provides a feedback form, choose **Feedbacks** below **Guidebooks** in the main menu. Fill in the form and submit it. Choose **Undo** on **Form will be submitted** to reopen your draft with its answers and attachments. You can submit it again without changing anything. If the form is accepting in-app responses and has a password, the dialog asks for that password before showing the fields.

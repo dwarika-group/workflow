@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, CircularProgress, TextField, Typography } from '@mui/material';
 import { ContentDialog, FieldValidity } from 'components';
 import FormSubmitFields from './FormSubmitFields';
+import { queueFormSubmission } from './FormSubmitDialog.model';
 import type { FormSubmitDialogProps } from './FormSubmitDialog.types';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { ChainlistTimelineService } from 'features/chainlists/shared/service/ChainlistTimelineService';
@@ -25,8 +26,8 @@ type FormSubmitState =
     | { kind: 'error' | 'password'; message: string }
     | { kind: 'ready'; form: FormFieldConfig[]; password: string | null };
 
-export default function FormSubmitDialog({ isOpen, ...props }: FormSubmitDialogProps) {
-    return isOpen ? <FormSubmitSession key={`${props.projectId}:${props.blueprintId}`} {...props} /> : null;
+export default function FormSubmitDialog(props: FormSubmitDialogProps) {
+    return props.isOpen ? <FormSubmitSession key={`${props.projectId}:${props.blueprintId}`} {...props} /> : null;
 }
 
 function FormSubmitSession({
@@ -35,9 +36,11 @@ function FormSubmitSession({
     initialData,
     prefill,
     title = 'Form submit',
-    onSave,
+    preparePreview,
+    queueOnOffline = false,
+    onRestore,
     onCancel,
-}: Omit<FormSubmitDialogProps, 'isOpen'>) {
+}: FormSubmitDialogProps) {
     const { user } = useAuthContext();
     const { enqueue } = useToastContext();
     const [state, setState] = useState<FormSubmitState>({ kind: 'loading' });
@@ -126,14 +129,26 @@ function FormSubmitSession({
                     ChainlistService.uploadFormFiles(projectId, blueprintId, files, type, user?.id, state.password)
                 }
                 onCancel={onCancel}
-                onSave={async (items) => {
-                    if (onSave) return onSave(items, state.password);
-                    await ChainlistTimelineService.createRow(projectId, blueprintId, items, {
-                        password: state.password,
-                        queueOnOffline: false,
-                    });
+                onSave={(items) => {
+                    const preview = preparePreview?.(items);
+                    queueFormSubmission(
+                        enqueue,
+                        items,
+                        {
+                            commit: async () => {
+                                const { row } = await ChainlistTimelineService.createRow(
+                                    projectId,
+                                    blueprintId,
+                                    items,
+                                    { password: state.password, queueOnOffline },
+                                );
+                                preview?.confirm(row);
+                            },
+                            rollback: preview?.remove,
+                        },
+                        onRestore,
+                    );
                     onCancel();
-                    enqueue({ message: 'Form submitted.', immediate: true });
                 }}
             />
         );

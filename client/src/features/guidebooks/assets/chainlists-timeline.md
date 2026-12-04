@@ -371,7 +371,7 @@ After you confirm **Form submit**:
 - If the server refuses the submission, the row disappears again. A toast gives the reason, and the form reopens with your answers still filled in.
 - Reasons include **Accept Internal Responses** being switched off in the meantime, or the entry limit below.
 
-If a step has **Form Submit** enabled, select a link beside its remarks to open the named form. Hover over the link to see **Submit a new form response**. The destination form checks its own access and password settings.
+If a step has **Form Submit** enabled, select a link beside its remarks to open the named form. Hover over the link to see **Submit a new form response**. The destination form checks its own access and password settings. Submitting from a step link or **Feedbacks** also shows **Form will be submitted**. Choose **Undo** to reopen the same form with its answers and attachments ready to submit again.
 
 ### Prefilling a form
 

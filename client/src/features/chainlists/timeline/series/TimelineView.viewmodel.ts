@@ -18,6 +18,7 @@ import { useHasWriteAccess } from 'providers/AuthProvider';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
+import { useOpenFormSubmit } from 'components/Dialog/FormSubmitDialog/FormSubmitProvider.context';
 import { socket } from 'services/socketClient';
 import type { SocketChainlistTask, SocketChainlistTimelineRow, SocketWorkspaceTask } from 'services/socketClient';
 import {
@@ -135,6 +136,14 @@ export function useTimelineViewModel({
     onTimelineUnavailable,
 }: TimelineViewModelInput) {
     const { page } = useNavigationContext();
+    const openFormSubmit = useOpenFormSubmit();
+    const mountedRef = useRef(false);
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+        };
+    }, []);
     const hasWriteAccess = useHasWriteAccess('CHAINLISTS');
     const { enqueue } = useToastContext();
     const { rekey: rekeyPreview } = usePreviewActions();
@@ -619,8 +628,8 @@ export function useTimelineViewModel({
     const rowsLoaded = activeBucket !== undefined;
     const rowsHasNextPage = activeBucket?.hasNext ?? false;
 
-    const addRow = useCallback(
-        (formData: RowFormFieldInput[], password: string | null) => {
+    const prepareRowPreview = useCallback(
+        (formData: RowFormFieldInput[]) => {
             if (!selectedProjectId || !selectedBlueprintId || steps.length === 0) return;
             const projectId = selectedProjectId;
             const blueprintId = selectedBlueprintId;
@@ -729,61 +738,41 @@ export function useTimelineViewModel({
                 });
             }
 
-            enqueue({
-                message: 'Form will be submitted',
-                undo: true,
-                onCommit: () => {
+            return {
+                confirm: (row: TaskRow) => {
                     clearRowPending(tempId);
-                    return ChainlistTimelineService.createRow(projectId, blueprintId, formData, { password }).then(
-                        ({ row }) => {
-                            pendingRowTempIdsRef.current = pendingRowTempIdsRef.current.filter((t) => t !== tempId);
-                            rekeyPreview(rowFilesPreviewKey(tempId), rowFilesPreviewKey(row.id));
-                            setRowsByProject((prev) =>
-                                replaceTempRow(
-                                    prev,
-                                    { project_id: projectId, blueprint_id: blueprintId, row },
-                                    tempId,
-                                    filtersRef.current.order,
-                                ),
-                            );
-                            if (selectedProjectIdRef.current === projectId) {
-                                setSearchResults((prev) =>
-                                    prev
-                                        ? applySearchRowUpsert(
-                                              prev,
-                                              blueprintId,
-                                              row,
-                                              searchQueryRef.current,
-                                              filtersRef.current,
-                                          )
-                                        : prev,
-                                );
-                            }
-                            if (ownerIdRef.current) void removeCachedTimelineRow(ownerIdRef.current, tempId);
-                            socket.emitLocal('chainlists:timeline:row:remove', {
-                                id: tempId,
-                                project_id: projectId,
-                                blueprint_id: blueprintId,
-                            });
-                        },
-                        (err) => {
-                            removeOptimisticRow(tempId);
-                            enqueue({
-                                message: failureMessage(err, 'Failed to create row'),
-                                immediate: true,
-                            });
-                            throw err;
-                        },
+                    pendingRowTempIdsRef.current = pendingRowTempIdsRef.current.filter((t) => t !== tempId);
+                    rekeyPreview(rowFilesPreviewKey(tempId), rowFilesPreviewKey(row.id));
+                    setRowsByProject((prev) =>
+                        replaceTempRow(
+                            prev,
+                            { project_id: projectId, blueprint_id: blueprintId, row },
+                            tempId,
+                            filtersRef.current.order,
+                        ),
                     );
+                    if (selectedProjectIdRef.current === projectId) {
+                        setSearchResults((prev) =>
+                            prev
+                                ? applySearchRowUpsert(
+                                      prev,
+                                      blueprintId,
+                                      row,
+                                      searchQueryRef.current,
+                                      filtersRef.current,
+                                  )
+                                : prev,
+                        );
+                    }
+                    if (ownerIdRef.current) void removeCachedTimelineRow(ownerIdRef.current, tempId);
+                    socket.emitLocal('chainlists:timeline:row:remove', {
+                        id: tempId,
+                        project_id: projectId,
+                        blueprint_id: blueprintId,
+                    });
                 },
-                onUndo: () => removeOptimisticRow(tempId),
-                restore: () => {
-                    selectTimeline(projectId);
-                    selectBlueprintTab(blueprintId);
-                    setFormSubmitInitialData(formData);
-                    setFormSubmitDialogOpen(true);
-                },
-            });
+                remove: () => removeOptimisticRow(tempId),
+            };
         },
         [
             selectedProjectId,
@@ -793,17 +782,25 @@ export function useTimelineViewModel({
             rowsByProject,
             blueprints,
             selectedProject?.name,
-            enqueue,
             markRowPending,
             clearRowPending,
-            selectTimeline,
-            selectBlueprintTab,
             selectedProjectIdRef,
-            setFormSubmitInitialData,
-            setFormSubmitDialogOpen,
             rekeyPreview,
         ],
     );
+
+    const [formSubmitRevision, setFormSubmitRevision] = useState(0);
+    const restoreFormSubmit = (projectId: string, blueprintId: string, data: RowFormFieldInput[]) => {
+        if (!mountedRef.current) {
+            openFormSubmit({ projectId, blueprintId, initialData: data });
+            return;
+        }
+        selectTimeline(projectId);
+        selectBlueprintTab(blueprintId);
+        setFormSubmitInitialData(data);
+        setFormSubmitRevision((revision) => revision + 1);
+        setFormSubmitDialogOpen(true);
+    };
 
     const uploadTaskFiles = useCallback(
         async (taskId: string, files: File[]) => {
@@ -1269,7 +1266,9 @@ export function useTimelineViewModel({
         pendingRowIds: pendingRows.ids,
         pendingDoerChoiceIds: pendingDoerChoices.ids,
         loadMoreRows,
-        addRow,
+        prepareRowPreview,
+        restoreFormSubmit,
+        formSubmitRevision,
         resolvePoint,
         chooseDoer,
         uploadTaskFiles,

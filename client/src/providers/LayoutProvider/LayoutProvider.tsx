@@ -1,4 +1,4 @@
-import { createContext, useContext, lazy, Suspense, useState } from 'react';
+import { createContext, useContext, lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -14,9 +14,10 @@ import { useAccountPreview } from './useAccountPreview';
 import { PinProvider, usePinContext } from 'providers/PinProvider';
 import { useAuthContext } from 'providers/AuthProvider';
 import { feedbackForm } from 'features/feedbacks/FeedbackForm.config';
+import { FormSubmitProvider } from 'components/Dialog/FormSubmitDialog/FormSubmitProvider';
+import { useOpenFormSubmit } from 'components/Dialog/FormSubmitDialog/FormSubmitProvider.context';
 
 const NoteDrawerLayout = lazy(() => import('layouts/NoteDrawerLayout'));
-const FormSubmitDialog = lazy(() => import('components/Dialog/FormSubmitDialog/FormSubmitDialog'));
 const AccountPreviewDialog = lazy(() => import('./AccountPreviewDialog'));
 
 const AppBarContext = createContext<AppBarContextValue | null>(null);
@@ -48,9 +49,11 @@ function LayoutContent({ children }: { children: ReactNode }) {
     return (
         <PinProvider key={user?.id} onSignout={handleSignout} signoutDisabled={signoutDisabled}>
             <AppBarLayout />
-            <LayoutShell noteDraft={noteDraft} onSignout={handleSignout} signoutDisabled={signoutDisabled}>
-                {children}
-            </LayoutShell>
+            <FormSubmitProvider>
+                <LayoutShell noteDraft={noteDraft} onSignout={handleSignout} signoutDisabled={signoutDisabled}>
+                    {children}
+                </LayoutShell>
+            </FormSubmitProvider>
             <ToastViewport />
         </PinProvider>
     );
@@ -69,7 +72,8 @@ function LayoutShell({
 }) {
     const { employee, accountLoading, openAccount, closeAccount } = useAccountPreview();
     const pin = usePinContext();
-    const [feedbackOpen, setFeedbackOpen] = useState(false);
+    const openFormSubmit = useOpenFormSubmit();
+    const feedback = feedbackForm;
 
     return (
         <Box
@@ -80,16 +84,6 @@ function LayoutShell({
                 pt: 'env(safe-area-inset-top, 0px)',
             }}
         >
-            {feedbackForm && feedbackOpen && (
-                <Suspense fallback={null}>
-                    <FormSubmitDialog
-                        {...feedbackForm}
-                        isOpen
-                        title="Feedbacks"
-                        onCancel={() => setFeedbackOpen(false)}
-                    />
-                </Suspense>
-            )}
             <Box
                 sx={{
                     display: 'flex',
@@ -104,7 +98,7 @@ function LayoutShell({
                     signoutDisabled={signoutDisabled}
                     onAccount={openAccount}
                     accountLoading={accountLoading}
-                    onFeedback={feedbackForm ? () => setFeedbackOpen(true) : undefined}
+                    onFeedback={feedback ? () => openFormSubmit({ ...feedback, title: 'Feedbacks' }) : undefined}
                     pinEnabled={pin.enabled}
                     offlineLock={pin.offlineLock}
                     onOfflineLockChange={pin.selectOfflineLock}

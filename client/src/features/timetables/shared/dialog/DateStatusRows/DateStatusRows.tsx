@@ -17,6 +17,7 @@ interface DateStatusRowItemProps<S extends string> {
     row: DateStatusRow<S>;
     canRemove: boolean;
     isDraft: boolean;
+    closeOnSelect?: boolean;
     shouldDisableRangeEnd: (first: Dayjs, last: Dayjs) => boolean;
     onRangeChange?: (first: Dayjs, last: Dayjs) => void;
     disablePast?: boolean;
@@ -39,6 +40,7 @@ function DateStatusRowItem<S extends string>({
     row,
     canRemove,
     isDraft,
+    closeOnSelect,
     onRangeChange,
     shouldDisableRangeEnd,
     disablePast,
@@ -99,6 +101,7 @@ function DateStatusRowItem<S extends string>({
                     key="single"
                     {...datePickerProps}
                     value={row.date}
+                    closeOnSelect={closeOnSelect}
                     disablePast={disablePast}
                     onChange={(value, context) => {
                         if (context.source === 'field' && !context.validationError) onDateChange(index, value);
@@ -130,6 +133,7 @@ export function DateStatusRows<S extends string>({
         rowsApi,
         remainingDates,
         entries,
+        singleDateSelection,
         allowsRange,
         canSelectStatus,
         shouldDisableRangeEnd,
@@ -158,6 +162,7 @@ export function DateStatusRows<S extends string>({
                         )}
                         canRemove={!singleRow}
                         isDraft={!singleRow && index === rowsApi.rows.length - 1}
+                        closeOnSelect={singleDateSelection}
                         shouldDisableRangeEnd={shouldDisableRangeEnd}
                         onRangeChange={
                             allowsRange(index) ? (first, last) => handleRangeChange(index, first, last) : undefined

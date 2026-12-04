@@ -12,6 +12,7 @@ export interface DateStatusRow<S extends string> {
 interface DateStatusRowsOptions<S extends string> {
     defaultStatus: S;
     singleRow?: boolean;
+    singleDateSelection?: boolean;
     allowClosedDateForStatus?: S;
     singleEntryStatus?: S;
     closedWeekdays?: Set<number>;
@@ -37,6 +38,7 @@ function extractRowErrors(flat: Record<string, string>, singleRow: boolean): Rec
 export function useDateStatusRows<S extends string>({
     defaultStatus,
     singleRow,
+    singleDateSelection,
     allowClosedDateForStatus,
     singleEntryStatus,
     closedWeekdays,
@@ -55,7 +57,10 @@ export function useDateStatusRows<S extends string>({
     const entries = singleRow ? rowsApi.rows : rowsApi.rows.slice(0, -1);
     const rangeRowIndex = rowsApi.rows.length - 1;
     const allowsRange = (index: number) =>
-        !singleRow && index === rangeRowIndex && rowsApi.rows[index]?.status !== singleEntryStatus;
+        !singleDateSelection &&
+        !singleRow &&
+        index === rangeRowIndex &&
+        rowsApi.rows[index]?.status !== singleEntryStatus;
     const canSelectStatus = (index: number, status: S) =>
         status !== singleEntryStatus || !entries.some((row, i) => i !== index && row.status === status);
 
@@ -184,6 +189,7 @@ export function useDateStatusRows<S extends string>({
         loadRows,
         handleRangeChange,
         entries,
+        singleDateSelection,
         allowsRange,
         canSelectStatus,
         remainingDates,

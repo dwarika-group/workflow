@@ -50,6 +50,7 @@ export function useLeaveDialogViewModel({
     const dateRows = useDateStatusRows<LeaveStatus>({
         defaultStatus: 'LEAVE',
         singleRow: frozenSingleRow,
+        singleDateSelection: true,
         allowClosedDateForStatus: 'ON_DUTY',
         singleEntryStatus: 'ON_DUTY',
         ...frozenCalendar,

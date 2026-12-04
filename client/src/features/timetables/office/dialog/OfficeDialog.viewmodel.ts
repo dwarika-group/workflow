@@ -26,6 +26,7 @@ export function useOfficeDialogViewModel({
     const dateRows = useDateStatusRows<CustomTimetableStatus>({
         defaultStatus: 'CLOSED',
         singleRow: frozenSingleRow,
+        singleDateSelection: true,
         ...frozenCalendar,
     });
     const { rowsApi } = dateRows;

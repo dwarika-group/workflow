@@ -298,21 +298,28 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                 </Box>
             </Box>
 
-            <Box>
+            <Box sx={{ containerType: 'inline-size' }}>
                 <SectionLabel>Office Timings</SectionLabel>
                 <Box
                     sx={{
                         display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1.6fr) repeat(2, minmax(0, 1fr))' },
+                        gridTemplateColumns: '1fr',
+                        '@container (min-width: 36rem)': {
+                            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                        },
                         gap: APP_SPACING,
                     }}
                 >
                     <Box
                         data-field="start_time"
                         sx={{
+                            '& .MuiPickersOutlinedInput-root': {
+                                pr: 0,
+                            },
                             '& .MuiPickersInputBase-sectionsContainer': {
                                 flex: '0 0 auto',
                                 width: 'max-content',
+                                paddingRight: '1ch',
                             },
                         }}
                     >
@@ -343,7 +350,13 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                                                     <InputAdornment
                                                         position="end"
                                                         disablePointerEvents
-                                                        sx={{ flex: 1, ml: 0, minWidth: 0, lineHeight: '1.4375em' }}
+                                                        sx={{
+                                                            ml: 0,
+                                                            minWidth: 0,
+                                                            pr: 1.5,
+                                                            color: isView ? 'text.disabled' : 'inherit',
+                                                            lineHeight: '1.4375em',
+                                                        }}
                                                     >
                                                         <AdornmentDivider />
                                                         <Box
@@ -354,7 +367,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                                                                 whiteSpace: 'nowrap',
                                                             }}
                                                         >
-                                                            ({TIMEZONE})
+                                                            {TIMEZONE}
                                                         </Box>
                                                     </InputAdornment>
                                                 ),

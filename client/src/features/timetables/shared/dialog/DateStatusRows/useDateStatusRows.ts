@@ -14,7 +14,6 @@ interface DateStatusRowsOptions<S extends string> {
     singleRow?: boolean;
     singleDateSelection?: boolean;
     allowClosedDateForStatus?: S;
-    singleEntryStatus?: S;
     closedWeekdays?: Set<number>;
     closedDates?: Set<string>;
     takenDates?: Set<string>;
@@ -40,7 +39,6 @@ export function useDateStatusRows<S extends string>({
     singleRow,
     singleDateSelection,
     allowClosedDateForStatus,
-    singleEntryStatus,
     closedWeekdays,
     closedDates,
     takenDates,
@@ -56,13 +54,7 @@ export function useDateStatusRows<S extends string>({
     const blankRow = { date: null, status: defaultStatus };
     const entries = singleRow ? rowsApi.rows : rowsApi.rows.slice(0, -1);
     const rangeRowIndex = rowsApi.rows.length - 1;
-    const allowsRange = (index: number) =>
-        !singleDateSelection &&
-        !singleRow &&
-        index === rangeRowIndex &&
-        rowsApi.rows[index]?.status !== singleEntryStatus;
-    const canSelectStatus = (index: number, status: S) =>
-        status !== singleEntryStatus || !entries.some((row, i) => i !== index && row.status === status);
+    const allowsRange = (index: number) => !singleDateSelection && !singleRow && index === rangeRowIndex;
 
     const loadRowServerErrors = (flat: Record<string, string>) =>
         setRowServerErrors(extractRowErrors(flat, !!singleRow));
@@ -88,7 +80,6 @@ export function useDateStatusRows<S extends string>({
     };
 
     const handleStatusChange = (index: number, value: S) => {
-        if (!canSelectStatus(index, value)) return;
         rowsApi.updateRow(index, { status: value });
         clearRowServerError(index);
     };
@@ -105,13 +96,12 @@ export function useDateStatusRows<S extends string>({
     const shouldDisableDateForRow = (index: number, day: Dayjs) => {
         const status = rowsApi.rows[index]?.status ?? defaultStatus;
         return (
-            !canSelectStatus(index, status) ||
             isUnavailableDate(day, status) ||
             rowsApi.rows.some(
                 (row, i) =>
                     i !== index &&
                     row.date?.isSame(day, 'day') &&
-                    (!blocksLaterRow || (i < index && blocksLaterRow(row.status, status))),
+                    (!blocksLaterRow || ((i < index || row.status === status) && blocksLaterRow(row.status, status))),
             )
         );
     };
@@ -191,7 +181,6 @@ export function useDateStatusRows<S extends string>({
         entries,
         singleDateSelection,
         allowsRange,
-        canSelectStatus,
         remainingDates,
         shouldDisableRangeEnd,
         shouldDisableDateForRow,

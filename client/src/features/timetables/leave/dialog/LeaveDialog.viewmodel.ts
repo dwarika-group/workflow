@@ -52,7 +52,6 @@ export function useLeaveDialogViewModel({
         singleRow: frozenSingleRow,
         singleDateSelection: true,
         allowClosedDateForStatus: 'ON_DUTY',
-        singleEntryStatus: 'ON_DUTY',
         ...frozenCalendar,
         isDateTaken: (date, status) =>
             frozenLeaves.some(
@@ -61,7 +60,8 @@ export function useLeaveDialogViewModel({
                     (blocksLeaveStatus(leave.status, status) ||
                         (status === 'ON_DUTY' && leave.status === status && leave.note === note.trim())),
             ),
-        blocksLaterRow: blocksLeaveStatus,
+        blocksLaterRow: (existing, incoming) =>
+            blocksLeaveStatus(existing, incoming) || (incoming === 'ON_DUTY' && existing === incoming),
     });
     const { rowsApi } = dateRows;
     const [errors, setErrors] = useState({ employee: false, note: false });

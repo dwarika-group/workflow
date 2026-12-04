@@ -199,9 +199,6 @@ const ensureLeaveOfficeOpen = (
 };
 
 export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeave[]> => {
-    if (items.filter(({ status }) => status === 'ON_DUTY').length > 1) {
-        throw err('Submit only one On Duty entry at a time.', 422);
-    }
     const entries = items.map((item) => ({ ...item, note: item.note.trim(), date: toUTCDateOnly(item.date) }));
     const today = toZonedUTCDay(new Date());
     if (entries.some(({ date }) => !isInPlanningDateRange(date, today))) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);

@@ -269,16 +269,24 @@ it('allows multiple On Duty entries and keeps them alongside half-day leave and 
     await expect(createLeaves([{ ...entry, status: 'HALF_DAY' }])).rejects.toMatchObject({ code: 409 });
 });
 
-it('rejects a batch containing more than one On Duty entry before writing anything', async () => {
+it('accepts the same On Duty note on different dates and rejects a duplicate date in the same batch', async () => {
     const [employee] = await pickEmployees(1);
     const entry = { employee_id: employee!.id, note: 'Batch duty validation', status: 'ON_DUTY' } as const;
     const dates = [new Date('2099-11-18T00:00:00.000Z'), new Date('2099-11-19T00:00:00.000Z')];
-    await expect(createLeaves(dates.map((date) => ({ ...entry, date })))).rejects.toMatchObject({ code: 422 });
+    affectedEmployeeIds.add(entry.employee_id);
+    const duplicateBatch = [dates[0]!, laterOn(dates[0]!)].map((date) => ({ ...entry, date }));
+    await expect(createLeaves(duplicateBatch)).rejects.toMatchObject({ code: 409 });
     await expect(
         prisma.timetableLeave.count({
             where: { employee_id: entry.employee_id, note: entry.note, date: { in: dates } },
         }),
     ).resolves.toBe(0);
+    const created = await createLeaves(dates.map((date) => ({ ...entry, date })));
+    createdLeaveIds.push(...created.map(({ id }) => id));
+    expect(created.map(({ date, note }) => ({ date, note }))).toEqual([
+        { date: '2099-11-18', note: entry.note },
+        { date: '2099-11-19', note: entry.note },
+    ]);
 });
 
 it('blocks half-day leave and On Duty after a full leave is entered', async () => {

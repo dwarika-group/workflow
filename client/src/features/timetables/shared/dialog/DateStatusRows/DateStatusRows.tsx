@@ -135,7 +135,6 @@ export function DateStatusRows<S extends string>({
         entries,
         singleDateSelection,
         allowsRange,
-        canSelectStatus,
         shouldDisableRangeEnd,
         rowServerErrors,
         handleDateChange,
@@ -157,9 +156,7 @@ export function DateStatusRows<S extends string>({
                     <DateStatusRowItem
                         index={index}
                         row={row}
-                        statusOptions={statusOptions.filter(
-                            ({ value }) => value === row.status || canSelectStatus(index, value),
-                        )}
+                        statusOptions={statusOptions}
                         canRemove={!singleRow}
                         isDraft={!singleRow && index === rowsApi.rows.length - 1}
                         closeOnSelect={singleDateSelection}

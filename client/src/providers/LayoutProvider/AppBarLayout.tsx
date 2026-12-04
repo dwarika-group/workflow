@@ -6,6 +6,7 @@ import SearchIcon from '@mui/icons-material/SearchTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import TuneIcon from '@mui/icons-material/TuneTwoTone';
 import { EmployeeAvatar, TooltipButton } from 'components';
+import { mutedInputPlaceholder } from 'config/theme';
 import { SearchFilterDialog } from './SearchFilterDialog';
 import { SearchHistoryDropdown } from './SearchHistoryDropdown';
 import {
@@ -43,11 +44,8 @@ const SearchIconWrapper = styled('div')(({ theme }) => ({
 const StyledInputBase = styled(InputBase)(({ theme }) => ({
     color: 'inherit',
     width: '100%',
-    '&.Mui-disabled .MuiInputBase-input::placeholder': {
-        color: theme.palette.action.disabled,
-        WebkitTextFillColor: theme.palette.action.disabled,
-        opacity: 1,
-    },
+    '&.Mui-disabled .MuiInputBase-input::placeholder, &.Mui-focused .MuiInputBase-input::placeholder':
+        mutedInputPlaceholder(theme),
     '& .MuiInputBase-input': {
         padding: theme.spacing(1, 1, 1, 0),
         paddingLeft: `calc(1em + ${theme.spacing(4)})`,

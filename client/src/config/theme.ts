@@ -81,6 +81,11 @@ const MuiLink = { defaultProps: { color: 'text.secondary' } };
 
 export const INPUT_HINT_COLOR = 'var(--app-input-hint)';
 const inputPlaceholder = { color: INPUT_HINT_COLOR, WebkitTextFillColor: INPUT_HINT_COLOR, opacity: 1 } as const;
+export const mutedInputPlaceholder = (theme: Theme) => ({
+    color: theme.palette.action.disabled,
+    WebkitTextFillColor: theme.palette.action.disabled,
+    opacity: 1,
+});
 const MuiInputBase = {
     styleOverrides: {
         input: {

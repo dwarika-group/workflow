@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box';
 import type { KeyboardEvent, RefObject, WheelEvent } from 'react';
 import type { SxProps, Theme } from '@mui/material/styles';
+import { mutedInputPlaceholder } from 'config/theme';
 
 interface PlainTextEditorProps {
     content: string;
@@ -69,7 +70,7 @@ export default function PlainTextEditor({
                 placeholder={editingPlaceholder ?? placeholder}
                 sx={[
                     textSx,
-                    {
+                    (theme) => ({
                         border: 'none',
                         outline: 'none',
                         resize: 'none',
@@ -77,7 +78,8 @@ export default function PlainTextEditor({
                         display: 'block',
                         color: 'inherit',
                         height: '100%',
-                    },
+                        '&::placeholder': mutedInputPlaceholder(theme),
+                    }),
                     ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
                 ]}
             />

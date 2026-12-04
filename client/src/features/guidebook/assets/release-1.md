@@ -1,5 +1,3 @@
-## Release 1
-
 ### Added
 
 - Sign in with a phone number and four-digit code sent by WhatsApp or email. Each device keeps its own session for up to 30 days.

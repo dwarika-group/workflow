@@ -1,5 +1,3 @@
-## Release 2
-
 ### Added
 
 - Added the **Changelog** tab to the Guidebook, with the newest release first.

@@ -1,5 +1,3 @@
-## Release 4
-
 ### Added
 
 - Set up, change, reset or remove a four-digit PIN. PIN settings sync across devices. The app can lock when you go offline, and your profile preview is available from the account menu.

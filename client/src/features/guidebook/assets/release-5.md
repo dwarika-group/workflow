@@ -1,5 +1,3 @@
-## Release 5
-
 ### Added
 
 - **Performance Leaderboard** ranks active employees by the sum of their daily grade points for the selected year. Grades convert to 1–10 points at midnight for the previous day. First place gets a gold medal. Deactivated employees stop earning points and disappear from the list. Their previous points count again if they return.

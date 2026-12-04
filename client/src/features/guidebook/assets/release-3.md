@@ -1,5 +1,3 @@
-## Release 3
-
 ### Added
 
 - Added an employee **Task Reminders** setting and included pending Chainlist steps in reminders alongside Checklist tasks. Reminders also cover work waiting for verification.

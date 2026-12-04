@@ -33,7 +33,7 @@
 
 ### Fixed
 
-- Chainlists shows the Workspace or Timeline search hint as soon as it opens.
+- Chainlists shows the search hint for the active tab. An empty Timeline tab shows **Search is unavailable…**.
 - Undo reopens the Form Designer draft with Save available. In Modify Project, it also restores the doer selection you just submitted.
 - Disputes can show the last loaded first page while it refreshes. Attendance and Performance reports load more efficiently. The next report uses the latest device details after an attendance device changes.
 - New, restored and temporary cards follow the active sort and filters. A socket update can add a matching Checklist task to an open search. Completing a self-assigned task in Search shows a full tick, and broadcasts no longer flash old or duplicate cards while loading.

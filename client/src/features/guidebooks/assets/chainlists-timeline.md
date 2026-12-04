@@ -163,7 +163,7 @@ You can select and copy the text in the Start card and in Link steps that have I
 
 **Searching**
 
-- **Search timeline…** appears when you open the tab. Select a project to enable search.
+- Select a project to enable **Search timeline…**. An empty Timeline tab shows **Search is unavailable…**.
 - Each search word can match the entry’s serial number or any of its answers. Capital letters do not matter.
 - It lists only the matching entries for the blueprint tab you are on. Clear the search to see everything again.
 - Search terms can be up to 50 characters.

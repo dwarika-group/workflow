@@ -288,7 +288,7 @@ export function useChainlistsLayoutViewModel() {
     if (page === 'CHAINLISTS') {
         register({
             searchEnabled: searchEnabledForTab,
-            filtersEnabled: true,
+            filtersEnabled: searchEnabledForTab,
             filtersPersistent: true,
             hint: hintForTab,
         });

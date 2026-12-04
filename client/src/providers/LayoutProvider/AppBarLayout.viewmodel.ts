@@ -36,9 +36,10 @@ export function useAppBarLayoutViewModel(isDesktop: boolean) {
     let searchPlaceholder = searchEnabled ? hint : 'Search is unavailable…';
     if (page === 'CHAINLISTS') {
         const savedTab = scoped.get(ScopedKey.tab.chainlist, WORKSPACE_TAB.id);
-        searchPlaceholder = WORKSPACE_TAB.hint;
-        if (savedTab.startsWith(TIMELINE_TAB.id)) {
-            searchPlaceholder = searchEnabled && hint.startsWith('Search timeline') ? hint : TIMELINE_TAB.hint;
+        if (!savedTab.startsWith(TIMELINE_TAB.id)) {
+            searchPlaceholder = WORKSPACE_TAB.hint;
+        } else if (searchEnabled && !hint.startsWith('Search timeline')) {
+            searchPlaceholder = TIMELINE_TAB.hint;
         }
     }
     const [filterDialogOpen, setFilterDialogOpen] = useState(false);

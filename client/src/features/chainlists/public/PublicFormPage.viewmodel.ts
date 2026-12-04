@@ -4,6 +4,7 @@ import type { Socket } from 'socket.io-client';
 import { api, apiUpload, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import { API_ORIGIN } from 'services/apiOrigin';
 import { validateFillField, defaultValue } from 'components/FormEngine';
+import { getPrefilledValue, readFormPrefill } from 'features/chainlists/shared/utility/formPrefill';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import {
     FORM_PASSWORD_REQUIRED,
@@ -45,6 +46,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         title: 'Loading',
         subtitle: 'Please wait while we load this form.',
     });
+    const [prefill] = useState(() => readFormPrefill(window.location.search));
     const formRef = useRef<PublicFormData | null>(null);
     const liveResultRef = useRef<PublicFormResult | null>(null);
     const hasLoadedRef = useRef(false);
@@ -75,7 +77,8 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
                         const value = carried[i] === -1 ? undefined : previous[carried[i]!];
                         return value !== undefined && isCarriedValueValid(field, value)
                             ? value
-                            : defaultFieldValue(field);
+                            : ((carried[i] === -1 ? getPrefilledValue(field, prefill) : undefined) ??
+                                  defaultFieldValue(field));
                     }),
                 );
                 setErrors((previous) =>
@@ -87,7 +90,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
             }
             setForm(next);
         },
-        [revokePendingFor],
+        [prefill, revokePendingFor],
     );
 
     const present = useCallback(

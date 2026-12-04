@@ -30,7 +30,7 @@ export const STEP_SETTINGS = [
     {
         key: 'utilityMode',
         name: 'Utility Mode',
-        description: 'Only collect remarks and files; never blocks the flow',
+        description: 'Collect remarks, forms or files without blocking the flow',
     },
     { key: 'async', name: 'Async Mode', description: 'Start the next step immediately instead of blocking' },
     {
@@ -62,6 +62,7 @@ export const STEP_SETTINGS = [
         description: "Record the doer's GPS coordinates on step resolve",
     },
     { key: 'remarks', name: 'Doer Remarks', description: 'Let doers leave a remark that other doers can view' },
+    { key: 'formSubmit', name: 'Form Submit', description: 'Add form links that doers can open from this step' },
     {
         key: 'fileUpload',
         name: 'File Upload',
@@ -72,7 +73,13 @@ export const STEP_SETTINGS = [
 
 export type StepSettingKey = (typeof STEP_SETTINGS)[number]['key'];
 
-export const UTILITY_MODE_SETTINGS: readonly StepSettingKey[] = ['utilityMode', 'async', 'remarks', 'fileUpload'];
+export const UTILITY_MODE_SETTINGS: readonly StepSettingKey[] = [
+    'utilityMode',
+    'async',
+    'remarks',
+    'formSubmit',
+    'fileUpload',
+];
 
 export { UNIT_OPTIONS, VALUE_OPTIONS, toMinutes, fromMinutes, formatDuration } from 'components/FormEngine/duration';
 export type { DurationUnit } from 'components/FormEngine/duration';

@@ -251,3 +251,31 @@ it.each([false, true])('asks for a password in the general opener (blacklisted: 
     expect((await submitForm(user, projectId, blueprintId)).status).toBe(403);
     expect((await submitForm(user, projectId, blueprintId, 'form-password')).status).toBe(201);
 });
+
+it('accepts URL query fields for public and Timeline submissions and gives explicit body values precedence', async () => {
+    const user = await signin('query form writer', 'READ');
+    const { projectId, blueprintId } = await projectFor('query form', user.employee.id);
+    await upsertProjectFormSetting(projectId, blueprintId, {
+        setting_internal_form_enabled: true,
+        setting_external_form_enabled: true,
+    });
+    const params = new URLSearchParams({ Name: 'Site A & B + Lot #2' });
+    const publicEndpoint = `${baseUrl}/project/${projectId}/blueprint/${blueprintId}/form/create`;
+    const publicResponse = await fetch(`${publicEndpoint}?${params}`, { method: 'POST' });
+    expect(publicResponse.status).toBe(201);
+    expect(await publicResponse.json()).toMatchObject({
+        data: { row: { form_data: [{ label: 'Name', data: 'Site A & B + Lot #2' }] } },
+    });
+    const timelineEndpoint = `/timeline/project/${projectId}/row/create?${params}`;
+    const timelineResponse = await user.call('POST', timelineEndpoint, { blueprint_id: blueprintId });
+    expect(timelineResponse.status).toBe(201);
+    const bodyResponse = await user.call('POST', timelineEndpoint, {
+        blueprint_id: blueprintId,
+        items: [{ label: 'Name', data: 'From body' }],
+    });
+    expect(bodyResponse.status).toBe(201);
+    expect(await bodyResponse.json()).toMatchObject({
+        data: { row: { form_data: [{ label: 'Name', data: 'From body' }] } },
+    });
+    expect((await fetch(`${publicEndpoint}?Name=${'x'.repeat(101)}`, { method: 'POST' })).status).toBe(422);
+});

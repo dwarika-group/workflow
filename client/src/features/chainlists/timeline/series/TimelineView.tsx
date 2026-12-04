@@ -18,6 +18,7 @@ import { FormSubmitDialog } from 'components/Dialog/FormSubmitDialog';
 import { FormSettingsDialog } from 'features/chainlists/shared/dialog/FormSettings';
 import { DRAWER_WIDTH } from 'layouts/MainDrawerLayout/MainDrawerLayout.model';
 import ProjectTaskRow, { FutureCard } from './ProjectTaskRow';
+import type { StepFormDialogTarget } from './ProjectTaskRow.types';
 import ProgressiveRow from './ProgressiveRow';
 import { isTemporaryRowId } from 'features/chainlists/shared/utility/removedRows';
 import { RowGate } from './RowGate';
@@ -151,6 +152,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
             fetchingMoreRowsRef.current = false;
         });
     }, [rowsHasNextPage, loadMoreRows]);
+    const [stepFormTarget, setStepFormTarget] = useState<StepFormDialogTarget | null>(null);
     const [formMenuAnchor, setFormMenuAnchor] = useState<HTMLElement | null>(null);
     const [removeRowTarget, setRemoveRowTarget] = useState<string | null>(null);
 
@@ -221,6 +223,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                         onUploadFiles={uploadTaskFiles}
                         onDeleteAttachment={deleteTaskAttachment}
                         onSaveRemarks={saveRemarks}
+                        onOpenForm={setStepFormTarget}
                         getLinkProgress={getLinkProgress}
                         getLinkNodeCount={getLinkNodeCount}
                         getLinkFormData={getLinkFormData}
@@ -534,6 +537,16 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                 }}
                 onCancel={closeFormSubmitDialog}
             />
+            {stepFormTarget && (
+                <FormSubmitDialog
+                    isOpen
+                    projectId={stepFormTarget.projectId}
+                    blueprintId={stepFormTarget.blueprintId}
+                    title={stepFormTarget.label}
+                    prefill={stepFormTarget.prefill}
+                    onCancel={() => setStepFormTarget(null)}
+                />
+            )}
             <FormSettingsDialog
                 isOpen={formSettingsDialogOpen}
                 canEdit={!pipelineWriteLocked && ((canWrite && !writeLocked) || isFamilyDoer)}

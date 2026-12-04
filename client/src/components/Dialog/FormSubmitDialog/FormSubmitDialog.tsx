@@ -18,6 +18,8 @@ import {
 } from 'features/chainlists/public/PublicFormPage.model';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 
+const MIN_FORM_LOADING_MS = 3000;
+
 type FormSubmitState =
     | { kind: 'loading' }
     | { kind: 'error' | 'password'; message: string }
@@ -31,6 +33,7 @@ function FormSubmitSession({
     projectId,
     blueprintId,
     initialData,
+    prefill,
     title = 'Form submit',
     onSave,
     onCancel,
@@ -40,6 +43,7 @@ function FormSubmitSession({
     const [state, setState] = useState<FormSubmitState>({ kind: 'loading' });
     const [password, setPassword] = useState('');
     const [unlocking, setUnlocking] = useState(false);
+    const minimumLoadingUntil = useRef(performance.now() + MIN_FORM_LOADING_MS);
     const request = useRef(0);
     const attemptedPassword = useRef<string | null>(null);
 
@@ -48,6 +52,9 @@ function FormSubmitSession({
             const id = ++request.current;
             const attempt = attemptedPassword.current;
             const res = await ChainlistService.getForm(projectId, blueprintId, attempt, passive);
+            if (id !== request.current) return;
+            const remaining = minimumLoadingUntil.current - performance.now();
+            if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining));
             if (id !== request.current) return;
             setUnlocking(false);
             if (res.success && res.data) {
@@ -112,6 +119,7 @@ function FormSubmitSession({
                 title={title}
                 form={state.form}
                 initialData={initialData}
+                prefill={prefill}
                 uploadFiles={(files, type) =>
                     ChainlistService.uploadFormFiles(projectId, blueprintId, files, type, user?.id, state.password)
                 }

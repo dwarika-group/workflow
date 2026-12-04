@@ -1,6 +1,13 @@
 import { Box, Collapse, Divider, Stack, TextField, Typography } from '@mui/material';
 import { SectionLabel, SettingToggleRow, StepNumberAvatar, stepNameSx } from 'components';
-import { OptionPicker, EmployeePicker, ContentDialog, ContentDialogState, isFieldsValid } from 'components';
+import {
+    OptionPicker,
+    EmployeePicker,
+    ContentDialog,
+    ContentDialogState,
+    ContentDialogRowList,
+    isFieldsValid,
+} from 'components';
 import type { Employee } from 'providers/EmployeeProvider';
 import type { PipelineFileUpload, PipelineStepAction } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { fieldErrorProps } from 'utils/fieldErrors';
@@ -22,6 +29,9 @@ import {
 import type { StepSettingKey } from './StepDialog.model';
 import { useStepDialogViewModel } from './StepDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
+import LabeledTextRow from 'features/pipelines/shared/dialog/LabeledTextRow';
+import { STEP_FORM_LABEL_MAX_CHARS, STEP_FORM_URL_MAX_CHARS } from 'features/pipelines/shared/utility/stepFormLinks';
+import { parseStepFormTarget } from 'features/chainlists/shared/utility/formTarget';
 
 export default function StepDialog(props: StepDialogProps) {
     const { isOpen, isFirstStep = false, stepNumber, formType = 'create', forceEnable = false, onCancel } = props;
@@ -58,6 +68,10 @@ export default function StepDialog(props: StepDialogProps) {
         handleFileUploadTypeChange,
         setting_remarks,
         setSettingRemarks,
+        formSubmitEnabled,
+        handleFormSubmitChange,
+        formRows,
+        formLinksValid,
         setting_record_location,
         setSettingRecordLocation,
         setting_yes_action,
@@ -130,6 +144,7 @@ export default function StepDialog(props: StepDialogProps) {
         notifyDoers: { checked: setting_notify_doers, onChange: setSettingNotifyDoers },
         chooseDoer: { checked: setting_choose_doer, onChange: handleChooseDoerChange },
         remarks: { checked: setting_remarks, onChange: setSettingRemarks },
+        formSubmit: { checked: formSubmitEnabled, onChange: handleFormSubmitChange },
         recordLocation: { checked: setting_record_location, onChange: setSettingRecordLocation },
         fileUpload: { checked: setting_file_upload !== 'DISABLED', onChange: setSettingFileUpload },
     };
@@ -181,6 +196,7 @@ export default function StepDialog(props: StepDialogProps) {
                         name.trim().length >= NAME_MIN_CHARS && name.trim().length <= NAME_MAX_CHARS,
                         setting_utility_mode || durationValue !== null,
                         hasUtilityOutput,
+                        formLinksValid,
                         doers.length > 0,
                         setting_yes_action !== 'CONTINUE_JUMP' || !!setting_yes_jump_step_id,
                         setting_no_action !== 'CONTINUE_JUMP' || !!setting_no_jump_step_id,
@@ -380,6 +396,61 @@ export default function StepDialog(props: StepDialogProps) {
                                     description={row.description}
                                     trailing={row.trailing}
                                 />
+                                {row.key === 'formSubmit' && (
+                                    <Collapse in={formSubmitEnabled} unmountOnExit>
+                                        <ContentDialogRowList
+                                            rows={formRows.rows}
+                                            scrollRef={formRows.scrollRef}
+                                            innerRef={formRows.innerRef}
+                                            emptyText="No form links"
+                                            renderRow={(link, index) => {
+                                                const label = link.label.trim();
+                                                const entered = formRows.rowErrors[index];
+                                                const labelMessage =
+                                                    !label && entered
+                                                        ? 'Enter a label.'
+                                                        : label &&
+                                                            formRows.rows.some(
+                                                                (other, otherIndex) =>
+                                                                    otherIndex !== index &&
+                                                                    other.label.trim() === label,
+                                                            )
+                                                          ? 'Form labels must be unique.'
+                                                          : null;
+                                                const valueMessage =
+                                                    (link.form.trim() || entered) &&
+                                                    !parseStepFormTarget(link.form.trim())
+                                                        ? 'Enter a form link from this app.'
+                                                        : null;
+                                                return (
+                                                    <LabeledTextRow
+                                                        index={index}
+                                                        label={link.label}
+                                                        value={link.form}
+                                                        labelPlaceholder="eg. Feedback"
+                                                        valueLabel="Form"
+                                                        valuePlaceholder="Paste a form link"
+                                                        labelMaxLength={STEP_FORM_LABEL_MAX_CHARS}
+                                                        valueMaxLength={STEP_FORM_URL_MAX_CHARS}
+                                                        disabled={isView}
+                                                        canRemove={formRows.rows.length > 1}
+                                                        labelError={!!labelMessage}
+                                                        labelMessage={labelMessage}
+                                                        valueError={!!valueMessage}
+                                                        valueMessage={valueMessage}
+                                                        onLabelChange={(label) => formRows.updateRow(index, { label })}
+                                                        onValueChange={(form) => formRows.updateRow(index, { form })}
+                                                        onKeyDown={formRows.handleRowKeyDown}
+                                                        onRemove={formRows.removeRow}
+                                                        setInputRef={(i, el) => {
+                                                            formRows.inputRefs.current[i] = el;
+                                                        }}
+                                                    />
+                                                );
+                                            }}
+                                        />
+                                    </Collapse>
+                                )}
                             </Collapse>
                         ))}
                     </Stack>

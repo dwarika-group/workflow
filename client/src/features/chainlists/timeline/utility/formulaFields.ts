@@ -1,6 +1,7 @@
-import { evaluateFormulas, isHideDirective, collectHiddenLabels } from 'utils/formula';
+import { evaluateFormReference, evaluateFormulas, isHideDirective, collectHiddenLabels } from 'utils/formula';
 import type { FieldResolver, LinkFieldResolver, FormulaFieldValue } from 'utils/formula';
 import type { FormulaField } from 'features/chainlists/shared/series/BlueprintItem.types';
+import { readFormPrefill } from 'features/chainlists/shared/utility/formPrefill';
 import type { RowFormField } from 'features/chainlists/shared/series/Task.types';
 
 const isBlank = (data: string | string[]): boolean =>
@@ -83,3 +84,34 @@ export const appendFormulaFields = (
 
     return [...linkFields, ...computed].filter((f) => !hiddenLabels.has(f.label));
 };
+
+export function resolveStepFormUrl(
+    form: string,
+    headFields: RowFormField[],
+    linkFieldsByStep: Map<number, RowFormField[]>,
+    position: number,
+): URL {
+    const url = new URL(form);
+    if (!url.search) return url;
+
+    const scalarFields = (fields: RowFormField[]) =>
+        fields.filter((field) => field.type !== 'photos' && field.type !== 'documents');
+    const resolveHead = buildResolver(scalarFields(headFields));
+    const nearestLinkedStep = Math.max(
+        0,
+        ...[...linkFieldsByStep]
+            .filter(([number, fields]) => number <= position && fields.length > 0)
+            .map(([number]) => number),
+    );
+    const resolveLink: LinkFieldResolver = (label, step = nearestLinkedStep) =>
+        buildResolver(scalarFields(linkFieldsByStep.get(step) ?? []))(label);
+
+    const params = new URLSearchParams();
+    for (const [label, value] of readFormPrefill(url.search)) {
+        const result = evaluateFormReference(value, resolveHead, resolveLink);
+        if (result === null) params.set(label, value);
+        else if (result.ok) params.set(label, String(result.value));
+    }
+    url.search = params.toString();
+    return url;
+}

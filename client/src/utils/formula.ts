@@ -566,6 +566,21 @@ const createEvaluator = (defs: FormulaDef[], resolveHead: FieldResolver, resolve
     return { evalNode, evalFormula, results };
 };
 
+export function evaluateFormReference(
+    value: string,
+    resolveHead: FieldResolver,
+    resolveLink: LinkFieldResolver,
+): FormulaEvalResult | null {
+    if (!/^\s*(HEAD|STEP)\s*\(/i.test(value)) return null;
+    try {
+        const node = parseFormula(value);
+        if (node.kind !== 'ref') return { ok: false, error: 'Expected a HEAD or STEP reference.' };
+        return { ok: true, ...createEvaluator([], resolveHead, resolveLink).evalNode(node) };
+    } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : 'Invalid form reference.' };
+    }
+}
+
 export const evaluateFormulas = (
     defs: FormulaDef[],
     resolveHead: FieldResolver,

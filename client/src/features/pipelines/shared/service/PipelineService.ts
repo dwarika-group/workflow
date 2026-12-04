@@ -1,3 +1,4 @@
+import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
 import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import socket from 'services/socketClient';
 import type { SocketChainlistBackfillTask } from 'services/socketClient';
@@ -42,6 +43,8 @@ interface NormalStepPayload {
     setting_examine_timetable: boolean;
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
+    setting_remarks: boolean;
+    setting_form_submit: StepFormLink[] | null;
     setting_file_upload: PipelineFileUpload;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;

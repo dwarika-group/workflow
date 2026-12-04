@@ -1,3 +1,4 @@
+import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
 import type { Employee } from 'providers/EmployeeProvider';
 import type { PipelineStepAction, PipelineFileUpload } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 
@@ -11,8 +12,9 @@ export interface StepDialogPayload {
     setting_examine_timetable: boolean;
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
-    setting_file_upload: PipelineFileUpload;
     setting_remarks: boolean;
+    setting_form_submit: StepFormLink[] | null;
+    setting_file_upload: PipelineFileUpload;
     setting_record_location: boolean;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;
@@ -34,8 +36,9 @@ export interface StepViewRecord {
     setting_examine_timetable: boolean;
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
-    setting_file_upload: PipelineFileUpload;
     setting_remarks: boolean;
+    setting_form_submit: StepFormLink[] | null;
+    setting_file_upload: PipelineFileUpload;
     setting_record_location: boolean;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;

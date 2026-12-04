@@ -1,6 +1,6 @@
 import { Fragment, memo, useRef } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
-import { Box, CircularProgress, Divider, Typography } from '@mui/material';
+import { Box, CircularProgress, Divider, Link, Typography } from '@mui/material';
 import PlannedIcon from '@mui/icons-material/QuestionMarkTwoTone';
 import CheckIcon from '@mui/icons-material/CheckTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
@@ -36,11 +36,13 @@ import {
     actionIconBoxSx,
     selectableTimelineCellSx,
 } from './ProjectTaskRow.model';
-import type { ProjectTaskRowProps } from './ProjectTaskRow.types';
+import type { ProjectTaskRowProps, StepFormDialogTarget } from './ProjectTaskRow.types';
 import { RowGate } from './RowGate';
 import { stepUnit } from './ProgressiveRow.model';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
-import { appendFormulaFields } from '../utility/formulaFields';
+import { appendFormulaFields, resolveStepFormUrl } from '../utility/formulaFields';
+import { parseStepFormTarget } from 'features/chainlists/shared/utility/formTarget';
+import { readFormPrefill } from 'features/chainlists/shared/utility/formPrefill';
 import { splitColorSegments } from 'utils/formula';
 import { useProjectTaskRowViewModel } from './ProjectTaskRow.viewmodel';
 import { fieldsDragScrollSx, useFieldsScroll } from './useFieldsScroll';
@@ -289,9 +291,58 @@ const LinkCard = memo(function LinkCard({
     );
 });
 
+interface TimelineStepFormLink extends StepFormDialogTarget {
+    href: string;
+}
+
+function StepFormLinks({
+    links,
+    disabled,
+    onOpenForm,
+}: {
+    links: TimelineStepFormLink[];
+    disabled?: boolean;
+    onOpenForm: ProjectTaskRowProps['onOpenForm'];
+}) {
+    const { remarksScrollRef } = useRemarksScroll();
+    return (
+        <Box
+            ref={remarksScrollRef}
+            data-timeline-no-drag
+            sx={{ width: REMARKS_PREVIEW_WIDTH, flexShrink: 0, height: 56 }}
+        >
+            <Box sx={{ height: '100%', overflowY: 'auto', overscrollBehavior: 'contain' }}>
+                {links.map((link) => (
+                    <Box key={link.label}>
+                        {disabled ? (
+                            <Typography variant="caption" color="text.disabled">
+                                {link.label}
+                            </Typography>
+                        ) : (
+                            <Link
+                                href={link.href}
+                                variant="caption"
+                                color="primary"
+                                onClick={(event) => {
+                                    event.preventDefault();
+                                    onOpenForm(link);
+                                }}
+                            >
+                                {link.label}
+                            </Link>
+                        )}
+                    </Box>
+                ))}
+            </Box>
+        </Box>
+    );
+}
+
 const NormalCard = memo(function NormalCard({
     step,
     point,
+    formLinks,
+    onOpenForm,
     cardWidth,
     isActive,
     canAct,
@@ -307,6 +358,8 @@ const NormalCard = memo(function NormalCard({
 }: {
     step: ChainlistStep;
     point: TaskPoint;
+    formLinks: TimelineStepFormLink[];
+    onOpenForm: ProjectTaskRowProps['onOpenForm'];
     cardWidth: number;
     isActive: boolean;
     canAct: boolean;
@@ -438,7 +491,7 @@ const NormalCard = memo(function NormalCard({
                             }}
                         />
                     </Box>
-                ) : step.setting_utility_mode ? (
+                ) : step.setting_utility_mode && (!step.setting_form_submit?.length || traits.fileUpload) ? (
                     <Box sx={{ width: TIMESTAMP_COLUMN_WIDTH, flexShrink: 0, minWidth: 0 }}>
                         <Typography variant="caption" component="p" sx={{ m: 0, textAlign: 'center' }} noWrap>
                             {`${fileCount} ${fileCount === 1 ? 'file' : 'files'}`}
@@ -461,6 +514,13 @@ const NormalCard = memo(function NormalCard({
                             onChoose={onChooseDoer}
                         />
                     </Box>
+                )}
+                {!!step.setting_form_submit?.length && (
+                    <StepFormLinks
+                        links={formLinks}
+                        disabled={writeDisabled || isStepSwapPending}
+                        onOpenForm={onOpenForm}
+                    />
                 )}
                 {hasAttachmentsBlock && (
                     <Box component="span" sx={actionIconBoxSx}>
@@ -536,6 +596,7 @@ export default memo(function ProjectTaskRow({
     onUploadFiles,
     onDeleteAttachment,
     onSaveRemarks,
+    onOpenForm,
     getLinkProgress,
     getLinkNodeCount,
     getLinkFormData,
@@ -607,6 +668,25 @@ export default memo(function ProjectTaskRow({
                                     <NormalCard
                                         step={step}
                                         point={point}
+                                        formLinks={(step.setting_form_submit ?? []).flatMap(({ label, form }) => {
+                                            const target = parseStepFormTarget(form);
+                                            if (!target) return [];
+                                            const url = resolveStepFormUrl(
+                                                form,
+                                                row.form_data,
+                                                linkFieldsByStep,
+                                                step.position,
+                                            );
+                                            return [
+                                                {
+                                                    ...target,
+                                                    label,
+                                                    href: url.href,
+                                                    prefill: readFormPrefill(url.search),
+                                                },
+                                            ];
+                                        })}
+                                        onOpenForm={onOpenForm}
                                         cardWidth={cardWidth}
                                         isActive={cardTraits.isActive}
                                         canAct={cardTraits.canAct}

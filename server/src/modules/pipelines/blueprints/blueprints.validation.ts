@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clientOrigin } from 'util/origin.util';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 import {
     MAX_FORM_FIELDS,
@@ -245,6 +246,25 @@ const formulaArraySchema = z
     .nullable()
     .default(null);
 
+const stepFormLinkPattern = /^https?:\/\/[^/?#]+\/form\/c[a-z0-9]{8,63}\/c[a-z0-9]{8,63}\/?(?:\?[^#]*)?$/i;
+const MAX_STEP_FORM_URL_CHARS = 300;
+const stepFormLinkSchema = z.object({
+    label: z.string().trim().min(1).max(LABEL_MAX_CHARS),
+    form: z
+        .string()
+        .trim()
+        .max(MAX_STEP_FORM_URL_CHARS)
+        .refine((value) => {
+            if (!stepFormLinkPattern.test(value)) return false;
+            try {
+                const url = new URL(value);
+                return url.origin === clientOrigin() && !url.username && !url.password && !url.hash;
+            } catch {
+                return false;
+            }
+        }, 'Enter a form link from this app.'),
+});
+
 const normalStepFieldsSchema = z.object({
     type: z.literal('STEP').default('STEP'),
     doer_ids: z.array(z.string().cuid()).min(1, 'At least one doer required.').max(10, 'Max 10 doers per step.'),
@@ -256,8 +276,17 @@ const normalStepFieldsSchema = z.object({
     setting_examine_timetable: z.boolean().default(false),
     setting_notify_doers: z.boolean().default(false),
     setting_choose_doer: z.boolean().default(false),
-    setting_file_upload: z.enum(['DISABLED', 'OPTIONAL', 'BLOCK_YES', 'BLOCK_NO', 'BLOCK_BOTH']).default('DISABLED'),
     setting_remarks: z.boolean().default(false),
+    setting_form_submit: z
+        .array(stepFormLinkSchema)
+        .min(1, 'Add at least one form link.')
+        .max(MAX_FORM_FIELDS)
+        .refine((links) => new Set(links.map(({ label }) => label)).size === links.length, {
+            message: 'Form labels must be unique.',
+        })
+        .nullable()
+        .default(null),
+    setting_file_upload: z.enum(['DISABLED', 'OPTIONAL', 'BLOCK_YES', 'BLOCK_NO', 'BLOCK_BOTH']).default('DISABLED'),
     setting_record_location: z.boolean().default(false),
     setting_additional_duration: z.boolean().default(false),
     setting_utility_mode: z.boolean().default(false),
@@ -284,13 +313,17 @@ interface UtilityRuleFields {
     setting_utility_mode: boolean;
     duration?: number;
     setting_remarks: boolean;
+    setting_form_submit?: StepFormLink[] | null;
     setting_file_upload: string;
 }
 
 const hasStepDuration = (step: UtilityRuleFields): boolean => step.setting_utility_mode || (step.duration ?? 0) >= 1;
 
 const hasUtilityOutput = (step: UtilityRuleFields): boolean =>
-    !step.setting_utility_mode || step.setting_remarks || step.setting_file_upload !== 'DISABLED';
+    !step.setting_utility_mode ||
+    step.setting_remarks ||
+    !!step.setting_form_submit?.length ||
+    step.setting_file_upload !== 'DISABLED';
 
 const stepCreateSchema = z
     .discriminatedUnion('type', [normalStepFieldsSchema, linkStepFieldsSchema])
@@ -311,7 +344,7 @@ const stepCreateSchema = z
         path: ['duration'],
     })
     .refine((step) => step.type !== 'STEP' || hasUtilityOutput(step), {
-        message: 'Enable remarks or file upload.',
+        message: 'Enable remarks, form submit or file upload.',
         path: ['setting_remarks'],
     })
     .refine(
@@ -388,7 +421,7 @@ const importStepSchema = z
         path: ['duration'],
     })
     .refine((step) => step.type !== 'STEP' || hasUtilityOutput(step), {
-        message: 'Enable remarks or file upload.',
+        message: 'Enable remarks, form submit or file upload.',
         path: ['setting_remarks'],
     });
 
@@ -408,6 +441,7 @@ export const iBlueprintSearch: ValidationSchema = { schema: blueprintSearchSchem
 
 export type StepParam = z.infer<typeof stepParamSchema>;
 export type FormField = z.infer<typeof formFieldSchema>;
+export type StepFormLink = z.infer<typeof stepFormLinkSchema>;
 export type FormulaField = z.infer<typeof formulaFieldSchema>;
 export type CreateBody = z.infer<typeof createSchema>;
 export type UpdateBody = z.infer<typeof updateSchema>;

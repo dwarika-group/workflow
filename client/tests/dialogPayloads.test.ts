@@ -54,6 +54,12 @@ describe('pipelines dialog payloads', () => {
             setting_choose_doer: true,
             setting_file_upload: 'REQUIRED',
             setting_remarks: true,
+            setting_form_submit: [
+                {
+                    label: 'Feedback',
+                    form: 'https://app.example/form/cproject123/cblueprint456',
+                },
+            ],
             setting_record_location: false,
             setting_additional_duration: true,
             setting_utility_mode: true,

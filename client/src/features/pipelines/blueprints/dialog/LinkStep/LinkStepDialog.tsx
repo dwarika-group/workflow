@@ -1,11 +1,8 @@
-import { useRef } from 'react';
-import type { KeyboardEvent } from 'react';
-import { Box, Collapse, Divider, InputAdornment, Stack, TextField, Typography } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import { SectionLabel, SettingToggleRow, StepNumberAvatar, TooltipButton } from 'components';
+import { Box, Collapse, Divider, Stack, TextField, Typography } from '@mui/material';
+import { SectionLabel, SettingToggleRow, StepNumberAvatar } from 'components';
 import { OptionPicker, ContentDialog, ContentDialogState, ContentDialogRowList, isFieldsValid } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
-import type { LinkStepDialogProps, FormulaField } from './LinkStepDialog.types';
+import type { LinkStepDialogProps } from './LinkStepDialog.types';
 import {
     NAME_MIN_CHARS,
     NAME_MAX_CHARS,
@@ -19,99 +16,7 @@ import {
 import type { LinkStepSettingKey } from './LinkStepDialog.model';
 import { useLinkStepDialogViewModel } from './LinkStepDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
-
-interface FormulaFieldRowProps {
-    index: number;
-    row: FormulaField;
-    disabled?: boolean;
-    canRemove: boolean;
-    labelError: boolean;
-    labelMessage: string | null;
-    formulaError: boolean;
-    formulaMessage: string | null;
-    onChange: (index: number, patch: Partial<FormulaField>) => void;
-    onKeyDown: (e: KeyboardEvent<HTMLDivElement>, index: number) => void;
-    onRemove: (index: number) => void;
-    setInputRef: (index: number, el: HTMLInputElement | null) => void;
-}
-
-function FormulaFieldRow({
-    index,
-    row,
-    disabled,
-    canRemove,
-    labelError,
-    labelMessage,
-    formulaError,
-    formulaMessage,
-    onChange,
-    onKeyDown,
-    onRemove,
-    setInputRef,
-}: FormulaFieldRowProps) {
-    const formulaInputRef = useRef<HTMLInputElement | null>(null);
-    const scrollLeftRef = useRef(0);
-
-    return (
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING} sx={{ alignItems: 'flex-start' }}>
-            <TextField
-                label={`Label ${index + 1}`}
-                placeholder="eg. Pending"
-                disabled={disabled}
-                error={labelError}
-                helperText={labelMessage ?? ''}
-                sx={{ width: { xs: '100%', sm: 112 }, flexShrink: { sm: 0 } }}
-                value={row.label}
-                onChange={(e) => onChange(index, { label: e.target.value })}
-                onKeyDown={(e) => onKeyDown(e, index)}
-                slotProps={{ htmlInput: { maxLength: FORMULA_LABEL_MAX_CHARS } }}
-            />
-            <TextField
-                label={`Formula ${index + 1}`}
-                placeholder='eg. HEAD("Qty") - STEP("Qty")'
-                disabled={disabled}
-                error={formulaError}
-                fullWidth
-                value={row.formula}
-                inputRef={(el) => {
-                    setInputRef(index, el);
-                    formulaInputRef.current = el;
-                }}
-                onChange={(e) => onChange(index, { formula: e.target.value })}
-                onKeyDown={(e) => onKeyDown(e, index)}
-                onBlur={() => {
-                    const input = formulaInputRef.current;
-                    const scrollLeft = scrollLeftRef.current;
-                    if (input) requestAnimationFrame(() => (input.scrollLeft = scrollLeft));
-                }}
-                helperText={formulaMessage ?? ''}
-                slotProps={{
-                    htmlInput: {
-                        maxLength: FORMULA_MAX_CHARS,
-                        onScroll: (e: React.UIEvent<HTMLInputElement>) => {
-                            scrollLeftRef.current = e.currentTarget.scrollLeft;
-                        },
-                    },
-                    input: {
-                        endAdornment: !disabled && (
-                            <InputAdornment position="end" sx={{ mr: -0.6 }}>
-                                <TooltipButton
-                                    label="Remove"
-                                    disabled={!canRemove}
-                                    color="error"
-                                    onClick={() => onRemove(index)}
-                                    onMouseDown={(e) => e.preventDefault()}
-                                >
-                                    <DeleteIcon fontSize="inherit" />
-                                </TooltipButton>
-                            </InputAdornment>
-                        ),
-                    },
-                }}
-            />
-        </Stack>
-    );
-}
+import LabeledTextRow from 'features/pipelines/shared/dialog/LabeledTextRow';
 
 export default function LinkStepDialog(props: LinkStepDialogProps) {
     const { isOpen, blueprintOptions, stepNumber, formType = 'create', forceEnable = false, onCancel } = props;
@@ -248,16 +153,23 @@ export default function LinkStepDialog(props: LinkStepDialogProps) {
                             innerRef={formulaRowsApi.innerRef}
                             emptyText="No formula fields"
                             renderRow={(row, index) => (
-                                <FormulaFieldRow
+                                <LabeledTextRow
                                     index={index}
-                                    row={row}
+                                    label={row.label}
+                                    value={row.formula}
+                                    labelPlaceholder="eg. Pending"
+                                    valueLabel="Formula"
+                                    valuePlaceholder='eg. HEAD("Qty") - STEP("Qty")'
+                                    labelMaxLength={FORMULA_LABEL_MAX_CHARS}
+                                    valueMaxLength={FORMULA_MAX_CHARS}
                                     disabled={isView}
                                     canRemove={formulaRowsApi.rows.length > 1}
                                     labelError={labelErrors[index] ?? false}
                                     labelMessage={labelMessages[index] ?? null}
-                                    formulaError={formulaErrors[index] ?? false}
-                                    formulaMessage={formulaMessages[index] ?? null}
-                                    onChange={(i, patch) => formulaRowsApi.updateRow(i, patch)}
+                                    valueError={formulaErrors[index] ?? false}
+                                    valueMessage={formulaMessages[index] ?? null}
+                                    onLabelChange={(label) => formulaRowsApi.updateRow(index, { label })}
+                                    onValueChange={(formula) => formulaRowsApi.updateRow(index, { formula })}
                                     onKeyDown={formulaRowsApi.handleRowKeyDown}
                                     onRemove={formulaRowsApi.removeRow}
                                     setInputRef={(i, el) => {

@@ -739,6 +739,7 @@ model PipelineBlueprintStep {
     duration Int
     type ChainlistStepType @default(STEP)
     formula_data Json?
+    setting_form_submit Json?
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
 

@@ -211,7 +211,7 @@ These decide what happens once the step is resolved Yes or No.
 
 | Setting | What it does |
 | --- | --- |
-| Utility Mode | Makes the step a **utility step**. It only collects remarks and files. It never blocks the chain. See below. |
+| Utility Mode | Makes the step a **utility step**. It can collect remarks, open forms or accept files. It never blocks the chain. See below. |
 | Async Mode | Starts the next step immediately. It does not wait for this one to be resolved. |
 | Additional Duration | Adds the form's own duration field on top of this step's duration. |
 | Inherit Time | Starts counting from the previous step's planned time (its deadline). Normally it counts from when the previous step was actually resolved. Not available on the first step. |
@@ -220,6 +220,7 @@ These decide what happens once the step is resolved Yes or No.
 | Choose Doer | Lets whoever did the previous step pick which of this step's doers does it, give it to all of them with **Distribute**, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
 | Record Location | Records the doer's GPS coordinates when they resolve the step. |
 | Doer Remarks | Lets doers leave a remark of up to 300 characters on the step. Other doers can read it. |
+| Form Submit | Adds one or more named form links to the Timeline step. |
 | File Upload | Lets doers attach files when completing the step. |
 
 **Additional Duration**
@@ -269,22 +270,24 @@ Turning this on enables a **Type** picker.
 
 The blocked option unblocks automatically once a file is attached.
 
+**Adding form links.** Turn on **Form Submit**, enter a label of up to 25 characters and paste a form link from this app. The full URL can be up to 300 characters. Press **Enter** on a valid row to add another link. The label appears on the step and becomes the title of the dialog that opens.
+
 **Utility steps.**
 
-A utility step only collects remarks and files. It never blocks the chain.
+A utility step can collect remarks, open forms or accept files. It never blocks the chain.
 
 When **Utility Mode** is on:
 
-- Only these stay available: Async Mode (locked on), Doer Remarks and File Upload.
+- Only these stay available: Async Mode (locked on), Doer Remarks, Form Submit and File Upload.
 - Unit, Duration, Yes/No Action and the other settings are hidden.
-- At least one of Doer Remarks or File Upload must be on.
+- Turn on at least one of Doer Remarks, Form Submit or File Upload.
 - The step has no Yes/No and no deadline.
 
 How a utility step behaves:
 
 - When the chain reaches it, it is completed on the spot.
 - The next step starts straight away, as if the utility step were not there. The planned times of the steps after it do not shift.
-- Its doers can add a remark and/or upload files from then on, in the project's timeline.
+- Its doers can add remarks, open forms or upload files from then on, depending on the enabled settings.
 - It never appears in Workspace.
 - It does not count toward Performance.
 - Its card header shows **Async** instead of a duration.

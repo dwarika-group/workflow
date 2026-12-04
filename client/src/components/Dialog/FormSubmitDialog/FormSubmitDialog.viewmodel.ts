@@ -5,14 +5,16 @@ import type { FieldValue } from 'components/FormEngine';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { FormSubmitFieldsProps } from './FormSubmitDialog.types';
 import { failureMessage } from 'services/apiClient';
+import { getPrefilledValue } from 'features/chainlists/shared/utility/formPrefill';
 import { carriedFieldIndexes, isCarriedValueValid } from 'features/chainlists/public/PublicFormPage.model';
 
 export function useFormSubmitDialogViewModel({
     uploadFiles,
     form,
     initialData,
+    prefill,
     onSave,
-}: Pick<FormSubmitFieldsProps, 'uploadFiles' | 'form' | 'initialData' | 'onSave'>) {
+}: Pick<FormSubmitFieldsProps, 'uploadFiles' | 'form' | 'initialData' | 'prefill' | 'onSave'>) {
     const { enqueue } = useToastContext();
     const [values, setValues] = useState<FieldValue[]>([]);
     const [errors, setErrors] = useState<string[]>([]);
@@ -35,7 +37,7 @@ export function useFormSubmitDialogViewModel({
             setValues(
                 form.map((field) => {
                     const restored = initialData?.find((d) => d.label === field.label);
-                    return restored ? restored.data : defaultValue(field);
+                    return restored?.data ?? getPrefilledValue(field, prefill) ?? defaultValue(field);
                 }),
             );
             setErrors(form.map(() => ''));
@@ -52,7 +54,9 @@ export function useFormSubmitDialogViewModel({
             form.map((field, index) => {
                 const oldIndex = carried[index]!;
                 const value = oldIndex === -1 ? undefined : previous[oldIndex];
-                return value !== undefined && isCarriedValueValid(field, value) ? value : defaultValue(field);
+                return value !== undefined && isCarriedValueValid(field, value)
+                    ? value
+                    : ((oldIndex === -1 ? getPrefilledValue(field, prefill) : undefined) ?? defaultValue(field));
             }),
         );
         setErrors((previous) => carried.map((oldIndex) => previous[oldIndex] ?? ''));

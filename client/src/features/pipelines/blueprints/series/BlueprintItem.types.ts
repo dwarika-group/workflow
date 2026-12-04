@@ -1,3 +1,4 @@
+import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
 import type { FormFieldType, FormFieldConfig } from 'components/FormEngine';
 export type { FormFieldType, FormFieldConfig };
 
@@ -23,8 +24,9 @@ export interface PipelineStep {
     setting_examine_timetable: boolean;
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
-    setting_file_upload: PipelineFileUpload;
     setting_remarks: boolean;
+    setting_form_submit: StepFormLink[] | null;
+    setting_file_upload: PipelineFileUpload;
     setting_record_location: boolean;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;

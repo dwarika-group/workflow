@@ -106,7 +106,7 @@ A row created by a repeating schedule has two answers of its own: **Frequency** 
 | --- | --- |
 | **Future** | An empty, dashed placeholder. It becomes active once the chain reaches it. |
 | **Normal** | An active or resolved step. It shows the planned time (day/month and time) and a **Status** field. It also shows any extras the step allows. These are a remarks box, **Preview** and **Upload** buttons, and the chosen **Doer** on a Choose Doer step. A distributed step shows **Everyone** under **Doers** instead (Chapter 5). |
-| **Utility** | A step with Utility Mode on (see the Pipelines guide). It shows only a remarks box and **Preview** / **Upload** buttons, as the step allows. It has no timestamps and no **Status** field. It completes itself and never blocks the chain. Its doers can still add remarks and files afterwards. |
+| **Utility** | A step with Utility Mode on (see the Pipelines guide). It can show remarks, form links or **Preview** and **Upload** buttons, depending on the step settings. It has no timestamps and no **Status** field. It completes itself and never blocks the chain. Its doers can still use its enabled tools afterwards. |
 | **Link** | Stands for a Link step (see the Pipelines guide). Details are below. |
 | **Pending Assignment** | A Choose Doer step that the chain has just reached. It still needs a doer to be picked (Chapter 5). |
 | **Skipped** | A Choose Doer step that was skipped instead of assigned. Also any step that a **Continue (Jump)** bypassed on its way to a later step (Chapter 4). Also a step added to the blueprint after the entry had already moved past it or finished. |
@@ -393,6 +393,16 @@ After you confirm **Form submit**:
 - The new row appears in the timeline at once, while the undo toast "Form will be submitted" counts down (4.1).
 - If the server refuses the submission, the row disappears again. A toast gives the reason, and the form reopens with your answers still filled in.
 - Reasons include **Accept Internal Responses** being switched off in the meantime, or the entry limit below.
+
+If a step has **Form Submit** enabled, select a link beside its remarks to open the named form. The destination form still checks its own access and password settings.
+
+### Prefilling a form
+
+Use the exact field label as the query parameter name. For example, `?Item%20Name=Wood%20%26%20Steel` fills **Item Name** with “Wood & Steel”. You can edit the answer before submitting. File fields use the form’s upload controls.
+
+In a Blueprint step link, use `HEAD("Item Name")` to copy a value from the Timeline row’s Start card or `STEP(2, "Quantity")` to copy from the linked form at step 2. A reference like `STEP("Quantity")` uses the most recent previous linked step with a response. If a reference has no value, the destination field uses its usual default.
+
+The form submission API accepts query parameters by label alongside the existing request body. When both supply a value for a label, the body value wins.
 
 ## 7.1 Entry Limit
 

@@ -34,6 +34,7 @@ const step = (blueprint: string, position: number, overrides: Partial<PipelineSt
     setting_choose_doer: false,
     setting_file_upload: 'DISABLED',
     setting_remarks: false,
+    setting_form_submit: null,
     setting_record_location: false,
     setting_additional_duration: false,
     setting_utility_mode: false,

@@ -8,6 +8,7 @@
 - Copy form answers in Workspace, drag the Timeline header and see row numbers in Performance.
 - See the top active employees on the Performance Leaderboard and review pending or late tasks in Disputes. Both views use the same card layout.
 - Open **Feedbacks** from the main menu when your organization provides a form. It follows the same access rules as Timeline and updates while open.
+- Open forms from named Timeline step links and prefill answers from the Start card or linked steps.
 - Sync your note when you finish editing, and cancel the offline lock if you need more time.
 
 ---

@@ -1,3 +1,4 @@
+import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
 import { io, type Socket } from 'socket.io-client';
 import { API_ORIGIN } from 'services/apiOrigin';
 import type { Frequency } from 'components';
@@ -103,8 +104,9 @@ interface SocketChainlistStep {
     setting_examine_timetable: boolean;
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
-    setting_file_upload: 'DISABLED' | 'OPTIONAL' | 'BLOCK_YES' | 'BLOCK_NO' | 'BLOCK_BOTH';
     setting_remarks: boolean;
+    setting_form_submit: StepFormLink[] | null;
+    setting_file_upload: 'DISABLED' | 'OPTIONAL' | 'BLOCK_YES' | 'BLOCK_NO' | 'BLOCK_BOTH';
     setting_record_location: boolean;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;

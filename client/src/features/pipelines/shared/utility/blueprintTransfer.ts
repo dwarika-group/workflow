@@ -1,3 +1,5 @@
+import { validateStepFormLinks } from './stepFormLinks';
+import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
 import type { Employee } from 'providers/EmployeeProvider';
 import type {
     PipelineBlueprintData,
@@ -28,8 +30,9 @@ export interface BlueprintExportNormalStep {
     setting_examine_timetable: boolean;
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
-    setting_file_upload: PipelineFileUpload;
     setting_remarks: boolean;
+    setting_form_submit?: StepFormLink[] | null;
+    setting_file_upload: PipelineFileUpload;
     setting_record_location: boolean;
     setting_additional_duration: boolean;
     setting_utility_mode?: boolean;
@@ -111,8 +114,9 @@ export function buildBlueprintExport(
                               setting_examine_timetable: s.setting_examine_timetable,
                               setting_notify_doers: s.setting_notify_doers,
                               setting_choose_doer: s.setting_choose_doer,
-                              setting_file_upload: s.setting_file_upload,
                               setting_remarks: s.setting_remarks,
+                              setting_form_submit: s.setting_form_submit ?? null,
+                              setting_file_upload: s.setting_file_upload,
                               setting_record_location: s.setting_record_location,
                               setting_additional_duration: s.setting_additional_duration,
                               setting_utility_mode: s.setting_utility_mode,
@@ -284,6 +288,9 @@ export function validateBlueprintImport(
                 addEdge(index, step.link_index);
                 addEdge(step.link_index, index);
             } else {
+                if (!validateStepFormLinks(step.setting_form_submit)) {
+                    errors.push(`${prefix}: invalid form links.`);
+                }
                 if (!step.setting_utility_mode && (!Number.isInteger(step.duration) || step.duration < 1)) {
                     errors.push(`${prefix}: invalid step duration.`);
                 }
@@ -346,8 +353,9 @@ export function buildOptimisticSteps(
                 setting_examine_timetable: false,
                 setting_notify_doers: false,
                 setting_choose_doer: false,
-                setting_file_upload: 'DISABLED',
                 setting_remarks: false,
+                setting_form_submit: null,
+                setting_file_upload: 'DISABLED',
                 setting_record_location: false,
                 setting_additional_duration: false,
                 setting_utility_mode: false,
@@ -391,8 +399,9 @@ export function buildOptimisticSteps(
             setting_examine_timetable: step.setting_examine_timetable,
             setting_notify_doers: step.setting_notify_doers,
             setting_choose_doer: step.setting_choose_doer,
-            setting_file_upload: step.setting_file_upload,
             setting_remarks: step.setting_remarks,
+            setting_form_submit: step.setting_form_submit ?? null,
+            setting_file_upload: step.setting_file_upload,
             setting_record_location: step.setting_record_location,
             setting_additional_duration: step.setting_additional_duration,
             setting_utility_mode: step.setting_utility_mode ?? false,

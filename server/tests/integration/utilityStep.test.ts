@@ -21,7 +21,10 @@ import {
     modifyBlueprintStep,
 } from 'modules/pipelines/blueprints/blueprints.service';
 import { setStepContinuationJump } from 'modules/pipelines/blueprints/blueprints.model';
+import type { StepPayload } from 'modules/pipelines/blueprints/blueprints.model';
 import { withStepSettings } from 'util/settings.util';
+import { clientOrigin } from 'util/origin.util';
+import { iStepCreate } from 'modules/pipelines/blueprints/blueprints.validation';
 import { createScope, createBlueprint, createProject, createRow, pickEmployees, taskStates } from '../fixtures';
 
 const MINUTE = 60_000;
@@ -375,6 +378,37 @@ describe('utility step blueprint writes', () => {
             setting_remarks: false,
             setting_file_upload: 'OPTIONAL',
         });
+    });
+
+    it('validates and stores Form Submit as the only output on a utility step', async () => {
+        const [doer] = await pickEmployees(1);
+        const blueprint = await createBlueprint(scope, 'utility form link', [{}], doer!.id);
+        const project = await createProject(scope, blueprint.id, 'utility form link');
+        const form = `${clientOrigin()}/form/${project.id}/${blueprint.id}?Name=HEAD%28%22Item%22%29`;
+        const setting_form_submit = [{ label: 'Submit feedback', form }];
+        const payload = blueprintStepPayload(doer!.id, {
+            setting_remarks: false,
+            setting_file_upload: 'DISABLED',
+            setting_form_submit,
+        }) as StepPayload;
+        expect(iStepCreate.schema.safeParse(payload).success).toBe(true);
+        for (const invalid of [
+            [],
+            [{ label: 'x'.repeat(26), form }],
+            [{ label: 'Submit feedback', form: form + 'x'.repeat(300) }],
+            [{ label: 'Submit feedback', form: form.replace(clientOrigin(), 'https://other.example') }],
+        ]) {
+            expect(iStepCreate.schema.safeParse({ ...payload, setting_form_submit: invalid }).success).toBe(false);
+        }
+
+        const added = await addBlueprintStep(blueprint.id, payload);
+        expect(added.step.setting_form_submit).toEqual(setting_form_submit);
+        const modified = await modifyBlueprintStep(added.step.id, {
+            ...payload,
+            setting_remarks: true,
+            setting_form_submit: null,
+        });
+        expect(modified.step.setting_form_submit).toBeNull();
     });
 
     it('switches an existing step to utility mode and back', async () => {

@@ -5,7 +5,7 @@ import { csrf } from 'middleware/csrf.middleware';
 import { access } from 'middleware/token.middleware';
 import { permit } from 'middleware/permission.middleware';
 import { chainlistUpload } from 'middleware/upload.middleware';
-import { authorizeFormEntry } from './formEntry.middleware';
+import { authorizeFormEntry, mergeFormQuery } from './formEntry.middleware';
 import { formPassword } from 'middleware/formPassword.middleware';
 import timeline from './timeline/timeline.routes';
 import { createTimelineRow } from './timeline/timeline.controller';
@@ -52,6 +52,7 @@ router.get('/project/:project_id/blueprint/:blueprint_id/form/show', getPublicFo
 router.post('/project/:project_id/blueprint/:blueprint_id/form/create', submitPublicForm, [
     validate(iProjectBlueprintParam),
     formPassword,
+    mergeFormQuery(false),
     validate(iPublicRowCreate),
 ]);
 router.post('/project/:project_id/blueprint/:blueprint_id/form/upload/:type/create', uploadPublicFormFilesController, [
@@ -74,6 +75,7 @@ router.post(
 
 router.post('/timeline/project/:project_id/row/create', createTimelineRow, [
     validate(iProjectParam),
+    mergeFormQuery(true),
     validate(iRowCreate),
     authorizeFormEntry,
 ]);

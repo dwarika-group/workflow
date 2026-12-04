@@ -1,3 +1,4 @@
+import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
 import { alpha } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
 import dayjs, { TIMEZONE } from 'utils/dayjs';
@@ -334,11 +335,13 @@ export const getCardWidth = (step: {
     setting_file_upload: ChainlistFileUpload;
     setting_choose_doer: boolean;
     setting_remarks: boolean;
+    setting_form_submit?: StepFormLink[] | null;
     setting_record_location: boolean;
     setting_utility_mode?: boolean;
 }) => {
     if (step.type === 'LINK') return LINK_CARD_WIDTH;
 
+    const hasFormLinks = !!step.setting_form_submit?.length;
     const extraFieldWidths = [
         ...(step.setting_file_upload !== 'DISABLED'
             ? [UPLOAD_EXTRA_WIDTH]
@@ -346,7 +349,12 @@ export const getCardWidth = (step: {
               ? [REMARKS_FIELD_WIDTH]
               : []),
         ...(step.setting_choose_doer ? [DOER_CHOICE_WIDTH] : []),
-        ...(step.setting_remarks ? [REMARKS_PREVIEW_WIDTH] : step.setting_utility_mode ? [TIMESTAMP_COLUMN_WIDTH] : []),
+        ...(step.setting_remarks
+            ? [REMARKS_PREVIEW_WIDTH]
+            : step.setting_utility_mode && (!hasFormLinks || step.setting_file_upload !== 'DISABLED')
+              ? [TIMESTAMP_COLUMN_WIDTH]
+              : []),
+        ...(hasFormLinks ? [REMARKS_PREVIEW_WIDTH] : []),
     ];
     const extrasWidth = extraFieldWidths.reduce((sum, w) => sum + w, 0);
     if (step.setting_utility_mode) {

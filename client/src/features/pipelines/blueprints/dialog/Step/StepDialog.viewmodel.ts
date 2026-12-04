@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { useDialogSourceSync } from 'components';
+import { useContentDialogRows, useDialogSourceSync } from 'components';
+import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
+import { MAX_STEP_FORM_LINKS, validateStepFormLinks } from 'features/pipelines/shared/utility/stepFormLinks';
 import type { Employee } from 'providers/EmployeeProvider';
 import { flattenFieldErrors } from 'utils/fieldErrors';
 import { NAME_MIN_CHARS, NAME_MAX_CHARS, MAX_DOERS, toMinutes, fromMinutes } from './StepDialog.model';
@@ -17,8 +19,9 @@ interface DirtySnapshot {
     setting_examine_timetable: boolean;
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
-    setting_file_upload: PipelineFileUpload;
     setting_remarks: boolean;
+    setting_form_submit: StepFormLink[] | null;
+    setting_file_upload: PipelineFileUpload;
     setting_record_location: boolean;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;
@@ -29,6 +32,8 @@ interface DirtySnapshot {
     setting_skip_action: PipelineStepAction;
     setting_skip_jump_step_id: string | null;
 }
+
+const createFormLink = (): StepFormLink => ({ label: '', form: '' });
 
 const sortedIds = (doers: Employee[]) => [...doers].map((d) => d.id).sort();
 
@@ -67,8 +72,37 @@ export function useStepDialogViewModel({
     const [setting_examine_timetable, setSettingExamineTimetable] = useState(false);
     const [setting_notify_doers, setSettingNotifyDoers] = useState(false);
     const [setting_choose_doer, setSettingChooseDoer] = useState(false);
-    const [setting_file_upload, setSettingFileUploadRaw] = useState<PipelineFileUpload>('DISABLED');
     const [setting_remarks, setSettingRemarks] = useState(false);
+    const [formSubmitEnabled, setFormSubmitEnabled] = useState(false);
+    const formLinkCount = useRef(0);
+    const formRows = useContentDialogRows<StepFormLink>({
+        createRow: createFormLink,
+        initial: [],
+        canAddOnEnter: formLinkCount.current < MAX_STEP_FORM_LINKS,
+        isRowValid: (row) => validateStepFormLinks([row]),
+    });
+    formLinkCount.current = formRows.rows.length;
+    const setting_form_submit = formSubmitEnabled
+        ? formRows.rows.map(({ label, form }) => ({ label: label.trim(), form: form.trim() }))
+        : null;
+    const formLinksValid = validateStepFormLinks(setting_form_submit);
+
+    const loadFormSubmit = (links: StepFormLink[] | null | undefined) => {
+        const rows = links && links.length === 0 && !isView ? [createFormLink()] : (links ?? []);
+        setFormSubmitEnabled(!!links);
+        formRows.setRows(rows);
+        formRows.setRowErrors(rows.map(() => false));
+    };
+
+    const handleFormSubmitChange = (enabled: boolean) => {
+        setFormSubmitEnabled(enabled);
+        if (enabled && formRows.rows.length === 0) {
+            formRows.setRows([createFormLink()]);
+            formRows.setRowErrors([false]);
+        }
+    };
+
+    const [setting_file_upload, setSettingFileUploadRaw] = useState<PipelineFileUpload>('DISABLED');
     const [setting_record_location, setSettingRecordLocation] = useState(false);
     const [setting_additional_duration, setSettingAdditionalDuration] = useState(false);
     const [setting_utility_mode, setSettingUtilityMode] = useState(false);
@@ -95,8 +129,9 @@ export function useStepDialogViewModel({
         setting_examine_timetable: false,
         setting_notify_doers: false,
         setting_choose_doer: false,
-        setting_file_upload: 'DISABLED',
         setting_remarks: false,
+        setting_form_submit: null,
+        setting_file_upload: 'DISABLED',
         setting_record_location: false,
         setting_additional_duration: false,
         setting_utility_mode: false,
@@ -134,8 +169,9 @@ export function useStepDialogViewModel({
             setSettingExamineTimetable(viewRecord.setting_examine_timetable);
             setSettingNotifyDoers(viewRecord.setting_notify_doers);
             setSettingChooseDoer(viewRecord.setting_choose_doer);
-            setSettingFileUploadRaw(viewRecord.setting_file_upload);
             setSettingRemarks(viewRecord.setting_remarks);
+            loadFormSubmit(viewRecord.setting_form_submit);
+            setSettingFileUploadRaw(viewRecord.setting_file_upload);
             setSettingRecordLocation(viewRecord.setting_record_location);
             setSettingAdditionalDuration(viewRecord.setting_additional_duration);
             setSettingUtilityMode(viewRecord.setting_utility_mode);
@@ -160,8 +196,9 @@ export function useStepDialogViewModel({
             setSettingExamineTimetable(initialData.setting_examine_timetable);
             setSettingNotifyDoers(initialData.setting_notify_doers);
             setSettingChooseDoer(initialData.setting_choose_doer);
-            setSettingFileUploadRaw(initialData.setting_file_upload);
             setSettingRemarks(initialData.setting_remarks);
+            loadFormSubmit(initialData.setting_form_submit);
+            setSettingFileUploadRaw(initialData.setting_file_upload);
             setSettingRecordLocation(initialData.setting_record_location);
             setSettingAdditionalDuration(initialData.setting_additional_duration);
             setSettingUtilityMode(initialData.setting_utility_mode);
@@ -181,8 +218,9 @@ export function useStepDialogViewModel({
                 setting_examine_timetable: initialData.setting_examine_timetable,
                 setting_notify_doers: initialData.setting_notify_doers,
                 setting_choose_doer: initialData.setting_choose_doer,
-                setting_file_upload: initialData.setting_file_upload,
                 setting_remarks: initialData.setting_remarks,
+                setting_form_submit: initialData.setting_form_submit ?? null,
+                setting_file_upload: initialData.setting_file_upload,
                 setting_record_location: initialData.setting_record_location,
                 setting_additional_duration: initialData.setting_additional_duration,
                 setting_utility_mode: initialData.setting_utility_mode,
@@ -202,8 +240,9 @@ export function useStepDialogViewModel({
             setSettingExamineTimetable(false);
             setSettingNotifyDoers(false);
             setSettingChooseDoer(false);
-            setSettingFileUploadRaw('DISABLED');
             setSettingRemarks(false);
+            loadFormSubmit(null);
+            setSettingFileUploadRaw('DISABLED');
             setSettingRecordLocation(false);
             setSettingAdditionalDuration(false);
             setSettingUtilityMode(false);
@@ -223,8 +262,9 @@ export function useStepDialogViewModel({
                 setting_examine_timetable: false,
                 setting_notify_doers: false,
                 setting_choose_doer: false,
-                setting_file_upload: 'DISABLED',
                 setting_remarks: false,
+                setting_form_submit: null,
+                setting_file_upload: 'DISABLED',
                 setting_record_location: false,
                 setting_additional_duration: false,
                 setting_utility_mode: false,
@@ -321,7 +361,8 @@ export function useStepDialogViewModel({
     );
     const canJump = jumpStepOptions.length > 0;
 
-    const hasUtilityOutput = !setting_utility_mode || setting_remarks || setting_file_upload !== 'DISABLED';
+    const hasUtilityOutput =
+        !setting_utility_mode || setting_remarks || !!setting_form_submit?.length || setting_file_upload !== 'DISABLED';
 
     const handleSave = () => {
         const trimmedName = name.trim();
@@ -330,7 +371,7 @@ export function useStepDialogViewModel({
         const dErr = !setting_utility_mode && durationValue === null;
         const doErr = doers.length === 0 || doers.length > MAX_DOERS;
 
-        if (nErr || dErr || doErr || !hasUtilityOutput) {
+        if (nErr || dErr || doErr || !hasUtilityOutput || !formLinksValid) {
             setNameError(nErr);
             setDurationError(dErr);
             setDoersError(doErr);
@@ -348,8 +389,9 @@ export function useStepDialogViewModel({
             setting_examine_timetable,
             setting_notify_doers,
             setting_choose_doer: chooseDoer,
-            setting_file_upload,
             setting_remarks,
+            setting_form_submit,
+            setting_file_upload,
             setting_record_location,
             setting_additional_duration,
             setting_utility_mode,
@@ -373,8 +415,9 @@ export function useStepDialogViewModel({
         setting_examine_timetable,
         setting_notify_doers,
         setting_choose_doer,
-        setting_file_upload,
         setting_remarks,
+        setting_form_submit,
+        setting_file_upload,
         setting_record_location,
         setting_additional_duration,
         setting_utility_mode,
@@ -415,6 +458,10 @@ export function useStepDialogViewModel({
         handleFileUploadTypeChange,
         setting_remarks,
         setSettingRemarks,
+        formSubmitEnabled,
+        handleFormSubmitChange,
+        formRows,
+        formLinksValid,
         setting_record_location,
         setSettingRecordLocation,
         setting_additional_duration,

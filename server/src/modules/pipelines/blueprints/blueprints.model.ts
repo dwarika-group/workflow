@@ -14,7 +14,7 @@ import {
 } from 'util/settings.util';
 import type { StepAction, StepFileUpload, StepSettings } from 'util/settings.util';
 import { BLUEPRINT_SELECT, STEP_SELECT } from './blueprints.constants';
-import type { FormulaField } from './blueprints.validation';
+import type { FormulaField, StepFormLink } from './blueprints.validation';
 
 export type BlueprintRow = Prisma.PipelineBlueprintGetPayload<{ select: typeof BLUEPRINT_SELECT }>;
 export type StepRow = Prisma.PipelineBlueprintStepGetPayload<{ select: typeof STEP_SELECT }>;
@@ -30,8 +30,9 @@ export interface StepPayload {
     setting_examine_timetable?: boolean;
     setting_notify_doers?: boolean;
     setting_choose_doer?: boolean;
-    setting_file_upload?: StepFileUpload;
     setting_remarks?: boolean;
+    setting_form_submit?: StepFormLink[] | null;
+    setting_file_upload?: StepFileUpload;
     setting_record_location?: boolean;
     setting_additional_duration?: boolean;
     setting_utility_mode?: boolean;
@@ -186,6 +187,7 @@ export const createStep = (
                       color,
                       type,
                       duration: duration!,
+                      setting_form_submit: payload.setting_form_submit ?? Prisma.DbNull,
                       settings: { create: stepSettingCreates(normalStepSettings(payload)) },
                       doers: { create: (doer_ids ?? []).map((doer_id) => ({ doer_id })) },
                   },
@@ -371,6 +373,7 @@ export const updateStep = (
                       type,
                       duration: 0,
                       link_blueprint_id,
+                      setting_form_submit: Prisma.DbNull,
                       settings: {
                           upsert: stepSettingUpserts(id, {
                               setting_async_mode: payload.setting_async_mode,
@@ -401,6 +404,10 @@ export const updateStep = (
                       color,
                       type,
                       duration,
+                      setting_form_submit:
+                          payload.setting_form_submit === undefined
+                              ? undefined
+                              : (payload.setting_form_submit ?? Prisma.DbNull),
                       settings: {
                           upsert: stepSettingUpserts(id, {
                               ...normalStepSettings(payload),

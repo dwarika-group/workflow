@@ -15,6 +15,7 @@ export function useLeaveDialogViewModel({
     initialData,
     singleRow,
     defaultEmployeeId,
+    lockEmployee,
     closedWeekdays,
     closedDates,
     serverFieldErrors,
@@ -27,12 +28,16 @@ export function useLeaveDialogViewModel({
     | 'initialData'
     | 'singleRow'
     | 'defaultEmployeeId'
+    | 'lockEmployee'
     | 'closedWeekdays'
     | 'closedDates'
     | 'serverFieldErrors'
     | 'onAdd'
 >) {
-    const [employee, setEmployee] = useState<Employee | null>(null);
+    const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>();
+    const employeeId = lockEmployee || selectedEmployeeId === undefined ? defaultEmployeeId : selectedEmployeeId;
+    const employee = employees.find((candidate) => candidate.id === employeeId) ?? null;
+    const setEmployee = (value: Employee | null) => setSelectedEmployeeId(value?.id ?? null);
     const [note, setNote] = useState('');
     const employeeLeaves = useMemo(() => {
         if (!employee) return [];
@@ -46,9 +51,15 @@ export function useLeaveDialogViewModel({
         defaultStatus: 'LEAVE',
         singleRow: frozenSingleRow,
         allowClosedDateForStatus: 'ON_DUTY',
+        singleEntryStatus: 'ON_DUTY',
         ...frozenCalendar,
         isDateTaken: (date, status) =>
-            frozenLeaves.some((leave) => leave.date === date && blocksLeaveStatus(leave.status, status)),
+            frozenLeaves.some(
+                (leave) =>
+                    leave.date === date &&
+                    (blocksLeaveStatus(leave.status, status) ||
+                        (status === 'ON_DUTY' && leave.status === status && leave.note === note.trim())),
+            ),
         blocksLaterRow: blocksLeaveStatus,
     });
     const { rowsApi } = dateRows;
@@ -69,7 +80,7 @@ export function useLeaveDialogViewModel({
     useEffect(() => {
         if (!isOpen) return;
         if (initialData) {
-            setEmployee(employees.find((e) => e.id === initialData.employee_id) ?? null);
+            setSelectedEmployeeId(initialData.employee_id);
             setNote(initialData.note);
             dateRows.loadRows(initialData.rows.map((r) => ({ date: dayjs(r.date), status: r.status })));
             setErrors({ employee: false, note: false });
@@ -79,13 +90,12 @@ export function useLeaveDialogViewModel({
                 rows: initialData.rows.map((r) => ({ dateStr: r.date, status: r.status })),
             };
         } else {
-            const preselected = defaultEmployeeId ? (employees.find((e) => e.id === defaultEmployeeId) ?? null) : null;
-            setEmployee(preselected);
+            setSelectedEmployeeId(undefined);
             setNote('');
             dateRows.loadRows([]);
             setErrors({ employee: false, note: false });
             initialRef.current = {
-                employee_id: preselected?.id ?? null,
+                employee_id: defaultEmployeeId ?? null,
                 note: '',
                 rows: [],
             };

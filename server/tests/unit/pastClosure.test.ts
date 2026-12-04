@@ -146,15 +146,13 @@ describe('past closure changes', () => {
         expect(mocks.delete).toHaveBeenCalledWith({ where: { id: 'closure' } });
     });
 
-    it('preserves the half-day leave cascade when modification is allowed', async () => {
-        const converted = [{ id: 'converted-leave' }];
-        mocks.purgeLeavesByDate.mockResolvedValue({ purged: [], converted });
-
+    it('preserves leave records when a closure is modified to half day', async () => {
         await expect(service.modifyClosure('closure', body('2026-11-18', 'HALF_DAY'))).resolves.toMatchObject({
             closure: { status: 'HALF_DAY' },
-            convertedLeaves: converted,
+            purgedLeaves: [],
+            convertedLeaves: [],
         });
-        expect(mocks.purgeLeavesByDate).toHaveBeenCalledWith('2026-11-18', 'HALF_DAY');
+        expect(mocks.purgeLeavesByDate).not.toHaveBeenCalled();
     });
 
     it('rejects moving a current record to yesterday', async () => {

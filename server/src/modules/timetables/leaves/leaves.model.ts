@@ -14,16 +14,23 @@ export const lockLeaveWrites = (client: Client) =>
     client.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('timetable-leave'))::text`;
 
 export async function ensureLeaveDateAvailable(client: Client, data: UpdateLeaveBody, excludeId?: string) {
-    const { date, employee_id, status } = data;
+    const { date, employee_id, status, note } = data;
+    const conflicts: Prisma.TimetableLeaveWhereInput[] = [
+        { status: status === 'ON_DUTY' ? 'LEAVE' : { in: ['LEAVE', 'HALF_DAY'] } },
+    ];
+    if (status === 'ON_DUTY') conflicts.push({ status, note });
     const existing = await client.timetableLeave.findFirst({
         where: {
             date,
             employee_id,
-            status: { in: status === 'LEAVE' ? ['LEAVE', 'HALF_DAY'] : ['LEAVE'] },
+            OR: conflicts,
             ...(excludeId && { id: { not: excludeId } }),
         },
-        select: { id: true },
+        select: { status: true },
     });
+    if (existing?.status === 'ON_DUTY') {
+        throw err('An On Duty entry with this note already exists for this employee on this date.', 409);
+    }
     if (existing) throw err('A leave record already exists for this employee on this date.', 409);
 }
 

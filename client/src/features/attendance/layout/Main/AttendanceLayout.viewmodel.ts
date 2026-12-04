@@ -376,8 +376,7 @@ export function useAttendanceLayoutViewModel() {
 
     const attendanceSummary = useMemo(() => summarizeAttendance(displayRows), [displayRows]);
 
-    const leaveDialogEmployees = hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : [];
-    const leaveTargetEmployee = hasWriteAccess ? (employee ?? selfEmployee) : selfEmployee;
+    const leaveDialogEmployees = canWrite && !writeLocked ? activeEmployees : selfEmployee ? [selfEmployee] : [];
 
     const filterEmployee = hasWriteAccess ? (employee ?? preferredEmployee) : selfEmployee;
     const filterDevice = device ?? preferredDevice;
@@ -468,7 +467,6 @@ export function useAttendanceLayoutViewModel() {
         selfEmployee,
         leaveDialogInitialData: leaveEditor.liveLeaveDialogInitialData,
         leaveDialogEmployees,
-        leaveTargetEmployee,
         leaves,
         closedWeekdays,
         closedDates,

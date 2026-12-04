@@ -585,6 +585,7 @@ export function useTimetableLayoutViewModel() {
         setTab,
         query,
         employeeRecords,
+        currentEmployeeId: user?.id,
         weeks,
         holidays,
         closures,

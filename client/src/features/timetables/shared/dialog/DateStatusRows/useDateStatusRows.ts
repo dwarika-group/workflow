@@ -13,6 +13,7 @@ interface DateStatusRowsOptions<S extends string> {
     defaultStatus: S;
     singleRow?: boolean;
     allowClosedDateForStatus?: S;
+    singleEntryStatus?: S;
     closedWeekdays?: Set<number>;
     closedDates?: Set<string>;
     takenDates?: Set<string>;
@@ -37,6 +38,7 @@ export function useDateStatusRows<S extends string>({
     defaultStatus,
     singleRow,
     allowClosedDateForStatus,
+    singleEntryStatus,
     closedWeekdays,
     closedDates,
     takenDates,
@@ -50,6 +52,12 @@ export function useDateStatusRows<S extends string>({
     });
     const [rowServerErrors, setRowServerErrors] = useState<Record<number, Record<string, string>>>({});
     const blankRow = { date: null, status: defaultStatus };
+    const entries = singleRow ? rowsApi.rows : rowsApi.rows.slice(0, -1);
+    const rangeRowIndex = rowsApi.rows.length - 1;
+    const allowsRange = (index: number) =>
+        !singleRow && index === rangeRowIndex && rowsApi.rows[index]?.status !== singleEntryStatus;
+    const canSelectStatus = (index: number, status: S) =>
+        status !== singleEntryStatus || !entries.some((row, i) => i !== index && row.status === status);
 
     const loadRowServerErrors = (flat: Record<string, string>) =>
         setRowServerErrors(extractRowErrors(flat, !!singleRow));
@@ -75,6 +83,7 @@ export function useDateStatusRows<S extends string>({
     };
 
     const handleStatusChange = (index: number, value: S) => {
+        if (!canSelectStatus(index, value)) return;
         rowsApi.updateRow(index, { status: value });
         clearRowServerError(index);
     };
@@ -91,6 +100,7 @@ export function useDateStatusRows<S extends string>({
     const shouldDisableDateForRow = (index: number, day: Dayjs) => {
         const status = rowsApi.rows[index]?.status ?? defaultStatus;
         return (
+            !canSelectStatus(index, status) ||
             isUnavailableDate(day, status) ||
             rowsApi.rows.some(
                 (row, i) =>
@@ -110,11 +120,9 @@ export function useDateStatusRows<S extends string>({
         !day.isAfter(planningRange.maxDate, 'day') &&
         !shouldDisableDateForRow(index, day);
 
-    const entries = singleRow ? rowsApi.rows : rowsApi.rows.slice(0, -1);
     const remainingDates = MAX_TIMETABLE_DATES - entries.length;
-    const rangeRowIndex = rowsApi.rows.length - 1;
     const availablePositions = new Map<string, number>();
-    if (!singleRow && remainingDates > 0) {
+    if (allowsRange(rangeRowIndex) && remainingDates > 0) {
         for (let day = planningRange.minDate; !day.isAfter(planningRange.maxDate, 'day'); day = day.add(1, 'day')) {
             const key = day.format('YYYY-MM-DD');
             if (!shouldDisableDateForRow(rangeRowIndex, day)) availablePositions.set(key, availablePositions.size);
@@ -161,7 +169,7 @@ export function useDateStatusRows<S extends string>({
     };
 
     const handleRangeChange = (index: number, first: Dayjs, last: Dayjs) => {
-        if (singleRow || index !== rangeRowIndex || shouldDisableRangeEnd(first, last)) return;
+        if (!allowsRange(index) || shouldDisableRangeEnd(first, last)) return;
         const dates = getAvailableRangeDates(first, last, (day) => isValidDateForRow(index, day));
         replaceDates(index, dates);
     };
@@ -176,6 +184,8 @@ export function useDateStatusRows<S extends string>({
         loadRows,
         handleRangeChange,
         entries,
+        allowsRange,
+        canSelectStatus,
         remainingDates,
         shouldDisableRangeEnd,
         shouldDisableDateForRow,

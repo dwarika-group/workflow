@@ -199,7 +199,10 @@ const ensureLeaveOfficeOpen = (
 };
 
 export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeave[]> => {
-    const entries = items.map((item) => ({ ...item, date: toUTCDateOnly(item.date) }));
+    if (items.filter(({ status }) => status === 'ON_DUTY').length > 1) {
+        throw err('Submit only one On Duty entry at a time.', 422);
+    }
+    const entries = items.map((item) => ({ ...item, note: item.note.trim(), date: toUTCDateOnly(item.date) }));
     const today = toZonedUTCDay(new Date());
     if (entries.some(({ date }) => !isInPlanningDateRange(date, today))) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);
 
@@ -274,7 +277,7 @@ export const modifyLeave = async (id: string, data: UpdateLeaveBody, ownerId?: s
         if (!employee) throw err('Employee could not be found.', 404);
         if (employee.deleted_at) throw err('Employee account is deactivated.', 409);
         if (data.status !== 'ON_DUTY') ensureLeaveOfficeOpen(await createCalendar(), date, data.status);
-        const update = { ...data, date };
+        const update = { ...data, note: data.note.trim(), date };
         await ensureLeaveDateAvailable(tx, update, id);
         return { leave: await updateLeaveRow(id, update, tx), previousEmployeeId: exists.employee_id };
     });

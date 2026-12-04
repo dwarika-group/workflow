@@ -16,6 +16,7 @@ interface DateStatusRowItemProps<S extends string> {
     index: number;
     row: DateStatusRow<S>;
     canRemove: boolean;
+    isDraft: boolean;
     shouldDisableRangeEnd: (first: Dayjs, last: Dayjs) => boolean;
     onRangeChange?: (first: Dayjs, last: Dayjs) => void;
     disablePast?: boolean;
@@ -37,6 +38,7 @@ function DateStatusRowItem<S extends string>({
     index,
     row,
     canRemove,
+    isDraft,
     onRangeChange,
     shouldDisableRangeEnd,
     disablePast,
@@ -53,7 +55,7 @@ function DateStatusRowItem<S extends string>({
     maxDate,
     valid,
 }: DateStatusRowItemProps<S>) {
-    useContentDialogField(!!onRangeChange || valid);
+    useContentDialogField(isDraft || valid);
     const datePickerProps = {
         label: `Date ${index + 1}`,
         minDate,
@@ -61,7 +63,7 @@ function DateStatusRowItem<S extends string>({
         shouldDisableDate,
         slotProps: {
             textField: {
-                required: !onRangeChange,
+                required: !isDraft,
                 ...fieldErrorProps(
                     serverErrors,
                     'date',
@@ -104,9 +106,11 @@ function DateStatusRowItem<S extends string>({
                     onAccept={(value, context) => {
                         if (!context.validationError) onDateChange(index, value);
                     }}
-                    onDelete={() => onRemove(index)}
-                    deleteLabel="Remove"
-                    deleteDisabled={!canRemove}
+                    {...(!isDraft && {
+                        onDelete: () => onRemove(index),
+                        deleteLabel: 'Remove',
+                        deleteDisabled: !canRemove,
+                    })}
                 />
             )}
         </Stack>
@@ -126,6 +130,8 @@ export function DateStatusRows<S extends string>({
         rowsApi,
         remainingDates,
         entries,
+        allowsRange,
+        canSelectStatus,
         shouldDisableRangeEnd,
         rowServerErrors,
         handleDateChange,
@@ -147,13 +153,14 @@ export function DateStatusRows<S extends string>({
                     <DateStatusRowItem
                         index={index}
                         row={row}
-                        statusOptions={statusOptions}
+                        statusOptions={statusOptions.filter(
+                            ({ value }) => value === row.status || canSelectStatus(index, value),
+                        )}
                         canRemove={!singleRow}
+                        isDraft={!singleRow && index === rowsApi.rows.length - 1}
                         shouldDisableRangeEnd={shouldDisableRangeEnd}
                         onRangeChange={
-                            !singleRow && index === rowsApi.rows.length - 1
-                                ? (first, last) => handleRangeChange(index, first, last)
-                                : undefined
+                            allowsRange(index) ? (first, last) => handleRangeChange(index, first, last) : undefined
                         }
                         error={rowsApi.rowErrors[index]}
                         serverErrors={rowServerErrors[index]}

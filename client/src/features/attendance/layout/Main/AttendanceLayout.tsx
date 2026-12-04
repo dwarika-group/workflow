@@ -70,7 +70,6 @@ export default function AttendanceLayout() {
         leaveForceEnable,
         setLeaveForceEnable,
         leaveDialogEmployees,
-        leaveTargetEmployee,
         leaves,
         closedWeekdays,
         closedDates,
@@ -202,8 +201,8 @@ export default function AttendanceLayout() {
                         initialData={leaveDialogInitialData}
                         singleRow={leaveModifyId !== null}
                         forceEnable={leaveForceEnable}
-                        lockEmployee
-                        defaultEmployeeId={leaveTargetEmployee?.id}
+                        lockEmployee={!canWrite || writeLocked}
+                        defaultEmployeeId={selfEmployee?.id}
                         closedWeekdays={closedWeekdays}
                         closedDates={closedDates}
                         onAdd={leaveModifyId ? handleUpdateLeave : handleAddLeave}

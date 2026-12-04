@@ -18,6 +18,7 @@ export default function TimetableLayout() {
         setTab,
         query,
         employeeRecords,
+        currentEmployeeId,
         weeks,
         holidays,
         closedDates,
@@ -129,6 +130,7 @@ export default function TimetableLayout() {
                         isOpen={leaveDialogOpen}
                         title={leaveDialogView.title}
                         employees={employeeRecords}
+                        defaultEmployeeId={currentEmployeeId}
                         existingLeaves={leaves}
                         initialData={leaveDialogView.initialData}
                         singleRow={leaveDialogView.singleRow}

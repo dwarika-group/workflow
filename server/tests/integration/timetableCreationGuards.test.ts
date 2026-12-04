@@ -240,10 +240,22 @@ it('allows multiple On Duty entries and keeps them alongside half-day leave and 
     const leaves = await createLeaves([
         { ...entry, status: 'ON_DUTY' },
         { ...entry, status: 'HALF_DAY' },
-        { ...entry, status: 'ON_DUTY' },
     ]);
     createdLeaveIds.push(...leaves.map(({ id }) => id));
     await expect(createLeaves([{ ...entry, status: 'LEAVE' }])).rejects.toMatchObject({ code: 409 });
+    await expect(createLeaves([{ ...entry, note: 'Another half day note', status: 'HALF_DAY' }])).rejects.toMatchObject(
+        {
+            code: 409,
+        },
+    );
+    await expect(createLeaves([{ ...entry, note: ` ${note} `, status: 'ON_DUTY' }])).rejects.toMatchObject({
+        code: 409,
+    });
+    const otherDuty = { ...entry, note: 'Second duty assignment', status: 'ON_DUTY' } as const;
+    const [second] = await createLeaves([otherDuty]);
+    createdLeaveIds.push(second!.id);
+    await expect(modifyLeave(second!.id, { ...otherDuty, note })).rejects.toMatchObject({ code: 409 });
+    await expect(modifyLeave(second!.id, { ...otherDuty, status: 'HALF_DAY' })).rejects.toMatchObject({ code: 409 });
 
     const { closures, purgedLeaves, convertedLeaves } = await createClosures([{ date, note, status: 'HALF_DAY' }]);
     createdClosureIds.push(closures[0]!.id);
@@ -252,9 +264,21 @@ it('allows multiple On Duty entries and keeps them alongside half-day leave and 
     const full = await modifyClosure(closures[0]!.id, { date, note, status: 'CLOSED' });
     expect(full.purgedLeaves.map(({ id }) => id)).toEqual([leaves[1]!.id]);
     expect(await prisma.timetableLeave.count({ where: { date, employee_id, status: 'ON_DUTY' } })).toBe(2);
-    const [onDuty] = await createLeaves([{ ...entry, status: 'ON_DUTY' }]);
+    const [onDuty] = await createLeaves([{ ...otherDuty, note: 'Worked during closure' }]);
     createdLeaveIds.push(onDuty!.id);
     await expect(createLeaves([{ ...entry, status: 'HALF_DAY' }])).rejects.toMatchObject({ code: 409 });
+});
+
+it('rejects a batch containing more than one On Duty entry before writing anything', async () => {
+    const [employee] = await pickEmployees(1);
+    const entry = { employee_id: employee!.id, note: 'Batch duty validation', status: 'ON_DUTY' } as const;
+    const dates = [new Date('2099-11-18T00:00:00.000Z'), new Date('2099-11-19T00:00:00.000Z')];
+    await expect(createLeaves(dates.map((date) => ({ ...entry, date })))).rejects.toMatchObject({ code: 422 });
+    await expect(
+        prisma.timetableLeave.count({
+            where: { employee_id: entry.employee_id, note: entry.note, date: { in: dates } },
+        }),
+    ).resolves.toBe(0);
 });
 
 it('blocks half-day leave and On Duty after a full leave is entered', async () => {

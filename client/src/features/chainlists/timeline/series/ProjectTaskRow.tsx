@@ -121,7 +121,7 @@ const SkippedCard = memo(function SkippedCard({ cardWidth }: { cardWidth: number
                 bgcolor: 'searchBar.background',
             }}
         >
-            <SkipIcon sx={{ color: 'text.disabled' }} />
+            <SkipIcon sx={{ color: 'action.disabled' }} />
         </Box>
     );
 });

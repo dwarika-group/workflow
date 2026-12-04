@@ -3,9 +3,10 @@ import CategoryTwoToneIcon from '@mui/icons-material/CategoryTwoTone';
 import HistoryEduTwoToneIcon from '@mui/icons-material/HistoryEduTwoTone';
 import dayjs from 'utils/dayjs';
 import type { Permission } from 'providers/AuthProvider';
-import { hasModuleAccess } from 'providers/AuthProvider';
+import { hasModuleAccess } from 'providers/AuthProvider/AuthProvider.model';
 import type { GuidebookItemData } from 'features/guidebook/series/Main';
 import indexData from 'features/guidebook/assets/index';
+import { getGuidebookSections } from './GuidebookSections.model';
 
 export const GRID_MIN = 385;
 
@@ -28,14 +29,14 @@ const formatGuideDate = (date: string | null): string => {
 
 export function buildGuides(permissions?: Permission[]): GuidebookItemData[] {
     return indexData
-        .filter((entry) => hasModuleAccess(permissions, entry.permission))
+        .filter((entry) => entry.type !== 'others' || hasModuleAccess(permissions ?? [], entry.permission))
         .map((entry) => {
             return {
                 key: entry.key,
                 title: entry.title,
                 description: entry.description,
                 dateLabel: formatGuideDate(entry.date),
-                chapterCount: entry.chapters,
+                count: entry.type === 'changelog' ? (entry.changes ?? 0) : getGuidebookSections(entry.key).length || 1,
                 type: entry.type,
             };
         });

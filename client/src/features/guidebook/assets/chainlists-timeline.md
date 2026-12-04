@@ -1,14 +1,3 @@
-This guide covers the Chainlists section. You can use it to:
-
-- follow a blueprint's chain of steps on a live timeline;
-- resolve each step when it is due (mark it done or not done);
-- work through your own pending tasks in Workspace;
-- collect submissions from people, or other systems, outside the app.
-
-Blueprints, projects and repeating schedules are designed in the separate **Pipelines** section. Read that guide first if you need to build or edit a chain.
-
----
-
 # Chapter 1 — Overview
 
 Chainlists has a tab bar along the bottom with two tabs: **Workspace** and **Timeline**.
@@ -27,15 +16,13 @@ A count badge on a tab shows what is waiting for you:
 | Tab | What it is |
 | --- | --- |
 | **Timeline** | Where you follow one project. Pick a project to see every submission laid out step by step, and resolve each step when it is due. Chapters 2 to 8 cover this tab. |
-| **Workspace** | A personal view, across all blueprints, of everything assigned to you. You do not need to open each project's Timeline to find your work. Chapter 9 covers this tab. |
+| **Workspace** | A personal view, across all blueprints, of everything assigned to you. You do not need to open each project's Timeline to find your work. the **Workspace** guide covers this tab. |
 
 About Timeline tabs:
 
 - On a desktop-width screen, you can keep up to three projects open at once, each in its own tab.
 - Once a second project is open, the tabs read **Timeline 1**, **Timeline 2** and **Timeline 3**.
 - On a narrow (mobile) screen, the Timeline tabs are not available. Only **Workspace** is shown.
-
----
 
 # Chapter 2 — Selecting a Project
 
@@ -53,7 +40,7 @@ Good to know:
 - Opening a populated Timeline closes the main menu and Note drawer. Returning to Workspace or an empty Timeline restores them if you did not manually change either drawer.
 - If that project is deleted, or you can no longer open it, its tab closes the next time it tries to load. A toast gives the reason, for example "Project could not be found.". The other tabs stay as they are.
 - It also remembers which linked-blueprint tab you had open. When you reopen the project, you return to the same tab, at the same horizontal scroll position. It does not reset to the main blueprint tab.
-- Timelines work only on a desktop-width screen. On a narrow (mobile) screen you see only Workspace (Chapter 9).
+- Timelines work only on a desktop-width screen. On a narrow (mobile) screen you see only Workspace (the **Workspace** guide).
 
 Which projects you can pick depends on your access:
 
@@ -74,8 +61,6 @@ Doer Access is set when the project is modified in Pipelines. If it changes whil
 
 - the project appears in your list, or drops out of it, straight away;
 - a project that drops out is closed if it was open.
-
----
 
 # Chapter 3 — Reading the Timeline
 
@@ -169,7 +154,7 @@ Once a normal step is resolved, its card shows a timestamp with a mark:
 You can select and copy the text in the Start card and in Link steps that have Independent Form on.
 
 - Scroll down to see older entries. More load automatically when you reach the bottom.
-- Scroll sideways to follow the chain across its steps.
+- Scroll sideways or drag the non-interactive area of the Timeline with your mouse. Form answer tables can be dragged sideways when they overflow.
 - The start cards on the left move with the step cards as you scroll up and down. If you use the wheel over a form response that is too wide for its card, the response scrolls sideways. This also applies to Link steps with **Independent Form**. If the answers fit, the wheel moves the timeline up and down as usual.
 - The step-chain header moves with them as you scroll sideways.
 - On a desktop screen, the left column narrows when you scroll sideways, to leave more room for the steps. It widens again when you scroll back to the start.
@@ -179,7 +164,7 @@ You can select and copy the text in the Start card and in Link steps that have I
 **Searching**
 
 - While a project is showing, the search bar at the top of the app (**Search timeline…**) searches it.
-- A search matches any part of an entry's serial number or of any of its answers. It ignores capital letters.
+- Each search word can match the entry’s serial number or any of its answers. Capital letters do not matter.
 - It lists only the matching entries for the blueprint tab you are on. Clear the search to see everything again.
 - Search terms can be up to 50 characters.
 
@@ -209,8 +194,6 @@ What to know:
 - Only that entry is removed. Entries it created in linked blueprints stay where they are. To remove them, use their own blueprint tab.
 - If the blueprint's Link step has **Independent Form** on, removing an entry also takes its `number` values out of the parent's Link card totals.
 - The button is greyed out while the entry is still being created.
-
----
 
 # Chapter 4 — Resolving a Step
 
@@ -276,7 +259,7 @@ It depends on the step's **Yes Action** and **No Action**. They were set when th
 | --- | --- |
 | **Continue (Next)** | Moves the chain to the very next step |
 | **Continue (Jump)** | Moves the chain straight to a specific later step chosen when the blueprint was designed. Everything in between shows as **Skipped** (3.1), not **Future**. |
-| **Previous (Purge)** | Sends the entry back to the step before. Both steps and any utility steps between them are reset. The app clears their files, remarks and recorded locations. The previous step is planned again, or waits for a new doer pick if it uses Choose Doer. This step waits for it, unless the previous step runs in Async Mode. |
+| **Previous (Purge)** | Sends the entry back to the step before. Both steps and any utility steps between them are reset. Purging clears timestamps, Yes or No decisions, doer selections, remarks, location and uploaded files for the affected steps. The previous step is planned again, or waits for a new doer pick if it uses Choose Doer. This step waits for it, unless the previous step runs in Async Mode. |
 | **Restart** options | Either wipe the current submission back to step 1 (discarding the files and remarks on its steps), or create a duplicate alongside it |
 | **Stop** | Leaves the chain where it is |
 
@@ -309,8 +292,6 @@ If the server refuses the change (for example because of the entry limit in 7.1)
 
 Uploading files and saving remarks happen immediately. They cannot be undone.
 
----
-
 # Chapter 5 — Choosing a Doer
 
 Some steps do not have fixed doers. When the chain reaches one, it shows as **Pending Assignment**.
@@ -327,8 +308,8 @@ After that:
 
 | Choice | Result |
 | --- | --- |
-| A doer is assigned | The card shows their name (read-only). The step appears in that person's Workspace. |
-| You distribute | The step works like a step without Choose Doer. Any of its doers can answer it, and it counts toward every one of their scores. The card shows **Everyone** under **Doers**, and the step appears in each doer's Workspace. |
+| A doer is assigned | The step appears in their Workspace. The previous step’s doer can still change the selection until the step has a Yes or No decision. |
+| You select **Everyone** | The Doer field shows **Everyone**. The step appears in each doer’s Workspace. Any listed doer can answer it, and the previous step’s doer can still choose a specific person or skip. |
 | You skip | The step shows as **Skipped**. What happens next is the step's **Skip Action**. By default the chain carries on to the next step. |
 
 Only whoever did the step before can choose. Write access to Chainlists does not grant it.
@@ -343,9 +324,7 @@ Only whoever did the step before can choose. Write access to Chainlists does not
 - Utility steps in between are passed over.
 - Being one of this step's doers does not stop you choosing. You can even pick yourself.
 
-Pending assignments also appear in the Workspace of whoever can choose (Chapter 9).
-
----
+Pending assignments also appear in the Workspace of whoever can choose (the **Workspace** guide).
 
 # Chapter 6 — Working Across Linked Blueprints
 
@@ -365,8 +344,6 @@ Which tabs you see:
 
 A linked blueprint whose Link step has **Independent Form** on has its own submission form. So **Form submit** and **Form settings** are also available on its tab (Chapter 7).
 
----
-
 # Chapter 7 — Starting a New Submission
 
 Open the options menu on the project card. What you see depends on your access and on the blueprint tab you are on.
@@ -383,7 +360,7 @@ Open the options menu on the project card. What you see depends on your access a
 
 The same fields appear in **Form submit**, on the public link and in the Pipelines preview. If your organization has set up **Feedbacks**, open it from the main menu below **Guidebook**. It uses the same form dialog. An open form updates when its fields, password or access settings change.
 
-- A `number` field accepts only digits as you type.
+- Number fields accept whole numbers by default. A Blueprint number field with **Decimal** on also accepts decimal values.
 - Text answers can be up to 100 characters. The Blueprint sets each field's minimum and maximum, and its **Required** and pattern rules still apply.
 
 Photos and documents stay on your device until you submit.
@@ -425,8 +402,6 @@ What you see depends on where it happens:
 | **Resolving a step** that would add an entry to a full blueprint | This covers a Link step's linked entry and a Restart (Duplicate). The step is not resolved. It keeps its previous state, and a toast gives the reason. In Workspace, the card returns with the same toast. Remove entries from the full blueprint (3.4) and try again. |
 | **Repeating schedules** | A schedule cannot add entries to a full blueprint. Its daily check skips it until there is room. |
 
----
-
 # Chapter 8 — Form Settings, the Public Form & Connecting External Tools
 
 Open **Form settings** from the project card's options menu. It controls how the project's blueprint form can be submitted, from inside the app or from outside it.
@@ -437,7 +412,7 @@ The dialog opens for the blueprint tab you are on. Each blueprint that has a for
 | --- | --- |
 | **Accept Internal Responses** | Off by default. Allows signed-in users to open and submit the form in the app, including from **Feedbacks** (Chapter 7). |
 | **Accept External Responses** | Off by default. Allows opening the public form in a browser and sending responses through the public link or its API. |
-| **Password Protect Responses** | Off by default. Its text reads "Require a password to open or submit this form". When it is on, anyone opening or submitting the form needs its password. |
+| **Password Protect Responses** | Off by default. Its text reads "Require users to enter a password to open and submit the form". When it is on, anyone opening or submitting the form needs its password. |
 
 The response switches are independent. A form checks the setting for the way you opened it, then asks for its password if responses are enabled and password protection is on.
 
@@ -529,7 +504,7 @@ Also:
 - The page keeps using the password while it stays open, for file uploads and for submitting.
 - If the password is set or changed while the page is open, the page asks for it again. Anything already typed is kept.
 - If the password is removed, the form opens again on its own.
-- Doers who use **Form submit** inside the app never need the password.
+- Both the in-app form dialog and the public page check whether responses are enabled before they ask for a configured password.
 
 **File fields on the public form**
 
@@ -539,96 +514,3 @@ Also:
 | `documents` | PDF only, up to 100MB each |
 
 This is different from the doer upload in Chapter 4. The public page keeps the two kinds of attachment separate. It does not accept both in one field.
-
----
-
-# Chapter 9 — Workspace
-
-Workspace is a personal list of your own pending work, across a whole blueprint family, in one flat list of cards. It includes:
-
-- every active, unresolved step assigned to you: directly, picked for you via Choose Doer, or distributed to all of the step's doers;
-- any Choose Doer step that is waiting for you to pick a doer.
-
-It is the fastest way to find what you need to act on, without opening each project's Timeline one by one.
-
-## 9.1 Selecting a Blueprint
-
-1. Tap the **+** button (tooltip **Select blueprint**). It is always available on this tab.
-2. In the **Select blueprint** dialog, pick a **Blueprint** (required).
-
-The list offers:
-
-- top-level blueprints, meaning those that are not the target of another blueprint's Link step;
-- only those in whose chain you are a doer on at least one step;
-- sorted by name.
-
-Good to know:
-
-- Access to a blueprint's Workspace depends only on being a doer somewhere in its family. Write access to Chainlists does not matter.
-- If you are not a doer anywhere, the list is empty.
-- The app remembers your last selected blueprint.
-- If you are no longer a doer anywhere in its chain, or it is deleted, the app forgets it. Pick another one with **+**.
-
-| When | The tab reads |
-| --- | --- |
-| Until you pick a blueprint | "Tap + to select a blueprint" |
-| The blueprint has nothing for you | "No pending tasks for this blueprint" |
-
-## 9.2 What Shows Up
-
-Once a blueprint is selected, Workspace shows tasks from that blueprint and every blueprint reachable from it through Link steps.
-
-A task appears only if all of these are true:
-
-- it is currently active;
-- it is still unresolved;
-- it is assigned to you;
-- it is not a Link step or a utility step (neither ever appears as a workspace task);
-- it is in a project whose **Doer Access** (Chapter 2) lets you in.
-
-Steps that wait for you to pick a doer (Chapter 5) are listed too.
-
-- They come first, ahead of your active tasks.
-- They appear only if you are the one who can choose (Chapter 5) and the chain has reached them.
-- Such a card shows the **Doer** dropdown, **Distribute** and **Skip**, in place of the planned time and **Status**.
-
-**The cards**
-
-Each card starts collapsed. It shows the project, the blueprint and the entry's serial number (`#N`). Tap it to expand.
-
-Inside you find:
-
-- the step: its number, name, duration and doers chip;
-- the entry's own answers, with their **Timestamp**;
-- if the step allows it, the same tools as in Chapter 4: **Upload** / **Preview**, the **Status** field and the remarks box. This includes the 10-file limit, the location prompt on a **Record Location** step, and the write-access rule for deleting an attachment.
-
-Also on the card:
-
-- A **Preview** button next to the answers opens the entry's own photos and documents.
-- With write access to Chainlists, a **Remove** button deletes the whole entry (3.4).
-- The app remembers which cards you expanded.
-
-## 9.3 Resolving from Workspace
-
-Resolving a task here works exactly like resolving it in the Timeline grid.
-
-- You must be its doer.
-- Once resolved, the card disappears from the list.
-- The 30-second undo window applies (4.1). **Undo** brings the card back.
-- Workspace shows only pending work. It never shows a history of what is already done.
-
-Workspace has its own search and the same **Filter results** options as the Timeline (3.3). More tasks load as you scroll. Select text in a form answer and use **Ctrl+A** or **Cmd+A** to select that whole answer.
-
-The search (**Search workspaces…**) matches any part of:
-
-- the entry's serial number or answers;
-- the step name;
-- the project or blueprint name;
-- the weekday, month or day of the planned date;
-- the step's duration (for example "2 hours");
-- **Yes** / **No**, for the answers still open to you.
-
-| Filter | What it does |
-| --- | --- |
-| **Order** | Sorts by planned time. **Newest** puts the latest planned time first. |
-| **Year** | Keeps tasks planned in that year. Steps waiting for you to pick a doer have no planned time yet, so they are always listed. |

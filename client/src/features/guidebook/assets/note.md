@@ -17,7 +17,8 @@ Click or tap anywhere in the writing area to edit. An empty note shows **Take a 
 
 - Select words to make them bold, italic, underlined, crossed out or highlighted, or to make characters sit above or below the line. You can also choose a format before you type.
 - Use **H1** through **H6** for headings, **Blockquote** for a quote and **Divider** to separate sections.
-- Use **Code inline** for a short command and **Code block** for several lines. Notes detect the language and color recognized syntax automatically.
+- Use **Code inline** for a short command and **Code block** for several lines. Note detects the language and highlights recognized syntax using theme colors.
+- To leave a code block, click in the writing area outside it. To leave inline code and apply another style, select the text, then choose the style or **Link**.
 - Select **Link** and enter an address. Links start underlined. Select a link and use **Underline** to turn its underline off or on. Choose **Remove link** in the Link dialog to remove the link itself.
 - Use the alignment buttons to line up the paragraph under the cursor. Press **Enter** to start a new line with the previous line’s alignment. The app remembers your last alignment choice on this device for new notes and cells. Right alignment uses right-to-left direction. Left, center and justify use left-to-right direction.
 
@@ -51,5 +52,5 @@ Older notes open with their existing formatting. Editing them saves them in the 
 
 - Typing keeps a draft on this device. Click or tap outside the note to exit editing and sync your changes. Closing the drawer also saves your draft.
 - Your note syncs across devices. If you lose your connection, the draft stays on this device and syncs when you reconnect.
-- Release 4 opens the last version saved to your account. Drafts still waiting to sync from an older release stay in that release’s browser storage.
 - Changes from another device appear automatically. If you already have an unsent draft, the app keeps it in the editor.
+- Clicking outside clears the caret and selection and switches the editor to reading mode. Locking and unlocking the app restores the most recent local draft.

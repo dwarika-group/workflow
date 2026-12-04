@@ -1,117 +1,24 @@
-# Chapter 1 — About This Release
+## Release 1
 
-This was the first release of the app. Here’s what you could do.
+### Added
 
-Use the app for everyday work.
+- Sign in with a phone number and four-digit code sent by WhatsApp or email. Each device keeps its own session for up to 30 days.
+- Keep a private Note with headings, lists, tables and other formatting. Open a Guidebook for each module.
+- Use Checklists to assign, repeat and verify tasks. Pending-task reminders go out hourly during duty hours.
+- Build Pipelines from steps, doers, deadlines and forms. Link blueprints with computed columns, import or export them, and schedule repeating project entries.
+- Follow work in the Chainlists Timeline or view your assignments in Workspace. Open up to three projects on desktop, collect responses through public forms and undo recent step actions.
+- Use **Choose Doer** to pick who acts next. **Distribute** lets any of the step's doers resolve it.
+- Manage employee records, family members, documents and module access. Birthday greetings are sent automatically.
+- Pair attendance devices, see check-ins live and download records. Set the working calendar in Timetables and review scores, grades and discredits in Performance.
+- Send, schedule or repeat broadcasts for employees by WhatsApp and email. Selected family members can receive them on WhatsApp.
 
-| Area | Modules |
-| --- | --- |
-| **Getting started** | Account, Note, Guidebook |
-| **Tasks and workflows** | Checklists, Pipelines, Chainlists |
-| **People and time** | Employees, Attendance, Timetables, Performance |
-| **Messages** | Broadcasts |
+### Changed
 
-- You see only the modules you have access to. Your administrator sets this in **Employees**.
-- Every module has its own guide in the **Basics** and **Others** tabs.
-- Chapters 2 to 5 sum up what each module does.
-- Chapter 6 lists the last changes made before the release.
+- Renamed **Schema** to **Form** and changed the form export extension to `.form.json`.
+- Made the Department field free text. On phones, pages without search show the app name and your name in the app bar.
+- Narrowed the Choose Doer control. Long remarks scroll inside their own box.
 
----
+### Fixed
 
-# Chapter 2 — Account, Note and Guidebook
-
-**Account**
-
-- Sign in with your phone number and a 4-digit code.
-- The code arrives on **WhatsApp**, and by **email** if your account has one.
-- Each device stays signed in on its own, for up to 30 days.
-
-**Note**
-
-- A private space for quick reminders.
-- Format it with headings, lists, tables and more, from the toolbar or as you type.
-
-**Guidebook**
-
-- A guide for every module, split into chapters.
-- Open one with **Preview** in its card's options menu.
-
----
-
-# Chapter 3 — Tasks and Workflows
-
-**Checklists**
-
-| Tab | What it is for |
-| --- | --- |
-| **Unplanned** | Tasks due on a date, assigned by you or someone else. |
-| **Repeating** | Tasks that repeat on a schedule. The app creates new ones each night. |
-| **Delegated** | Tasks you gave to others. Verify the work or send it back. Needs Write access. |
-
-- While you have open tasks, you get a reminder every hour during your duty hours.
-
-**Pipelines**
-
-- Build blueprints by putting steps in order and choosing who does each step and how long it takes.
-- Give each blueprint a submission form.
-- Link blueprints into larger workflows, with computed columns.
-- Export and import blueprints and forms as files.
-- Start projects from a blueprint. Repeating rules add new entries by themselves.
-
-**Chainlists**
-
-- Open a project’s **Timeline**. Each row is one submission, and each column is one step.
-- Resolve steps as they come due. A short undo window lets you take it back.
-- **Choose Doer** steps let the previous step's doer pick who does the next one.
-- Keep up to three projects open at once on a desktop screen.
-- **Workspace** gathers every step assigned to you, across all blueprints.
-- Collect answers through a public form link or from another tool.
-
----
-
-# Chapter 4 — People and Time
-
-| Module | What it is for |
-| --- | --- |
-| **Employees** | Profiles, documents, family members and permissions. Deactivate and reactivate people. The app sends birthday wishes automatically. |
-| **Attendance** | See check-ins from paired devices as they happen, download records and manage time off. |
-| **Timetables** | The working calendar: weeks, holidays, closures and leaves. |
-| **Performance** | Reports with a score and a grade for each employee, and discredits where needed. |
-
----
-
-# Chapter 5 — Broadcasts
-
-- Send announcements to employees on **WhatsApp** and by **email**.
-- Send now, schedule for later, or repeat on a schedule.
-- Family members can be included. They are reached on WhatsApp only.
-
----
-
-# Chapter 6 — Last Changes Before the Release
-
-These changes landed just before launch.
-
-**Chainlists**
-
-- **Choose Doer** steps gained **Distribute**. It gives the step to all of its doers, and any of them can resolve it.
-- The **Doer** box on a Choose Doer card is narrower, so the card takes less room.
-- A long remark scrolls inside its box with the mouse wheel. A short one leaves the wheel to the timeline.
-
-**Pipelines**
-
-- **Schema** is now called **Form** everywhere. For example, **Independent Schema** is now **Independent Form**.
-- Exported form files now end in `.form.json`.
-- Importing a blueprint now skips doers whose phone number matches no active employee.
-- The import fails only if a step is left with no doer. The message names that step.
-- A step whose **Yes**, **No** and **Skip** all go to the same step can now be imported.
-
-**Employees**
-
-- **Department** is now typed in, 2 to 100 characters. It used to be a fixed list.
-
-**Everywhere**
-
-- Long names in the app bar are cut short with "…". The main line keeps up to 14 characters, the line below it up to 18.
-- On phones, pages without a search bar now show the app name and your name in the app bar.
-- Fixed unexpected sign-outs caused by sign-in data left by an earlier version, or by another copy of the app in the same browser.
+- Blueprint imports skip unavailable doers and name any step left without a doer. Imports accept steps where Yes, No and Skip all lead to the same step.
+- Old sign-in data from an earlier app version or another copy in the browser no longer signs you out unexpectedly.

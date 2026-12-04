@@ -1,75 +1,14 @@
-This guide explains how tasks are created, assigned, completed and managed in the Checklists section. There are three types of task.
-
----
+Use **Delegated** to assign tasks to other employees and verify their work. This tab requires Write access to Checklists.
 
 # Chapter 1 — Overview
 
-The Checklists section has three tabs: **Unplanned**, **Repeating** and **Delegated**.
-
-- The **Delegated** tab appears only for users with write access. Without it, you can manage tasks only for yourself, in the **Unplanned** and **Repeating** tabs.
-- The page remembers the tab you used last and opens on it.
-
-| Tab | What it shows |
-| --- | --- |
-| **Unplanned** | Tasks assigned to you that must be completed on a specific date. They are one-off tasks. You created them for yourself, or someone else assigned them to you. |
-| **Repeating** | The occurrences of your repeating tasks. Each occurrence is its own card. It appears on its due date, and you complete them one at a time. An occurrence you have not completed stays in the list and shows **Overdue** once its date has passed. |
-| **Delegated** | Tasks you assigned to other employees that are not verified yet. You can track their progress. When they finish, you verify the work or send it back for revision. |
-
-What happens when you complete a task in **Unplanned**:
-
-- If someone else assigned it to you, it stays in the list, marked as waiting for verification. It stays until the assigner verifies it.
-- If you assigned it to yourself, it disappears as soon as you complete it.
-
-How the three types compare:
-
-**Unplanned**
-
-| Item | Detail |
-| --- | --- |
-| Doer | You |
-| Who can create it | You, for yourself — or someone with write access, assigning it to you |
-| Frequency | Once |
-| Verification | None if you assigned it to yourself; otherwise the assigner verifies it |
-| Card options | Postpone and Withdraw for self-assigned tasks due today or later |
-
-**Repeating**
-
-| Item | Detail |
-| --- | --- |
-| Doer | You |
-| Who can create it | You, for yourself |
-| Frequency | Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually, or Annually |
-| Verification | None — completing it finishes it |
-| Card options | Discontinue |
-
-**Delegated**
-
-| Item | Detail |
-| --- | --- |
-| Doer | Employees you choose |
-| Who can create it | Users with write access |
-| Frequency | Once |
-| Verification | You verify it, or send it back for revision |
-| Card options | Postpone and Withdraw, or Revision once the doer has completed it |
-
-**Badges**
-
-Each tab shows a badge with the number of open tasks in that list.
-
-| Tab | What the badge counts |
-| --- | --- |
-| **Unplanned** | Tasks you still have to complete. Tasks already waiting for verification are not counted. |
-| **Repeating** | Your open occurrences |
-| **Delegated** | Everything you assigned that is not verified yet |
-
-- A badge is hidden when its count is zero.
-- The counts update live and cover the tasks loaded so far.
+With Write access to Checklists, you can track tasks you assigned to others here. Postpone or withdraw unfinished tasks. When the doer completes a task, verify the work or send it back for revision. The tab badge counts the assignments still awaiting completion or verification.
 
 **Lists**
 
 - Lists are ordered by planned date, earliest first.
 - They load 100 tasks at a time. Keep scrolling to load more.
-- A task you just created is shown at the top until the list reloads.
+- New, restored and temporary cards follow the active list or search order. A matching assignment can appear in an open search as soon as it arrives.
 - When a tab has nothing to show, it reads **Nothing here yet** with the hint "Tap + to create a task".
 
 **Search**
@@ -81,7 +20,7 @@ Type in the search bar at the top and press **Enter**.
 - Search terms can be up to 50 characters.
 - To go back to your normal lists, clear the bar with the **×** button or **Esc**.
 
-A term can match:
+Each word can match a different field. Search checks the following fields.
 
 - the task name;
 - its priority (High, Medium or Low);
@@ -106,14 +45,8 @@ Your choices are remembered.
 The **+** button in the bottom-right corner opens the task creation form for the active tab.
 
 - It hides while you scroll down a long list, and returns when you scroll back up.
-- Its tooltip shows the active tab: "Create unplanned task", "Create repeating task" or "Create delegated task".
+- Its tooltip reads **Create delegated task**.
 - Without write access, only the Unplanned and Repeating tabs (and their create forms) are available.
-
-**Long press**
-
-Hold down on the **Repeating** tab for a little over half a second. This switches to that tab and opens the **Repeating blueprint** dialog. See Chapter 6.
-
----
 
 # Chapter 2 — Task Cards
 
@@ -143,8 +76,6 @@ The frequency chip shows a badge in its top-right corner for higher-priority tas
 | **High** | Red **!** |
 | **Medium** | Amber **!** |
 | **Low** | None |
-
----
 
 # Chapter 3 — Creating a Task
 
@@ -194,13 +125,15 @@ More about repeating tasks:
 - The picker starts on **Daily**.
 - You can have up to **100** active repeating tasks for each frequency. After that, saving another one of the same frequency fails with "Repeating task limit reached."
 - Occurrences are created on their due dates.
-- If a due date falls on a day the office is closed or you are on leave, the occurrence moves. It moves to the next day you are available (see Chapter 7).
+- If a due date falls on a day the office is closed or you are on leave, the occurrence moves. It moves to the next day you are available (see the **Repeating** guide).
 
 ## 3.3 Date
 
 Select the date by which the task should be completed. The picker starts with today or the next available date. You can choose a date in the previous, current, or next calendar month. For example, in December you can choose a date from November 1 through January 31.
 
-When you add a task for a past date, it is saved as completed and verified, even when delegated. Find it in Search. Different tasks can share a date, but the same task name can only be assigned once to each doer on that date.
+When you add a task for a past date, it is saved as completed and verified, including delegated tasks. Its completion uses the planned date, so the task does not count as late. The pending card is visible during Undo and leaves the open list after saving. Find the saved task in Search.
+
+Different tasks can share a date. The same task name can only be assigned once to each doer on that date.
 
 You cannot select:
 - days the office is closed:
@@ -231,8 +164,8 @@ For **Repeating** tasks, the date you pick is the **start date**. It is the firs
 
 - You can start a repeating task on any available date. If a month is too short for the chosen day, the task is due on that month's last day. For example, a monthly task starting on January 31 is due on February 28 or 29, then on March 31.
 - If the start date is today, today's occurrence is created as soon as the rule is saved. It appears in your Repeating tab.
-- If the start date is later, no occurrence exists yet. The placeholder card shown during the undo window clears once the rule is saved. A scheduled job creates the first occurrence when the date arrives (see Chapter 7).
-- Either way, once the rule is saved, it is listed in the **Repeating blueprint** (see Chapter 6).
+- If the start date is later, no occurrence exists yet. The placeholder card shown during the undo window clears once the rule is saved. A scheduled job creates the first occurrence when the date arrives (see the **Repeating** guide).
+- Either way, once the rule is saved, it is listed in the **Repeating blueprint** (see the **Repeating** guide).
 
 ## 3.4 Task Names and Priority
 
@@ -273,29 +206,6 @@ When the window closes, the task is sent to the server.
 - Reasons include the date no longer being available, a doer being on leave that day, or reaching the repeating task limit.
 - If this happens, the pending tasks are removed from the list. A message explains what went wrong. The form reopens with your data so you can try again.
 
----
-
-# Chapter 4 — Completing Tasks
-
-## 4.1 Repeating
-
-Tap the **checkbox** on a Repeating task card to complete it.
-
-- The task disappears from the list at once.
-- A **30-second undo window** opens. If you tap **Undo**, the task comes back.
-- Repeating tasks are always self-assigned, so completing one finishes it. There is no verification step.
-
-## 4.2 Unplanned
-
-Tap the **checkbox** on an Unplanned task card to complete it. A **30-second undo window** opens in every case.
-
-| Task type | What happens |
-| --- | --- |
-| **Self-assigned** (you are both assigner and doer) | It is verified automatically at the same time. It disappears from the list right away. No separate verification is needed. It never appears in the Delegated tab. |
-| **Assigned to you by someone else** | It stays in your list. The checkbox becomes disabled and half-filled (indeterminate), with the tooltip "Verifying". The task stays visible until the assigner verifies it from their Delegated tab (see 4.4). Then it disappears from your Unplanned tab automatically. |
-
-If you tap **Undo** within the window, the checkbox reverts. The task returns to its previous, actionable state in either case.
-
 ## 4.3 Delegated (Awaiting Completion)
 
 A delegated task that the doer has not completed yet shows an empty checkbox.
@@ -325,18 +235,6 @@ To send the task back instead:
 2. The task becomes an open task again in the doer's Unplanned tab.
 3. It returns to awaiting completion in yours (see 5.3).
 
----
-
-# Chapter 5 — Options Menu
-
-Tap the three-dot button on a task card to open its options menu. The options depend on the task type and its current state.
-
-## 5.1 Repeating Tasks
-
-| Option | Effect |
-| --- | --- |
-| Discontinue | Stops the repeating rule and removes all pending occurrences |
-
 ## 5.2 Delegated Tasks — Awaiting Completion
 
 | Option | Effect |
@@ -351,17 +249,6 @@ Tap the three-dot button on a task card to open its options menu. The options de
 | Revision | Send the task back to the doer. It becomes an open task again in their Unplanned tab. It returns to awaiting completion in yours. |
 
 **Withdraw** and **Postpone** are not offered here. Once the doer has completed a task, it can no longer be withdrawn or postponed.
-
-## 5.4 Unplanned Tasks (Self-Assigned)
-
-| Option | Effect |
-| --- | --- |
-| Postpone | Change the planned date |
-| Withdraw | Permanently delete the task |
-
-## 5.5 Unplanned Tasks (Assigned by Others)
-
-No options are available. The three-dot button is greyed out.
 
 ## 5.6 Confirm Dialogs
 
@@ -386,95 +273,9 @@ After you confirm any of the four, a **30-second undo window** opens.
 - If you tap **Undo**, the task goes back to its previous state.
 - If the server refuses the change when the window closes, the task also goes back to its previous state. A message explains why.
 
----
+## 7.2 Assignment alerts and pending-task reminders
 
-# Chapter 6 — Repeating Blueprint
-
-The **Repeating blueprint** dialog shows all your active repeating task rules. You can discontinue any of them from here, without going to a specific occurrence.
-
-## 6.1 Opening the Dialog
-
-**Long press** the **Repeating** tab in the bottom navigation bar. Hold for a little over half a second.
-
-- The Repeating tab becomes active and the blueprint dialog opens.
-- On a desktop browser, hold the mouse button down. On mobile, hold your finger on the tab.
-- If you move the pointer or your finger off the tab, the press is cancelled.
-
-## 6.2 Contents
-
-The dialog shows:
-
-- **Doer** — your own account, locked and pre-filled. Repeating tasks can belong only to you.
-- **Frequency** — a picker that filters which rules you see. It starts on Daily. You can switch between Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually and Annually. Only rules matching the selected frequency are shown.
-- **Task list** — all your active rules for the selected frequency, as read-only fields, ordered by start date, earliest first.
-  - The whole list loads at once. The limit is 100 active rules per frequency, so there is nothing more to load.
-  - Scroll inside the box if there are many.
-  - When there are none, the list reads "No repeating tasks".
-
-Tap **Close** to leave the dialog.
-
-## 6.3 Discontinuing from the Blueprint
-
-Each task row has a **Discontinue** button on the right.
-
-1. Tap **Discontinue**. A **Confirm action** dialog opens ("Do you really want to discontinue this rule?").
-2. Tap **Yes** to continue.
-3. The rule disappears from the list, and its open occurrences disappear from the Repeating tab.
-4. A **30-second undo window** opens.
-
-What happens next:
-
-| You | Result |
-| --- | --- |
-| Do nothing | The rule is removed for good. All its pending (not yet completed or verified) occurrences are deleted. Occurrences you already completed are kept. |
-| Tap **Undo** | The rule and its occurrences reappear. No change is sent to the server. |
-
-## 6.4 Frequency Cache
-
-When you switch between frequencies, the dialog reuses lists it has already fetched. It does not make a new request.
-
-- The lists are kept in memory while you stay in Checklists.
-- Closing and reopening the dialog reuses them.
-- They are kept up to date automatically, on every device you are signed in on.
-- If your connection drops and comes back, they are fetched again. Nothing that changed in between is missed.
-
-Updates that happen automatically:
-
-- **A new repeating task is created.** The new rule is added to the top of the list for its frequency, including in the open dialog if it shows that frequency.
-- **A repeating task is discontinued.** The rule is removed from whichever list holds it.
-
-Refreshing the page, or opening another module, clears all cached blueprint data.
-
----
-
-# Chapter 7 — Background Scheduling
-
-Two scheduled jobs support the Checklists section.
-
-## 7.1 Generating Repeating Tasks
-
-A scheduled job runs every night at **midnight**, in the app's configured timezone. It creates new task occurrences for all active repeating rules.
-
-- It also runs once whenever the server starts. So occurrences missed while the server was off are created then.
-
-How it works for each active rule:
-
-1. The job finds which dates have passed since it last created tasks for that rule.
-2. For each due date, it finds the next available day for the doer. This is the first day on or after the due date. On that day, the office is open and the doer is not on a full-day leave.
-3. It creates the task on that day. So an occurrence due on a closed day or a leave day moves forward to the next available day.
-
-What this means for you:
-
-- An occurrence can appear in your **Repeating** tab shortly before the date on its card.
-- If the doer already has a task with that name on the next available day, the missed occurrence is skipped.
-- If the same rule is already scheduled to repeat on the next available day, only that day’s regular occurrence is created. For example, a daily task missed over a weekend appears once on the next workday.
-- Rules that belong to a deactivated employee are skipped.
-
-When all due dates for a rule are processed, the rule's last-processed timestamp is updated. The next midnight run then knows where to continue.
-
-So new occurrences of a repeating task appear in your **Repeating** tab automatically at the start of each day.
-
-## 7.2 Pending-Task Reminders
+If someone assigns you a new task and your **Task Reminders** setting is on, you receive an assignment alert with the full task name. Self-assigned tasks and tasks entered as completed for a past date do not send an alert.
 
 The app checks for reminders at 00:00, 03:00, 06:00, 09:00, 12:00, 15:00, 18:00 and 21:00 in the app’s time zone. You receive reminders only during your shift. An unsent reminder expires at the end of its scheduled hour. Each reminder adds up your open **Checklists** tasks and active **Chainlists** steps, including work due later. Completed work stays out of the count, including tasks waiting for verification. If nothing is pending, there is no reminder.
 
@@ -483,8 +284,6 @@ You receive reminders when **Task Reminders** is on in your employee settings, t
 Reminders arrive on WhatsApp and by email if your profile has an email address. Look for **Task Reminder** in the email subject. A message might read “Reminder: you have 5 pending tasks, don’t forget to complete them before time.”
 
 If someone assigns you a Checklist task, you receive a separate **Task Assigned** message with the full task name, such as “Assigned: Review the delivery schedule with the site team”. The **Task Reminders** setting controls assignment alerts too.
-
----
 
 # Chapter 8 — Real-Time Updates
 

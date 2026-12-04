@@ -52,23 +52,30 @@ export const ALL_TAB_IDS = [
     ...Array.from({ length: MAX_TIMELINE_TABS }, (_, position) => ({ id: timelineTabId(position) })),
 ];
 
-export function buildTabs(timelineTabCount: number, isDesktop: boolean) {
-    const workspaceTab = {
-        id: WORKSPACE_TAB_ID,
-        label: 'Workspace',
-        icon: WorkspacesTwoToneIcon,
-        noun: 'workspace',
-        hint: 'Search workspaces…',
-    };
+export const WORKSPACE_TAB = {
+    id: WORKSPACE_TAB_ID,
+    label: 'Workspace',
+    icon: WorkspacesTwoToneIcon,
+    noun: 'workspace',
+    hint: 'Search workspaces…',
+};
 
+export const TIMELINE_TAB = {
+    id: timelineTabId(0),
+    label: 'Timeline',
+    icon: TimelineTwoToneIcon,
+    noun: 'timeline',
+    hint: 'Search timeline…',
+};
+
+export function buildTabs(timelineTabCount: number, isDesktop: boolean) {
     const timelineTabs = Array.from({ length: MAX_TIMELINE_TABS }, (_, position) => ({
+        ...TIMELINE_TAB,
         id: timelineTabId(position),
-        label: timelineTabCount <= 1 ? 'Timeline' : `Timeline ${position + 1}`,
-        icon: TimelineTwoToneIcon,
-        noun: 'timeline',
-        hint: timelineTabCount <= 1 ? 'Search timeline…' : `Search timeline ${position + 1}…`,
+        label: timelineTabCount <= 1 ? TIMELINE_TAB.label : `Timeline ${position + 1}`,
+        hint: timelineTabCount <= 1 ? TIMELINE_TAB.hint : `Search timeline ${position + 1}…`,
         hidden: position >= timelineTabCount || !isDesktop,
     }));
 
-    return [workspaceTab, ...timelineTabs];
+    return [WORKSPACE_TAB, ...timelineTabs];
 }

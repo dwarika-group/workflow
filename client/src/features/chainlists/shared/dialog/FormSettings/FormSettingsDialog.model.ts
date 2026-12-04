@@ -18,7 +18,7 @@ export const FORM_SETTINGS = [
     {
         key: 'passwordProtectResponses',
         name: 'Password Protect Responses',
-        description: 'Require a password to open or submit this form',
+        description: 'Require users to enter a password to open and submit the form',
     },
 ] as const satisfies readonly SettingDef[];
 

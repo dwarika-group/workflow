@@ -5,21 +5,20 @@ interface GuideDefinition {
     title: string;
     description: string;
     date: string | null;
-    file: string;
-    chapters: number;
+    file?: string;
+    changes?: number;
     type: 'basics' | 'others' | 'changelog';
     permission?: Permission['module'];
 }
 
 const guides: GuideDefinition[] = [
     {
-        key: 'general',
-        title: 'General',
+        key: 'settings',
+        title: 'Settings',
         description:
-            'Clear old Chrome files when the app looks out of date and match the Android navigation bar to your app theme.',
-        date: '01-12-2026',
-        file: 'general.md',
-        chapters: 2,
+            'Find guides, use search and Undo, send feedback, clear stale Chrome files and troubleshoot Android navigation colors.',
+        date: '04-12-2026',
+        file: 'settings.md',
         type: 'basics',
     },
     {
@@ -27,9 +26,8 @@ const guides: GuideDefinition[] = [
         title: 'Account',
         description:
             'Sign in, preview your profile and manage your PIN. Learn how to open your private note and get back into a locked app.',
-        date: '01-12-2026',
+        date: '04-12-2026',
         file: 'account.md',
-        chapters: 6,
         type: 'basics',
     },
     {
@@ -37,9 +35,8 @@ const guides: GuideDefinition[] = [
         title: 'Note',
         description:
             'Write and format a private note with links, checklists and tables. Your note syncs across devices when you finish editing.',
-        date: '01-12-2026',
+        date: '04-12-2026',
         file: 'note.md',
-        chapters: 5,
         type: 'basics',
     },
     {
@@ -47,10 +44,8 @@ const guides: GuideDefinition[] = [
         title: 'Checklists',
         description:
             'Create, assign and track one-time and repeating tasks. Set due dates, complete your work and review tasks you delegated.',
-        date: '01-12-2026',
-        file: 'checklists.md',
-        chapters: 8,
-        type: 'basics',
+        date: '04-12-2026',
+        type: 'others',
         permission: 'CHECKLISTS',
     },
     {
@@ -58,9 +53,7 @@ const guides: GuideDefinition[] = [
         title: 'Chainlists',
         description:
             'Follow a project through its timeline, submit forms and copy answers. Find the steps assigned to you in the Workspace.',
-        date: '01-12-2026',
-        file: 'chainlists.md',
-        chapters: 9,
+        date: '04-12-2026',
         type: 'others',
         permission: 'CHAINLISTS',
     },
@@ -69,9 +62,7 @@ const guides: GuideDefinition[] = [
         title: 'Pipelines',
         description:
             'Build reusable blueprints with steps and forms. Choose who does each step and set up projects to run once or on a schedule.',
-        date: '01-12-2026',
-        file: 'pipelines.md',
-        chapters: 7,
+        date: '04-12-2026',
         type: 'others',
         permission: 'PIPELINES',
     },
@@ -80,9 +71,7 @@ const guides: GuideDefinition[] = [
         title: 'Performance',
         description:
             'Review an employee’s score and attendance. See received and delegated tasks, spot late work and record any discredits.',
-        date: '01-12-2026',
-        file: 'performance.md',
-        chapters: 6,
+        date: '04-12-2026',
         type: 'others',
         permission: 'PERFORMANCE',
     },
@@ -91,9 +80,7 @@ const guides: GuideDefinition[] = [
         title: 'Attendance',
         description:
             'Review monthly punch records, absences and leave. Download reports and manage the fingerprint devices used to check in.',
-        date: '01-12-2026',
-        file: 'attendance.md',
-        chapters: 4,
+        date: '04-12-2026',
         type: 'others',
         permission: 'ATTENDANCE',
     },
@@ -102,10 +89,8 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Add employees and manage their profiles, documents and permissions. See who is online and update account access as needed.',
-        date: '01-12-2026',
-        file: 'employees.md',
-        chapters: 7,
-        type: 'basics',
+        date: '04-12-2026',
+        type: 'others',
         permission: 'EMPLOYEES',
     },
     {
@@ -113,9 +98,7 @@ const guides: GuideDefinition[] = [
         title: 'Broadcasts',
         description:
             'Send announcements now, schedule them for later or set them to repeat. Choose who gets each message and review past sends.',
-        date: '01-12-2026',
-        file: 'broadcasts.md',
-        chapters: 4,
+        date: '04-12-2026',
         type: 'others',
         permission: 'BROADCASTS',
     },
@@ -124,9 +107,7 @@ const guides: GuideDefinition[] = [
         title: 'Timetables',
         description:
             'Set the weekly work schedule and manage holidays, closures and leave. See how these dates affect work and attendance.',
-        date: '01-12-2026',
-        file: 'timetables.md',
-        chapters: 6,
+        date: '04-12-2026',
         type: 'others',
         permission: 'TIMETABLES',
     },
@@ -134,10 +115,10 @@ const guides: GuideDefinition[] = [
         key: 'release-5',
         title: 'Release 5',
         description:
-            'Get assignment alerts and combined reminders, record past tasks, and find updates to Note, account locking and card lists.',
+            'See the Performance Leaderboard, open forms from Timeline steps, and get assignment alerts and combined task reminders.',
         date: '04-12-2026',
         file: 'release-5.md',
-        chapters: 8,
+        changes: 44,
         type: 'changelog',
     },
     {
@@ -147,7 +128,7 @@ const guides: GuideDefinition[] = [
             'See who is online, lock the app with a PIN and format notes as you type. Review received and delegated work side by side.',
         date: '28-11-2026',
         file: 'release-4.md',
-        chapters: 6,
+        changes: 24,
         type: 'changelog',
     },
     {
@@ -157,7 +138,7 @@ const guides: GuideDefinition[] = [
             'Get sign-in codes faster, see Chainlist steps in task reminders and preview more of your changes during the Undo countdown.',
         date: '14-11-2026',
         file: 'release-3.md',
-        chapters: 3,
+        changes: 11,
         type: 'changelog',
     },
     {
@@ -167,7 +148,7 @@ const guides: GuideDefinition[] = [
             'Protect shared forms with a password, submit entries with Write access and see project timeline updates without refreshing.',
         date: '06-11-2026',
         file: 'release-2.md',
-        chapters: 6,
+        changes: 15,
         type: 'changelog',
     },
     {
@@ -177,7 +158,7 @@ const guides: GuideDefinition[] = [
             'Sign in with a WhatsApp code and manage tasks, projects, employees, attendance and announcements together in one place.',
         date: '31-10-2026',
         file: 'release-1.md',
-        chapters: 6,
+        changes: 14,
         type: 'changelog',
     },
 ];

@@ -1,7 +1,3 @@
-Use Broadcasts to send announcements now or schedule them for later. You can also set a message to repeat. Email subjects show the broadcast number, such as **Broadcast #12 — Dwarika Group**. A repeating broadcast keeps the same number.
-
----
-
 # Chapter 1 — Overview
 
 The Broadcasts section has two tabs: **Scheduled** and **Sent**.
@@ -45,8 +41,6 @@ Who can do what:
 
 Everyone with access to Broadcasts sees every broadcast in the list, not only the ones they wrote or received. Anyone with write access can withdraw or discontinue any of them.
 
----
-
 # Chapter 2 — Composing a Broadcast
 
 Tap the **+** button to open the **Create broadcast** form. It has:
@@ -61,7 +55,7 @@ The **Save** button stays disabled until the form is complete.
 
 Pick one or more employees in the **Recipients** field.
 
-- Active employees are listed by department.
+- Active employees are grouped by department. Departments and employees within them appear alphabetically.
 - Tick a department's checkbox to select or clear everyone in it at once.
 - You need at least one recipient, unless you turn on **Send to Everyone**.
 
@@ -193,13 +187,7 @@ Also:
 - Each phone number is messaged at most once per send.
 - Deactivated employees are skipped.
 - The app does not track delivery person by person. **Sent** means the broadcast has gone out for delivery.
-- A message that cannot be delivered is retried a few times, then dropped. The app shows no notice.
-
----
-
-# Chapter 3 — Actions on Broadcasts
-
-Open the options menu on a broadcast card to see its actions.
+- The app retries a failed delivery while the message is still queued. If it expires before delivery, it is skipped. The app does not show individual delivery results.
 
 ## 3.1 Preview
 
@@ -211,18 +199,6 @@ Select **Preview** from the options menu. After a short load, the **Preview broa
 - whether **Send to family members** was on.
 
 Tap **Close** to leave it. Preview works on both tabs with read access.
-
-## 3.2 Resend
-
-Select **Resend** to open the compose form with these already filled in:
-
-- the same recipients (or **Send to Everyone**);
-- the message;
-- the **Send to family members** setting.
-
-The schedule and repeat settings are not copied. The form starts as a send-right-away broadcast, so set them again if you need them. You can change anything before you save.
-
-Resend works on both tabs and needs write access.
 
 ## 3.3 Withdraw
 
@@ -251,8 +227,6 @@ A repeating broadcast shows **Discontinue** in its options menu instead of Withd
 | Was already sent at least once | A **30-second undo window** opens with the notice *Broadcast will be discontinued*. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
 | Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the *Broadcast will be withdrawn* notice. |
 
----
-
 # Chapter 4 — Searching and Filtering
 
 Type in the search bar at the top (*Search broadcasts…*, up to 50 characters) and press **Enter**.
@@ -265,7 +239,7 @@ Type in the search bar at the top (*Search broadcasts…*, up to 50 characters) 
 What it looks for:
 
 - It ignores upper and lower case.
-- It looks for your text anywhere in these:
+- Each word can match a different field. Search checks these fields.
   - the message;
   - the recipients' names;
   - the sender's name, designation, department, phone number and email address;

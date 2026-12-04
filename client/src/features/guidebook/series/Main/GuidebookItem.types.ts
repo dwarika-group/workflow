@@ -3,7 +3,7 @@ export interface GuidebookItemData {
     title: string;
     description: string;
     dateLabel: string;
-    chapterCount: number;
+    count: number;
     type: 'basics' | 'others' | 'changelog';
 }
 

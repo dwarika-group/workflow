@@ -82,7 +82,6 @@ After 30 days, your session ends and the sign-in screen appears.
 - This is a security measure. It happens whether or not you use the app.
 - If the app is open but idle, the sign-in screen appears the next time you do something that needs the server.
 - App updates keep your current session. If you see a message that the app is updating, give it a moment and reload if the message stays.
-- When you first open Release 4, your browser starts with fresh app settings. You may need to choose your tabs or drawers again. If you have a PIN, enter it to unlock the app. Your server-saved data stays available.
 
 If the sign-in screen appears unexpectedly, the cause is one of these:
 
@@ -238,19 +237,13 @@ If the problem continues, contact your organization's IT support.
 
 ## 4.7 Network or Server Issues
 
-If the app cannot reach the server, a **Just a moment** window appears.
+The **Just a moment** window tells you what interrupted the connection.
 
-- It says **The app cannot reach the server right now.**
-- It shows a countdown that starts at 5:00.
-- Check your internet connection while you wait.
-
-What happens next:
-
-- When the countdown ends, the app tries again.
-- If the server still cannot be reached, the window returns with a new countdown.
-- While signing in, you may also see **Please check your connection.** at the top of the sign-in box.
-
-If the window keeps coming back, refresh the page. If the problem continues, contact your organization's IT support.
+| Message | What to do |
+| --- | --- |
+| **Please check your internet connection.** | Reconnect your device to the internet. |
+| **The server is currently unavailable.** | Wait for the app to retry. Contact your organization's IT support if it continues. |
+| **The app is updating and may need a reload.** | Give the update time to finish. Reload if the message stays. The restriction clears as soon as a request succeeds. |
 
 ## 4.8 Your Device's Clock Is Wrong
 
@@ -309,9 +302,25 @@ Formatting is explained in the Note guide.
 
 - Open the account menu and choose **Locking**, then **Setup PIN**. Verify the code sent to your phone. Enter four digits, then re-enter the PIN in the second row.
 - Tap the lock button to lock immediately. Auto Lock uses activity on this device. Typing, scrolling or moving the mouse resets the timer. Choose **Undo** on the lock warning to start the timer again, or select **×** to lock immediately. If you reopen the app after the warning would have expired, enter your PIN. Your PIN is the same across devices.
-- A successful API action shows you as **Online** for five minutes. Using the app without an API action keeps you **Idle**. After 15 minutes without either kind of activity, you appear **Offline**.
+- A successful request made while using the app shows you as **Online** for five minutes. Typing, scrolling or moving the pointer keeps you **Idle** once that online period ends. After 15 minutes without activity, you appear **Offline**.
 - Use **Forgot** on the lock screen to reset your PIN. Open **Locking** in the account menu to change or remove a PIN. Each action requires a fresh verification code.
 - **Locking** opens beside the account menu. On a narrow screen, its options overlap part of the account menu so they fit on screen.
 - You can request up to three codes for each PIN action per device in five minutes. Only the latest code works for that action.
 - Three incorrect PIN entries start a five-minute wait. A wait screen cannot be dismissed, and reloading keeps the same end time.
 - The app bar and workspace stay hidden while locked or waiting out a restriction. While you are signed in and unlocked, the workspace stays visible behind setup, change and removal dialogs.
+
+## 6.1 Choose When Auto Lock Starts
+
+1. Open your account menu after setting a PIN.
+2. Open **Locking**, then **Auto Lock**.
+3. Select a setting. The app remembers it on this device.
+
+| Setting | When the lock warning starts |
+| --- | --- |
+| Disabled | Auto Lock is off. You can still lock manually. |
+| When Idle | After five minutes without activity on this device. |
+| When Offline | After 15 minutes without activity on this device. |
+| Offline + 10m | Ten minutes after this device goes offline. This is the default. |
+| Offline + 40m | Forty minutes after this device goes offline. |
+
+The warning reads **Lock screen will be enabled**. Working in the app or coming back online dismisses it. **Undo** gives you more time. If this device has already passed its lock deadline when the app resumes, it can lock even while another device is active.

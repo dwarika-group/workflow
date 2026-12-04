@@ -3,7 +3,8 @@ import { ContentCard } from 'components';
 import type { GuidebookItemProps } from './GuidebookItem.types';
 
 export default memo(function GuidebookItem({ item, index, isMenuOpen, onMenuOpen }: GuidebookItemProps) {
-    const chapterLabel = `${item.chapterCount} ${item.chapterCount === 1 ? 'chapter' : 'chapters'}`;
+    const unit = item.type === 'changelog' ? 'change' : 'module';
+    const countLabel = `${item.count} ${unit}${item.count === 1 ? '' : 's'}`;
 
     return (
         <ContentCard
@@ -16,7 +17,7 @@ export default memo(function GuidebookItem({ item, index, isMenuOpen, onMenuOpen
             isMenuOpen={isMenuOpen}
             onMenuOpen={onMenuOpen}
             leftChip={{ label: item.dateLabel }}
-            rightChip={{ label: chapterLabel }}
+            rightChip={{ label: countLabel }}
         />
     );
 });

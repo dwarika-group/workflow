@@ -1,28 +1,10 @@
-Use Performance to see how an employee is doing. This guide explains the score, the work behind it and how discredits affect it.
-
----
-
-# Chapter 1 — Overview
-
-The Performance section has four tabs. The app remembers the tab you used last and opens it next time.
-
-| Tab | What it does |
-| --- | --- |
-| **Leaderboard** | See the top employees ranked by their combined daily points for the selected year. |
-| **Analyze** | Build a report for an employee and a date range. Received tasks, delegated tasks and attendance all contribute to the grade. |
-| **Disputes** | Lists received and delegated tasks that are **Pending** or **Delayed** in the same period. See Chapter 5. |
-| **Discredits** | See discredits recorded for an employee. Each discredit takes points off their score. See Chapter 6. |
-
-The report counts the employee’s own work under **Received** and the checklist tasks they give to other people under **Delegated**.
-
-The **Leaderboard** starts with the current year. Use **Filter results** to view another year. Each night the app converts the previous day’s grades to points, from **A+ = 10** to **E− = 1**. Each active employee earns one score per day. Ranks use the total for the selected year, and first place gets a gold medal beside their points. Deactivated employees are hidden and earn no points while deactivated. Their previous points count again when they are reactivated.
+## 1.2 Report access
 
 The **Disputes** and **Discredits** tabs always show the employee whose report is currently loaded.
 
 Which report is loaded:
 
-- When you open Performance, your own report loads by itself.
-- It covers the most recently completed period of the Range you last used.
+- Analyze loads the saved employee, range and From date on this device. On a first visit, it uses your profile and the most recently completed week.
 - To look at someone else, do one of these:
   - Generate a report for them on the Analyze tab.
   - Open an employee's options menu on the Employees page and choose **Analyze**.
@@ -33,8 +15,6 @@ What you can see and do depends on your access level.
 | --- | --- |
 | Open reports, pending tasks and discredits for any active employee | See only your own. The **Employee** field in the report dialog is fixed to you. |
 | Add, modify and withdraw discredits | Cannot change discredits. The **+** button on the Discredits tab and the options menu on each entry are not available. |
-
----
 
 # Chapter 2 — Generating a Report
 
@@ -70,9 +50,8 @@ The period decides what is counted:
 
 Defaults:
 
-- The period type you last used is remembered on this device. It is pre-selected the next time you open Analyze. It is Weekly if you have never chosen one.
-- The date defaults to the most recently completed period of that type. For example, last week for Weekly, or last month for Monthly.
-- Changing the **Range** in the dialog resets the date to that default.
+- Saving the report remembers **Employee**, **Range** and **From** on this device.
+- **Weekly** is the first-visit range. Changing **Range** proposes the start of the most recently completed period of that type. You can choose another start date before saving.
 
 You can also pick the current period that is still running, or any earlier one. For a period that has not finished:
 
@@ -129,9 +108,7 @@ See Chapter 3.4 for how these figures are averaged and scored.
 
 A report shows the data as it was at the moment you generated it. Saving your private note keeps the report open. Generate the report again to pick up newer task or attendance activity.
 
-The report grade refreshes after discredit changes are saved (Chapter 6).
-
----
+The report grade refreshes after discredit changes are saved (the **Discredits** guide).
 
 # Chapter 3 — How the Score Is Calculated
 
@@ -221,8 +198,6 @@ The final score itself is not displayed anywhere:
 - The grade card shows the grade it maps to (Chapter 4).
 - The Received and Delegated cards show their own scores.
 
----
-
 # Chapter 4 — Grades
 
 The final score maps to a letter grade as follows.
@@ -246,160 +221,3 @@ Scores are not rounded before the grade is chosen. So the bands run without gaps
 | --- | --- |
 | **A+** | A perfect score of **0**. This needs at least one task planned for the period, all of them completed, and no attendance or discredit deductions. |
 | **E−** | Near-zero completion, or heavy penalty deductions. |
-
----
-
-# Chapter 5 — Disputes
-
-The **Disputes** tab lists the tasks behind the **Pending** and **Delayed** counts on both the Received and Delegated cards.
-
-- It always follows the report. Generate a new report and the list changes with it.
-- The tab is read-only.
-- Without write access, you see only your own tasks.
-
-## 5.1 Reading an Entry
-
-Each task is a card showing:
-
-- the **source**, on the first line. It tells you where the task comes from;
-- the **task name**, on the second line. A Chainlist entry shows the row number before the step name, such as **#31: Check receipt**;
-- a chip with the date it is planned for;
-- a status chip, **Pending** or **Delayed**.
-
-| Source | Counted under | Meaning |
-| --- | --- | --- |
-| `Checklists/Unplanned` | Received | A one-time checklist task assigned to the employee, including tasks they assigned to themselves |
-| `Checklists/Repeating` | Received | A checklist task generated by a repeating rule |
-| `Checklists/Delegated` | Delegated | A checklist task the employee assigned to someone else |
-| `Chainlists/…` | Received | A chainlist step. After `Chainlists/` come the blueprint name and the project name. |
-
-For example, a chainlist step in the Onboarding blueprint, for the project Acme Ltd, shows as:
-
-`Chainlists/Onboarding/Acme Ltd`
-
-| Status | Meaning |
-| --- | --- |
-| Pending | Not done yet. This includes tasks that are already overdue. |
-| Delayed | Done, but after its deadline. A checklist task completed after its date, or a chainlist step completed after its planned time. |
-
-The list:
-
-- Entries are ordered by planned date, earliest first.
-- More entries load as you scroll.
-- A badge on the tab counts the entries loaded so far.
-- When there is nothing pending or delayed, the tab shows **No pending tasks**.
-
----
-
-# Chapter 6 — Discredits
-
-A discredit is a formal penalty entry raised against an employee. It records what happened. It also deducts a set number of points from their performance score.
-
-The Discredits tab lists the discredits of the employee whose report is currently loaded.
-
-- A badge on the tab shows how many there are.
-- When there are none, the tab shows **No discredits**.
-- Each card shows the note, the date the discredit was created, and the points taken off. For example, **Deducted 5 points**.
-
-Who can change discredits:
-
-- Only employees with write access can add, modify or withdraw discredits.
-- Any of them can change any discredit, not only the ones they raised.
-- Without write access, you can see your own discredits. The **+** button and the options menu on each entry are not available.
-
-## 6.1 Creating a Discredit
-
-1. Load the employee's report (Chapter 1).
-2. Open the Discredits tab.
-3. Tap the **+** button. The **Create discredit** dialog opens with one entry.
-4. Fill in the entry.
-5. Tap **Save**.
-
-Each entry has two fields:
-
-| Field | Details |
-| --- | --- |
-| **Points** | A dropdown from **−1 to −10**. The default is **−5**. |
-| **Note** | Describes what happened. It must be **10 to 100 characters**. |
-
-**Save** stays disabled until every note has at least 10 characters.
-
-Adding several entries at once:
-
-- You can add many entries in one submission, up to 100.
-- Press **Enter** in the last note to add another entry.
-- Pressing **Enter** on a note that is empty or too short shows an error instead: **Please enter a note.** or **Must be at least 10 characters.**
-- The trash icon at the end of a note removes that entry, unless it is the only one left.
-- Each entry has its own note and point value. So you can record several incidents at once.
-
-After you tap **Save**:
-
-- The new discredits appear in the list straight away.
-- A **30-second undo window** opens.
-- During that window they have not been saved yet. Their options menu is greyed out.
-- If you tap **Undo**, they are taken out of the list. The form reopens with what you typed. You can correct it and save again.
-- If the server rejects the entries, an error message appears. They are removed from the list, and the form reopens in the same way.
-- If you have moved to another module by then, the app brings you back to Performance first.
-
-## 6.2 Editing a Discredit
-
-1. Open the options menu on a discredit entry.
-2. Select **Modify**. The **Edit discredit** dialog opens.
-3. Update the note, the point value, or both. The limits are the same as when creating.
-4. Tap **Save**.
-
-Good to know:
-
-- The dialog shows only that one entry. You cannot add more entries while editing.
-- **Save** stays disabled until something has changed.
-- A discredit that is still inside its creation undo window cannot be modified yet.
-- The date on the card stays the date the discredit was originally created.
-
-After saving, the change shows straight away and a **30-second undo window** opens. If you tap **Undo**, the discredit goes back to its previous note and points. The form reopens with your edits.
-
-## 6.3 Withdrawing a Discredit
-
-Use this when a discredit was raised in error, or the matter has been resolved.
-
-1. Tap the options menu on a discredit entry.
-2. Select **Withdraw**.
-3. Tap **Yes** when asked *Do you really want to withdraw this discredit?*
-
-Then:
-
-- The entry leaves the list immediately.
-- The grade updates after the withdrawal is saved.
-- A **30-second undo window** opens. If you tap **Undo**, the discredit comes back.
-- When the window closes, the discredit is permanently removed. Its points are no longer counted in the employee's score.
-
-## 6.4 How Discredits Affect the Score
-
-Discredit points add up.
-
-- Example: an employee has three active discredits worth −5, −10 and −5 points.
-- A total of **20 points** is deducted from their final score.
-
-More facts:
-
-- There is no cap on how many discredits can be active at one time. The final score still never goes below −100 (Chapter 3.6).
-- Discredits count in every report, whenever they were raised (Chapter 3.5).
-- Saved discredit changes refresh the grade for the open report. Daily leaderboard scores stay as recorded.
-
-## 6.5 Searching and Filtering
-
-With the Discredits tab open, the search bar at the top searches that employee's discredits (**Search discredits…**).
-
-- Type up to 50 characters and press **Enter**.
-- The search runs on the server.
-- It matches the note text.
-- It also matches the day name, month name or day number of the date the discredit was created. Examples: *Monday*, *September* or *29*.
-- Clear the search to return to the full list.
-- More results load as you scroll.
-- Search is available to everyone. Without write access, it covers your own discredits.
-
-Tap the search bar to reveal the filter button. It opens **Filter results**.
-
-| Filter | What it does |
-| --- | --- |
-| **Order** | Sorts the results by **Newest** or **Oldest** |
-| **Year** | Limits the results to discredits created in that year. It starts as the current year. So a search covers only this year until you change it. |

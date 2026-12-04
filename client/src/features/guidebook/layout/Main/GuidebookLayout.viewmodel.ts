@@ -11,6 +11,7 @@ import { useNavigationContext } from 'routes/NavigationContext';
 import indexData from 'features/guidebook/assets/index';
 import { readTabId } from 'utils/tabs';
 import { buildGuides, rawModules, TABS } from './GuidebookLayout.model';
+import { getGuidebookSections } from './GuidebookSections.model';
 import type { MenuState, GuideEntry } from './GuidebookLayout.types';
 
 export function useGuidebookViewModel() {
@@ -19,9 +20,15 @@ export function useGuidebookViewModel() {
     const { setFakeBusy } = useAppBar('GUIDEBOOK');
     const permissions = useMyPermissions();
     const scoped = useScopedStorage();
+    const previewRequest = useRef(0);
+    const [menu, setMenu] = useState<MenuState | null>(null);
+    const [loading, setLoading] = useState<{ key: string; itemId: string } | null>(null);
     const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.guidebook, TABS[0].id)));
     const setTab = (next: string) => {
         const id = readTabId(TABS, next);
+        previewRequest.current++;
+        setMenu(null);
+        setLoading(null);
         startTransition(() => setTabState(id));
         scoped.set(ScopedKey.tab.guidebook, id);
     };
@@ -30,7 +37,8 @@ export function useGuidebookViewModel() {
         const activeTabConfig = TABS.find((t) => t.id === tab)!;
         return allGuides.filter((g) => g.type === activeTabConfig.type);
     }, [allGuides, tab]);
-    const [preview, setPreview] = useState<GuideEntry | null>(null);
+    const [openedPreview, setPreview] = useState<GuideEntry | null>(null);
+    const preview = allGuides.some((guide) => guide.key === openedPreview?.key) ? openedPreview : null;
     const frozenPreview = useFrozenWhileOpen(preview, preview !== null);
 
     const hasOpenedRef = useRef(false);
@@ -40,14 +48,14 @@ export function useGuidebookViewModel() {
         setFakeBusy();
     }, [page, setFakeBusy]);
 
-    const [menu, setMenu] = useState<MenuState | null>(null);
-    const [loadingKey, setLoadingKey] = useState<string | null>(null);
-
-    const handlePreview = async (key: string, ready: Promise<void>): Promise<void> => {
+    const handlePreview = async (key: string, itemId: string, requestId: number, ready: Promise<void>) => {
         const meta = GUIDES.find((g) => g.key === key);
         const entry = indexData.find((e) => e.key === key);
         if (!meta || !entry) return;
-        const loader = rawModules[`../../assets/${entry.file}`];
+        const section = getGuidebookSections(key).find((target) => target.id === itemId);
+        const file = section?.file ?? (itemId === 'preview' ? entry.file : undefined);
+        if (!file) return;
+        const loader = rawModules[`../../assets/${file}`];
         if (!loader) return;
         try {
             const [content] = await Promise.all([
@@ -57,36 +65,40 @@ export function useGuidebookViewModel() {
                 }),
                 ready,
             ]);
-            setPreview({ ...meta, content });
+            if (requestId !== previewRequest.current) return;
+            setPreview({ ...meta, title: section ? `${meta.title} · ${section.label}` : meta.title, content });
         } catch {
             await ready;
+            if (requestId !== previewRequest.current) return;
             enqueue({ message: meta.type === 'changelog' ? 'Failed to load changelog' : 'Failed to load guide' });
         }
     };
 
-    const menuItems = [
-        {
-            id: 'preview',
+    const activeMenu = GUIDES.some((guide) => guide.key === menu?.key) ? menu : null;
+    const targets = activeMenu ? getGuidebookSections(activeMenu.key) : [];
+    const menuItems = (targets.length ? targets : [{ id: 'preview', label: 'Preview', icon: PreviewIcon }]).map(
+        ({ id, label, icon }) => ({
+            id,
+            label,
+            icon,
             fetchOnClick: true,
-            label: 'Preview',
-            icon: PreviewIcon,
-            loading: loadingKey === menu?.key,
-            disabled: loadingKey === menu?.key,
-        },
-    ];
+            loading: loading?.key === menu?.key && loading?.itemId === id,
+            disabled: loading?.key === menu?.key && loading?.itemId === id,
+        }),
+    );
 
-    const handleMenuOpen = useCallback((key: string, anchor: HTMLElement) => setMenu({ key, anchor }), []);
+    const handleMenuOpen = useCallback((key: string, anchor: HTMLElement) => setMenu({ key, anchor }), [setMenu]);
 
     const handleMenuClick = (menuItem: { id: string }, ready: Promise<void>) => {
-        if (!menu) return;
-        const key = menu.key;
-        if (menuItem.id === 'preview') {
-            setLoadingKey(key);
-            return handlePreview(key, ready).finally(() => {
-                setMenu(null);
-                setLoadingKey(null);
-            });
-        }
+        if (!activeMenu) return;
+        const key = activeMenu.key;
+        const requestId = ++previewRequest.current;
+        setLoading({ key, itemId: menuItem.id });
+        return handlePreview(key, menuItem.id, requestId, ready).finally(() => {
+            if (requestId !== previewRequest.current) return;
+            setMenu((current) => (current?.key === key ? null : current));
+            setLoading(null);
+        });
     };
 
     return {
@@ -96,7 +108,7 @@ export function useGuidebookViewModel() {
         GUIDES,
         preview,
         frozenPreview,
-        menu,
+        menu: activeMenu,
         setMenu,
         menuItems,
         handleMenuClick,

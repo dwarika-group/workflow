@@ -1,7 +1,3 @@
-This guide shows you how to manage employee profiles, set permissions, and go to related sections.
-
----
-
 # Chapter 1 — Overview
 
 The Employees section has two tabs: **Active** and **Inactive**.
@@ -41,8 +37,6 @@ Each employee appears as a card. It shows their photo, name, designation, depart
 
 On the Inactive tab, the only action is **Reactivate** (needs Write access). Inactive profiles cannot be previewed or modified.
 
----
-
 # Chapter 2 — Viewing a Profile
 
 To see your own record, open your account menu at the bottom of the main menu and choose **Preview**. This works without access to Employees.
@@ -63,8 +57,8 @@ The profile uses the same tabs as the create form (Chapter 3):
 
 **Photo and ID card**
 
-- The dot on a profile photo shows whether the person is **Online** (active in the last five minutes), **Idle** (amber, last active five to 15 minutes ago) or **Offline**. Hover to see the status and how long they have been offline, when available. It updates in the profile as well as on the card.
-- **ID Card** appears after **General** once the employee has a photo, name, designation, phone number, email address and blood group. Open the tab to view the digital card.
+- A successful request from the app shows the person as **Online** for five minutes. In-app activity can keep them **Idle** after that. With 15 minutes of inactivity, they show as **Offline**. Hover over the photo for the current status and offline duration when available.
+- **ID Card** appears after **General** in Preview once the employee has a photo, name, designation, phone number, email address and blood group. Select the tab to generate the card. It stays available until you close Preview. Scroll the tab to view the whole card.
 - On the **Records** tab, the eye icon on a row opens that row's PDF in a preview window.
 
 **Shortcuts**
@@ -82,13 +76,11 @@ The same options menu has two shortcuts:
 | Read only | Only on your own card |
 | None | Hidden |
 
----
-
 # Chapter 3 — Creating an Employee
 
 Tap the **+** button to open the *Create employee* form. It appears on the Active tab when you have Write access.
 
-The form has five tabs: **General**, **Records**, **Account**, **Members** and **Address**.
+The form has five tabs. Use **General** for the employee’s details, office timing, settings and permissions. Use **Records**, **Account**, **Members** and **Address** for additional information.
 
 - Required fields are marked with an asterisk.
 - **Save** stays disabled until every required field on the General tab is valid.
@@ -328,8 +320,6 @@ If the server rejects the save when it is finally sent, you see an error message
 
 When the server rejects a particular field, the form reopens on the right tab with that field highlighted.
 
----
-
 # Chapter 4 — Editing an Employee
 
 To modify a profile (this needs Write access to Employees):
@@ -364,10 +354,6 @@ When a profile is saved:
 - Permission changes reach a signed-in employee the same way. Their menu updates by itself, without signing out.
 - The module they have open reloads to match their new access. For example, gaining Write access to Chainlists shows every project straight away.
 
----
-
-# Chapter 5 — Deactivating and Reactivating
-
 ## 5.1 Deactivating
 
 1. Tap the options menu on an active employee card and select **Deactivate**.
@@ -388,18 +374,6 @@ Once the deactivation goes through:
 
 The **Deactivate** option is not offered for a **System Owner** (3.9). To deactivate one, first turn off their System Owner setting. That works only while another active System Owner exists.
 
-## 5.2 Reactivating
-
-1. Switch to the Inactive tab.
-2. Tap the options menu on an inactive employee card and select **Reactivate** (needs Write access).
-3. Confirm with **Yes**.
-4. The employee moves back to the Active tab at once.
-5. A **30-second undo window** opens (*Employee will be reactivated*).
-
-They can sign in again with the permissions they had before. Their earlier sessions ended when they were deactivated, so they sign in afresh.
-
----
-
 # Chapter 6 — Birthday Wish
 
 **Birthday Wish** is one of the four toggles in an employee's **Settings** section (3.9). It is on by default.
@@ -417,27 +391,17 @@ Rules:
 - Leave, office closures and working hours do not block it, unlike task reminders.
 - It is never sent to a deactivated employee, even if the toggle is still on.
 
----
-
 # Chapter 7 — Generate Attendance
 
 **Generate Attendance** is the second of the four toggles in an employee's **Settings** section (3.9). It is off by default.
 
 Turn it on for employees who do not punch in on a physical attendance device. The app then builds their attendance from how they use the app.
 
-How it works:
+The app records activity for signed-in employees. The nightly attendance job reviews finished workdays for employees with **Generate Attendance** on. A workday needs enough recorded activity to produce punches. The minimum is set by your organization.
 
-- Whenever a signed-in employee uses the app, that activity is logged. This happens for every employee, whether or not the toggle is on.
-- Around midnight (in the app's configured timezone), the app goes through every finished day that has not been processed yet. It does this for each employee who has Generate Attendance switched on. A day is processed only once it is over, never while it is still in progress.
-- A day needs a minimum amount of activity. This is set on the server. The default is 100 logged requests. A day with less produces no attendance and is not revisited later.
-- The employee's first activity of the day becomes their **check-in**. Their last activity becomes their **check-out**.
+The first and last activity become check-in and checkout. The employee’s start time and working hours help group overnight activity into the correct workday. Early activity and overtime can count.
 
-How a break is found:
-
-- The day must have lasted at least half of the employee's **Working Hours**.
-- The longest quiet stretch within it must be at least a quarter of their **Break Duration**, and never less than 10 minutes.
-- If both are true, that stretch is treated as a break. The day then gets a check-out where the break starts and a check-in where it ends. That makes four records instead of two.
-- An employee whose Break Duration is **None** never gets a break this way.
+When a workday has a gap that fits the configured break length and normal activity pattern, the app adds a checkout and check-in for the break. A shorter day, a day without a clear break, or a profile with no configured break keeps just the first and last punches.
 
 Where the records go:
 

@@ -1,15 +1,3 @@
-This guide covers the Pipelines section. You will learn how to:
-
-- design reusable blueprints;
-- chain blueprints together;
-- attach a submission form;
-- create projects from blueprints;
-- schedule projects to produce entries again and again.
-
-To track progress on a live timeline once submissions start coming in, see the separate **Chainlists** guide.
-
----
-
 # Chapter 1 — Overview
 
 The Pipelines section has three tabs. The app remembers the tab you used last.
@@ -51,8 +39,6 @@ With read-only access to Pipelines, you can look but not change anything.
 - A step's menu offers only **Preview**.
 
 You only see the blueprints, and the projects built on them, where you are a doer on at least one step.
-
----
 
 # Chapter 2 — Building a Blueprint
 
@@ -131,8 +117,6 @@ Doers travel in the file by phone number. Each number is matched to an active em
 - A number with no active employee is skipped. The step keeps the doers that do match.
 - Each step needs at least one matching doer. If none of its numbers match, the import is rejected and the message names the step.
 
----
-
 # Chapter 3 — Adding Steps
 
 Tap **Add step** at the end of the chain to add one. Up to **100 steps** per blueprint are allowed. The tile is disabled once you reach the limit.
@@ -180,7 +164,7 @@ These decide what happens once the step is resolved Yes or No.
 | Continue (Jump) | Advances the chain to a specific later step instead of the next one. See below. |
 | Previous (Purge) | Sends the entry back to the previous actionable step and resets the steps in between. See below. |
 | Restart (Purge) | Restarts this submission at step 1 with the same serial number. It clears the progress, files, remarks and recorded location from every step in the submission. |
-| Restart (Duplicate) | Leaves this submission stopped. Starts a brand-new one from step 1 with the same form answers and the next serial number. It is refused if the project already holds the maximum number of entries for this blueprint (Chapter 6). |
+| Restart (Duplicate) | Leaves this submission stopped. Starts a brand-new one from step 1 with the same form answers and the next serial number. It is refused if the project already holds the maximum number of entries for this blueprint (the **Projects** guide). |
 | Stop | The chain stops here. |
 
 **Previous (Purge)** goes one step back.
@@ -217,7 +201,7 @@ These decide what happens once the step is resolved Yes or No.
 | Inherit Time | Starts counting from the previous step's planned time (its deadline). Normally it counts from when the previous step was actually resolved. Not available on the first step. |
 | Examine Timetable | Moves the deadline to the next time the doers are available, at their usual start time. |
 | Notify Doers | Sends a reminder message to every doer once the step becomes active. |
-| Choose Doer | Lets whoever did the previous step pick which of this step's doers does it, give it to all of them with **Distribute**, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
+| Choose Doer | Lets whoever did the previous step pick which of this step's doers does it, give it to all of them with **Everyone**, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
 | Record Location | Records the doer's GPS coordinates when they resolve the step. |
 | Doer Remarks | Lets doers leave a remark of up to 300 characters on the step. Other doers can read it. |
 | Form Submit | Adds one or more named form links to the Timeline step. |
@@ -243,7 +227,7 @@ These decide what happens once the step is resolved Yes or No.
 
 - A chip for one doer shows up to ten characters of their first name. Hover to see the full details.
 - The app starts sending the message as soon as the step becomes active. It includes the step name and row number, such as **Assigned: Purchasing of Depot: Check receipt: #31.** The email subject starts with **Task Assigned**.
-- On a Choose Doer step, it goes only to the chosen doer. A distributed step reminds all of its doers.
+- On a Choose Doer step, it goes only to the chosen doer. Choosing **Everyone** notifies all of its doers who have **Task Reminders** enabled. Changing the assignment sends a fresh notification to the new assignee or assignees.
 - A doer is reminded only if all of these are true:
   - **Task Reminders** is on in their employee settings;
   - they are within their working hours;
@@ -270,7 +254,7 @@ Turning this on enables a **Type** picker.
 
 The blocked option unblocks automatically once a file is attached.
 
-**Adding form links.** Turn on **Form Submit**, enter a label of up to 25 characters and paste a form link from this app. The full URL can be up to 300 characters. Press **Enter** on a valid row to add another link. The label appears on the step and becomes the title of the dialog that opens.
+**Adding form links.** Turn on **Form Submit**, enter a label of up to 25 characters and paste a form link from this app. The full URL can be up to 300 characters. Press **Enter** on a valid row to add another link. The label appears on the step and becomes the title of the dialog that opens. Append query parameters by exact field label to prefill answers. Use `HEAD("Item Name")` to read the Start card or `STEP(2, "Quantity")` to read a linked form. The Timeline encodes the values before opening the form.
 
 **Utility steps.**
 
@@ -342,8 +326,6 @@ You can add, edit, move and remove steps after starting projects from a blueprin
 - A step you remove disappears from every existing entry. Anything already recorded on it goes too, such as uploaded files.
 - Removing a Link step (Chapter 4) also permanently removes the entries it has already spawned in the linked blueprint. It removes any further down the chain as well, together with their files.
 
----
-
 # Chapter 4 — Linking Blueprints
 
 A Link step chains one blueprint into another. It does this instead of running its own steps inline.
@@ -414,7 +396,7 @@ A blueprint is always one of these two, never both:
 - standalone, with projects;
 - a link target.
 
-The reason: a blueprint with projects cannot be linked. A linked blueprint cannot be given projects directly (Chapter 6).
+The reason: a blueprint with projects cannot be linked. A linked blueprint cannot be given projects directly (the **Projects** guide).
 
 ## 4.1 Computed Columns
 
@@ -658,8 +640,6 @@ HIDE("Received Qty")
 - Removes the Received Qty column from the Link card.
 - Your other computed columns can still read it.
 
----
-
 # Chapter 5 — Designing the Submission Form
 
 Each blueprint has a submission form attached to it. It is used for both:
@@ -815,126 +795,3 @@ To keep the result valid, an import:
 - leaves this blueprint's automatic **Additional Duration** and **Serial Number** fields in place. It takes only a label or default from the file for them.
 
 If the result still breaks a rule, a message explains why and nothing changes. An example is using a label a computed column already owns.
-
----
-
-# Chapter 6 — Projects
-
-Tap the **+** button on the Projects tab to open **Create project**. You can make one or more projects at once.
-
-The **Blueprint** picker only offers blueprints that are not a Link step's target. A linked blueprint is reached automatically as part of its parent's chain instead.
-
-Each row asks for:
-
-| Field | Details |
-| --- | --- |
-| **Start No.** | The row number the project's first timeline entry will use. From 1 to 999,999. It defaults to 1. Later entries number up from there automatically. |
-| **Name** | 1 to 100 characters. |
-
-Adding rows:
-
-- Press **Enter** in the Name field to add another row.
-- You can add up to 100 in one submission.
-- The trash button on a row removes it.
-
-Managing projects:
-
-- Each project card shows the project's name with its blueprint's name beneath it.
-- Use the card's options menu to **Modify** or **Remove** the project.
-- The blueprint and start number cannot be changed afterward.
-- Removing a project asks for confirmation.
-- It then permanently deletes all of its timeline entries and their uploaded files.
-- It also removes any repeating chaintask schedules that were producing entries for it (Chapter 7).
-
-**Modify** opens **Modify project**. There you can rename the project and set **Doer Access**.
-
-| Doer Access | Meaning |
-| --- | --- |
-| **Everyone** (the default) | Every doer on the blueprint's chain is treated as a doer of this project. |
-| **Whitelist** | Limits that to the doers you pick. |
-| **Blacklist** | Leaves out the doers you pick. |
-
-The **Doers** list:
-
-- It is only enabled for Whitelist and Blacklist. At least one doer is then required.
-- It offers the doers of the blueprint's own steps.
-
-People that Doer Access leaves out:
-
-- no longer see the project in Chainlists, unless they have write access to Chainlists;
-- lose its tasks from their Workspace;
-- no longer have it counted toward their Performance figures.
-
-**Entry limit**
-
-A project can hold up to **100,000 entries per blueprint**. Each blueprint in the project's chain gets its own allowance.
-
-Once a project is full, nothing more can be added for that blueprint. These are refused:
-
-- a **Form submit**;
-- a public-form or API submission;
-- a repeating rule;
-- a Link step that would spawn an entry;
-- a Restart (Duplicate).
-
-The message reads: "Blueprint entry limit reached."
-
-**Accepting submissions**
-
-A new project does not accept submissions yet. Switch these on from the project's **Form settings** in Chainlists (see the Chainlists guide):
-
-| Switch | What it allows |
-| --- | --- |
-| **Accept Internal Responses** | **Form submit** from the timeline |
-| **Accept External Responses** | The public form link and the API endpoint |
-
-Repeating rules and Link steps do not need either switch.
-
----
-
-# Chapter 7 — Repeating Chaintasks
-
-The Repeating tab schedules a project to produce a new timeline entry on its own, again and again. Nobody has to open the form each time.
-
-Tap the **+** button to open **Create repeating chaintask** and fill in:
-
-| Field | Details |
-| --- | --- |
-| **Name** | 1 to 100 characters. Each entry the rule creates carries a **Name** field with this text, plus a **Frequency** field with the rule's frequency. |
-| **Project** | Which project the recurring entries belong to. Its blueprint needs at least one step. |
-| **Frequency**, **Date** and **Time** | Shown side by side. See below. |
-
-| Field | Details |
-| --- | --- |
-| **Frequency** | How often it recurs: Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually or Annually. It is Daily by default. |
-| **Date** | The date of the first occurrence. Today or later. It cannot be the 29th, 30th or 31st of a month. Those days are greyed out. If today is one of them, the date starts out empty. |
-| **Time** | The time of day each occurrence is scheduled for. You choose from fixed hourly slots (00:00 through 23:00). Each is labelled with the app's time zone. For today, only hours later than the current one are offered. |
-
-Only **one active rule per project per frequency** is allowed. The dialog flags it if the combination you picked already has one running.
-
-Each card in the Repeating tab shows:
-
-- the rule's name;
-- its project;
-- its frequency;
-- its start date.
-
-Open its options menu to find these:
-
-| Option | What it does |
-| --- | --- |
-| **Preview** | A read-only view of the rule. Everyone can use it. |
-| **Discontinue** | Stops the rule. You are asked to confirm. A toast gives you 30 seconds to undo the action. Needs write access. |
-
-More facts:
-
-- Entries the rule already created stay.
-- A rule is also removed automatically if its project is removed.
-
-**When entries are created**
-
-- If you start a rule today, its first entry is created immediately when you save it. It does not wait for the nightly run.
-- After that, a background job creates entries. It runs just after midnight (in the app's time zone), and once whenever the system starts.
-- It creates an entry for every occurrence whose date has arrived and has not been created yet. So a missed run is caught up on the next one.
-- An entry's first step is timed from the date and time the rule specifies, not from when the job ran.
-- A rule whose project has already reached the 100,000-entry limit (Chapter 6) is skipped that night. It is tried again the next night.

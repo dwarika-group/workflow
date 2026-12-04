@@ -311,6 +311,7 @@ describe('performance disputes', () => {
             expect.objectContaining({
                 name: 'Verify delivery',
                 serial_number: 1,
+                step_number: 1,
                 source: `Chainlists/${blueprint.name}/${project.name}`,
                 status: 'PENDING',
             }),

@@ -215,7 +215,12 @@ export function useCalendarViewModel(): CalendarContextValue {
                 const tempId =
                     pendingTempLeaveIdsRef.current.find((id) =>
                         leavesRef.current.some(
-                            (l) => l.id === id && l.date === leave.date && l.employee_id === leave.employee_id,
+                            (l) =>
+                                l.id === id &&
+                                l.date === leave.date &&
+                                l.employee_id === leave.employee_id &&
+                                l.status === leave.status &&
+                                l.note === leave.note,
                         ),
                     ) ?? null;
                 if (tempId)

@@ -6,6 +6,9 @@ export const STATUS_OPTIONS = getStatusOptions(['OPEN', 'CLOSED']) as { value: L
 
 export const MIN_NOTE_CHARS = 10;
 
+export const blocksLeaveStatus = (existing: LeaveStatus, incoming: LeaveStatus): boolean =>
+    existing === 'LEAVE' || (existing === 'HALF_DAY' && incoming === 'LEAVE');
+
 export const toLeaveDialogData = (leave: LeaveItem): LeaveFormData => ({
     id: leave.id,
     employee_id: leave.employee_id,

@@ -1,34 +1,32 @@
 import { OptionMenu } from 'components';
 import { EmployeeTimetableItem } from 'features/timetables/shared/series/EmployeeTimetableItem';
-import { TimetableGrid, WithdrawConfirmDialog } from 'features/timetables/shared/series';
+import { MODIFY_WITHDRAW_ACTIONS_MENU, TimetableGrid, WithdrawConfirmDialog } from 'features/timetables/shared/series';
 import type { LeaveItemRecordProps } from './LeaveItemRecord.types';
 import { useLeaveItemRecordViewModel } from './LeaveItemRecord.viewmodel';
 
 export function LeaveItemRecord(props: LeaveItemRecordProps) {
-    const { items, canWrite, writeLocked = false, onModify, onRemove } = props;
-    const {
-        menu,
-        openMenu,
-        closeMenu,
-        setAnchor,
-        runModify,
-        withdrawTarget,
-        setWithdrawTarget,
-        isPending,
-        isPast,
-        menuItems,
-    } = useLeaveItemRecordViewModel(props);
+    const { items, canWrite, ownEmployeeId, writeLocked = false, onModify, onRemove } = props;
+    const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawTarget, setWithdrawTarget, isPending, isPast } =
+        useLeaveItemRecordViewModel(props);
+    const canEdit = (item: (typeof items)[number]) =>
+        (item.employee_id === ownEmployeeId || (canWrite && !writeLocked)) && !isPending(item.id) && !isPast(item.date);
+    const menuTarget = items.find(({ id }) => id === menu?.id);
+    const canWithdraw = items.some((item) => item.id === withdrawTarget && canEdit(item));
+    const menuItems =
+        menuTarget && canEdit(menuTarget)
+            ? MODIFY_WITHDRAW_ACTIONS_MENU
+            : MODIFY_WITHDRAW_ACTIONS_MENU.map((item) => ({ ...item, disabled: true }));
 
     if (items.length === 0) return null;
 
     return (
         <>
             <WithdrawConfirmDialog
-                isOpen={withdrawTarget !== null}
+                isOpen={canWithdraw}
                 description="Do you really want to remove this leave?"
                 onCancel={() => setWithdrawTarget(null)}
                 onConfirm={() => {
-                    if (withdrawTarget) onRemove(withdrawTarget);
+                    if (withdrawTarget && canWithdraw) onRemove(withdrawTarget);
                     setWithdrawTarget(null);
                 }}
             />
@@ -37,7 +35,7 @@ export function LeaveItemRecord(props: LeaveItemRecordProps) {
                 setAnchor={setAnchor}
                 items={menuItems}
                 onClick={(item) => {
-                    if (!menu) return;
+                    if (!menu || !menuTarget || !canEdit(menuTarget)) return;
                     const id = menu.id;
                     if (item.id === 'modify') {
                         runModify(id, onModify);
@@ -56,7 +54,7 @@ export function LeaveItemRecord(props: LeaveItemRecordProps) {
                         key={item.id}
                         item={item}
                         isMenuOpen={menu?.id === item.id}
-                        disabled={!canWrite || writeLocked || isPending(item.id) || isPast(item.date)}
+                        disabled={!canEdit(item)}
                         index={index}
                         onMenuOpen={openMenu}
                     />

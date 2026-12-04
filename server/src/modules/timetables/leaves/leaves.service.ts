@@ -29,9 +29,7 @@ import {
     ensureLeaveDateAvailable,
     findEmployeeBasic,
     findLeaveExists,
-    findLeaveForWithdraw,
     findLeaveIdsByWeekdayAndStatusRaw,
-    findLeaveOwner,
     findLeavesByDateAndStatus,
     findLeavesByIds,
     findLeavesInYear,
@@ -218,7 +216,7 @@ export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeav
             if (employee.deleted_at) throw err('Employee account is deactivated.', 409);
 
             ensureLeaveOfficeOpen(calendar, date, data.status);
-            await ensureLeaveDateAvailable(tx, date, data.employee_id);
+            await ensureLeaveDateAvailable(tx, data);
             const leave = await createLeaveRow(
                 {
                     employee_id: data.employee_id,
@@ -242,36 +240,43 @@ export const createLeaves = async (items: CreateLeaveItem[]): Promise<ShapedLeav
     return leaves.map(shapeLeave);
 };
 
-export const deleteLeave = async (id: string): Promise<void> => {
-    const exists = await findLeaveForWithdraw(id);
-
-    if (!exists) throw err('Leave could not be found.', 404);
-    if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot withdraw past leave.', 409);
-
-    await deleteLeaveRow(id);
-    await Promise.all([dropLeavesIdsCache(), redis.del(LEAVE_KEY(id)), invalidateLeave(exists.employee_id)]);
+const ensureLeaveOwnership = (ownerId: string | undefined, employeeId: string | undefined): void => {
+    if (ownerId !== undefined && ownerId !== employeeId) throw err('Only your own leaves allowed.', 403);
 };
 
-export const modifyLeave = async (id: string, data: UpdateLeaveBody): Promise<ShapedLeave> => {
-    const exists = await findLeaveExists(id);
+export const deleteLeave = async (id: string, ownerId?: string): Promise<void> => {
+    const employeeId = await runTransaction(async (tx) => {
+        await lockLeaveWrites(tx);
+        const exists = await findLeaveExists(id, tx);
+        ensureLeaveOwnership(ownerId, exists?.employee_id);
+        if (!exists) throw err('Leave could not be found.', 404);
+        if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot withdraw past leave.', 409);
+        await deleteLeaveRow(id, tx);
+        return exists.employee_id;
+    });
+    await Promise.all([dropLeavesIdsCache(), redis.del(LEAVE_KEY(id)), invalidateLeave(employeeId)]);
+};
 
-    if (!exists) throw err('Leave could not be found.', 404);
-    const today = toZonedUTCDay(new Date());
-    if (exists.date < today) throw err('Cannot modify past leave.', 409);
-
+export const modifyLeave = async (id: string, data: UpdateLeaveBody, ownerId?: string): Promise<ShapedLeave> => {
+    ensureLeaveOwnership(ownerId, data.employee_id);
     const date = toUTCDateOnly(data.date);
-    if (date < today) throw err('Cannot move a leave to a past date.', 409);
-    if (!isInPlanningDateRange(date, today)) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);
-    const employee = await findEmployeeBasic(data.employee_id);
-    if (!employee) throw err('Employee could not be found.', 404);
-    if (employee.deleted_at) throw err('Employee account is deactivated.', 409);
-    if (data.status !== 'ON_DUTY') ensureLeaveOfficeOpen(await createCalendar(), date, data.status);
+    const { leave, previousEmployeeId } = await runTransaction(async (tx) => {
+        await lockLeaveWrites(tx);
+        const exists = await findLeaveExists(id, tx);
+        ensureLeaveOwnership(ownerId, exists?.employee_id);
+        if (!exists) throw err('Leave could not be found.', 404);
+        const today = toZonedUTCDay(new Date());
+        if (exists.date < today) throw err('Cannot modify past leave.', 409);
+        if (date < today) throw err('Cannot move a leave to a past date.', 409);
+        if (!isInPlanningDateRange(date, today)) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);
 
-    const leave = await updateLeaveRow(id, {
-        employee_id: data.employee_id,
-        note: data.note,
-        date,
-        status: data.status,
+        const employee = await findEmployeeBasic(data.employee_id, tx);
+        if (!employee) throw err('Employee could not be found.', 404);
+        if (employee.deleted_at) throw err('Employee account is deactivated.', 409);
+        if (data.status !== 'ON_DUTY') ensureLeaveOfficeOpen(await createCalendar(), date, data.status);
+        const update = { ...data, date };
+        await ensureLeaveDateAvailable(tx, update, id);
+        return { leave: await updateLeaveRow(id, update, tx), previousEmployeeId: exists.employee_id };
     });
     const shaped = shapeLeave(leave);
 
@@ -279,13 +284,11 @@ export const modifyLeave = async (id: string, data: UpdateLeaveBody): Promise<Sh
         redisRecord.set(LEAVE_KEY(id), shaped, jitter(REDIS_TTL)),
         dropLeavesIdsCache(),
         invalidateLeave(data.employee_id),
-        exists.employee_id !== data.employee_id ? invalidateLeave(exists.employee_id) : Promise.resolve(),
+        previousEmployeeId !== data.employee_id ? invalidateLeave(previousEmployeeId) : Promise.resolve(),
     ]);
 
     return shaped;
 };
-
-export const getLeaveOwner = async (id: string) => findLeaveOwner(id);
 
 export const invalidateLeaveIds = dropLeavesIdsCache;
 

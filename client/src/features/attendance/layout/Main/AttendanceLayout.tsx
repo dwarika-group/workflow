@@ -284,6 +284,7 @@ export default function AttendanceLayout() {
                 <LeaveItemRecord
                     items={filteredLeaves}
                     canWrite={canWrite}
+                    ownEmployeeId={hasAttendance ? selfEmployee?.id : undefined}
                     writeLocked={writeLocked}
                     onModify={handleModifyLeave}
                     onRemove={handleRemoveLeave}

@@ -53,6 +53,7 @@ export interface DisputeItem {
     id: string;
     name: string;
     serial_number: number | null;
+    step_number: number | null;
     source: string;
     planned_at: string;
     status: DisputeStatus;

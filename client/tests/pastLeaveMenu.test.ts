@@ -73,6 +73,23 @@ describe('past leave options', () => {
         expect(html).toContain('<button id="future">');
     });
 
+    it('allows read access users to manage only their own current or future leave', () => {
+        const html = render({
+            canWrite: false,
+            ownEmployeeId: 'employee',
+            items: [
+                leave('past', '2026-11-17'),
+                leave('today', '2026-11-18'),
+                leave('future', '2026-11-19'),
+                { ...leave('other', '2026-11-19'), employee_id: 'someone-else' },
+            ],
+        });
+        expect(html).toContain('<button id="past" disabled="">');
+        expect(html).toContain('<button id="today">');
+        expect(html).toContain('<button id="future">');
+        expect(html).toContain('<button id="other" disabled="">');
+    });
+
     it.each([
         { canWrite: false },
         { writeLocked: true },

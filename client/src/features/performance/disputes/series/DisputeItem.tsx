@@ -10,7 +10,11 @@ export const DisputeItem = memo(function DisputeItem({ item, index }: DisputeIte
             index={index}
             leading={{ kind: 'avatar', icon: <InfoIcon fontSize="small" /> }}
             primaryText={item.source}
-            secondaryText={item.serial_number == null ? item.name : `#${item.serial_number}: ${item.name}`}
+            secondaryText={
+                item.serial_number == null || item.step_number == null
+                    ? item.name
+                    : `#${item.serial_number} — Step ${item.step_number}: ${item.name}`
+            }
             leftChip={{ label: formatShortDate(item.planned_at) }}
             rightChip={{ label: item.status === 'DELAYED' ? 'Delayed' : 'Pending' }}
         />

@@ -16,6 +16,8 @@ interface DateStatusRowsOptions<S extends string> {
     closedWeekdays?: Set<number>;
     closedDates?: Set<string>;
     takenDates?: Set<string>;
+    isDateTaken?: (date: string, status: S) => boolean;
+    blocksLaterRow?: (existing: S, incoming: S) => boolean;
 }
 
 function extractRowErrors(flat: Record<string, string>, singleRow: boolean): Record<number, Record<string, string>> {
@@ -38,6 +40,8 @@ export function useDateStatusRows<S extends string>({
     closedWeekdays,
     closedDates,
     takenDates,
+    isDateTaken,
+    blocksLaterRow,
 }: DateStatusRowsOptions<S>) {
     const rowsApi = useContentDialogRows<DateStatusRow<S>>({
         createRow: () => ({ date: null, status: defaultStatus }),
@@ -79,13 +83,23 @@ export function useDateStatusRows<S extends string>({
         const dateStr = day.format('YYYY-MM-DD');
         return (
             (takenDates?.has(dateStr) ?? false) ||
+            (isDateTaken?.(dateStr, status) ?? false) ||
             (status !== allowClosedDateForStatus &&
                 ((closedWeekdays?.has(day.day()) ?? false) || (closedDates?.has(dateStr) ?? false)))
         );
     };
-    const shouldDisableDateForRow = (index: number, day: Dayjs) =>
-        isUnavailableDate(day, rowsApi.rows[index]?.status ?? defaultStatus) ||
-        rowsApi.rows.some((row, i) => i !== index && row.date?.isSame(day, 'day'));
+    const shouldDisableDateForRow = (index: number, day: Dayjs) => {
+        const status = rowsApi.rows[index]?.status ?? defaultStatus;
+        return (
+            isUnavailableDate(day, status) ||
+            rowsApi.rows.some(
+                (row, i) =>
+                    i !== index &&
+                    row.date?.isSame(day, 'day') &&
+                    (!blocksLaterRow || (i < index && blocksLaterRow(row.status, status))),
+            )
+        );
+    };
 
     const today = dayjs().startOf('day');
     const range = getPlanningDateRange(today);
@@ -101,12 +115,9 @@ export function useDateStatusRows<S extends string>({
     const rangeRowIndex = rowsApi.rows.length - 1;
     const availablePositions = new Map<string, number>();
     if (!singleRow && remainingDates > 0) {
-        const usedDates = new Set(entries.map((row) => row.date?.format('YYYY-MM-DD')));
-        const status = rowsApi.rows[rangeRowIndex]?.status ?? defaultStatus;
         for (let day = planningRange.minDate; !day.isAfter(planningRange.maxDate, 'day'); day = day.add(1, 'day')) {
             const key = day.format('YYYY-MM-DD');
-            if (!usedDates.has(key) && !isUnavailableDate(day, status))
-                availablePositions.set(key, availablePositions.size);
+            if (!shouldDisableDateForRow(rangeRowIndex, day)) availablePositions.set(key, availablePositions.size);
         }
     }
     const shouldDisableRangeEnd = (first: Dayjs, last: Dayjs) =>

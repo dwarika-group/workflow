@@ -209,7 +209,10 @@ it('rejects modifications onto an occupied date and leaves both original records
     createdClosureIds.push(...closures.map(({ id }) => id));
     const employee_id = employee!.id;
     affectedEmployeeIds.add(employee_id);
-    const leaves = await createLeaves(dates.map((date) => ({ date, note, status: 'ON_DUTY', employee_id })));
+    const leaves = await createLeaves([
+        { date: dates[0]!, note, status: 'ON_DUTY', employee_id },
+        { date: dates[1]!, note, status: 'HALF_DAY', employee_id },
+    ]);
     createdLeaveIds.push(...leaves.map(({ id }) => id));
 
     const date = laterOn(dates[1]!);
@@ -225,6 +228,45 @@ it('rejects modifications onto an occupied date and leaves both original records
         date: dates[0],
         status: 'ON_DUTY',
     });
+});
+
+it('allows multiple On Duty entries and keeps them alongside half-day leave and office closures', async () => {
+    const [employee] = await pickEmployees(1);
+    const date = new Date('2099-11-18T00:00:00.000Z');
+    const note = 'Timetable status compatibility';
+    const employee_id = employee!.id;
+    affectedEmployeeIds.add(employee_id);
+    const entry = { date, note, employee_id };
+    const leaves = await createLeaves([
+        { ...entry, status: 'ON_DUTY' },
+        { ...entry, status: 'HALF_DAY' },
+        { ...entry, status: 'ON_DUTY' },
+    ]);
+    createdLeaveIds.push(...leaves.map(({ id }) => id));
+    await expect(createLeaves([{ ...entry, status: 'LEAVE' }])).rejects.toMatchObject({ code: 409 });
+
+    const { closures, purgedLeaves, convertedLeaves } = await createClosures([{ date, note, status: 'HALF_DAY' }]);
+    createdClosureIds.push(closures[0]!.id);
+    expect(purgedLeaves).toEqual([]);
+    expect(convertedLeaves).toEqual([]);
+    const full = await modifyClosure(closures[0]!.id, { date, note, status: 'CLOSED' });
+    expect(full.purgedLeaves.map(({ id }) => id)).toEqual([leaves[1]!.id]);
+    expect(await prisma.timetableLeave.count({ where: { date, employee_id, status: 'ON_DUTY' } })).toBe(2);
+    const [onDuty] = await createLeaves([{ ...entry, status: 'ON_DUTY' }]);
+    createdLeaveIds.push(onDuty!.id);
+    await expect(createLeaves([{ ...entry, status: 'HALF_DAY' }])).rejects.toMatchObject({ code: 409 });
+});
+
+it('blocks half-day leave and On Duty after a full leave is entered', async () => {
+    const [employee] = await pickEmployees(1);
+    const employee_id = employee!.id;
+    affectedEmployeeIds.add(employee_id);
+    const entry = { date: new Date('2099-11-18T00:00:00.000Z'), note: 'Full day leave conflict', employee_id };
+    const [leave] = await createLeaves([{ ...entry, status: 'LEAVE' }]);
+    createdLeaveIds.push(leave!.id);
+    for (const status of ['HALF_DAY', 'ON_DUTY'] as const) {
+        await expect(createLeaves([{ ...entry, status }])).rejects.toMatchObject({ code: 409 });
+    }
 });
 
 it('blocks creating and postponing Checklist tasks on full leave and closure dates', async () => {

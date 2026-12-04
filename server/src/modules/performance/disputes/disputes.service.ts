@@ -37,7 +37,7 @@ export const listDisputes = async (
 
     const cached = await redisRecord.get(cacheKey);
     const cachedItems = cached ? (JSON.parse(cached) as ShapedDispute[]) : null;
-    const items = cachedItems?.every((item) => 'serial_number' in item)
+    const items = cachedItems?.every((item) => 'step_number' in item)
         ? cachedItems
         : await singleFlight(cacheKey, async () => {
               const result = await buildDisputes(employeeId, start, endOfDay);

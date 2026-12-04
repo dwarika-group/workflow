@@ -5,7 +5,7 @@ import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useDialogSourceSync } from 'components';
 import { useDateStatusRows } from 'features/timetables/shared/dialog/DateStatusRows';
 import { flattenFieldErrors } from 'utils/fieldErrors';
-import { MIN_NOTE_CHARS } from './LeaveDialog.model';
+import { blocksLeaveStatus, MIN_NOTE_CHARS } from './LeaveDialog.model';
 import type { LeaveDialogProps, LeaveSnapshot, LeaveStatus } from './LeaveDialog.types';
 
 export function useLeaveDialogViewModel({
@@ -34,15 +34,12 @@ export function useLeaveDialogViewModel({
 >) {
     const [employee, setEmployee] = useState<Employee | null>(null);
     const [note, setNote] = useState('');
-    const takenDates = useMemo(() => {
-        if (!employee) return new Set<string>();
+    const employeeLeaves = useMemo(() => {
+        if (!employee) return [];
         const editingId = singleRow ? initialData?.id : undefined;
-        return new Set(
-            existingLeaves
-                .filter((leave) => leave.employee_id === employee.id && leave.id !== editingId)
-                .map((leave) => leave.date),
-        );
+        return existingLeaves.filter((leave) => leave.employee_id === employee.id && leave.id !== editingId);
     }, [employee, existingLeaves, singleRow, initialData]);
+    const frozenLeaves = useFrozenWhileOpen(employeeLeaves, isOpen);
     const frozenCalendar = useFrozenWhileOpen({ closedWeekdays, closedDates }, isOpen);
     const frozenSingleRow = useFrozenWhileOpen(singleRow, isOpen);
     const dateRows = useDateStatusRows<LeaveStatus>({
@@ -50,7 +47,9 @@ export function useLeaveDialogViewModel({
         singleRow: frozenSingleRow,
         allowClosedDateForStatus: 'ON_DUTY',
         ...frozenCalendar,
-        takenDates: useFrozenWhileOpen(takenDates, isOpen),
+        isDateTaken: (date, status) =>
+            frozenLeaves.some((leave) => leave.date === date && blocksLeaveStatus(leave.status, status)),
+        blocksLaterRow: blocksLeaveStatus,
     });
     const { rowsApi } = dateRows;
     const [errors, setErrors] = useState({ employee: false, note: false });

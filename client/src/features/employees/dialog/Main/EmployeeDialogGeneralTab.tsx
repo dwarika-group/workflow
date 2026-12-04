@@ -3,7 +3,6 @@ import CameraIcon from '@mui/icons-material/CameraAltTwoTone';
 import DeleteDocIcon from '@mui/icons-material/DeleteTwoTone';
 import { LocalizationProvider, TimeField } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { pickersInputBaseClasses } from '@mui/x-date-pickers/PickersTextField';
 import dayjs, { TIMEZONE } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { EmployeeAvatar, TooltipButton, SectionLabel, SettingToggleRow } from 'components';
@@ -308,7 +307,15 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                         gap: APP_SPACING,
                     }}
                 >
-                    <Box data-field="start_time">
+                    <Box
+                        data-field="start_time"
+                        sx={{
+                            '& .MuiPickersInputBase-sectionsContainer': {
+                                flex: '0 0 auto',
+                                width: 'max-content',
+                            },
+                        }}
+                    >
                         <LocalizationProvider dateAdapter={AdapterDayjs}>
                             <TimeField
                                 ampm={false}
@@ -332,12 +339,6 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                                         ),
                                         slotProps: {
                                             input: {
-                                                sx: {
-                                                    [`& .${pickersInputBaseClasses.sectionsContainer}`]: {
-                                                        flex: '0 0 auto',
-                                                        width: 'auto',
-                                                    },
-                                                },
                                                 endAdornment: (
                                                     <InputAdornment
                                                         position="end"

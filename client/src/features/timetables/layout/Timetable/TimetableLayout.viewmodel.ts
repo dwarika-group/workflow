@@ -352,7 +352,7 @@ export function useTimetableLayoutViewModel() {
             { leaves, closures: [] },
             (date) => {
                 const status = statusByDate.get(date);
-                return date >= todayKey || status === 'CLOSED' ? status : undefined;
+                return status === 'CLOSED' ? status : undefined;
             },
             entries.reduce((earliest, entry) => (entry.date < earliest ? entry.date : earliest), todayKey),
         );
@@ -459,7 +459,7 @@ export function useTimetableLayoutViewModel() {
         pendingClosureAdd.add(id);
         const updateCascade = previewOfficeDayCascade(
             { leaves, closures: [] },
-            (date) => (date === entry.date ? entry.status : undefined),
+            (date) => (date === entry.date && entry.status === 'CLOSED' ? entry.status : undefined),
             dayjs().format('YYYY-MM-DD'),
         );
         applyOfficeDayCascade(updateCascade);

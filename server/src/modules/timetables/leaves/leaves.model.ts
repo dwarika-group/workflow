@@ -13,9 +13,15 @@ export const runTransaction = <T>(fn: (tx: Client) => Promise<T>): Promise<T> =>
 export const lockLeaveWrites = (client: Client) =>
     client.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('timetable-leave'))::text`;
 
-export async function ensureLeaveDateAvailable(client: Client, date: Date, employee_id: string, excludeId?: string) {
+export async function ensureLeaveDateAvailable(client: Client, data: UpdateLeaveBody, excludeId?: string) {
+    const { date, employee_id, status } = data;
     const existing = await client.timetableLeave.findFirst({
-        where: { date, employee_id, ...(excludeId && { id: { not: excludeId } }) },
+        where: {
+            date,
+            employee_id,
+            status: { in: status === 'LEAVE' ? ['LEAVE', 'HALF_DAY'] : ['LEAVE'] },
+            ...(excludeId && { id: { not: excludeId } }),
+        },
         select: { id: true },
     });
     if (existing) throw err('A leave record already exists for this employee on this date.', 409);
@@ -45,32 +51,16 @@ export const createLeaveRow = (
     client: Client = prisma,
 ): Promise<LeaveRow> => client.timetableLeave.create({ data, select: LEAVE_LIST_SELECT });
 
-export const findLeaveForWithdraw = (id: string) =>
-    prisma.timetableLeave.findUnique({
+export const deleteLeaveRow = (id: string, client: Client) => client.timetableLeave.delete({ where: { id } });
+
+export const findLeaveExists = (id: string, client: Client) =>
+    client.timetableLeave.findUnique({
         where: { id },
         select: { id: true, employee_id: true, date: true },
     });
 
-export const deleteLeaveRow = (id: string) => prisma.timetableLeave.delete({ where: { id } });
-
-export const findLeaveExists = (id: string) =>
-    prisma.timetableLeave.findUnique({
-        where: { id },
-        select: { id: true, employee_id: true, date: true },
-    });
-
-export const updateLeaveRow = (id: string, data: UpdateLeaveBody): Promise<LeaveRow> =>
-    runTransaction(async (tx) => {
-        await lockLeaveWrites(tx);
-        await ensureLeaveDateAvailable(tx, data.date, data.employee_id, id);
-        return tx.timetableLeave.update({ where: { id }, data, select: LEAVE_LIST_SELECT });
-    });
-
-export const findLeaveOwner = (id: string) =>
-    prisma.timetableLeave.findUnique({
-        where: { id },
-        select: { employee_id: true },
-    });
+export const updateLeaveRow = (id: string, data: UpdateLeaveBody, client: Client): Promise<LeaveRow> =>
+    client.timetableLeave.update({ where: { id }, data, select: LEAVE_LIST_SELECT });
 
 export const findLeavesByDateAndStatus = (
     start: Date,

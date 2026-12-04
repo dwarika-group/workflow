@@ -147,6 +147,17 @@ describe('past leave changes', () => {
         expectNoMutation();
     });
 
+    it('lets a scoped employee change only their own current or future leave', async () => {
+        const ownerId = 'original-employee';
+        const ownBody = { ...body('2026-11-19'), employee_id: ownerId };
+        await expect(service.modifyLeave('leave', ownBody, 'other-employee')).rejects.toMatchObject({ code: 403 });
+        await expect(service.modifyLeave('leave', body(), ownerId)).rejects.toMatchObject({ code: 403 });
+        await expect(service.deleteLeave('leave', 'other-employee')).rejects.toMatchObject({ code: 403 });
+        expectNoMutation();
+        await expect(service.modifyLeave('leave', ownBody, ownerId)).resolves.toMatchObject({ employee_id: ownerId });
+        await expect(service.deleteLeave('leave', ownerId)).resolves.toBeUndefined();
+    });
+
     it('locks yesterday as soon as the configured timezone crosses midnight', async () => {
         vi.setSystemTime(new Date('2026-11-18T18:30:00.000Z'));
 

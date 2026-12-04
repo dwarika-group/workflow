@@ -133,8 +133,8 @@ export const createClosures = async (items: CreateClosureItem[], employeeId: str
 
     const purgeResults = await Promise.all(
         shapedClosures.map((c) =>
-            c.status === 'CLOSED' || c.status === 'HALF_DAY'
-                ? purgeLeavesByDate(c.date, c.status, { includePast: c.status === 'CLOSED' })
+            c.status === 'CLOSED'
+                ? purgeLeavesByDate(c.date, 'CLOSED', { includePast: true })
                 : Promise.resolve(EMPTY_PURGE),
         ),
     );
@@ -174,11 +174,7 @@ export const modifyClosure = async (id: string, data: UpdateClosureBody): Promis
     const shaped = shapeClosure(closure);
 
     const [leaveResult] = await Promise.all([
-        shaped.status === 'CLOSED'
-            ? purgeLeavesByDate(shaped.date, 'CLOSED')
-            : shaped.status === 'HALF_DAY'
-              ? purgeLeavesByDate(shaped.date, 'HALF_DAY')
-              : Promise.resolve(EMPTY_PURGE),
+        shaped.status === 'CLOSED' ? purgeLeavesByDate(shaped.date, 'CLOSED') : Promise.resolve(EMPTY_PURGE),
         redisRecord.set(CLOSURE_KEY(id), shaped, jitter(REDIS_TTL)),
         dropClosuresIdsCache(),
         invalidateOffice(),

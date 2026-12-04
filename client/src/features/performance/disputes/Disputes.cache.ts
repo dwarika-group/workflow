@@ -10,8 +10,10 @@ interface DisputesRecord {
     updated_at: number;
 }
 
-export const getCachedDisputes = async (ownerId: string, key: string) =>
-    (await getRecord<DisputesRecord>(ownerId, STORE, key))?.disputes;
+export const getCachedDisputes = async (ownerId: string, key: string) => {
+    const items = (await getRecord<DisputesRecord>(ownerId, STORE, key))?.disputes;
+    return items?.every((item) => 'step_number' in item) ? items : undefined;
+};
 
 export const cacheDisputes = (ownerId: string, key: string, disputes: DisputeItem[]) =>
     putRecord<DisputesRecord>(ownerId, STORE, { id: key, disputes });

@@ -77,7 +77,7 @@ The report is a stack of cards.
 
 - The ring is full at 0%.
 - It empties as the score drops toward −100%.
-- A score of 0% (after rounding) shows a green ring with a green trophy icon instead of a number.
+- An exact score of 0% shows a green ring with a green trophy icon instead of a number.
 - Any other score shows its percentage in red, rounded to a whole number.
 
 Each card has four checkpoints.
@@ -131,10 +131,10 @@ On both cards, a checklist task is on time if it is completed by the end of its 
 Both cards use the same calculation.
 
 ```
-score = ((completed + delayed − total) / total) × 100
+score = (((completed + delayed) / total + completed / (completed + delayed)) / 2) × 100 − 100
 ```
 
-The score stays between **−100** and **0**. For example, two tasks completed on time, two delayed and one pending give a score of **−20%**. An empty card shows **−100%**.
+The two rates count equally. With two tasks completed on time, two completed late and one pending, the completion rate is 80% and the on-time rate among finished tasks is 50%. Averaging them gives 65%, so the score is **−35%**. A card with no tasks or no finished tasks shows **−100%**.
 
 For the grade, the app adds the scores for the cards that contain tasks. A period with no tasks in either card starts at **−100**. Attendance and discredit deductions are then applied.
 
@@ -219,5 +219,5 @@ Scores are not rounded before the grade is chosen. So the bands run without gaps
 
 | Grade | What it means |
 | --- | --- |
-| **A+** | A perfect score of **0**. This needs at least one task planned for the period, all of them completed, and no attendance or discredit deductions. |
+| **A+** | A perfect score of **0**. This needs at least one task planned for the period, all of them completed on time, and no attendance or discredit deductions. |
 | **E−** | Near-zero completion, or heavy penalty deductions. |

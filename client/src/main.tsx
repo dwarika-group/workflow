@@ -31,7 +31,7 @@ const AttendanceLayout = lazy(() => import('./features/attendance').then((m) => 
 const EmployeeLayout = lazy(() => import('./features/employees').then((m) => ({ default: m.EmployeeLayout })));
 const BroadcastLayout = lazy(() => import('./features/broadcasts').then((m) => ({ default: m.BroadcastLayout })));
 const TimetableLayout = lazy(() => import('./features/timetables').then((m) => ({ default: m.TimetableLayout })));
-const GuidebookLayout = lazy(() => import('./features/guidebook').then((m) => ({ default: m.GuidebookLayout })));
+const GuidebooksLayout = lazy(() => import('./features/guidebooks').then((m) => ({ default: m.GuidebooksLayout })));
 
 installTouchDrag();
 
@@ -138,10 +138,10 @@ function ModulePages() {
                     )}
                 </Box>
             )}
-            {shouldMount('GUIDEBOOK') && (
-                <Box sx={pageSx(page === 'GUIDEBOOK')}>
+            {shouldMount('GUIDEBOOKS') && (
+                <Box sx={pageSx(page === 'GUIDEBOOKS')}>
                     <Suspense fallback={modulePlaceholder}>
-                        <GuidebookLayout key={user?.id} />
+                        <GuidebooksLayout key={user?.id} />
                     </Suspense>
                 </Box>
             )}

@@ -62,7 +62,7 @@ export default function AppBarLayout() {
         mainMenuOpen,
         noteMenuOpen,
         query,
-        hint,
+        searchPlaceholder,
         searchEnabled,
         filtersEnabled,
         filtersPersistent,
@@ -98,7 +98,7 @@ export default function AppBarLayout() {
             <StyledInputBase
                 inputRef={inputRef}
                 disabled={!searchEnabled}
-                placeholder={searchEnabled ? hint : 'Search is unavailable…'}
+                placeholder={searchPlaceholder}
                 value={searchEnabled ? query : ''}
                 onChange={(e) => {
                     setQuery(e.target.value);

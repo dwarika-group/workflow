@@ -9,7 +9,7 @@ describe('which modules stay mounted', () => {
 
     it('unmounts any other module once you leave it', () => {
         expect(shouldMountModule('PIPELINES', 'CHAINLISTS', [])).toBe(false);
-        expect(shouldMountModule('GUIDEBOOK', 'CHAINLISTS', [])).toBe(false);
+        expect(shouldMountModule('GUIDEBOOKS', 'CHAINLISTS', [])).toBe(false);
     });
 
     it('keeps Employees and Timetables mounted whatever is open', () => {

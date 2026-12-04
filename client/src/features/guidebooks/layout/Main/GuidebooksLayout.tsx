@@ -2,11 +2,11 @@ import { MarkdownEditor, OptionMenu } from 'components';
 import { VirtualizedGrid } from 'layouts';
 import { PageLayout } from 'layouts/PageLayout';
 import { ContentDialog } from 'components';
-import { GuidebookItem } from 'features/guidebook/series/Main';
-import { GRID_MIN } from './GuidebookLayout.model';
-import { useGuidebookViewModel } from './GuidebookLayout.viewmodel';
+import { GuidebooksItem } from 'features/guidebooks/series/Main';
+import { GRID_MIN } from './GuidebooksLayout.model';
+import { useGuidebooksViewModel } from './GuidebooksLayout.viewmodel';
 
-export default function GuidebookLayout() {
+export default function GuidebooksLayout() {
     const {
         tabs,
         tab,
@@ -20,7 +20,7 @@ export default function GuidebookLayout() {
         handleMenuClick,
         handleMenuOpen,
         closePreview,
-    } = useGuidebookViewModel();
+    } = useGuidebooksViewModel();
 
     return (
         <>
@@ -45,7 +45,7 @@ export default function GuidebookLayout() {
                     minItemWidth={GRID_MIN}
                     getKey={(guide) => guide.key}
                     renderItem={(guide, index) => (
-                        <GuidebookItem
+                        <GuidebooksItem
                             key={guide.key}
                             item={guide}
                             index={index}

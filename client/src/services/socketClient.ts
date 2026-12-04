@@ -247,22 +247,11 @@ interface SocketAttendanceRecord {
     created_at: string;
 }
 
-interface SocketAttendanceDevice {
-    id: string;
-    name: string;
-    serial_number: string;
-    mac_address: string;
-    wifi_ssid: string;
-    wifi_password: string;
-    timezone: string;
-    created_at: string;
-}
-
 export interface ServerToClientEvents {
     'employees:pin:modify': (data: { locked_at: string } | PinRemoval) => void;
     'attendance:records:create': (data: { record: SocketAttendanceRecord }) => void;
-    'attendance:device:create': (data: { device: SocketAttendanceDevice }) => void;
-    'attendance:device:modify': (data: { device: SocketAttendanceDevice }) => void;
+    'attendance:device:create': (data: { id: string }) => void;
+    'attendance:device:modify': (data: { id: string }) => void;
     'attendance:device:remove': (data: { id: string }) => void;
     'employees:note:modify': (data: { content: string }) => void;
     'employees:create': (data: { employee: SocketEmployee }) => void;

@@ -1,4 +1,4 @@
-export interface GuidebookItemData {
+export interface GuidebooksItemData {
     key: string;
     title: string;
     description: string;
@@ -7,8 +7,8 @@ export interface GuidebookItemData {
     type: 'basics' | 'others' | 'changelog';
 }
 
-export interface GuidebookItemProps {
-    item: GuidebookItemData;
+export interface GuidebooksItemProps {
+    item: GuidebooksItemData;
     index?: number;
     isMenuOpen: boolean;
     onMenuOpen: (key: string, anchor: HTMLElement) => void;

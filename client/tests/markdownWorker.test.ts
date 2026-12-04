@@ -39,7 +39,7 @@ const viaTree = (markdown: string) => renderToStaticMarkup(renderMarkdownTree(pa
 const viaWorkerRoundTrip = (markdown: string) =>
     renderToStaticMarkup(renderMarkdownTree(structuredClone(parseMarkdown(markdown)), components));
 
-const guidesDir = join(__dirname, '../src/features/guidebook/assets');
+const guidesDir = join(__dirname, '../src/features/guidebooks/assets');
 const guides = readdirSync(guidesDir)
     .filter((file) => file.endsWith('.md'))
     .map((file) => ({ file, markdown: readFileSync(join(guidesDir, file), 'utf8') }));

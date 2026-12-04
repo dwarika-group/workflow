@@ -19,6 +19,7 @@ import { mergeById } from 'utils/pagination';
 import type { Employee } from 'providers/EmployeeProvider';
 import { PerformanceService, mapDiscredit } from 'features/performance/shared/service/PerformanceService';
 import type { PerformanceResult, DiscreditItem } from 'features/performance/shared/service/PerformanceService';
+import { cacheDisputes, getCachedDisputes } from 'features/performance/disputes/Disputes.cache';
 import { getCachedAnalyze, cacheAnalyze, analyzeKey } from 'features/performance/analyze/Analyze.cache';
 import {
     getCachedDiscredits,
@@ -188,15 +189,33 @@ export function useAnalyzeLayoutViewModel() {
     );
 
     const fetchDisputes = useCallback(
-        (emp: Employee, rng: RangeOption, dt: Dayjs, page = 1) => {
+        (emp: Employee, rng: RangeOption, dt: Dayjs, page = 1, useCached = true) => {
             const key = `${emp.id}:${rng.value}:${dt.toISOString()}`;
             const request = ++disputesRequestRef.current;
+            const owner = ownerIdRef.current;
+            let receivedFreshPage = false;
+            if (owner && page === 1 && useCached) {
+                void getCachedDisputes(owner, key).then((cached) => {
+                    if (
+                        !cached ||
+                        receivedFreshPage ||
+                        request !== disputesRequestRef.current ||
+                        ownerIdRef.current !== owner
+                    )
+                        return;
+                    setDisputes((prev) =>
+                        prev?.key === key ? prev : { key, disputes: cached, page: 1, hasNext: false },
+                    );
+                });
+            }
             return PerformanceService.listDisputes(
                 { employeeId: emp.id, range: rng.value, date: dt.toISOString() },
                 page,
             )
                 .then((result) => {
-                    if (request !== disputesRequestRef.current) return;
+                    if (request !== disputesRequestRef.current || ownerIdRef.current !== owner) return;
+                    receivedFreshPage = true;
+                    if (owner && page === 1) void cacheDisputes(owner, key, result.disputes);
                     setDisputes((prev) => ({
                         key,
                         disputes:
@@ -224,7 +243,7 @@ export function useAnalyzeLayoutViewModel() {
     useEffect(() => {
         if (page !== 'PERFORMANCE' || tab === 'LEADERBOARD' || !employee) return;
         const key = `${employee.id}:${range.value}:${date.toISOString()}`;
-        if (disputes?.key === key) return;
+        if (tab !== 'DISPUTES' && disputes?.key === key) return;
         fetchDisputes(employee, range, date, 1);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, tab, employee?.id, range.value, date, fetchDisputes]);
@@ -270,9 +289,9 @@ export function useAnalyzeLayoutViewModel() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, tab, employee?.id, fetchDiscredits]);
 
-    const stateRef = useRef({ employee, range, date, hasWriteAccess, selfEmployee });
+    const stateRef = useRef({ employee, range, date, tab, hasWriteAccess, selfEmployee });
     useEffect(() => {
-        stateRef.current = { employee, range, date, hasWriteAccess, selfEmployee };
+        stateRef.current = { employee, range, date, tab, hasWriteAccess, selfEmployee };
     });
 
     const reconnectTick = useSocketReconnectTick();
@@ -284,6 +303,7 @@ export function useAnalyzeLayoutViewModel() {
             employee: current,
             range: rng,
             date: dt,
+            tab: activeTab,
             hasWriteAccess: mayViewOthers,
             selfEmployee: self,
         } = stateRef.current;
@@ -291,9 +311,11 @@ export function useAnalyzeLayoutViewModel() {
         const emp = mayViewOthers || !self || current.id === self.id ? current : self;
         if (emp !== current) setEmployee(emp);
         doFetch(emp, rng, dt);
+        if (activeTab === 'DISPUTES') void fetchDisputes(emp, rng, dt, 1, false);
+        else setDisputes(null);
         fetchedDiscreditIdsRef.current.delete(emp.id);
         fetchDiscredits(emp.id);
-    }, [page, reconnectTick, doFetch, fetchDiscredits]);
+    }, [page, reconnectTick, doFetch, fetchDiscredits, fetchDisputes]);
 
     const refreshReportAfterDiscredit = (employeeId: string) => {
         const current = stateRef.current;

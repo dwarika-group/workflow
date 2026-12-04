@@ -46,6 +46,7 @@ import {
     canSeeProject,
     DEFAULT_TIMELINE_TABS,
     MAX_TIMELINE_TABS,
+    WORKSPACE_TAB,
     WORKSPACE_TAB_ID,
     ALL_TAB_IDS,
     timelineTabId,
@@ -281,7 +282,7 @@ export function useChainlistsLayoutViewModel() {
     const timelineShowing = isTimelineTab && !!currentTimelineState?.selectedProject;
     const workspaceShowing = tab === WORKSPACE_TAB_ID && !!workspaceState?.selectedBlueprint;
     const activeShowing = isTimelineTab ? timelineShowing : workspaceShowing;
-    const hintForTab = activeShowing ? (tabs.find((t) => t.id === tab)?.hint ?? '') : '';
+    const hintForTab = tabs.find((t) => t.id === tab)?.hint ?? WORKSPACE_TAB.hint;
     const searchEnabledForTab = activeShowing;
 
     if (page === 'CHAINLISTS') {

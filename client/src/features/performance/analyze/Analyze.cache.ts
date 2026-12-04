@@ -11,7 +11,8 @@ interface AnalyzeRecord extends PerformanceResult {
     updated_at: number;
 }
 
-export const analyzeKey = (employeeId: string, range: string, date: string): string => `${employeeId}:${range}:${date}`;
+export const analyzeKey = (employeeId: string, range: string, date: string): string =>
+    `${employeeId}:completion-timeliness:${range}:${date}`;
 
 export async function getCachedAnalyze(
     ownerId: string,

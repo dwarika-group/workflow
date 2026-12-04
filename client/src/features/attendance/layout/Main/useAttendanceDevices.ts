@@ -6,7 +6,7 @@ import { useIdSet } from 'hooks/useIdSet';
 import { useContentDialogServerErrors } from 'components';
 import { AttendanceService, isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
 import { withCreatedDevice, withPendingDevice, withSavedDevice } from 'features/attendance/devices/deviceList.model';
-import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
+import type { AttendanceDevice, AttendanceDeviceOption } from 'features/attendance/shared/service/AttendanceService';
 import type { DeviceInitialForm, DevicePendingChange } from 'features/attendance/devices/dialog/Device';
 import { jsonEqual, replaceByIdStable } from 'utils/pagination';
 import {
@@ -23,6 +23,7 @@ import { failureMessage } from 'services/apiClient';
 
 export function useAttendanceDevices({
     page,
+    canManageDevices,
     ownerId,
     currentDeviceIdRef,
     onCurrentDeviceRemoved,
@@ -30,6 +31,7 @@ export function useAttendanceDevices({
     setBusyMode,
 }: {
     page: ModuleId;
+    canManageDevices: boolean;
     ownerId: string | null;
     currentDeviceIdRef: RefObject<string | null>;
     onCurrentDeviceRemoved: () => void;
@@ -37,8 +39,14 @@ export function useAttendanceDevices({
     setBusyMode: () => () => void;
 }) {
     const [deviceOptions, setDeviceOptions] = useState<AttendanceDevice[]>([]);
+    const [recordDeviceOptions, setRecordDeviceOptions] = useState<AttendanceDeviceOption[]>([]);
+    const [deviceRevision, setDeviceRevision] = useState(0);
     const pendingDevices = useIdSet();
-    const hasFreshDevicesRef = useRef(false);
+    const pendingDeviceIdsRef = useRef(pendingDevices.ids);
+    useEffect(() => {
+        pendingDeviceIdsRef.current = pendingDevices.ids;
+    }, [pendingDevices.ids]);
+    const freshDeviceOwnerRef = useRef<string | null>(null);
     const ownerIdRef = useRef(ownerId);
     useEffect(() => {
         ownerIdRef.current = ownerId;
@@ -97,50 +105,56 @@ export function useAttendanceDevices({
         if (!ownerId) return;
         let cancelled = false;
         getCachedDevices(ownerId).then((cached) => {
-            if (cancelled || hasFreshDevicesRef.current || cached.length === 0) return;
-            startTransition(() => setDeviceOptions(cached));
+            if (cancelled || freshDeviceOwnerRef.current === ownerId || cached.length === 0) return;
+            startTransition(() => setRecordDeviceOptions(cached));
         });
         return () => {
             cancelled = true;
         };
     }, [ownerId]);
 
-    useEffect(() => {
-        if (page !== 'ATTENDANCE') return;
-        AttendanceService.listDevices()
-            .then((list) => {
-                hasFreshDevicesRef.current = true;
-                startTransition(() => setDeviceOptions((prev) => replaceByIdStable(prev, list, jsonEqual)));
-                if (ownerIdRef.current) void reconcileCachedDevices(ownerIdRef.current, list);
-            })
-            .catch(() => {});
-    }, [page]);
-
     const reconnectTick = useSocketReconnectTick();
     useEffect(() => {
-        if (page !== 'ATTENDANCE' || reconnectTick === 0) return;
-        AttendanceService.listDevices()
-            .then((list) => {
-                startTransition(() => setDeviceOptions((prev) => replaceByIdStable(prev, list, jsonEqual)));
-                if (ownerIdRef.current) void reconcileCachedDevices(ownerIdRef.current, list);
-            })
-            .catch(() => {});
-    }, [page, reconnectTick]);
+        if (page !== 'ATTENDANCE' || !ownerId) return;
+        let cancelled = false;
+        const load = async () => {
+            const devices = canManageDevices ? await AttendanceService.listDevices() : null;
+            const options = devices ?? (await AttendanceService.listRecordDeviceOptions());
+            if (cancelled) return;
+            freshDeviceOwnerRef.current = ownerId;
+            startTransition(() => {
+                setRecordDeviceOptions(options.map(({ id, name, timezone }) => ({ id, name, timezone })));
+                setDeviceOptions((prev) => {
+                    if (!devices) return [];
+                    const pending = pendingDeviceIdsRef.current;
+                    const confirmed = replaceByIdStable(prev, devices, jsonEqual);
+                    const queuedById = new Map(
+                        prev.filter((device) => pending.has(device.id)).map((device) => [device.id, device]),
+                    );
+                    const unsaved = prev.filter(({ id }) => isTempDeviceId(id));
+                    return confirmed
+                        .reduce(withCreatedDevice, unsaved)
+                        .map((device) => queuedById.get(device.id) ?? device);
+                });
+            });
+            void reconcileCachedDevices(ownerId, options);
+        };
+        void load().catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [page, ownerId, canManageDevices, reconnectTick, deviceRevision]);
 
     useSocketEvents(
         {
-            'attendance:device:create': ({ device: dev }) => {
-                setDeviceOptions((prev) => withCreatedDevice(prev, dev));
-                if (ownerIdRef.current) void cacheDevice(ownerIdRef.current, dev);
-            },
-            'attendance:device:modify': ({ device: dev }) => {
-                setDeviceOptions((prev) => prev.map((d) => (d.id === dev.id ? dev : d)));
-                if (ownerIdRef.current) void cacheDevice(ownerIdRef.current, dev);
-            },
+            'attendance:device:create': () => setDeviceRevision((revision) => revision + 1),
+            'attendance:device:modify': () => setDeviceRevision((revision) => revision + 1),
             'attendance:device:remove': ({ id }) => {
                 setDeviceOptions((prev) => prev.filter((d) => d.id !== id));
+                setRecordDeviceOptions((prev) => prev.filter((d) => d.id !== id));
                 if (currentDeviceIdRef.current === id) onCurrentDeviceRemoved();
                 if (ownerIdRef.current) void removeCachedDevice(ownerIdRef.current, id);
+                setDeviceRevision((revision) => revision + 1);
             },
         },
         [],
@@ -264,6 +278,7 @@ export function useAttendanceDevices({
             setPendingBleDevice(device);
             setDeviceDialogMode('edit');
             setDeviceDialogTarget(dev);
+            setDeviceDialogCreateData(null);
             setDeviceDialogOpen(true);
             deviceServerErrors.clear();
         } catch {
@@ -783,7 +798,8 @@ export function useAttendanceDevices({
     };
 
     return {
-        deviceOptions,
+        deviceOptions: canManageDevices ? deviceOptions : [],
+        reportDeviceOptions: canManageDevices && deviceOptions.length ? deviceOptions : recordDeviceOptions,
         pendingDeviceIds: pendingDevices.ids,
         handleDevicePending,
         deviceDialogOpen,

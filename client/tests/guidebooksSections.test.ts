@@ -1,26 +1,31 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import guidebooks from 'features/guidebook/assets';
+import guidebooks from 'features/guidebooks/assets';
 import { TABS as attendanceTabs } from 'features/attendance/layout/Main/AttendanceLayout.model';
-import { buildGuides } from 'features/guidebook/layout/Main/GuidebookLayout.model';
-import { getGuidebookSections } from 'features/guidebook/layout/Main/GuidebookSections.model';
+import { buildGuides } from 'features/guidebooks/layout/Main/GuidebooksLayout.model';
+import { getGuidebooksSections } from 'features/guidebooks/layout/Main/GuidebooksSections.model';
 
-describe('guidebook submodules', () => {
+describe('guidebooks submodules', () => {
     it('uses the Attendance tab labels and icons for the separate Attendance guides', () => {
-        expect(getGuidebookSections('ATTENDANCE')).toEqual(
-            attendanceTabs.map((tab) => ({ ...tab, file: `attendance-${tab.id.toLowerCase()}.md` })),
+        expect(getGuidebooksSections('ATTENDANCE')).toEqual(
+            attendanceTabs.map(({ id, label, icon }) => ({
+                id,
+                label,
+                icon,
+                file: `attendance-${id.toLowerCase()}.md`,
+            })),
         );
     });
 
     it('has an asset for every menu entry and a full guide for cards without submodules', () => {
         for (const guide of guidebooks) {
-            const sections = getGuidebookSections(guide.key);
+            const sections = getGuidebooksSections(guide.key);
             const files = sections.length ? sections.map(({ file }) => file) : [guide.file];
             expect(new Set(files).size).toBe(files.length);
 
             for (const file of files) {
                 expect(file).toBeTruthy();
-                const asset = new URL(`../src/features/guidebook/assets/${file}`, import.meta.url);
+                const asset = new URL(`../src/features/guidebooks/assets/${file}`, import.meta.url);
                 const content = readFileSync(asset, 'utf-8').trim();
                 expect(content).not.toBe('');
                 if (guide.type === 'changelog') expect(content.match(/^- /gm)).toHaveLength(guide.changes!);
@@ -47,12 +52,23 @@ describe('guidebook submodules', () => {
             { module: 'EMPLOYEES', type: 'WRITE' },
         ]);
         expect(guides.filter(({ type }) => type === 'others').map(({ key, count }) => [key, count])).toEqual([
-            ['ATTENDANCE', 3],
+            ['ATTENDANCE', 2],
             ['EMPLOYEES', 2],
         ]);
     });
 
-    it('lists Checklists and Employees under Others and dates every guidebook December 4', () => {
+    it.each([
+        ['ATTENDANCE', 'DEVICES'],
+        ['CHECKLISTS', 'DELEGATED'],
+    ] as const)('only shows %s/%s with write access', (module, id) => {
+        expect(getGuidebooksSections(module, [{ module, type: 'READ' }]).map((section) => section.id)).not.toContain(
+            id,
+        );
+        expect(getGuidebooksSections(module, [{ module, type: 'WRITE' }]).map((section) => section.id)).toContain(id);
+        expect(getGuidebooksSections(module, [])).toEqual([]);
+    });
+
+    it('lists Checklists and Employees under Others and dates every guidebooks December 4', () => {
         for (const guide of guidebooks.filter(({ type }) => type !== 'changelog')) {
             expect(guide.date).toBe('04-12-2026');
         }

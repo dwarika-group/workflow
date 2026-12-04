@@ -8,29 +8,31 @@ import { useMyPermissions } from 'providers/AuthProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import indexData from 'features/guidebook/assets/index';
+import indexData from 'features/guidebooks/assets/index';
 import { readTabId } from 'utils/tabs';
-import { buildGuides, rawModules, TABS } from './GuidebookLayout.model';
-import { getGuidebookSections } from './GuidebookSections.model';
-import type { MenuState, GuideEntry } from './GuidebookLayout.types';
+import { buildGuides, rawModules, TABS } from './GuidebooksLayout.model';
+import { getGuidebooksSections } from './GuidebooksSections.model';
+import type { MenuState, GuideEntry } from './GuidebooksLayout.types';
 
-export function useGuidebookViewModel() {
+export function useGuidebooksViewModel() {
     const { enqueue } = useToastContext();
     const { page } = useNavigationContext();
-    const { setFakeBusy } = useAppBar('GUIDEBOOK');
+    const { setFakeBusy } = useAppBar('GUIDEBOOKS');
     const permissions = useMyPermissions();
     const scoped = useScopedStorage();
     const previewRequest = useRef(0);
     const [menu, setMenu] = useState<MenuState | null>(null);
     const [loading, setLoading] = useState<{ key: string; itemId: string } | null>(null);
-    const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.guidebook, TABS[0].id)));
+    const [tab, setTabState] = useState(() =>
+        readTabId(TABS, scoped.get(ScopedKey.tab.guidebooks, scoped.get('tab:guidebook', TABS[0].id))),
+    );
     const setTab = (next: string) => {
         const id = readTabId(TABS, next);
         previewRequest.current++;
         setMenu(null);
         setLoading(null);
         startTransition(() => setTabState(id));
-        scoped.set(ScopedKey.tab.guidebook, id);
+        scoped.set(ScopedKey.tab.guidebooks, id);
     };
     const allGuides = useMemo(() => buildGuides(permissions), [permissions]);
     const GUIDES = useMemo(() => {
@@ -38,12 +40,19 @@ export function useGuidebookViewModel() {
         return allGuides.filter((g) => g.type === activeTabConfig.type);
     }, [allGuides, tab]);
     const [openedPreview, setPreview] = useState<GuideEntry | null>(null);
-    const preview = allGuides.some((guide) => guide.key === openedPreview?.key) ? openedPreview : null;
+    const preview =
+        openedPreview &&
+        allGuides.some((guide) => guide.key === openedPreview.key) &&
+        (openedPreview.itemId === 'preview' ||
+            getGuidebooksSections(openedPreview.key, permissions ?? []).some(({ id }) => id === openedPreview.itemId))
+            ? openedPreview
+            : null;
+    if (openedPreview && !preview) setPreview(null);
     const frozenPreview = useFrozenWhileOpen(preview, preview !== null);
 
     const hasOpenedRef = useRef(false);
     useEffect(() => {
-        if (page !== 'GUIDEBOOK' || hasOpenedRef.current) return;
+        if (page !== 'GUIDEBOOKS' || hasOpenedRef.current) return;
         hasOpenedRef.current = true;
         setFakeBusy();
     }, [page, setFakeBusy]);
@@ -52,7 +61,7 @@ export function useGuidebookViewModel() {
         const meta = GUIDES.find((g) => g.key === key);
         const entry = indexData.find((e) => e.key === key);
         if (!meta || !entry) return;
-        const section = getGuidebookSections(key).find((target) => target.id === itemId);
+        const section = getGuidebooksSections(key, permissions ?? []).find((target) => target.id === itemId);
         const file = section?.file ?? (itemId === 'preview' ? entry.file : undefined);
         if (!file) return;
         const loader = rawModules[`../../assets/${file}`];
@@ -66,7 +75,7 @@ export function useGuidebookViewModel() {
                 ready,
             ]);
             if (requestId !== previewRequest.current) return;
-            setPreview({ ...meta, title: section ? `${meta.title} · ${section.label}` : meta.title, content });
+            setPreview({ ...meta, itemId, title: section ? `${meta.title} · ${section.label}` : meta.title, content });
         } catch {
             await ready;
             if (requestId !== previewRequest.current) return;
@@ -75,7 +84,8 @@ export function useGuidebookViewModel() {
     };
 
     const activeMenu = GUIDES.some((guide) => guide.key === menu?.key) ? menu : null;
-    const targets = activeMenu ? getGuidebookSections(activeMenu.key) : [];
+    if (menu && !activeMenu) setMenu(null);
+    const targets = activeMenu ? getGuidebooksSections(activeMenu.key, permissions ?? []) : [];
     const menuItems = (targets.length ? targets : [{ id: 'preview', label: 'Preview', icon: PreviewIcon }]).map(
         ({ id, label, icon }) => ({
             id,

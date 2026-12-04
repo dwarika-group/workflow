@@ -2,6 +2,9 @@ import { forwardRef, useMemo } from 'react';
 import { MobileDatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import EventIcon from '@mui/icons-material/EventTwoTone';
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDownTwoTone';
+import LeftArrowIcon from '@mui/icons-material/KeyboardArrowLeftTwoTone';
+import RightArrowIcon from '@mui/icons-material/KeyboardArrowRightTwoTone';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import { Box } from '@mui/material';
 import type { IconButtonProps } from '@mui/material';
@@ -100,6 +103,9 @@ export function DatePicker({
                     previousIconButton,
                     nextIconButton,
                     switchViewButton,
+                    switchViewIcon: ArrowDropDownIcon,
+                    leftArrowIcon: LeftArrowIcon,
+                    rightArrowIcon: RightArrowIcon,
                     ...callerSlots,
                 }}
                 slotProps={{

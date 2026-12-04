@@ -1,6 +1,6 @@
 ### Added
 
-- Added the **Changelog** tab to the Guidebook, with the newest release first.
+- Added the **Changelog** tab to Guidebooks, with the newest release first.
 - Added password protection for public form links. Each form can have its own password, including a linked blueprint's independent form. The settings offer a generated 10-character password and controls to show or copy it. A replacement can be up to 25 characters with no spaces. In-app submissions do not prompt for the public form password in this release. Public API callers use the `X-Form-Password` header.
 - Chainlists Write users can submit a form from Timeline even if they have no step assignment, as long as the form accepts internal responses.
 

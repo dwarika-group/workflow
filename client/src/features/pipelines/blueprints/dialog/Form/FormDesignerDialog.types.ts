@@ -2,6 +2,7 @@ import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprin
 
 export interface FormDesignerDialogProps {
     isOpen: boolean;
+    forceEnable?: boolean;
     initialForm: FormFieldConfig[];
     requiresDuration: boolean;
     requiresSerial: boolean;

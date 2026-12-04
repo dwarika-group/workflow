@@ -25,7 +25,7 @@ export const appendLogLine = (lines: string[], line: string): string[] => {
 export const TABS = [
     { id: 'RECORDS', label: 'Records', icon: DatasetIcon },
     { id: 'LEAVES', label: 'Leaves', icon: FlightIcon },
-    { id: 'DEVICES', label: 'Devices', icon: RouterIcon },
+    { id: 'DEVICES', requiresWrite: true, label: 'Devices', icon: RouterIcon },
 ] as const;
 
 export async function waitOutMinDuration(startedAt: number, minMs: number): Promise<void> {

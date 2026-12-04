@@ -26,7 +26,7 @@ export default function AttendanceLayout() {
         writeLocked,
         hasWriteAccess,
         placeholder,
-        deviceOptions,
+        reportDeviceOptions,
         filterOpen,
         setFilterOpen,
         handleApply,
@@ -190,7 +190,7 @@ export default function AttendanceLayout() {
                         initial={{ employee: filterEmployee, device: filterDevice, month, year }}
                         canChangeEmployee={canWrite && !writeLocked}
                         employeeOptions={hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : []}
-                        deviceOptions={deviceOptions}
+                        deviceOptions={reportDeviceOptions}
                         onApply={handleApply}
                         onCancel={() => setFilterOpen(false)}
                     />
@@ -214,7 +214,7 @@ export default function AttendanceLayout() {
                         }}
                     />
                     <DeviceEmployeesDialog
-                        isOpen={employeesDialogOpen}
+                        isOpen={hasWriteAccess && employeesDialogOpen}
                         bleDevice={cachedBleDevice}
                         initialEmployeeIds={preloadedEmployeeIds ?? undefined}
                         onClose={() => {
@@ -223,7 +223,7 @@ export default function AttendanceLayout() {
                         }}
                     />
                     <DeviceDialog
-                        isOpen={deviceDialogOpen}
+                        isOpen={hasWriteAccess && deviceDialogOpen}
                         mode={deviceDialogMode}
                         initialData={deviceDialogTarget}
                         initialDevice={pendingBleDevice}

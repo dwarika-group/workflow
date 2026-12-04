@@ -40,7 +40,7 @@ const text = (value: string) => ({ ok: true, type: 'text', value });
 const number = (value: number) => ({ ok: true, type: 'number', value });
 
 describe('formula variables and statements', () => {
-    it('accepts the guidebook example', () => {
+    it('accepts the guidebooks example', () => {
         expect(validate(PENDING)).toBeNull();
     });
 
@@ -87,7 +87,7 @@ describe('formula variables and statements', () => {
     });
 });
 
-describe('guidebook formula examples', () => {
+describe('guidebooks formula examples', () => {
     const order = { 'Total Qty': 100, Priority: 'High' };
 
     it('works out the quantity still to come', () => {

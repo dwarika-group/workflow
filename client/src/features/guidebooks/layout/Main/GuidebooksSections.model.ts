@@ -7,6 +7,9 @@ import { TABS as performanceTabs } from 'features/performance/layout/Analyze/Ana
 import { TABS as pipelineTabs } from 'features/pipelines/layout/Main/PipelinesLayout.model';
 import { TABS as timetableTabs } from 'features/timetables/layout/Timetable/TimetableLayout.model';
 
+import type { Permission } from 'providers/AuthProvider';
+import { hasModuleAccess } from 'providers/AuthProvider/AuthProvider.model';
+
 const moduleTabs = {
     ATTENDANCE: attendanceTabs,
     BROADCASTS: broadcastTabs,
@@ -18,12 +21,17 @@ const moduleTabs = {
     TIMETABLES: timetableTabs,
 };
 
-export function getGuidebookSections(key: string) {
+export function getGuidebooksSections(key: string, permissions?: Permission[]) {
     if (!Object.hasOwn(moduleTabs, key)) return [];
-    return moduleTabs[key as keyof typeof moduleTabs].map(({ id, label, icon }) => ({
-        id,
-        label,
-        icon,
-        file: `${key.toLowerCase()}-${id.toLowerCase().replaceAll('_', '-')}.md`,
-    }));
+    const module = key as keyof typeof moduleTabs;
+    return moduleTabs[module]
+        .filter((tab) =>
+            hasModuleAccess(permissions, module, 'requiresWrite' in tab && tab.requiresWrite ? 'WRITE' : undefined),
+        )
+        .map(({ id, label, icon }) => ({
+            id,
+            label,
+            icon,
+            file: `${key.toLowerCase()}-${id.toLowerCase().replaceAll('_', '-')}.md`,
+        }));
 }

@@ -24,6 +24,30 @@ describe('shared performance scoring', () => {
         expect(gradePoints(result.grade)).toBe(points);
     });
 
+    it('averages completion and timeliness rates separately for received and delegated tasks', () => {
+        const result = scorePerformance(
+            { received: 5, completed: 2, delayed: 2, pending: 1 },
+            { delegated: 4, completed: 1, delayed: 1, pending: 2 },
+            [],
+            employee,
+            0,
+        );
+        expect(result.received.score).toBe(-35);
+        expect(result.delegated.score).toBe(-50);
+    });
+
+    it('returns -100 for empty and entirely unfinished cards', () => {
+        const result = scorePerformance(
+            { received: 1, completed: 0, delayed: 0, pending: 1 },
+            noDelegated,
+            [],
+            employee,
+            0,
+        );
+        expect(result.received.score).toBe(-100);
+        expect(result.delegated.score).toBe(-100);
+    });
+
     it('counts delayed completions and preserves working-hour and break deductions', () => {
         const result = scorePerformance(
             { received: 1, completed: 0, delayed: 1, pending: 0 },
@@ -39,7 +63,7 @@ describe('shared performance scoring', () => {
             employee,
             0,
         );
-        expect(result.received.score).toBe(0);
-        expect(result.grade).toBe('B+');
+        expect(result.received.score).toBe(-50);
+        expect(result.grade).toBe('D-');
     });
 });

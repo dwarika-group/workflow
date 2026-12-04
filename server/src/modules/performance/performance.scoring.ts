@@ -8,8 +8,11 @@ type AttendanceContract = { start_time: string; working_hours: number; break_dur
 
 const clampScore = (score: number) => Math.max(-100, Math.min(0, score));
 
-const taskScore = (total: number, { completed, delayed }: TaskCounts): number =>
-    total === 0 ? -100 : clampScore(((completed + delayed - total) / total) * 100);
+const taskScore = (total: number, { completed, delayed }: TaskCounts): number => {
+    const finished = completed + delayed;
+    if (total === 0 || finished === 0) return -100;
+    return clampScore(((finished / total + completed / finished) / 2) * 100 - 100);
+};
 
 const toMinutes = (time: string): number => {
     if (!time) return 0;

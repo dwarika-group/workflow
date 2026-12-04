@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { ContentCard } from 'components';
-import type { GuidebookItemProps } from './GuidebookItem.types';
+import type { GuidebooksItemProps } from './GuidebooksItem.types';
 
-export default memo(function GuidebookItem({ item, index, isMenuOpen, onMenuOpen }: GuidebookItemProps) {
+export default memo(function GuidebooksItem({ item, index, isMenuOpen, onMenuOpen }: GuidebooksItemProps) {
     const unit = item.type === 'changelog' ? 'change' : 'module';
     const countLabel = `${item.count} ${unit}${item.count === 1 ? '' : 's'}`;
 

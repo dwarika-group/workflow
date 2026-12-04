@@ -34,10 +34,10 @@ vi.mock('providers/AuthProvider', () => ({
 }));
 vi.mock('providers/MenuProvider', () => ({ useMenuContext: () => ({ isOpen: true, close: state.closeMain }) }));
 vi.mock('routes/NavigationContext', () => ({
-    useNavigationContext: () => ({ page: 'GUIDEBOOK', navigate: state.navigate }),
+    useNavigationContext: () => ({ page: 'GUIDEBOOKS', navigate: state.navigate }),
     MODULES: [
         { id: 'CHECKLISTS', label: 'Checklists', permission: 'CHECKLISTS', group: 1, icon: () => null },
-        { id: 'GUIDEBOOK', label: 'Guidebook', permission: undefined, group: 4, icon: () => null },
+        { id: 'GUIDEBOOKS', label: 'Guidebooks', permission: undefined, group: 4, icon: () => null },
     ],
 }));
 vi.mock('config/theme', () => ({ APP_SPACING: { xs: 1.5, sm: 1.5 } }));
@@ -145,7 +145,7 @@ vi.mock('providers/LayoutProvider/AppBarLayout.viewmodel', () => ({
         mainMenuOpen: state.mainMenuOpen,
         noteMenuOpen: state.noteMenuOpen,
         query: 'previous module query',
-        hint: 'Search employees…',
+        searchPlaceholder: state.searchEnabled ? 'Search employees…' : 'Search is unavailable…',
         searchEnabled: state.searchEnabled,
         filtersEnabled: state.searchEnabled || state.yearOnlyFilter,
         orderDisabled: state.yearOnlyFilter,
@@ -278,7 +278,7 @@ describe('profile and signout actions', () => {
             );
             expect(html).not.toContain('Checklists');
             const modules = html.match(/<ul aria-label="Modules">([\s\S]*?)<\/ul>/)?.[1];
-            expect(modules).toContain('Guidebook');
+            expect(modules).toContain('Guidebooks');
             expect(modules).not.toContain('Person Name');
             expect(html).toContain('</ul><hr/><div><button aria-label="Account options">');
             const accountRow = html.match(/<button aria-label="Account options">([\s\S]*?)<\/button>/)?.[1];

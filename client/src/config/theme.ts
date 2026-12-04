@@ -5,6 +5,19 @@ import '@mui/x-date-pickers/themeAugmentation';
 import React from 'react';
 import PersonOutlineTwoToneIcon from '@mui/icons-material/PersonOutlineTwoTone';
 
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDownTwoTone';
+import CancelIcon from '@mui/icons-material/CancelTwoTone';
+import CheckBoxIcon from '@mui/icons-material/CheckBoxTwoTone';
+import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlankTwoTone';
+import IndeterminateCheckBoxIcon from '@mui/icons-material/IndeterminateCheckBoxTwoTone';
+import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonCheckedTwoTone';
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUncheckedTwoTone';
+import CloseIcon from '@mui/icons-material/CloseTwoTone';
+import CheckCircleIcon from '@mui/icons-material/CheckCircleTwoTone';
+import ErrorIcon from '@mui/icons-material/ErrorTwoTone';
+import InfoIcon from '@mui/icons-material/InfoTwoTone';
+import WarningIcon from '@mui/icons-material/WarningTwoTone';
+
 const MuiAvatar = {
     defaultProps: {
         children: React.createElement(PersonOutlineTwoToneIcon),
@@ -100,7 +113,7 @@ export const statusBadgeSlotProps = {
 
 const MuiPickersOutlinedInput = {
     styleOverrides: {
-        root: ({ theme }: { theme: Theme }) => ({
+        root: ({ theme }: { theme: Pick<Theme, 'palette'> }) => ({
             '&.Mui-disabled *': {
                 color: theme.palette.text.disabled,
             },
@@ -111,13 +124,56 @@ const MuiPickersOutlinedInput = {
     },
 };
 
-const MuiAutocomplete = {
-    styleOverrides: {
-        popper: ({ theme }: { theme: Theme }) => ({
-            zIndex: theme.zIndex.snackbar + 2,
-        }),
+const commonComponents = {
+    MuiAlert: {
+        defaultProps: {
+            slots: { closeIcon: CloseIcon },
+            iconMapping: {
+                success: React.createElement(CheckCircleIcon, { fontSize: 'inherit' }),
+                info: React.createElement(InfoIcon, { fontSize: 'inherit' }),
+                warning: React.createElement(WarningIcon, { fontSize: 'inherit' }),
+                error: React.createElement(ErrorIcon, { fontSize: 'inherit' }),
+            },
+        },
     },
-};
+    MuiAutocomplete: {
+        defaultProps: {
+            clearIcon: React.createElement(CloseIcon, { fontSize: 'small' }),
+            popupIcon: React.createElement(ArrowDropDownIcon),
+        },
+        styleOverrides: {
+            popper: ({ theme }) => ({
+                zIndex: theme.zIndex.snackbar + 2,
+            }),
+        },
+    },
+    MuiAvatar,
+    MuiCheckbox: {
+        defaultProps: {
+            icon: React.createElement(CheckBoxOutlineBlankIcon),
+            checkedIcon: React.createElement(CheckBoxIcon),
+            indeterminateIcon: React.createElement(IndeterminateCheckBoxIcon),
+        },
+    },
+    MuiChip: {
+        defaultProps: { deleteIcon: React.createElement(CancelIcon) },
+    },
+    MuiInputBase,
+    MuiLink,
+    MuiNativeSelect: {
+        defaultProps: { IconComponent: ArrowDropDownIcon },
+    },
+    MuiPickersOutlinedInput,
+    MuiRadio: {
+        defaultProps: {
+            icon: React.createElement(RadioButtonUncheckedIcon),
+            checkedIcon: React.createElement(RadioButtonCheckedIcon),
+        },
+    },
+    MuiSelect: {
+        defaultProps: { IconComponent: ArrowDropDownIcon },
+    },
+} satisfies Theme['components'];
 
 declare module '@mui/material/styles' {
     interface Palette {
@@ -159,11 +215,7 @@ export const light = createTheme({
                 }),
             },
         },
-        MuiAutocomplete,
-        MuiAvatar,
-        MuiInputBase,
-        MuiLink,
-        MuiPickersOutlinedInput,
+        ...commonComponents,
     },
 });
 
@@ -181,11 +233,7 @@ export const dark = createTheme({
         searchBar: darkConfig.searchBar,
     },
     components: {
-        MuiAutocomplete,
-        MuiAvatar,
-        MuiInputBase,
-        MuiLink,
-        MuiPickersOutlinedInput,
+        ...commonComponents,
     },
 });
 

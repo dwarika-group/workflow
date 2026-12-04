@@ -14,13 +14,8 @@ router.get('/:device_id/time', getTime, [validate(iDeviceParam)]);
 router.use([csrf, access]);
 
 router.use(
-    group(permit('ATTENDANCE', 'READ'), (r) => {
-        r.get('/list', listDevices);
-    }),
-);
-
-router.use(
     group(permit('ATTENDANCE', 'WRITE'), (r) => {
+        r.get('/list', listDevices);
         r.post('/create', createDevice, [validate(iDeviceCreate)]);
         r.put('/:device_id/modify', updateDevice, [validate(iDeviceParam), validate(iDeviceUpdate)]);
         r.delete('/:device_id/remove', removeDevice, [validate(iDeviceParam)]);

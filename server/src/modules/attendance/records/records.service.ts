@@ -1,5 +1,5 @@
 import { redisRecord } from 'config/redisRecord.config';
-import { redis, jitter, scanKeys, singleFlight, dropByPattern } from 'config/cache.config';
+import { jitter, singleFlight, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { dominantClusterCenter } from 'util/kmeans.util';
 import {
@@ -38,6 +38,7 @@ import {
 import { shapeAttendance } from './records.view';
 import { findDevicesByIds } from 'modules/attendance/devices/devices.model';
 
+import { ANALYZE_ALL_PATTERN } from 'modules/performance/analyze/analyze.constants';
 import { fetchCachedDeviceBasic } from 'modules/attendance/devices/devices.cache';
 
 const invalidateAnalyze = (employeeId: string): Promise<void> =>
@@ -48,12 +49,11 @@ const invalidateAnalyze = (employeeId: string): Promise<void> =>
     ).invalidateAnalyze(employeeId);
 
 export const invalidateAllAttendanceCaches = async (): Promise<void> => {
-    const [rangeKeys, summaryKeys] = await Promise.all([
-        scanKeys(ATTENDANCE_RANGE_ALL_PATTERN),
-        scanKeys(ATTENDANCE_SUMMARY_ALL_PATTERN),
+    await Promise.all([
+        dropByPattern(ATTENDANCE_RANGE_ALL_PATTERN),
+        dropByPattern(ATTENDANCE_SUMMARY_ALL_PATTERN),
+        dropByPattern(ANALYZE_ALL_PATTERN),
     ]);
-    const all = [...rangeKeys, ...summaryKeys];
-    if (all.length > 0) await redis.del(...all);
 };
 
 const loadRangeRecords = async (employeeId: string, from: Date, to: Date): Promise<AttendanceRecordWithDevice[]> => {
@@ -143,13 +143,24 @@ export const summarizeAttendance = async (
     { from, to, deviceId }: { from: Date; to: Date; deviceId?: string },
     useCache = true,
 ): Promise<SummarizeResult> => {
-    const fromKey = toZonedDateKey(from);
-    const toKey = toZonedDateKey(to);
-    const cacheKey = ATTENDANCE_SUMMARY_KEY(employeeId, fromKey, toKey, deviceId);
-
-    const cached = useCache ? await redisRecord.get(cacheKey) : null;
+    if (!useCache) return buildAttendanceSummary(employeeId, from, to, deviceId);
+    const cacheKey = ATTENDANCE_SUMMARY_KEY(employeeId, toZonedDateKey(from), toZonedDateKey(to), deviceId);
+    const cached = await redisRecord.get(cacheKey);
     if (cached) return JSON.parse(cached) as SummarizeResult;
 
+    return singleFlight(cacheKey, async () => {
+        const result = await buildAttendanceSummary(employeeId, from, to, deviceId);
+        await redisRecord.set(cacheKey, result, jitter(REDIS_TTL));
+        return result;
+    });
+};
+
+const buildAttendanceSummary = async (
+    employeeId: string,
+    from: Date,
+    to: Date,
+    deviceId?: string,
+): Promise<SummarizeResult> => {
     const start = toZonedUTCDay(from);
     const end = toZonedUTCDayEnd(to);
 
@@ -160,11 +171,7 @@ export const summarizeAttendance = async (
 
     if (!employee) throw err('Employee could not be found.', 404);
 
-    if (records.length === 0) {
-        const empty: SummarizeResult = { devices: [] };
-        if (useCache) await redisRecord.set(cacheKey, empty, jitter(REDIS_TTL));
-        return empty;
-    }
+    if (records.length === 0) return { devices: [] };
 
     const toM = (d: Date): number => getZonedMinutesSinceMidnight(d);
     const toHHMM = (mins: number): string => {
@@ -229,7 +236,5 @@ export const summarizeAttendance = async (
         summary: summarizeByDate(byDate),
     }));
 
-    const result: SummarizeResult = { devices };
-    if (useCache) await redisRecord.set(cacheKey, result, jitter(REDIS_TTL));
-    return result;
+    return { devices };
 };

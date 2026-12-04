@@ -44,11 +44,11 @@ Use the left app bar button to open the main menu. The right button opens your p
 
 ## 3.1 Find a Guide or Release Note
 
-1. Open the main menu and select **Guidebook**.
+1. Open the main menu and select **Guidebooks**.
 2. Choose **Basics** or **Others** to find a module guide. Choose **Changelog** to see what changed in each release.
 3. Open the card’s options and select the submodule you want to read. For Settings, Account, Note or a release note, choose **Preview**.
 
-Every signed-in user can open **Basics** and **Changelog**. **Others** shows guides for the work modules you have permission to open. You can find your own profile under **Preview** in your account menu.
+Every signed-in user can open **Basics** and **Changelog**. **Others** shows guides for the modules and tabs you can open. Guides for tabs that require Write access appear only when you have that access. You can find your own profile under **Preview** in your account menu.
 
 ## 3.2 Search and Filter a List
 
@@ -65,4 +65,4 @@ When an action offers **Undo**, the screen previews the change during the countd
 
 ## 3.4 Send Feedback
 
-If your organization provides a feedback form, choose **Feedbacks** below **Guidebook** in the main menu. Fill in the form and submit it. If the form is accepting in-app responses and has a password, the dialog asks for that password before showing the fields.
+If your organization provides a feedback form, choose **Feedbacks** below **Guidebooks** in the main menu. Fill in the form and submit it. If the form is accepting in-app responses and has a password, the dialog asks for that password before showing the fields.

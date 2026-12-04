@@ -10,6 +10,7 @@ import {
 } from 'modules/attendance/devices/devices.constants';
 import { fetchCachedDeviceBasic } from 'modules/attendance/devices/devices.cache';
 import { fetchDevices, fetchDeviceTime } from 'modules/attendance/devices/devices.service';
+import { ANALYZE_KEY } from 'modules/performance/analyze/analyze.constants';
 import type { ShapedDevice } from 'modules/attendance/devices/devices.types';
 
 const emitToAll = vi.hoisted(() => vi.fn());
@@ -62,8 +63,11 @@ it('refreshes the cached list and timezone before broadcasting every device chan
     expect(await fetchDeviceTime(created.id)).toMatchObject({ timestamp: '2031-03-01T15:30:01' });
     clock.mockRestore();
 
+    const analyzeKey = ANALYZE_KEY(created.id, '2031-03-01', '2031-03-02');
+    await redis.set(analyzeKey, 'cached report', 'EX', 60);
     const changed = { ...input, name: 'Renamed cached device', timezone: 'UTC', wifi_password: 'test-new-password' };
     await updateDevice({ body: changed, params } as unknown as Request, res);
+    expect(await redis.get(analyzeKey)).toBeNull();
     expect(await fetchDevices()).toContainEqual(expect.objectContaining({ id: created.id, ...changed }));
     expect(await fetchCachedDeviceBasic(created.id)).toMatchObject({ name: changed.name });
     const nextRevision = (await redis.get(DEVICES_REVISION_KEY))!;
@@ -76,10 +80,10 @@ it('refreshes the cached list and timezone before broadcasting every device chan
     await expect(fetchCachedDeviceBasic(created.id)).resolves.toBeNull();
     await expect(fetchDeviceTime(created.id)).rejects.toMatchObject({ code: 404 });
     expect((await fetchDevices()).some(({ id }) => id === created.id)).toBe(false);
-    expect(emitToAll.mock.calls.map(([event]) => event)).toEqual([
-        'attendance:device:create',
-        'attendance:device:modify',
-        'attendance:device:remove',
+    expect(emitToAll.mock.calls).toEqual([
+        ['attendance:device:create', { id: created.id }],
+        ['attendance:device:modify', { id: created.id }],
+        ['attendance:device:remove', { id: created.id }],
     ]);
     await expect(Promise.all(revisionsAtBroadcast)).resolves.toEqual([null, null, null]);
 });

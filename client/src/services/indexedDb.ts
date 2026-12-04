@@ -22,6 +22,7 @@ export type IndexedDbStore =
     | 'DataPipelineRepeating'
     | 'DataPerformanceAnalyze'
     | 'DataPerformanceLeaderboard'
+    | 'DataPerformanceDisputes'
     | 'DataPerformanceDiscredits'
     | 'DataChainlistWorkspace'
     | 'DataChainlistBlueprints'
@@ -49,6 +50,7 @@ const STORES: IndexedDbStore[] = [
     'DataPipelineRepeating',
     'DataPerformanceAnalyze',
     'DataPerformanceLeaderboard',
+    'DataPerformanceDisputes',
     'DataPerformanceDiscredits',
     'DataChainlistWorkspace',
     'DataChainlistBlueprints',
@@ -68,7 +70,14 @@ function openAtVersion(employeeId: string, version?: number): Promise<IDBDatabas
                 }
             });
         };
-        request.onsuccess = () => resolve(request.result);
+        request.onsuccess = () => {
+            const db = request.result;
+            db.onversionchange = () => {
+                db.close();
+                dbCache.delete(employeeId);
+            };
+            resolve(db);
+        };
         request.onerror = () => reject(request.error);
     });
 }

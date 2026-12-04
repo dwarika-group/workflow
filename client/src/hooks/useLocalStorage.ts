@@ -35,7 +35,7 @@ const scopedRegistry = {
         employee: null,
         chainlist: null,
         pipeline: null,
-        guidebook: null,
+        guidebooks: null,
     },
     dialog: {
         device: null,

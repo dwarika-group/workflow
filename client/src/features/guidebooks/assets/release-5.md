@@ -2,7 +2,7 @@
 
 - **Performance Leaderboard** ranks active employees by the sum of their daily grade points for the selected year. Grades convert to 1–10 points at midnight for the previous day. First place gets a gold medal. Deactivated employees stop earning points and disappear from the list. Their previous points count again if they return.
 - **Feedbacks** opens the organization's configured form from the main menu when a link is set.
-- **Form Submit** adds named form links to Blueprint steps, including utility steps. Labels allow up to 25 characters and URLs up to 300. Timeline shows the links in a scrollable box and opens each form under its label.
+- **Form Submit** adds named form links to Blueprint steps, including utility steps. Labels allow up to 25 characters and URLs up to 300. Timeline shows the links in a scrollable box, with a tooltip explaining each action, and opens each form under its label.
 - Form links accept prefilled answers by field label. Timeline can fill values from the row with `HEAD()` and `STEP()`. Form submission APIs accept query values alongside the request body, with body values taking priority.
 - **Decimal** lets a Blueprint number field accept decimals and decimal limits in both the designer and submitted forms.
 - Delegated Checklist assignments notify the doer with the full task name. Chainlist step assignments include the blueprint, step and row number. Both use the employee's **Task Reminders** setting.
@@ -13,10 +13,11 @@
 
 ### Changed
 
+- **Guidebooks** updates as your permissions change. Basics and Changelog are open to everyone. Other guides match the tabs you can use, including tabs that require Write access.
 - Pending-task reminders combine Checklists and Chainlists into one total. They run at midnight and every three hours after that in the app's time zone, during duty hours. Completed work, including tasks awaiting verification, stays out of the count. Unsent reminders expire one hour after the scheduled check.
 - Notification email subjects identify assignments, reminders, broadcasts, birthdays, sign-in codes or the specific PIN action. Broadcast subjects include their number. Queued messages expire, and Redis reuses reminder counts and broadcast schedules until the underlying data changes.
 - Phone-sized screens use one card column across modules. Leaderboard and Disputes cards use the same widths.
-- Performance calculates grades on the server for both reports and the Leaderboard. **Details** is now **Disputes** in the app and API, and Chainlist disputes show the row number before the step name.
+- Performance calculates grades on the server for both reports and the Leaderboard. Received and Delegated scores give equal weight to how many tasks were finished and how many finished tasks were on time. **Details** is now **Disputes** in the app and API, and Chainlist disputes show the row number before the step name.
 - Attendance remembers the employee, device, month and year. Performance remembers the employee, range and start date. Reports use the saved selections when loading. System attendance uses shift start, work hours and break duration as guidance while allowing early arrivals, overtime, missed breaks and overnight shifts. Day-based jobs run at local midnight.
 - Create Checklist tasks, leaves and closures in the previous, current or next calendar month. Checklist creation defaults to today or the next available date. Leave and closure date pickers let you choose the dates yourself.
 - Backdated Checklist tasks are saved completed and verified, including delegated tasks. A backdated repeating rule creates all eligible past occurrences together. Monthly repeats on the 29th, 30th or 31st use the last day of shorter months. A repeat blocked by leave or closure moves to the next available day unless that occurrence is already covered by the rule.
@@ -32,6 +33,7 @@
 
 ### Fixed
 
+- Chainlists shows its search hint as soon as it opens. Undo in Form Designer restores the draft so you can save it again without editing.
 - New, restored and temporary cards follow the active sort and filters. A socket update can add a matching Checklist task to an open search. Completing a self-assigned task in Search shows a full tick, and broadcasts no longer flash old or duplicate cards while loading.
 - Users can assign themselves Checklist tasks outside duty hours. Full-day leave and office closures block new tasks in both the app and API. Completed backdated tasks leave the pending list after saving and do not send assignment alerts.
 - Timetables reject duplicate dates and edits to past entries. Full weekly closures and holidays remove conflicting closure and leave entries. Full office closures remove conflicting leaves. The changes appear immediately on connected devices, and closure cards identify who declared them.
@@ -53,6 +55,7 @@
 
 ### Security
 
+- Attendance device management and Delegated Checklist APIs require Write access. The Attendance Records picker uses device names and time zones without loading Wi-Fi credentials.
 - **Accept Internal Responses** controls the in-app form dialog for every signed-in user. **Accept External Responses** controls the public browser link. Each path checks whether responses are enabled before asking for a configured password.
 - Signout validates that the access and refresh tokens belong to the same session before revoking them. Refreshing or reopening after signout keeps you signed out.
 - PIN setup, change, reset and removal keep separate verification limits. The API uses the actions `SETUP`, `CHANGE`, `RESET` and `REMOVE`. Verification returns a single-use value for the matching action. PIN setup, change and reset require two matching entries, and account responses include `locked_at` when a PIN is set.

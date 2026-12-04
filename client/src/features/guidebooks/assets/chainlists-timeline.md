@@ -358,7 +358,7 @@ Open the options menu on the project card. What you see depends on your access a
   - It is greyed out while a change you just saved is still in its undo window (4.1).
 - **Close project** — closes the project on this Timeline tab. If you have several tabs open, the tab is removed. Otherwise it returns to the empty state, where the **+** button picks another project. Always available.
 
-The same fields appear in **Form submit**, on the public link and in the Pipelines preview. If your organization has set up **Feedbacks**, open it from the main menu below **Guidebook**. It uses the same form dialog. An open form updates when its fields, password or access settings change.
+The same fields appear in **Form submit**, on the public link and in the Pipelines preview. If your organization has set up **Feedbacks**, open it from the main menu below **Guidebooks**. It uses the same form dialog. An open form updates when its fields, password or access settings change.
 
 - Number fields accept whole numbers by default. A Blueprint number field with **Decimal** on also accepts decimal values.
 - Text answers can be up to 100 characters. The Blueprint sets each field's minimum and maximum, and its **Required** and pattern rules still apply.

@@ -462,7 +462,7 @@ function FormRow({
 }
 
 export default function FormDesignerDialog(props: FormDesignerDialogProps) {
-    const { isOpen, onCancel } = props;
+    const { isOpen, onCancel, forceEnable } = props;
     const {
         mode,
         setMode,
@@ -538,6 +538,7 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
                 isOpen={isOpen}
                 title="Form designer"
                 type="modify"
+                skipDirtyCheck={forceEnable}
                 onCancel={onCancel}
                 onConfirm={handleSave}
             >

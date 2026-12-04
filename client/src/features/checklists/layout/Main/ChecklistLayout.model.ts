@@ -21,6 +21,7 @@ export const TABS = [
     },
     {
         id: 'DELEGATED',
+        requiresWrite: true,
         label: 'Delegated',
         kind: 'delegated',
         icon: SwapHorizontalCircleIcon,

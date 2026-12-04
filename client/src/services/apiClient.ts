@@ -541,6 +541,7 @@ const apiRegistry = {
     },
     attendance: {
         listDevices: { method: 'GET', path: '/attendance/devices/list' },
+        listRecordDeviceOptions: { method: 'GET', path: '/attendance/records/device-options' },
         createDevice: { method: 'POST', path: '/attendance/devices/create' },
         updateDevice: { method: 'PUT', path: '/attendance/devices/:id/modify' },
         removeDevice: { method: 'DELETE', path: '/attendance/devices/:id/remove' },

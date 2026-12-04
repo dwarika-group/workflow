@@ -1,7 +1,7 @@
 ### Added
 
 - Sign in with a phone number and four-digit code sent by WhatsApp or email. Each device keeps its own session for up to 30 days.
-- Keep a private Note with headings, lists, tables and other formatting. Open a Guidebook for each module.
+- Keep a private Note with headings, lists, tables and other formatting. Open a guide for each module.
 - Use Checklists to assign, repeat and verify tasks. Pending-task reminders go out hourly during duty hours.
 - Build Pipelines from steps, doers, deadlines and forms. Link blueprints with computed columns, import or export them, and schedule repeating project entries.
 - Follow work in the Chainlists Timeline or view your assignments in Workspace. Open up to three projects on desktop, collect responses through public forms and undo recent step actions.

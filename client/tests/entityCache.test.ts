@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createEntityCache } from 'services/entityCache';
+import { getRecord, putRecord } from 'services/indexedDb';
+import { getCachedDevices, reconcileCachedDevices } from 'features/attendance/devices/Device.cache';
+import { cacheDisputes, getCachedDisputes } from 'features/performance/disputes/Disputes.cache';
 import type { IndexedDbStore } from 'services/indexedDb';
 
 const STORE: IndexedDbStore = 'DataEmployees';
@@ -70,4 +73,30 @@ describe('createEntityCache', () => {
         const ids = (await cache.getAll('owner-reconcile')).map((i) => i.id).sort();
         expect(ids).toEqual(['in-1', 'out-of-scope']);
     });
+});
+
+it('reconciles attendance picker options and clears Wi-Fi credentials from earlier records', async () => {
+    const owner = 'owner-attendance-options';
+    const device = { id: 'device', name: 'Clock', timezone: 'Asia/Kolkata' };
+    await putRecord<typeof device & { wifi_password: string; created_at: number; updated_at: number }>(
+        owner,
+        'DataAttendanceDevices',
+        { ...device, wifi_password: 'legacy-secret' },
+    );
+    expect(await getCachedDevices(owner)).toEqual([device]);
+
+    await reconcileCachedDevices(owner, [{ ...device, name: 'New name' }]);
+    expect(await getRecord(owner, 'DataAttendanceDevices', device.id)).toMatchObject({
+        name: 'New name',
+        wifi_password: undefined,
+    });
+});
+
+it('keeps cached Disputes scoped to their account and report range', async () => {
+    const owner = 'owner-disputes';
+    const key = 'employee:DAILY:2026-12-04';
+    await cacheDisputes(owner, key, []);
+    expect(await getCachedDisputes(owner, key)).toEqual([]);
+    expect(await getCachedDisputes('another-owner', key)).toBeUndefined();
+    expect(await getCachedDisputes(owner, 'employee:DAILY:2026-12-03')).toBeUndefined();
 });

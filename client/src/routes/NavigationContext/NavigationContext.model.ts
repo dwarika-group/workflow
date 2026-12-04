@@ -69,8 +69,8 @@ export const MODULES = [
     },
     {
         group: 4,
-        id: 'GUIDEBOOK',
-        label: 'Guidebook',
+        id: 'GUIDEBOOKS',
+        label: 'Guidebooks',
         icon: HelpIcon,
         permission: undefined,
     },
@@ -84,8 +84,8 @@ export const MODULES = [
 
 export type ModuleId = (typeof MODULES)[number]['id'];
 
-export function resolvePage(permissions: ReturnType<typeof useMyPermissions>, candidate: ModuleId | null): ModuleId {
-    const mod = MODULES.find((m) => m.id === candidate);
-    if (mod && hasModuleAccess(permissions, mod.permission)) return mod.id;
-    return 'CHECKLISTS';
+export function resolvePage(permissions: ReturnType<typeof useMyPermissions>, candidate: string | null): ModuleId {
+    const preferred = candidate === 'GUIDEBOOK' ? 'GUIDEBOOKS' : candidate;
+    const mod = MODULES.find((m) => m.id === preferred && hasModuleAccess(permissions, m.permission));
+    return mod?.id ?? MODULES.find((m) => hasModuleAccess(permissions, m.permission))?.id ?? 'GUIDEBOOKS';
 }

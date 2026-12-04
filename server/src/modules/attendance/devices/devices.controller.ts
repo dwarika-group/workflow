@@ -12,14 +12,14 @@ export const listDevices = async (_req: Request, res: Response) => {
 
 export const createDevice = async (req: Request, res: Response) => {
     const device = await registerDevice(req.body as DeviceCreateBody);
-    emitToAll('attendance:device:create', { device });
+    emitToAll('attendance:device:create', { id: device.id });
     return sendSuccess(res).message('Device created.').data(device).code(201).send();
 };
 
 export const updateDevice = async (req: Request, res: Response) => {
     const { device_id: id } = req.params as unknown as DeviceParam;
     const device = await modifyDevice(id, req.body as DeviceUpdateBody);
-    emitToAll('attendance:device:modify', { device });
+    emitToAll('attendance:device:modify', { id: device.id });
     return sendSuccess(res).message('Device updated.').data(device).send();
 };
 

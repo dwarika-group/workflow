@@ -15,7 +15,7 @@ vi.mock('@mui/material', async () => {
     const { createElement } = await import('react');
     return { Box: ({ children }: { children?: ReactNode }) => createElement('div', null, children) };
 });
-vi.mock('routes/NavigationContext', () => ({ useNavigationContext: () => ({ page: 'GUIDEBOOK' }) }));
+vi.mock('routes/NavigationContext', () => ({ useNavigationContext: () => ({ page: 'GUIDEBOOKS' }) }));
 vi.mock('providers/AuthProvider', () => ({ useAuthContext: () => ({ user: { id: 'self' } }) }));
 vi.mock('providers/PinProvider', () => ({
     PinProvider: ({ children }: { children?: ReactNode }) => children,

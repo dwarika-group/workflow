@@ -642,6 +642,8 @@ model ChecklistTask {
   @@index([doer_id, repeating_id, verified_at, planned_at])
   @@index([doer_id, completed_at, verified_at, planned_at])
   @@index([assigner_id, verified_at, planned_at])
+  @@index([doer_id, planned_at])
+  @@index([assigner_id, planned_at])
   @@index([completed_at, verified_at])
 }
 
@@ -881,6 +883,7 @@ model Attendance {
   updated_at  DateTime         @default(now()) @updatedAt()
 
   @@index([employee_id, checked_at])
+  @@index([employee_id, device_id, checked_at])
 }
 
 model EmployeeActivity {

@@ -41,6 +41,8 @@ export interface AttendanceDevice {
     created_at?: string;
 }
 
+export type AttendanceDeviceOption = Pick<AttendanceDevice, 'id' | 'name' | 'timezone'>;
+
 export interface DeviceFormData {
     name: string;
     serial_number: string;
@@ -97,26 +99,17 @@ function groupByDate(records: RawRecord[]): AttendanceDayRow[] {
         }));
 }
 
-let devicesCache: AttendanceDevice[] | null = null;
-let devicesFlight: Promise<AttendanceDevice[]> | null = null;
-
 export const AttendanceService = {
     async listDevices(): Promise<AttendanceDevice[]> {
-        if (devicesCache) return devicesCache;
-        if (devicesFlight) return devicesFlight;
-        devicesFlight = api
-            .get<AttendanceDevice[]>(endpointPath(ApiEndpoint.attendance.listDevices))
-            .then((res) => {
-                if (!res.success || !res.data) throwOnFailure(res, 'Failed to load devices');
-                devicesCache = res.data;
-                devicesFlight = null;
-                return res.data;
-            })
-            .catch((e) => {
-                devicesFlight = null;
-                throw e;
-            });
-        return devicesFlight;
+        const res = await apiCall<AttendanceDevice[]>(ApiEndpoint.attendance.listDevices);
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load devices');
+        return res.data;
+    },
+
+    async listRecordDeviceOptions(): Promise<AttendanceDeviceOption[]> {
+        const res = await apiCall<AttendanceDeviceOption[]>(ApiEndpoint.attendance.listRecordDeviceOptions);
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load attendance device options');
+        return res.data;
     },
 
     async createDevice(payload: DeviceFormData): Promise<AttendanceDevice> {
@@ -125,7 +118,6 @@ export const AttendanceService = {
             queueOnOffline: true,
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to create device');
-        devicesCache = null;
         return res.data;
     },
 
@@ -136,13 +128,11 @@ export const AttendanceService = {
             queueOnOffline: true,
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to update device');
-        devicesCache = null;
         return res.data;
     },
 
     async removeDevice(id: string): Promise<void> {
         await operationQueue.runOrQueue(ApiEndpoint.attendance.removeDevice, undefined, { id });
-        devicesCache = null;
     },
 
     async listForEmployee(

@@ -315,7 +315,7 @@ export function useSessionSync() {
                 designation: employee.designation ?? '',
                 avatar_url: employee.avatar_url,
             });
-            if (employee.permissions.length > 0) setPermissions(employee.permissions);
+            setPermissions(employee.permissions);
         });
     }, [subscribeEmployeeUpdated, updateUser, setPermissions]);
 

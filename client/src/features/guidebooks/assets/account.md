@@ -108,7 +108,7 @@ Tabs of the same browser share one session.
 Signing in also loads the access your organization gave you.
 
 - The main menu shows only the modules you can use.
-- The Guidebook is always shown.
+- Guidebooks is always shown.
 - For each module, your access is **read** (you can view) or **write** (you can also create and change things).
 
 If an administrator changes your modules while you are signed in, the app updates automatically. You do not need to sign out and in again. The module you have open reloads to match your new access.

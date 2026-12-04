@@ -18,6 +18,11 @@ import {
 import { shapeDevice } from './devices.view';
 import { loadDeviceMetadata } from './devices.cache';
 
+export const fetchDeviceOptions = async () => {
+    const devices = await loadDeviceMetadata(await getCacheRevision(DEVICES_REVISION_KEY));
+    return devices.map(({ id, name, timezone }) => ({ id, name, timezone }));
+};
+
 export const fetchDevices = async (): Promise<ShapedDevice[]> => {
     const devices = await loadDeviceMetadata(await getCacheRevision(DEVICES_REVISION_KEY));
     if (devices.length === 0) return [];

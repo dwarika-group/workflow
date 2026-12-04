@@ -25,7 +25,7 @@ export function useNavigationViewModel(): NavigationContextValue {
         [scoped],
     );
 
-    const page = resolvePage(permissions, storedPage as ModuleId | null);
+    const page = resolvePage(permissions, storedPage);
     const [params, setParams] = useState<NavigationParams>({});
 
     useEffect(() => {

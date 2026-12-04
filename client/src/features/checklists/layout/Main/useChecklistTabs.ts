@@ -30,7 +30,10 @@ export function useChecklistTabs({
         [scoped],
     );
     const visibleTabs = useMemo(
-        () => TABS.map((t) => (t.id === 'DELEGATED' ? { ...t, hidden: !canWrite, disabled: writeLocked } : t)),
+        () =>
+            TABS.map((t) =>
+                'requiresWrite' in t && t.requiresWrite ? { ...t, hidden: !canWrite, disabled: writeLocked } : t,
+            ),
         [canWrite, writeLocked],
     );
     const activeTab = tab === 'DELEGATED' && (!canWrite || writeLocked) ? 'UNPLANNED' : tab;

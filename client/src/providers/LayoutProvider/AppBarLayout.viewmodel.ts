@@ -1,4 +1,8 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
+import { WORKSPACE_TAB, TIMELINE_TAB } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
+import { ScopedKey } from 'hooks/useLocalStorage';
+import { useScopedStorage } from 'hooks/useScopedStorage';
+import { useNavigationContext } from 'routes/NavigationContext';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useIsBusy } from 'services/apiClient';
 import { useMenuContext } from 'providers/MenuProvider';
@@ -9,6 +13,8 @@ import { subscribeQuery, getStoreQuery } from './queryStore';
 
 export function useAppBarLayoutViewModel(isDesktop: boolean) {
     const isBusy = useIsBusy();
+    const { page } = useNavigationContext();
+    const scoped = useScopedStorage();
     const { isOpen: mainMenuOpen, toggle: toggleMain, close: closeMain } = useMenuContext();
     const { isOpen: noteMenuOpen, toggle: toggleNote, close: closeNote } = useNoteContext();
     const query = useSyncExternalStore(subscribeQuery, getStoreQuery);
@@ -27,6 +33,14 @@ export function useAppBarLayoutViewModel(isDesktop: boolean) {
         submitSearch,
         removeFromHistory,
     } = useSearchContext();
+    let searchPlaceholder = searchEnabled ? hint : 'Search is unavailable…';
+    if (page === 'CHAINLISTS') {
+        const savedTab = scoped.get(ScopedKey.tab.chainlist, WORKSPACE_TAB.id);
+        searchPlaceholder = WORKSPACE_TAB.hint;
+        if (savedTab.startsWith(TIMELINE_TAB.id)) {
+            searchPlaceholder = searchEnabled && hint.startsWith('Search timeline') ? hint : TIMELINE_TAB.hint;
+        }
+    }
     const [filterDialogOpen, setFilterDialogOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
     const { user } = useAuthContext();
@@ -63,7 +77,7 @@ export function useAppBarLayoutViewModel(isDesktop: boolean) {
         mainMenuOpen,
         noteMenuOpen,
         query,
-        hint,
+        searchPlaceholder,
         searchEnabled,
         filtersEnabled,
         filtersPersistent,

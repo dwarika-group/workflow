@@ -38,6 +38,7 @@ export default function PipelinesLayout() {
         handleExportBlueprint,
         openModifyBlueprint,
         formDialogOpen,
+        formDialogForceEnable,
         setFormDialogOpen,
         formDialogData,
         formDialogRequiresDuration,
@@ -169,6 +170,7 @@ export default function PipelinesLayout() {
                     />
                     <FormDesignerDialog
                         isOpen={formDialogOpen}
+                        forceEnable={formDialogForceEnable}
                         initialForm={formDialogData}
                         requiresDuration={formDialogRequiresDuration}
                         requiresSerial={formDialogRequiresSerial}

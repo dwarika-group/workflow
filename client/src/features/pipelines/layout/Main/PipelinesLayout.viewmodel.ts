@@ -167,6 +167,7 @@ export function usePipelinesLayoutViewModel() {
     const [blueprintDialogForceEnable, setBlueprintDialogForceEnable] = useState(false);
 
     const [formDialogOpen, setFormDialogOpen] = useState(false);
+    const [formDialogForceEnable, setFormDialogForceEnable] = useState(false);
     const [modifyingFormBlueprintId, setModifyingFormBlueprintId] = useState<string | null>(null);
     const [formDialogData, setFormDialogData] = useState<FormFieldConfig[]>([]);
     const [formDialogRequiresDuration, setFormDialogRequiresDuration] = useState(false);
@@ -764,6 +765,7 @@ export function usePipelinesLayoutViewModel() {
         formDialogBlueprintIdRef.current = id;
         setModifyingFormBlueprintId(id);
         setFormDialogData(target.form);
+        setFormDialogForceEnable(false);
         setFormDialogRequiresDuration(target.steps.some((s) => s.type === 'STEP' && s.setting_additional_duration));
         setFormDialogRequiresSerial(target.parents.length > 0 && target.setting_independent_form);
         setFormDialogOpen(true);
@@ -780,10 +782,10 @@ export function usePipelinesLayoutViewModel() {
         }
         const target = blueprints.find((b) => b.id === modifyingFormBlueprintId);
         if (!target) return;
-        setFormDialogData(target.form);
+        if (!formDialogForceEnable) setFormDialogData(target.form);
         setFormDialogRequiresDuration(target.steps.some((s) => s.type === 'STEP' && s.setting_additional_duration));
         setFormDialogRequiresSerial(target.parents.length > 0 && target.setting_independent_form);
-    }, [blueprints, modifyingFormBlueprintId, formDialogOpen]);
+    }, [blueprints, modifyingFormBlueprintId, formDialogOpen, formDialogForceEnable]);
 
     const formDialogReservedLabels = useMemo(() => {
         if (!modifyingFormBlueprintId) return [];
@@ -1033,6 +1035,7 @@ export function usePipelinesLayoutViewModel() {
             restore: () => {
                 setModifyingFormBlueprintId(id);
                 setFormDialogData(form);
+                setFormDialogForceEnable(true);
                 setFormDialogOpen(true);
             },
         });
@@ -1095,7 +1098,7 @@ export function usePipelinesLayoutViewModel() {
                 clearPending(id);
             },
             restore: () => {
-                const doers = (previous.doer_ids ?? [])
+                const doers = payload.doer_ids
                     .map((doerId) => employees.find((e) => e.id === doerId))
                     .filter((e): e is Employee => !!e);
                 setModifyingProjectId(id);
@@ -2282,6 +2285,7 @@ export function usePipelinesLayoutViewModel() {
         handleExportBlueprint,
         openModifyBlueprint,
         formDialogOpen,
+        formDialogForceEnable,
         setFormDialogOpen,
         formDialogData,
         formDialogRequiresDuration,

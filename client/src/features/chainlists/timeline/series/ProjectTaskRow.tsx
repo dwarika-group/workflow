@@ -1,6 +1,6 @@
 import { Fragment, memo, useRef } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
-import { Box, CircularProgress, Divider, Link, Typography } from '@mui/material';
+import { Box, CircularProgress, Divider, Link, Tooltip, Typography } from '@mui/material';
 import PlannedIcon from '@mui/icons-material/QuestionMarkTwoTone';
 import CheckIcon from '@mui/icons-material/CheckTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
@@ -319,17 +319,19 @@ function StepFormLinks({
                                 {link.label}
                             </Typography>
                         ) : (
-                            <Link
-                                href={link.href}
-                                variant="caption"
-                                color="primary"
-                                onClick={(event) => {
-                                    event.preventDefault();
-                                    onOpenForm(link);
-                                }}
-                            >
-                                {link.label}
-                            </Link>
+                            <Tooltip title="Submit a new form response" describeChild>
+                                <Link
+                                    href={link.href}
+                                    variant="caption"
+                                    color="primary"
+                                    onClick={(event) => {
+                                        event.preventDefault();
+                                        onOpenForm(link);
+                                    }}
+                                >
+                                    {link.label}
+                                </Link>
+                            </Tooltip>
                         )}
                     </Box>
                 ))}

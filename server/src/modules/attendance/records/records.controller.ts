@@ -4,7 +4,13 @@ import { emitToAll } from 'core/emitter';
 import { err } from 'util/errors.util';
 import type { EmployeeParam } from 'modules/attendance/attendance.validation';
 import type { ListQuery, CreateBody } from './records.validation';
+import { fetchDeviceOptions } from '../devices/devices.service';
 import { createAttendanceBatch, listAttendance } from './records.service';
+
+export const listDeviceOptions = async (_req: Request, res: Response) => {
+    const options = await fetchDeviceOptions();
+    return sendSuccess(res).data(options).send();
+};
 
 export const list = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;

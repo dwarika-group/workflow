@@ -17,7 +17,7 @@ import type {
     AttendanceAverages,
     AttendanceMonth,
     AttendancePunch,
-    AttendanceDevice,
+    AttendanceDeviceOption,
 } from 'features/attendance/shared/service/AttendanceService';
 import type { FilterValues } from 'features/attendance/records/dialog/Filter';
 import { findCountryForTimezone } from 'features/attendance/devices/dialog/Device';
@@ -66,7 +66,10 @@ export function useAttendanceLayoutViewModel() {
     };
 
     const tabs = useMemo(
-        () => TABS.map((t) => (t.id === 'DEVICES' ? { ...t, hidden: !canWrite, disabled: writeLocked } : t)),
+        () =>
+            TABS.map((t) =>
+                'requiresWrite' in t && t.requiresWrite ? { ...t, hidden: !canWrite, disabled: writeLocked } : t,
+            ),
         [canWrite, writeLocked],
     );
 
@@ -88,7 +91,7 @@ export function useAttendanceLayoutViewModel() {
     }, [query, tab, setFakeBusy]);
     const [filterOpen, setFilterOpen] = useState(false);
     const [employee, setEmployee] = useState<Employee | null>(null);
-    const [device, setDevice] = useState<AttendanceDevice | null>(null);
+    const [device, setDevice] = useState<AttendanceDeviceOption | null>(null);
     const [month, setMonth] = useState(() => {
         const saved = Number(scoped.get(ScopedKey.dialog.attendance.month, ''));
         return Number.isInteger(saved) && saved >= 1 && saved <= 12 ? saved : now.month() + 1;
@@ -132,6 +135,7 @@ export function useAttendanceLayoutViewModel() {
 
     const attendanceDevices = useAttendanceDevices({
         page,
+        canManageDevices: hasWriteAccess,
         ownerId: user?.id ?? null,
         currentDeviceIdRef,
         onCurrentDeviceRemoved: () => {
@@ -146,9 +150,9 @@ export function useAttendanceLayoutViewModel() {
         enqueue,
         setBusyMode,
     });
-    const { deviceOptions } = attendanceDevices;
+    const { deviceOptions, reportDeviceOptions } = attendanceDevices;
     const preferredDeviceId = scoped.get(ScopedKey.dialog.device, SYSTEM_DEVICE_ID);
-    const preferredDevice = deviceOptions.find((candidate) => candidate.id === preferredDeviceId) ?? null;
+    const preferredDevice = reportDeviceOptions.find((candidate) => candidate.id === preferredDeviceId) ?? null;
     const preferredEmployeeId = scoped.get(ScopedKey.dialog.attendance.employee, '');
     const preferredEmployee =
         hasWriteAccess && preferredEmployeeId
@@ -172,7 +176,7 @@ export function useAttendanceLayoutViewModel() {
     }, [page]);
 
     const loadMonth = useCallback(
-        (emp: Employee, dev: AttendanceDevice, m: number, y: number, request: number) => {
+        (emp: Employee, dev: AttendanceDeviceOption, m: number, y: number, request: number) => {
             const owner = ownerIdRef.current;
             const monthStart = dayjs(`${y}-${String(m).padStart(2, '0')}-01`);
             const start = monthStart.format('YYYY-MM-DD');
@@ -201,7 +205,7 @@ export function useAttendanceLayoutViewModel() {
     }, [loadMonth]);
 
     const doFetch = useCallback(
-        (emp: Employee, dev: AttendanceDevice, m: number, y: number) => {
+        (emp: Employee, dev: AttendanceDeviceOption, m: number, y: number) => {
             const request = ++reportRequestRef.current;
             const owner = ownerIdRef.current;
             const cacheKey = `${emp.id}:${dev.id}:${m}:${y}`;

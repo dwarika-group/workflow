@@ -6,7 +6,6 @@ import { isHistoryTransaction } from '@tiptap/pm/history';
 import { canJoin, Mapping } from '@tiptap/pm/transform';
 import { CellSelection, isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
 import type { Theme } from '@mui/material/styles';
-import { INPUT_HINT_COLOR } from 'config/theme';
 import { NOTE_MAX_LENGTH, type NoteAlignment } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
 
@@ -290,7 +289,7 @@ export const noteEditorSx = {
             inset: 0,
             direction: 'ltr',
             unicodeBidi: 'isolate',
-            color: INPUT_HINT_COLOR,
+            color: 'action.disabled',
             pointerEvents: 'none',
         },
     },

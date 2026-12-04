@@ -278,7 +278,7 @@ const LinkCard = memo(function LinkCard({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: 'text.disabled',
+                            color: 'action.disabled',
                             fontSize: '0.75rem',
                             lineHeight: 1.66,
                         }}

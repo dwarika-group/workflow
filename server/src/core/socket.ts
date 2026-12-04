@@ -73,6 +73,15 @@ export const setup = (httpServer: HttpServer): Server => {
         socket.join(`user:${socket.userId}`);
         logger.info(`[Socket] ${socket.id} connected → user:${socket.userId}`);
 
+        let watchedForm: string | undefined;
+        socket.on('chainlists:form:watch', (payload: unknown) => {
+            const target = parsePublicFormTarget(payload);
+            if (payload !== null && !target) return;
+            if (watchedForm) socket.leave(watchedForm);
+            watchedForm = target ? publicFormRoom(target.projectId, target.blueprintId) : undefined;
+            if (watchedForm) socket.join(watchedForm);
+        });
+
         let lastInteraction = -Infinity;
         let lastUndo = -Infinity;
         socket.on('employees:interaction', async (kind: unknown, ack: unknown) => {

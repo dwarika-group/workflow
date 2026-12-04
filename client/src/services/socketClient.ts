@@ -305,6 +305,7 @@ export interface ServerToClientEvents {
     'pipelines:project:remove': (data: { id: string; blueprint_id: string; has_projects: boolean }) => void;
     'chainlists:project:access:granted': (data: { project: SocketGrantedChainlistProject }) => void;
     'chainlists:project:access:revoked': (data: { id: string }) => void;
+    'chainlists:form:invalidate': (target: { projectId: string; blueprintId: string }) => void;
     'chainlists:project:form-setting:modify': (data: {
         project_id: string;
         blueprint_id: string;
@@ -345,6 +346,7 @@ export interface ServerToClientEvents {
 const socketOptions = { autoConnect: false, withCredentials: true, path: '/api/v1/ws' };
 
 interface ClientToServerEvents {
+    'chainlists:form:watch': (target: { projectId: string; blueprintId: string } | null) => void;
     'employees:interaction': (kind: 'activity' | 'lock-undo', ack?: (recorded: boolean) => void) => void;
 }
 

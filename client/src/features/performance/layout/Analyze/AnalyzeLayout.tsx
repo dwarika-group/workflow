@@ -98,7 +98,7 @@ export default function AnalyzeLayout() {
                 onClick: tab === 'ANALYZE' ? () => setFilterOpen(true) : handleOpenDiscreditDialog,
             }}
             nav={{ tabs: navTabs, value: tab, onChange: setTab }}
-            disableScroll={tab === 'DISPUTES' || tab === 'DISCREDITS'}
+            disableScroll={tab === 'LEADERBOARD' || tab === 'DISPUTES' || tab === 'DISCREDITS'}
             overlay={
                 <>
                     <AnalyzeDialog

@@ -118,7 +118,7 @@ describe('submitting a project form from the Timeline', () => {
         const res = await submitForm(reader, projectId, blueprintId);
 
         expect(res.status).toBe(403);
-        expect(await res.json()).toMatchObject({ message: 'Form not accepting responses.' });
+        expect(await res.json()).toMatchObject({ message: 'Form is not accepting responses.' });
         expect(await rowCount(projectId)).toBe(0);
     });
 
@@ -137,9 +137,28 @@ describe('submitting a project form from the Timeline', () => {
         const res = await submitForm(writer, projectId, blueprintId);
 
         expect(res.status).toBe(403);
-        expect(await res.json()).toMatchObject({ message: 'Form not accepting responses.' });
+        expect(await res.json()).toMatchObject({ message: 'Form is not accepting responses.' });
         expect(await rowCount(projectId)).toBe(0);
     });
+});
+
+it('opens and submits a linked form for an employee without Chainlists access when external responses are enabled', async () => {
+    const user = await signin('global form employee without permission');
+    const { blueprintId, projectId } = await projectFor('global form external access', user.employee.id);
+    const show = `/project/${projectId}/blueprint/${blueprintId}/timeline/form/show`;
+
+    expect((await user.call('GET', show)).status).toBe(403);
+    expect((await submitForm(user, projectId, blueprintId)).status).toBe(403);
+
+    await upsertProjectFormSetting(projectId, blueprintId, {
+        setting_internal_form_enabled: false,
+        setting_external_form_enabled: true,
+    });
+
+    const response = await user.call('GET', show);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ data: { form: [{ label: 'Name', type: 'text' }] } });
+    expect((await submitForm(user, projectId, blueprintId)).status).toBe(201);
 });
 
 it('applies decimal settings to Timeline and public form submissions', async () => {
@@ -209,7 +228,7 @@ it('enforces the configured text length up to 100 in Timeline and public form su
 });
 
 it.each([false, true])('asks for a password in the general opener (blacklisted: %s)', async (blacklisted) => {
-    const user = await signin('global form employee');
+    const user = await signin('global form employee', 'READ');
     const { projectId, blueprintId } = await projectFor('global form', user.employee.id);
     if (blacklisted) {
         await prisma.pipelineProject.update({

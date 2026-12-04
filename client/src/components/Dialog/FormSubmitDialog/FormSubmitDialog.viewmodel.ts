@@ -5,6 +5,7 @@ import type { FieldValue } from 'components/FormEngine';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { FormSubmitFieldsProps } from './FormSubmitDialog.types';
 import { failureMessage } from 'services/apiClient';
+import { carriedFieldIndexes, isCarriedValueValid } from 'features/chainlists/public/PublicFormPage.model';
 
 export function useFormSubmitDialogViewModel({
     uploadFiles,
@@ -41,23 +42,20 @@ export function useFormSubmitDialogViewModel({
             return;
         }
 
-        const nextLabels = new Set(form.map((f) => f.label));
+        const carried = carriedFieldIndexes(prevForm, form);
+        const nextLabels = new Set(form.filter((_, index) => carried[index] !== -1).map((field) => field.label));
         Object.keys(pendingFilesRef.current).forEach((label) => {
             if (!nextLabels.has(label)) revokePendingFor(label);
         });
 
-        setValues((prev) =>
-            form.map((field) => {
-                const oldIndex = prevForm.findIndex((f) => f.label === field.label);
-                return oldIndex !== -1 ? prev[oldIndex] : defaultValue(field);
+        setValues((previous) =>
+            form.map((field, index) => {
+                const oldIndex = carried[index]!;
+                const value = oldIndex === -1 ? undefined : previous[oldIndex];
+                return value !== undefined && isCarriedValueValid(field, value) ? value : defaultValue(field);
             }),
         );
-        setErrors((prev) =>
-            form.map((field) => {
-                const oldIndex = prevForm.findIndex((f) => f.label === field.label);
-                return oldIndex !== -1 ? prev[oldIndex] : '';
-            }),
-        );
+        setErrors((previous) => carried.map((oldIndex) => previous[oldIndex] ?? ''));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [form]);
 

@@ -41,8 +41,17 @@ export const emitToPublicProjectSockets = async (
     });
 };
 
-export const listPublicFormTargets = (): PublicFormTarget[] => {
-    const rooms = getPublicNamespace()?.adapter.rooms;
-    if (!rooms) return [];
-    return [...rooms.keys()].flatMap((room) => parsePublicFormRoom(room) ?? []);
+export const hasPublicFormListeners = (projectId: string, blueprintId: string): boolean =>
+    getPublicNamespace()?.adapter.rooms.has(publicFormRoom(projectId, blueprintId)) ?? false;
+
+export const emitFormInvalidation = (projectId: string, blueprintId: string): void => {
+    getIo()?.to(publicFormRoom(projectId, blueprintId)).emit('chainlists:form:invalidate', { projectId, blueprintId });
+};
+
+export const listFormTargets = (): PublicFormTarget[] => {
+    const rooms = new Set([
+        ...(getPublicNamespace()?.adapter.rooms.keys() ?? []),
+        ...(getIo()?.sockets.adapter.rooms.keys() ?? []),
+    ]);
+    return [...rooms].flatMap((room) => parsePublicFormRoom(room) ?? []);
 };

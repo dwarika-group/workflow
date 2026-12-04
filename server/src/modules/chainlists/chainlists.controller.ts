@@ -1,7 +1,6 @@
 import type { CreateTimelineRowResult } from './timeline/timeline.types';
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
-import { err } from 'util/errors.util';
 import { emitNewRows, emitNewWorkspaceTasks, emitUpdatedTasks } from 'modules/chainlists/timeline/timeline.emit';
 import { emitToAll } from 'core/emitter';
 import { resolveChainlistFile } from 'util/storage.util';
@@ -24,6 +23,7 @@ import type {
 } from './chainlists.validation';
 import {
     fetchPublicForm,
+    checkFormEntryLimit,
     addTimelineRow,
     uploadPublicFormFiles,
     setProjectFormSetting,
@@ -63,11 +63,10 @@ export const submitPublicForm = async (req: Request, res: Response) => {
     return sendSuccess(res).message('Form submitted.').data({ row, newRows, updatedTasks }).code(201).send();
 };
 
-export const getInternalForm = async (req: Request, res: Response) => {
-    const { project_id, blueprint_id } = req.params as unknown as ProjectBlueprintParam;
-    const form = await fetchPublicForm(project_id, blueprint_id);
-    if (form.max_entries_reached) throw err('Blueprint entry limit reached.', 409);
-    return sendSuccess(res).data({ form: form.form }).send();
+export const getInternalForm = async (_req: Request, res: Response) => {
+    const project = res.locals.formProject;
+    await checkFormEntryLimit(project);
+    return sendSuccess(res).data({ form: project.blueprint.form }).send();
 };
 
 export const uploadPublicFormFilesController = async (req: Request, res: Response) => {

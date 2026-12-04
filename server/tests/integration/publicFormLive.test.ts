@@ -133,6 +133,25 @@ const setupProject = async () => {
     return { doerId: doer!.id, blueprintId: blueprint.id, stepId: blueprint.steps[0]!.id, projectId: project.id, room };
 };
 
+it('invalidates an authenticated form watch when there is no public form listener', async () => {
+    const { projectId, blueprintId, room } = await setupProject();
+    namespace().adapter.del(SOCKET_ID, room);
+    const adapter = getIo()!.sockets.adapter;
+    const broadcast = vi.spyOn(adapter, 'broadcast');
+    adapter.addAll(SOCKET_ID, new Set([room]));
+    try {
+        await refreshPublicForms({ projectIds: [projectId] });
+        expect(broadcast).toHaveBeenCalledWith(
+            expect.objectContaining({ data: ['chainlists:form:invalidate', { projectId, blueprintId }] }),
+            expect.objectContaining({ rooms: new Set([room]) }),
+        );
+        expect(lastTo(room)).toBeUndefined();
+    } finally {
+        adapter.delAll(SOCKET_ID);
+        broadcast.mockRestore();
+    }
+});
+
 beforeAll(() => {
     setup(server);
     setPublicFormResolver(resolvePublicFormMessage);

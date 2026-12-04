@@ -8,6 +8,14 @@ import { ChainlistTimelineService } from 'features/chainlists/shared/service/Cha
 import { useToastContext } from 'providers/ToastProvider';
 import { useAuthContext } from 'providers/AuthProvider';
 import { FORM_PASSWORD_MAX_CHARS, isValidFormPassword } from 'features/chainlists/shared/utility/formPassword';
+import { socket } from 'services/socketClient';
+import { useSocketEvents } from 'hooks/useSocketEvents';
+import {
+    INCORRECT_PASSWORD,
+    MAX_ENTRIES_MESSAGE,
+    NOT_ACCEPTING_MESSAGE,
+    NOT_FOUND_MESSAGE,
+} from 'features/chainlists/public/PublicFormPage.model';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 
 type FormSubmitState =
@@ -33,11 +41,13 @@ function FormSubmitSession({
     const [password, setPassword] = useState('');
     const [unlocking, setUnlocking] = useState(false);
     const request = useRef(0);
+    const attemptedPassword = useRef<string | null>(null);
 
     const load = useCallback(
-        async (attempt: string | null) => {
+        async (passive = false) => {
             const id = ++request.current;
-            const res = await ChainlistService.getForm(projectId, blueprintId, attempt);
+            const attempt = attemptedPassword.current;
+            const res = await ChainlistService.getForm(projectId, blueprintId, attempt, passive);
             if (id !== request.current) return;
             setUnlocking(false);
             if (res.success && res.data) {
@@ -46,20 +56,55 @@ function FormSubmitSession({
                 res.httpStatus === 403 &&
                 typeof (res.error as { form_password?: unknown } | undefined)?.form_password === 'string'
             ) {
-                setState({ kind: 'password', message: attempt ? (res.message ?? 'Password is incorrect.') : '' });
+                attemptedPassword.current = null;
+                setState((previous) => ({
+                    kind: 'password',
+                    message: attempt ? INCORRECT_PASSWORD : previous.kind === 'password' ? previous.message : '',
+                }));
             } else {
-                setState({ kind: 'error', message: res.message || 'Could not load the form.' });
+                const message =
+                    res.httpStatus === 404
+                        ? NOT_FOUND_MESSAGE.subtitle
+                        : res.httpStatus === 403
+                          ? NOT_ACCEPTING_MESSAGE.subtitle
+                          : res.httpStatus === 409
+                            ? MAX_ENTRIES_MESSAGE.subtitle
+                            : res.message;
+                setState({ kind: 'error', message: message || 'Failed to open the form.' });
             }
         },
         [projectId, blueprintId],
     );
 
+    useSocketEvents(
+        {
+            'chainlists:form:invalidate': (target) => {
+                if (target.projectId === projectId && target.blueprintId === blueprintId) void load(true);
+            },
+            'employees:modify': ({ employee }) => {
+                if (employee.id === user?.id) void load(true);
+            },
+        },
+        [load, user?.id],
+    );
+
     useEffect(() => {
-        void load(null);
+        const watch = () => {
+            socket.emit('chainlists:form:watch', { projectId, blueprintId });
+        };
+        const reconnect = () => {
+            watch();
+            void load(true);
+        };
+        socket.on('connect', reconnect);
+        if (socket.connected) watch();
+        void load();
         return () => {
             request.current++;
+            socket.off('connect', reconnect);
+            if (socket.connected) socket.emit('chainlists:form:watch', null);
         };
-    }, [load]);
+    }, [load, projectId, blueprintId]);
 
     if (state.kind === 'ready') {
         return (
@@ -93,19 +138,17 @@ function FormSubmitSession({
             onConfirm={
                 passwordRequired
                     ? () => {
+                          if (!isValidFormPassword(password, 1)) return;
+                          attemptedPassword.current = password;
                           setUnlocking(true);
-                          void load(password);
+                          void load();
                       }
                     : undefined
             }
             confirmLabel="Open"
             confirmDisabled={unlocking}
         >
-            {state.kind === 'loading' ? (
-                <Box sx={{ display: 'grid', placeItems: 'center', minHeight: 96 }}>
-                    <CircularProgress size={28} aria-label="Loading form" />
-                </Box>
-            ) : state.kind === 'password' ? (
+            {state.kind === 'password' ? (
                 <>
                     <FieldValidity valid={isValidFormPassword(password, 1)} />
                     <TextField
@@ -125,7 +168,15 @@ function FormSubmitSession({
                     />
                 </>
             ) : (
-                <Typography color="text.secondary">{state.message}</Typography>
+                <Box sx={{ display: 'grid', placeItems: 'center', minHeight: 96 }}>
+                    {state.kind === 'loading' ? (
+                        <CircularProgress size={28} aria-label="Loading form" />
+                    ) : (
+                        <Typography role="status" color="text.secondary" align="center">
+                            {state.message}
+                        </Typography>
+                    )}
+                </Box>
             )}
         </ContentDialog>
     );

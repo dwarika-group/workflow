@@ -374,15 +374,14 @@ Open the options menu on the project card. What you see depends on your access a
 - **Select project** — always available. It switches to a different project (Chapter 2).
 - **Form submit** — lets you fill in the blueprint's form yourself to start a new timeline row.
   - It is available only on the project's main blueprint tab. The exception is a linked blueprint's tab whose Link step has **Independent Form** on. That blueprint then has its own form.
-  - You need write access to Chainlists, or you must be a doer on at least one step anywhere in the project's chain.
-  - It is greyed out while **Accept Internal Responses** is off in **Form settings** (Chapter 8) for the blueprint you are on.
+  - The form uses **Accept Internal Responses** when you have Chainlists read or write access, are a doer on the selected blueprint, and are allowed by the project's doer list. Other employees need **Accept External Responses**.
 - **Form settings** — switches the internal and external submission paths on or off, and manages the project's public form (Chapter 8).
   - It is available on the same tabs as **Form submit**.
   - You need write access to Chainlists, or you must be a doer on at least one step anywhere in the project's chain.
   - It is greyed out while a change you just saved is still in its undo window (4.1).
 - **Close project** — closes the project on this Timeline tab. If you have several tabs open, the tab is removed. Otherwise it returns to the empty state, where the **+** button picks another project. Always available.
 
-The form works the same way in **Form submit**, on the public link and in the Pipelines preview.
+The same fields appear in **Form submit**, on the public link and in the Pipelines preview. If your organization has set up **Feedbacks**, open it from the main menu below **Guidebook**. It uses the same form dialog. An open form updates when its fields, password or access settings change.
 
 - A `number` field accepts only digits as you type.
 - Text answers can be up to 100 characters. The Blueprint sets each field's minimum and maximum, and its **Required** and pattern rules still apply.
@@ -426,11 +425,11 @@ The dialog opens for the blueprint tab you are on. Each blueprint that has a for
 
 | Toggle | What it does |
 | --- | --- |
-| **Accept Internal Responses** | Off by default. Its text reads "Allow doers to submit this project's form from the timeline". It controls **Form submit** (Chapter 7). While it is off, the menu item is greyed out and submissions from the timeline are rejected. |
-| **Accept External Responses** | Off by default. Its text reads "Allow this project's form link to accept new submissions". It controls every outside submission path: the public form page and the API endpoint below. Turn it off to stop collecting outside submissions without deleting the form. |
-| **Password Protect Responses** | Off by default. Its text reads "Ask for a password to open or submit this form externally". When it is on, the public form page and the API endpoints only work with the password. |
+| **Accept Internal Responses** | Off by default. Its text reads "Allow doers to submit this project's form from the timeline". It controls access for eligible doers with Chainlists read or write permission, including when they open the form from **Feedbacks** (Chapter 7). |
+| **Accept External Responses** | Off by default. Its text reads "Allow this project's form link to accept new submissions". It applies to the public form, the public API and signed-in employees who do not qualify for internal access. Turn it off to stop accepting external responses. |
+| **Password Protect Responses** | Off by default. Its text reads "Ask for a password to open or submit this form externally". When it is on, anyone opening or submitting the form needs its password. |
 
-The three switches are independent. You can keep collecting through the public link while **Form submit** stays off, or the other way round.
+The switches are independent. You can accept public responses while internal responses are off, or accept only internal responses.
 
 About **Password Protect Responses**:
 

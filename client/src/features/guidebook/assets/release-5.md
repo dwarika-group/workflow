@@ -6,7 +6,8 @@
 - See cards in a single full-width column on phones, including wider phone models.
 - Record yesterday’s work, keep cards in the selected order and find new Checklist assignments in an open search.
 - Copy form answers in Workspace, drag the Timeline header and see row numbers in Performance.
-- See the top active employees on the Performance Leaderboard and review pending or late tasks in Disputes.
+- See the top active employees on the Performance Leaderboard and review pending or late tasks in Disputes. Both views use the same card layout.
+- Open **Feedbacks** from the main menu when your organization provides a form. It follows the same access rules as Timeline and updates while open.
 - Sync your note when you finish editing, and cancel the offline lock if you need more time.
 
 ---

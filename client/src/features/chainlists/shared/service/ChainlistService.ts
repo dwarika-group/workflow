@@ -38,11 +38,11 @@ const groupFilesByType = (files: File[]): { type: AttachmentType; files: File[] 
 };
 
 export const ChainlistService = {
-    getForm(projectId: string, blueprintId: string, password: string | null) {
+    getForm(projectId: string, blueprintId: string, password: string | null, passive = false) {
         return api.get<{ form: FormFieldConfig[] }>(
             endpointPath(ApiEndpoint.chainlist.internalFormShow, { projectId, blueprintId }),
             true,
-            formPasswordHeaders(password),
+            { ...formPasswordHeaders(password), ...(passive && { 'X-Activity': 'passive' }) },
         );
     },
 

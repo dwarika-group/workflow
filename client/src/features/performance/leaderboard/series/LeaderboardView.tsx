@@ -1,18 +1,20 @@
 import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremiumTwoTone';
-import { Stack } from '@mui/material';
 import { ContentCard } from 'components';
-import { APP_SPACING } from 'config/theme';
+import { VirtualizedGrid } from 'layouts';
+import { PERFORMANCE_CARD_GRID_MIN } from 'features/performance/shared/PerformanceGrid.model';
 import type { LeaderboardEntry } from '../service/LeaderboardService';
 
 export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
     return (
-        <Stack spacing={APP_SPACING} sx={{ p: APP_SPACING }}>
-            {entries.map((entry, index) => (
+        <VirtualizedGrid
+            items={entries}
+            minItemWidth={PERFORMANCE_CARD_GRID_MIN}
+            getKey={(entry) => entry.employee_id}
+            renderItem={(entry, index) => (
                 <ContentCard
                     key={entry.employee_id}
                     id={entry.employee_id}
                     index={index}
-                    width="auto"
                     height="auto"
                     leading={{
                         kind: 'employee',
@@ -34,7 +36,7 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
                                 : undefined,
                     }}
                 />
-            ))}
-        </Stack>
+            )}
+        />
     );
 }

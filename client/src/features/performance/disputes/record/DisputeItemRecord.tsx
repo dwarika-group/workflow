@@ -1,6 +1,6 @@
 import { VirtualizedGrid } from 'layouts';
 import { DisputeItem } from 'features/performance/disputes/series';
-import { DISPUTE_ITEM_GRID_MIN } from './DisputeItemRecord.model';
+import { PERFORMANCE_CARD_GRID_MIN } from 'features/performance/shared/PerformanceGrid.model';
 import type { DisputeItemRecordProps } from './DisputeItemRecord.types';
 
 export function DisputeItemRecord({ disputes, hasFab, hasNextPage, onReachedEnd }: DisputeItemRecordProps) {
@@ -9,7 +9,7 @@ export function DisputeItemRecord({ disputes, hasFab, hasNextPage, onReachedEnd 
     return (
         <VirtualizedGrid
             items={disputes}
-            minItemWidth={DISPUTE_ITEM_GRID_MIN}
+            minItemWidth={PERFORMANCE_CARD_GRID_MIN}
             hasFab={hasFab}
             getKey={(d) => d.id}
             hasNextPage={hasNextPage}

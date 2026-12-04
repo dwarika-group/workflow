@@ -4,6 +4,7 @@ import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config
 import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
 import logger from 'util/logger.util';
+import { resolvePermissions } from 'util/user.util';
 import { isResolutionBlocked } from 'util/fileUpload.util';
 import { isFormPasswordAccepted, isIndependentFormStep } from 'util/settings.util';
 import {
@@ -11,7 +12,9 @@ import {
     emitToPublicProjectSockets,
     emitToUser,
     emitToUsers,
-    listPublicFormTargets,
+    emitFormInvalidation,
+    listFormTargets,
+    hasPublicFormListeners,
 } from 'core/emitter';
 import type { PublicFormMessage, PublicFormTarget } from 'core/socket';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
@@ -149,10 +152,12 @@ const isBlueprintReachable = async (fromId: string, toId: string): Promise<boole
     return isReachable(buildLinkGraph(edges), fromId, toId);
 };
 
-const resolveProjectForBlueprint = async (projectId: string, blueprintId: string) => {
+const resolveProjectForBlueprint = async (projectId: string, requestedBlueprintId: string | null) => {
     const project = await findProjectBase(projectId);
     if (!project) return null;
-    if (project.blueprint_id !== blueprintId && !(await isBlueprintReachable(project.blueprint_id, blueprintId))) {
+    const blueprintId = requestedBlueprintId ?? project.blueprint_id;
+    const isRoot = project.blueprint_id === blueprintId;
+    if (!isRoot && !(await isBlueprintReachable(project.blueprint_id, blueprintId))) {
         return null;
     }
 
@@ -163,6 +168,7 @@ const resolveProjectForBlueprint = async (projectId: string, blueprintId: string
 
     return {
         id: project.id,
+        isRoot,
         doer_mode: project.doer_mode,
         doer_list: project.doer_list,
         name: project.name,
@@ -232,6 +238,8 @@ const finalizeCascadeResult = async (
     };
 };
 
+const formNotFound = () => err('Form was not found in our system.', 404);
+
 const loadPublicFormDefinition = async (blueprintId: string): Promise<PublicFormResult['form']> => {
     const revision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
     const key = PUBLIC_FORM_DEFINITION_KEY(blueprintId, revision);
@@ -240,7 +248,7 @@ const loadPublicFormDefinition = async (blueprintId: string): Promise<PublicForm
 
     return singleFlight(key, async () => {
         const definition = await findPublicFormDefinition(blueprintId);
-        if (!definition) throw err('Form could not be found.', 404);
+        if (!definition) throw formNotFound();
         await redisRecord.set(key, definition.form, jitter(REDIS_TTL));
         return definition.form;
     });
@@ -259,18 +267,16 @@ const loadPublicFormMetadata = async (projectId: string, blueprintId: string | n
 
     return singleFlight(key, async () => {
         const project = await findPublicFormData(projectId);
-        if (!project) throw err('Form could not be found.', 404);
+        if (!project) throw formNotFound();
 
         const isRoot = !blueprintId || blueprintId === project.blueprint_id;
         let targetName = project.blueprint.name;
         if (isRoot) {
-            if (project.blueprint.steps.length === 0) throw err('Form could not be found.', 404);
+            if (project.blueprint.steps.length === 0) throw formNotFound();
         } else {
-            if (!(await isBlueprintReachable(project.blueprint_id, blueprintId)))
-                throw err('Form could not be found.', 404);
+            if (!(await isBlueprintReachable(project.blueprint_id, blueprintId))) throw formNotFound();
             const child = await findBlueprintPublicFormData(blueprintId);
-            if (!child?.steps.length || !child.linked_by_steps.some(isIndependentFormStep))
-                throw err('Form could not be found.', 404);
+            if (!child?.steps.length || !child.linked_by_steps.some(isIndependentFormStep)) throw formNotFound();
             targetName = child.name;
         }
 
@@ -298,7 +304,7 @@ const loadPublicForm = async (
         loadPublicFormDefinition(targetBlueprintId),
         isRoot ? findProjectStartNumber(projectId) : null,
     ]);
-    if (isRoot && !project) throw err('Form could not be found.', 404);
+    if (isRoot && !project) throw formNotFound();
 
     return {
         form: {
@@ -317,22 +323,25 @@ export const fetchPublicForm = async (
     blueprintId: string | null = null,
 ): Promise<PublicFormResult> => (await loadPublicForm(projectId, blueprintId)).form;
 
-export const requireInternalFormEntry = async (
+export const requireAuthenticatedFormEntry = async (
     projectId: string,
     blueprintId: string | null,
     employeeId: string,
     password: string | null,
 ) => {
-    const metadata = await loadPublicFormMetadata(projectId, blueprintId);
-    const project = await resolveProjectForBlueprint(projectId, metadata.blueprint_id);
-    if (!project || project.blueprint.steps.length === 0) throw err('Form could not be found.', 404);
+    const project = await resolveProjectForBlueprint(projectId, blueprintId);
+    if (!project || project.blueprint.steps.length === 0) throw formNotFound();
+    if (!project.isRoot) await loadPublicFormMetadata(projectId, project.blueprint_id);
     const listed = project.doer_list.some(({ doer_id }) => doer_id === employeeId);
     const projectAllowsDoer =
         project.doer_mode === 'EVERYONE' || (project.doer_mode === 'WHITELIST' ? listed : !listed);
     const hasStep = project.blueprint.steps.some((step) => step.doers.some(({ doer_id }) => doer_id === employeeId));
-    const enabled =
-        hasStep && projectAllowsDoer ? project.setting_internal_form_enabled : project.setting_external_form_enabled;
-    if (!enabled) throw err('Form not accepting responses.', 403);
+    const canReadChainlists =
+        hasStep &&
+        projectAllowsDoer &&
+        (await resolvePermissions(employeeId)).some(({ module }) => module === 'CHAINLISTS');
+    const enabled = canReadChainlists ? project.setting_internal_form_enabled : project.setting_external_form_enabled;
+    if (!enabled) throw err('Form is not accepting responses.', 403);
     if (!isFormPasswordAccepted(project.setting_password_protect_form, password)) {
         throw err(password ? 'Password is incorrect.' : 'Password is required.', 403, {
             error: { form_password: password ? 'incorrect' : 'required' },
@@ -377,6 +386,8 @@ export const resolvePublicFormMessage = async (
 };
 
 export const broadcastPublicFormUpdate = async (projectId: string, blueprintId: string): Promise<void> => {
+    emitFormInvalidation(projectId, blueprintId);
+    if (!hasPublicFormListeners(projectId, blueprintId)) return;
     const resolved = await resolvePublicForm({ projectId, blueprintId });
     if (!resolved) return;
     const { message, password, names } = resolved;
@@ -416,7 +427,7 @@ export const refreshPublicForms = async ({
     projectIds?: string[];
     blueprintIds?: string[];
 }): Promise<void> => {
-    const targets = listPublicFormTargets().filter(
+    const targets = listFormTargets().filter(
         (target) =>
             (!projectIds || projectIds.includes(target.projectId)) &&
             (!blueprintIds || blueprintIds.includes(target.blueprintId)),
@@ -425,7 +436,7 @@ export const refreshPublicForms = async ({
 };
 
 export const refreshPublicFormsForBlueprints = async (blueprintIds: string[]): Promise<void> => {
-    if (listPublicFormTargets().length === 0) return;
+    if (listFormTargets().length === 0) return;
     try {
         const familyGraph = buildFamilyGraph(await findLinkEdges());
         const familyIds = [...new Set(blueprintIds.flatMap((id) => findReachableIds(familyGraph, id)))];
@@ -613,13 +624,17 @@ export const addTimelineRow = async (
     return createRowForForm(project, formData);
 };
 
+export const checkFormEntryLimit = async (project: ResolvedProject): Promise<void> => {
+    if ((await countProjectBlueprintRows(project.id, project.blueprint_id)) >= MAX_ROWS_PER_PROJECT_BLUEPRINT) {
+        throw err('Blueprint entry limit reached.', 409);
+    }
+};
+
 export const createRowForForm = async (
     project: ResolvedProject,
     formData: FormDataEntry[],
 ): Promise<CreateTimelineRowResult> => {
-    if ((await countProjectBlueprintRows(project.id, project.blueprint_id)) >= MAX_ROWS_PER_PROJECT_BLUEPRINT) {
-        throw err('Blueprint entry limit reached.', 409);
-    }
+    await checkFormEntryLimit(project);
 
     const normalizedFormData = validateFormData(project.blueprint.form as unknown as FormField[], formData);
 

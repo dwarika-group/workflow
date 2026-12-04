@@ -28,7 +28,7 @@ What you can do depends on your access:
 2. Select a **Device**, an **Employee**, a **Month** and a **Year**.
 3. Tap **Save**.
 
-Deactivated employees are not listed.
+Deactivated employees are not listed. With Read access, you can select a device for your own report. Managing those devices requires Write access to Attendance.
 
 The device list also has a **System** entry.
 

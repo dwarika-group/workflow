@@ -1,4 +1,4 @@
-Attendance **Devices** is available with Write access to Attendance. Use it to set up or maintain the fingerprint devices used for check-in.
+Write access to Attendance is required to open the **Devices** tab or use its management API. Use it to set up or maintain the fingerprint devices used for check-in.
 
 # Chapter 4 — Devices
 

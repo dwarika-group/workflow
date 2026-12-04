@@ -48,7 +48,7 @@ Use the left app bar button to open the main menu. The right button opens your p
 2. Choose **Basics** or **Others** to find a module guide. Choose **Changelog** to see what changed in each release.
 3. Open the card’s options and select the submodule you want to read. For Settings, Account, Note or a release note, choose **Preview**.
 
-Every signed-in user can open **Basics** and **Changelog**. **Others** shows guides for the modules and tabs you can open. Guides for tabs that require Write access appear only when you have that access. You can find your own profile under **Preview** in your account menu.
+Every signed-in user can open **Basics** and **Changelog**. **Others** shows guides for the modules and tabs you can open. Guides for tabs that require Write access appear only when you have that access. When your permissions change, the cards and their menus update right away. If you lose access to a guide you are reading, it closes. You can find your own profile under **Preview** in your account menu.
 
 ## 3.2 Search and Filter a List
 

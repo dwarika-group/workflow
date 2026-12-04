@@ -208,7 +208,7 @@ Resolving a task here works exactly like resolving it in the Timeline grid.
 
 Workspace has its own search and the same **Filter results** options as the Timeline (3.3). More tasks load as you scroll. Select text in a form answer and use **Ctrl+A** or **Cmd+A** to select that whole answer.
 
-In **Search workspaces…**, each word can match a different field. It checks the following fields.
+**Search workspaces…** appears when you open the tab. Select a blueprint to enable search. Each word can match a different field.
 
 - the entry's serial number or answers;
 - the step name;

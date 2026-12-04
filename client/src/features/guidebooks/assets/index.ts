@@ -118,7 +118,7 @@ const guides: GuideDefinition[] = [
             'See the Performance Leaderboard, open forms from Timeline steps, and get assignment alerts and combined task reminders.',
         date: '04-12-2026',
         file: 'release-5.md',
-        changes: 47,
+        changes: 49,
         type: 'changelog',
     },
     {

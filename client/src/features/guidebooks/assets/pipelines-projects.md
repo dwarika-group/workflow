@@ -76,4 +76,4 @@ Repeating rules and Link steps do not need either switch.
 
 Type a term and press **Enter** to search by the project or Blueprint name. Use **Filter results** to select the order or a year. The **Year** filter uses when the project was created.
 
-Write access is required to make changes. The undo message lets you reverse a change before it is saved.
+Write access is required to make changes. If you choose **Undo** after modifying a project, the dialog reopens with your submitted name, access mode, and doer selection. You can save those choices again or edit them first.

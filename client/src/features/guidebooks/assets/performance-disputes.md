@@ -34,6 +34,6 @@ For example, a chainlist step in the Onboarding blueprint, for the project Acme 
 The list:
 
 - Entries are ordered by planned date, earliest first.
-- More entries load as you scroll.
+- A previously loaded first page for the same employee and report period can appear while the latest results load. More entries load as you scroll.
 - A badge on the tab counts the entries loaded so far.
 - When there is nothing pending or delayed, the tab shows **Disputed tasks will appear here**.

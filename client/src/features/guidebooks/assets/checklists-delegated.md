@@ -1,4 +1,4 @@
-Use **Delegated** to assign tasks to other employees and verify their work. This tab requires Write access to Checklists.
+Use **Delegated** to assign tasks to other employees and verify their work. The tab and its API require Write access to Checklists.
 
 # Chapter 1 — Overview
 

@@ -163,7 +163,7 @@ You can select and copy the text in the Start card and in Link steps that have I
 
 **Searching**
 
-- While a project is showing, the search bar at the top of the app (**Search timeline…**) searches it.
+- **Search timeline…** appears when you open the tab. Select a project to enable search.
 - Each search word can match the entry’s serial number or any of its answers. Capital letters do not matter.
 - It lists only the matching entries for the blueprint tab you are on. Clear the search to see everything again.
 - Search terms can be up to 50 characters.
@@ -371,7 +371,7 @@ After you confirm **Form submit**:
 - If the server refuses the submission, the row disappears again. A toast gives the reason, and the form reopens with your answers still filled in.
 - Reasons include **Accept Internal Responses** being switched off in the meantime, or the entry limit below.
 
-If a step has **Form Submit** enabled, select a link beside its remarks to open the named form. The destination form still checks its own access and password settings.
+If a step has **Form Submit** enabled, select a link beside its remarks to open the named form. Hover over the link to see **Submit a new form response**. The destination form checks its own access and password settings.
 
 ### Prefilling a form
 

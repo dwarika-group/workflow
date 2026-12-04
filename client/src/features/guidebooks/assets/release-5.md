@@ -13,7 +13,7 @@
 
 ### Changed
 
-- **Guidebooks** updates as your permissions change. Basics and Changelog are open to everyone. Other guides match the tabs you can use, including tabs that require Write access.
+- **Guidebooks** updates as your permissions change. Basics and Changelog are open to everyone. Other guides match the tabs you can use, including tabs that require Write access. An open guide closes if you lose access to it.
 - Pending-task reminders combine Checklists and Chainlists into one total. They run at midnight and every three hours after that in the app's time zone, during duty hours. Completed work, including tasks awaiting verification, stays out of the count. Unsent reminders expire one hour after the scheduled check.
 - Notification email subjects identify assignments, reminders, broadcasts, birthdays, sign-in codes or the specific PIN action. Broadcast subjects include their number. Queued messages expire, and Redis reuses reminder counts and broadcast schedules until the underlying data changes.
 - Phone-sized screens use one card column across modules. Leaderboard and Disputes cards use the same widths.
@@ -28,12 +28,14 @@
 - Notes keep drafts on the device while you type and sync when you leave editing. Inline code can switch directly to another text style.
 - The selected menu action shows a circular spinner for at least half a second or until its request finishes. Other items stay available. Note table row and column actions use the same delay.
 - In-app interaction keeps the device Idle. Successful API activity shows you Online. Auto Lock checks time away when you reopen the app, even when another device is active.
-- Dialogs use matching hint colors, and phone toasts sit behind dialogs. Empty-list text follows a consistent pattern. Step question marks, attendance indicators and report colors use the same theme colors.
+- Menus, calendar controls and form controls use consistent two-tone icons. Dialogs use matching hint colors, and phone toasts sit behind dialogs. Empty-list text follows a consistent pattern. Step question marks, attendance indicators and report colors use the same theme colors.
 - Redis records use consistent IDs and timestamps. Leaderboard results use Redis and browser storage. Added the `LEADERBOARD_MAX` deployment setting and the `FEEDBACK_FORM` configuration.
 
 ### Fixed
 
-- Chainlists shows its search hint as soon as it opens. Undo in Form Designer restores the draft so you can save it again without editing.
+- Chainlists shows the Workspace or Timeline search hint as soon as it opens.
+- Undo reopens the Form Designer draft with Save available. In Modify Project, it also restores the doer selection you just submitted.
+- Disputes can show the last loaded first page while it refreshes. Attendance and Performance reports load more efficiently. The next report uses the latest device details after an attendance device changes.
 - New, restored and temporary cards follow the active sort and filters. A socket update can add a matching Checklist task to an open search. Completing a self-assigned task in Search shows a full tick, and broadcasts no longer flash old or duplicate cards while loading.
 - Users can assign themselves Checklist tasks outside duty hours. Full-day leave and office closures block new tasks in both the app and API. Completed backdated tasks leave the pending list after saving and do not send assignment alerts.
 - Timetables reject duplicate dates and edits to past entries. Full weekly closures and holidays remove conflicting closure and leave entries. Full office closures remove conflicting leaves. The changes appear immediately on connected devices, and closure cards identify who declared them.
@@ -55,7 +57,7 @@
 
 ### Security
 
-- Attendance device management and Delegated Checklist APIs require Write access. The Attendance Records picker uses device names and time zones without loading Wi-Fi credentials.
+- Attendance device management and Delegated Checklist APIs require Write access. The Attendance Records picker remains available to readers. Live device notifications and saved picker data exclude Wi-Fi credentials.
 - **Accept Internal Responses** controls the in-app form dialog for every signed-in user. **Accept External Responses** controls the public browser link. Each path checks whether responses are enabled before asking for a configured password.
 - Signout validates that the access and refresh tokens belong to the same session before revoking them. Refreshing or reopening after signout keeps you signed out.
 - PIN setup, change, reset and removal keep separate verification limits. The API uses the actions `SETUP`, `CHANGE`, `RESET` and `REMOVE`. Verification returns a single-use value for the matching action. PIN setup, change and reset require two matching entries, and account responses include `locked_at` when a PIN is set.

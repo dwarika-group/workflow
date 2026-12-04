@@ -1,9 +1,9 @@
 import { memo } from 'react';
 import InfoIcon from '@mui/icons-material/InfoTwoTone';
 import { ContentCard, formatShortDate } from 'components';
-import type { DetailItemProps } from './DetailItem.types';
+import type { DisputeItemProps } from './DisputeItem.types';
 
-export const DetailItem = memo(function DetailItem({ item, index }: DetailItemProps) {
+export const DisputeItem = memo(function DisputeItem({ item, index }: DisputeItemProps) {
     return (
         <ContentCard
             id={item.id}

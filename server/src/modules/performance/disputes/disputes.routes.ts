@@ -2,8 +2,8 @@ import { validate } from 'middleware/validation.middleware';
 import { safeRouter } from 'middleware/error.middleware';
 import { group } from 'middleware/group.middleware';
 import { permit } from 'middleware/permission.middleware';
-import { show } from './details.controller';
-import { iEmployeeParam, iQuery } from './details.validation';
+import { show } from './disputes.controller';
+import { iEmployeeParam, iQuery } from './disputes.validation';
 
 const router = safeRouter();
 

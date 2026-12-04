@@ -22,6 +22,7 @@ import { dropEmployeeCache as dropChecklistEmployeeCache } from 'modules/checkli
 import { REMINDER_EMPLOYEES_REVISION } from 'modules/checklists/reminder.constants';
 import { invalidateSchedule } from 'util/office.util';
 import { invalidateEmployeeSummary } from 'modules/attendance/records/records.service';
+import { invalidateLeaderboardEmployees } from 'modules/performance/leaderboard/leaderboard.service';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import type { RecordEntry } from './employees.record';
 import type { MemberEntry } from './employees.member';
@@ -358,6 +359,7 @@ export const deactivateEmployee = async (id: string): Promise<void> => {
         invalidateUser(id),
         invalidateSchedule(id),
         redis.del(REMINDER_EMPLOYEES_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY),
+        invalidateLeaderboardEmployees(),
         dropSearchCache(),
     ]);
 };
@@ -375,6 +377,7 @@ export const restore = async (id: string): Promise<void> => {
         invalidateUser(id),
         dropSearchCache(),
         redis.del(REMINDER_EMPLOYEES_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY),
+        invalidateLeaderboardEmployees(),
     ]);
 };
 

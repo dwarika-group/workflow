@@ -1,5 +1,5 @@
 import type { Discredit, DiscreditInput } from 'features/performance/discredit/dialog';
-import type { DiscreditItem, DetailItem } from 'features/performance/shared/service/PerformanceService';
+import type { DiscreditItem, DisputeItem } from 'features/performance/shared/service/PerformanceService';
 
 export type DiscreditDialogTarget =
     | { mode: 'create'; initialInputs: DiscreditInput[] | null }
@@ -12,9 +12,9 @@ export interface DiscreditSearchState {
     hasNext: boolean;
 }
 
-export interface DetailsState {
+export interface DisputesState {
     key: string;
-    details: DetailItem[];
+    disputes: DisputeItem[];
     page: number;
     hasNext: boolean;
 }

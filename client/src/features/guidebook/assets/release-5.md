@@ -6,6 +6,7 @@
 - See cards in a single full-width column on phones, including wider phone models.
 - Record yesterday’s work, keep cards in the selected order and find new Checklist assignments in an open search.
 - Copy form answers in Workspace, drag the Timeline header and see row numbers in Performance.
+- See the top active employees on the Performance Leaderboard and review pending or late tasks in Disputes.
 - Sync your note when you finish editing, and cancel the offline lock if you need more time.
 
 ---
@@ -48,7 +49,8 @@ Cards stack in a single column on phone-sized screens across the app, including 
 
 - Drag a Timeline step header with your mouse to scroll sideways. The question mark and its ring are blue for unplanned steps in Timeline and Workspace.
 - Copy a single Timeline or Workspace answer with **Ctrl+A** or **Cmd+A** after selecting text within it. Timeline serial numbers, Checklist task names and Timetable notes can also be selected this way.
-- For a single doer, the chip shows up to ten characters of their first name. Performance lists each Chainlist step with its row number, for example **#31: Check receipt**.
+- For a single doer, the chip shows up to ten characters of their first name. Performance **Disputes** lists each Chainlist step with its row number, for example **#31: Check receipt**.
+- The Performance **Leaderboard** adds up active employees’ daily points for the selected year. First place gets a gold medal beside their points, and returning employees keep the points they earned before deactivation.
 
 ---
 

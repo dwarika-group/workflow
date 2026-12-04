@@ -6,7 +6,7 @@ import RemoveCircleIcon from '@mui/icons-material/RemoveCircleTwoTone';
 export const TABS = [
     { id: 'LEADERBOARD', label: 'Leaderboard', icon: LeaderboardTabIcon },
     { id: 'ANALYZE', label: 'Analyze', icon: DonutSmallIcon },
-    { id: 'DETAILS', label: 'Details', icon: InfoIcon },
+    { id: 'DISPUTES', label: 'Disputes', icon: InfoIcon },
     { id: 'DISCREDITS', label: 'Discredits', icon: RemoveCircleIcon },
 ] as const;
 

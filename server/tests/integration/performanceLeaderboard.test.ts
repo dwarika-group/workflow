@@ -1,9 +1,14 @@
 import { afterEach, expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
+import { deactivateEmployee, restore } from 'modules/employees/employees.service';
 import { run } from 'modules/performance/leaderboard/leaderboard.job';
-import { findLeaderboard } from 'modules/performance/leaderboard/leaderboard.model';
+import {
+    findLeaderboard,
+    findUnscoredEmployees,
+    insertDailyScores,
+} from 'modules/performance/leaderboard/leaderboard.model';
 import { invalidateLeaderboard, listLeaderboard } from 'modules/performance/leaderboard/leaderboard.service';
-import { pickEmployees } from '../fixtures';
+import { createEmployee, createScope, pickEmployees } from '../fixtures';
 
 const date = new Date('2098-01-02T00:00:00.000Z');
 const nextDate = new Date('2098-01-03T00:00:00.000Z');
@@ -51,4 +56,40 @@ it('sums only the selected year, orders ties deterministically, and limits resul
         [first, 1, 9],
         [second, 2, 9],
     ]);
+});
+
+it('skips inactive employees and refreshes cached standings when they are deactivated or restored', async () => {
+    const scope = createScope();
+    const [active] = await pickEmployees(1);
+    const top = await createEmployee(scope, 'leaderboard');
+    const lastMonth = new Date();
+    lastMonth.setUTCDate(lastMonth.getUTCDate() - 30);
+    const historicalDate = new Date(lastMonth.toISOString().slice(0, 10));
+    try {
+        await prisma.employee.update({ where: { id: top.id }, data: { created_at: new Date(0) } });
+        await prisma.performanceLeaderboard.createMany({
+            data: [
+                { employee_id: top.id, date, points: 10 },
+                { employee_id: active!.id, date, points: 5 },
+            ],
+        });
+        expect((await listLeaderboard(2098)).map(({ employee_id }) => employee_id)).toEqual([top.id, active!.id]);
+
+        await deactivateEmployee(top.id);
+        expect(await findLeaderboard(2098, 1)).toMatchObject([{ employee_id: active!.id }]);
+        expect(await listLeaderboard(2098)).toMatchObject([{ employee_id: active!.id, rank: 1 }]);
+        expect(await findUnscoredEmployees(historicalDate)).not.toContainEqual({ id: top.id });
+        expect(await insertDailyScores([{ employee_id: top.id, date: nextDate, points: 10 }])).toEqual({
+            count: 0,
+        });
+
+        await restore(top.id);
+        expect(await listLeaderboard(2098)).toMatchObject([
+            { employee_id: top.id, rank: 1, points: 10 },
+            { employee_id: active!.id, rank: 2, points: 5 },
+        ]);
+    } finally {
+        await prisma.performanceLeaderboard.deleteMany({ where: { employee_id: top.id } });
+        await scope.cleanup();
+    }
 });

@@ -6,7 +6,7 @@ import { requestRevision, verifyTask } from 'modules/checklists/delegated/delega
 import { ANALYZE_KEY } from 'modules/performance/analyze/analyze.constants';
 import { toZonedUTCDay, toZonedUTCDayEnd } from 'util/timezone.util';
 import { stepSettingCreates } from 'util/settings.util';
-import { invalidateDetails, listDetails } from 'modules/performance/details/details.service';
+import { invalidateDisputes, listDisputes } from 'modules/performance/disputes/disputes.service';
 import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { createBlueprint, createEmployee, createProject, createRow, createScope, pickEmployees } from '../fixtures';
 
@@ -24,14 +24,14 @@ afterEach(async () => {
 const inDays = (n: number) => new Date(Date.now() + n * 86400000);
 const inHours = (n: number) => new Date(Date.now() + n * 3600000);
 
-describe('performance details', () => {
+describe('performance disputes', () => {
     it('lists pending and delayed unplanned, repeating and outgoing delegated checklist tasks', async () => {
         const [self, other] = await pickEmployees(2);
 
         const rule = await prisma.checklistTaskRepeating.create({
             data: {
                 doer_id: self!.id,
-                name: `Test details repeating rule ${Date.now()}`,
+                name: `Test disputes repeating rule ${Date.now()}`,
                 frequency: 'DAILY',
                 starts_at: new Date(),
             },
@@ -114,9 +114,9 @@ describe('performance details', () => {
         });
         checklistTaskIds = rows.map((r) => r.id);
 
-        await invalidateDetails(self!.id);
-        const result = await listDetails(self!.id, inDays(-7), inDays(7), 1);
-        const byName = new Map(result.details.map((d) => [d.name, d]));
+        await invalidateDisputes(self!.id);
+        const result = await listDisputes(self!.id, inDays(-7), inDays(7), 1);
+        const byName = new Map(result.disputes.map((d) => [d.name, d]));
 
         expect(byName.get('Self-assigned pending task')).toMatchObject({
             source: 'Checklists/Unplanned',
@@ -156,7 +156,7 @@ describe('performance details', () => {
     });
 
     it('lists exactly the tasks the report counts as incomplete', async () => {
-        const employee = await createEmployee(scope, 'details report');
+        const employee = await createEmployee(scope, 'disputes report');
 
         const checklist = await prisma.checklistTask.createManyAndReturn({
             data: [
@@ -169,17 +169,17 @@ describe('performance details', () => {
         });
         checklistTaskIds = checklist.map((r) => r.id);
 
-        const target = await createBlueprint(scope, 'details link target', [{}], employee.id);
+        const target = await createBlueprint(scope, 'disputes link target', [{}], employee.id);
         const blueprint = await createBlueprint(
             scope,
-            'details report',
+            'disputes report',
             [{}, {}, {}, { utility: true }, { type: 'LINK', linkBlueprintId: target.id }],
             employee.id,
         );
         await prisma.pipelineBlueprintStepDoer.create({
             data: { step_id: blueprint.steps[4]!.id, doer_id: employee.id },
         });
-        const project = await createProject(scope, blueprint.id, 'details report');
+        const project = await createProject(scope, blueprint.id, 'disputes report');
         const states = [
             { planned: inHours(-1) },
             { planned: inHours(1), completed: new Date() },
@@ -200,9 +200,9 @@ describe('performance details', () => {
         const from = inDays(-7);
         const to = inDays(7);
         const report = await analyzeEmployee(employee.id, { from, to });
-        const { details } = await listDetails(employee.id, from, to, 1);
+        const { disputes } = await listDisputes(employee.id, from, to, 1);
 
-        expect(new Map(details.map((d) => [d.id, d.status]))).toEqual(
+        expect(new Map(disputes.map((d) => [d.id, d.status]))).toEqual(
             new Map([
                 [checklistId('Not done, due later'), 'PENDING'],
                 [checklistId('Not done, overdue'), 'PENDING'],
@@ -213,8 +213,8 @@ describe('performance details', () => {
         );
         expect(report.received).toMatchObject({ received: 7, completed: 2, delayed: 2, pending: 3 });
         expect(report.delegated).toMatchObject({ delegated: 0, completed: 0, delayed: 0, pending: 0 });
-        expect(details.filter((d) => d.status === 'PENDING')).toHaveLength(report.received.pending);
-        expect(details.filter((d) => d.status === 'DELAYED')).toHaveLength(report.received.delayed);
+        expect(disputes.filter((d) => d.status === 'PENDING')).toHaveLength(report.received.pending);
+        expect(disputes.filter((d) => d.status === 'DELAYED')).toHaveLength(report.received.delayed);
     });
 
     it('rebuilds legacy cached reports and refreshes both sides of a delegated task', async () => {
@@ -234,8 +234,8 @@ describe('performance details', () => {
         checklistTaskIds.push(task.id);
         const report = () => analyzeEmployee(assigner.id, range);
         const doerReport = () => analyzeEmployee(doer.id, range);
-        const taskDetails = async (employeeId: string) =>
-            (await listDetails(employeeId, from, to)).details.find((detail) => detail.id === task.id);
+        const taskDisputes = async (employeeId: string) =>
+            (await listDisputes(employeeId, from, to)).disputes.find((dispute) => dispute.id === task.id);
         const cacheKey = ANALYZE_KEY(
             assigner.id,
             toZonedUTCDay(from).toISOString(),
@@ -247,20 +247,20 @@ describe('performance details', () => {
         expect(first.delegated).toMatchObject({ delegated: 1, completed: 0, delayed: 0, pending: 1 });
         expect(first.received.received).toBe(0);
         expect((await doerReport()).received).toMatchObject({ received: 1, completed: 0, delayed: 0, pending: 1 });
-        expect(await taskDetails(assigner.id)).toMatchObject({ source: 'Checklists/Delegated', status: 'PENDING' });
-        expect(await taskDetails(doer.id)).toMatchObject({ source: 'Checklists/Unplanned', status: 'PENDING' });
+        expect(await taskDisputes(assigner.id)).toMatchObject({ source: 'Checklists/Delegated', status: 'PENDING' });
+        expect(await taskDisputes(doer.id)).toMatchObject({ source: 'Checklists/Unplanned', status: 'PENDING' });
 
         await completeTask(task.id, doer.id);
         expect((await report()).delegated).toMatchObject({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
         expect((await doerReport()).received.completed).toBe(1);
-        expect(await taskDetails(assigner.id)).toBeUndefined();
-        expect(await taskDetails(doer.id)).toBeUndefined();
+        expect(await taskDisputes(assigner.id)).toBeUndefined();
+        expect(await taskDisputes(doer.id)).toBeUndefined();
 
         await requestRevision(task.id, assigner.id);
         expect((await report()).delegated.pending).toBe(1);
         expect((await doerReport()).received.pending).toBe(1);
-        expect(await taskDetails(assigner.id)).toMatchObject({ status: 'PENDING' });
-        expect(await taskDetails(doer.id)).toMatchObject({ status: 'PENDING' });
+        expect(await taskDisputes(assigner.id)).toMatchObject({ status: 'PENDING' });
+        expect(await taskDisputes(doer.id)).toMatchObject({ status: 'PENDING' });
 
         await verifyTask(task.id, assigner.id);
         expect((await report()).delegated).toMatchObject({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
@@ -270,7 +270,7 @@ describe('performance details', () => {
         const [doer] = await pickEmployees(1);
 
         const blueprint = await prisma.pipelineBlueprint.create({
-            data: { name: `Test details blueprint ${Date.now()}`, description: 'test', form: [] },
+            data: { name: `Test disputes blueprint ${Date.now()}`, description: 'test', form: [] },
             select: { id: true, name: true },
         });
         scope.track({ blueprintId: blueprint.id });
@@ -287,7 +287,7 @@ describe('performance details', () => {
             select: { id: true },
         });
         const project = await prisma.pipelineProject.create({
-            data: { blueprint_id: blueprint.id, name: `Test details project ${Date.now()}` },
+            data: { blueprint_id: blueprint.id, name: `Test disputes project ${Date.now()}` },
             select: { id: true, name: true },
         });
         scope.track({ projectId: project.id });
@@ -305,9 +305,9 @@ describe('performance details', () => {
             },
         });
 
-        await invalidateDetails(doer!.id);
-        const result = await listDetails(doer!.id, inDays(-7), inDays(7), 1);
-        expect(result.details).toContainEqual(
+        await invalidateDisputes(doer!.id);
+        const result = await listDisputes(doer!.id, inDays(-7), inDays(7), 1);
+        expect(result.disputes).toContainEqual(
             expect.objectContaining({
                 name: 'Verify delivery',
                 serial_number: 1,

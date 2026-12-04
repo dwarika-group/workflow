@@ -3,7 +3,7 @@ import { jitter, singleFlight, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { summarizeAttendance } from 'modules/attendance/records/records.service';
 import { toZonedUTCDay, toZonedUTCDayEnd } from 'util/timezone.util';
-import { invalidateDetails } from 'modules/performance/details/details.service';
+import { invalidateDisputes } from 'modules/performance/disputes/disputes.service';
 import { isChainlistTaskLate, isChecklistTaskLate } from 'modules/performance/performance.model';
 import { scorePerformance } from '../performance.scoring';
 import { REDIS_TTL, ANALYZE_KEY, ANALYZE_EMPLOYEE_PATTERN } from './analyze.constants';
@@ -82,5 +82,5 @@ export const analyzeEmployee = async (
 };
 
 export const invalidateAnalyze = async (employeeId: string): Promise<void> => {
-    await Promise.all([dropByPattern(ANALYZE_EMPLOYEE_PATTERN(employeeId)), invalidateDetails(employeeId)]);
+    await Promise.all([dropByPattern(ANALYZE_EMPLOYEE_PATTERN(employeeId)), invalidateDisputes(employeeId)]);
 };

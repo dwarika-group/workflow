@@ -12,10 +12,10 @@ import {
     CHAINLIST_TASK_SELECT,
     CHECKLIST_REPORT_TASK_SELECT,
     CHAINLIST_REPORT_TASK_SELECT,
-} from './details.constants';
+} from './disputes.constants';
 
-export type ChecklistDetailRow = Prisma.ChecklistTaskGetPayload<{ select: typeof CHECKLIST_TASK_SELECT }>;
-export type ChainlistDetailRow = Prisma.ChainlistRowTaskGetPayload<{ select: typeof CHAINLIST_TASK_SELECT }>;
+export type ChecklistDisputeRow = Prisma.ChecklistTaskGetPayload<{ select: typeof CHECKLIST_TASK_SELECT }>;
+export type ChainlistDisputeRow = Prisma.ChainlistRowTaskGetPayload<{ select: typeof CHAINLIST_TASK_SELECT }>;
 export type ChecklistReportRow = Prisma.ChecklistTaskGetPayload<{ select: typeof CHECKLIST_REPORT_TASK_SELECT }>;
 export type ChainlistReportRow = Prisma.ChainlistRowTaskGetPayload<{ select: typeof CHAINLIST_REPORT_TASK_SELECT }>;
 
@@ -25,8 +25,8 @@ export interface PlannedRange {
 }
 
 export interface PendingTasks {
-    checklistTasks: ChecklistDetailRow[];
-    chainlistTasks: ChainlistDetailRow[];
+    checklistTasks: ChecklistDisputeRow[];
+    chainlistTasks: ChainlistDisputeRow[];
 }
 
 export interface ReportTasks {
@@ -42,7 +42,7 @@ export const findEmployeeBasic = (employeeId: string) =>
         select: { id: true, deleted_at: true },
     });
 
-export const findPendingChecklistTasks = (employeeId: string, range?: PlannedRange): Promise<ChecklistDetailRow[]> =>
+export const findPendingChecklistTasks = (employeeId: string, range?: PlannedRange): Promise<ChecklistDisputeRow[]> =>
     prisma.checklistTask.findMany({
         where: { ...pendingChecklistTaskWhere(employeeId), ...plannedWithin(range) },
         select: CHECKLIST_TASK_SELECT,
@@ -51,7 +51,7 @@ export const findPendingChecklistTasks = (employeeId: string, range?: PlannedRan
 export const findPendingChainlistTasks = async (
     employeeId: string,
     range?: PlannedRange,
-): Promise<ChainlistDetailRow[]> =>
+): Promise<ChainlistDisputeRow[]> =>
     prisma.chainlistRowTask.findMany({
         where: { ...(await pendingStepTaskWhere(employeeId)), ...plannedWithin(range) },
         select: CHAINLIST_TASK_SELECT,

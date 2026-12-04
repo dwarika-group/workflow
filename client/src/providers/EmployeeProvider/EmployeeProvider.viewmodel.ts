@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect, useMemo, startTransition } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
+import { clearLeaderboardCache } from 'features/performance/leaderboard/service/Leaderboard.cache';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { jsonEqual, replaceByIdStable } from 'utils/pagination';
 import { fetchProtectedBlob, evictProtectedBlob, getProtectedFileUrl } from 'hooks/useProtectedFile';
@@ -200,11 +201,15 @@ export function useEmployeeViewModel(): EmployeeContextValue {
             },
             'employees:deactivate': ({ id }) => {
                 setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, is_deleted: true } : e)));
-                if (employeeIdRef.current) void cacheEmployee(employeeIdRef.current, { id, is_deleted: true });
+                if (!employeeIdRef.current) return;
+                void cacheEmployee(employeeIdRef.current, { id, is_deleted: true });
+                void clearLeaderboardCache(employeeIdRef.current);
             },
             'employees:reactivate': ({ id }) => {
                 setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, is_deleted: false } : e)));
-                if (employeeIdRef.current) void cacheEmployee(employeeIdRef.current, { id, is_deleted: false });
+                if (!employeeIdRef.current) return;
+                void cacheEmployee(employeeIdRef.current, { id, is_deleted: false });
+                void clearLeaderboardCache(employeeIdRef.current);
             },
             'employees:session:invalidate': () => {
                 sessionHandlersRef.current.forEach((h) => h());

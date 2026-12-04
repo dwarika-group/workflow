@@ -47,16 +47,16 @@ it('starts fresh at v5 and keeps the same storage across builds', async () => {
         expect(local.get(first.LocalKey.auth.phone, '')).toBe('');
         expect(scoped.get(first.ScopedKey.tab.performance, '')).toBe('');
         local.set(first.LocalKey.auth.phone, 'saved phone');
-        scoped.set(first.ScopedKey.tab.performance, 'DETAILS');
+        scoped.set(first.ScopedKey.tab.performance, 'DISPUTES');
     });
     await first.db.putRecord('employee', 'DataPerformanceAnalyze', { id: 'report' });
     expect(stored.get('workflow:v5:auth:phone')).toBe('saved phone');
-    expect(stored.get('workflow:v5:employee:tab:performance')).toBe('DETAILS');
+    expect(stored.get('workflow:v5:employee:tab:performance')).toBe('DISPUTES');
 
     const second = await loadBuild('def5678');
     second.withStorage((local, scoped) => {
         expect(local.get(second.LocalKey.auth.phone, '')).toBe('saved phone');
-        expect(scoped.get(second.ScopedKey.tab.performance, '')).toBe('DETAILS');
+        expect(scoped.get(second.ScopedKey.tab.performance, '')).toBe('DISPUTES');
     });
     expect(await second.db.getRecord('employee', 'DataPerformanceAnalyze', 'report')).toMatchObject({ id: 'report' });
     expect(await second.db.getRecord('other-employee', 'DataPerformanceAnalyze', 'report')).toBeUndefined();

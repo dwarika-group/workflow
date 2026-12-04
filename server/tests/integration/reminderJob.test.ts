@@ -15,8 +15,8 @@ import { prisma } from 'config/database.config';
 import { buildReminderMessage, isReminderHour, nextReminderAt, run } from 'modules/checklists/reminder.job';
 import { getZonedMinutesSinceMidnight, toZonedUTCDay } from 'util/timezone.util';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
-import { findPendingTasks } from 'modules/performance/details/details.model';
-import { listDetails } from 'modules/performance/details/details.service';
+import { findPendingTasks } from 'modules/performance/disputes/disputes.model';
+import { listDisputes } from 'modules/performance/disputes/disputes.service';
 import { createScope, createEmployee, createBlueprint, createProject, createRow } from '../fixtures';
 
 const sent = vi.hoisted(() => [] as { phone?: string; text: string; subject?: string; expiresInSeconds?: number }[]);
@@ -173,19 +173,19 @@ describe('three-hour reminder', () => {
         expect(sent.some((m) => m.phone === mutedPhone)).toBe(false);
     });
 
-    it('lists exactly the pending work that Performance details shows', async () => {
+    it('lists exactly the pending work that Performance Disputes shows', async () => {
         const employee = await createEmployee(scope, 'reminder details');
         await giveActiveStep(employee.id, 'reminder details');
         await giveChecklistTask(employee.id);
 
         const pending = await findPendingTasks(employee.id);
-        const { details } = await listDetails(
+        const { disputes } = await listDisputes(
             employee.id,
             new Date(Date.now() - 86400000),
             new Date(Date.now() + 86400000),
         );
 
-        expect(details.map((d) => d.id).sort()).toEqual(
+        expect(disputes.map((d) => d.id).sort()).toEqual(
             [...pending.checklistTasks, ...pending.chainlistTasks].map((t) => t.id).sort(),
         );
         expect(pending.chainlistTasks).toHaveLength(1);

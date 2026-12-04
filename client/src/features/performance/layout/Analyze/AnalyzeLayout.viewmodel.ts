@@ -34,7 +34,7 @@ import type { DiscreditInput } from 'features/performance/discredit/dialog';
 import type { Discredit } from 'features/performance/discredit/record';
 import { readTabId } from 'utils/tabs';
 import { TABS, tempDiscreditId, withCreatedDiscredit } from './AnalyzeLayout.model';
-import type { DiscreditDialogTarget, DiscreditSearchState, DetailsState } from './AnalyzeLayout.types';
+import type { DiscreditDialogTarget, DiscreditSearchState, DisputesState } from './AnalyzeLayout.types';
 
 export function useAnalyzeLayoutViewModel() {
     const { employees: employeeRecords, subscribeEmployeeUpdated } = useEmployeeContext();
@@ -112,10 +112,10 @@ export function useAnalyzeLayoutViewModel() {
     const [discreditSearchQuery, setDiscreditSearchQuery] = useState('');
     const activeDiscreditSearchRef = useRef<{ empId: string; cacheKey: string } | null>(null);
 
-    const [loadedDetails, setDetails] = useState<DetailsState | null>(null);
-    const detailsRequestRef = useRef(0);
-    const detailsKey = employee ? `${employee.id}:${range.value}:${date.toISOString()}` : null;
-    const details = loadedDetails?.key === detailsKey ? loadedDetails : null;
+    const [loadedDisputes, setDisputes] = useState<DisputesState | null>(null);
+    const disputesRequestRef = useRef(0);
+    const disputesKey = employee ? `${employee.id}:${range.value}:${date.toISOString()}` : null;
+    const disputes = loadedDisputes?.key === disputesKey ? loadedDisputes : null;
 
     const doFetch = useCallback(
         (emp: Employee, rng: RangeOption, dt: Dayjs) => {
@@ -187,47 +187,47 @@ export function useAnalyzeLayoutViewModel() {
         [enqueue],
     );
 
-    const fetchDetails = useCallback(
+    const fetchDisputes = useCallback(
         (emp: Employee, rng: RangeOption, dt: Dayjs, page = 1) => {
             const key = `${emp.id}:${rng.value}:${dt.toISOString()}`;
-            const request = ++detailsRequestRef.current;
-            return PerformanceService.listDetails(
+            const request = ++disputesRequestRef.current;
+            return PerformanceService.listDisputes(
                 { employeeId: emp.id, range: rng.value, date: dt.toISOString() },
                 page,
             )
                 .then((result) => {
-                    if (request !== detailsRequestRef.current) return;
-                    setDetails((prev) => ({
+                    if (request !== disputesRequestRef.current) return;
+                    setDisputes((prev) => ({
                         key,
-                        details:
+                        disputes:
                             page === 1
-                                ? result.details
-                                : [...(prev?.key === key ? prev.details : []), ...result.details],
+                                ? result.disputes
+                                : [...(prev?.key === key ? prev.disputes : []), ...result.disputes],
                         page: result.pagination.current_page,
                         hasNext: result.pagination.has_next,
                     }));
                 })
                 .catch((error) => {
-                    if (request === detailsRequestRef.current) {
-                        enqueue({ message: failureMessage(error, 'Failed to load details') });
+                    if (request === disputesRequestRef.current) {
+                        enqueue({ message: failureMessage(error, 'Failed to load disputes') });
                     }
                 });
         },
         [enqueue],
     );
 
-    const handleDetailsLoadMore = useCallback(async () => {
-        if (!details?.hasNext || !employee) return;
-        await fetchDetails(employee, range, date, details.page + 1);
-    }, [details, employee, range, date, fetchDetails]);
+    const handleDisputesLoadMore = useCallback(async () => {
+        if (!disputes?.hasNext || !employee) return;
+        await fetchDisputes(employee, range, date, disputes.page + 1);
+    }, [disputes, employee, range, date, fetchDisputes]);
 
     useEffect(() => {
         if (page !== 'PERFORMANCE' || tab === 'LEADERBOARD' || !employee) return;
         const key = `${employee.id}:${range.value}:${date.toISOString()}`;
-        if (details?.key === key) return;
-        fetchDetails(employee, range, date, 1);
+        if (disputes?.key === key) return;
+        fetchDisputes(employee, range, date, 1);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, tab, employee?.id, range.value, date, fetchDetails]);
+    }, [page, tab, employee?.id, range.value, date, fetchDisputes]);
 
     useEffect(() => {
         const navEmp = params.performanceEmployee;
@@ -378,8 +378,8 @@ export function useAnalyzeLayoutViewModel() {
         else scoped.remove(ScopedKey.dialog.performance.employee);
         setFilterOpen(false);
         if (!emp) {
-            detailsRequestRef.current++;
-            setDetails(null);
+            disputesRequestRef.current++;
+            setDisputes(null);
             reportRequestRef.current++;
             setReport(null);
             return;
@@ -708,8 +708,8 @@ export function useAnalyzeLayoutViewModel() {
     const navTabs = TABS.map((t) =>
         t.id === 'DISCREDITS'
             ? { ...t, badge: currentDiscredits.length }
-            : t.id === 'DETAILS'
-              ? { ...t, badge: details?.details.length ?? 0 }
+            : t.id === 'DISPUTES'
+              ? { ...t, badge: disputes?.disputes.length ?? 0 }
               : t,
     );
 
@@ -750,9 +750,9 @@ export function useAnalyzeLayoutViewModel() {
         leaderboardEntries,
         displayDiscredits,
         discreditHasNext,
-        displayDetails: details?.details ?? [],
-        detailsHasNext: details?.hasNext ?? false,
-        handleDetailsLoadMore,
+        displayDisputes: disputes?.disputes ?? [],
+        disputesHasNext: disputes?.hasNext ?? false,
+        handleDisputesLoadMore,
         rangeLabel,
         navTabs,
     };

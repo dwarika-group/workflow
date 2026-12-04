@@ -614,7 +614,7 @@ const apiRegistry = {
     performance: {
         listLeaderboard: { method: 'GET', path: '/performance/leaderboard/list' },
         analyze: { method: 'GET', path: '/performance/analyze/:employeeId/show' },
-        listDetails: { method: 'GET', path: '/performance/details/:employeeId/show' },
+        listDisputes: { method: 'GET', path: '/performance/disputes/:employeeId/show' },
         listDiscredits: { method: 'GET', path: '/performance/discredits/:employeeId/list' },
         searchDiscredits: { method: 'GET', path: '/performance/discredits/:employeeId/search' },
         createDiscredits: { method: 'POST', path: '/performance/discredits/create' },

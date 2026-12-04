@@ -9,7 +9,7 @@ import { AttendanceAveragesCard } from 'components';
 import { AnalyzeDialog } from 'features/performance/analyze/dialog';
 import { DiscreditDialog } from 'features/performance/discredit/dialog';
 import { DiscreditItemRecord } from 'features/performance/discredit/record';
-import { DetailItemRecord } from 'features/performance/details/record';
+import { DisputeItemRecord } from 'features/performance/disputes/record';
 import { useAnalyzeLayoutViewModel } from './AnalyzeLayout.viewmodel';
 import { APP_SPACING } from 'config/theme';
 
@@ -44,9 +44,9 @@ export default function AnalyzeLayout() {
         leaderboardEntries,
         displayDiscredits,
         discreditHasNext,
-        displayDetails,
-        detailsHasNext,
-        handleDetailsLoadMore,
+        displayDisputes,
+        disputesHasNext,
+        handleDisputesLoadMore,
         rangeLabel,
         navTabs,
     } = useAnalyzeLayoutViewModel();
@@ -71,11 +71,11 @@ export default function AnalyzeLayout() {
                             writeModeDescription: 'Tap + to create a report',
                             canWrite,
                         }
-                      : tab === 'DETAILS' && displayDetails.length === 0
+                      : tab === 'DISPUTES' && displayDisputes.length === 0
                         ? {
                               show: true,
                               vector: <EmptyVector />,
-                              title: 'No tasks',
+                              title: 'No disputes',
                               readModeDescription: 'Disputed tasks will appear here',
                               writeModeDescription: 'Disputed tasks will appear here',
                               canWrite,
@@ -98,7 +98,7 @@ export default function AnalyzeLayout() {
                 onClick: tab === 'ANALYZE' ? () => setFilterOpen(true) : handleOpenDiscreditDialog,
             }}
             nav={{ tabs: navTabs, value: tab, onChange: setTab }}
-            disableScroll={tab === 'DETAILS' || tab === 'DISCREDITS'}
+            disableScroll={tab === 'DISPUTES' || tab === 'DISCREDITS'}
             overlay={
                 <>
                     <AnalyzeDialog
@@ -150,11 +150,11 @@ export default function AnalyzeLayout() {
                     </Stack>
                 </Box>
             )}
-            {tab === 'DETAILS' && displayDetails.length > 0 && (
-                <DetailItemRecord
-                    details={displayDetails}
-                    hasNextPage={detailsHasNext}
-                    onReachedEnd={handleDetailsLoadMore}
+            {tab === 'DISPUTES' && displayDisputes.length > 0 && (
+                <DisputeItemRecord
+                    disputes={displayDisputes}
+                    hasNextPage={disputesHasNext}
+                    onReachedEnd={handleDisputesLoadMore}
                 />
             )}
             {tab === 'DISCREDITS' && displayDiscredits.length > 0 && (

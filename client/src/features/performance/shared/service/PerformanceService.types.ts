@@ -47,13 +47,13 @@ export interface DiscreditItem {
     timestamp: string;
 }
 
-export type DetailStatus = 'PENDING' | 'DELAYED';
+export type DisputeStatus = 'PENDING' | 'DELAYED';
 
-export interface DetailItem {
+export interface DisputeItem {
     id: string;
     name: string;
     serial_number: number | null;
     source: string;
     planned_at: string;
-    status: DetailStatus;
+    status: DisputeStatus;
 }

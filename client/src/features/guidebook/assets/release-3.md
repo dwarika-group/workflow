@@ -27,8 +27,8 @@ What changed
 - When you edit your own name, designation or photo, the top bar now shows it straight away. Before, it changed only after saving.
 - A new employee no longer stays greyed out when the live update is late.
 - New discredits now show at the top of the list, where they stay after saving. Before, they showed at the bottom first.
-- Performance **Details** lists the same pending steps as Workspace. It leaves out link steps, which do not need anyone to act on them.
-- Performance **Details** now matches the report. Tasks still open show as **Pending**. Tasks finished after their deadline show as **Delayed**. Both appear in the **Incomplete** totals on Assignments and Deadlines.
+- Performance **Disputes** lists the same pending steps as Workspace. It leaves out link steps, which do not need anyone to act on them.
+- Performance **Disputes** now matches the report. Tasks still open show as **Pending**. Tasks finished after their deadline show as **Delayed**. Both appear in the **Incomplete** totals on Assignments and Deadlines.
 - Link steps no longer count in a performance report. Before, a link step with doers counted as their task, although nobody can act on a link step.
 - A failed change now shows the reason it was refused, for example when the office is closed on the date you selected. Before, most failures only said *Failed to …*.
 - Error messages are now short and to the point.

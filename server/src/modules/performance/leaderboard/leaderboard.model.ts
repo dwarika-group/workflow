@@ -14,12 +14,13 @@ export const findLeaderboard = (year: number, limit: number) =>
     prisma.$queryRaw<RankedEmployee[]>`
         SELECT totals.employee_id, e.name, e.designation, e.avatar_url, totals.points
         FROM (
-            SELECT employee_id, SUM(points) AS points
-            FROM "PerformanceLeaderboard"
-            WHERE date >= ${`${year}-01-01`}::date
-              AND date < ${`${year + 1}-01-01`}::date
-            GROUP BY employee_id
-            ORDER BY points DESC, employee_id ASC
+            SELECT scores.employee_id, SUM(scores.points) AS points
+            FROM "PerformanceLeaderboard" AS scores
+            JOIN "Employee" AS active ON active.id = scores.employee_id AND active.deleted_at IS NULL
+            WHERE scores.date >= ${`${year}-01-01`}::date
+              AND scores.date < ${`${year + 1}-01-01`}::date
+            GROUP BY scores.employee_id
+            ORDER BY points DESC, scores.employee_id ASC
             LIMIT ${limit}
         ) AS totals
         JOIN "Employee" AS e ON e.id = totals.employee_id
@@ -32,7 +33,7 @@ export const findUnscoredEmployees = (date: Date) => {
     return prisma.employee.findMany({
         where: {
             created_at: { lt: fromZonedWallClock(nextDay) },
-            OR: [{ deleted_at: null }, { deleted_at: { gt: fromZonedWallClock(date) } }],
+            deleted_at: null,
             leaderboard_scores: { none: { date } },
         },
         select: { id: true },
@@ -40,4 +41,17 @@ export const findUnscoredEmployees = (date: Date) => {
 };
 
 export const insertDailyScores = (data: Prisma.PerformanceLeaderboardCreateManyInput[]) =>
-    prisma.performanceLeaderboard.createMany({ data, skipDuplicates: true });
+    prisma.$transaction(async (tx) => {
+        // Hold employee rows through insertion so deactivation and deposits are ordered.
+        const active = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM "Employee"
+            WHERE id = ANY(${data.map((score) => score.employee_id)}::text[]) AND deleted_at IS NULL
+            ORDER BY id
+            FOR SHARE
+        `;
+        const activeIds = new Set(active.map(({ id }) => id));
+        return tx.performanceLeaderboard.createMany({
+            data: data.filter(({ employee_id }) => activeIds.has(employee_id)),
+            skipDuplicates: true,
+        });
+    });

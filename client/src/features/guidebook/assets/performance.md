@@ -4,20 +4,20 @@ Use Performance to see how an employee is doing. This guide explains the score, 
 
 # Chapter 1 — Overview
 
-The Performance section has three tabs. The app remembers the tab you used last and opens it next time.
+The Performance section has four tabs. The app remembers the tab you used last and opens it next time.
 
 | Tab | What it does |
 | --- | --- |
 | **Leaderboard** | See the top employees ranked by their combined daily points for the selected year. |
 | **Analyze** | Build a report for an employee and a date range. Received tasks, delegated tasks and attendance all contribute to the grade. |
-| **Details** | Lists received and delegated tasks that are **Pending** or **Delayed** in the same period. See Chapter 5. |
+| **Disputes** | Lists received and delegated tasks that are **Pending** or **Delayed** in the same period. See Chapter 5. |
 | **Discredits** | See discredits recorded for an employee. Each discredit takes points off their score. See Chapter 6. |
 
 The report counts the employee’s own work under **Received** and the checklist tasks they give to other people under **Delegated**.
 
-The **Leaderboard** starts with the current year. Use **Filter results** to view another year. Each night the app converts the previous day’s grades to points, from **A+ = 10** to **E− = 1**. Each employee earns one score per day. The ranks use the sum of those scores for the selected year.
+The **Leaderboard** starts with the current year. Use **Filter results** to view another year. Each night the app converts the previous day’s grades to points, from **A+ = 10** to **E− = 1**. Each active employee earns one score per day. Ranks use the total for the selected year, and first place gets a gold medal beside their points. Deactivated employees are hidden and earn no points while deactivated. Their previous points count again when they are reactivated.
 
-The **Details** and **Discredits** tabs always show the employee whose report is currently loaded.
+The **Disputes** and **Discredits** tabs always show the employee whose report is currently loaded.
 
 Which report is loaded:
 
@@ -249,9 +249,9 @@ Scores are not rounded before the grade is chosen. So the bands run without gaps
 
 ---
 
-# Chapter 5 — Details
+# Chapter 5 — Disputes
 
-The **Details** tab lists the tasks behind the **Pending** and **Delayed** counts on both the Received and Delegated cards.
+The **Disputes** tab lists the tasks behind the **Pending** and **Delayed** counts on both the Received and Delegated cards.
 
 - It always follows the report. Generate a new report and the list changes with it.
 - The tab is read-only.

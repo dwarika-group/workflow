@@ -14,7 +14,7 @@ import {
 } from 'modules/chainlists/timeline/timeline.model';
 import { fetchWorkspaceTasks } from 'modules/chainlists/workspace/workspace.service';
 import { findChainlistRowTasksInRange } from 'modules/performance/analyze/analyze.model';
-import { findPendingChainlistTasks } from 'modules/performance/details/details.model';
+import { findPendingChainlistTasks } from 'modules/performance/disputes/disputes.model';
 import {
     addBlueprintStep,
     importBlueprintFamily,

@@ -4,13 +4,19 @@ import { findLeaderboard } from './leaderboard.model';
 
 const configuredLimit = Number(process.env.LEADERBOARD_MAX);
 const LEADERBOARD_MAX = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
+const employeeRevisionKey = 'performance:leaderboard:employees:revision';
 const revisionKey = (year: number) => `performance:leaderboard:revision:${year}`;
 
 export const invalidateLeaderboard = (year: number) => redis.del(revisionKey(year));
 
+export const invalidateLeaderboardEmployees = () => redis.del(employeeRevisionKey);
+
 export const listLeaderboard = async (year: number) => {
-    const revision = await getCacheRevision(revisionKey(year));
-    const key = `performance:leaderboard:list:${year}:${LEADERBOARD_MAX}:${revision}`;
+    const [revision, employeeRevision] = await Promise.all([
+        getCacheRevision(revisionKey(year)),
+        getCacheRevision(employeeRevisionKey),
+    ]);
+    const key = `performance:leaderboard:list:${year}:${LEADERBOARD_MAX}:${revision}:${employeeRevision}`;
     const cached = await redisRecord.get(key);
     if (cached) return JSON.parse(cached) as LeaderboardEntry[];
 

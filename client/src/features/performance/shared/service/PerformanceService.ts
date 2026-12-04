@@ -13,12 +13,12 @@ import type {
     RangeValue,
     PerformanceResult,
     DiscreditItem,
-    DetailItem,
+    DisputeItem,
     ReceivedTasks,
     DelegatedTasks,
     GetReportPayload,
 } from './PerformanceService.types';
-export type { DetailItem, DetailStatus } from './PerformanceService.types';
+export type { DisputeItem, DisputeStatus } from './PerformanceService.types';
 
 interface BackendDiscredit {
     id: string;
@@ -34,8 +34,8 @@ interface DiscreditListPage {
     pagination: PaginationMeta;
 }
 
-interface DetailListPage {
-    details: DetailItem[];
+interface DisputeListPage {
+    disputes: DisputeItem[];
     pagination: PaginationMeta;
 }
 
@@ -116,10 +116,10 @@ export const PerformanceService = {
         };
     },
 
-    async listDetails(
+    async listDisputes(
         payload: GetReportPayload,
         page = 1,
-    ): Promise<{ details: DetailItem[]; pagination: DetailListPage['pagination'] }> {
+    ): Promise<{ disputes: DisputeItem[]; pagination: DisputeListPage['pagination'] }> {
         const start = dayjs(payload.date);
         const end = computeEndDate(payload.range, start);
         const params = new URLSearchParams({
@@ -127,10 +127,10 @@ export const PerformanceService = {
             to: end.format('YYYY-MM-DD'),
             page: String(page),
         });
-        const res = await api.get<DetailListPage>(
-            `${endpointPath(ApiEndpoint.performance.listDetails, { employeeId: payload.employeeId })}?${params}`,
+        const res = await api.get<DisputeListPage>(
+            `${endpointPath(ApiEndpoint.performance.listDisputes, { employeeId: payload.employeeId })}?${params}`,
         );
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load pending tasks');
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load disputes');
         return res.data;
     },
 

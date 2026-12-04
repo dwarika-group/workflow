@@ -21,6 +21,7 @@ export type IndexedDbStore =
     | 'DataPipelineProjects'
     | 'DataPipelineRepeating'
     | 'DataPerformanceAnalyze'
+    | 'DataPerformanceLeaderboard'
     | 'DataPerformanceDiscredits'
     | 'DataChainlistWorkspace'
     | 'DataChainlistBlueprints'
@@ -47,6 +48,7 @@ const STORES: IndexedDbStore[] = [
     'DataPipelineProjects',
     'DataPipelineRepeating',
     'DataPerformanceAnalyze',
+    'DataPerformanceLeaderboard',
     'DataPerformanceDiscredits',
     'DataChainlistWorkspace',
     'DataChainlistBlueprints',

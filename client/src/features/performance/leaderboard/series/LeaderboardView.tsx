@@ -1,3 +1,4 @@
+import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremiumTwoTone';
 import { Stack } from '@mui/material';
 import { ContentCard } from 'components';
 import { APP_SPACING } from 'config/theme';
@@ -21,7 +22,17 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
                     primaryText={entry.name}
                     secondaryText={entry.designation}
                     leftChip={{ label: `#${entry.rank}` }}
-                    rightChip={{ label: String(entry.points) }}
+                    rightChip={{
+                        label: String(entry.points),
+                        badge:
+                            entry.rank === 1
+                                ? {
+                                      content: <WorkspacePremiumIcon sx={{ fontSize: 14 }} />,
+                                      color: 'warning',
+                                      label: 'First place',
+                                  }
+                                : undefined,
+                    }}
                 />
             ))}
         </Stack>

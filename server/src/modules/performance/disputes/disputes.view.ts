@@ -1,4 +1,4 @@
-import type { ChecklistReportRow, ChainlistReportRow } from './details.model';
+import type { ChecklistReportRow, ChainlistReportRow } from './disputes.model';
 
 type Status = 'PENDING' | 'DELAYED';
 
@@ -10,22 +10,22 @@ const checklistSource = (t: ChecklistReportRow, employeeId: string): string => {
     return t.repeating_id ? `${CHECKLISTS}/Repeating` : `${CHECKLISTS}/Unplanned`;
 };
 
-const detailStatus = (t: { completed_at: Date | null }): Status => (t.completed_at ? 'DELAYED' : 'PENDING');
+const disputeStatus = (t: { completed_at: Date | null }): Status => (t.completed_at ? 'DELAYED' : 'PENDING');
 
-export const shapeChecklistDetail = (t: ChecklistReportRow, employeeId: string) => ({
+export const shapeChecklistDispute = (t: ChecklistReportRow, employeeId: string) => ({
     id: t.id,
     name: t.name,
     serial_number: null,
     source: checklistSource(t, employeeId),
     planned_at: t.planned_at,
-    status: detailStatus(t),
+    status: disputeStatus(t),
 });
 
-export const shapeChainlistDetail = (t: ChainlistReportRow) => ({
+export const shapeChainlistDispute = (t: ChainlistReportRow) => ({
     id: t.id,
     name: t.step.name,
     serial_number: t.row.serial_number,
     source: `${CHAINLISTS}/${t.blueprint.name}/${t.project.name}`,
     planned_at: t.planned_at!,
-    status: detailStatus(t),
+    status: disputeStatus(t),
 });

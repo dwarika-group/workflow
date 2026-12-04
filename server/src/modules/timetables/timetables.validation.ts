@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 
+export const MAX_TIMETABLE_DATES = 30;
+
 export const timetableNoteSchema = z.string().max(100).trim().min(10);
 export const timetableDateSchema = z
     .union([z.iso.date(), z.iso.datetime({ offset: true })])

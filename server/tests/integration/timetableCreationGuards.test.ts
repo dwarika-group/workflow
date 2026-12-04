@@ -1,3 +1,5 @@
+import { iCreateClosure } from 'modules/timetables/closures/closures.validation';
+import { iCreateLeave } from 'modules/timetables/leaves/leaves.validation';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
@@ -388,4 +390,20 @@ it('rejects duplicate Checklist names for a doer and date while allowing distinc
 
     vi.setSystemTime(new Date('2099-11-17T12:00:00Z'));
     await expect(postponeTask(createdTaskIds[0]!, doer_id, second)).rejects.toMatchObject({ code: 409 });
+});
+
+it('accepts 30 dates and rejects 31 in both create request schemas', () => {
+    const rows = Array.from({ length: 31 }, (_, index) => ({
+        date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+        note: 'Timetable request',
+    }));
+    const closures = rows.map((row) => ({ ...row, status: 'CLOSED' }));
+    const leaves = rows.map((row) => ({ ...row, status: 'LEAVE', employee_id: 'c123456789012345678901234' }));
+    for (const [schema, items] of [
+        [iCreateClosure.schema, closures],
+        [iCreateLeave.schema, leaves],
+    ] as const) {
+        expect(schema.safeParse(items.slice(0, 30)).success).toBe(true);
+        expect(schema.safeParse(items).success).toBe(false);
+    }
 });

@@ -1,9 +1,10 @@
 import type { KeyboardEvent } from 'react';
-import { Stack } from '@mui/material';
+import { Stack, Typography } from '@mui/material';
 import type { Dayjs } from 'dayjs';
 import { OptionPicker, DatePicker, ContentDialogRowList, useContentDialogField } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import { APP_SPACING } from 'config/theme';
+import { MAX_TIMETABLE_DATES } from './DateStatusRows.model';
 import type { DateStatusRow, DateStatusRowsState } from './useDateStatusRows';
 
 interface StatusOption<S extends string> {
@@ -15,6 +16,7 @@ interface DateStatusRowItemProps<S extends string> {
     index: number;
     row: DateStatusRow<S>;
     canRemove: boolean;
+    shouldDisableRangeEnd: (first: Dayjs, last: Dayjs) => boolean;
     onRangeChange?: (first: Dayjs, last: Dayjs) => void;
     disablePast?: boolean;
     statusOptions: StatusOption<S>[];
@@ -36,6 +38,7 @@ function DateStatusRowItem<S extends string>({
     row,
     canRemove,
     onRangeChange,
+    shouldDisableRangeEnd,
     disablePast,
     statusOptions,
     error,
@@ -83,7 +86,12 @@ function DateStatusRowItem<S extends string>({
                 {...fieldErrorProps(serverErrors, 'status', false, '')}
             />
             {onRangeChange ? (
-                <DatePicker key="range" {...datePickerProps} onRangeChange={onRangeChange} />
+                <DatePicker
+                    key="range"
+                    {...datePickerProps}
+                    shouldDisableRangeEnd={shouldDisableRangeEnd}
+                    onRangeChange={onRangeChange}
+                />
             ) : (
                 <DatePicker
                     key="single"
@@ -116,6 +124,9 @@ export function DateStatusRows<S extends string>({
 }) {
     const {
         rowsApi,
+        remainingDates,
+        entries,
+        shouldDisableRangeEnd,
         rowServerErrors,
         handleDateChange,
         handleRangeChange,
@@ -127,36 +138,44 @@ export function DateStatusRows<S extends string>({
     } = dateRows;
 
     return (
-        <ContentDialogRowList
-            rows={rowsApi.rows}
-            scrollRef={rowsApi.scrollRef}
-            innerRef={rowsApi.innerRef}
-            renderRow={(row, index) => (
-                <DateStatusRowItem
-                    index={index}
-                    row={row}
-                    statusOptions={statusOptions}
-                    canRemove={!singleRow}
-                    onRangeChange={
-                        !singleRow && index === rowsApi.rows.length - 1
-                            ? (first, last) => handleRangeChange(index, first, last)
-                            : undefined
-                    }
-                    error={rowsApi.rowErrors[index]}
-                    serverErrors={rowServerErrors[index]}
-                    onDateChange={handleDateChange}
-                    onStatusChange={handleStatusChange}
-                    onRemove={handleRemoveRow}
-                    onKeyDown={rowsApi.handleRowKeyDown}
-                    setInputRef={(i, el) => {
-                        rowsApi.inputRefs.current[i] = el;
-                    }}
-                    {...planningRange}
-                    valid={isValidDateForRow(index, row.date)}
-                    shouldDisableDate={(day) => shouldDisableDateForRow(index, day)}
-                    disablePast={singleRow}
-                />
+        <>
+            <ContentDialogRowList
+                rows={!singleRow && remainingDates <= 0 ? entries : rowsApi.rows}
+                scrollRef={rowsApi.scrollRef}
+                innerRef={rowsApi.innerRef}
+                renderRow={(row, index) => (
+                    <DateStatusRowItem
+                        index={index}
+                        row={row}
+                        statusOptions={statusOptions}
+                        canRemove={!singleRow}
+                        shouldDisableRangeEnd={shouldDisableRangeEnd}
+                        onRangeChange={
+                            !singleRow && index === rowsApi.rows.length - 1
+                                ? (first, last) => handleRangeChange(index, first, last)
+                                : undefined
+                        }
+                        error={rowsApi.rowErrors[index]}
+                        serverErrors={rowServerErrors[index]}
+                        onDateChange={handleDateChange}
+                        onStatusChange={handleStatusChange}
+                        onRemove={handleRemoveRow}
+                        onKeyDown={rowsApi.handleRowKeyDown}
+                        setInputRef={(i, el) => {
+                            rowsApi.inputRefs.current[i] = el;
+                        }}
+                        {...planningRange}
+                        valid={isValidDateForRow(index, row.date)}
+                        shouldDisableDate={(day) => shouldDisableDateForRow(index, day)}
+                        disablePast={singleRow}
+                    />
+                )}
+            />
+            {!singleRow && remainingDates <= 0 && (
+                <Typography variant="caption" color="text.secondary">
+                    Maximum of {MAX_TIMETABLE_DATES} dates selected.
+                </Typography>
             )}
-        />
+        </>
     );
 }

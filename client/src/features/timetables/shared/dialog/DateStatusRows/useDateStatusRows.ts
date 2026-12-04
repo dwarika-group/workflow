@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Dayjs } from 'dayjs';
 import dayjs, { getPlanningDateRange } from 'utils/dayjs';
 import { useContentDialogRows } from 'components';
-import { getAvailableRangeDates } from './DateStatusRows.model';
+import { exceedsRangeCapacity, getAvailableRangeDates, MAX_TIMETABLE_DATES } from './DateStatusRows.model';
 
 export interface DateStatusRow<S extends string> {
     date: Dayjs | null;
@@ -42,7 +42,7 @@ export function useDateStatusRows<S extends string>({
     const rowsApi = useContentDialogRows<DateStatusRow<S>>({
         createRow: () => ({ date: null, status: defaultStatus }),
         isRowValid: (row) => row.date !== null,
-        canAddOnEnter: !singleRow,
+        canAddOnEnter: false,
     });
     const [rowServerErrors, setRowServerErrors] = useState<Record<number, Record<string, string>>>({});
     const blankRow = { date: null, status: defaultStatus };
@@ -96,6 +96,22 @@ export function useDateStatusRows<S extends string>({
         !day.isAfter(planningRange.maxDate, 'day') &&
         !shouldDisableDateForRow(index, day);
 
+    const entries = singleRow ? rowsApi.rows : rowsApi.rows.slice(0, -1);
+    const remainingDates = MAX_TIMETABLE_DATES - entries.length;
+    const rangeRowIndex = rowsApi.rows.length - 1;
+    const availablePositions = new Map<string, number>();
+    if (!singleRow && remainingDates > 0) {
+        const usedDates = new Set(entries.map((row) => row.date?.format('YYYY-MM-DD')));
+        const status = rowsApi.rows[rangeRowIndex]?.status ?? defaultStatus;
+        for (let day = planningRange.minDate; !day.isAfter(planningRange.maxDate, 'day'); day = day.add(1, 'day')) {
+            const key = day.format('YYYY-MM-DD');
+            if (!usedDates.has(key) && !isUnavailableDate(day, status))
+                availablePositions.set(key, availablePositions.size);
+        }
+    }
+    const shouldDisableRangeEnd = (first: Dayjs, last: Dayjs) =>
+        exceedsRangeCapacity(first, last, availablePositions, remainingDates);
+
     const loadRows = (rows: DateStatusRow<S>[]) => {
         const next = singleRow && rows.length ? rows : [...rows, blankRow];
         rowsApi.setRows(next);
@@ -104,7 +120,7 @@ export function useDateStatusRows<S extends string>({
 
     const replaceDates = (index: number, dates: Dayjs[]) => {
         const target = rowsApi.rows[index];
-        if (!target || dates.length === 0) return;
+        if (!target || dates.length === 0 || dates.length > remainingDates + (target.date ? 1 : 0)) return;
         const ordered = rowsApi.rows
             .flatMap<{ row: DateStatusRow<S>; invalid: boolean; errors?: Record<string, string> }>((row, rowIndex) => {
                 if (rowIndex === index) {
@@ -134,12 +150,10 @@ export function useDateStatusRows<S extends string>({
     };
 
     const handleRangeChange = (index: number, first: Dayjs, last: Dayjs) => {
-        if (singleRow || index !== rowsApi.rows.length - 1) return;
+        if (singleRow || index !== rangeRowIndex || shouldDisableRangeEnd(first, last)) return;
         const dates = getAvailableRangeDates(first, last, (day) => isValidDateForRow(index, day));
         replaceDates(index, dates);
     };
-
-    const entries = singleRow ? rowsApi.rows : rowsApi.rows.slice(0, -1);
 
     return {
         rowsApi,
@@ -151,6 +165,8 @@ export function useDateStatusRows<S extends string>({
         loadRows,
         handleRangeChange,
         entries,
+        remainingDates,
+        shouldDisableRangeEnd,
         shouldDisableDateForRow,
         planningRange,
         isValidDateForRow,

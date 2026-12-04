@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
-import { timetableDateSchema, timetableNoteSchema } from '../timetables.validation';
+import { MAX_TIMETABLE_DATES, timetableDateSchema, timetableNoteSchema } from '../timetables.validation';
 
 const paramSchema = z.object({ leave_id: z.string().cuid() });
 export const iLeaveParam: ValidationSchema = { schema: paramSchema, type: 'params' };
@@ -13,7 +13,7 @@ const createLeaveItemSchema = z.object({
     status: z.enum(['HALF_DAY', 'LEAVE', 'ON_DUTY']),
 });
 
-const createLeaveSchema = z.array(createLeaveItemSchema).min(1).max(100);
+const createLeaveSchema = z.array(createLeaveItemSchema).min(1).max(MAX_TIMETABLE_DATES);
 
 export const iCreateLeave: ValidationSchema = {
     schema: createLeaveSchema,

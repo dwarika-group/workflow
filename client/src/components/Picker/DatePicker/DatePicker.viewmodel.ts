@@ -10,12 +10,18 @@ export function useDatePickerViewModel({
     onOpen: callerOnOpen,
     onClose: callerOnClose,
     onRangeChange,
-}: Pick<DatePickerProps, 'slotProps' | 'open' | 'onOpen' | 'onClose' | 'onRangeChange'>) {
+    shouldDisableDate,
+    shouldDisableRangeEnd,
+}: Pick<
+    DatePickerProps,
+    'slotProps' | 'open' | 'onOpen' | 'onClose' | 'onRangeChange' | 'shouldDisableDate' | 'shouldDisableRangeEnd'
+>) {
     const { textField: callerTextField, ...restSlotProps } = callerSlotProps ?? {};
 
+    const [switchingRangeStep, setSwitchingRangeStep] = useState(false);
     const [rangeStart, setRangeStart] = useState<Dayjs | null>(null);
     const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
-    const effectiveOpen = controlledOpen ?? uncontrolledOpen;
+    const effectiveOpen = (controlledOpen ?? uncontrolledOpen) && !switchingRangeStep;
     const suppressed = useDialogStackVisibility(effectiveOpen);
 
     const handleOpen = () => {
@@ -24,9 +30,14 @@ export function useDatePickerViewModel({
     };
 
     const handleClose = () => {
+        setSwitchingRangeStep(false);
         setUncontrolledOpen(false);
         setRangeStart(null);
         callerOnClose?.();
+    };
+
+    const handleTransitionExited = () => {
+        if (switchingRangeStep) setSwitchingRangeStep(false);
     };
 
     const emitRange = (first: Dayjs, last: Dayjs) => {
@@ -40,6 +51,8 @@ export function useDatePickerViewModel({
               open: effectiveOpen,
               value: rangeStart,
               closeOnSelect: false,
+              shouldDisableDate: (day) =>
+                  !!shouldDisableDate?.(day) || (!!rangeStart && !!shouldDisableRangeEnd?.(rangeStart, day)),
               onChange: (value, context) => {
                   if (value && context.source === 'field' && !context.validationError) emitRange(value, value);
               },
@@ -54,13 +67,26 @@ export function useDatePickerViewModel({
                           ...props,
                           onChange: (day) => {
                               if (!day) return;
-                              if (rangeStart) emitRange(rangeStart, day);
-                              else setRangeStart(day);
+                              if (rangeStart) {
+                                  if (!shouldDisableRangeEnd?.(rangeStart, day)) emitRange(rangeStart, day);
+                              } else {
+                                  setRangeStart(day);
+                                  setSwitchingRangeStep(true);
+                              }
                           },
                       }),
               },
           }
         : {};
 
-    return { callerTextField, restSlotProps, suppressed, handleOpen, handleClose, rangeProps, rangeStart };
+    return {
+        callerTextField,
+        restSlotProps,
+        suppressed,
+        handleOpen,
+        handleClose,
+        handleTransitionExited,
+        rangeProps,
+        rangeStart,
+    };
 }

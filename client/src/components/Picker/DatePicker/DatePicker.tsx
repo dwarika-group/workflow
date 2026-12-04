@@ -32,18 +32,30 @@ export function DatePicker({
     onClose: callerOnClose,
     onDelete,
     onRangeChange,
+    shouldDisableRangeEnd,
+    shouldDisableDate,
     deleteLabel = 'Delete',
     deleteDisabled = false,
     ...props
 }: DatePickerProps) {
-    const { callerTextField, restSlotProps, suppressed, handleOpen, handleClose, rangeProps, rangeStart } =
-        useDatePickerViewModel({
-            slotProps: callerSlotProps,
-            open: controlledOpen,
-            onOpen: callerOnOpen,
-            onClose: callerOnClose,
-            onRangeChange,
-        });
+    const {
+        callerTextField,
+        restSlotProps,
+        suppressed,
+        handleOpen,
+        handleClose,
+        handleTransitionExited,
+        rangeProps,
+        rangeStart,
+    } = useDatePickerViewModel({
+        slotProps: callerSlotProps,
+        open: controlledOpen,
+        onOpen: callerOnOpen,
+        onClose: callerOnClose,
+        onRangeChange,
+        shouldDisableDate,
+        shouldDisableRangeEnd,
+    });
 
     const openPickerButtonWithDelete = useMemo(
         () =>
@@ -94,6 +106,9 @@ export function DatePicker({
                     inputAdornment: { sx: { mr: 0.9 } },
                     textField: { required: true, ...callerTextField },
                     ...restSlotProps,
+                    ...(onRangeChange && {
+                        mobileTransition: { ...restSlotProps.mobileTransition, onExited: handleTransitionExited },
+                    }),
                     dialog: {
                         sx: dialogZIndexSx,
                         ...(onRangeChange && { onClose: handleClose }),
@@ -103,6 +118,7 @@ export function DatePicker({
                         },
                     },
                 }}
+                shouldDisableDate={shouldDisableDate}
                 onOpen={handleOpen}
                 onClose={handleClose}
                 {...props}

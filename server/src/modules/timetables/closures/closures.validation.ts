@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
-import { timetableDateSchema, timetableNoteSchema } from '../timetables.validation';
+import { MAX_TIMETABLE_DATES, timetableDateSchema, timetableNoteSchema } from '../timetables.validation';
 
 const paramSchema = z.object({ closure_id: z.string().cuid() });
 export const iClosureParam: ValidationSchema = { schema: paramSchema, type: 'params' };
@@ -12,7 +12,7 @@ const createClosureItemSchema = z.object({
     status: z.enum(['HALF_DAY', 'CLOSED']),
 });
 
-const createClosureSchema = z.array(createClosureItemSchema).min(1).max(100);
+const createClosureSchema = z.array(createClosureItemSchema).min(1).max(MAX_TIMETABLE_DATES);
 
 export const iCreateClosure: ValidationSchema = {
     schema: createClosureSchema,

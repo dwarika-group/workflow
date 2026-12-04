@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import dayjs, { getNextAvailableDate, getPlanningDateRange } from 'utils/dayjs';
 import { searchKeywords } from 'utils/searchKeywords';
-import { getAvailableRangeDates } from 'features/timetables/shared/dialog/DateStatusRows/DateStatusRows.model';
+import {
+    exceedsRangeCapacity,
+    getAvailableRangeDates,
+    MAX_TIMETABLE_DATES,
+} from 'features/timetables/shared/dialog/DateStatusRows/DateStatusRows.model';
 import { matchesTimetableDate } from 'features/timetables/shared/utility/timetableSearch';
 import { getVisibleWeekDays } from 'features/timetables/weeks/record/WeeksItemRecord.model';
 import type { WeekSchedule } from 'features/timetables/shared/utility/types';
@@ -32,6 +36,18 @@ describe('leave and closure range selection', () => {
             '2027-01-02',
             '2027-01-03',
         ]);
+    });
+
+    it('caps the batch at 30 available dates and accounts for dates already added', () => {
+        const start = dayjs('2026-12-01');
+        const availableDates = Array.from({ length: 35 }, (_, index) => start.add(index, 'day')).filter(
+            (date) => date.date() !== 10,
+        );
+        const positions = new Map(availableDates.map((date, index) => [date.format('YYYY-MM-DD'), index]));
+
+        expect(exceedsRangeCapacity(start, availableDates[29]!, positions, MAX_TIMETABLE_DATES)).toBe(false);
+        expect(exceedsRangeCapacity(start, availableDates[30]!, positions, MAX_TIMETABLE_DATES)).toBe(true);
+        expect(exceedsRangeCapacity(availableDates[29]!, start, positions, MAX_TIMETABLE_DATES - 1)).toBe(true);
     });
 
     it('accepts one available date and rejects a blocked endpoint', () => {

@@ -8,7 +8,7 @@
 
 ### Changed
 
-- Use the arrow in the search bar to switch between **Oldest first** and **Newest first**. The app remembers your choice for lists and search in all three Checklist tabs.
+- Use the arrow in the search bar to switch between **Oldest** and **Newest**. The app remembers your choice for lists and search in all three Checklist tabs.
 - All three Checklist tabs load more cards as you scroll. List and search page sizes use the server's `PAGINATION_MAX` setting.
 - Checklist list, search, Repeating Blueprint and backfill preview use Redis. All three tab lists are available from IndexedDB, and search results stay in the current view.
 - Checklist and Leaderboard cards use the shared employee directory for current names, photos and designations.

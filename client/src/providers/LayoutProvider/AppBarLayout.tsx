@@ -97,7 +97,7 @@ export default function AppBarLayout() {
     } = useAppBarLayoutViewModel(isDesktop);
 
     const oldestFirst = filters.order === 'OLDEST';
-    const orderLabel = oldestFirst ? 'Oldest first' : 'Newest first';
+    const orderLabel = oldestFirst ? 'Oldest' : 'Newest';
 
     const searchInput = (
         <Search>

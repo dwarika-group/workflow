@@ -6,7 +6,7 @@ With Write access to Checklists, you can track tasks you assigned to others here
 
 **Lists**
 
-- Lists are ordered by planned date. The default is **Oldest first**.
+- Lists are ordered by planned date. The default is **Oldest**.
 - Keep scrolling to load more tasks. The page size is set by your organization.
 - New, restored and temporary cards follow the active list or search order. A matching assignment can appear in an open search as soon as it arrives.
 - When a tab has nothing to show, it reads **Nothing here yet** with the hint "Tap + to create a task".
@@ -31,7 +31,7 @@ Search also finds finished tasks, meaning ones already completed or verified, th
 
 **Sort order**
 
-Tap the arrow in the search bar to switch between **Oldest first** and **Newest first**. Your choice is remembered across the three tabs and applies to both the normal list and search results.
+Tap the arrow in the search bar to switch between **Oldest** and **Newest**. Your choice is remembered across the three tabs and applies to both the normal list and search results.
 
 **Create button**
 

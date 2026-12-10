@@ -651,16 +651,18 @@ model ChecklistTask {
 }
 
 model ChecklistTaskRepeating {
-  id         String             @id() @default(cuid())
-  doer_id    String
-  doer       Employee           @relation("ChecklistRepeatBlueprintDoer", fields: [doer_id], references: [id])
-  name       String             @db.VarChar(100)
-  priority   ChecklistPriority  @default(LOW)
-  frequency  RecurringFrequency
-  starts_at  DateTime           @db.Date()
-  created_at DateTime           @default(now())
-  updated_at DateTime           @default(now()) @updatedAt()
-  checklists ChecklistTask[]
+  id          String             @id() @default(cuid())
+  doer_id     String
+  doer        Employee           @relation("ChecklistRepeatBlueprintDoer", fields: [doer_id], references: [id])
+  name        String             @db.VarChar(100)
+  remarks     String?            @db.VarChar(300)
+  priority    ChecklistPriority  @default(LOW)
+  frequency   RecurringFrequency
+  starts_at   DateTime           @db.Date()
+  executed_at DateTime?
+  created_at  DateTime           @default(now())
+  updated_at  DateTime           @default(now()) @updatedAt()
+  checklists  ChecklistTask[]
 
   @@index([doer_id, starts_at])
   @@index([doer_id, frequency, starts_at])

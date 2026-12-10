@@ -2,7 +2,7 @@ Use **Repeating** to create regular tasks for yourself, complete individual occu
 
 # Chapter 1 — Overview
 
-Each occurrence of a repeating task has its own card and can become overdue. Complete each occurrence separately. Use **Discontinue** to stop the rule. The tab badge counts your open occurrences.
+Each occurrence of a repeating task has its own card and can become overdue. Complete each occurrence separately. Open **Repeating blueprint** to discontinue the rule. The tab badge counts your open occurrences.
 
 **Lists**
 
@@ -31,7 +31,7 @@ Search also finds finished tasks, meaning ones already completed or verified, th
 
 **Sort order**
 
-Tap the arrow in the search bar to switch between **Oldest** and **Newest**. Your choice is remembered across the three tabs and applies to both the normal list and search results.
+Tap the sort icon in the search bar to switch between **Oldest** and **Newest**. Your choice is remembered across the three tabs and applies to both the normal list and search results.
 
 **Create button**
 
@@ -214,14 +214,14 @@ Tap the **checkbox** on a Repeating task card to complete it.
 
 ## 5.1 Repeating Tasks
 
-| Option      | Effect                                                                             |
-| ----------- | ---------------------------------------------------------------------------------- |
-| Remarks     | Add or edit the task's remark, up to 300 characters                                |
-| Postpone    | Move this unfinished occurrence to an available date and optionally update remarks |
-| Withdraw    | Remove this unfinished occurrence                                                  |
-| Discontinue | Stop the repeating rule and remove its upcoming open occurrences                   |
+| Option   | What it does                                                     |
+| -------- | ---------------------------------------------------------------- |
+| Remarks  | Add or edit the blueprint’s shared remark, up to 300 characters. |
+| Withdraw | Remove one unfinished occurrence, including an overdue one.      |
 
-Overdue occurrences can be withdrawn or postponed. You can postpone an overdue occurrence to another available past date, today or a date within six days from today. After saving remarks or a postponement, **Undo** reopens your draft.
+**Remarks** is required when opened on its own. Each occurrence shows the same blueprint remark, including completed occurrences in search and future ones as they appear. Edit it from any occurrence. **Undo** reopens your draft.
+
+To stop the schedule, open **Repeating blueprint** and choose **Discontinue**.
 
 # Chapter 6 — Repeating Blueprint
 
@@ -259,10 +259,10 @@ Each task row has a **Discontinue** button on the right.
 
 What happens next:
 
-| You          | Result                                                                                                                                                                 |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Do nothing   | The rule is removed for good. Pending occurrences due today or later are removed. Overdue incomplete occurrences move to Unplanned. Completed tasks remain searchable. |
-| Tap **Undo** | The rule and its occurrences reappear. No change is sent to the server.                                                                                                |
+| You          | Result                                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Do nothing   | The rule is removed for good. All unfinished occurrences are removed, including overdue ones. Completed tasks remain searchable. |
+| Tap **Undo** | The rule and its occurrences reappear. No change is sent to the server.                                                          |
 
 ## 6.4 Frequency Cache
 
@@ -298,7 +298,7 @@ How it works for each active rule:
 
 What this means for you:
 
-- An occurrence can appear in your **Repeating** tab shortly before the date on its card.
+- A shifted occurrence appears on the next available day, after the job runs.
 - If the doer already has a task with that name on the next available day, the missed occurrence is skipped.
 - If the same rule is already scheduled to repeat on the next available day, only that day’s regular occurrence is created. For example, a daily task missed over a weekend appears once on the next workday.
 - Rules that belong to a deactivated employee are skipped.
@@ -330,10 +330,9 @@ The Checklists section updates in real time. An incoming assignment appears in t
 | A doer completes a task you delegated   | Your Delegated tab updates at once. The checkbox changes to its half-filled (awaiting verification) state.                          |
 | You complete a task on one device       | Your other devices update too. A task you assigned yourself shows a full tick in Search.                                            |
 | You verify a task                       | It leaves your Delegated tab at once. It disappears from the doer's Unplanned tab automatically.                                    |
-| You postpone a task                     | Its date changes on your card at once. The doer's date chip updates automatically on every device where they are signed in.         |
 | You withdraw a task                     | It disappears from your list at once, and from the doer's list automatically                                                        |
 | You request a revision                  | The task goes back to awaiting completion in your Delegated tab. It becomes an open task again in the doer's Unplanned tab at once. |
-| A repeating task is discontinued        | The rule and its upcoming open occurrences are removed. Overdue incomplete occurrences move to Unplanned.                           |
+| A repeating task is discontinued        | The rule and all unfinished occurrences are removed. Completed occurrences stay searchable.                                         |
 | A new repeating task is created         | Its rule is added to the Repeating blueprint. The dialog shows the latest rules the next time you open it.                          |
 | The nightly job creates new occurrences | They appear in your Repeating tab as soon as they are created                                                                       |
 | Your connection drops and comes back    | The lists refresh themselves                                                                                                        |

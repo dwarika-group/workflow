@@ -3,7 +3,7 @@ import { listHandler, searchHandler } from 'modules/checklists/checklists.contro
 import { fetchDelegated, searchDelegated, verifyTask, requestRevision } from './delegated.service';
 import { sendSuccess } from 'util/response.util';
 import { emitToUsers } from 'core/emitter';
-import type { RevisionBody } from '../checklists.validation';
+import type { RevisionBody } from 'modules/checklists/checklists.validation';
 import type { TaskParam } from './delegated.types';
 
 export const list = listHandler(fetchDelegated);

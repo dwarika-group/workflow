@@ -15,10 +15,7 @@ export interface ChecklistItemRecordProps {
 
 export interface MenuActionPayload {
     id: string;
-    repeatingId?: string;
-    type: 'postpone' | 'withdraw' | 'discontinue' | 'revision' | 'remarks';
+    type: 'postpone' | 'withdraw' | 'revision' | 'remarks';
 }
 
-export interface MenuState extends RowMenuState {
-    repeatingId?: string;
-}
+export type MenuState = RowMenuState;

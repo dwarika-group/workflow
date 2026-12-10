@@ -23,11 +23,7 @@ export default function ChecklistItemRecord({
         <>
             <ConfirmDialog
                 isOpen={pendingConfirm !== null}
-                description={
-                    pendingConfirm?.type === 'discontinue'
-                        ? 'Do you really want to discontinue this rule?'
-                        : 'Do you really want to withdraw this task?'
-                }
+                description="Do you really want to withdraw this task?"
                 onCancel={() => setPendingConfirm(null)}
                 onConfirm={() => {
                     if (!pendingConfirm) return;
@@ -42,13 +38,11 @@ export default function ChecklistItemRecord({
                 onClick={(item) => {
                     if (!menu) return;
                     setMenu(null);
-                    if (item.id === 'discontinue' && !menu.repeatingId) return;
                     const payload = {
                         id: menu.id,
-                        repeatingId: menu.repeatingId,
                         type: item.id as MenuActionPayload['type'],
                     };
-                    if (payload.type === 'withdraw' || payload.type === 'discontinue') setPendingConfirm(payload);
+                    if (payload.type === 'withdraw') setPendingConfirm(payload);
                     else onMenuAction(payload);
                 }}
             />

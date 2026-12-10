@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MIN_TASK_CHARS, MAX_TASK_CHARS, MAX_TASK_ASSIGNMENTS, MAX_REMARKS_CHARS } from 'util/checklistLimits';
 import { fromZonedWallClock } from 'util/timezone.util';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 
@@ -29,23 +30,23 @@ const plannedDateSchema = z.union([
 ]);
 
 const createItemSchema = z.object({
-    name: z.string().max(100).trim().min(10),
+    name: z.string().max(MAX_TASK_CHARS).trim().min(MIN_TASK_CHARS),
     doer_id: z.string().cuid(),
     planned_at: plannedDateSchema,
     frequency: frequencyEnum.optional(),
     priority: priorityEnum.default('LOW'),
     backfill_dates: z.array(z.iso.date()).max(100).optional(),
 });
-const createSchema = z.array(createItemSchema).min(1).max(100);
+const createSchema = z.array(createItemSchema).min(1).max(MAX_TASK_ASSIGNMENTS);
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
 
 const backfillPreviewSchema = z
     .array(createItemSchema.omit({ backfill_dates: true }).required({ frequency: true }))
     .min(1)
-    .max(100);
+    .max(MAX_TASK_ASSIGNMENTS);
 export const iBackfillPreview: ValidationSchema = { schema: backfillPreviewSchema, type: 'body' };
 
-const remarks = z.string().max(300).trim();
+const remarks = z.string().max(MAX_REMARKS_CHARS).trim();
 const optionalRemarks = remarks.transform((value) => value || null).optional();
 const remarksSchema = z.object({ remarks: remarks.min(1) });
 const revisionSchema = z.object({ remarks: optionalRemarks }).default({});

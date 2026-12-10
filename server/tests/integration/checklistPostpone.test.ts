@@ -90,6 +90,8 @@ describe('postponing a checklist task', () => {
         const { id, employeeId } = await createTask(0);
         const doer = await createEmployee(scope, 'Checklist remark doer');
         await prisma.checklistTask.update({ where: { id }, data: { doer_id: doer.id } });
+        await expect(postponeTask(id, doer.id, date(1))).rejects.toMatchObject({ code: 403 });
+        await expect(withdrawTask(id, doer.id)).rejects.toMatchObject({ code: 403 });
         expect((await fetchUnplanned(doer.id)).tasks[0]).not.toHaveProperty('remarks');
         await expect(updateTaskRemarks(id, 'another-employee', 'Outsider')).rejects.toMatchObject({ code: 403 });
         const search = () => searchUnplanned(doer.id, 'postponement');
@@ -112,6 +114,8 @@ describe('postponing a checklist task', () => {
         expect(iRevision.schema.parse(undefined)).toEqual({});
         await postponeTask(id, employeeId, date(2), null);
         expect((await fetchUnplanned(doer.id)).tasks[0]).not.toHaveProperty('remarks');
+        await expect(withdrawTask(id, employeeId)).resolves.toMatchObject({ doer_id: doer.id });
+        expect((await fetchUnplanned(doer.id)).tasks).toEqual([]);
     });
 
     it('rejects the original date and any earlier date', async () => {

@@ -75,7 +75,13 @@ export function useGuidebooksViewModel() {
                 ready,
             ]);
             if (requestId !== previewRequest.current) return;
-            setPreview({ ...meta, itemId, title: section ? `${meta.title} · ${section.label}` : meta.title, content });
+            const separator = key === 'CHECKLISTS' ? '/' : ' · ';
+            setPreview({
+                ...meta,
+                itemId,
+                title: section ? `${meta.title}${separator}${section.label}` : meta.title,
+                content,
+            });
         } catch {
             await ready;
             if (requestId !== previewRequest.current) return;

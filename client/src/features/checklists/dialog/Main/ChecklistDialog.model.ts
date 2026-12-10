@@ -1,3 +1,1 @@
-export const MIN_TASK_CHARS = 10;
-export const MAX_TASK_CHARS = 100;
-export const MAX_TASK_ASSIGNMENTS = 100;
+export { MIN_TASK_CHARS, MAX_TASK_CHARS, MAX_TASK_ASSIGNMENTS } from '@shared/checklist-limits';

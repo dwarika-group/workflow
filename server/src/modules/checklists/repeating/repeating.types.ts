@@ -1,4 +1,3 @@
-import type { shapeCreatedTask } from 'modules/checklists/checklists.view';
 import type { shapeRepeatingTask, shapeBlueprint } from './repeating.view';
 import type { TaskListResult } from 'modules/checklists/checklists.types';
 
@@ -13,7 +12,6 @@ export type RepeatingSearchResult = TaskListResult<ShapedRepeating>;
 export interface DiscontinueResult {
     repeating_id: string;
     doer_id: string;
-    overdue: ReturnType<typeof shapeCreatedTask>[];
 }
 export interface BlueprintListResult {
     rules: ShapedBlueprint[];

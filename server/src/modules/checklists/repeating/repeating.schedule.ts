@@ -26,12 +26,13 @@ export const getRepeatingPlannedDay = async (
     return scheduled.getTime() === day.getTime() ? null : day;
 };
 
-export const planRepeatingCreation = async (
+export const planRepeatingOccurrences = async (
     calendar: Calendar,
     rule: Pick<RecurringRow, 'starts_at' | 'frequency'> & { doer_id: string },
     today: Date,
-): Promise<{ dates: Date[]; resumeFrom: Date | undefined }> => {
-    const dueDates = getDueDates(fromZonedWallClock(rule.starts_at), rule.frequency, null, { through: today });
+    executedAt: Date | null = null,
+): Promise<{ dates: Date[]; resumeFrom: Date | undefined; hasDueDates: boolean }> => {
+    const dueDates = getDueDates(fromZonedWallClock(rule.starts_at), rule.frequency, executedAt, { through: today });
     const planned = new Map<number, Date>();
     let resumeFrom: Date | undefined;
 
@@ -50,5 +51,5 @@ export const planRepeatingCreation = async (
         }
     }
 
-    return { dates: [...planned.values()], resumeFrom };
+    return { dates: [...planned.values()], resumeFrom, hasDueDates: dueDates.length > 0 };
 };

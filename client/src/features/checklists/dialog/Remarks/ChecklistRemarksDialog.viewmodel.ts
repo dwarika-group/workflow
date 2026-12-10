@@ -4,7 +4,9 @@ import dayjs, { getDateDialogRange, getNextAvailableDate } from 'utils/dayjs';
 import { isPastChecklistTask } from 'features/checklists/utility/functions';
 import type { TaskItemData } from 'features/checklists/series/Main/ChecklistItem.types';
 
-export const MAX_REMARKS_CHARS = 300;
+import { MAX_REMARKS_CHARS } from '@shared/checklist-limits';
+
+export { MAX_REMARKS_CHARS };
 const TITLES = { remarks: 'Remarks', revision: 'Request revision', postpone: 'Postpone task' } as const;
 
 export interface ChecklistRemarksDraft {

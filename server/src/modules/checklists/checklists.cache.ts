@@ -5,6 +5,7 @@ import { redis, jitter, scanKeys, singleFlight, getCacheRevision } from 'config/
 import { paginate } from 'util/search.util';
 import { checklistSearchKeywords } from 'util/checklistSearch';
 import { findChecklistSearchIds, type ChecklistSearchKind } from './checklists.search';
+import { getCachedBlueprints } from './repeating/repeating.cache';
 import { EMPTY_PAGE } from 'util/list.util';
 import {
     REDIS_TTL,
@@ -63,7 +64,12 @@ export const getPageTasks = async (pageIds: string[]): Promise<(TaskRow | null)[
         for (const t of rows) missMap.set(t.id, t);
     }
 
-    return pageIds.map((id) => hitMap.get(id) ?? missMap.get(id) ?? null);
+    const tasks = pageIds.map((id) => hitMap.get(id) ?? missMap.get(id) ?? null);
+    const blueprintIds = [...new Set(tasks.flatMap((task) => (task?.repeating_id ? [task.repeating_id] : [])))];
+    const blueprints = new Map((await getCachedBlueprints(blueprintIds)).map((rule) => [rule.id, rule]));
+    return tasks.map((task) =>
+        task?.repeating_id ? { ...task, remarks: blueprints.get(task.repeating_id)?.remarks ?? null } : task,
+    );
 };
 
 export const dropTaskCache = (assignerId: string, doerId: string, taskId: string) =>

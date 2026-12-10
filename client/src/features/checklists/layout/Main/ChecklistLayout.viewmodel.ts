@@ -19,6 +19,7 @@ import {
     removeCachedChecklistItem,
     removeCachedChecklistItems,
     reconcileCachedChecklist,
+    cacheRepeatingRemarks,
 } from './ChecklistLayout.cache';
 import type { MenuActionPayload } from 'features/checklists/record/Main';
 import type {
@@ -116,6 +117,7 @@ export function useChecklistLayoutViewModel() {
     }, [searchResults]);
 
     const disabled = useIdSet();
+    const disabledBlueprints = useIdSet();
     const pendingAdd = useIdSet();
     const [dialogOpen, setDialogOpen] = useState(false);
     const dialogServerErrors = useContentDialogServerErrors();
@@ -378,6 +380,20 @@ export function useChecklistLayoutViewModel() {
         }
     };
 
+    const applyRepeatingRemarks = (repeatingId: string, remarks: string | null, persist = true) => {
+        const apply = <T extends TaskItemData>(task: T): T =>
+            task.kind === 'repeating' && task.repeating_id === repeatingId ? { ...task, remarks } : task;
+        setRepeating((tasks) => tasks.map(apply));
+        setSearchResults(
+            (results) =>
+                results && {
+                    ...results,
+                    repeating: { ...results.repeating, tasks: results.repeating.tasks.map(apply) },
+                },
+        );
+        if (persist && employeeIdRef.current) void cacheRepeatingRemarks(employeeIdRef.current, repeatingId, remarks);
+    };
+
     useSocketEvents(
         {
             'checklists:create': ({ task }) => {
@@ -578,7 +594,10 @@ export function useChecklistLayoutViewModel() {
             'checklists:postpone': ({ id, planned_at, remarks }) => {
                 applyTaskChanges(id, { planned_at, ...(remarks !== undefined && { remarks }) });
             },
-            'checklists:remarks': ({ id, remarks }) => applyTaskChanges(id, { remarks }),
+            'checklists:remarks': ({ id, remarks, repeating_id }) => {
+                if (repeating_id) applyRepeatingRemarks(repeating_id, remarks);
+                else applyTaskChanges(id, { remarks });
+            },
 
             'checklists:withdraw': ({ id }) => {
                 setRepeating((prev) => prev.filter((t) => t.id !== id));
@@ -896,7 +915,7 @@ export function useChecklistLayoutViewModel() {
     );
 
     const discontinueRepeating = useCallback(
-        (id: string, onRestore?: () => void, occurrenceId?: string) => {
+        (id: string, onRestore?: () => void) => {
             const taskIds = new Set(
                 [...repeatingRef.current, ...(searchResultsRef.current?.repeating.tasks ?? [])]
                     .filter((task) => task.kind === 'repeating' && task.repeating_id === id)
@@ -912,7 +931,7 @@ export function useChecklistLayoutViewModel() {
                 message: 'Task will be discontinued',
                 undo: true,
                 onCommit: () => {
-                    return ChecklistService.discontinue(occurrenceId ?? id).catch((err) => {
+                    return ChecklistService.discontinue(id).catch((err) => {
                         undo();
                         enqueue({ message: failureMessage(err, 'Failed to discontinue task'), immediate: true });
                     });
@@ -924,11 +943,6 @@ export function useChecklistLayoutViewModel() {
     );
 
     const handleMenuAction = (payload: MenuActionPayload) => {
-        if (payload.type === 'discontinue') {
-            if (payload.repeatingId) discontinueRepeating(payload.repeatingId, undefined, payload.id);
-            return;
-        }
-
         const snapshot = snapshotTask(payload.id);
         if (payload.type === 'withdraw') {
             socket.emitLocal('checklists:withdraw', { id: payload.id });
@@ -969,9 +983,15 @@ export function useChecklistLayoutViewModel() {
             ...(type === 'postpone' && values.date && { planned_at: values.date }),
             ...(type === 'revision' && { completed_at: null }),
         };
-        const undo = () => {
-            restoreTasks([snapshot]);
+        const repeatingId = draft.task.kind === 'repeating' ? draft.task.repeating_id : null;
+        const unlock = () => {
             enable(id);
+            if (repeatingId) disabledBlueprints.remove(repeatingId);
+        };
+        const undo = () => {
+            if (repeatingId) applyRepeatingRemarks(repeatingId, draft.task.remarks ?? null, false);
+            else restoreTasks([snapshot]);
+            unlock();
         };
         const send = {
             remarks: () => ChecklistService.updateRemarks(id, remarks),
@@ -979,14 +999,17 @@ export function useChecklistLayoutViewModel() {
             revision: () => ChecklistService.revision(id, changedRemarks ? remarks : undefined),
         };
         const messages = {
-            remarks: ['Remark will be updated', 'Failed to update remark'],
+            remarks: ['Remarks will be updated', 'Failed to update remark'],
             postpone: ['Task will be postponed', 'Failed to postpone task'],
             revision: ['Revision will be requested', 'Failed to request revision'],
         } as const;
 
         setRemarksDraft(null);
         disable(id);
-        applyTaskChanges(id, changes, false);
+        if (repeatingId) {
+            disabledBlueprints.add(repeatingId);
+            applyRepeatingRemarks(repeatingId, remarks, false);
+        } else applyTaskChanges(id, changes, false);
         enqueue({
             message: messages[type][0],
             undo: true,
@@ -998,7 +1021,7 @@ export function useChecklistLayoutViewModel() {
                     enqueue({ message: failureMessage(error, messages[type][1]), immediate: true });
                     throw error;
                 } finally {
-                    enable(id);
+                    unlock();
                 }
             },
             onUndo: undo,
@@ -1113,7 +1136,12 @@ export function useChecklistLayoutViewModel() {
         tab: activeTab,
         setTab,
         currentItems,
-        disabledIds: disabled.ids,
+        disabledIds: new Set([
+            ...disabled.ids,
+            ...currentItems.flatMap((task) =>
+                task.kind === 'repeating' && disabledBlueprints.ids.has(task.repeating_id) ? [task.id] : [],
+            ),
+        ]),
         pendingAddIds: pendingAdd.ids,
         currentHasNext,
         currentLoadMore,

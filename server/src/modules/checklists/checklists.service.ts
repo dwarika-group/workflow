@@ -17,7 +17,7 @@ import {
     REPEATING_LIST_REVISION_KEY,
 } from './checklists.constants';
 import { REMINDER_CHECKLIST_TASKS_REVISION } from './reminder.constants';
-import { BLUEPRINT_IDS_KEY } from './repeating/repeating.constants';
+import { BLUEPRINT_IDS_KEY, BLUEPRINT_RULE_KEY } from './repeating/repeating.constants';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import {
     runTransaction,
@@ -31,6 +31,7 @@ import {
     createSingleTask,
 } from './checklists.model';
 import { dropTaskCache, dropEmployeeCache, fetchCachedBackfill, refreshTaskCache } from './checklists.cache';
+import { updateBlueprintRemarks } from './repeating/repeating.model';
 import { shapeCreatedTask } from './checklists.view';
 import {
     countActiveBlueprints,
@@ -38,7 +39,7 @@ import {
     createManyTasksForBlueprint,
     findCreatedBlueprintTasks,
 } from './repeating/repeating.model';
-import { planRepeatingCreation } from './repeating/repeating.schedule';
+import { planRepeatingOccurrences } from './repeating/repeating.schedule';
 import type { RecurringRow } from './repeating/repeating.model';
 import type { CreateItem, PostponeBody } from './checklists.validation';
 import type {
@@ -93,7 +94,7 @@ const buildRepeatingPlan = async (
     if (!isInPlanningDateRange(starts_at, today)) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);
     if (starts_at >= today) await validatePlannedAt(planned_at, doer_id, assignerId, calendar);
 
-    const { dates, resumeFrom } = await planRepeatingCreation(calendar, { starts_at, doer_id, frequency }, today);
+    const { dates, resumeFrom } = await planRepeatingOccurrences(calendar, { starts_at, doer_id, frequency }, today);
     const occupied = dates.length ? await findMatchingTaskDates(client, doer_id, name, dates) : [];
     const occupiedDates = new Set(occupied.map(({ planned_at }) => planned_at.getTime()));
     return { starts_at, resumeFrom, dates: dates.filter((date) => !occupiedDates.has(date.getTime())) };
@@ -101,6 +102,9 @@ const buildRepeatingPlan = async (
 
 export const previewRepeatingBackfill = async (assignerId: string, items: RepeatingCreateItem[]) => {
     const today = toZonedUTCDay(new Date());
+    if (items.some(({ planned_at }) => toZonedUTCDay(planned_at) >= today)) {
+        throw err('Backfill preview requires a past repeating task start date.', 422);
+    }
     return fetchCachedBackfill(assignerId, dateKey(today), items, async () => {
         const calendar = await createCalendar();
         const reserved = new Set<string>();
@@ -154,7 +158,7 @@ const createOne = async (
         if (blueprintCount >= 100) throw err('Repeating task limit reached.', 422);
 
         const rule = await createBlueprintRule(
-            { doer_id, name, priority, frequency, starts_at, updated_at: resumeFrom ?? new Date() },
+            { doer_id, name, priority, frequency, starts_at, executed_at: resumeFrom ?? new Date() },
             tx,
         );
         let createdTasks: CreatedRepeatingTaskItem[] = [];
@@ -340,17 +344,32 @@ const dropAssignedTaskCaches = (
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
-export const updateTaskRemarks = async (id: string, employeeId: string, remarks: string | null) => {
-    const task = await findTaskBasic(id);
-    if (!task) throw err('Task could not be found.', 404);
-    if (employeeId !== task.assigner_id && employeeId !== task.doer_id) {
-        throw err('Only the assigner or doer can update remarks.', 403);
-    }
+export const updateTaskRemarks = async (id: string, employeeId: string, remarks: string) => {
+    const { task, blueprint } = await runTransaction(async (tx) => {
+        await lockChecklistDoer(tx, employeeId);
+        const task = await findTaskBasic(id, tx);
+        if (!task) throw err('Task could not be found.', 404);
+        if (employeeId !== task.assigner_id && employeeId !== task.doer_id) {
+            throw err('Only the assigner or doer can update remarks.', 403);
+        }
 
-    const count = await updateTask(id, { remarks }, { OR: [{ assigner_id: employeeId }, { doer_id: employeeId }] });
-    if (!count) throw err('Task has changed. Please try again.', 409);
-    const saved = await refreshTaskCache(id);
-    return { assigner_id: task.assigner_id, doer_id: task.doer_id, remarks: saved?.remarks ?? null };
+        if (task.repeating_id) {
+            return { task, blueprint: await updateBlueprintRemarks(task.repeating_id, remarks, tx) };
+        }
+
+        const count = await updateTask(id, { remarks }, {}, tx);
+        if (!count) throw err('Task has changed. Please try again.', 409);
+        return { task, blueprint: null };
+    });
+
+    if (blueprint) await redis.del(BLUEPRINT_RULE_KEY(blueprint.id));
+    else await refreshTaskCache(id);
+    return {
+        assigner_id: task.assigner_id,
+        doer_id: task.doer_id,
+        repeating_id: task.repeating_id,
+        remarks,
+    };
 };
 
 export const postponeTask = async (
@@ -363,6 +382,7 @@ export const postponeTask = async (
 
     if (!task) throw err('Task could not be found.', 404);
     if (task.assigner_id !== employeeId) throw err('Only assigner can postpone.', 403);
+    if (task.repeating_id) throw err('Repeating tasks cannot be postponed.', 409);
 
     if (task.completed_at) throw err('Cannot postpone completed task.', 409);
     if (task.verified_at) throw err('Cannot postpone verified task.', 409);

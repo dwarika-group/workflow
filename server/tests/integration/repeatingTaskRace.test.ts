@@ -2,7 +2,15 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
 import { scanKeys } from 'config/cache.config';
 import { redisRecord } from 'config/redisRecord.config';
-import { createTasks, previewRepeatingBackfill } from 'modules/checklists/checklists.service';
+import {
+    createTasks,
+    postponeTask,
+    previewRepeatingBackfill,
+    updateTaskRemarks,
+    withdrawTask,
+} from 'modules/checklists/checklists.service';
+import { searchUnplanned } from 'modules/checklists/unplanned/unplanned.service';
+import { endRepeating, fetchRepeating, searchRepeating } from 'modules/checklists/repeating/repeating.service';
 import { run } from 'modules/checklists/repeating/repeating.job';
 import { createManyTasksForBlueprint } from 'modules/checklists/repeating/repeating.model';
 import { invalidateLeave, invalidateOffice } from 'util/office.util';
@@ -32,12 +40,12 @@ afterEach(async () => {
     }
     if (repeatingId) {
         await prisma.checklistTask.deleteMany({ where: { repeating_id: repeatingId } });
-        await prisma.checklistTaskRepeating.delete({ where: { id: repeatingId } });
+        await prisma.checklistTaskRepeating.deleteMany({ where: { id: repeatingId } });
         repeatingId = null;
     }
 });
 
-it('generates a monthly task on leap day and returns to the 31st in March', async () => {
+it.each([false, true])('schedules the month end and handles a leap-day closure (%s)', async (closed) => {
     const [employee] = await pickEmployees(1);
     const rule = await prisma.checklistTaskRepeating.create({
         data: {
@@ -45,12 +53,24 @@ it('generates a monthly task on leap day and returns to the 31st in March', asyn
             name: 'Monthly month-end task',
             frequency: 'MONTHLY',
             starts_at: new Date('2028-01-31T00:00:00Z'),
-            updated_at: new Date('2028-01-30T00:00:00Z'),
+            executed_at: new Date('2028-01-30T00:00:00Z'),
         },
         select: { id: true },
     });
     repeatingId = rule.id;
-    for (const date of ['2028-01-31', '2028-02-29', '2028-03-31']) {
+    if (closed) {
+        const closure = await prisma.timetableClosure.create({
+            data: {
+                employee_id: employee!.id,
+                note: 'Leap day closed',
+                date: new Date('2028-02-29'),
+                status: 'CLOSED',
+            },
+        });
+        closureId = closure.id;
+        await invalidateOffice();
+    }
+    for (const date of ['2028-01-31', '2028-02-29', '2028-03-01', '2028-03-31']) {
         vi.setSystemTime(new Date(`${date}T06:00:00Z`));
         await run();
     }
@@ -61,7 +81,7 @@ it('generates a monthly task on leap day and returns to the 31st in March', asyn
     });
     expect(tasks.map(({ planned_at }) => planned_at.toISOString().slice(0, 10))).toEqual([
         '2028-01-31',
-        '2028-02-29',
+        closed ? '2028-03-01' : '2028-02-29',
         '2028-03-31',
     ]);
 });
@@ -79,7 +99,7 @@ it.each([
     const wednesday = new Date('2028-02-02T00:00:00Z');
     const name = 'Deferred checklist occurrence';
     const rule = await prisma.checklistTaskRepeating.create({
-        data: { doer_id, name, frequency, starts_at: monday, updated_at: new Date('2028-01-30T06:00:00Z') },
+        data: { doer_id, name, frequency, starts_at: monday, executed_at: new Date('2028-01-30T06:00:00Z') },
     });
     repeatingId = rule.id;
     const closure = await prisma.timetableClosure.create({
@@ -106,7 +126,11 @@ it.each([
 
     vi.setSystemTime(new Date('2028-01-31T06:00:00Z'));
     await run();
-    expect(await plannedDates()).toEqual(expected);
+    expect(await plannedDates()).toEqual([]);
+
+    vi.setSystemTime(new Date('2028-02-01T06:00:00Z'));
+    await run();
+    expect(await plannedDates()).toEqual([]);
 
     vi.setSystemTime(new Date('2028-02-02T06:00:00Z'));
     await run();
@@ -114,7 +138,7 @@ it.each([
 });
 
 it('requires and creates the entire available daily backfill in one batch', async () => {
-    const [employee] = await pickEmployees(1);
+    const [employee, otherEmployee] = await pickEmployees(2);
     const doer_id = employee!.id;
     calendarEmployee = doer_id;
     const date = (key: string) => new Date(`${key}T00:00:00Z`);
@@ -157,6 +181,9 @@ it('requires and creates the entire available daily backfill in one batch', asyn
     ).rejects.toMatchObject({ code: 422 });
     expect(await prisma.checklistTaskRepeating.count({ where: { doer_id, name } })).toBe(0);
 
+    await expect(
+        createTasks(doer_id, [{ ...request, doer_id: otherEmployee!.id, backfill_dates: expected }], true),
+    ).rejects.toMatchObject({ code: 403 });
     const result = await createTasks(doer_id, [{ ...request, backfill_dates: expected }], false);
     repeatingId = result.results[0]!.data.id;
     expect(
@@ -207,6 +234,9 @@ it.each([
         expect(await prisma.checklistTask.count({ where: { repeating_id: repeatingId } })).toBe(1);
         vi.setSystemTime(new Date('2028-02-01T06:00:00Z'));
         await run();
+        expect(await prisma.checklistTask.count({ where: { repeating_id: repeatingId } })).toBe(1);
+        vi.setSystemTime(new Date('2028-02-02T06:00:00Z'));
+        await run();
     }
     expect(
         await prisma.checklistTask.findFirst({
@@ -223,7 +253,7 @@ it('does not assign past dates if the nightly job missed earlier runs', async ()
             name: 'Missed repeating job days',
             frequency: 'DAILY',
             starts_at: new Date('2028-01-24'),
-            updated_at: new Date('2028-01-24T06:00:00Z'),
+            executed_at: new Date('2028-01-24T06:00:00Z'),
         },
     });
     repeatingId = rule.id;
@@ -231,6 +261,84 @@ it('does not assign past dates if the nightly job missed earlier runs', async ()
     await run();
     expect(await prisma.checklistTask.findMany({ where: { repeating_id: rule.id } })).toMatchObject([
         { planned_at: new Date('2028-01-28'), completed_at: null },
+    ]);
+});
+
+it('shares one blueprint remark across cached, completed and future occurrences', async () => {
+    const [employee] = await pickEmployees(1);
+    const doer_id = employee!.id;
+    const firstDay = new Date('2028-02-01');
+    const secondDay = new Date('2028-02-02');
+    const thirdDay = new Date('2028-02-03');
+    const rule = await prisma.checklistTaskRepeating.create({
+        data: {
+            doer_id,
+            name: 'Shared remark task',
+            frequency: 'DAILY',
+            starts_at: firstDay,
+            executed_at: secondDay,
+        },
+    });
+    repeatingId = rule.id;
+    const [past, current] = await Promise.all([
+        prisma.checklistTask.create({
+            data: {
+                doer_id,
+                assigner_id: doer_id,
+                repeating_id: rule.id,
+                name: rule.name,
+                planned_at: firstDay,
+                completed_at: firstDay,
+                verified_at: firstDay,
+            },
+        }),
+        prisma.checklistTask.create({
+            data: { doer_id, assigner_id: doer_id, repeating_id: rule.id, name: rule.name, planned_at: secondDay },
+        }),
+    ]);
+    existingTaskId = past.id;
+    const search = () => searchRepeating(doer_id, rule.name);
+    expect((await search()).tasks.map((task) => task.remarks)).toEqual([undefined, undefined]);
+    await fetchRepeating(doer_id);
+
+    vi.setSystemTime(new Date('2028-02-03T06:00:00Z'));
+    await expect(updateTaskRemarks(past.id, doer_id, 'Shared remark')).resolves.toMatchObject({
+        repeating_id: rule.id,
+    });
+    expect((await fetchRepeating(doer_id)).tasks.find((task) => task.id === current.id)?.remarks).toBe('Shared remark');
+    expect((await search()).tasks.map((task) => task.remarks)).toEqual(['Shared remark', 'Shared remark']);
+    expect(await prisma.checklistTaskRepeating.findUnique({ where: { id: rule.id } })).toMatchObject({
+        remarks: 'Shared remark',
+        executed_at: secondDay,
+    });
+    await expect(postponeTask(current.id, doer_id, thirdDay)).rejects.toMatchObject({ code: 409 });
+    await expect(endRepeating(current.id, doer_id)).rejects.toMatchObject({ code: 404 });
+
+    await run();
+    expect((await search()).tasks.map((task) => task.remarks)).toEqual([
+        'Shared remark',
+        'Shared remark',
+        'Shared remark',
+    ]);
+    expect(await prisma.checklistTask.count({ where: { repeating_id: rule.id, remarks: { not: null } } })).toBe(0);
+    await withdrawTask(current.id, doer_id);
+    expect((await search()).tasks).toHaveLength(2);
+    expect(await prisma.checklistTaskRepeating.findUnique({ where: { id: rule.id } })).not.toBeNull();
+
+    const future = await prisma.checklistTask.create({
+        data: {
+            doer_id,
+            assigner_id: doer_id,
+            repeating_id: rule.id,
+            name: rule.name,
+            planned_at: new Date('2028-02-05'),
+        },
+    });
+    vi.setSystemTime(new Date('2028-02-04T06:00:00Z'));
+    await endRepeating(rule.id, doer_id);
+    expect(await prisma.checklistTask.findUnique({ where: { id: future.id } })).toBeNull();
+    expect((await searchUnplanned(doer_id, rule.name)).tasks).toMatchObject([
+        { id: past.id, remarks: 'Shared remark', completed_at: firstDay },
     ]);
 });
 

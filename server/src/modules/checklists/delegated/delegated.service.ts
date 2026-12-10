@@ -14,8 +14,8 @@ import { findDelegatedTaskIds } from './delegated.model';
 import { shapeDelegated } from './delegated.view';
 import { shapeUnplanned } from 'modules/checklists/unplanned/unplanned.view';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
-import { REMINDER_CHECKLIST_TASKS_REVISION } from '../reminder.constants';
-import { notifyChecklistTasks } from '../checklists.notify';
+import { REMINDER_CHECKLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
+import { notifyChecklistTasks } from 'modules/checklists/checklists.notify';
 import type {
     DelegatedListResult,
     DelegatedSearchResult,
@@ -51,6 +51,7 @@ export const verifyTask = async (id: string, employeeId: string): Promise<Verify
 
     if (!task) throw err('Task could not be found.', 404);
     if (task.assigner_id !== employeeId) throw err('Only assigner can verify.', 403);
+    if (task.assigner_id === task.doer_id || task.repeating_id) throw err('Only delegated tasks can be verified.', 409);
     if (task.verified_at) throw err('Task is already verified.', 409);
 
     const now = new Date();

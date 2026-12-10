@@ -4,16 +4,15 @@ import { emitToUser } from 'core/emitter';
 import { REPEATING_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
 import { dropEmployeeCache, refreshTaskCache } from 'modules/checklists/checklists.cache';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
-import { REMINDER_CHECKLIST_TASKS_REVISION } from '../reminder.constants';
-import { getDueDates } from 'util/repeating.util';
+import { REMINDER_CHECKLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import logger from 'util/logger.util';
 import { scheduleDailyAtMidnight } from 'job/manager.job';
 import { createCalendar } from 'util/office.util';
-import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
-import { findMatchingTask, lockChecklistDoer, runTransaction } from '../checklists.model';
-import { notifyChecklistTasks } from '../checklists.notify';
-import { findBlueprintForDiscontinue, touchBlueprint } from './repeating.model';
-import { getRepeatingPlannedDay } from './repeating.schedule';
+import { toZonedUTCDay } from 'util/timezone.util';
+import { findMatchingTask, lockChecklistDoer, runTransaction } from 'modules/checklists/checklists.model';
+import { notifyChecklistTasks } from 'modules/checklists/checklists.notify';
+import { findBlueprintForDiscontinue, setBlueprintExecutedAt } from './repeating.model';
+import { planRepeatingOccurrences } from './repeating.schedule';
 
 const SPAWN_SELECT = {
     id: true,
@@ -37,7 +36,7 @@ export const run = async (): Promise<void> => {
             priority: true,
             frequency: true,
             starts_at: true,
-            updated_at: true,
+            executed_at: true,
         },
     });
 
@@ -48,22 +47,23 @@ export const run = async (): Promise<void> => {
                 continue;
             }
 
-            const dueDates = getDueDates(fromZonedWallClock(rule.starts_at), rule.frequency, rule.updated_at, {
-                through: today,
-            });
-            if (dueDates.length === 0) continue;
+            const { dates, resumeFrom, hasDueDates } = await planRepeatingOccurrences(
+                cal,
+                rule,
+                today,
+                rule.executed_at,
+            );
+            if (!hasDueDates) continue;
+            const plannedAt = dates.find((day) => day.getTime() === today.getTime());
 
-            const generated: { name: string; doer_id: string }[] = [];
-            for (const dueDate of dueDates) {
-                const plannedAt = await getRepeatingPlannedDay(cal, rule, dueDate);
-                if (!plannedAt || plannedAt < today) continue;
+            const result = await runTransaction(async (tx) => {
+                await lockChecklistDoer(tx, rule.doer_id);
+                const current = await findBlueprintForDiscontinue(rule.id, tx);
+                if (!current || current.executed_at?.getTime() !== rule.executed_at?.getTime()) return;
 
-                const task = await runTransaction(async (tx) => {
-                    await lockChecklistDoer(tx, rule.doer_id);
-                    if (!(await findBlueprintForDiscontinue(rule.id, tx))) return;
-                    if (await findMatchingTask(tx, rule.doer_id, rule.name, plannedAt)) return;
-
-                    const [created] = await tx.checklistTask.createManyAndReturn({
+                let task;
+                if (plannedAt && !(await findMatchingTask(tx, rule.doer_id, rule.name, plannedAt))) {
+                    [task] = await tx.checklistTask.createManyAndReturn({
                         data: [
                             {
                                 repeating_id: rule.id,
@@ -77,34 +77,24 @@ export const run = async (): Promise<void> => {
                         skipDuplicates: true,
                         select: SPAWN_SELECT,
                     });
-                    return created;
-                });
-                if (!task) continue;
-                generated.push(task);
+                }
+                await setBlueprintExecutedAt(rule.id, resumeFrom ?? new Date(), tx);
+                return task && { task, remarks: current.remarks };
+            });
+            if (!result) continue;
 
-                const shaped = {
-                    id: task.id,
-                    repeating_id: rule.id,
-                    name: task.name,
-                    priority: task.priority,
-                    planned_at: task.planned_at,
-                    frequency: rule.frequency,
-                    assigner_id: task.assigner_id,
-                    doer_id: task.doer_id,
-                };
-
-                await Promise.all([
-                    redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id)),
-                    dropEmployeeCache(rule.doer_id),
-                    invalidateAnalyze(rule.doer_id),
-                    redis.del(REMINDER_CHECKLIST_TASKS_REVISION(rule.doer_id)),
-                ]);
-                await refreshTaskCache(task.id);
-                emitToUser(rule.doer_id, 'checklists:create', { task: shaped });
-            }
-
-            await notifyChecklistTasks(generated);
-            await touchBlueprint(rule.id);
+            const { task, remarks } = result;
+            await Promise.all([
+                redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id)),
+                dropEmployeeCache(rule.doer_id),
+                invalidateAnalyze(rule.doer_id),
+                redis.del(REMINDER_CHECKLIST_TASKS_REVISION(rule.doer_id)),
+            ]);
+            await refreshTaskCache(task.id);
+            emitToUser(rule.doer_id, 'checklists:create', {
+                task: { ...task, repeating_id: rule.id, frequency: rule.frequency, ...(remarks && { remarks }) },
+            });
+            await notifyChecklistTasks([task]);
         } catch (e) {
             logger.error(`[ChecklistJob] Failed for rule ${rule.id}: ${(e as Error).message}`);
         }

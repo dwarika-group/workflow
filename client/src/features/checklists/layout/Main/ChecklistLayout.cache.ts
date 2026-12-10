@@ -1,4 +1,4 @@
-import { getAllRecords, deleteRecords, mergeRecords, reconcileRecords } from 'services/indexedDb';
+import { getAllRecords, deleteRecords, mergeRecords, patchMatchingRecords, reconcileRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
 import type {
     UnplannedTaskData,
@@ -66,5 +66,14 @@ export async function reconcileCachedChecklist(
         CHECKLIST_STORE[kind],
         toRecords(items),
         (task) => !arrivals.has(task.id) && !task.id.startsWith('temp_'),
+    );
+}
+
+export async function cacheRepeatingRemarks(employeeId: string, repeatingId: string, remarks: string | null) {
+    await patchMatchingRecords<ChecklistRecord<RepeatingTaskData>>(
+        employeeId,
+        CHECKLIST_STORE.repeating,
+        (task) => task.repeating_id === repeatingId,
+        { remarks },
     );
 }

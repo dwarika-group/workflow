@@ -56,8 +56,9 @@ it('matches quoted phrases, all unquoted words, people and dates in the three Ch
     expect((await searchUnplanned(doer.id, '100%')).tasks[0]).toMatchObject({ assigner_id: assigner.id });
     expect((await searchUnplanned(doer.id, '100%')).tasks[0]).not.toHaveProperty('assigner');
 
-    await expect(endRepeating(occurrence.id, doer.id)).rejects.toMatchObject({ code: 403 });
-    await expect(endRepeating(occurrence.id, assigner.id)).resolves.toMatchObject({ repeating_id: rule.id });
+    await expect(endRepeating(occurrence.id, assigner.id)).rejects.toMatchObject({ code: 404 });
+    await expect(endRepeating(rule.id, doer.id)).rejects.toMatchObject({ code: 403 });
+    await expect(endRepeating(rule.id, assigner.id)).resolves.toMatchObject({ repeating_id: rule.id });
     expect(await prisma.checklistTaskRepeating.findUnique({ where: { id: rule.id } })).toBeNull();
 });
 

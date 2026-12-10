@@ -16,6 +16,7 @@ export const shapeRepeatingTask = (t: TaskRow) => ({
 export const shapeBlueprint = (r: RecurringRow) => ({
     id: r.id,
     name: r.name,
+    ...(r.remarks ? { remarks: r.remarks } : {}),
     priority: r.priority,
     frequency: r.frequency,
 });

@@ -50,8 +50,8 @@ export const findTaskById = (id: string): Promise<TaskRow | null> =>
 export const findTasksByIds = (ids: string[]): Promise<TaskRow[]> =>
     prisma.checklistTask.findMany({ where: { id: { in: ids } }, select: SEARCH_TASK_SELECT });
 
-export const findTaskBasic = (id: string) =>
-    prisma.checklistTask.findUnique({
+export const findTaskBasic = (id: string, client: Client = prisma) =>
+    client.checklistTask.findUnique({
         where: { id },
         select: {
             id: true,

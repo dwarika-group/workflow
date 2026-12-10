@@ -20,6 +20,8 @@
         "ignoreDeprecations": "6.0",
         "baseUrl": "./src",
         "paths": {
+            "@shared/checklist-limits": ["../../server/src/util/checklistLimits"],
+            "@shared/checklist-search": ["../../server/src/util/checklistSearch"],
             "*": ["./*"]
         }
     },

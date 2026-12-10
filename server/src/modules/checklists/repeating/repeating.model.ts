@@ -1,4 +1,3 @@
-import { toZonedUTCDay } from 'util/timezone.util';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { RECURRING_LIST_SELECT } from './repeating.constants';
@@ -35,8 +34,11 @@ export const createBlueprintRule = (
 export const createManyTasksForBlueprint = (data: Prisma.ChecklistTaskCreateManyInput[], client: Client = prisma) =>
     client.checklistTask.createMany({ data, skipDuplicates: true });
 
-export const touchBlueprint = (id: string, client: Client = prisma) =>
-    client.checklistTaskRepeating.update({ where: { id }, data: { updated_at: new Date() } });
+export const setBlueprintExecutedAt = (id: string, executed_at: Date, client: Client) =>
+    client.checklistTaskRepeating.update({ where: { id }, data: { executed_at } });
+
+export const updateBlueprintRemarks = (id: string, remarks: string, client: Client) =>
+    client.checklistTaskRepeating.update({ where: { id }, data: { remarks }, select: RECURRING_LIST_SELECT });
 
 export const findCreatedBlueprintTasks = (
     recurringId: string,
@@ -51,22 +53,13 @@ export const findCreatedBlueprintTasks = (
 export const findBlueprintForDiscontinue = (id: string, client: Client = prisma) =>
     client.checklistTaskRepeating.findUnique({
         where: { id },
-        select: { id: true, doer_id: true, frequency: true },
+        select: { id: true, doer_id: true, frequency: true, remarks: true, executed_at: true },
     });
 
-export const findOccurrenceBlueprint = (id: string) =>
-    prisma.checklistTask.findUnique({ where: { id }, select: { repeating_id: true } });
-
-export const deleteBlueprintWithTasks = async (id: string, tx: Client) => {
-    const today = toZonedUTCDay(new Date());
-    const pending = { repeating_id: id, completed_at: null, verified_at: null };
-    const overdue = await tx.checklistTask.findMany({
-        where: { ...pending, planned_at: { lt: today } },
-        select: SEARCH_TASK_SELECT,
-    });
-    await tx.checklistTask.deleteMany({ where: { ...pending, planned_at: { gte: today } } });
+export const deleteBlueprintWithTasks = async (id: string, remarks: string | null, tx: Client) => {
+    await tx.checklistTask.deleteMany({ where: { repeating_id: id, completed_at: null, verified_at: null } });
+    if (remarks) await tx.checklistTask.updateMany({ where: { repeating_id: id }, data: { remarks } });
     await tx.checklistTaskRepeating.delete({ where: { id } });
-    return overdue;
 };
 
 export const findActiveBlueprints = (

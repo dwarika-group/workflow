@@ -60,7 +60,7 @@ export function useChecklistDialogViewModel({
     const rowsApi = useContentDialogRows<TaskInput>({
         createRow: emptyTaskInput,
         initial: [emptyTaskInput()],
-        isRowValid: (task) => task.text.trim().length >= MIN_TASK_CHARS,
+        isRowValid: ({ text }) => text.trim().length >= MIN_TASK_CHARS && text.length <= MAX_TASK_CHARS,
     });
     const [selectedDate, setDate] = useState<Dayjs | null | undefined>(undefined);
     const [rowServerErrors, setRowServerErrors] = useState<Record<number, Record<string, string>>>({});
@@ -227,9 +227,11 @@ export function useChecklistDialogViewModel({
     const preparingRef = useRef(false);
     const makeHandleConfirm = (onConfirm: TaskProps['onConfirm']) => async () => {
         if (preparingRef.current) return;
-        const newErrors = rowsApi.rows.map((v) => v.text.trim().length < MIN_TASK_CHARS);
+        const newErrors = rowsApi.rows.map(
+            ({ text }) => text.trim().length < MIN_TASK_CHARS || text.length > MAX_TASK_CHARS,
+        );
         const invalid = newErrors.some(Boolean);
-        const noDoer = isDelegated && doer.length === 0;
+        const noDoer = effectiveDoers.length === 0;
         const noFrequency = isRepeating && !frequency;
         if (invalid) rowsApi.setRowErrors(newErrors);
         if (noDoer) setDoerError(true);

@@ -31,7 +31,7 @@ Search also finds finished tasks, meaning ones already completed or verified, th
 
 **Sort order**
 
-Tap the arrow in the search bar to switch between **Oldest** and **Newest**. Your choice is remembered across the three tabs and applies to both the normal list and search results.
+Tap the sort icon in the search bar to switch between **Oldest** and **Newest**. Your choice is remembered across the three tabs and applies to both the normal list and search results.
 
 **Create button**
 
@@ -257,7 +257,7 @@ The Checklists section updates in real time. An incoming assignment appears in t
 | You postpone a task                     | Its date changes on your card at once. The doer's date chip updates automatically on every device where they are signed in.         |
 | You withdraw a task                     | It disappears from your list at once, and from the doer's list automatically                                                        |
 | You request a revision                  | The task goes back to awaiting completion in your Delegated tab. It becomes an open task again in the doer's Unplanned tab at once. |
-| A repeating task is discontinued        | The rule and its upcoming open occurrences are removed. Overdue incomplete occurrences move to Unplanned.                           |
+| A repeating task is discontinued        | The rule and all unfinished occurrences are removed. Completed occurrences stay searchable.                                         |
 | A new repeating task is created         | Its rule is added to the Repeating blueprint. The dialog shows the latest rules the next time you open it.                          |
 | The nightly job creates new occurrences | They appear in your Repeating tab as soon as they are created                                                                       |
 | Your connection drops and comes back    | The lists refresh themselves                                                                                                        |

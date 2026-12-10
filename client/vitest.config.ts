@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import tsconfigPaths from 'vite-tsconfig-paths';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -6,6 +7,7 @@ const srcRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), 'src');
 const srcDir = (name: string) => ({ find: name, replacement: resolve(srcRoot, name) });
 
 export default defineConfig({
+    plugins: [tsconfigPaths()],
     resolve: {
         alias: [
             srcDir('components'),

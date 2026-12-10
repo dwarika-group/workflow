@@ -10,6 +10,7 @@ import {
 } from 'features/checklists/layout/Main/ChecklistLayout.model';
 import {
     cacheChecklistItems,
+    cacheRepeatingRemarks,
     getCachedChecklist,
     reconcileCachedChecklist,
 } from 'features/checklists/layout/Main/ChecklistLayout.cache';
@@ -101,4 +102,22 @@ describe('Checklist list cache', () => {
             expect(await getCachedChecklist(owner, kind)).toEqual([{ ...row, remarks: null }]);
         },
     );
+});
+
+it('updates cached occurrences of the same repeating blueprint only', async () => {
+    const owner = 'checklist-repeating-remarks-test';
+    const rows = ['rule-a', 'rule-a', 'rule-b'].map((repeating_id, index) => ({
+        ...task(`item-${index}`),
+        kind: 'repeating' as const,
+        repeating_id,
+        remarks: 'Previous',
+        frequency: 'DAILY' as const,
+    }));
+    await cacheChecklistItems(owner, 'repeating', rows);
+    await cacheRepeatingRemarks(owner, 'rule-a', 'Shared');
+    expect((await getCachedChecklist(owner, 'repeating')).map(({ remarks }) => remarks)).toEqual([
+        'Shared',
+        'Shared',
+        'Previous',
+    ]);
 });

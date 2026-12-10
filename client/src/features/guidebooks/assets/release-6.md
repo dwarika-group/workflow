@@ -1,14 +1,14 @@
 ### Added
 
 - Every Checklist task has a **Remarks** option. The assigner and doer can add or edit a remark of up to 300 characters after creation. The standalone dialog requires a remark, and saved remarks sync across devices.
-- **Postpone** opens a dialog with a date picker and a remarks field. **Revision** opens the remarks dialog before sending the task back. Remarks are optional in both dialogs. Undo reopens either dialog with your draft.
+- **Postpone** opens a dialog with a date picker and a remarks field. **Revision** opens the remarks dialog before sending the task back. Remarks are optional in both dialogs. Undo reopens either dialog with your draft. Repeating occurrences share their blueprint’s remark.
 - Checklist search supports quoted phrases, such as `"night shift" john`. It matches every word or phrase across the searchable fields.
 - Checklist search includes the assigner's and doer's names, designations and departments, plus weekdays, day numbers, months and years.
 - Undo restores the draft after submitting an internal form from Feedbacks, Timeline or a step's form link.
 
 ### Changed
 
-- Use the arrow in the search bar to switch between **Oldest** and **Newest**. The app remembers your choice for lists and search in all three Checklist tabs.
+- Use the sort icon in the search bar to switch between **Oldest** and **Newest**. The app remembers your choice for lists and search in all three Checklist tabs.
 - All three Checklist tabs load more cards as you scroll. List and search page sizes use the server's `PAGINATION_MAX` setting.
 - Checklist list, search, Repeating Blueprint and backfill preview use Redis. All three tab lists are available from IndexedDB, and search results stay in the current view.
 - Checklist and Leaderboard cards use the shared employee directory for current names, photos and designations.
@@ -23,10 +23,12 @@
 ### Fixed
 
 - Assigners can withdraw incomplete overdue Checklist tasks and postpone them to an available date through six days after today.
-- **Discontinue** works from both a repeating task's card and the Repeating Blueprint dialog.
+- Use **Repeating Blueprint** to discontinue a rule and remove its unfinished occurrences. Use **Withdraw** to remove just one unfinished occurrence.
 - Incoming Checklist cards follow the saved sort order, including when a list is loading or a matching search is open.
 - A date can have several On Duty entries with different notes and only one Half Day entry per employee. Half-day office closures allow leave and On Duty. Full office closures block or remove full and half-day leave while keeping On Duty.
 - Timeline search is disabled until a project is selected.
+
+- Repeating tasks wait until the next available day after leave or an office closure. Month-end dates follow the same rule, and duplicate occurrences are skipped.
 
 ### Removed
 

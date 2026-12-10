@@ -11,24 +11,21 @@ import { fetchFilteredTaskList, searchChecklistTasks, dropEmployeeCache } from '
 import {
     findRepeatingTaskIds,
     findBlueprintForDiscontinue,
-    findOccurrenceBlueprint,
     deleteBlueprintWithTasks,
     findActiveBlueprints,
-    findBlueprintsByIds,
 } from './repeating.model';
 import type { RecurringRow } from './repeating.model';
-import { shapeRepeatingTask, shapeBlueprint } from './repeating.view';
-import { lockChecklistDoer, runTransaction } from '../checklists.model';
-import { shapeCreatedTask } from 'modules/checklists/checklists.view';
+import { cacheBlueprint, getCachedBlueprints } from './repeating.cache';
+import { shapeRepeatingTask } from './repeating.view';
+import { lockChecklistDoer, runTransaction } from 'modules/checklists/checklists.model';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
-import { REMINDER_CHECKLIST_TASKS_REVISION } from '../reminder.constants';
+import { REMINDER_CHECKLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import type {
     RepeatingListResult,
     RepeatingSearchResult,
     SearchQuery,
     DiscontinueResult,
     BlueprintListResult,
-    ShapedBlueprint,
 } from './repeating.types';
 
 export const fetchRepeating = (
@@ -54,16 +51,13 @@ export const searchRepeating = (
     searchChecklistTasks(employeeId, 'repeating', q, page, order, shapeRepeatingTask, taskId);
 
 export const endRepeating = async (id: string, employeeId: string): Promise<DiscontinueResult> => {
-    const directRule = await findBlueprintForDiscontinue(id);
-    const ruleId = directRule?.id ?? (await findOccurrenceBlueprint(id))?.repeating_id;
-    if (!ruleId) throw err('Recurring task not found.', 404);
-
-    const { rule, overdue } = await runTransaction(async (tx) => {
+    const rule = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, employeeId);
-        const rule = await findBlueprintForDiscontinue(ruleId, tx);
+        const rule = await findBlueprintForDiscontinue(id, tx);
         if (!rule) throw err('Recurring task not found.', 404);
         if (rule.doer_id !== employeeId) throw err('Only the doer can discontinue.', 403);
-        return { rule, overdue: await deleteBlueprintWithTasks(rule.id, tx) };
+        await deleteBlueprintWithTasks(rule.id, rule.remarks, tx);
+        return rule;
     });
 
     await Promise.all([
@@ -75,7 +69,7 @@ export const endRepeating = async (id: string, employeeId: string): Promise<Disc
         redis.del(REMINDER_CHECKLIST_TASKS_REVISION(rule.doer_id)),
     ]);
 
-    return { repeating_id: rule.id, doer_id: rule.doer_id, overdue: overdue.map(shapeCreatedTask) };
+    return { repeating_id: rule.id, doer_id: rule.doer_id };
 };
 
 export const fetchBlueprintOptions = async (
@@ -92,30 +86,10 @@ export const fetchBlueprintOptions = async (
         ids = await singleFlight(cacheKey, async () => {
             const all = await findActiveBlueprints(employeeId, frequency);
             const idsArr = all.map((r) => r.id);
-            await Promise.all([
-                redisRecord.set(cacheKey, idsArr, jitter(REDIS_TTL)),
-                ...all.map((r) => redisRecord.set(BLUEPRINT_RULE_KEY(r.id), shapeBlueprint(r), jitter(REDIS_TTL))),
-            ]);
+            await Promise.all([redisRecord.set(cacheKey, idsArr, jitter(REDIS_TTL)), ...all.map(cacheBlueprint)]);
             return idsArr;
         });
     }
 
-    const mvals = ids.length > 0 ? await redisRecord.mget(...ids.map((id) => BLUEPRINT_RULE_KEY(id))) : [];
-    const missMap = new Map<string, ShapedBlueprint>();
-    const missingIds = ids.filter((_, i) => mvals[i] === null);
-    if (missingIds.length > 0) {
-        const rows = await findBlueprintsByIds(missingIds);
-        await Promise.all(
-            rows.map((r) => {
-                const shaped = shapeBlueprint(r);
-                missMap.set(r.id, shaped);
-                return redisRecord.set(BLUEPRINT_RULE_KEY(r.id), shaped, jitter(REDIS_TTL));
-            }),
-        );
-    }
-    const rules = ids
-        .map((id, i) => (mvals[i] !== null ? (JSON.parse(mvals[i]!) as ShapedBlueprint) : (missMap.get(id) ?? null)))
-        .filter((r): r is ShapedBlueprint => r !== null);
-
-    return { rules };
+    return { rules: await getCachedBlueprints(ids) };
 };

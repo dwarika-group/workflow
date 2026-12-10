@@ -4,8 +4,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import MenuIcon from '@mui/icons-material/MenuTwoTone';
 import SearchIcon from '@mui/icons-material/SearchTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
-import ArrowUpIcon from '@mui/icons-material/ArrowUpwardTwoTone';
-import ArrowDownIcon from '@mui/icons-material/ArrowDownwardTwoTone';
+import SortIcon from '@mui/icons-material/SortTwoTone';
 import TuneIcon from '@mui/icons-material/TuneTwoTone';
 import { EmployeeAvatar, TooltipButton } from 'components';
 import { mutedInputPlaceholder } from 'config/theme';
@@ -159,11 +158,9 @@ export default function AppBarLayout() {
                                 onClick={() => setFilters({ ...filters, order: oldestFirst ? 'NEWEST' : 'OLDEST' })}
                                 sx={{ p: 0.75 }}
                             >
-                                {oldestFirst ? (
-                                    <ArrowUpIcon sx={{ fontSize: '1rem' }} />
-                                ) : (
-                                    <ArrowDownIcon sx={{ fontSize: '1rem' }} />
-                                )}
+                                <SortIcon
+                                    sx={{ fontSize: '1rem', transform: oldestFirst ? 'scaleY(-1)' : undefined }}
+                                />
                             </TooltipButton>
                         )}
                         {!orderToggle &&

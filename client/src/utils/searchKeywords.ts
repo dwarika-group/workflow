@@ -1,4 +1,4 @@
-export { checklistSearchKeywords, matchesChecklistSearch } from '../../../server/src/util/checklistSearch';
+export { checklistSearchKeywords, matchesChecklistSearch } from '@shared/checklist-search';
 
 export const searchKeywords = (query: string): string[] => [
     ...new Set(query.trim().toLowerCase().split(/\s+/).filter(Boolean)),

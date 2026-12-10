@@ -5,7 +5,7 @@ import { csrf } from 'middleware/csrf.middleware';
 import { access } from 'middleware/token.middleware';
 import { permit } from 'middleware/permission.middleware';
 import { list, search, verify, revision } from './delegated.controller';
-import { iRevision } from '../checklists.validation';
+import { iRevision } from 'modules/checklists/checklists.validation';
 import { iTaskParam, iList, iSearch } from './delegated.validation';
 
 const router = safeRouter();

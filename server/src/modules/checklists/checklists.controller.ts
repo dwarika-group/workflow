@@ -53,7 +53,13 @@ export const create = async (req: Request, res: Response) => {
     );
     return sendSuccess(res)
         .message(taskCount > 1 || results.length > 1 ? 'Tasks created.' : 'Task created.')
-        .data(results.map((r) => r.data))
+        .data(
+            results.map((r) => {
+                if (r.type === 'task') return r.data;
+                const { remarks, ...rule } = r.data;
+                return { ...rule, ...(remarks && { remarks }) };
+            }),
+        )
         .code(201)
         .send();
 };
@@ -86,8 +92,8 @@ export const withdraw = async (req: Request, res: Response) => {
 export const remarks = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
     const body = req.body as RemarksBody;
-    const { assigner_id, doer_id, remarks } = await updateTaskRemarks(id, req.user!.id, body.remarks);
-    emitToUsers([doer_id, assigner_id], 'checklists:remarks', { id, remarks });
+    const { assigner_id, doer_id, repeating_id, remarks } = await updateTaskRemarks(id, req.user!.id, body.remarks);
+    emitToUsers([doer_id, assigner_id], 'checklists:remarks', { id, remarks, ...(repeating_id && { repeating_id }) });
     return sendSuccess(res)
         .message('Remark updated.')
         .data(remarks ? { remarks } : {})

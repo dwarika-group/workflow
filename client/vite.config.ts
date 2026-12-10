@@ -111,7 +111,11 @@ export default defineConfig(({ mode }) => {
         },
         server: {
             fs: {
-                allow: [searchForWorkspaceRoot(configDir), resolve(configDir, '../server/src/util/checklistSearch.ts')],
+                allow: [
+                    searchForWorkspaceRoot(configDir),
+                    resolve(configDir, '../server/src/util/checklistLimits.ts'),
+                    resolve(configDir, '../server/src/util/checklistSearch.ts'),
+                ],
             },
             proxy: {
                 '/api/v1/ws': {

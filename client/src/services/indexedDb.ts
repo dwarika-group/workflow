@@ -218,6 +218,33 @@ export async function mergeRecords<T extends { id: string; created_at: number; u
     }
 }
 
+export async function patchMatchingRecords<T extends { updated_at: number }>(
+    employeeId: string,
+    store: IndexedDbStore,
+    matches: (record: T) => boolean,
+    changes: Partial<T>,
+): Promise<void> {
+    try {
+        const tx = (await openDatabase(employeeId)).transaction(store, 'readwrite');
+        const objectStore = tx.objectStore(store);
+        const request = objectStore.openCursor();
+        const now = Date.now();
+        request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor) return;
+            const record = cursor.value as T;
+            if (matches(record)) cursor.update({ ...record, ...changes, updated_at: now });
+            cursor.continue();
+        };
+        await new Promise<void>((resolve) => {
+            tx.oncomplete = () => resolve();
+            tx.onabort = () => resolve();
+        });
+    } catch {
+        return;
+    }
+}
+
 export async function reconcileRecords<T extends { id: string; created_at: number; updated_at: number }>(
     employeeId: string,
     store: IndexedDbStore,

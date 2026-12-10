@@ -518,6 +518,7 @@ const apiRegistry = {
         complete: { method: 'PATCH', path: '/checklists/:id/complete' },
         verify: { method: 'PATCH', path: '/checklists/delegated/:id/verify' },
         postpone: { method: 'PATCH', path: '/checklists/:id/postpone' },
+        remarks: { method: 'PATCH', path: '/checklists/:id/remarks' },
         withdraw: { method: 'DELETE', path: '/checklists/:id/withdraw' },
         discontinue: { method: 'DELETE', path: '/checklists/repeating/:id/discontinue' },
         revision: { method: 'PATCH', path: '/checklists/delegated/:id/revision' },

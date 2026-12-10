@@ -3,6 +3,7 @@ import { PageLayout } from 'layouts/PageLayout';
 import { ChecklistDialog } from 'features/checklists/dialog/Main';
 import { BlueprintDialog } from 'features/checklists/dialog/Blueprint';
 import { ChecklistItemRecord } from 'features/checklists/record/Main';
+import { ChecklistRemarksDialog } from 'features/checklists/dialog/Remarks/ChecklistRemarksDialog';
 import EmptyVector from 'features/checklists/vector/EmptyVector';
 import { useChecklistLayoutViewModel } from './ChecklistLayout.viewmodel';
 
@@ -32,6 +33,10 @@ export default function ChecklistLayout() {
         handleConfirm,
         handleCheck,
         handleMenuAction,
+        remarksDraft,
+        remarksDialogOpen,
+        closeRemarksDialog,
+        saveRemarks,
         discontinueRepeating,
     } = useChecklistLayoutViewModel();
 
@@ -70,6 +75,16 @@ export default function ChecklistLayout() {
                             setDialogInitialData(null);
                         }}
                     />
+                    {remarksDraft && (
+                        <ChecklistRemarksDialog
+                            key={remarksDraft.key}
+                            isOpen={remarksDialogOpen}
+                            draft={remarksDraft}
+                            employeeId={user?.id ?? ''}
+                            onCancel={closeRemarksDialog}
+                            onSave={saveRemarks}
+                        />
+                    )}
                     <BlueprintDialog
                         isOpen={blueprintOpen}
                         onClose={() => setBlueprintOpen(false)}
@@ -79,6 +94,7 @@ export default function ChecklistLayout() {
             }
         >
             <ChecklistItemRecord
+                key={tab}
                 items={currentItems}
                 currentUserId={user?.id ?? ''}
                 disabledIds={disabledIds}

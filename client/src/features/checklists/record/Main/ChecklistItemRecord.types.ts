@@ -15,13 +15,10 @@ export interface ChecklistItemRecordProps {
 
 export interface MenuActionPayload {
     id: string;
-    type: 'postpone' | 'withdraw' | 'discontinue' | 'revision';
-    date?: string;
+    repeatingId?: string;
+    type: 'postpone' | 'withdraw' | 'discontinue' | 'revision' | 'remarks';
 }
 
 export interface MenuState extends RowMenuState {
-    kind: string;
-    isSelfAssigned: boolean;
-    isIntermediate: boolean;
     repeatingId?: string;
 }

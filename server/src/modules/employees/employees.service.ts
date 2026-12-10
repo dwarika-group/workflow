@@ -18,7 +18,7 @@ import {
 } from './employees.constants';
 import { invalidateBroadcastIds, dropBroadcastSearchCache } from 'modules/broadcasts/broadcasts.service';
 import { invalidateLeaveIds } from 'modules/timetables/leaves/leaves.service';
-import { dropEmployeeCache as dropChecklistEmployeeCache } from 'modules/checklists/checklists.cache';
+import { CHECKLIST_PEOPLE_SEARCH_REVISION } from 'modules/checklists/checklists.constants';
 import { REMINDER_EMPLOYEES_REVISION } from 'modules/checklists/reminder.constants';
 import { invalidateSchedule } from 'util/office.util';
 import { invalidateEmployeeSummary } from 'modules/attendance/records/records.service';
@@ -330,7 +330,11 @@ export const updateEmployee = async (
             invalidateSchedule(id),
             redis.del(REMINDER_EMPLOYEES_REVISION),
             dropSearchCache(),
-            dropChecklistEmployeeCache(id),
+            ...(employee.name !== exists.name ||
+            employee.designation !== exists.designation ||
+            employee.department !== exists.department
+                ? [redis.del(CHECKLIST_PEOPLE_SEARCH_REVISION)]
+                : []),
             invalidateEmployeeSummary(id),
             invalidateAnalyze(id),
             ...(employee.name !== exists.name || employee.designation !== exists.designation

@@ -1,9 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
-import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
-import { notificationSubject } from 'util/notificationSubject.util';
-import logger from 'util/logger.util';
+import { notifyChecklistTasks } from './checklists.notify';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import {
     fromZonedWallClock,
@@ -18,7 +16,7 @@ import {
     DELEGATED_LIST_REVISION_KEY,
     REPEATING_LIST_REVISION_KEY,
 } from './checklists.constants';
-import { REMINDER_CHECKLIST_TASKS_REVISION, taskReminderRecipientWhere } from './reminder.constants';
+import { REMINDER_CHECKLIST_TASKS_REVISION } from './reminder.constants';
 import { BLUEPRINT_IDS_KEY } from './repeating/repeating.constants';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import {
@@ -32,7 +30,7 @@ import {
     deleteTask,
     createSingleTask,
 } from './checklists.model';
-import { cacheTask, dropTaskCache, dropEmployeeCache } from './checklists.cache';
+import { dropTaskCache, dropEmployeeCache, fetchCachedBackfill, refreshTaskCache } from './checklists.cache';
 import { shapeCreatedTask } from './checklists.view';
 import {
     countActiveBlueprints,
@@ -103,21 +101,23 @@ const buildRepeatingPlan = async (
 
 export const previewRepeatingBackfill = async (assignerId: string, items: RepeatingCreateItem[]) => {
     const today = toZonedUTCDay(new Date());
-    const calendar = await createCalendar();
-    const reserved = new Set<string>();
-    const schedules: string[][] = [];
-    for (const item of items) {
-        const { dates } = await buildRepeatingPlan(prisma, assignerId, item, calendar, today);
-        schedules.push(
-            dates.map(dateKey).filter((date) => {
-                const key = `${item.name.toLowerCase()}:${date}`;
-                if (reserved.has(key)) return false;
-                reserved.add(key);
-                return true;
-            }),
-        );
-    }
-    return schedules;
+    return fetchCachedBackfill(assignerId, dateKey(today), items, async () => {
+        const calendar = await createCalendar();
+        const reserved = new Set<string>();
+        const schedules: string[][] = [];
+        for (const item of items) {
+            const { dates } = await buildRepeatingPlan(prisma, assignerId, item, calendar, today);
+            schedules.push(
+                dates.map(dateKey).filter((date) => {
+                    const key = `${item.name.toLowerCase()}:${date}`;
+                    if (reserved.has(key)) return false;
+                    reserved.add(key);
+                    return true;
+                }),
+            );
+        }
+        return schedules;
+    });
 };
 
 const createOne = async (
@@ -220,34 +220,6 @@ const createOne = async (
     };
 };
 
-const notifyAssignedTasks = async (assignerId: string, results: CreateOneResult[]): Promise<void> => {
-    const assignments = results.flatMap((result) =>
-        result.type === 'task' && !result.data.completed_at && result.data.doer_id !== assignerId ? [result.data] : [],
-    );
-    if (assignments.length === 0) return;
-
-    const recipients = await prisma.employee.findMany({
-        where: { ...taskReminderRecipientWhere, id: { in: [...new Set(assignments.map((task) => task.doer_id))] } },
-        select: { id: true, phone_code: true, phone: true, email: true },
-    });
-    const recipientsById = new Map(recipients.map((recipient) => [recipient.id, recipient]));
-    await Promise.all(
-        assignments.map(async (task) => {
-            const recipient = recipientsById.get(task.doer_id);
-            if (!recipient) return;
-
-            await enqueueNotification({
-                text: `Assigned: ${task.name}`,
-                subject: notificationSubject('Task Assigned'),
-                phone: toWhatsappNumber(recipient.phone_code, recipient.phone),
-                email: recipient.email || undefined,
-                expiresInSeconds: 60 * 60,
-                wakeImmediately: true,
-            });
-        }),
-    );
-};
-
 export const createTasks = async (assignerId: string, items: CreateItem[], isWrite: boolean): Promise<CreateResult> => {
     if (!isWrite && items.some((item) => item.doer_id !== assignerId)) {
         throw err('Only your own tasks allowed.', 403);
@@ -277,6 +249,7 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
     for (const r of results) {
         if (r.type === 'recurring') {
             repeatingIds.add(r.invalidate.repeating);
+            employeeIds.add(r.invalidate.repeating);
             blueprintKeys.set(
                 `${r.invalidate.blueprint.doer}:${r.invalidate.blueprint.frequency}`,
                 r.invalidate.blueprint,
@@ -307,9 +280,13 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
             : Promise.resolve(),
     ]);
 
-    await notifyAssignedTasks(assignerId, results).catch((error: Error) => {
-        logger.error(`[Checklists] Failed to notify assigned doers: ${error.message}`);
-    });
+    await notifyChecklistTasks(
+        results.flatMap((result) =>
+            result.type === 'task' && !result.data.completed_at && result.data.doer_id !== assignerId
+                ? [result.data]
+                : [],
+        ),
+    );
 
     return { results, analyzeEmployeeIds: [...analyzeEmployeeIds] };
 };
@@ -342,7 +319,8 @@ export const completeTask = async (id: string, employeeId: string): Promise<Comp
         ...(!isSelf ? [invalidateAnalyze(task.assigner_id)] : []),
     ]);
 
-    return { assigner_id: task.assigner_id, doer_id: employeeId, isSelf };
+    await refreshTaskCache(id);
+    return { assigner_id: task.assigner_id, doer_id: employeeId, isSelf, completed_at: now };
 };
 
 const dropAssignedTaskCaches = (
@@ -362,29 +340,48 @@ const dropAssignedTaskCaches = (
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
+export const updateTaskRemarks = async (id: string, employeeId: string, remarks: string | null) => {
+    const task = await findTaskBasic(id);
+    if (!task) throw err('Task could not be found.', 404);
+    if (employeeId !== task.assigner_id && employeeId !== task.doer_id) {
+        throw err('Only the assigner or doer can update remarks.', 403);
+    }
+
+    const count = await updateTask(id, { remarks }, { OR: [{ assigner_id: employeeId }, { doer_id: employeeId }] });
+    if (!count) throw err('Task has changed. Please try again.', 409);
+    const saved = await refreshTaskCache(id);
+    return { assigner_id: task.assigner_id, doer_id: task.doer_id, remarks: saved?.remarks ?? null };
+};
+
 export const postponeTask = async (
     id: string,
     employeeId: string,
     planned_at: PostponeBody['planned_at'],
+    remarks?: PostponeBody['remarks'],
 ): Promise<PostponeResult> => {
     const task = await findTaskBasic(id);
 
     if (!task) throw err('Task could not be found.', 404);
     if (task.assigner_id !== employeeId) throw err('Only assigner can postpone.', 403);
 
-    if (task.repeating_id) throw err('Cannot postpone a repeating task.', 409);
     if (task.completed_at) throw err('Cannot postpone completed task.', 409);
     if (task.verified_at) throw err('Cannot postpone verified task.', 409);
 
     const day = toZonedUTCDay(planned_at);
     const today = toZonedUTCDay(new Date());
-    if (task.planned_at < today) throw err('Cannot postpone a past task.', 409);
+    const overdue = task.planned_at < today;
     const lastDay = new Date(today);
-    lastDay.setUTCDate(lastDay.getUTCDate() + 7);
-    if (day <= today || day > lastDay || day <= task.planned_at) {
-        throw err('Choose a later date within the next 7 days.', 422);
+    lastDay.setUTCDate(lastDay.getUTCDate() + (overdue ? 6 : 7));
+    if (
+        day > lastDay ||
+        day.getTime() === task.planned_at.getTime() ||
+        (!overdue && (day <= today || day <= task.planned_at))
+    ) {
+        throw err('Choose an available date within the postpone window.', 422);
     }
-    await validatePlannedAt(planned_at, task.doer_id, employeeId, await createCalendar());
+    const calendar = await createCalendar();
+    if (calendar.officeCloseReason(planned_at)) throw err('Office is closed that day.', 422);
+    if (await calendar.isOnLeave(task.doer_id, planned_at)) throw err('Doer is on leave.', 422);
 
     const count = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, task.doer_id);
@@ -394,7 +391,7 @@ export const postponeTask = async (
 
         return updateTask(
             id,
-            { planned_at: day },
+            { planned_at: day, ...(remarks !== undefined && { remarks }) },
             {
                 completed_at: null,
                 verified_at: null,
@@ -406,8 +403,14 @@ export const postponeTask = async (
     if (count === 0) throw err('Task has changed. Please try again.', 409);
 
     await dropAssignedTaskCaches(task, employeeId, id);
+    const saved = await refreshTaskCache(id);
 
-    return { assigner_id: task.assigner_id, doer_id: task.doer_id, planned_at: day };
+    return {
+        assigner_id: task.assigner_id,
+        doer_id: task.doer_id,
+        planned_at: day,
+        ...(remarks !== undefined && { remarks: saved?.remarks ?? null }),
+    };
 };
 
 export const withdrawTask = async (id: string, employeeId: string): Promise<WithdrawResult> => {
@@ -415,11 +418,8 @@ export const withdrawTask = async (id: string, employeeId: string): Promise<With
 
     if (!task) throw err('Task could not be found.', 404);
     if (task.assigner_id !== employeeId) throw err('Only assigner can withdraw.', 403);
-    if (task.repeating_id) throw err('Cannot withdraw a repeating task.', 409);
     if (task.completed_at) throw err('Cannot withdraw completed task.', 409);
     if (task.verified_at) throw err('Cannot withdraw verified task.', 409);
-
-    if (task.planned_at < toZonedUTCDay(new Date())) throw err('Cannot withdraw a past task.', 409);
 
     const count = await deleteTask(id, { completed_at: null, verified_at: null });
     if (count === 0) throw err('Task is already finished.', 409);

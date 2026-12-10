@@ -1,6 +1,5 @@
 import { getAllRecords, deleteRecords, mergeRecords, reconcileRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
-import { matchesChecklistYear } from './ChecklistLayout.model';
 import type {
     UnplannedTaskData,
     RepeatingTaskData,
@@ -18,6 +17,8 @@ const CHECKLIST_STORE: Record<ChecklistKind, IndexedDbStore> = {
 
 type ChecklistRecord<T extends ChecklistEntity> = T & { id: string; created_at: number; updated_at: number };
 
+const toRecords = (items: ChecklistEntity[]) => items.map((item) => ({ ...item, remarks: item.remarks ?? null }));
+
 export async function getCachedChecklist<T extends ChecklistEntity>(
     employeeId: string,
     kind: ChecklistKind,
@@ -26,22 +27,18 @@ export async function getCachedChecklist<T extends ChecklistEntity>(
     return records.map(({ created_at: _created_at, updated_at: _updated_at, ...item }) => item as unknown as T);
 }
 
-export async function cacheChecklistItems<T extends ChecklistEntity & { id: string }>(
+export async function cacheChecklistItems(
     employeeId: string,
     kind: ChecklistKind,
-    items: T[],
+    items: ChecklistEntity[],
 ): Promise<void> {
-    await mergeRecords<ChecklistRecord<T>>(
-        employeeId,
-        CHECKLIST_STORE[kind],
-        items as unknown as Array<Partial<ChecklistRecord<T>> & { id: string }>,
-    );
+    await mergeRecords<ChecklistRecord<ChecklistEntity>>(employeeId, CHECKLIST_STORE[kind], toRecords(items));
 }
 
-export async function cacheChecklistItem<T extends ChecklistEntity & { id: string }>(
+export async function cacheChecklistItem(
     employeeId: string,
     kind: ChecklistKind,
-    item: T,
+    item: ChecklistEntity,
 ): Promise<void> {
     await cacheChecklistItems(employeeId, kind, [item]);
 }
@@ -58,16 +55,16 @@ export async function removeCachedChecklistItems(
     await deleteRecords(employeeId, CHECKLIST_STORE[kind], ids);
 }
 
-export async function reconcileCachedChecklist<T extends ChecklistEntity & { id: string }>(
+export async function reconcileCachedChecklist(
     employeeId: string,
     kind: ChecklistKind,
-    items: T[],
-    year: number,
+    items: ChecklistEntity[],
+    arrivals: ReadonlySet<string>,
 ): Promise<void> {
-    await reconcileRecords<ChecklistRecord<T>>(
+    await reconcileRecords<ChecklistRecord<ChecklistEntity>>(
         employeeId,
         CHECKLIST_STORE[kind],
-        items as unknown as Array<Partial<ChecklistRecord<T>> & { id: string }>,
-        (task) => matchesChecklistYear(task, year) && !task.id.startsWith('temp_'),
+        toRecords(items),
+        (task) => !arrivals.has(task.id) && !task.id.startsWith('temp_'),
     );
 }

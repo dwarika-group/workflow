@@ -47,11 +47,13 @@ export interface CompleteResult {
     assigner_id: string;
     doer_id: string;
     isSelf: boolean;
+    completed_at: Date;
 }
 export interface PostponeResult {
     assigner_id: string;
     doer_id: string;
     planned_at: Date;
+    remarks?: string | null;
 }
 export interface WithdrawResult {
     assigner_id: string;

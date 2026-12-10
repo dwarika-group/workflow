@@ -1,0 +1,33 @@
+### Added
+
+- Every Checklist task has a **Remarks** option. The assigner and doer can add or edit up to 300 characters after creation. Saved remarks sync across devices.
+- **Postpone** opens a dialog with a date picker and a remarks field. **Revision** opens the remarks dialog before sending the task back. Undo reopens either dialog with your draft.
+- Checklist search supports quoted phrases, such as `"night shift" john`. It matches every word or phrase across the searchable fields.
+- Checklist search includes the assigner's and doer's names, designations and departments, plus weekdays, day numbers, months and years.
+- Undo restores the draft after submitting an internal form from Feedbacks, Timeline or a step's form link.
+
+### Changed
+
+- Use the arrow in the search bar to switch between **Oldest first** and **Newest first**. The app remembers your choice for lists and search in all three Checklist tabs.
+- All three Checklist tabs load more cards as you scroll. List and search page sizes use the server's `PAGINATION_MAX` setting.
+- Checklist list, search, Repeating Blueprint and backfill preview use Redis. All three tab lists are available from IndexedDB, and search results stay in the current view.
+- Checklist and Leaderboard cards use the shared employee directory for current names, photos and designations.
+- Delegated assignments notify the doer with the full task name. Revision alerts use **Task Revision** and begin with **Revision**.
+- Repeating tasks send assignment alerts when the scheduler creates an occurrence. Self-assigned one-time tasks, initial repeating occurrences and completed backdated assignments stay silent.
+- Leave and closure calendars add one date per click. Create Leave selects you by default. People with Read access can edit or withdraw their own entries for today or later.
+- The Leaderboard score chip shows the total points without a medal badge.
+- Employee office timing fields have equal widths. The time zone has matching spacing on both sides and ends with an ellipsis when it runs out of space.
+- Timeline and Workspace remarks, the note placeholder, unavailable search, empty form responses and skipped Timeline cards use the disabled action color. The search hint also uses that color on focus.
+- Disputes shows the Chainlist serial number and step number together, such as `#31 — Step 2: Check receipt`.
+
+### Fixed
+
+- Assigners can withdraw incomplete overdue Checklist tasks and postpone them to an available date through six days after today.
+- **Discontinue** works from both a repeating task's card and the Repeating Blueprint dialog.
+- Incoming Checklist cards follow the saved sort order, including when a list is loading or a matching search is open.
+- A date can have several On Duty entries with different notes and only one Half Day entry per employee. Half-day office closures allow leave and On Duty. Full office closures block or remove full and half-day leave while keeping On Duty.
+- Timeline search is disabled until a project is selected.
+
+### Removed
+
+- Checklist lists and searches no longer have a year filter. Type a year in the search bar to look up tasks by date.

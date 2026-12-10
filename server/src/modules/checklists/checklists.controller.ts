@@ -1,15 +1,16 @@
 import type { Request, Response } from 'express';
-import { createTasks, completeTask, postponeTask, withdrawTask } from './checklists.service';
+import { createTasks, completeTask, postponeTask, withdrawTask, updateTaskRemarks } from './checklists.service';
 import { sendSuccess } from 'util/response.util';
 import { emitToUser, emitToUsers } from 'core/emitter';
+import type { RemarksBody } from './checklists.validation';
 import type { TaskParam, CreateBody, PostponeBody, ListQuery, SearchQuery } from './checklists.types';
 
 export const listHandler =
-    <T>(fetchFn: (employeeId: string, page: number, order: ListQuery['order'], year?: number) => Promise<T>) =>
+    <T>(fetchFn: (employeeId: string, page: number, order: ListQuery['order']) => Promise<T>) =>
     async (req: Request, res: Response) => {
-        const { page, order, year } = req.query as unknown as ListQuery;
+        const { page, order } = req.query as unknown as ListQuery;
         return sendSuccess(res)
-            .data(await fetchFn(req.user!.id, page, order, year))
+            .data(await fetchFn(req.user!.id, page, order))
             .send();
     };
 
@@ -20,14 +21,13 @@ export const searchHandler =
             q: string,
             page: number,
             order: SearchQuery['order'],
-            year: number | null,
             taskId?: string,
         ) => Promise<T>,
     ) =>
     async (req: Request, res: Response) => {
-        const { q, page, order, year, task_id } = req.query as unknown as SearchQuery;
+        const { q, page, order, task_id } = req.query as unknown as SearchQuery;
         return sendSuccess(res)
-            .data(await searchFn(req.user!.id, q, page, order, year ?? null, task_id))
+            .data(await searchFn(req.user!.id, q, page, order, task_id))
             .send();
     };
 
@@ -40,13 +40,10 @@ export const create = async (req: Request, res: Response) => {
                 rule: { id: r.data.id, name: r.data.name, frequency: r.data.frequency },
             });
             for (const task of r.createdTasks) {
-                if (!task.completed_at || !task.verified_at) emitToUser(req.user!.id, 'checklists:create', { task });
+                emitToUser(req.user!.id, 'checklists:create', { task });
             }
-        } else if (!r.data.completed_at || !r.data.verified_at) {
-            emitToUser(r.data.doer_id, 'checklists:create', { task: r.data });
-            if (r.data.assigner_id !== r.data.doer_id) {
-                emitToUser(r.data.assigner_id, 'checklists:create', { task: r.data });
-            }
+        } else {
+            emitToUsers([r.data.doer_id, r.data.assigner_id], 'checklists:create', { task: r.data });
         }
     }
 
@@ -63,20 +60,20 @@ export const create = async (req: Request, res: Response) => {
 
 export const complete = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
-    const { assigner_id, doer_id, isSelf } = await completeTask(id, req.user!.id);
-    emitToUser(assigner_id, 'checklists:complete', { id, isSelf });
-    if (assigner_id !== req.user!.id) {
-        emitToUser(req.user!.id, 'checklists:complete', { id, isSelf: false });
-    }
+    const { assigner_id, doer_id, isSelf, completed_at } = await completeTask(id, req.user!.id);
+    emitToUsers([assigner_id, doer_id], 'checklists:complete', { id, isSelf, completed_at });
     return sendSuccess(res).message('Task marked as complete.').send();
 };
 
 export const postpone = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
-    const { planned_at: bodyPlannedAt } = req.body as PostponeBody;
-    const { assigner_id, doer_id, planned_at } = await postponeTask(id, req.user!.id, bodyPlannedAt);
-    emitToUsers([doer_id, assigner_id], 'checklists:postpone', { id, planned_at });
-    return sendSuccess(res).message('Task postponed.').data({ planned_at }).send();
+    const { planned_at: bodyPlannedAt, remarks } = req.body as PostponeBody;
+    const { assigner_id, doer_id, ...changes } = await postponeTask(id, req.user!.id, bodyPlannedAt, remarks);
+    emitToUsers([doer_id, assigner_id], 'checklists:postpone', { id, ...changes });
+    return sendSuccess(res)
+        .message('Task postponed.')
+        .data({ planned_at: changes.planned_at, ...(changes.remarks ? { remarks: changes.remarks } : {}) })
+        .send();
 };
 
 export const withdraw = async (req: Request, res: Response) => {
@@ -84,4 +81,15 @@ export const withdraw = async (req: Request, res: Response) => {
     const { assigner_id, doer_id } = await withdrawTask(id, req.user!.id);
     emitToUsers([doer_id, assigner_id], 'checklists:withdraw', { id });
     return sendSuccess(res).message('Task withdrawn.').send();
+};
+
+export const remarks = async (req: Request, res: Response) => {
+    const { task_id: id } = req.params as unknown as TaskParam;
+    const body = req.body as RemarksBody;
+    const { assigner_id, doer_id, remarks } = await updateTaskRemarks(id, req.user!.id, body.remarks);
+    emitToUsers([doer_id, assigner_id], 'checklists:remarks', { id, remarks });
+    return sendSuccess(res)
+        .message('Remark updated.')
+        .data(remarks ? { remarks } : {})
+        .send();
 };

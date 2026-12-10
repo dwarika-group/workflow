@@ -78,6 +78,7 @@ export interface SocketTask {
     repeating_id?: string;
     frequency?: string;
     name: string;
+    remarks?: string | null;
     priority: 'HIGH' | 'MEDIUM' | 'LOW';
     planned_at: string;
     completed_at?: string | null;
@@ -272,11 +273,12 @@ export interface ServerToClientEvents {
     'timetables:leave:withdraw': (data: { id: string }) => void;
     'timetables:week:modify': (data: { week: SocketWeek }) => void;
     'checklists:create': (data: { task: SocketTask }) => void;
-    'checklists:complete': (data: { id: string; isSelf?: boolean }) => void;
-    'checklists:verify': (data: { id: string }) => void;
-    'checklists:postpone': (data: { id: string; planned_at: string }) => void;
+    'checklists:complete': (data: { id: string; isSelf?: boolean; completed_at?: string }) => void;
+    'checklists:verify': (data: { id: string; completed_at?: string; verified_at?: string }) => void;
+    'checklists:postpone': (data: { id: string; planned_at: string; remarks?: string | null }) => void;
+    'checklists:remarks': (data: { id: string; remarks: string | null }) => void;
     'checklists:withdraw': (data: { id: string }) => void;
-    'checklists:discontinue': (data: { id: string }) => void;
+    'checklists:discontinue': (data: { id: string; optimistic?: boolean }) => void;
     'checklists:revision': (data: { task: SocketTask }) => void;
     'checklists:blueprint:create': (data: { rule: SocketBlueprintRule }) => void;
     'pipelines:blueprint:create': (data: { blueprint: SocketChainlistBlueprint }) => void;

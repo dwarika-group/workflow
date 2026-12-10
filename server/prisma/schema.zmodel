@@ -667,6 +667,7 @@ model ChecklistTask {
     doer_id String
     doer Employee @relation("ChecklistDoer", fields: [doer_id], references: [id])
     name String @db.VarChar(100)
+    remarks String? @db.VarChar(300)
     priority ChecklistPriority @default(LOW)
     planned_at DateTime @db.Date
     completed_at DateTime?
@@ -680,6 +681,8 @@ model ChecklistTask {
     @@index([doer_id, planned_at])
     @@index([assigner_id, planned_at])
     @@index([completed_at, verified_at])
+    @@index([verified_at])
+    @@index([priority])
     @@unique([repeating_id, planned_at])
 
     @@allow('read', auth().id == doer_id || auth().id == assigner_id || auth().settings?[name == IS_OWNER && status])

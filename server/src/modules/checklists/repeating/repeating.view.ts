@@ -5,6 +5,7 @@ export const shapeRepeatingTask = (t: TaskRow) => ({
     id: t.id,
     repeating_id: t.repeating_id,
     name: t.name,
+    ...(t.remarks ? { remarks: t.remarks } : {}),
     priority: t.priority,
     planned_at: t.planned_at,
     completed_at: t.completed_at,

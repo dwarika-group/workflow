@@ -6,4 +6,6 @@ export interface DateDialogProps {
     onCancel: () => void;
     shouldDisableDate?: (day: Dayjs) => boolean;
     afterDate?: Dayjs;
+    initialDate?: Dayjs;
+    dateRange?: { minDate: Dayjs; maxDate: Dayjs };
 }

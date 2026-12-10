@@ -1,12 +1,13 @@
 import dayjs, { getDateDialogRange } from 'utils/dayjs';
 
-export const canWithdrawTask = (plannedAt: string): boolean => !dayjs(plannedAt).isBefore(dayjs(), 'day');
+export const isPastChecklistTask = (plannedAt: string): boolean =>
+    dayjs(plannedAt.slice(0, 10)).isBefore(dayjs(), 'day');
 
 export const canPostponeTask = (plannedAt: string): boolean =>
-    canWithdrawTask(plannedAt) && dayjs(plannedAt).isBefore(getDateDialogRange().maxDate, 'day');
+    dayjs(plannedAt.slice(0, 10)).isBefore(getDateDialogRange().maxDate, 'day');
 
 export function processTime(time: string): string {
-    const date = dayjs(time);
+    const date = dayjs(time.slice(0, 10));
     if (!date.isValid()) return 'Invalid time';
     const day = date.startOf('day').diff(dayjs().startOf('day'), 'day');
     if (day < 0) return 'Overdue';

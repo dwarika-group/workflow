@@ -9,7 +9,6 @@ export type TaskParam = z.infer<typeof paramSchema>;
 const listSchema = z.object({
     page: z.coerce.number().int().min(1).default(1),
     order: z.enum(['NEWEST', 'OLDEST']).default('OLDEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
 });
 export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
 
@@ -18,7 +17,6 @@ const searchSchema = z.object({
     task_id: z.string().cuid().optional(),
     page: z.coerce.number().int().min(1).default(1),
     order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
 });
 export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' };
 
@@ -47,8 +45,18 @@ const backfillPreviewSchema = z
     .max(100);
 export const iBackfillPreview: ValidationSchema = { schema: backfillPreviewSchema, type: 'body' };
 
+const remarks = z
+    .string()
+    .max(300)
+    .transform((value) => value.trim() || null);
+const remarksSchema = z.object({ remarks });
+export const iRemarks: ValidationSchema = { schema: remarksSchema, type: 'body' };
+export const iRevision: ValidationSchema = { schema: remarksSchema.partial(), type: 'body' };
+export type RemarksBody = z.infer<typeof remarksSchema>;
+
 const postponeSchema = z.object({
     planned_at: plannedDateSchema,
+    remarks: remarks.optional(),
 });
 export const iPostpone: ValidationSchema = { schema: postponeSchema, type: 'body' };
 

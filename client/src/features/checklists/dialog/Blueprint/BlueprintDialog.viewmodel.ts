@@ -108,19 +108,25 @@ export function useBlueprintDialogViewModel(
                 if (cached && !cached.some((r) => r.id === rule.id)) {
                     cacheRef.current.set(freq, [rule, ...cached]);
                 }
+                if (requestsRef.current.has(freq)) void loadData(freq);
                 if (frequencyRef.current === freq && isOpen) {
                     rowsApi.setRows((prev) => (prev.some((r) => r.id === rule.id) ? prev : [rule, ...prev]));
                 }
             },
-            'checklists:discontinue': ({ id }) => {
+            'checklists:discontinue': ({ id, optimistic }) => {
                 for (const [freq, cached] of cacheRef.current) {
                     if (cached.some((r) => r.id === id)) {
-                        const updated = cached.filter((r) => r.id !== id);
-                        cacheRef.current.set(freq, updated);
-                        if (frequencyRef.current === freq) rowsApi.setRows(updated);
+                        cacheRef.current.set(
+                            freq,
+                            cached.filter((r) => r.id !== id),
+                        );
                         break;
                     }
                 }
+                if (!optimistic) {
+                    for (const freq of [...requestsRef.current.keys()]) void loadData(freq);
+                }
+                rowsApi.setRows((prev) => prev.filter((rule) => rule.id !== id));
             },
         },
         [isOpen, loadData],
@@ -145,8 +151,11 @@ export function useBlueprintDialogViewModel(
         }
 
         onDiscontinue(rule.id, () => {
-            const restore = (prev: BlueprintRule[]) => [...prev, rule].sort((a, b) => a.name.localeCompare(b.name));
-            rowsApi.setRows(restore);
+            const restore = (prev: BlueprintRule[]) =>
+                prev.some(({ id }) => id === rule.id)
+                    ? prev
+                    : [...prev, rule].sort((a, b) => a.name.localeCompare(b.name));
+            if (frequencyRef.current === frequency) rowsApi.setRows(restore);
             const c = cacheRef.current.get(frequency);
             if (c) cacheRef.current.set(frequency, restore(c));
             disabled.remove(rule.id);

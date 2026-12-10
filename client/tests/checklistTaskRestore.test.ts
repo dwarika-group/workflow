@@ -1,11 +1,18 @@
+import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import {
     completeSearchedTask,
     findSearchedTask,
     orderChecklistTasks,
+    replaceChecklistPage,
     restoreById,
     restoreSearchedTask,
 } from 'features/checklists/layout/Main/ChecklistLayout.model';
+import {
+    cacheChecklistItems,
+    getCachedChecklist,
+    reconcileCachedChecklist,
+} from 'features/checklists/layout/Main/ChecklistLayout.cache';
 import type { SearchResults } from 'features/checklists/layout/Main/ChecklistLayout.types';
 import type { TaskItemData } from 'features/checklists/series/Main/ChecklistItem.types';
 
@@ -56,7 +63,16 @@ describe('completing a task in search results', () => {
 });
 
 describe('checklist order after a live assignment', () => {
-    it('places a new task among the existing due dates in either order and filters by due year', () => {
+    it('keeps a socket arrival when a first-page response was requested before the task arrived', () => {
+        const early = { ...task('a'), planned_at: '2026-12-01' };
+        const middle = { ...task('b'), planned_at: '2026-12-02' };
+        const late = { ...task('c'), planned_at: '2026-12-03' };
+        const updated = replaceChecklistPage([middle, late], [early, late], new Set([middle.id]), []);
+        expect(orderChecklistTasks(updated, { order: 'OLDEST' })).toEqual([early, middle, late]);
+        expect(orderChecklistTasks(updated, { order: 'NEWEST' })).toEqual([late, middle, early]);
+    });
+
+    it('places a new task among the existing due dates in either order across years', () => {
         const early = { ...task('a'), planned_at: '2026-06-01T00:00:00.000Z' };
         const late = { ...task('d'), planned_at: '2026-06-08T00:00:00.000Z' };
         const mid = { ...task('b'), planned_at: '2026-06-04T00:00:00.000Z' };
@@ -64,8 +80,25 @@ describe('checklist order after a live assignment', () => {
         const nextYear = { ...task('e'), planned_at: '2027-01-01' };
         const tasks = [assigned, late, mid, nextYear, early];
 
-        expect(orderChecklistTasks(tasks, { order: 'OLDEST', year: 2026 })).toEqual([early, mid, assigned, late]);
-        expect(orderChecklistTasks(tasks, { order: 'NEWEST', year: 2026 })).toEqual([late, assigned, mid, early]);
-        expect(orderChecklistTasks(tasks, { order: 'NEWEST', year: 2027 })).toEqual([nextYear]);
+        expect(orderChecklistTasks(tasks, { order: 'OLDEST' })).toEqual([early, mid, assigned, late, nextYear]);
+        expect(orderChecklistTasks(tasks, { order: 'NEWEST' })).toEqual([nextYear, late, assigned, mid, early]);
     });
+});
+
+describe('Checklist list cache', () => {
+    it.each(['unplanned', 'repeating', 'delegated'] as const)(
+        'clears an omitted remark when a fresh %s page arrives',
+        async (kind) => {
+            const owner = 'checklist-cache-test';
+            const row = { ...task('a'), kind } as TaskItemData;
+
+            await cacheChecklistItems(owner, kind, [{ ...row, remarks: 'old remark' }]);
+            await cacheChecklistItems(owner, kind, [row]);
+            expect(await getCachedChecklist(owner, kind)).toEqual([{ ...row, remarks: null }]);
+
+            await cacheChecklistItems(owner, kind, [{ ...row, remarks: 'another remark' }]);
+            await reconcileCachedChecklist(owner, kind, [row], new Set());
+            expect(await getCachedChecklist(owner, kind)).toEqual([{ ...row, remarks: null }]);
+        },
+    );
 });

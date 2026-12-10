@@ -4,6 +4,8 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import MenuIcon from '@mui/icons-material/MenuTwoTone';
 import SearchIcon from '@mui/icons-material/SearchTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
+import ArrowUpIcon from '@mui/icons-material/ArrowUpwardTwoTone';
+import ArrowDownIcon from '@mui/icons-material/ArrowDownwardTwoTone';
 import TuneIcon from '@mui/icons-material/TuneTwoTone';
 import { EmployeeAvatar, TooltipButton } from 'components';
 import { mutedInputPlaceholder } from 'config/theme';
@@ -66,6 +68,7 @@ export default function AppBarLayout() {
         noteMenuOpen,
         query,
         searchPlaceholder,
+        orderToggle,
         searchEnabled,
         filtersEnabled,
         filtersPersistent,
@@ -92,6 +95,9 @@ export default function AppBarLayout() {
         handleFill,
         handleFillAndSearch,
     } = useAppBarLayoutViewModel(isDesktop);
+
+    const oldestFirst = filters.order === 'OLDEST';
+    const orderLabel = oldestFirst ? 'Oldest first' : 'Newest first';
 
     const searchInput = (
         <Search>
@@ -143,7 +149,25 @@ export default function AppBarLayout() {
                                 <CloseIcon sx={{ fontSize: '1rem' }} />
                             </TooltipButton>
                         )}
-                        {filtersEnabled &&
+                        {orderToggle && (
+                            <TooltipButton
+                                label={orderLabel}
+                                aria-label={orderLabel}
+                                color="inherit"
+                                size="small"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => setFilters({ ...filters, order: oldestFirst ? 'NEWEST' : 'OLDEST' })}
+                                sx={{ p: 0.75 }}
+                            >
+                                {oldestFirst ? (
+                                    <ArrowUpIcon sx={{ fontSize: '1rem' }} />
+                                ) : (
+                                    <ArrowDownIcon sx={{ fontSize: '1rem' }} />
+                                )}
+                            </TooltipButton>
+                        )}
+                        {!orderToggle &&
+                            filtersEnabled &&
                             (filtersPersistent ||
                                 (searchEnabled && (!!query.trim() || historyOpen || filterDialogOpen))) && (
                                 <TooltipButton
@@ -301,14 +325,16 @@ export default function AppBarLayout() {
                 />
             )}
 
-            <SearchFilterDialog
-                isOpen={filtersEnabled && filterDialogOpen}
-                filters={filters}
-                yearDisabled={yearDisabled}
-                orderDisabled={orderDisabled}
-                onClose={() => setFilterDialogOpen(false)}
-                onSave={setFilters}
-            />
+            {!orderToggle && (
+                <SearchFilterDialog
+                    isOpen={filtersEnabled && filterDialogOpen}
+                    filters={filters}
+                    yearDisabled={yearDisabled}
+                    orderDisabled={orderDisabled}
+                    onClose={() => setFilterDialogOpen(false)}
+                    onSave={setFilters}
+                />
+            )}
         </AppBar>
     );
 }

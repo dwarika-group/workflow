@@ -11,6 +11,7 @@ export type ShapedBlueprint = ReturnType<typeof shapeBlueprint>;
 export type RepeatingListResult = TaskListResult<ShapedRepeating>;
 export type RepeatingSearchResult = TaskListResult<ShapedRepeating>;
 export interface DiscontinueResult {
+    repeating_id: string;
     doer_id: string;
     overdue: ReturnType<typeof shapeCreatedTask>[];
 }

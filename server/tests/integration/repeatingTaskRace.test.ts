@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
+import { scanKeys } from 'config/cache.config';
+import { redisRecord } from 'config/redisRecord.config';
 import { createTasks, previewRepeatingBackfill } from 'modules/checklists/checklists.service';
 import { run } from 'modules/checklists/repeating/repeating.job';
 import { createManyTasksForBlueprint } from 'modules/checklists/repeating/repeating.model';
@@ -135,6 +137,15 @@ it('requires and creates the entire available daily backfill in one batch', asyn
     const request = { doer_id, name, frequency: 'DAILY', planned_at: date('2028-01-24'), priority: 'LOW' } as const;
     const expected = ['2028-01-24', '2028-01-25', '2028-01-27', '2028-01-28', '2028-02-03'];
     expect(await previewRepeatingBackfill(doer_id, [request])).toEqual([expected]);
+    const [previewKey] = await scanKeys(`checklists:backfill:${doer_id}:2028-02-03:*`);
+    expect(previewKey).toBeDefined();
+    expect(JSON.parse((await redisRecord.get(previewKey!)) ?? 'null')).toEqual([expected]);
+    await prisma.timetableClosure.update({ where: { id: closureId }, data: { status: 'HALF_DAY' } });
+    expect(await previewRepeatingBackfill(doer_id, [request])).toEqual([expected]);
+    await invalidateOffice();
+    expect((await previewRepeatingBackfill(doer_id, [request]))[0]).toContain('2028-01-31');
+    await prisma.timetableClosure.update({ where: { id: closureId }, data: { status: 'CLOSED' } });
+    await invalidateOffice();
     await expect(createTasks(doer_id, [request], false)).rejects.toMatchObject({ code: 422 });
     await expect(
         createTasks(doer_id, [{ ...request, backfill_dates: expected.slice(0, 1) }], false),

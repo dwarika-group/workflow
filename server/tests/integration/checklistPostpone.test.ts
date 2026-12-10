@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from 'config/database.config';
-import { fetchUnplanned } from 'modules/checklists/unplanned/unplanned.service';
-import { postponeTask } from 'modules/checklists/checklists.service';
+import { redisRecord } from 'config/redisRecord.config';
+import { TASK_CACHE_KEY } from 'modules/checklists/checklists.constants';
+import { fetchUnplanned, searchUnplanned } from 'modules/checklists/unplanned/unplanned.service';
+import { postponeTask, updateTaskRemarks, withdrawTask } from 'modules/checklists/checklists.service';
+import { iRemarks } from 'modules/checklists/checklists.validation';
 import { createEmployee, createScope } from '../fixtures';
 
 vi.mock('util/office.util', async (importOriginal) => ({
@@ -30,7 +33,7 @@ const createTask = async (dueIn: number) => {
 
 afterEach(async () => {
     vi.useRealTimers();
-    if (taskId) await prisma.checklistTask.delete({ where: { id: taskId } });
+    if (taskId) await prisma.checklistTask.deleteMany({ where: { id: taskId } });
     taskId = undefined;
     await scope.cleanup();
     scope = createScope();
@@ -45,7 +48,7 @@ describe('postponing a checklist task', () => {
         });
     });
 
-    it('keeps filtered cached lists ordered when a task moves to another year', async () => {
+    it('keeps cached lists ordered across years when a task is postponed', async () => {
         const { id, employeeId } = await createTask(0);
         const task = await prisma.checklistTask.findUniqueOrThrow({ where: { id } });
         const dueInDecember = new Date(Date.UTC(2026, 11, 31));
@@ -56,20 +59,57 @@ describe('postponing a checklist task', () => {
         });
         vi.setSystemTime(dueInDecember);
         try {
-            const idsFor = async (order: 'OLDEST' | 'NEWEST', year: number) =>
-                (await fetchUnplanned(employeeId, 1, order, year)).tasks.map((item) => item.id);
+            const idsFor = async (order: 'OLDEST' | 'NEWEST') =>
+                (await fetchUnplanned(employeeId, 1, order)).tasks.map((item) => item.id);
 
-            expect(await idsFor('OLDEST', 2026)).toEqual([other.id, id]);
-            expect(await idsFor('NEWEST', 2026)).toEqual([id, other.id]);
-            expect(await idsFor('NEWEST', 2027)).toEqual([]);
-
+            expect(await idsFor('OLDEST')).toEqual([other.id, id]);
+            expect(await idsFor('NEWEST')).toEqual([id, other.id]);
             await postponeTask(id, employeeId, dueInJanuary);
-            expect(await idsFor('OLDEST', 2026)).toEqual([other.id]);
-            expect(await idsFor('NEWEST', 2026)).toEqual([other.id]);
-            expect(await idsFor('NEWEST', 2027)).toEqual([id]);
+            expect(await idsFor('OLDEST')).toEqual([other.id, id]);
+            expect(await idsFor('NEWEST')).toEqual([id, other.id]);
         } finally {
             await prisma.checklistTask.delete({ where: { id: other.id } });
         }
+    });
+
+    it('allows the assigner to move an overdue task to another past date, today or day six', async () => {
+        const { id, employeeId } = await createTask(-5);
+        await expect(postponeTask(id, employeeId, date(-5))).rejects.toMatchObject({ code: 422 });
+        await expect(postponeTask(id, employeeId, date(7))).rejects.toMatchObject({ code: 422 });
+        await expect(postponeTask(id, employeeId, date(-3))).resolves.toMatchObject({ planned_at: date(-3) });
+        await expect(postponeTask(id, employeeId, date(0))).resolves.toMatchObject({ planned_at: date(0) });
+    });
+
+    it('lets only the assigner withdraw an incomplete overdue task', async () => {
+        const { id, employeeId } = await createTask(-4);
+        await expect(withdrawTask(id, 'another-employee')).rejects.toMatchObject({ code: 403 });
+        await expect(withdrawTask(id, employeeId)).resolves.toMatchObject({ assigner_id: employeeId });
+    });
+
+    it('shares remarks with both participants, refreshes cached lists and saves a postponed date with its remark', async () => {
+        const { id, employeeId } = await createTask(0);
+        const doer = await createEmployee(scope, 'Checklist remark doer');
+        await prisma.checklistTask.update({ where: { id }, data: { doer_id: doer.id } });
+        expect((await fetchUnplanned(doer.id)).tasks[0]).not.toHaveProperty('remarks');
+        await expect(updateTaskRemarks(id, 'another-employee', 'Outsider')).rejects.toMatchObject({ code: 403 });
+        const search = () => searchUnplanned(doer.id, 'postponement');
+        expect((await search()).tasks[0]).not.toHaveProperty('remarks');
+        await updateTaskRemarks(id, doer.id, 'Doer note');
+        const cached = await redisRecord.get(TASK_CACHE_KEY(employeeId, doer.id, id));
+        expect(JSON.parse(cached ?? 'null')).toMatchObject({ remarks: 'Doer note' });
+        expect((await search()).tasks[0]?.remarks).toBe('Doer note');
+        expect((await fetchUnplanned(doer.id)).tasks[0]?.remarks).toBe('Doer note');
+        await updateTaskRemarks(id, employeeId, 'Assigner note');
+        await expect(postponeTask(id, employeeId, date(0), 'Rejected note')).rejects.toMatchObject({ code: 422 });
+        expect((await fetchUnplanned(doer.id)).tasks[0]?.remarks).toBe('Assigner note');
+        await expect(postponeTask(id, employeeId, date(1), 'New date confirmed')).resolves.toMatchObject({
+            remarks: 'New date confirmed',
+            planned_at: date(1),
+        });
+        expect((await fetchUnplanned(doer.id)).tasks[0]?.remarks).toBe('New date confirmed');
+        expect(iRemarks.schema.safeParse({ remarks: 'x'.repeat(301) }).success).toBe(false);
+        await updateTaskRemarks(id, doer.id, null);
+        expect((await fetchUnplanned(doer.id)).tasks[0]).not.toHaveProperty('remarks');
     });
 
     it('rejects the original date and any earlier date', async () => {

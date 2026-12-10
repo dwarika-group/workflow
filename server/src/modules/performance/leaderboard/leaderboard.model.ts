@@ -4,15 +4,12 @@ import { fromZonedWallClock } from 'util/timezone.util';
 
 interface RankedEmployee {
     employee_id: string;
-    name: string;
-    designation: string;
-    avatar_url: string | null;
     points: bigint;
 }
 
 export const findLeaderboard = (year: number, limit: number) =>
     prisma.$queryRaw<RankedEmployee[]>`
-        SELECT totals.employee_id, e.name, e.designation, e.avatar_url, totals.points
+        SELECT totals.employee_id, totals.points
         FROM (
             SELECT scores.employee_id, SUM(scores.points) AS points
             FROM "PerformanceLeaderboard" AS scores
@@ -23,7 +20,6 @@ export const findLeaderboard = (year: number, limit: number) =>
             ORDER BY points DESC, scores.employee_id ASC
             LIMIT ${limit}
         ) AS totals
-        JOIN "Employee" AS e ON e.id = totals.employee_id
         ORDER BY totals.points DESC, totals.employee_id ASC
     `;
 

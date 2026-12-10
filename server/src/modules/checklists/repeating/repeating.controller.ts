@@ -17,8 +17,8 @@ export const previewBackfill = async (req: Request, res: Response) => {
 
 export const discontinue = async (req: Request, res: Response) => {
     const { repeating_id: id } = req.params as unknown as RepeatingParam;
-    const { overdue } = await endRepeating(id, req.user!.id);
-    emitToUser(req.user!.id, 'checklists:discontinue', { id });
+    const { overdue, repeating_id } = await endRepeating(id, req.user!.id);
+    emitToUser(req.user!.id, 'checklists:discontinue', { id: repeating_id });
     for (const task of overdue) emitToUser(req.user!.id, 'checklists:create', { task });
     return sendSuccess(res).message('Recurring task discontinued.').send();
 };

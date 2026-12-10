@@ -31,6 +31,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const [searchEnabled, setSearchEnabledState] = useState(false);
     const [filtersEnabled, setFiltersEnabledState] = useState(false);
     const [filtersPersistent, setFiltersPersistentState] = useState(false);
+    const [orderToggle, setOrderToggle] = useState(false);
     const [yearDisabled, setYearDisabledState] = useState(false);
     const [orderDisabled, setOrderDisabledState] = useState(false);
 
@@ -95,6 +96,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
         setSearchEnabledState(config.searchEnabled ?? false);
         setFiltersEnabledState(config.filtersEnabled ?? false);
         setFiltersPersistentState(config.filtersPersistent ?? false);
+        setOrderToggle(config.orderToggle ?? false);
         setYearDisabledState(config.yearDisabled ?? false);
         setOrderDisabledState(config.orderDisabled ?? false);
         setFilterScopeState(config.filterScope);
@@ -173,6 +175,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             searchEnabled,
             filtersEnabled,
             filtersPersistent,
+            orderToggle,
             yearDisabled,
             orderDisabled,
             filters,
@@ -201,6 +204,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             searchEnabled,
             filtersEnabled,
             filtersPersistent,
+            orderToggle,
             yearDisabled,
             orderDisabled,
             filters,

@@ -1,10 +1,12 @@
 import { useState, useMemo, useCallback } from 'react';
 import EventBusyIcon from '@mui/icons-material/EventBusyTwoTone';
 import EventRepeatIcon from '@mui/icons-material/EventRepeatTwoTone';
+import NotesIcon from '@mui/icons-material/NotesTwoTone';
 import ReplayIcon from '@mui/icons-material/ReplayTwoTone';
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabledTwoTone';
 import { useRowMenu } from 'components';
-import { canPostponeTask, canWithdrawTask } from 'features/checklists/utility/functions';
+import type { OptionMenuItem } from 'components';
+import { canPostponeTask, isPastChecklistTask } from 'features/checklists/utility/functions';
 import type { TaskItemData } from 'features/checklists/series/Main/ChecklistItem.types';
 import type { MenuState, MenuActionPayload } from './ChecklistItemRecord.types';
 
@@ -20,66 +22,54 @@ export function useChecklistItemRecordViewModel(
         if (!menu) return [];
         const isPending = pendingAddIds.has(menu.id);
         const task = items.find((item) => item.id === menu.id);
-        const withdrawDisabled = isPending || !task || !canWithdrawTask(task.planned_at);
-        const postponeDisabled = isPending || !task || !canPostponeTask(task.planned_at);
+        if (!task) return [];
 
-        if (menu.kind === 'repeating') {
+        const actions: OptionMenuItem[] = [{ id: 'remarks', label: 'Remarks', icon: NotesIcon, disabled: isPending }];
+        if (task.kind === 'unplanned' && task.assigner_id !== currentUserId) return actions;
+
+        if (task.kind === 'delegated' && task.completed_at != null && task.verified_at == null) {
             return [
+                ...actions,
                 {
-                    id: 'discontinue',
-                    label: 'Discontinue',
-                    icon: SyncDisabledIcon,
-                    color: 'error' as const,
-                    disabled: isPending,
+                    id: 'revision',
+                    label: 'Revision',
+                    icon: ReplayIcon,
+                    disabled: isPending || isPastChecklistTask(task.planned_at),
                 },
             ];
         }
-        if (menu.kind === 'delegated') {
-            if (menu.isIntermediate) {
-                return [{ id: 'revision', label: 'Revision', icon: ReplayIcon, disabled: withdrawDisabled }];
-            }
-            return [
-                { id: 'postpone', label: 'Postpone', icon: EventRepeatIcon, disabled: postponeDisabled },
+        if (task.completed_at == null && task.verified_at == null) {
+            actions.push(
                 {
-                    id: 'withdraw',
-                    label: 'Withdraw',
-                    icon: EventBusyIcon,
-                    color: 'error' as const,
-                    disabled: withdrawDisabled,
+                    id: 'postpone',
+                    label: 'Postpone',
+                    icon: EventRepeatIcon,
+                    disabled: isPending || !canPostponeTask(task.planned_at),
                 },
-            ];
+                { id: 'withdraw', label: 'Withdraw', icon: EventBusyIcon, color: 'error', disabled: isPending },
+            );
         }
-        const base = [];
-        if (menu.isSelfAssigned) {
-            base.push({
-                id: 'postpone',
-                label: 'Postpone',
-                icon: EventRepeatIcon,
-                disabled: postponeDisabled,
-            });
-            base.push({
-                id: 'withdraw',
-                label: 'Withdraw',
-                icon: EventBusyIcon,
-                color: 'error' as const,
-                disabled: withdrawDisabled,
+        if (task.kind === 'repeating') {
+            actions.push({
+                id: 'discontinue',
+                label: 'Discontinue',
+                icon: SyncDisabledIcon,
+                color: 'error',
+                disabled: isPending || !task.repeating_id || task.repeating_id.startsWith('temp_'),
             });
         }
-        return base;
-    }, [menu, pendingAddIds, items]);
+        return actions;
+    }, [menu, pendingAddIds, items, currentUserId]);
 
     const handleMenuOpen = useCallback(
         (id: string, anchor: HTMLElement) => {
             const item = items.find((i) => i.id === id);
             if (!item) return;
-            const isSelfAssigned = item.kind === 'unplanned' && item.assigner_id === currentUserId;
-            if (item.kind === 'unplanned' && (!isSelfAssigned || !canWithdrawTask(item.planned_at))) return;
             pendingRef.current = pendingAddIds.has(id);
-            const isIntermediate = item.kind === 'delegated' && item.completed_at != null && item.verified_at == null;
             const repeatingId = item.kind === 'repeating' ? item.repeating_id : undefined;
-            setMenu({ id, kind: item.kind, anchor, isSelfAssigned, isIntermediate, repeatingId });
+            setMenu({ id, anchor, repeatingId });
         },
-        [items, currentUserId, pendingAddIds, pendingRef, setMenu],
+        [items, pendingAddIds, pendingRef, setMenu],
     );
 
     return { pendingConfirm, setPendingConfirm, menu, setMenu, setAnchor, menuItems, handleMenuOpen };

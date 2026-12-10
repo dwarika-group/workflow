@@ -11,6 +11,7 @@ export interface ModuleSearchConfig {
     searchEnabled?: boolean;
     filtersEnabled?: boolean;
     filtersPersistent?: boolean;
+    orderToggle?: boolean;
     yearDisabled?: boolean;
     orderDisabled?: boolean;
     filterScope?: SearchHistoryModule;
@@ -22,6 +23,7 @@ export interface AppBarContextValue {
     searchEnabled: boolean;
     filtersEnabled: boolean;
     filtersPersistent: boolean;
+    orderToggle: boolean;
     yearDisabled: boolean;
     orderDisabled: boolean;
     filters: SearchFilters;

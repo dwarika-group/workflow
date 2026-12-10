@@ -1,6 +1,5 @@
 import { toZonedUTCDay } from 'util/timezone.util';
 import { redis } from 'config/cache.config';
-import { buildYearWhere } from 'util/search.util';
 import { err } from 'util/errors.util';
 import { UNPLANNED_LIST_REVISION_KEY, DELEGATED_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
 import {
@@ -8,13 +7,15 @@ import {
     searchChecklistTasks,
     dropTaskCache,
     dropEmployeeCache,
+    refreshTaskCache,
 } from 'modules/checklists/checklists.cache';
 import { findTaskById, findTaskBasic, updateTask } from 'modules/checklists/checklists.model';
-import { findDelegatedTasks } from './delegated.model';
+import { findDelegatedTaskIds } from './delegated.model';
 import { shapeDelegated } from './delegated.view';
 import { shapeUnplanned } from 'modules/checklists/unplanned/unplanned.view';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { REMINDER_CHECKLIST_TASKS_REVISION } from '../reminder.constants';
+import { notifyChecklistTasks } from '../checklists.notify';
 import type {
     DelegatedListResult,
     DelegatedSearchResult,
@@ -27,14 +28,12 @@ export const fetchDelegated = (
     employeeId: string,
     page = 1,
     order: SearchQuery['order'] = 'OLDEST',
-    year?: number,
 ): Promise<DelegatedListResult> =>
     fetchFilteredTaskList(
         DELEGATED_LIST_REVISION_KEY(employeeId),
         page,
         order,
-        year,
-        () => findDelegatedTasks(employeeId, order, year),
+        () => findDelegatedTaskIds(employeeId, order),
         shapeDelegated,
     );
 
@@ -43,12 +42,9 @@ export const searchDelegated = (
     q: string,
     page: number = 1,
     order: SearchQuery['order'] = 'NEWEST',
-    year: number | null = null,
     taskId?: string,
-): Promise<DelegatedSearchResult> => {
-    const where = { assigner_id: employeeId, doer_id: { not: employeeId }, ...buildYearWhere(year, 'planned_at') };
-    return searchChecklistTasks(employeeId, 'delegated', where, q, page, order, year, shapeDelegated, taskId);
-};
+): Promise<DelegatedSearchResult> =>
+    searchChecklistTasks(employeeId, 'delegated', q, page, order, shapeDelegated, taskId);
 
 export const verifyTask = async (id: string, employeeId: string): Promise<VerifyResult> => {
     const task = await findTaskBasic(id);
@@ -76,19 +72,34 @@ export const verifyTask = async (id: string, employeeId: string): Promise<Verify
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
-    return { assigner_id: task.assigner_id, doer_id: task.doer_id };
+    await refreshTaskCache(id);
+    return {
+        assigner_id: task.assigner_id,
+        doer_id: task.doer_id,
+        completed_at: task.completed_at ?? now,
+        verified_at: now,
+    };
 };
 
-export const requestRevision = async (id: string, employeeId: string): Promise<RevisionResult> => {
+export const requestRevision = async (
+    id: string,
+    employeeId: string,
+    remarks?: string | null,
+): Promise<RevisionResult> => {
     const task = await findTaskById(id);
 
     if (!task) throw err('Task could not be found.', 404);
     if (task.assigner_id !== employeeId) throw err('Only assigner can revise.', 403);
+    if (task.assigner_id === task.doer_id || task.repeating_id) throw err('Only delegated tasks can be revised.', 409);
     if (!task.completed_at) throw err('Task not completed yet.', 409);
     if (task.verified_at) throw err('Cannot revise verified task.', 409);
     if (task.planned_at < toZonedUTCDay(new Date())) throw err('Cannot revise a past task.', 409);
 
-    const count = await updateTask(id, { completed_at: null }, { completed_at: { not: null }, verified_at: null });
+    const count = await updateTask(
+        id,
+        { completed_at: null, ...(remarks !== undefined && { remarks }) },
+        { completed_at: { not: null }, verified_at: null },
+    );
     if (count === 0) throw err('Task no longer awaits verification.', 409);
 
     await Promise.all([
@@ -101,9 +112,13 @@ export const requestRevision = async (id: string, employeeId: string): Promise<R
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
+    await notifyChecklistTasks([task], 'Revision');
+
+    const savedRemarks = (await refreshTaskCache(id))?.remarks ?? null;
     return {
         assigner_id: task.assigner_id,
         doer_id: task.doer_id,
-        task: shapeUnplanned({ ...task, completed_at: null }),
+        remarks: savedRemarks,
+        task: shapeUnplanned({ ...task, completed_at: null, remarks: savedRemarks }),
     };
 };

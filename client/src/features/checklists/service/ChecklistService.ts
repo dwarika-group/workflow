@@ -34,17 +34,14 @@ export interface CreateTaskPayload {
     frequency?: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'ANNUALLY';
 }
 
-const listQuery = (page: number, filters?: SearchFilters): string => {
+const listQuery = (page: number, filters?: Pick<SearchFilters, 'order'>): string => {
     const params = new URLSearchParams({ page: String(page) });
-    if (filters) {
-        params.set('order', filters.order);
-        if (filters.year) params.set('year', String(filters.year));
-    }
+    if (filters) params.set('order', filters.order);
     return params.toString();
 };
 
 export const ChecklistService = {
-    async getUnplanned(page = 1, filters?: SearchFilters): Promise<TaskListPage<UnplannedTaskData>> {
+    async getUnplanned(page = 1, filters?: Pick<SearchFilters, 'order'>): Promise<TaskListPage<UnplannedTaskData>> {
         const res = await api.get<TaskListPage<Omit<UnplannedTaskData, 'kind'>>>(
             `${endpointPath(ApiEndpoint.checklist.listUnplanned)}?${listQuery(page, filters)}`,
         );
@@ -55,7 +52,7 @@ export const ChecklistService = {
         };
     },
 
-    async getDelegated(page = 1, filters?: SearchFilters): Promise<TaskListPage<DelegatedTaskData>> {
+    async getDelegated(page = 1, filters?: Pick<SearchFilters, 'order'>): Promise<TaskListPage<DelegatedTaskData>> {
         const res = await api.get<TaskListPage<Omit<DelegatedTaskData, 'kind'>>>(
             `${endpointPath(ApiEndpoint.checklist.listDelegated)}?${listQuery(page, filters)}`,
         );
@@ -66,7 +63,7 @@ export const ChecklistService = {
         };
     },
 
-    async getRepeating(page = 1, filters?: SearchFilters): Promise<TaskListPage<RepeatingTaskData>> {
+    async getRepeating(page = 1, filters?: Pick<SearchFilters, 'order'>): Promise<TaskListPage<RepeatingTaskData>> {
         const res = await api.get<TaskListPage<Omit<RepeatingTaskData, 'kind'>>>(
             `${endpointPath(ApiEndpoint.checklist.listRepeating)}?${listQuery(page, filters)}`,
         );
@@ -100,8 +97,8 @@ export const ChecklistService = {
         await operationQueue.runOrQueue(ApiEndpoint.checklist.verify, undefined, { id });
     },
 
-    async postpone(id: string, planned_at: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.postpone, { planned_at }, { id });
+    async postpone(id: string, planned_at: string, remarks?: string): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.postpone, { planned_at, remarks }, { id });
     },
 
     async withdraw(id: string): Promise<void> {
@@ -112,8 +109,12 @@ export const ChecklistService = {
         await operationQueue.runOrQueue(ApiEndpoint.checklist.discontinue, undefined, { id });
     },
 
-    async revision(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.revision, {}, { id });
+    async updateRemarks(id: string, remarks: string): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.remarks, { remarks }, { id });
+    },
+
+    async revision(id: string, remarks: string): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.revision, { remarks }, { id });
     },
 
     async getBlueprint(frequency: string): Promise<BlueprintList> {
@@ -129,14 +130,12 @@ export const ChecklistService = {
         type: 'unplanned' | 'repeating' | 'delegated',
         page = 1,
         order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year?: number,
         taskId?: string,
     ): Promise<{
         tasks: TaskItemData[];
         pagination: PaginationMeta;
     }> {
         const params = new URLSearchParams({ q, page: String(page), order });
-        if (year) params.set('year', String(year));
         if (taskId) params.set('task_id', taskId);
         const res = await api.get<{
             tasks: WithoutKind<TaskItemData>[];

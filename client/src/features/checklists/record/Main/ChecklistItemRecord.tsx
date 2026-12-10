@@ -1,10 +1,7 @@
 import { OptionMenu } from 'components';
 import { VirtualizedGrid } from 'layouts';
-import { ConfirmDialog, DateDialog } from 'components';
-import { useCalendarContext } from 'providers/CalendarProvider';
+import { ConfirmDialog } from 'components';
 import { ChecklistItem } from 'features/checklists/series/Main';
-import type { Dayjs } from 'dayjs';
-import dayjs from 'utils/dayjs';
 import type { ChecklistItemRecordProps, MenuActionPayload } from './ChecklistItemRecord.types';
 import { GRID_MIN } from './ChecklistItemRecord.model';
 import { useChecklistItemRecordViewModel } from './ChecklistItemRecord.viewmodel';
@@ -20,46 +17,21 @@ export default function ChecklistItemRecord({
     onCheckAction,
     onMenuAction,
 }: ChecklistItemRecordProps) {
-    const { closedDates, leaveDates } = useCalendarContext();
     const { pendingConfirm, setPendingConfirm, menu, setMenu, setAnchor, menuItems, handleMenuOpen } =
         useChecklistItemRecordViewModel(items, currentUserId, pendingAddIds);
-    const postponing =
-        pendingConfirm?.type === 'postpone' ? items.find((item) => item.id === pendingConfirm.id) : undefined;
-    const postponingDoerId = postponing?.kind === 'delegated' ? postponing.doer_id : currentUserId;
-
     return (
         <>
             <ConfirmDialog
-                isOpen={
-                    pendingConfirm?.type === 'withdraw' ||
-                    pendingConfirm?.type === 'discontinue' ||
-                    pendingConfirm?.type === 'revision'
-                }
+                isOpen={pendingConfirm !== null}
                 description={
                     pendingConfirm?.type === 'discontinue'
                         ? 'Do you really want to discontinue this rule?'
-                        : pendingConfirm?.type === 'revision'
-                          ? 'Do you really want to request a revision?'
-                          : 'Do you really want to withdraw this task?'
+                        : 'Do you really want to withdraw this task?'
                 }
                 onCancel={() => setPendingConfirm(null)}
                 onConfirm={() => {
                     if (!pendingConfirm) return;
                     onMenuAction(pendingConfirm);
-                    setPendingConfirm(null);
-                }}
-            />
-            <DateDialog
-                isOpen={Boolean(postponing)}
-                afterDate={postponing ? dayjs(postponing.planned_at) : undefined}
-                shouldDisableDate={(day) => {
-                    const date = day.format('YYYY-MM-DD');
-                    return closedDates.has(date) || (leaveDates.get(date)?.has(postponingDoerId) ?? false);
-                }}
-                onCancel={() => setPendingConfirm(null)}
-                onConfirm={(date: Dayjs) => {
-                    if (!pendingConfirm) return;
-                    onMenuAction({ ...pendingConfirm, date: date.toISOString() });
                     setPendingConfirm(null);
                 }}
             />
@@ -70,8 +42,14 @@ export default function ChecklistItemRecord({
                 onClick={(item) => {
                     if (!menu) return;
                     setMenu(null);
-                    const actionId = item.id === 'discontinue' && menu.repeatingId ? menu.repeatingId : menu.id;
-                    setPendingConfirm({ id: actionId, type: item.id as MenuActionPayload['type'] });
+                    if (item.id === 'discontinue' && !menu.repeatingId) return;
+                    const payload = {
+                        id: menu.id,
+                        repeatingId: menu.repeatingId,
+                        type: item.id as MenuActionPayload['type'],
+                    };
+                    if (payload.type === 'withdraw' || payload.type === 'discontinue') setPendingConfirm(payload);
+                    else onMenuAction(payload);
                 }}
             />
             <VirtualizedGrid

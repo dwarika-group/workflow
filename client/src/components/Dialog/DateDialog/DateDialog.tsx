@@ -32,11 +32,19 @@ function DateDialogActionBar({ className }: PickersActionBarProps) {
     );
 }
 
-function OpenDateDialog({ onConfirm, onCancel, shouldDisableDate, afterDate }: Omit<DateDialogProps, 'isOpen'>) {
-    const [{ minDate, maxDate }] = useState(getDateDialogRange);
-    const defaultDate = afterDate && !afterDate.isBefore(minDate, 'day') ? afterDate.add(1, 'day') : minDate;
+function OpenDateDialog({
+    onConfirm,
+    onCancel,
+    shouldDisableDate,
+    afterDate,
+    initialDate,
+    dateRange,
+}: Omit<DateDialogProps, 'isOpen'>) {
+    const [{ minDate, maxDate }] = useState(() => dateRange ?? getDateDialogRange());
+    const firstDate = afterDate && !afterDate.isBefore(minDate, 'day') ? afterDate.add(1, 'day') : minDate;
     const disable = (day: typeof minDate) =>
-        day.isBefore(defaultDate, 'day') || day.isAfter(maxDate, 'day') || Boolean(shouldDisableDate?.(day));
+        day.isBefore(firstDate, 'day') || day.isAfter(maxDate, 'day') || Boolean(shouldDisableDate?.(day));
+    const defaultDate = initialDate ?? firstDate;
 
     return (
         <DateDialogContext.Provider value={{ onConfirm, shouldDisableDate: disable }}>
@@ -44,7 +52,7 @@ function OpenDateDialog({ onConfirm, onCancel, shouldDisableDate, afterDate }: O
                 open
                 onClose={onCancel}
                 defaultValue={defaultDate}
-                minDate={defaultDate}
+                minDate={firstDate}
                 maxDate={maxDate}
                 shouldDisableDate={shouldDisableDate}
                 slots={{ actionBar: DateDialogActionBar }}

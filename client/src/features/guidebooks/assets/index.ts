@@ -53,7 +53,7 @@ const guides: GuideDefinition[] = [
         title: 'Checklists',
         description:
             'Create, assign and track one-time and repeating tasks. Set due dates, complete your work and review tasks you delegated.',
-        date: '04-12-2026',
+        date: '10-12-2026',
         type: 'others',
         permission: 'CHECKLISTS',
     },
@@ -119,6 +119,16 @@ const guides: GuideDefinition[] = [
         date: '04-12-2026',
         type: 'others',
         permission: 'TIMETABLES',
+    },
+    {
+        key: 'release-6',
+        title: 'Release 6',
+        description:
+            'Add remarks to Checklist tasks, search for phrases, sort tasks from the search bar, and get clearer assignment alerts.',
+        date: null,
+        file: 'release-6.md',
+        changes: 22,
+        type: 'changelog',
     },
     {
         key: 'release-5',

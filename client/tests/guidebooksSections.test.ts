@@ -43,7 +43,7 @@ describe('guidebooks submodules', () => {
                 'engineering',
             ]);
             expect(guides.filter(({ type }) => type === 'others')).toEqual([]);
-            expect(guides.filter(({ type }) => type === 'changelog')).toHaveLength(5);
+            expect(guides.filter(({ type }) => type === 'changelog')).toHaveLength(6);
         }
     });
 
@@ -69,9 +69,9 @@ describe('guidebooks submodules', () => {
         expect(getGuidebooksSections(module, [])).toEqual([]);
     });
 
-    it('lists Checklists and Employees under Others and dates every guidebooks December 4', () => {
+    it('lists Checklists and Employees under Others and tracks their update dates', () => {
         for (const guide of guidebooks.filter(({ type }) => type !== 'changelog')) {
-            expect(guide.date).toBe('04-12-2026');
+            expect(guide.date).toBe(guide.key === 'CHECKLISTS' ? '10-12-2026' : '04-12-2026');
         }
 
         for (const key of ['CHECKLISTS', 'EMPLOYEES']) {

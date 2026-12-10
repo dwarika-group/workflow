@@ -4,6 +4,7 @@ export interface UnplannedTaskData {
     kind: 'unplanned';
     id: string;
     name: string;
+    remarks?: string | null;
     priority: TaskPriority;
     planned_at: string;
     completed_at: string | null;
@@ -15,6 +16,7 @@ export interface DelegatedTaskData {
     kind: 'delegated';
     id: string;
     name: string;
+    remarks?: string | null;
     priority: TaskPriority;
     planned_at: string;
     completed_at: string | null;
@@ -27,6 +29,7 @@ export interface RepeatingTaskData {
     id: string;
     repeating_id: string;
     name: string;
+    remarks?: string | null;
     priority: TaskPriority;
     planned_at: string;
     completed_at: string | null;

@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import cookie from 'cookie';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { setup as setupSocket } from 'core/socket';
+import { errorHandler } from 'middleware/error.middleware';
 import { prisma } from 'config/database.config';
 import attendance from 'modules/attendance/attendance.routes';
 import checklists from 'modules/checklists/checklists.routes';
@@ -14,6 +16,7 @@ import { createEmployee, createScope } from '../fixtures';
 const scope = createScope();
 let server: Server;
 let origin: string;
+let io: ReturnType<typeof setupSocket>;
 
 beforeAll(async () => {
     vi.stubEnv('JWT_ACCESS_SECRET', 'write-only-submodules-access');
@@ -23,9 +26,12 @@ beforeAll(async () => {
         req.cookies = req.headers.cookie ? cookie.parse(req.headers.cookie) : {};
         next();
     });
+    app.use(express.json());
     app.use('/attendance', attendance);
     app.use('/checklists', checklists);
+    app.use(errorHandler);
     server = app.listen(0, '127.0.0.1');
+    io = setupSocket(server);
     await once(server, 'listening');
     origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -35,7 +41,7 @@ afterAll(async () => {
     await prisma.employeePermission.deleteMany({ where: { employee_id: { in: scope.employeeIds } } });
     await scope.cleanup();
     server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await io.close();
 });
 
 const signIn = async (status: 'READ' | 'WRITE') => {
@@ -45,11 +51,14 @@ const signIn = async (status: 'READ' | 'WRITE') => {
     });
     const { access_token } = await generateTokens('write-only-submodules', { id: employee.id });
     const csrf = 'write-only-submodules-csrf';
-    return (path: string, method = 'GET') =>
+    const headers = { cookie: `access=${access_token}; csrf=${csrf}`, 'x-csrf-token': csrf };
+    const request = (path: string, method = 'GET', body?: object) =>
         fetch(`${origin}${path}`, {
             method,
-            headers: { cookie: `access=${access_token}; csrf=${csrf}`, 'x-csrf-token': csrf },
+            headers: body ? { ...headers, 'content-type': 'application/json' } : headers,
+            body: body ? JSON.stringify(body) : undefined,
         });
+    return Object.assign(request, { employeeId: employee.id, headers });
 };
 
 it('blocks READ users from Devices and Delegated management routes', async () => {
@@ -87,4 +96,73 @@ it('keeps WRITE lists and fingerprint clock time available', async () => {
         expect((await request(path)).status, path).toBe(200);
     }
     expect((await fetch(`${origin}/attendance/devices/${SYSTEM_DEVICE_ID}/time`)).status).toBe(200);
+});
+
+it('sends saved checklist remarks, completion and verification to both participants with server timestamps', async () => {
+    const assigner = await signIn('WRITE');
+    const doer = await signIn('READ');
+    const outsider = await signIn('READ');
+    const task = await prisma.checklistTask.create({
+        data: {
+            assigner_id: assigner.employeeId,
+            doer_id: doer.employeeId,
+            name: 'Socket regression task',
+            planned_at: new Date('2026-12-10'),
+        },
+    });
+    const connect = async (session: typeof assigner) => {
+        const url = `${origin}/api/v1/ws/?EIO=4&transport=polling`;
+        const poll = async (path: string, body?: string) => {
+            const response = await fetch(path, {
+                method: body === undefined ? 'GET' : 'POST',
+                headers: { cookie: session.headers.cookie, 'content-type': 'text/plain' },
+                body,
+                signal: AbortSignal.timeout(3_000),
+            });
+            expect(response.status).toBe(200);
+            return response.text();
+        };
+        const handshake = await poll(url);
+        const { sid } = JSON.parse(handshake.slice(1)) as { sid: string };
+        const path = `${url}&sid=${sid}`;
+        await poll(path, '40');
+        expect(await poll(path)).toMatch(/^40/);
+        return async () => {
+            const packet = (await poll(path)).split('\x1e').find((part) => part.startsWith('42'));
+            return JSON.parse(packet!.slice(2)) as unknown[];
+        };
+    };
+    const rooms = vi.spyOn(io, 'to');
+    try {
+        const sockets = await Promise.all([connect(assigner), connect(doer)]);
+        const remarkPath = `/checklists/${task.id}/remarks`;
+        expect((await outsider(remarkPath, 'PATCH', { remarks: 'unauthorized' })).status).toBe(403);
+        for (const remark of ['Check the delivery', '']) {
+            expect((await doer(remarkPath, 'PATCH', { remarks: remark })).status).toBe(200);
+            const expected = ['checklists:remarks', { id: task.id, remarks: remark || null }];
+            expect(await Promise.all(sockets.map((read) => read()))).toEqual([expected, expected]);
+        }
+        expect((await doer(`/checklists/${task.id}/complete`, 'PATCH')).status).toBe(200);
+        const { completed_at } = await prisma.checklistTask.findUniqueOrThrow({ where: { id: task.id } });
+        const completed = [
+            'checklists:complete',
+            { id: task.id, isSelf: false, completed_at: completed_at!.toISOString() },
+        ];
+        expect(await Promise.all(sockets.map((read) => read()))).toEqual([completed, completed]);
+
+        expect((await assigner(`/checklists/delegated/${task.id}/verify`, 'PATCH')).status).toBe(200);
+        const { verified_at } = await prisma.checklistTask.findUniqueOrThrow({ where: { id: task.id } });
+        const verified = [
+            'checklists:verify',
+            { id: task.id, completed_at: completed_at!.toISOString(), verified_at: verified_at!.toISOString() },
+        ];
+        expect(await Promise.all(sockets.map((read) => read()))).toEqual([verified, verified]);
+        expect(rooms).toHaveBeenCalledTimes(4);
+        for (const [recipients] of rooms.mock.calls) {
+            expect(new Set(recipients)).toEqual(new Set([`user:${doer.employeeId}`, `user:${assigner.employeeId}`]));
+        }
+    } finally {
+        rooms.mockRestore();
+        await prisma.checklistTask.delete({ where: { id: task.id } });
+    }
 });

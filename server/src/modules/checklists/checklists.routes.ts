@@ -8,8 +8,8 @@ import { permit } from 'middleware/permission.middleware';
 import unplanned from './unplanned/unplanned.routes';
 import delegated from './delegated/delegated.routes';
 import repeating from './repeating/repeating.routes';
-import { create, complete, postpone, withdraw } from './checklists.controller';
-import { iTaskParam, iCreate, iPostpone } from './checklists.validation';
+import { create, complete, postpone, withdraw, remarks } from './checklists.controller';
+import { iTaskParam, iCreate, iPostpone, iRemarks } from './checklists.validation';
 
 const router = express.Router();
 
@@ -26,6 +26,7 @@ taskRouter.use(
         r.post('/create', create, [validate(iCreate)]);
 
         r.patch('/:task_id/complete', complete, [validate(iTaskParam)]);
+        r.patch('/:task_id/remarks', remarks, [validate(iTaskParam), validate(iRemarks)]);
         r.patch('/:task_id/postpone', postpone, [validate(iTaskParam), validate(iPostpone)]);
 
         r.delete('/:task_id/withdraw', withdraw, [validate(iTaskParam)]);

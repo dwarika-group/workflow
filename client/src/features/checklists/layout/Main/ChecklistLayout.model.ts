@@ -7,6 +7,7 @@ import type {
     TaskItemData,
     UnplannedTaskData,
 } from 'features/checklists/series/Main/ChecklistItem.types';
+import { jsonEqual, replaceByIdStable } from 'utils/pagination';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { SearchResults } from './ChecklistLayout.types';
 
@@ -29,18 +30,26 @@ export const TABS = [
     },
 ] as const;
 
-export const matchesChecklistYear = (task: { planned_at: string }, year: number): boolean =>
-    !year || Number(task.planned_at.slice(0, 4)) === year;
-
-export function orderChecklistTasks(tasks: TaskItemData[], { order, year }: SearchFilters): TaskItemData[] {
+export function orderChecklistTasks(tasks: TaskItemData[], { order }: Pick<SearchFilters, 'order'>): TaskItemData[] {
     const direction = order === 'OLDEST' ? 1 : -1;
-    return tasks
-        .filter((task) => matchesChecklistYear(task, year))
-        .sort((a, b) => {
-            const dateOrder = a.planned_at.slice(0, 10).localeCompare(b.planned_at.slice(0, 10));
-            const idOrder = a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-            return direction * (dateOrder || idOrder);
-        });
+    return [...tasks].sort((a, b) => {
+        const dateOrder = a.planned_at.slice(0, 10).localeCompare(b.planned_at.slice(0, 10));
+        const idOrder = a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+        return direction * (dateOrder || idOrder);
+    });
+}
+
+export function replaceChecklistPage<T extends TaskItemData>(
+    current: T[],
+    incoming: T[],
+    arrivals: ReadonlySet<string>,
+    pendingIds: readonly string[],
+): T[] {
+    const received = new Set(incoming.map(({ id }) => id));
+    return [
+        ...replaceByIdStable(current, incoming, jsonEqual),
+        ...current.filter(({ id }) => !received.has(id) && (arrivals.has(id) || pendingIds.includes(id))),
+    ];
 }
 
 type SearchedTasks = Partial<Record<keyof SearchResults, TaskItemData>>;

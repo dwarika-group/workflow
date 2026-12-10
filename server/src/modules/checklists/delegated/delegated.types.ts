@@ -9,6 +9,8 @@ export type ShapedDelegated = ReturnType<typeof shapeDelegated>;
 export type DelegatedListResult = TaskListResult<ShapedDelegated>;
 export type DelegatedSearchResult = TaskListResult<ShapedDelegated>;
 export interface VerifyResult {
+    completed_at: Date;
+    verified_at: Date;
     assigner_id: string;
     doer_id: string;
 }
@@ -16,4 +18,5 @@ export interface RevisionResult {
     assigner_id: string;
     doer_id: string;
     task: ShapedUnplanned;
+    remarks: string | null;
 }

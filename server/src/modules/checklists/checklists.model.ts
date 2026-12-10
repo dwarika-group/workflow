@@ -1,6 +1,5 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { getDateTokens, matchesSearch } from 'util/search.util';
 import { SEARCH_TASK_SELECT } from './checklists.constants';
 
 export type TaskRow = Prisma.ChecklistTaskGetPayload<{ select: typeof SEARCH_TASK_SELECT }>;
@@ -94,25 +93,15 @@ export const createSingleTask = (
     client: Client = prisma,
 ): Promise<TaskRow> => client.checklistTask.create({ data, select: SEARCH_TASK_SELECT });
 
-export const findTasksByWhere = (where: Prisma.ChecklistTaskWhereInput, order = 'OLDEST'): Promise<TaskRow[]> => {
+export const findTaskIdsByWhere = async (
+    where: Prisma.ChecklistTaskWhereInput,
+    order = 'OLDEST',
+): Promise<string[]> => {
     const direction = order === 'OLDEST' ? 'asc' : 'desc';
-    return prisma.checklistTask.findMany({
+    const rows = await prisma.checklistTask.findMany({
         where,
-        select: SEARCH_TASK_SELECT,
+        select: { id: true },
         orderBy: [{ planned_at: direction }, { id: direction }],
     });
+    return rows.map(({ id }) => id);
 };
-
-export const matchesTaskTerm = (t: TaskRow, term: readonly string[]): boolean =>
-    matchesSearch(
-        term,
-        t.name,
-        t.priority,
-        getDateTokens(t.planned_at),
-        t.doer?.name,
-        t.doer?.department,
-        t.doer?.designation,
-        t.assigner?.name,
-        t.assigner?.department,
-        t.assigner?.designation,
-    );

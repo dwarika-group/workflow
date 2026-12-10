@@ -2,9 +2,6 @@ import { apiCall, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 
 export interface LeaderboardEntry {
     employee_id: string;
-    name: string;
-    designation: string;
-    avatar_url: string | null;
     rank: number;
     points: number;
 }
@@ -14,5 +11,5 @@ export async function listLeaderboard(year: number): Promise<LeaderboardEntry[]>
         query: { year: String(year) },
     });
     if (!response.success || !response.data) throwOnFailure(response, 'Failed to load leaderboard');
-    return response.data;
+    return response.data.map(({ employee_id, rank, points }) => ({ employee_id, rank, points }));
 }

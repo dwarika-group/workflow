@@ -2,7 +2,7 @@ import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
 import { emitToUser } from 'core/emitter';
 import { REPEATING_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
-import { dropEmployeeCache } from 'modules/checklists/checklists.cache';
+import { dropEmployeeCache, refreshTaskCache } from 'modules/checklists/checklists.cache';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { REMINDER_CHECKLIST_TASKS_REVISION } from '../reminder.constants';
 import { getDueDates } from 'util/repeating.util';
@@ -11,7 +11,8 @@ import { scheduleDailyAtMidnight } from 'job/manager.job';
 import { createCalendar } from 'util/office.util';
 import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
 import { findMatchingTask, lockChecklistDoer, runTransaction } from '../checklists.model';
-import { touchBlueprint } from './repeating.model';
+import { notifyChecklistTasks } from '../checklists.notify';
+import { findBlueprintForDiscontinue, touchBlueprint } from './repeating.model';
 import { getRepeatingPlannedDay } from './repeating.schedule';
 
 const SPAWN_SELECT = {
@@ -52,12 +53,14 @@ export const run = async (): Promise<void> => {
             });
             if (dueDates.length === 0) continue;
 
+            const generated: { name: string; doer_id: string }[] = [];
             for (const dueDate of dueDates) {
                 const plannedAt = await getRepeatingPlannedDay(cal, rule, dueDate);
                 if (!plannedAt || plannedAt < today) continue;
 
                 const task = await runTransaction(async (tx) => {
                     await lockChecklistDoer(tx, rule.doer_id);
+                    if (!(await findBlueprintForDiscontinue(rule.id, tx))) return;
                     if (await findMatchingTask(tx, rule.doer_id, rule.name, plannedAt)) return;
 
                     const [created] = await tx.checklistTask.createManyAndReturn({
@@ -77,6 +80,7 @@ export const run = async (): Promise<void> => {
                     return created;
                 });
                 if (!task) continue;
+                generated.push(task);
 
                 const shaped = {
                     id: task.id,
@@ -89,15 +93,17 @@ export const run = async (): Promise<void> => {
                     doer_id: task.doer_id,
                 };
 
-                emitToUser(rule.doer_id, 'checklists:create', { task: shaped });
                 await Promise.all([
                     redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id)),
                     dropEmployeeCache(rule.doer_id),
                     invalidateAnalyze(rule.doer_id),
                     redis.del(REMINDER_CHECKLIST_TASKS_REVISION(rule.doer_id)),
                 ]);
+                await refreshTaskCache(task.id);
+                emitToUser(rule.doer_id, 'checklists:create', { task: shaped });
             }
 
+            await notifyChecklistTasks(generated);
             await touchBlueprint(rule.id);
         } catch (e) {
             logger.error(`[ChecklistJob] Failed for rule ${rule.id}: ${(e as Error).message}`);

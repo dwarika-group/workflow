@@ -13,7 +13,13 @@ interface LeaderboardRecord {
 
 export const getCachedLeaderboard = async (ownerId: string, year: number) => {
     await cacheMutation;
-    return (await getRecord<LeaderboardRecord>(ownerId, STORE, String(year)))?.entries;
+    const record = await getRecord<LeaderboardRecord>(ownerId, STORE, String(year));
+    if (!record) return;
+    const entries = record.entries.map(({ employee_id, rank, points }) => ({ employee_id, rank, points }));
+    if (record.entries.some((entry) => 'name' in entry || 'avatar_url' in entry || 'designation' in entry)) {
+        await cacheLeaderboard(ownerId, year, entries);
+    }
+    return entries;
 };
 
 export const cacheLeaderboard = (ownerId: string, year: number, entries: LeaderboardEntry[]) =>

@@ -6,8 +6,8 @@ Each occurrence of a repeating task has its own card and can become overdue. Com
 
 **Lists**
 
-- Lists are ordered by planned date, earliest first.
-- They load 100 tasks at a time. Keep scrolling to load more.
+- Lists are ordered by planned date. The default is **Oldest first**.
+- Keep scrolling to load more tasks. The page size is set by your organization.
 - New, restored and temporary cards follow the active list or search order. A matching assignment can appear in an open search as soon as it arrives.
 - When a tab has nothing to show, it reads **Nothing here yet** with the hint "Tap + to create a task".
 
@@ -16,29 +16,22 @@ Each occurrence of a repeating task has its own card and can become overdue. Com
 Type in the search bar at the top and press **Enter**.
 
 - The search runs on the server across all your matching tasks, not only the ones already loaded.
-- It covers all three tabs at once. Switch tabs to see the matches in each. While a search is active, the badges count the open matches.
+- It covers all tabs you have access to. Switch tabs to see the matches in each. While a search is active, the badges count the open matches.
 - Search terms can be up to 50 characters.
 - To go back to your normal lists, clear the bar with the **×** button or **Esc**.
 
-Each word can match a different field. Search checks the following fields.
+Every word must match, and words can match different fields. Put words in double quotes to search for them together, as in `"night shift" john`.
 
 - the task name;
 - its priority (High, Medium or Low);
-- its planned date, written as weekday, month and day. You can search for any one of those parts;
+- its planned, completed or verified date by weekday, day number, month or year;
 - the name, designation or department of the person assigning or doing the task.
 
 Search also finds finished tasks, meaning ones already completed or verified, that the normal lists no longer show. They appear with a ticked, disabled checkbox and the full date on the date chip.
 
-**Filters**
+**Sort order**
 
-Use the **Filter results** button in the search bar. It appears when you click into the bar. In the dialog, set **Order** and **Year**, then tap **Save**.
-
-| Filter | What it does |
-| --- | --- |
-| **Order** | **Newest** lists the latest planned dates first. **Oldest** lists the earliest first. |
-| **Year** | Starts on the current year. It limits results to tasks planned in that year. |
-
-Your choices are remembered.
+Tap the arrow in the search bar to switch between **Oldest first** and **Newest first**. Your choice is remembered across the three tabs and applies to both the normal list and search results.
 
 **Create button**
 
@@ -56,11 +49,11 @@ Hold down on the **Repeating** tab for a little over half a second. This switche
 
 Each card shows an employee, the task, and two labels for the due date and frequency.
 
-| Task | Employee shown |
-| --- | --- |
-| Unplanned task assigned to you | The person who assigned it |
-| Self-assigned or repeating task | You |
-| Delegated task | The person doing it |
+| Task                            | Employee shown             |
+| ------------------------------- | -------------------------- |
+| Unplanned task assigned to you  | The person who assigned it |
+| Self-assigned or repeating task | You                        |
+| Delegated task                  | The person doing it        |
 
 The top row shows the employee's photo, activity dot, name and designation. The checkbox sits beside the task name. Hover over it to see **Complete**, **Verify**, **Verifying** or **Completed**, depending on the task. The three-dot menu in the top row is greyed out when the task has no available actions.
 
@@ -68,18 +61,18 @@ The top row shows the employee's photo, activity dot, name and designation. The 
 
 Two chips appear at the bottom of the card.
 
-| Chip | What it shows |
-| --- | --- |
-| **Date chip** | How close the planned date is: "Due today", "1 day left", "3 days left" and so on, or "Overdue" once the date has passed. Hover over it to see the full date. Finished tasks (which appear only in search results) show the full date directly. |
-| **Frequency chip** | "Once" for Unplanned and Delegated tasks. For Repeating tasks, the recurrence label (Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually or Annually). |
+| Chip               | What it shows                                                                                                                                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Date chip**      | How close the planned date is: "Due today", "1 day left", "3 days left" and so on, or "Overdue" once the date has passed. Hover over it to see the full date. Finished tasks (which appear only in search results) show the full date directly. |
+| **Frequency chip** | "Once" for Unplanned and Delegated tasks. For Repeating tasks, the recurrence label (Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually or Annually).                                                                                 |
 
 The frequency chip shows a badge in its top-right corner for higher-priority tasks.
 
-| Priority | Badge |
-| --- | --- |
-| **High** | Red **!** |
+| Priority   | Badge       |
+| ---------- | ----------- |
+| **High**   | Red **!**   |
 | **Medium** | Amber **!** |
-| **Low** | None |
+| **Low**    | None        |
 
 # Chapter 3 — Creating a Task
 
@@ -112,15 +105,15 @@ If you select a department with its checkbox, only the available employees in it
 
 For **Repeating** tasks, select how often the task repeats.
 
-| Option | Meaning |
-| --- | --- |
-| Daily | Once every day |
-| Weekly | Once every week |
-| Fortnightly | Once every two weeks |
-| Monthly | Once every month |
-| Quarterly | Once every three months |
-| Semiannually | Once every six months |
-| Annually | Once every year |
+| Option       | Meaning                 |
+| ------------ | ----------------------- |
+| Daily        | Once every day          |
+| Weekly       | Once every week         |
+| Fortnightly  | Once every two weeks    |
+| Monthly      | Once every month        |
+| Quarterly    | Once every three months |
+| Semiannually | Once every six months   |
+| Annually     | Once every year         |
 
 For Unplanned and Delegated tasks, the frequency is fixed to **Once**. It cannot be changed.
 
@@ -140,11 +133,12 @@ When you add a task for a past date, it is saved as completed and verified, incl
 Different tasks can share a date. The same task name can only be assigned once to each doer on that date.
 
 You cannot select:
+
 - days the office is closed:
-  - a weekday closed in the weekly schedule;
-  - a holiday set to Closed;
-  - a closure set to Closed;
-  - days marked Half Day stay selectable;
+    - a weekday closed in the weekly schedule;
+    - a holiday set to Closed;
+    - a closure set to Closed;
+    - days marked Half Day stay selectable;
 - days on which any selected doer is on a full-day **Leave** (Half Day and On Duty entries never block a date).
 
 The rule works in both directions:
@@ -154,11 +148,11 @@ The rule works in both directions:
 
 While a conflict exists, the **Save** button stays disabled. The date field explains why:
 
-| Problem | Message |
-| --- | --- |
-| The office is closed | "Office is closed that day." |
-| A doer is on leave | "Some doers are on leave that day." ("You are on leave that day." on your own forms) |
-| A task due today is assigned to someone outside their duty hours | "Some doers are not available." |
+| Problem                                                          | Message                                                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| The office is closed                                             | "Office is closed that day."                                                         |
+| A doer is on leave                                               | "Some doers are on leave that day." ("You are on leave that day." on your own forms) |
+| A task due today is assigned to someone outside their duty hours | "Some doers are not available."                                                      |
 
 On the Delegated form, the **Doers** field is also outlined in red.
 
@@ -220,9 +214,14 @@ Tap the **checkbox** on a Repeating task card to complete it.
 
 ## 5.1 Repeating Tasks
 
-| Option | Effect |
-| --- | --- |
-| Discontinue | Stops the repeating rule and removes all pending occurrences |
+| Option      | Effect                                                                             |
+| ----------- | ---------------------------------------------------------------------------------- |
+| Remarks     | View or update the task's remark, up to 300 characters                             |
+| Postpone    | Move this unfinished occurrence to an available date and optionally update remarks |
+| Withdraw    | Remove this unfinished occurrence                                                  |
+| Discontinue | Stop the repeating rule and remove its upcoming open occurrences                   |
+
+Overdue occurrences can be withdrawn or postponed. You can postpone an overdue occurrence to another available past date, today or a date within six days from today. After saving remarks or a postponement, **Undo** reopens your draft.
 
 # Chapter 6 — Repeating Blueprint
 
@@ -243,9 +242,9 @@ The dialog shows:
 - **Doer** — your own account, locked and pre-filled. Repeating tasks can belong only to you.
 - **Frequency** — a picker that filters which rules you see. It starts on Daily. You can switch between Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually and Annually. Only rules matching the selected frequency are shown.
 - **Task list** — all your active rules for the selected frequency, as read-only fields, ordered by start date, earliest first.
-  - The whole list loads at once. The limit is 100 active rules per frequency, so there is nothing more to load.
-  - Scroll inside the box if there are many.
-  - When there are none, the list reads "No repeating tasks".
+    - The whole list loads at once. The limit is 100 active rules per frequency, so there is nothing more to load.
+    - Scroll inside the box if there are many.
+    - When there are none, the list reads "No repeating tasks".
 
 Tap **Close** to leave the dialog.
 
@@ -260,14 +259,14 @@ Each task row has a **Discontinue** button on the right.
 
 What happens next:
 
-| You | Result |
-| --- | --- |
-| Do nothing | The rule is removed for good. All its pending (not yet completed or verified) occurrences are deleted. Occurrences you already completed are kept. |
-| Tap **Undo** | The rule and its occurrences reappear. No change is sent to the server. |
+| You          | Result                                                                                                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Do nothing   | The rule is removed for good. Pending occurrences due today or later are removed. Overdue incomplete occurrences move to Unplanned. Completed tasks remain searchable. |
+| Tap **Undo** | The rule and its occurrences reappear. No change is sent to the server.                                                                                                |
 
 ## 6.4 Frequency Cache
 
-When you switch between frequencies, the dialog reuses lists it has already fetched. It does not make a new request.
+When you switch frequencies, the dialog reuses lists it has already fetched. Changes from your other devices update the lists. Reconnecting refreshes the current frequency.
 
 - The lists are kept in memory while you stay in Checklists.
 - Closing and reopening the dialog reuses them.
@@ -289,7 +288,7 @@ Two scheduled jobs support the Checklists section.
 
 A scheduled job runs every night at **midnight**, in the app's configured timezone. It creates new task occurrences for all active repeating rules.
 
-- It also runs once whenever the server starts. So occurrences missed while the server was off are created then.
+- Job-created occurrences send a **Task Assigned** alert with the full task name when **Task Reminders** is on. The occurrences added immediately when you first create a rule stay silent.
 
 How it works for each active rule:
 
@@ -310,7 +309,7 @@ So new occurrences of a repeating task appear in your **Repeating** tab automati
 
 ## 7.2 Assignment alerts and pending-task reminders
 
-If someone assigns you a new task and your **Task Reminders** setting is on, you receive an assignment alert with the full task name. Self-assigned tasks and tasks entered as completed for a past date do not send an alert.
+With **Task Reminders** on, you receive alerts for tasks delegated to you, revisions to those tasks and repeating occurrences created by the scheduler. One-time tasks you assign yourself, completed backdated tasks and occurrences created immediately when you set up a repeating rule stay silent.
 
 The app checks for reminders at 00:00, 03:00, 06:00, 09:00, 12:00, 15:00, 18:00 and 21:00 in the app’s time zone. You receive reminders only during your shift. An unsent reminder expires at the end of its scheduled hour. Each reminder adds up your open **Checklists** tasks and active **Chainlists** steps, including work due later. Completed work stays out of the count, including tasks waiting for verification. If nothing is pending, there is no reminder.
 
@@ -322,19 +321,19 @@ If someone assigns you a Checklist task, you receive a separate **Task Assigned*
 
 # Chapter 8 — Real-Time Updates
 
-The Checklists section updates in real time. An incoming assignment appears in the open search if it matches the submitted term. New and restored cards follow the selected order and year.
+The Checklists section updates in real time. An incoming assignment appears in the open search if it matches the submitted term. New and restored cards follow the selected order.
 
-| When this happens | What you see |
-| --- | --- |
-| Someone assigns a task to you | It appears in your Unplanned tab at once |
-| You assign a task | It appears in your Delegated tab on every device you are signed in on |
-| A doer completes a task you delegated | Your Delegated tab updates at once. The checkbox changes to its half-filled (awaiting verification) state. |
-| You complete a task on one device | Your other devices update too. A task you assigned yourself shows a full tick in Search. |
-| You verify a task | It leaves your Delegated tab at once. It disappears from the doer's Unplanned tab automatically. |
-| You postpone a task | Its date changes on your card at once. The doer's date chip updates automatically on every device where they are signed in. |
-| You withdraw a task | It disappears from your list at once, and from the doer's list automatically |
-| You request a revision | The task goes back to awaiting completion in your Delegated tab. It becomes an open task again in the doer's Unplanned tab at once. |
-| A repeating task is discontinued | All its occurrences are removed from the Repeating tab on every device you are signed in on. Its rule is removed from the Repeating blueprint. |
-| A new repeating task is created | Its rule is added to the Repeating blueprint. The dialog shows the latest rules the next time you open it. |
-| The nightly job creates new occurrences | They appear in your Repeating tab as soon as they are created |
-| Your connection drops and comes back | The lists refresh themselves |
+| When this happens                       | What you see                                                                                                                        |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Someone assigns a task to you           | It appears in your Unplanned tab at once                                                                                            |
+| You assign a task                       | It appears in your Delegated tab on every device you are signed in on                                                               |
+| A doer completes a task you delegated   | Your Delegated tab updates at once. The checkbox changes to its half-filled (awaiting verification) state.                          |
+| You complete a task on one device       | Your other devices update too. A task you assigned yourself shows a full tick in Search.                                            |
+| You verify a task                       | It leaves your Delegated tab at once. It disappears from the doer's Unplanned tab automatically.                                    |
+| You postpone a task                     | Its date changes on your card at once. The doer's date chip updates automatically on every device where they are signed in.         |
+| You withdraw a task                     | It disappears from your list at once, and from the doer's list automatically                                                        |
+| You request a revision                  | The task goes back to awaiting completion in your Delegated tab. It becomes an open task again in the doer's Unplanned tab at once. |
+| A repeating task is discontinued        | The rule and its upcoming open occurrences are removed. Overdue incomplete occurrences move to Unplanned.                           |
+| A new repeating task is created         | Its rule is added to the Repeating blueprint. The dialog shows the latest rules the next time you open it.                          |
+| The nightly job creates new occurrences | They appear in your Repeating tab as soon as they are created                                                                       |
+| Your connection drops and comes back    | The lists refresh themselves                                                                                                        |

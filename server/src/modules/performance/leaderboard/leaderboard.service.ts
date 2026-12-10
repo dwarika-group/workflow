@@ -16,7 +16,7 @@ export const listLeaderboard = async (year: number) => {
         getCacheRevision(revisionKey(year)),
         getCacheRevision(employeeRevisionKey),
     ]);
-    const key = `performance:leaderboard:list:${year}:${LEADERBOARD_MAX}:${revision}:${employeeRevision}`;
+    const key = `performance:leaderboard:list:v7:${year}:${LEADERBOARD_MAX}:${revision}:${employeeRevision}`;
     const cached = await redisRecord.get(key);
     if (cached) return JSON.parse(cached) as LeaderboardEntry[];
 

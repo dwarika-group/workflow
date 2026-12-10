@@ -150,6 +150,7 @@ vi.mock('providers/LayoutProvider/AppBarLayout.viewmodel', () => ({
         filtersEnabled: state.searchEnabled || state.yearOnlyFilter,
         orderDisabled: state.yearOnlyFilter,
         filtersPersistent: true,
+        filters: { order: 'OLDEST' },
         historyOpen: true,
         filterDialogOpen: true,
         showHistory: true,

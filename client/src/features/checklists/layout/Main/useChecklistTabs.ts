@@ -39,7 +39,7 @@ export function useChecklistTabs({
     const activeTab = tab === 'DELEGATED' && (!canWrite || writeLocked) ? 'UNPLANNED' : tab;
     const activeTabConfig = useMemo(() => visibleTabs.find((t) => t.id === activeTab)!, [visibleTabs, activeTab]);
 
-    if (page === 'CHECKLISTS') register({ searchEnabled: true, filtersEnabled: true, hint: activeTabConfig.hint });
+    if (page === 'CHECKLISTS') register({ searchEnabled: true, orderToggle: true, hint: activeTabConfig.hint });
 
     useEffect(() => {
         if (page !== 'CHECKLISTS') return;

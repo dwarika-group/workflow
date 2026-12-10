@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto';
+import { REMINDER_CALENDAR_REVISION } from './reminder.constants';
 import { redisRecord } from 'config/redisRecord.config';
-import type { Prisma } from '@prisma/client';
 import { redis, jitter, scanKeys, singleFlight, getCacheRevision } from 'config/cache.config';
-import { paginate, searchKeywords } from 'util/search.util';
+import { paginate } from 'util/search.util';
+import { checklistSearchKeywords } from 'util/checklistSearch';
+import { findChecklistSearchIds, type ChecklistSearchKind } from './checklists.search';
 import { EMPTY_PAGE } from 'util/list.util';
 import {
     REDIS_TTL,
@@ -10,10 +13,11 @@ import {
     TASK_REF_KEY,
     TASK_BY_ASSIGNER_PATTERN,
     TASK_BY_DOER_PATTERN,
-    SEARCH_EMPLOYEE_PATTERN,
+    CHECKLIST_TASK_SEARCH_REVISION,
+    CHECKLIST_PEOPLE_SEARCH_REVISION,
     SEARCH_IDS_KEY,
 } from './checklists.constants';
-import { findTasksByIds, findTasksByWhere, matchesTaskTerm } from './checklists.model';
+import { findTaskById, findTasksByIds } from './checklists.model';
 import type { TaskRow } from './checklists.model';
 import type { TaskListResult } from './checklists.types';
 
@@ -22,6 +26,12 @@ export const cacheTask = (t: TaskRow) =>
         redisRecord.set(TASK_CACHE_KEY(t.assigner_id, t.doer_id, t.id), t, jitter(REDIS_TTL)),
         redis.set(TASK_REF_KEY(t.id), `${t.assigner_id}:${t.doer_id}`, 'EX', jitter(REDIS_TTL)),
     ]);
+
+export const refreshTaskCache = async (id: string): Promise<TaskRow | null> => {
+    const task = await findTaskById(id);
+    if (task) await cacheTask(task);
+    return task;
+};
 
 export const getPageTasks = async (pageIds: string[]): Promise<(TaskRow | null)[]> => {
     if (pageIds.length === 0) return [];
@@ -60,24 +70,46 @@ export const dropTaskCache = (assignerId: string, doerId: string, taskId: string
     Promise.all([redis.del(TASK_CACHE_KEY(assignerId, doerId, taskId)), redis.del(TASK_REF_KEY(taskId))]);
 
 export const dropEmployeeCache = async (employeeId: string): Promise<void> => {
-    const [searchKeys, assignerKeys, doerKeys] = await Promise.all([
-        scanKeys(SEARCH_EMPLOYEE_PATTERN(employeeId)),
+    const [, assignerKeys, doerKeys] = await Promise.all([
+        redis.del(CHECKLIST_TASK_SEARCH_REVISION(employeeId)),
         scanKeys(TASK_BY_ASSIGNER_PATTERN(employeeId)),
         scanKeys(TASK_BY_DOER_PATTERN(employeeId)),
     ]);
     const taskKeys = [...new Set([...assignerKeys, ...doerKeys])];
     const refKeys = taskKeys.map((k) => TASK_REF_KEY(k.split(':').pop()!));
-    const all = [...searchKeys, ...taskKeys, ...refKeys];
+    const all = [...taskKeys, ...refKeys];
     if (all.length > 0) await redis.del(...all);
+};
+
+export const fetchCachedBackfill = async (
+    employeeId: string,
+    day: string,
+    items: unknown,
+    build: () => Promise<string[][]>,
+): Promise<string[][]> => {
+    const [calendarRevision, taskRevision] = await Promise.all([
+        getCacheRevision(REMINDER_CALENDAR_REVISION),
+        getCacheRevision(CHECKLIST_TASK_SEARCH_REVISION(employeeId)),
+    ]);
+    const digest = createHash('sha256').update(JSON.stringify(items)).digest('hex');
+    const key = `checklists:backfill:${employeeId}:${day}:${calendarRevision}:${taskRevision}:${digest}`;
+    const cached = await redisRecord.get(key);
+    if (cached) return JSON.parse(cached) as string[][];
+
+    return singleFlight(key, async () => {
+        const schedules = await build();
+        await redisRecord.set(key, schedules, jitter(REDIS_TTL));
+        return schedules;
+    });
 };
 
 const shapePage = <Shaped>(rawTasks: (TaskRow | null)[], shape: (t: TaskRow) => Shaped): Shaped[] =>
     rawTasks.map((t) => (t ? shape(t) : null)).filter((t): t is Shaped => t !== null);
 
-export const fetchCachedTaskList = async <Shaped>(
+const fetchCachedTaskList = async <Shaped>(
     cacheKey: string,
     page: number,
-    findAll: () => Promise<TaskRow[]>,
+    findIds: () => Promise<string[]>,
     shape: (t: TaskRow) => Shaped,
 ): Promise<TaskListResult<Shaped>> => {
     let ids: string[];
@@ -87,9 +119,8 @@ export const fetchCachedTaskList = async <Shaped>(
         ids = JSON.parse(cachedIds) as string[];
     } else {
         ids = await singleFlight(cacheKey, async () => {
-            const all = await findAll();
-            const idsArr = all.map((t) => t.id);
-            await Promise.all([redisRecord.set(cacheKey, idsArr, jitter(REDIS_TTL)), ...all.map(cacheTask)]);
+            const idsArr = await findIds();
+            await redisRecord.set(cacheKey, idsArr, jitter(REDIS_TTL));
             return idsArr;
         });
     }
@@ -104,38 +135,34 @@ export const fetchFilteredTaskList = async <Shaped>(
     revisionKey: string,
     page: number,
     order: string,
-    year: number | undefined,
-    findAll: () => Promise<TaskRow[]>,
+    findIds: () => Promise<string[]>,
     shape: (task: TaskRow) => Shaped,
 ): Promise<TaskListResult<Shaped>> => {
     const revision = await getCacheRevision(revisionKey);
-    return fetchCachedTaskList(`${revisionKey}:${revision}:${order}:${year ?? 'all'}`, page, findAll, shape);
+    return fetchCachedTaskList(`${revisionKey}:${revision}:${order}`, page, findIds, shape);
 };
 
-export const searchChecklistTasks = <Shaped>(
+export const searchChecklistTasks = async <Shaped>(
     employeeId: string,
-    kind: string,
-    where: Prisma.ChecklistTaskWhereInput,
+    kind: ChecklistSearchKind,
     q: string,
     page: number,
     order: string,
-    year: number | null,
     shape: (t: TaskRow) => Shaped,
     taskId?: string,
 ): Promise<TaskListResult<Shaped>> => {
-    const term = searchKeywords(q);
-    if (!term.length) return Promise.resolve({ tasks: [], pagination: EMPTY_PAGE });
+    const terms = checklistSearchKeywords(q);
+    if (!terms.length) return { tasks: [], pagination: EMPTY_PAGE };
 
-    if (taskId) {
-        return findTasksByWhere({ ...where, id: taskId }, order).then((rows) => ({
-            tasks: rows.filter((row) => matchesTaskTerm(row, term)).map(shape),
-            pagination: EMPTY_PAGE,
-        }));
-    }
-    const idsKey = SEARCH_IDS_KEY(employeeId, kind, term.join(' '), order, year);
-    const findMatching = async () => {
-        const all = await findTasksByWhere(where, order);
-        return all.filter((t) => matchesTaskTerm(t, term));
-    };
-    return fetchCachedTaskList(idsKey, page, findMatching, shape);
+    const [peopleRevision, taskRevision] = await Promise.all([
+        getCacheRevision(CHECKLIST_PEOPLE_SEARCH_REVISION),
+        getCacheRevision(CHECKLIST_TASK_SEARCH_REVISION(employeeId)),
+    ]);
+    const idsKey = SEARCH_IDS_KEY(employeeId, kind, terms, order, peopleRevision + ':' + taskRevision, taskId);
+    return fetchCachedTaskList(
+        idsKey,
+        page,
+        () => findChecklistSearchIds(employeeId, kind, terms, order, taskId),
+        shape,
+    );
 };

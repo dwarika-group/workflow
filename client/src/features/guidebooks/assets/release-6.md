@@ -34,7 +34,7 @@
 ### Fixed
 
 - Analyze and Leaderboard use the same grade calculation. Empty task categories and missing attendance count as −100. Attendance is scored day by day.
-- The nightly Leaderboard job updates existing scores for the same day and refreshes open leaderboards automatically after saving.
+- The nightly Leaderboard job updates existing scores for the same day and refreshes open leaderboards automatically after saving. Analyze refreshes when tasks, attendance records or devices change.
 
 - Assigners can withdraw incomplete overdue Checklist tasks and postpone them to an available date through six days after today.
 - Use **Repeating Blueprint** to discontinue a rule and remove its unfinished occurrences. Use **Withdraw** to remove just one unfinished occurrence.

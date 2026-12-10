@@ -33,7 +33,7 @@ import { useLeaderboardViewModel } from 'features/performance/leaderboard/series
 import type { DiscreditInput } from 'features/performance/discredit/dialog';
 import type { Discredit } from 'features/performance/discredit/record';
 import { readTabId } from 'utils/tabs';
-import { TABS, tempDiscreditId, withCreatedDiscredit } from './AnalyzeLayout.model';
+import { TABS, isTempDiscreditId, tempDiscreditId, withCreatedDiscredit } from './AnalyzeLayout.model';
 import type { DiscreditDialogTarget, DiscreditSearchState, DisputesState } from './AnalyzeLayout.types';
 
 export function useAnalyzeLayoutViewModel() {
@@ -95,6 +95,7 @@ export function useAnalyzeLayoutViewModel() {
     const [report, setReport] = useState<{ key: string; result: PerformanceResult } | null>(null);
     const result = report?.result ?? null;
     const reportRequestRef = useRef(0);
+    const reportStaleRef = useRef(false);
     const [filterOpen, setFilterOpen] = useState(false);
     const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.performance, TABS[0].id)));
     const setTab = (next: string) => {
@@ -141,6 +142,7 @@ export function useAnalyzeLayoutViewModel() {
 
     const doFetch = useCallback(
         (emp: Employee, rng: RangeOption, dt: Dayjs) => {
+            reportStaleRef.current = false;
             const request = ++reportRequestRef.current;
             const owner = ownerIdRef.current;
             const reportDate = dt.toISOString();
@@ -340,10 +342,36 @@ export function useAnalyzeLayoutViewModel() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, tab, employee?.id, fetchDiscredits, filters.order]);
 
-    const stateRef = useRef({ employee, range, date, tab, hasWriteAccess, selfEmployee });
-    useEffect(() => {
-        stateRef.current = { employee, range, date, tab, hasWriteAccess, selfEmployee };
+    const stateRef = useRef({
+        page,
+        employee,
+        range,
+        date,
+        tab,
+        hasWriteAccess,
+        selfEmployee,
+        disputeQuery,
+        discreditSearchQuery,
     });
+    useEffect(() => {
+        stateRef.current = {
+            page,
+            employee,
+            range,
+            date,
+            tab,
+            hasWriteAccess,
+            selfEmployee,
+            disputeQuery,
+            discreditSearchQuery,
+        };
+    });
+
+    useEffect(() => {
+        if (page === 'PERFORMANCE' && tab === 'ANALYZE' && employee && reportStaleRef.current) {
+            doFetch(employee, range, date);
+        }
+    }, [page, tab, employee, range, date, doFetch]);
 
     const reconnectTick = useSocketReconnectTick();
     useEffect(() => {
@@ -375,7 +403,7 @@ export function useAnalyzeLayoutViewModel() {
                 ownerIdRef.current,
                 empId,
                 order,
-                rows.filter((row) => !row.id.startsWith('temp_discredit_')),
+                rows.filter((row) => !isTempDiscreditId(row.id)),
             );
     };
 
@@ -429,6 +457,16 @@ export function useAnalyzeLayoutViewModel() {
             setSearchedDiscredits(item.deductee_id, putBack(searchIndex));
     };
 
+    const refreshReportOnChange = () => {
+        const current = stateRef.current;
+        analyzeCacheRef.current.clear();
+        reportStaleRef.current = true;
+        reportRequestRef.current += 1;
+        if (current.page === 'PERFORMANCE' && current.tab === 'ANALYZE' && current.employee) {
+            doFetch(current.employee, current.range, current.date);
+        }
+    };
+
     useSocketEvents(
         {
             'pipelines:blueprint:modify': () => {
@@ -441,7 +479,15 @@ export function useAnalyzeLayoutViewModel() {
                 const current = stateRef.current;
                 if (current.employee?.id !== employee_id) return;
                 setDisputesRevision((revision) => revision + 1);
-                if (current.tab === 'ANALYZE') doFetch(current.employee, current.range, current.date);
+                refreshReportOnChange();
+            },
+            'attendance:device:modify': refreshReportOnChange,
+            'attendance:device:remove': refreshReportOnChange,
+            'employees:modify': () => {
+                const current = stateRef.current;
+                if (current.tab === 'DISPUTES' && current.disputeQuery) setDisputesRevision((revision) => revision + 1);
+                if (current.tab === 'DISCREDITS' && current.discreditSearchQuery)
+                    setDiscreditSearchRevision((revision) => revision + 1);
             },
             'performance:discredit:create': ({ discredit }) => {
                 if (!fetchedDiscreditIdsRef.current.has(discredit.deductee_id)) return;
@@ -516,6 +562,7 @@ export function useAnalyzeLayoutViewModel() {
                     })),
                 )
                     .then((created) => {
+                        dropTemps();
                         created.forEach(applyCreatedDiscredit);
                     })
                     .catch((err) => {
@@ -614,7 +661,10 @@ export function useAnalyzeLayoutViewModel() {
                                   points: inp.points,
                               })),
                           ).then(
-                              (created) => created.forEach(applyCreatedDiscredit),
+                              (created) => {
+                                  dropExtras();
+                                  created.forEach(applyCreatedDiscredit);
+                              },
                               (err) => {
                                   dropExtras();
                                   enqueue({

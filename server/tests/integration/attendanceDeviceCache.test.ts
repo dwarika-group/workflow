@@ -63,7 +63,7 @@ it('refreshes the cached list and timezone before broadcasting every device chan
     expect(await fetchDeviceTime(created.id)).toMatchObject({ timestamp: '2031-03-01T15:30:01' });
     clock.mockRestore();
 
-    const analyzeKey = ANALYZE_KEY(created.id, '2031-03-01', '2031-03-02');
+    const analyzeKey = ANALYZE_KEY(created.id, '2031-03-01', '2031-03-02', 'employee-revision', revision);
     await redis.set(analyzeKey, 'cached report', 'EX', 60);
     const changed = { ...input, name: 'Renamed cached device', timezone: 'UTC', wifi_password: 'test-new-password' };
     await updateDevice({ body: changed, params } as unknown as Request, res);

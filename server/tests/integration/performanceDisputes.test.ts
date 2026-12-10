@@ -1,9 +1,11 @@
+import { DEVICES_REVISION_KEY } from 'modules/attendance/devices/devices.constants';
+import { redisRecord } from 'config/redisRecord.config';
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
-import { redis } from 'config/cache.config';
+import { getCacheRevision, redis } from 'config/cache.config';
 import { completeTask } from 'modules/checklists/checklists.service';
 import { requestRevision, verifyTask } from 'modules/checklists/delegated/delegated.service';
-import { ANALYZE_KEY } from 'modules/performance/analyze/analyze.constants';
+import { ANALYZE_EMPLOYEE_REVISION, ANALYZE_KEY } from 'modules/performance/analyze/analyze.constants';
 import { toZonedDateKey } from 'util/timezone.util';
 import { stepSettingCreates } from 'util/settings.util';
 import { invalidateDisputes, listDisputes } from 'modules/performance/disputes/disputes.service';
@@ -236,7 +238,13 @@ describe('performance disputes', () => {
         const doerReport = () => analyzeEmployee(doer.id, range);
         const taskDisputes = async (employeeId: string) =>
             (await listDisputes(employeeId, from, to)).disputes.find((dispute) => dispute.id === task.id);
-        const cacheKey = ANALYZE_KEY(assigner.id, toZonedDateKey(from), toZonedDateKey(to));
+        const cacheKey = ANALYZE_KEY(
+            assigner.id,
+            toZonedDateKey(from),
+            toZonedDateKey(to),
+            await getCacheRevision(ANALYZE_EMPLOYEE_REVISION(assigner.id)),
+            await getCacheRevision(DEVICES_REVISION_KEY),
+        );
         await redis.set(cacheKey, JSON.stringify({ assignments: { assigned: 8 }, deadlines: {} }), 'EX', 60);
 
         const first = await report();
@@ -247,6 +255,7 @@ describe('performance disputes', () => {
         expect(await taskDisputes(doer.id)).toMatchObject({ source: 'Checklists/Unplanned', status: 'PENDING' });
 
         await completeTask(task.id, doer.id);
+        await redisRecord.set(cacheKey, first, 60);
         expect((await report()).delegated).toMatchObject({ total: 1, completed: 1, delayed: 0, pending: 0 });
         expect((await doerReport()).received.completed).toBe(1);
         expect(await taskDisputes(assigner.id)).toBeUndefined();

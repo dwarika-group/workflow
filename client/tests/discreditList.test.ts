@@ -1,26 +1,21 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { tempDiscreditId, withCreatedDiscredit } from 'features/performance/layout/Analyze/AnalyzeLayout.model';
 
-const item = (id: string, text: string, points = 5) => ({ id, text, points });
+const item = (id: string, text: string) => ({ id, text, points: -5 });
 
-describe('saved discredits replacing their temporary copies', () => {
-    it('swaps the matching temporary discredit in place', () => {
-        const temp = item(tempDiscreditId(), 'Late', 5);
-        const list = [temp, item('old', 'Absent')];
-        expect(withCreatedDiscredit(list, item('real', 'Late', 5)).map((d) => d.id)).toEqual(['real', 'old']);
+describe('incoming discredits', () => {
+    it('preserves a matching draft until its own undo action commits', () => {
+        const draft = item(tempDiscreditId(), 'Late');
+        const incoming = item('saved-by-another-user', 'Late');
+        const list = withCreatedDiscredit([draft], incoming);
+        expect(list).toEqual([incoming, draft]);
+        expect(list.filter(({ id }) => id !== draft.id)).toEqual([incoming]);
     });
 
-    it('matches by content, so two pending discredits each find their own copy', () => {
-        const late = item(tempDiscreditId(), 'Late', 5);
-        const absent = item(tempDiscreditId(), 'Absent', 10);
-        const afterAbsent = withCreatedDiscredit([absent, late], item('r2', 'Absent', 10));
-        expect(withCreatedDiscredit(afterAbsent, item('r1', 'Late', 5)).map((d) => d.id)).toEqual(['r2', 'r1']);
-    });
-
-    it('puts a discredit from another device at the top, once', () => {
-        const list = [item('old', 'Absent')];
-        const once = withCreatedDiscredit(list, item('new', 'Late'));
-        expect(once.map((d) => d.id)).toEqual(['new', 'old']);
-        expect(withCreatedDiscredit(once, item('new', 'Late'))).toBe(once);
+    it('adds a saved discredit only once when both socket and HTTP responses arrive', () => {
+        const created = item('saved', 'Late');
+        const list = withCreatedDiscredit([item('old', 'Absent')], created);
+        expect(list.map(({ id }) => id)).toEqual(['saved', 'old']);
+        expect(withCreatedDiscredit(list, created)).toBe(list);
     });
 });

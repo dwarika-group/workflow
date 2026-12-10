@@ -106,7 +106,7 @@ A *punch* is one attendance record, for example a fingerprint scan on a device. 
 
 See Chapter 3.4 for how these figures are averaged and scored.
 
-A report shows the data as it was at the moment you generated it. Saving your private note keeps the report open. Generate the report again to pick up newer task or attendance activity.
+The report refreshes when relevant task or attendance records change, including when an attendance device is renamed or removed. Saving your private note keeps the report open.
 
 # Chapter 3 — How the Score Is Calculated
 

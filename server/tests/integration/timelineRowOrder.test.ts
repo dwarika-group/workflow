@@ -65,15 +65,17 @@ async function seedReceivings() {
 }
 
 const listings = async (projectId: string, receivingId: string, order: string) => {
-    const pick = async (blueprintId: string | undefined, year: number | null) => {
-        const { blueprints } = await fetchTimelineRows(projectId, blueprintId, 1, true, null, order, year);
+    const pick = async (blueprintId: string | undefined, year?: string) => {
+        const { blueprints } = year
+            ? await queryTimelineRows(projectId, year, blueprintId, 1, order)
+            : await fetchTimelineRows(projectId, blueprintId, 1, true, null, order);
         return blueprints.find((b) => b.blueprint_id === receivingId)!.rows.map((r) => r.id);
     };
     return {
-        wholeProject: await pick(undefined, null),
-        wholeProjectThisYear: await pick(undefined, 2026),
-        receivingOnly: await pick(receivingId, null),
-        receivingOnlyThisYear: await pick(receivingId, 2026),
+        wholeProject: await pick(undefined),
+        wholeProjectThisYear: await pick(undefined, '2026'),
+        receivingOnly: await pick(receivingId),
+        receivingOnlyThisYear: await pick(receivingId, '2026'),
     };
 };
 
@@ -87,11 +89,11 @@ const everyListing = (ids: string[]) => ({
 describe('timeline row order', () => {
     it('refreshes cached pages after row removal even if an older read fills its cache late', async () => {
         const s = await seedReceivings();
-        const initial = await fetchTimelineRows(s.projectId, s.receivingId);
+        const initial = await fetchTimelineRows(s.projectId, s.receivingId, 1, true, null, 'NEWEST');
         const initialSearch = await queryTimelineRows(s.projectId, ' 1 ', s.receivingId);
         const keys = await scanKeys(`chainlists:timeline:${s.projectId}:list:*`);
         const listKey = keys.find((key) => !key.includes(':search:'))!;
-        const searchKey = keys.find((key) => key.endsWith(':search:1'))!;
+        const searchKey = keys.find((key) => key.includes(':search:'))!;
         expect(JSON.parse((await redis.get(listKey))!).data).toEqual(JSON.parse(JSON.stringify(initial)));
         expect(JSON.parse((await redis.get(searchKey))!).data).toEqual(JSON.parse(JSON.stringify(initialSearch)));
         const outsider = await createEmployee(scope, 'timeline cache outsider');
@@ -100,16 +102,16 @@ describe('timeline row order', () => {
         });
 
         await expect(
-            queryTimelineRows(s.projectId, '1', s.receivingId, 1, 'NEWEST', null, false, outsider.id),
+            queryTimelineRows(s.projectId, '1', s.receivingId, 1, 'NEWEST', false, outsider.id),
         ).rejects.toMatchObject({ code: 403 });
 
         await removeRow(s.latest);
         await redis.set(listKey, JSON.stringify(initial), 'EX', 60);
         await redis.set(searchKey, JSON.stringify(initialSearch), 'EX', 60);
 
-        const refreshed = await fetchTimelineRows(s.projectId, s.receivingId);
+        const refreshed = await fetchTimelineRows(s.projectId, s.receivingId, 1, true, null, 'NEWEST');
         expect(refreshed.blueprints[0]!.rows.map((row) => row.id)).toEqual([s.orderTwo, s.middle, s.earliest]);
-        const refreshedSearch = await queryTimelineRows(s.projectId, '1', s.receivingId);
+        const refreshedSearch = await queryTimelineRows(s.projectId, '1', s.receivingId, 1, 'NEWEST');
         expect(refreshedSearch.blueprints[0]!.rows.map((row) => row.id)).toEqual([s.middle, s.earliest]);
     });
 

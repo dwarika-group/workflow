@@ -1,19 +1,17 @@
+import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
 import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
-import { redis, scanKeys, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
+import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { matchesSearch, searchKeywords } from 'util/search.util';
 import { EMPTY_PAGE, paginateRows } from 'util/list.util';
 import { REDIS_TTL, PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from './projects.constants';
-import { findLinkEdges } from 'modules/pipelines/blueprints/blueprints.model';
 import { invalidateBlueprint } from 'modules/pipelines/blueprints/blueprints.service';
-import { buildFamilyGraph, findReachableIds } from 'modules/chainlists/timeline/timeline.reachability';
 import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
 import {
     PROJECTS_ALL_KEY,
     PUBLIC_FORM_PROJECTS_REVISION_KEY,
     TIMELINE_PROJECT_REVISION_KEY,
-    WORKSPACE_INVALIDATE_PATTERN,
     WORKSPACE_TASK_KEY,
 } from 'modules/chainlists/timeline/timeline.constants';
 import {
@@ -52,19 +50,10 @@ import { shapeProject } from './projects.view';
 import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
 import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 
-const invalidateWorkspaceCaches = async (blueprintIds: string[]): Promise<void> => {
-    const uniqueIds = [...new Set(blueprintIds)];
-    if (uniqueIds.length === 0) return;
-    const edges = await findLinkEdges();
-    const graph = buildFamilyGraph(edges);
-    const familyIds = new Set(uniqueIds.flatMap((id) => findReachableIds(graph, id)));
-    const keyLists = await Promise.all([...familyIds].map((id) => scanKeys(WORKSPACE_INVALIDATE_PATTERN(id))));
-    const keys = keyLists.flat();
-    if (keys.length > 0) await redis.del(...keys);
-};
+const invalidateWorkspaceCaches = () => redis.del(WORKSPACE_REVISION_KEY);
 
 export const invalidateProject = () =>
-    redis.del(PROJECT_LIST_REVISION_KEY, PROJECTS_ALL_KEY, REMINDER_CHAINLIST_REVISION);
+    redis.del(PROJECT_LIST_REVISION_KEY, PROJECTS_ALL_KEY, REMINDER_CHAINLIST_REVISION, WORKSPACE_REVISION_KEY);
 
 export const broadcastProjectUpdate = async (id: string): Promise<void> => {
     await invalidateProject();
@@ -171,7 +160,7 @@ export const updateProject = async (
     await Promise.all([redis.del(REPEATING_LIST_REVISION_KEY, PUBLIC_FORM_PROJECTS_REVISION_KEY), invalidateProject()]);
     const taskIds = await findTaskIdsByProject(id);
     await Promise.all([
-        invalidateWorkspaceCaches([existing.blueprint_id]),
+        invalidateWorkspaceCaches(),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
     ]);
     await refreshPublicForms({ projectIds: [id] });
@@ -203,14 +192,13 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult> =>
     const formFileUrls = rows.flatMap((row) => formAttachmentUrls(row.form_data));
 
     const taskIds = rows.flatMap((row) => row.tasks.map((t) => t.id));
-    const blueprintIds = [...new Set(rows.map((row) => row.blueprint_id))];
 
     await Promise.all([deleteAllChainlistFiles('task', taskFileUrls), deleteAllChainlistFiles('form', formFileUrls)]);
 
     const remaining = await countProjectsByBlueprint(existing.blueprint_id);
     await Promise.all([
         invalidateBlueprint(),
-        invalidateWorkspaceCaches(blueprintIds),
+        invalidateWorkspaceCaches(),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
     ]);
     await refreshPublicForms({ projectIds: [id] });

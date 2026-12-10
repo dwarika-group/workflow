@@ -5,9 +5,9 @@ import { ConfirmDialog, EmployeePicker, OptionPicker, TooltipButton } from 'comp
 import { APP_SPACING } from 'config/theme';
 import { actionIconBoxSx } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { useConfirmAction } from '../hooks/useConfirmAction';
-import { EVERYONE, EVERYONE_LABEL, toDoerChoice } from '../utility/doerChoice';
-import type { DoerPick } from '../utility/doerChoice';
+import { useConfirmAction } from 'features/chainlists/shared/hooks/useConfirmAction';
+import { EVERYONE, EVERYONE_LABEL, toDoerChoice } from 'features/chainlists/shared/utility/doerChoice';
+import type { DoerPick } from 'features/chainlists/shared/utility/doerChoice';
 import type { DoerChoice } from './Task.types';
 
 export function DoerChoiceControls({

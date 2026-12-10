@@ -866,6 +866,7 @@ model ChainlistRow {
 
     @@index([project_id, serial_number])
     @@index([blueprint_id, project_id, serial_number])
+    @@index([project_id, blueprint_id, serial_number, created_at, id], map: "ChainlistRow_timeline_page_idx")
 
     @@allow('all', auth() != null)
 }
@@ -899,6 +900,8 @@ model ChainlistRowTask {
     @@index([step_id])
     @@index([doer_id, cancelled_at, planned_at])
     @@index([blueprint_id, completed_at, cancelled_at, planned_at])
+    @@index([doer_id, completed_at, cancelled_at, planned_at], map: "ChainlistRowTask_workspace_doer_idx")
+    @@index([step_id, completed_at, cancelled_at, planned_at], map: "ChainlistRowTask_workspace_step_idx")
 
     @@allow('all', auth() != null)
 }

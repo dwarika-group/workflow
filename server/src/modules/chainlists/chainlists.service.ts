@@ -1,3 +1,4 @@
+import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config/cache.config';
@@ -847,7 +848,10 @@ export const updateTaskRemarks = async (
     if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
 
     const task = await saveTaskRemarks(taskId, remarks.trim() || null);
-    await Promise.all([redis.del(WORKSPACE_TASK_KEY(taskId)), invalidateTimeline(existing.project_id)]);
+    await Promise.all([
+        redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
+        invalidateTimeline(existing.project_id),
+    ]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
 
@@ -891,7 +895,10 @@ export const addTaskAttachments = async (
         throw e;
     }
 
-    await Promise.all([redis.del(WORKSPACE_TASK_KEY(taskId)), invalidateTimeline(existing.project_id)]);
+    await Promise.all([
+        redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
+        invalidateTimeline(existing.project_id),
+    ]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
 
@@ -910,7 +917,7 @@ export const removeTaskAttachment = async (
         return attachments.filter((a) => a.type === 'location' || a.url !== url);
     });
     await Promise.all([
-        redis.del(WORKSPACE_TASK_KEY(taskId)),
+        redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
         changed && invalidateTimeline(existing.project_id),
         changed && deleteChainlistFile('task', type, parseChainlistFilename(url)),
     ]);
@@ -941,6 +948,7 @@ export const removeRowAttachment = async (
     await Promise.all([
         row.tasks.length > 0 && redis.del(...row.tasks.map((t) => WORKSPACE_TASK_KEY(t.id))),
         changed && invalidateTimeline(row.project_id),
+        changed && redis.del(WORKSPACE_REVISION_KEY),
         changed && deleteAllChainlistFiles('form', [url]),
     ]);
     return { project_id: row.project_id, blueprint_id: row.blueprint_id, row: shapeRow(row) };

@@ -22,15 +22,15 @@ export const TIMELINE_LIST_KEY = (
     projectId: string,
     blueprintId: string | undefined,
     order: string,
-    year: number | null,
+    visibleBlueprintIds: readonly string[],
     page: number,
     blueprintRevision: string,
     projectRevision: string,
 ): string =>
-    `chainlists:timeline:${projectId}:list:${blueprintId ?? 'all'}:${order}:${year ?? 'all'}:${page}:${blueprintRevision}:${projectRevision}`;
+    `chainlists:timeline:${projectId}:list:${blueprintId ?? 'all'}:${order}:${visibleBlueprintIds.join(',')}:${page}:${blueprintRevision}:${projectRevision}`;
 
-export const TIMELINE_SEARCH_KEY = (listKey: string, term: string): string =>
-    `${listKey}:search:${encodeSearchCacheTerm(term)}`;
+export const TIMELINE_SEARCH_KEY = (listKey: string, terms: readonly string[], peopleRevision: string): string =>
+    `${listKey}:search:${peopleRevision}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
 export const TIMELINE_LIST_TTL = 60;
 
 export const PUBLIC_FORM_PROJECTS_REVISION_KEY = 'chainlists:form:projects:revision';
@@ -46,7 +46,6 @@ export const PUBLIC_FORM_DEFINITION_KEY = (blueprintId: string, revision: string
     `chainlists:form:${blueprintId}:definition:${revision}`;
 
 export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}:v5`;
-export const WORKSPACE_INVALIDATE_PATTERN = (blueprintId: string): string => `chainlists:workspace:*:${blueprintId}:*`;
 
 export { REDIS_TTL, PAGE_SIZE };
 

@@ -1,4 +1,5 @@
-import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
+import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
+import { chainlistDateTokens } from '@shared/chainlist-search';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
@@ -7,6 +8,7 @@ import {
     getCachedTimelineRows,
     cacheTimelineRows,
     cacheTimelineRow,
+    patchCachedTimelinePoint,
     removeCachedTimelineRow,
     reconcileCachedTimelineRows,
 } from './TimelineView.cache';
@@ -25,6 +27,7 @@ import {
     ChainlistTimelineService,
     TimelineUnavailableError,
 } from 'features/chainlists/shared/service/ChainlistTimelineService';
+import { enqueueStepEdit } from 'features/chainlists/shared/utility/undoStepEdit';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { syncFileCache, primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
 import { queueFileRemoval } from 'features/chainlists/shared/utility/removedFiles';
@@ -108,13 +111,24 @@ const applySearchRowUpsert = (
     blueprintId: string,
     row: TaskRow,
     query: string,
-    { order, year }: TimelineViewModelInput['filters'],
+    order: TimelineViewModelInput['filters']['order'],
+    peopleFields: (string | undefined | null)[],
 ): Record<string, RowsBucket> => {
     const bucket = prev[blueprintId];
     if (!bucket || !query) return prev;
-    const matches = matchesSearch(searchKeywords(query), row.serial_number, ...row.form_data.map(({ data }) => data));
+    const matches = matchesChecklistSearch(checklistSearchKeywords(query), [
+        row.serial_number,
+        ...row.form_data.map(({ data }) => data),
+        chainlistDateTokens(row.created_at, import.meta.env.VITE_TIMEZONE),
+        ...row.points.flatMap((point) => [
+            chainlistDateTokens(point.planned_at, import.meta.env.VITE_TIMEZONE),
+            chainlistDateTokens(point.resolved_at, import.meta.env.VITE_TIMEZONE),
+            point.remarks,
+        ]),
+        peopleFields,
+    ]);
     const exists = bucket.rows.some((r) => r.id === row.id);
-    if (!matches || (year && new Date(row.created_at).getUTCFullYear() !== year)) {
+    if (!matches) {
         return exists
             ? { ...prev, [blueprintId]: { ...bucket, rows: bucket.rows.filter((r) => r.id !== row.id) } }
             : prev;
@@ -150,6 +164,21 @@ export function useTimelineViewModel({
     const removedFiles = useRemovedFiles();
     const { closedWeekdays, closedDates, leaveDates } = useCalendarContext();
     const { getEmployeeById } = useEmployeeContext();
+    const searchPeopleFields = useCallback(
+        (row: TaskRow, blueprintId: string) => {
+            const steps = blueprints.find(({ id }) => id === blueprintId)?.steps ?? [];
+            return row.points.flatMap((point) =>
+                (point.chosen_doer_id
+                    ? [point.chosen_doer_id]
+                    : (steps.find(({ id }) => id === point.step_id)?.doer_ids ?? [])
+                ).flatMap((id) => {
+                    const employee = getEmployeeById(id);
+                    return employee ? [employee.name, employee.designation, employee.department] : [];
+                }),
+            );
+        },
+        [blueprints, getEmployeeById],
+    );
     const officeCalendar = useMemo<OfficeCalendarInput>(
         () => ({ closedWeekdays, closedDates, leaveDates }),
         [closedWeekdays, closedDates, leaveDates],
@@ -205,7 +234,6 @@ export function useTimelineViewModel({
     const pendingDoerChoices = useIdSet();
     const markDoerChoicePending = pendingDoerChoices.add;
     const clearDoerChoicePending = pendingDoerChoices.remove;
-    const pendingRowTempIdsRef = useRef<string[]>([]);
     const pendingResolvesRef = useRef<Map<string, { cancelled: boolean; settle: () => void }>>(new Map());
     const fetchedProjectIdsRef = useRef<Set<string>>(new Set());
     const filtersRef = useRef(filters);
@@ -269,13 +297,15 @@ export function useTimelineViewModel({
                 setRowsByProject((prev) => (prev[projectId] ? prev : { ...prev, [projectId]: cachedBuckets })),
             );
         }
-        ChainlistTimelineService.listRows(projectId, filters.order, filters.year)
+        ChainlistTimelineService.listRows(projectId, filters.order)
             .then((blueprints) => {
+                if (filtersRef.current.order !== filters.order) return;
                 startTransition(() => setRowsByProject((prev) => ({ ...prev, [projectId]: toBucketMap(blueprints) })));
                 if (ownerIdRef.current) {
                     const ownerId = ownerIdRef.current;
                     for (const b of blueprints) {
-                        void reconcileCachedTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
+                        if (b.pagination.has_next) void cacheTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
+                        else void reconcileCachedTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
                         primeFileCache(b.rows.flatMap(collectRowFileUrls), ownerId);
                     }
                 }
@@ -287,64 +317,64 @@ export function useTimelineViewModel({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, selectedProjectId, selectedProject, enqueue, reconnectTick]);
 
-    const appliedFiltersRef = useRef({ order: filters.order, year: filters.year });
-    const applySearchRows = (ownerId: string | null, projectId: string, blueprints: BlueprintRows[]) => {
-        if (ownerIdRef.current !== ownerId) return;
-        if (ownerId) {
-            for (const { blueprint_id, rows } of blueprints) {
-                void cacheTimelineRows(ownerId, projectId, blueprint_id, rows);
-            }
-        }
-        setSearchResults(toBucketMap(blueprints));
+    const appliedFiltersRef = useRef(filters.order);
+    const searchRequestRef = useRef<symbol | null>(null);
+    const submitSearch = (projectId: string, query: string, order: 'NEWEST' | 'OLDEST') => {
+        const request = Symbol();
+        searchRequestRef.current = request;
+        void ChainlistTimelineService.searchRows(projectId, query, order)
+            .then((blueprints) => {
+                if (searchRequestRef.current === request && selectedProjectIdRef.current === projectId) {
+                    setSearchResults(toBucketMap(blueprints));
+                }
+            })
+            .catch((error) => {
+                if (searchRequestRef.current === request)
+                    enqueue({ message: failureMessage(error, 'Search request failed') });
+            });
     };
 
     useEffect(() => {
         const applied = appliedFiltersRef.current;
-        if (applied.order === filters.order && applied.year === filters.year) return;
-        appliedFiltersRef.current = { order: filters.order, year: filters.year };
+        if (applied === filters.order) return;
+        appliedFiltersRef.current = filters.order;
         if (page !== 'CHAINLISTS' || !selectedProjectId || !fetchedProjectIdsRef.current.has(selectedProjectId)) return;
         const projectId = selectedProjectId;
-        if (searchQuery) {
-            const ownerId = ownerIdRef.current;
-            ChainlistTimelineService.searchRows(projectId, searchQuery, filters.order, filters.year)
-                .then((blueprints) => applySearchRows(ownerId, projectId, blueprints))
-                .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
-            return;
-        }
-        ChainlistTimelineService.listRows(projectId, filters.order, filters.year)
+        if (searchQuery) submitSearch(projectId, searchQuery, filters.order);
+        ChainlistTimelineService.listRows(projectId, filters.order)
             .then((blueprints) => {
+                if (filtersRef.current.order !== filters.order) return;
                 startTransition(() => setRowsByProject((prev) => ({ ...prev, [projectId]: toBucketMap(blueprints) })));
                 if (ownerIdRef.current) {
                     const ownerId = ownerIdRef.current;
                     for (const b of blueprints) {
-                        void reconcileCachedTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
+                        if (b.pagination.has_next) void cacheTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
+                        else void reconcileCachedTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
                         primeFileCache(b.rows.flatMap(collectRowFileUrls), ownerId);
                     }
                 }
             })
             .catch((error: unknown) => handleListRowsFailure(projectId, error));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filters.order, filters.year]);
+    }, [filters.order]);
 
-    const searchRows = (q: string, order: 'NEWEST' | 'OLDEST', year: number | null) => {
+    const searchRows = (q: string, order: 'NEWEST' | 'OLDEST') => {
         if (!selectedProjectId) return;
         const trimmed = q.trim();
-        if (!trimmed) {
-            setSearchResults(null);
-            setSearchQuery('');
-            return;
-        }
+        searchRequestRef.current = null;
+        searchQueryRef.current = trimmed;
+        setSearchResults(null);
         setSearchQuery(trimmed);
-        const projectId = selectedProjectId;
-        const ownerId = ownerIdRef.current;
-        ChainlistTimelineService.searchRows(projectId, trimmed, order, year)
-            .then((blueprints) => applySearchRows(ownerId, projectId, blueprints))
-            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
+        if (trimmed) submitSearch(selectedProjectId, trimmed, order);
     };
 
+    const loadingMoreRef = useRef(new Set<string>());
     const loadMoreForBlueprint = async (projectId: string, blueprintId: string) => {
         const bucket = searchQuery ? searchResults?.[blueprintId] : rowsByProject[projectId]?.[blueprintId];
-        if (!bucket?.hasNext) return;
+        const requestKey = JSON.stringify([projectId, blueprintId, searchQuery, filters.order]);
+        if (!bucket?.hasNext || loadingMoreRef.current.has(requestKey)) return;
+        loadingMoreRef.current.add(requestKey);
+        const activeSearch = searchRequestRef.current;
         const ownerId = ownerIdRef.current;
         try {
             const result = searchQuery
@@ -354,22 +384,22 @@ export function useTimelineViewModel({
                       searchQuery,
                       bucket.page + 1,
                       filters.order,
-                      filters.year,
                   )
-                : await ChainlistTimelineService.listMoreRows(
-                      projectId,
-                      blueprintId,
-                      bucket.page + 1,
-                      filters.order,
-                      filters.year,
-                  );
+                : await ChainlistTimelineService.listMoreRows(projectId, blueprintId, bucket.page + 1, filters.order);
             const merged: RowsBucket = {
                 rows: mergeById(bucket.rows, result.rows),
                 page: result.pagination.current_page,
                 hasNext: result.pagination.has_next,
             };
-            if (ownerIdRef.current !== ownerId) return;
-            if (ownerId) void cacheTimelineRows(ownerId, projectId, blueprintId, result.rows);
+            if (
+                ownerIdRef.current !== ownerId ||
+                selectedProjectIdRef.current !== projectId ||
+                searchQueryRef.current !== searchQuery ||
+                (searchQuery && activeSearch !== searchRequestRef.current) ||
+                filtersRef.current.order !== filters.order
+            )
+                return;
+            if (!searchQuery && ownerId) void cacheTimelineRows(ownerId, projectId, blueprintId, result.rows);
             if (searchQuery) setSearchResults((prev) => (prev ? { ...prev, [blueprintId]: merged } : prev));
             else {
                 setRowsByProject((prev) => ({ ...prev, [projectId]: { ...prev[projectId], [blueprintId]: merged } }));
@@ -377,6 +407,8 @@ export function useTimelineViewModel({
             }
         } catch (error) {
             enqueue({ message: failureMessage(error, 'Failed to load more rows') });
+        } finally {
+            loadingMoreRef.current.delete(requestKey);
         }
     };
 
@@ -390,20 +422,21 @@ export function useTimelineViewModel({
         {
             'chainlists:timeline:row:create': ({ project_id, blueprint_id, row }) => {
                 if (!fetchedProjectIdsRef.current.has(project_id)) return;
-                const pendingTempIds = pendingRowTempIdsRef.current;
-                setRowsByProject((prev) => {
-                    const rows = prev[project_id]?.[blueprint_id]?.rows ?? [];
-                    const tempId = rows.some((r) => r.id === row.id)
-                        ? undefined
-                        : pendingTempIds.find((id) => rows.some((r) => r.id === id));
-                    if (tempId) rekeyPreview(rowFilesPreviewKey(tempId), rowFilesPreviewKey(row.id));
-                    return tempId
-                        ? replaceTempRow(prev, { project_id, blueprint_id, row }, tempId, filtersRef.current.order)
-                        : applyRowUpsert(prev, { project_id, blueprint_id, row }, filtersRef.current.order);
-                });
+                setRowsByProject((prev) =>
+                    applyRowUpsert(prev, { project_id, blueprint_id, row }, filtersRef.current.order),
+                );
                 if (project_id === selectedProjectIdRef.current) {
                     setSearchResults((prev) =>
-                        prev ? applySearchRowUpsert(prev, blueprint_id, row, searchQuery, filtersRef.current) : prev,
+                        prev
+                            ? applySearchRowUpsert(
+                                  prev,
+                                  blueprint_id,
+                                  row,
+                                  searchQuery,
+                                  filtersRef.current.order,
+                                  searchPeopleFields(row, blueprint_id),
+                              )
+                            : prev,
                     );
                 }
                 if (ownerIdRef.current) {
@@ -412,7 +445,10 @@ export function useTimelineViewModel({
                 }
             },
 
-            'chainlists:timeline:task:resolve': ({ project_id, tasks }) => {
+            'chainlists:timeline:task:resolve': ({ project_id, tasks, optimistic }) => {
+                if (!optimistic && project_id === selectedProjectIdRef.current && searchQueryRef.current) {
+                    submitSearch(project_id, searchQueryRef.current, filtersRef.current.order);
+                }
                 for (const t of tasks) {
                     const pending = pendingResolvesRef.current.get(t.id);
                     if (!pending) continue;
@@ -450,7 +486,7 @@ export function useTimelineViewModel({
                 if (project_id === selectedProjectIdRef.current) {
                     setSearchResults((prev) => (prev ? patchBuckets(prev) : prev));
                 }
-                if (ownerIdRef.current) {
+                if (!optimistic && ownerIdRef.current) {
                     const ownerId = ownerIdRef.current;
                     for (const { blueprintId, previous, row } of touched) {
                         void cacheTimelineRow(ownerId, project_id, blueprintId, row);
@@ -553,7 +589,16 @@ export function useTimelineViewModel({
                 });
                 if (project_id === selectedProjectIdRef.current) {
                     setSearchResults((prev) =>
-                        prev ? applySearchRowUpsert(prev, blueprint_id, row, searchQuery, filtersRef.current) : prev,
+                        prev
+                            ? applySearchRowUpsert(
+                                  prev,
+                                  blueprint_id,
+                                  row,
+                                  searchQuery,
+                                  filtersRef.current.order,
+                                  searchPeopleFields(row, blueprint_id),
+                              )
+                            : prev,
                     );
                 }
                 if (ownerIdRef.current) {
@@ -596,7 +641,7 @@ export function useTimelineViewModel({
                 }
             },
         },
-        [searchQuery],
+        [searchQuery, searchPeopleFields],
     );
 
     const formSettingsDialogForm: FormFieldConfig[] = useMemo(
@@ -616,15 +661,9 @@ export function useTimelineViewModel({
         : undefined;
     const rows = useMemo(() => {
         const listed = activeBucket?.rows ?? EMPTY_ROWS;
-        const shown = listed.filter(
-            (row) =>
-                !removedRows.has(row.id) &&
-                (!filters.year ||
-                    new Date(row.created_at).getUTCFullYear() === filters.year ||
-                    (!searchQuery && row.points.some((point) => point.planned_at && !point.resolution))),
-        );
+        const shown = listed.filter((row) => !removedRows.has(row.id));
         return withoutRemovedRowFiles(sortTimelineRows(shown, filters.order), removedFiles);
-    }, [activeBucket, filters.order, filters.year, removedRows, removedFiles, searchQuery]);
+    }, [activeBucket, filters.order, removedRows, removedFiles]);
     const rowsLoaded = activeBucket !== undefined;
     const rowsHasNextPage = activeBucket?.hasNext ?? false;
 
@@ -635,7 +674,6 @@ export function useTimelineViewModel({
             const blueprintId = selectedBlueprintId;
 
             const removeOptimisticRow = (tempId: string) => {
-                pendingRowTempIdsRef.current = pendingRowTempIdsRef.current.filter((t) => t !== tempId);
                 socket.emitLocal('chainlists:timeline:row:remove', {
                     id: tempId,
                     project_id: projectId,
@@ -701,7 +739,6 @@ export function useTimelineViewModel({
                     filtersRef.current.order,
                 ),
             );
-            pendingRowTempIdsRef.current.push(tempId);
             markRowPending(tempId);
             if (ownerIdRef.current) void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, optimisticRow);
             socket.emitLocal('chainlists:timeline:row:create', {
@@ -741,7 +778,6 @@ export function useTimelineViewModel({
             return {
                 confirm: (row: TaskRow) => {
                     clearRowPending(tempId);
-                    pendingRowTempIdsRef.current = pendingRowTempIdsRef.current.filter((t) => t !== tempId);
                     rekeyPreview(rowFilesPreviewKey(tempId), rowFilesPreviewKey(row.id));
                     setRowsByProject((prev) =>
                         replaceTempRow(
@@ -759,7 +795,8 @@ export function useTimelineViewModel({
                                       blueprintId,
                                       row,
                                       searchQueryRef.current,
-                                      filtersRef.current,
+                                      filtersRef.current.order,
+                                      searchPeopleFields(row, blueprintId),
                                   )
                                 : prev,
                         );
@@ -781,6 +818,7 @@ export function useTimelineViewModel({
             form,
             rowsByProject,
             blueprints,
+            searchPeopleFields,
             selectedProject?.name,
             markRowPending,
             clearRowPending,
@@ -802,71 +840,97 @@ export function useTimelineViewModel({
         setFormSubmitDialogOpen(true);
     };
 
-    const uploadTaskFiles = useCallback(
-        async (taskId: string, files: File[]) => {
-            if (!selectedProjectId || !selectedBlueprintId) return;
-            const projectId = selectedProjectId;
-            const blueprintId = selectedBlueprintId;
-            try {
-                const task = await ChainlistService.uploadTaskFilesGrouped(
-                    projectId,
-                    taskId,
-                    files,
-                    ownerIdRef.current,
+    const patchStepEdit = useCallback(
+        (
+            projectId: string,
+            blueprintId: string,
+            taskId: string,
+            changes: Partial<TaskPoint>,
+            persist = true,
+            expectedRemarks?: string | null,
+        ) => {
+            const apply = (bucket: RowsBucket) => ({
+                ...bucket,
+                rows: bucket.rows.map((row) =>
+                    row.points.some((point) => point.id === taskId)
+                        ? {
+                              ...row,
+                              points: row.points.map((point) =>
+                                  point.id === taskId &&
+                                  (expectedRemarks === undefined || point.remarks === expectedRemarks)
+                                      ? { ...point, ...changes }
+                                      : point,
+                              ),
+                          }
+                        : row,
+                ),
+            });
+            setRowsByProject((previous) => {
+                const bucket = previous[projectId]?.[blueprintId];
+                if (!bucket) return previous;
+                return { ...previous, [projectId]: { ...previous[projectId], [blueprintId]: apply(bucket) } };
+            });
+            if (selectedProjectIdRef.current === projectId) {
+                setSearchResults((previous) =>
+                    previous?.[blueprintId] ? { ...previous, [blueprintId]: apply(previous[blueprintId]) } : previous,
                 );
-                let updatedRow: TaskRow | undefined;
-                setRowsByProject((prev) => {
-                    const buckets = prev[projectId];
-                    const bucket = buckets?.[blueprintId];
-                    if (!bucket) return prev;
-                    const updatedRows = bucket.rows.map((row) => {
-                        if (!row.points.some((point) => point.id === task.id)) return row;
-                        updatedRow = {
-                            ...row,
-                            points: row.points.map((point) => (point.id === task.id ? task : point)),
-                        };
-                        return updatedRow;
-                    });
-                    return { ...prev, [projectId]: { ...buckets, [blueprintId]: { ...bucket, rows: updatedRows } } };
-                });
-                if (ownerIdRef.current && updatedRow)
-                    void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, updatedRow);
-            } catch (error) {
-                enqueue({ message: failureMessage(error, 'Failed to upload files') });
+            }
+            if (persist && ownerIdRef.current) {
+                void patchCachedTimelinePoint(ownerIdRef.current, projectId, blueprintId, taskId, changes);
             }
         },
-        [selectedProjectId, selectedBlueprintId, enqueue],
+        [selectedProjectIdRef],
+    );
+
+    const uploadTaskFiles = useCallback(
+        async (taskId: string, files: File[]) => {
+            if (!selectedProjectId || !selectedBlueprintId || files.length === 0) return;
+            const ownerId = ownerIdRef.current;
+            await enqueueStepEdit(
+                enqueue,
+                'Files will be uploaded',
+                async () => {
+                    const task = await ChainlistService.uploadTaskFilesGrouped(
+                        selectedProjectId,
+                        taskId,
+                        files,
+                        ownerId,
+                    );
+                    patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { attachments: task.attachments });
+                },
+                'Failed to upload files',
+            );
+        },
+        [selectedProjectId, selectedBlueprintId, enqueue, patchStepEdit],
     );
 
     const saveRemarks = useCallback(
-        async (taskId: string, remarks: string) => {
+        (taskId: string, remarks: string) => {
             if (!selectedProjectId || !selectedBlueprintId) return;
-            const projectId = selectedProjectId;
-            const blueprintId = selectedBlueprintId;
-            try {
-                const task = await ChainlistService.updateTaskRemarks(projectId, taskId, remarks);
-                let updatedRow: TaskRow | undefined;
-                setRowsByProject((prev) => {
-                    const buckets = prev[projectId];
-                    const bucket = buckets?.[blueprintId];
-                    if (!bucket) return prev;
-                    const updatedRows = bucket.rows.map((row) => {
-                        if (!row.points.some((point) => point.id === task.id)) return row;
-                        updatedRow = {
-                            ...row,
-                            points: row.points.map((point) => (point.id === task.id ? task : point)),
-                        };
-                        return updatedRow;
-                    });
-                    return { ...prev, [projectId]: { ...buckets, [blueprintId]: { ...bucket, rows: updatedRows } } };
-                });
-                if (ownerIdRef.current && updatedRow)
-                    void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, updatedRow);
-            } catch (error) {
-                enqueue({ message: failureMessage(error, 'Failed to save remarks') });
-            }
+            const existing = activeBucket?.rows.flatMap((row) => row.points).find((point) => point.id === taskId);
+            const next = remarks.trim() || null;
+            if (!existing || next === existing.remarks) return;
+            patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: next }, false);
+            enqueueStepEdit(
+                enqueue,
+                'Remarks will be updated',
+                async () => {
+                    const task = await ChainlistService.updateTaskRemarks(selectedProjectId, taskId, remarks);
+                    patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: task.remarks });
+                },
+                'Failed to save remarks',
+                () =>
+                    patchStepEdit(
+                        selectedProjectId,
+                        selectedBlueprintId,
+                        taskId,
+                        { remarks: existing.remarks },
+                        false,
+                        next,
+                    ),
+            );
         },
-        [selectedProjectId, selectedBlueprintId, enqueue],
+        [selectedProjectId, selectedBlueprintId, activeBucket, enqueue, patchStepEdit],
     );
 
     const removeRow = useCallback(
@@ -938,6 +1002,7 @@ export function useTimelineViewModel({
                 socket.emitLocal('chainlists:timeline:task:resolve', {
                     project_id: projectId,
                     tasks: [nextTask as unknown as SocketChainlistTask],
+                    optimistic: true,
                 });
 
             applyResolution(resolution);

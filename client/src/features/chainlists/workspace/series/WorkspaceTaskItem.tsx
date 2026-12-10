@@ -13,6 +13,7 @@ import { isTemporaryRowId } from 'features/chainlists/shared/utility/removedRows
 interface WorkspaceTaskItemProps {
     task: WorkspaceTask;
     canWrite: boolean;
+    persistExpansion: boolean;
     writeDisabled?: boolean;
     pendingDoerChoice?: DoerChoice;
     step: ChainlistStep | undefined;
@@ -30,6 +31,7 @@ interface WorkspaceTaskItemProps {
 export default memo(function WorkspaceTaskItem({
     task,
     canWrite,
+    persistExpansion,
     writeDisabled,
     pendingDoerChoice,
     step,
@@ -43,7 +45,7 @@ export default memo(function WorkspaceTaskItem({
     onChooseDoer,
     onRemoveRow,
 }: WorkspaceTaskItemProps) {
-    const { expanded, setExpanded } = useWorkspaceTaskExpanded(task.id);
+    const { expanded, setExpanded } = useWorkspaceTaskExpanded(task.id, persistExpansion);
 
     return (
         <ContentCard index={index} contentSx={{ p: 0, '&:last-child': { pb: 0 } }}>

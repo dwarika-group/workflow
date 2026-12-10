@@ -8,14 +8,14 @@ Chainlists has a tab bar along the bottom with two tabs: **Workspace** and **Tim
 
 A count badge on a tab shows what is waiting for you:
 
-| Tab | What the badge counts |
-| --- | --- |
-| **Workspace** | The number of tasks listed |
-| **Timeline** | The number of active steps you can act on in what that tab is showing |
+| Tab           | What the badge counts                                                 |
+| ------------- | --------------------------------------------------------------------- |
+| **Workspace** | The number of tasks listed                                            |
+| **Timeline**  | The number of active steps you can act on in what that tab is showing |
 
-| Tab | What it is |
-| --- | --- |
-| **Timeline** | Where you follow one project. Pick a project to see every submission laid out step by step, and resolve each step when it is due. Chapters 2 to 8 cover this tab. |
+| Tab           | What it is                                                                                                                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Timeline**  | Where you follow one project. Pick a project to see every submission laid out step by step, and resolve each step when it is due. Chapters 2 to 8 cover this tab.                  |
 | **Workspace** | A personal view, across all blueprints, of everything assigned to you. You do not need to open each project's Timeline to find your work. the **Workspace** guide covers this tab. |
 
 About Timeline tabs:
@@ -44,18 +44,18 @@ Good to know:
 
 Which projects you can pick depends on your access:
 
-| Your access | Projects you see |
-| --- | --- |
-| Write access to Chainlists | Every project |
-| No write access | Only projects that include you (see the next table) |
+| Your access                | Projects you see                                    |
+| -------------------------- | --------------------------------------------------- |
+| Write access to Chainlists | Every project                                       |
+| No write access            | Only projects that include you (see the next table) |
 
 Without write access, it depends on the project's **Doer Access**:
 
-| Project's Doer Access | You see it if |
-| --- | --- |
-| **Everyone** | You are a doer on at least one step in its chain |
-| **Blacklist** | You are a doer on at least one step in its chain, and you are not on its list |
-| **Whitelist** | You are on its list. You still need to be a doer on at least one step in the chain to see its entries |
+| Project's Doer Access | You see it if                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Everyone**          | You are a doer on at least one step in its chain                                                      |
+| **Blacklist**         | You are a doer on at least one step in its chain, and you are not on its list                         |
+| **Whitelist**         | You are on its list. You still need to be a doer on at least one step in the chain to see its entries |
 
 Doer Access is set when the project is modified in Pipelines. If it changes while you use the app:
 
@@ -87,14 +87,14 @@ A row created by a repeating schedule has two answers of its own: **Frequency** 
 
 ## 3.1 Step Card Types
 
-| Card | What it is |
-| --- | --- |
-| **Future** | An empty, dashed placeholder. It becomes active once the chain reaches it. |
-| **Normal** | An active or resolved step. It shows the planned time (day/month and time) and a **Status** field. It also shows any extras the step allows. These are a remarks box, **Preview** and **Upload** buttons, and the chosen **Doer** on a Choose Doer step. A distributed step shows **Everyone** under **Doers** instead (Chapter 5). |
-| **Utility** | A step with Utility Mode on (see the Pipelines guide). It can show remarks, form links or **Preview** and **Upload** buttons, depending on the step settings. It has no timestamps and no **Status** field. It completes itself and never blocks the chain. Its doers can still use its enabled tools afterwards. |
-| **Link** | Stands for a Link step (see the Pipelines guide). Details are below. |
-| **Pending Assignment** | A Choose Doer step that the chain has just reached. It still needs a doer to be picked (Chapter 5). |
-| **Skipped** | A Choose Doer step that was skipped instead of assigned. Also any step that a **Continue (Jump)** bypassed on its way to a later step (Chapter 4). Also a step added to the blueprint after the entry had already moved past it or finished. |
+| Card                   | What it is                                                                                                                                                                                                                                                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Future**             | An empty, dashed placeholder. It becomes active once the chain reaches it.                                                                                                                                                                                                                                                          |
+| **Normal**             | An active or resolved step. It shows the planned time (day/month and time) and a **Status** field. It also shows any extras the step allows. These are a remarks box, **Preview** and **Upload** buttons, and the chosen **Doer** on a Choose Doer step. A distributed step shows **Everyone** under **Doers** instead (Chapter 5). |
+| **Utility**            | A step with Utility Mode on (see the Pipelines guide). It can show remarks, form links or **Preview** and **Upload** buttons, depending on the step settings. It has no timestamps and no **Status** field. It completes itself and never blocks the chain. Its doers can still use its enabled tools afterwards.                   |
+| **Link**               | Stands for a Link step (see the Pipelines guide). Details are below.                                                                                                                                                                                                                                                                |
+| **Pending Assignment** | A Choose Doer step that the chain has just reached. It still needs a doer to be picked (Chapter 5).                                                                                                                                                                                                                                 |
+| **Skipped**            | A Choose Doer step that was skipped instead of assigned. Also any step that a **Continue (Jump)** bypassed on its way to a later step (Chapter 4). Also a step added to the blueprint after the entry had already moved past it or finished.                                                                                        |
 
 **The Link card**
 
@@ -102,19 +102,19 @@ It has a strip you can scroll sideways. Next to it is a rotated counter. What th
 
 With Independent Form **off**:
 
-| Part | What it shows |
-| --- | --- |
+| Part        | What it shows                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------- |
 | **Counter** | A `done/total` fraction. It counts how many of the spawned row's own steps are resolved so far. |
-| **Strip** | Shows no field data. Always reads "No response yet." |
+| **Strip**   | Shows no field data. Always reads "No response yet."                                            |
 
 If the Link step has **Forward Uploads** on, open the linked entry’s Start card preview to see files copied from the parent’s earlier steps alongside the files from its Start form. The linked entry keeps its copies if you later replace or remove the originals, or delete the parent entry.
 
 With Independent Form **on**:
 
-| Part | What it shows |
-| --- | --- |
-| **Counter** | `NX` (for example `3X`). It is the number of rows in the target blueprint that share this row's serial number. |
-| **Strip** | Lists the spawned row's own field values. Every `number` field is summed across every row that shares its serial number. Reads "No response yet." until the first such row exists. |
+| Part        | What it shows                                                                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Counter** | `NX` (for example `3X`). It is the number of rows in the target blueprint that share this row's serial number.                                                                     |
+| **Strip**   | Lists the spawned row's own field values. Every `number` field is summed across every row that shares its serial number. Reads "No response yet." until the first such row exists. |
 
 Also:
 
@@ -131,21 +131,21 @@ Also:
 
 **The step-chain header** at the top shows each step's:
 
-| Part | What it shows |
-| --- | --- |
-| Number and name | The step's number and name |
-| Duration chip | The duration. For Link steps it shows a **Sync** or **Async** chip. For utility steps it shows **Async**. |
-| Doers chip | The first doer's name plus "+ N others" (you come first if you are one of them). **Unassigned** when the step has no doers. **System** for a Link step. Hover to see each doer’s full name, designation, photo and activity status. |
+| Part            | What it shows                                                                                                                                                                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Number and name | The step's number and name                                                                                                                                                                                                          |
+| Duration chip   | The duration. For Link steps it shows a **Sync** or **Async** chip. For utility steps it shows **Async**.                                                                                                                           |
+| Doers chip      | The first doer's name plus "+ N others" (you come first if you are one of them). **Unassigned** when the step has no doers. **System** for a Link step. Hover to see each doer’s full name, designation, photo and activity status. |
 
 ## 3.2 Reading a Resolved Step
 
 Once a normal step is resolved, its card shows a timestamp with a mark:
 
-| Mark | Meaning |
-| --- | --- |
-| Green check | Completed on time |
+| Mark        | Meaning                          |
+| ----------- | -------------------------------- |
+| Green check | Completed on time                |
 | Amber check | Completed after its planned time |
-| Red cross | Marked as not done |
+| Red cross   | Marked as not done               |
 
 ## 3.3 Scrolling, Searching and Filtering
 
@@ -164,20 +164,13 @@ You can select and copy the text in the Start card and in Link steps that have I
 **Searching**
 
 - Select a project to enable **Search timeline…**. An empty Timeline tab shows **Search is unavailable…**.
-- Each search word can match the entry’s serial number or any of its answers. Capital letters do not matter.
+- All terms must match. Search by serial number, answers, remarks, date or year (such as `2026`), or a doer’s name, designation or department. Use double quotes to search for a phrase such as `"night shift"`.
 - It lists only the matching entries for the blueprint tab you are on. Clear the search to see everything again.
 - Search terms can be up to 50 characters.
 
-**Filtering**
+**Sort order**
 
-The filter button opens **Filter results**.
-
-| Filter | What it does |
-| --- | --- |
-| **Order** | **Newest** (highest serial number first, the default) or **Oldest**. Entries with the same serial number are sorted by when they were created, in the same direction. |
-| **Year** | Starts as the current year. It keeps entries created in that year, plus any entry from another year that still has an active step waiting to be resolved. This way, unfinished work never drops out of view. |
-
-While you are searching, Year is applied strictly. Only entries created in that year are matched.
+Use the sort icon in the search bar to switch between **Oldest** and **Newest**. The order applies to lists and search results. Timeline sorts by serial number, then by when the entry was created. Scroll to load more entries.
 
 ## 3.4 Removing an Entry
 
@@ -207,10 +200,10 @@ What to know:
 
 On a step you are the doer for, set the **Status** field:
 
-| Status | Meaning |
-| --- | --- |
+| Status  | Meaning              |
+| ------- | -------------------- |
 | **Yes** | The step is complete |
-| **No** | The step is not done |
+| **No**  | The step is not done |
 
 The step's **File Upload** setting may be **Block Yes**, **Block No** or **Block Both** (see the Pipelines guide). Then the matching option is disabled in the Status picker. It is not removed. It unlocks automatically once at least one file is attached.
 
@@ -221,11 +214,11 @@ If the step allows file uploads:
 - The **Upload** button lets you attach files.
 - The **Preview** button lets you review what is attached so far.
 
-| Limit | Value |
-| --- | --- |
-| Files per step | Up to 10 in total |
-| Photos (JPEG, PNG, WebP, HEIC/HEIF) | Up to 10MB each |
-| PDFs | Up to 100MB each |
+| Limit                               | Value             |
+| ----------------------------------- | ----------------- |
+| Files per step                      | Up to 10 in total |
+| Photos (JPEG, PNG, WebP, HEIC/HEIF) | Up to 10MB each   |
+| PDFs                                | Up to 100MB each  |
 
 More about files:
 
@@ -239,7 +232,7 @@ If the step has **Doer Remarks** turned on, its card has a remarks box. It reads
 
 - The step's doer can click in and type, up to 300 characters of plain text.
 - The doer can do this even after the step is resolved.
-- What they write is saved automatically when they click out of the box.
+- Click outside the box to save. Use **Undo** to restore the previous remark.
 - Everyone else sees it read-only.
 
 **Location**
@@ -255,13 +248,13 @@ If the step has **Record Location** turned on:
 
 It depends on the step's **Yes Action** and **No Action**. They were set when the step was designed (see the Pipelines guide).
 
-| Action | What it does |
-| --- | --- |
-| **Continue (Next)** | Moves the chain to the very next step |
-| **Continue (Jump)** | Moves the chain straight to a specific later step chosen when the blueprint was designed. Everything in between shows as **Skipped** (3.1), not **Future**. |
+| Action               | What it does                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Continue (Next)**  | Moves the chain to the very next step                                                                                                                                                                                                                                                                                                                                                         |
+| **Continue (Jump)**  | Moves the chain straight to a specific later step chosen when the blueprint was designed. Everything in between shows as **Skipped** (3.1), not **Future**.                                                                                                                                                                                                                                   |
 | **Previous (Purge)** | Sends the entry back to the step before. Both steps and any utility steps between them are reset. Purging clears timestamps, Yes or No decisions, doer selections, remarks, location and uploaded files for the affected steps. The previous step is planned again, or waits for a new doer pick if it uses Choose Doer. This step waits for it, unless the previous step runs in Async Mode. |
-| **Restart** options | Either wipe the current submission back to step 1 (discarding the files and remarks on its steps), or create a duplicate alongside it |
-| **Stop** | Leaves the chain where it is |
+| **Restart** options  | Either wipe the current submission back to step 1 (discarding the files and remarks on its steps), or create a duplicate alongside it                                                                                                                                                                                                                                                         |
+| **Stop**             | Leaves the chain where it is                                                                                                                                                                                                                                                                                                                                                                  |
 
 If you are not sure which applies, ask whoever designed the blueprint.
 
@@ -269,14 +262,16 @@ If you are not sure which applies, ask whoever designed the blueprint.
 
 Most actions in Chainlists do not reach the server straight away. The app shows the change at once, with a toast that has an **Undo** button and a countdown.
 
-| Action | Toast message |
-| --- | --- |
-| Resolving a step | "Step will be updated" |
+| Action                                    | Toast message                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| Resolving a step                          | "Step will be updated"                                                      |
+| Editing remarks                           | "Remarks will be updated"                                                   |
+| Uploading files                           | "Files will be uploaded"                                                    |
 | Choosing a doer, distributing or skipping | "Doer will be assigned" / "Doers will be assigned" / "Step will be skipped" |
-| Submitting with **Form submit** | "Form will be submitted" |
-| Removing an entry | "Entry will be deleted" |
-| Removing a photo or document | "Photo will be removed" / "Document will be removed" |
-| Saving **Form settings** | "Form will be updated" |
+| Submitting with **Form submit**           | "Form will be submitted"                                                    |
+| Removing an entry                         | "Entry will be deleted"                                                     |
+| Removing a photo or document              | "Photo will be removed" / "Document will be removed"                        |
+| Saving **Form settings**                  | "Form will be updated"                                                      |
 
 You have a **30-second undo window**.
 
@@ -290,7 +285,7 @@ If the server refuses the change (for example because of the entry limit in 7.1)
 - The change is rolled back and a toast explains why.
 - This works the same way in Timeline and in Workspace.
 
-Uploading files and saving remarks happen immediately. They cannot be undone.
+Uploads and remark edits also have an Undo window. Undo cancels a pending upload or restores the previous remark.
 
 # Chapter 5 — Choosing a Doer
 
@@ -306,19 +301,19 @@ Picking a doer or selecting **Everyone** opens the undo window immediately (4.1)
 
 After that:
 
-| Choice | Result |
-| --- | --- |
-| A doer is assigned | The step appears in their Workspace. The previous step’s doer can still change the selection until the step has a Yes or No decision. |
+| Choice                  | Result                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A doer is assigned      | The step appears in their Workspace. The previous step’s doer can still change the selection until the step has a Yes or No decision.                                                 |
 | You select **Everyone** | The Doer field shows **Everyone**. The step appears in each doer’s Workspace. Any listed doer can answer it, and the previous step’s doer can still choose a specific person or skip. |
-| You skip | The step shows as **Skipped**. What happens next is the step's **Skip Action**. By default the chain carries on to the next step. |
+| You skip                | The step shows as **Skipped**. What happens next is the step's **Skip Action**. By default the chain carries on to the next step.                                                     |
 
 Only whoever did the step before can choose. Write access to Chainlists does not grant it.
 
-| The step before | Who chooses |
-| --- | --- |
-| Had a doer picked for it | Only that person |
-| Was distributed, or has fixed doers | Any of its doers |
-| Was skipped | Whoever did the step before that one |
+| The step before                     | Who chooses                          |
+| ----------------------------------- | ------------------------------------ |
+| Had a doer picked for it            | Only that person                     |
+| Was distributed, or has fixed doers | Any of its doers                     |
+| Was skipped                         | Whoever did the step before that one |
 
 - If the chain jumped here, it is whoever did the step that jumped.
 - Utility steps in between are passed over.
@@ -337,9 +332,9 @@ Some blueprints link out to others, using Link steps built in Pipelines. For suc
 
 Which tabs you see:
 
-| Your access | Tabs you see |
-| --- | --- |
-| Write access | A tab for every blueprint in the chain |
+| Your access     | Tabs you see                                                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Write access    | A tab for every blueprint in the chain                                                                                                                                         |
 | No write access | Every tab, if you are a doer on at least one step anywhere in the chain. This is true even for blueprints you are not a doer on. If you are not a doer anywhere, you see none. |
 
 A linked blueprint whose Link step has **Independent Form** on has its own submission form. So **Form submit** and **Form settings** are also available on its tab (Chapter 7).
@@ -350,12 +345,12 @@ Open the options menu on the project card. What you see depends on your access a
 
 - **Select project** — always available. It switches to a different project (Chapter 2).
 - **Form submit** — lets you fill in the blueprint's form yourself to start a new timeline row.
-  - It is available only on the project's main blueprint tab. The exception is a linked blueprint's tab whose Link step has **Independent Form** on. That blueprint then has its own form.
-  - **Accept Internal Responses** controls whether the dialog displays the form and accepts a submission. When responses are off, the dialog shows “Form is not accepting responses.” The same rule applies from Timeline, Feedbacks and step links.
+    - It is available only on the project's main blueprint tab. The exception is a linked blueprint's tab whose Link step has **Independent Form** on. That blueprint then has its own form.
+    - **Accept Internal Responses** controls whether the dialog displays the form and accepts a submission. When responses are off, the dialog shows “Form is not accepting responses.” The same rule applies from Timeline, Feedbacks and step links.
 - **Form settings** — switches the internal and external submission paths on or off, and manages the project's public form (Chapter 8).
-  - It is available on the same tabs as **Form submit**.
-  - You need write access to Chainlists, or you must be a doer on at least one step anywhere in the project's chain.
-  - It is greyed out while a change you just saved is still in its undo window (4.1).
+    - It is available on the same tabs as **Form submit**.
+    - You need write access to Chainlists, or you must be a doer on at least one step anywhere in the project's chain.
+    - It is greyed out while a change you just saved is still in its undo window (4.1).
 - **Close project** — closes the project on this Timeline tab. If you have several tabs open, the tab is removed. Otherwise it returns to the empty state, where the **+** button picks another project. Always available.
 
 The same fields appear in **Form submit**, on the public link and in the Pipelines preview. If your organization has set up **Feedbacks**, open it from the main menu below **Guidebooks**. It uses the same form dialog. An open form updates when its fields, password or access settings change.
@@ -387,20 +382,20 @@ A project can hold at most **100,000 entries per blueprint**.
 
 - The count is kept separately for each blueprint in the chain. A project with two linked blueprints can hold 100,000 entries of each.
 - Once a blueprint is full, every way of adding to it is refused. These are:
-  - **Form submit**;
-  - the public form page and its endpoint;
-  - repeating schedules;
-  - a Link step creating its linked entry;
-  - a **Restart (Duplicate)** step.
+    - **Form submit**;
+    - the public form page and its endpoint;
+    - repeating schedules;
+    - a Link step creating its linked entry;
+    - a **Restart (Duplicate)** step.
 
 What you see depends on where it happens:
 
-| Where | What you see |
-| --- | --- |
-| **Form submit** | The new row disappears again. A toast shows "Blueprint entry limit reached." The form reopens with your answers kept. |
-| **Public form page** | The form is replaced by an error with that same message. The form comes back on its own if entries are removed. Anything posting to the endpoint gets the same message back. |
+| Where                                                            | What you see                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Form submit**                                                  | The new row disappears again. A toast shows "Blueprint entry limit reached." The form reopens with your answers kept.                                                                                                                                                  |
+| **Public form page**                                             | The form is replaced by an error with that same message. The form comes back on its own if entries are removed. Anything posting to the endpoint gets the same message back.                                                                                           |
 | **Resolving a step** that would add an entry to a full blueprint | This covers a Link step's linked entry and a Restart (Duplicate). The step is not resolved. It keeps its previous state, and a toast gives the reason. In Workspace, the card returns with the same toast. Remove entries from the full blueprint (3.4) and try again. |
-| **Repeating schedules** | A schedule cannot add entries to a full blueprint. Its daily check skips it until there is room. |
+| **Repeating schedules**                                          | A schedule cannot add entries to a full blueprint. Its daily check skips it until there is room.                                                                                                                                                                       |
 
 # Chapter 8 — Form Settings, the Public Form & Connecting External Tools
 
@@ -408,10 +403,10 @@ Open **Form settings** from the project card's options menu. It controls how the
 
 The dialog opens for the blueprint tab you are on. Each blueprint that has a form of its own (Chapter 7) has its own toggles, link and endpoint.
 
-| Toggle | What it does |
-| --- | --- |
-| **Accept Internal Responses** | Off by default. Allows signed-in users to open and submit the form in the app, including from **Feedbacks** (Chapter 7). |
-| **Accept External Responses** | Off by default. Allows opening the public form in a browser and sending responses through the public link or its API. |
+| Toggle                         | What it does                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Accept Internal Responses**  | Off by default. Allows signed-in users to open and submit the form in the app, including from **Feedbacks** (Chapter 7).                                                 |
+| **Accept External Responses**  | Off by default. Allows opening the public form in a browser and sending responses through the public link or its API.                                                    |
 | **Password Protect Responses** | Off by default. Its text reads "Require users to enter a password to open and submit the form". When it is on, anyone opening or submitting the form needs its password. |
 
 The response switches are independent. A form checks the setting for the way you opened it, then asks for its password if responses are enabled and password protection is on.
@@ -433,14 +428,14 @@ At the top of the dialog, above the toggles, you find what you need to share the
 - Everyone who can open **Form settings** sees the **Password** (while the form is protected) and the **Form Link**, and can flip the toggles.
 - The rest is shown only to people with write access to Chainlists.
 
-| Item | What it is |
-| --- | --- |
-| **Password** | Shown while **Password Protect Responses** is on. It starts as a random 10-character password with small letters, capital letters and numbers. You can type your own: 5 to 300 letters, numbers or symbols, with no spaces. Tap the eye icon to show or hide it, or the copy icon to copy it. |
-| **Form Link** | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in, unless it is password protected. It is ideal for sharing with people outside the app. |
-| **Submission Endpoint POST** | A read-only URL for the same submission, offered as a plain `POST` endpoint with no sign-in. Use it to connect the form to an external tool, script or app that should submit entries by itself. |
-| **Photo Upload Endpoint POST** and **Document Upload Endpoint POST** | Read-only URLs for sending files to a `photos` or `documents` field. |
-| **Header** | Shown while the form is password protected. The header every request must carry, in the form `X-Form-Password: <password>`, with a copy button. The eye icon on **Password** hides or shows the password here too. Copying always copies the real password. |
-| **Body JSON** | A read-only example of the data the endpoint expects. It is generated from the blueprint's current form. Copy it as a starting template for an integration. |
+| Item                                                                 | What it is                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Password**                                                         | Shown while **Password Protect Responses** is on. It starts as a random 10-character password with small letters, capital letters and numbers. You can type your own: 5 to 300 letters, numbers or symbols, with no spaces. Tap the eye icon to show or hide it, or the copy icon to copy it. |
+| **Form Link**                                                        | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in, unless it is password protected. It is ideal for sharing with people outside the app.                                                            |
+| **Submission Endpoint POST**                                         | A read-only URL for the same submission, offered as a plain `POST` endpoint with no sign-in. Use it to connect the form to an external tool, script or app that should submit entries by itself.                                                                                              |
+| **Photo Upload Endpoint POST** and **Document Upload Endpoint POST** | Read-only URLs for sending files to a `photos` or `documents` field.                                                                                                                                                                                                                          |
+| **Header**                                                           | Shown while the form is password protected. The header every request must carry, in the form `X-Form-Password: <password>`, with a copy button. The eye icon on **Password** hides or shows the password here too. Copying always copies the real password.                                   |
+| **Body JSON**                                                        | A read-only example of the data the endpoint expects. It is generated from the blueprint's current form. Copy it as a starting template for an integration.                                                                                                                                   |
 
 **Using the Submission Endpoint**
 
@@ -485,11 +480,11 @@ More about how it behaves:
 
 What visitors see when the form is not available:
 
-| Situation | Message |
-| --- | --- |
-| The link is invalid, or the project no longer exists | "Form was not found in our system." |
-| The project exists but Accept External Responses is off | "Form is not accepting responses." |
-| The blueprint reached its entry limit (7.1) | An error saying so. It clears on its own once entries are removed. |
+| Situation                                               | Message                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------ |
+| The link is invalid, or the project no longer exists    | "Form was not found in our system."                                |
+| The project exists but Accept External Responses is off | "Form is not accepting responses."                                 |
+| The blueprint reached its entry limit (7.1)             | An error saying so. It clears on its own once entries are removed. |
 
 Also:
 
@@ -508,9 +503,9 @@ Also:
 
 **File fields on the public form**
 
-| Field | Accepts |
-| --- | --- |
-| `photos` | JPEG, PNG, WebP or HEIC/HEIF only, up to 10MB each |
-| `documents` | PDF only, up to 100MB each |
+| Field       | Accepts                                            |
+| ----------- | -------------------------------------------------- |
+| `photos`    | JPEG, PNG, WebP or HEIC/HEIF only, up to 10MB each |
+| `documents` | PDF only, up to 100MB each                         |
 
 This is different from the doer upload in Chapter 4. The public page keeps the two kinds of attachment separate. It does not accept both in one field.

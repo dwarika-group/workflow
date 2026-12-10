@@ -1,5 +1,5 @@
 import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, ApiError, throwOnFailure } from 'services/apiClient';
-import { formPasswordHeaders } from '../utility/formPassword';
+import { formPasswordHeaders } from 'features/chainlists/shared/utility/formPassword';
 import type { PaginationMeta } from 'utils/pagination';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
@@ -16,38 +16,28 @@ interface TimelineOptionsResponse {
     projects: ChainlistProjectData[];
 }
 
-const rowListQuery = (order: 'NEWEST' | 'OLDEST', year: number | null, blueprintId?: string, page?: number) => {
+const rowListQuery = (order: 'NEWEST' | 'OLDEST', blueprintId?: string, page?: number) => {
     const params = new URLSearchParams({ order });
-    if (year) params.set('year', String(year));
     if (blueprintId) params.set('blueprint_id', blueprintId);
     if (page) params.set('page', String(page));
     return params.toString();
 };
 
-const rowSearchQuery = (
-    q: string,
-    order: 'NEWEST' | 'OLDEST',
-    year: number | null,
-    blueprintId?: string,
-    page?: number,
-) => {
+const rowSearchQuery = (q: string, order: 'NEWEST' | 'OLDEST', blueprintId?: string, page?: number) => {
     const params = new URLSearchParams({ q, order });
-    if (year) params.set('year', String(year));
     if (blueprintId) params.set('blueprint_id', blueprintId);
     if (page) params.set('page', String(page));
     return params.toString();
 };
 
-const workspaceListQuery = (order: 'NEWEST' | 'OLDEST', year: number | null, page?: number) => {
+const workspaceListQuery = (order: 'NEWEST' | 'OLDEST', page?: number) => {
     const params = new URLSearchParams({ order });
-    if (year) params.set('year', String(year));
     if (page) params.set('page', String(page));
     return params.toString();
 };
 
-const workspaceSearchQuery = (q: string, order: 'NEWEST' | 'OLDEST', year: number | null, page?: number) => {
+const workspaceSearchQuery = (q: string, order: 'NEWEST' | 'OLDEST', page?: number) => {
     const params = new URLSearchParams({ q, order });
-    if (year) params.set('year', String(year));
     if (page) params.set('page', String(page));
     return params.toString();
 };
@@ -69,13 +59,6 @@ export class TimelineUnavailableError extends ApiError {
     }
 }
 
-export class WorkspaceUnavailableError extends ApiError {
-    constructor(message: string) {
-        super(message);
-        this.name = 'WorkspaceUnavailableError';
-    }
-}
-
 export const ChainlistTimelineService = {
     async getOptions(): Promise<TimelineOptionsResponse> {
         const res = await apiCall<TimelineOptionsResponse>(ApiEndpoint.chainlist.timelineOptions);
@@ -83,13 +66,9 @@ export const ChainlistTimelineService = {
         return res.data;
     },
 
-    async listRows(
-        projectId: string,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
-    ): Promise<BlueprintRows[]> {
+    async listRows(projectId: string, order: 'NEWEST' | 'OLDEST' = 'NEWEST'): Promise<BlueprintRows[]> {
         const res = await api.get<RowListResponse>(
-            `${endpointPath(ApiEndpoint.chainlist.timelineListRows, { projectId })}?${rowListQuery(order, year)}`,
+            `${endpointPath(ApiEndpoint.chainlist.timelineListRows, { projectId })}?${rowListQuery(order)}`,
         );
         if (!res.success || !res.data) {
             if (res.httpStatus === 404 || res.httpStatus === 403) {
@@ -105,23 +84,17 @@ export const ChainlistTimelineService = {
         blueprintId: string,
         page: number,
         order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
     ): Promise<BlueprintRows> {
         const res = await api.get<RowListResponse>(
-            `${endpointPath(ApiEndpoint.chainlist.timelineListMoreRows, { projectId })}?${rowListQuery(order, year, blueprintId, page)}`,
+            `${endpointPath(ApiEndpoint.chainlist.timelineListMoreRows, { projectId })}?${rowListQuery(order, blueprintId, page)}`,
         );
         if (!res.success || !res.data?.blueprints[0]) throwOnFailure(res, 'Failed to load timeline rows');
         return res.data.blueprints[0];
     },
 
-    async searchRows(
-        projectId: string,
-        q: string,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
-    ): Promise<BlueprintRows[]> {
+    async searchRows(projectId: string, q: string, order: 'NEWEST' | 'OLDEST' = 'NEWEST'): Promise<BlueprintRows[]> {
         const res = await api.get<RowListResponse>(
-            `${endpointPath(ApiEndpoint.chainlist.timelineSearchRows, { projectId })}?${rowSearchQuery(q, order, year)}`,
+            `${endpointPath(ApiEndpoint.chainlist.timelineSearchRows, { projectId })}?${rowSearchQuery(q, order)}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to search timeline rows');
         return res.data.blueprints;
@@ -133,67 +106,45 @@ export const ChainlistTimelineService = {
         q: string,
         page: number,
         order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
     ): Promise<BlueprintRows> {
         const res = await api.get<RowListResponse>(
-            `${endpointPath(ApiEndpoint.chainlist.timelineSearchMoreRows, { projectId })}?${rowSearchQuery(q, order, year, blueprintId, page)}`,
+            `${endpointPath(ApiEndpoint.chainlist.timelineSearchMoreRows, { projectId })}?${rowSearchQuery(q, order, blueprintId, page)}`,
         );
         if (!res.success || !res.data?.blueprints[0]) throwOnFailure(res, 'Failed to search timeline rows');
         return res.data.blueprints[0];
     },
 
-    async listWorkspaceTasks(
-        blueprintId: string,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
-    ): Promise<WorkspaceListResponse> {
+    async listWorkspaceTasks(order: 'NEWEST' | 'OLDEST' = 'NEWEST'): Promise<WorkspaceListResponse> {
         const res = await api.get<WorkspaceListResponse>(
-            `${endpointPath(ApiEndpoint.chainlist.workspaceListTasks, { blueprintId })}?${workspaceListQuery(order, year)}`,
-        );
-        if (!res.success || !res.data) {
-            if (res.httpStatus === 404 || res.httpStatus === 403) {
-                throw new WorkspaceUnavailableError(res.message || 'Failed to load tasks');
-            }
-            throwOnFailure(res, 'Failed to load tasks');
-        }
-        return res.data;
-    },
-
-    async listMoreWorkspaceTasks(
-        blueprintId: string,
-        page: number,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
-    ): Promise<WorkspaceListResponse> {
-        const res = await api.get<WorkspaceListResponse>(
-            `${endpointPath(ApiEndpoint.chainlist.workspaceListMoreTasks, { blueprintId })}?${workspaceListQuery(order, year, page)}`,
+            `${endpointPath(ApiEndpoint.chainlist.workspaceListTasks)}?${workspaceListQuery(order)}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load tasks');
         return res.data;
     },
 
-    async searchWorkspaceTasks(
-        blueprintId: string,
-        q: string,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
-    ): Promise<WorkspaceListResponse> {
+    async listMoreWorkspaceTasks(page: number, order: 'NEWEST' | 'OLDEST' = 'NEWEST'): Promise<WorkspaceListResponse> {
         const res = await api.get<WorkspaceListResponse>(
-            `${endpointPath(ApiEndpoint.chainlist.workspaceSearchTasks, { blueprintId })}?${workspaceSearchQuery(q, order, year)}`,
+            `${endpointPath(ApiEndpoint.chainlist.workspaceListMoreTasks)}?${workspaceListQuery(order, page)}`,
+        );
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load tasks');
+        return res.data;
+    },
+
+    async searchWorkspaceTasks(q: string, order: 'NEWEST' | 'OLDEST' = 'NEWEST'): Promise<WorkspaceListResponse> {
+        const res = await api.get<WorkspaceListResponse>(
+            `${endpointPath(ApiEndpoint.chainlist.workspaceSearchTasks)}?${workspaceSearchQuery(q, order)}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
         return res.data;
     },
 
     async searchMoreWorkspaceTasks(
-        blueprintId: string,
         q: string,
         page: number,
         order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
     ): Promise<WorkspaceListResponse> {
         const res = await api.get<WorkspaceListResponse>(
-            `${endpointPath(ApiEndpoint.chainlist.workspaceSearchMoreTasks, { blueprintId })}?${workspaceSearchQuery(q, order, year, page)}`,
+            `${endpointPath(ApiEndpoint.chainlist.workspaceSearchMoreTasks)}?${workspaceSearchQuery(q, order, page)}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
         return res.data;

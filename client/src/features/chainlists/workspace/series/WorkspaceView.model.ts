@@ -1,7 +1,7 @@
-import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
+import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { withoutRemovedAttachments, withoutRemovedFormFiles } from 'features/chainlists/shared/utility/removedFiles';
-import { searchDateTokens } from 'utils/dayjs';
+import { chainlistDateTokens } from '@shared/chainlist-search';
 import { getDisabledResolutions } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import type { WorkspaceTask } from './WorkspaceView.types';
 
@@ -15,7 +15,11 @@ export function sortWorkspaceTasks(tasks: WorkspaceTask[], order: 'NEWEST' | 'OL
     });
 }
 
-export function matchesWorkspaceSearch(task: WorkspaceTask, term: string): boolean {
+export function matchesWorkspaceSearch(
+    task: WorkspaceTask,
+    term: string,
+    people: (string | null | undefined)[] = [],
+): boolean {
     const { duration, planned_at, setting_file_upload, attachments } = task;
     const unit =
         duration % 1440 === 0 && duration / 1440 <= 30
@@ -25,18 +29,20 @@ export function matchesWorkspaceSearch(task: WorkspaceTask, term: string): boole
               : { name: 'minute', minutes: 1 };
     const count = duration / unit.minutes;
     const disabledResolutions = getDisabledResolutions(setting_file_upload, attachments.length > 0);
-    return matchesSearch(
-        searchKeywords(term),
+    return matchesChecklistSearch(checklistSearchKeywords(term), [
         task.serial_number,
         ...task.form_data.flatMap(({ data }) => (Array.isArray(data) ? data : [data])),
         task.step_name,
         task.project_name,
         task.blueprint_name,
-        planned_at ? searchDateTokens(planned_at) : null,
+        chainlistDateTokens(planned_at, import.meta.env.VITE_TIMEZONE),
+        chainlistDateTokens(task.row_created_at, import.meta.env.VITE_TIMEZONE),
+        task.remarks,
+        people,
         `${count} ${unit.name}${count === 1 ? '' : 's'}`,
         disabledResolutions.includes('COMPLETED') ? null : 'Yes',
         disabledResolutions.includes('CANCELLED') ? null : 'No',
-    );
+    ]);
 }
 
 export const collectDescendantIds = (blueprints: ChainlistBlueprintData[], rootId: string): Set<string> => {

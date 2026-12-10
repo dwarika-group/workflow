@@ -40,7 +40,7 @@ import type { ProjectTaskRowProps, StepFormDialogTarget } from './ProjectTaskRow
 import { RowGate } from './RowGate';
 import { stepUnit } from './ProgressiveRow.model';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
-import { appendFormulaFields, resolveStepFormUrl } from '../utility/formulaFields';
+import { appendFormulaFields, resolveStepFormUrl } from 'features/chainlists/timeline/utility/formulaFields';
 import { parseStepFormTarget } from 'features/chainlists/shared/utility/formTarget';
 import { readFormPrefill } from 'features/chainlists/shared/utility/formPrefill';
 import { splitColorSegments } from 'utils/formula';
@@ -480,7 +480,7 @@ const NormalCard = memo(function NormalCard({
                             readOnly={remarksReadOnly}
                             maxLength={REMARKS_MAX_LENGTH}
                             placeholder="No remarks yet"
-                            editingPlaceholder="Start typing remarks..."
+                            editingPlaceholder="Type your remarks here…"
                             placeholderAlign="center"
                             sx={{
                                 p: 0,

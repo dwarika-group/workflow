@@ -5,5 +5,7 @@ export const checklistSearchKeywords = (query: string): string[] => {
     return [...new Set(terms)].sort();
 };
 
-export const matchesChecklistSearch = (terms: readonly string[], fields: readonly (string | null | undefined)[]) =>
-    terms.every((term) => fields.some((field) => field?.toLowerCase().includes(term)));
+export const matchesChecklistSearch = (terms: readonly string[], fields: readonly unknown[]) => {
+    const searchFields = fields.flat().flatMap((field) => (field == null ? [] : [String(field).toLowerCase()]));
+    return terms.every((term) => searchFields.some((field) => field.includes(term)));
+};

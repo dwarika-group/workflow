@@ -61,7 +61,7 @@ const choose = (taskId: string, doerId: string, chooserId: string) =>
     assignTaskDoer(taskId, { choice: 'DOER', employee_id: doerId }, chooserId);
 
 const offersChoiceTo = async (blueprintId: string, employeeId: string, taskId: string) =>
-    (await fetchWorkspaceTasks(blueprintId, employeeId)).tasks.some((t) => t.id === taskId);
+    (await fetchWorkspaceTasks(employeeId)).tasks.some((t) => t.id === taskId);
 
 const REFUSED = { message: 'Cannot assign this step.' };
 

@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { ChainlistBlueprintData, ChainlistStep } from '../series/BlueprintItem.types';
-import type { ChainlistProjectData } from '../series/ProjectItem.types';
+import type { ChainlistBlueprintData, ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 
 export type PipelinePreview =
     | { kind: 'step'; blueprintId: string; id: string; step: ChainlistStep | null }

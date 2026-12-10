@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
 import { getRecord, getAllRecords, putRecord, mergeRecords, deleteRecords, reconcileRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
-import type { TaskRow } from './TimelineView.types';
+import type { TaskRow, TaskPoint } from './TimelineView.types';
 
 const TIMELINE_STORE: IndexedDbStore = 'DataChainlistTimeline';
 
@@ -187,4 +187,25 @@ export async function reconcileCachedTimelineRows(
         (existing) =>
             isRowRecord(existing) && existing.project_id === projectId && existing.blueprint_id === blueprintId,
     );
+}
+
+export async function patchCachedTimelinePoint(
+    employeeId: string,
+    projectId: string,
+    blueprintId: string,
+    taskId: string,
+    changes: Partial<TaskPoint>,
+): Promise<void> {
+    const rows = await getCachedTimelineRows(employeeId);
+    const row = rows.find(
+        (record) =>
+            record.project_id === projectId &&
+            record.blueprint_id === blueprintId &&
+            record.row.points.some((point) => point.id === taskId),
+    )?.row;
+    if (!row) return;
+    await cacheTimelineRow(employeeId, projectId, blueprintId, {
+        ...row,
+        points: row.points.map((point) => (point.id === taskId ? { ...point, ...changes } : point)),
+    });
 }

@@ -7,21 +7,10 @@ import { WORKSPACE_TASK_GRID_MIN } from './WorkspaceView.model';
 import type { WorkspaceSlotHandle, WorkspaceTask, WorkspaceViewOwnProps } from './WorkspaceView.types';
 
 const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(function WorkspaceView(
-    {
-        canWrite,
-        writeLocked,
-        projects,
-        pendingIds,
-        blueprintOptions,
-        blueprints,
-        hasFreshBlueprints,
-        filters,
-        onStateChange,
-    },
+    { canWrite, writeLocked, projects, pendingIds, blueprints, hasFreshBlueprints, filters, onStateChange },
     ref,
 ) {
     const vm = useWorkspaceViewModel({
-        blueprintOptions,
         blueprints,
         projects,
         pendingIds,
@@ -29,13 +18,9 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
         filters,
     });
     const {
-        dialogOpen,
-        openDialog,
-        closeDialog,
-        selectBlueprint,
-        selectedBlueprint,
         tasks,
         tasksHasNextPage,
+        persistExpansion,
         loadMoreTasks,
         resolveTask,
         searchTasks,
@@ -48,20 +33,15 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
         removeRow,
     } = vm;
 
-    useImperativeHandle(ref, () => ({ openDialog, closeDialog, selectBlueprint, searchTasks }), [
-        openDialog,
-        closeDialog,
-        selectBlueprint,
-        searchTasks,
-    ]);
+    useImperativeHandle(ref, () => ({ searchTasks }), [searchTasks]);
 
     const onStateChangeRef = useRef(onStateChange);
     useEffect(() => {
         onStateChangeRef.current = onStateChange;
     }, [onStateChange]);
     useEffect(() => {
-        onStateChangeRef.current({ selectedBlueprint, dialogOpen, tasks, tasksHasNextPage });
-    }, [selectedBlueprint, dialogOpen, tasks, tasksHasNextPage]);
+        onStateChangeRef.current({ tasks, tasksHasNextPage });
+    }, [tasks, tasksHasNextPage]);
 
     const [removeRowTarget, setRemoveRowTarget] = useState<string | null>(null);
 
@@ -72,7 +52,6 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
             <VirtualizedMasonryGrid
                 items={tasks}
                 minItemWidth={WORKSPACE_TASK_GRID_MIN}
-                hasFab
                 hasNextPage={tasksHasNextPage}
                 onLoadMore={loadMoreTasks}
                 getKey={(task: WorkspaceTask) => task.id}
@@ -84,6 +63,7 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
                         <WorkspaceTaskItem
                             task={task}
                             canWrite={canWrite}
+                            persistExpansion={persistExpansion}
                             writeDisabled={
                                 writeLocked ||
                                 pendingIds.has(task.step_id) ||

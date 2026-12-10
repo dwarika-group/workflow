@@ -3,7 +3,7 @@ import type { CreateTimelineRowResult } from './timeline/timeline.types';
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
 import { emitNewRows, emitNewWorkspaceTasks, emitUpdatedTasks } from 'modules/chainlists/timeline/timeline.emit';
-import { emitToAll } from 'core/emitter';
+import { emitChainlistProjectEvent } from 'modules/chainlists/chainlists.socket';
 import { resolveChainlistFile } from 'util/storage.util';
 import { sendStoredFile } from 'util/file.util';
 import type {
@@ -50,7 +50,7 @@ export const publishFormSubmission = ({
     newRows,
     updatedTasks,
 }: CreateTimelineRowResult) => {
-    emitToAll('chainlists:timeline:row:create', { project_id, blueprint_id, row });
+    void emitChainlistProjectEvent(project_id, 'chainlists:timeline:row:create', { project_id, blueprint_id, row });
     emitNewWorkspaceTasks(row);
     emitNewRows(newRows);
     emitUpdatedTasks(project_id, updatedTasks);
@@ -108,7 +108,7 @@ export const removeRowAttachmentController = async (req: Request, res: Response)
     const { row_id, type } = req.params as unknown as RowAttachmentParam;
     const { url } = req.query as unknown as AttachmentRemoveQuery;
     const { project_id, blueprint_id, row } = await removeRowAttachment(row_id, type, url);
-    emitToAll('chainlists:timeline:row:modify', { project_id, blueprint_id, row });
+    void emitChainlistProjectEvent(project_id, 'chainlists:timeline:row:modify', { project_id, blueprint_id, row });
     return sendSuccess(res).message('File removed.').data({ row }).send();
 };
 
@@ -123,8 +123,10 @@ export const resolveTask = async (req: Request, res: Response) => {
         lng,
     );
     emitNewRows(newRows);
-    if (tasks.length > 0) emitToAll('chainlists:timeline:task:resolve', { project_id, tasks });
-    if (modifiedRow) emitToAll('chainlists:timeline:row:modify', modifiedRow);
+    if (tasks.length > 0)
+        void emitChainlistProjectEvent(project_id, 'chainlists:timeline:task:resolve', { project_id, tasks });
+    if (modifiedRow)
+        void emitChainlistProjectEvent(modifiedRow.project_id, 'chainlists:timeline:row:modify', modifiedRow);
     return sendSuccess(res).message('Task resolved.').data({ tasks, newRows, modifiedRow }).send();
 };
 
@@ -133,8 +135,10 @@ export const chooseTaskDoer = async (req: Request, res: Response) => {
     const doerChoice = req.body as TaskChooseDoerBody;
     const { project_id, tasks, newRows, modifiedRow } = await assignTaskDoer(task_id, doerChoice, req.user!.id);
     emitNewRows(newRows);
-    if (tasks.length > 0) emitToAll('chainlists:timeline:task:resolve', { project_id, tasks });
-    if (modifiedRow) emitToAll('chainlists:timeline:row:modify', modifiedRow);
+    if (tasks.length > 0)
+        void emitChainlistProjectEvent(project_id, 'chainlists:timeline:task:resolve', { project_id, tasks });
+    if (modifiedRow)
+        void emitChainlistProjectEvent(modifiedRow.project_id, 'chainlists:timeline:row:modify', modifiedRow);
     return sendSuccess(res).message('Doer assigned.').data({ tasks, newRows, modifiedRow }).send();
 };
 
@@ -142,7 +146,7 @@ export const updateTaskRemarksController = async (req: Request, res: Response) =
     const { task_id } = req.params as unknown as TaskParam;
     const { remarks } = req.body as TaskRemarksBody;
     const { project_id, task } = await updateTaskRemarks(task_id, remarks, req.user!.id);
-    emitToAll('chainlists:timeline:task:resolve', { project_id, tasks: [task] });
+    void emitChainlistProjectEvent(project_id, 'chainlists:timeline:task:resolve', { project_id, tasks: [task] });
     return sendSuccess(res).message('Remarks saved.').data({ task }).send();
 };
 
@@ -154,7 +158,7 @@ export const addTaskAttachmentsController = async (req: Request, res: Response) 
         type,
         req.user!.id,
     );
-    emitToAll('chainlists:timeline:task:resolve', { project_id, tasks: [task] });
+    void emitChainlistProjectEvent(project_id, 'chainlists:timeline:task:resolve', { project_id, tasks: [task] });
     return sendSuccess(res)
         .message(type === 'document' ? 'Documents uploaded.' : 'Photos uploaded.')
         .data({ task })
@@ -165,7 +169,7 @@ export const removeTaskAttachmentController = async (req: Request, res: Response
     const { task_id, type } = req.params as unknown as TaskAttachmentParam;
     const { url } = req.query as unknown as AttachmentRemoveQuery;
     const { project_id, task } = await removeTaskAttachment(task_id, type, url);
-    emitToAll('chainlists:timeline:task:resolve', { project_id, tasks: [task] });
+    void emitChainlistProjectEvent(project_id, 'chainlists:timeline:task:resolve', { project_id, tasks: [task] });
     return sendSuccess(res).message('File removed.').data({ task }).send();
 };
 

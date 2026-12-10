@@ -8,9 +8,9 @@ interface Emission {
 const emissions = vi.hoisted(() => [] as Emission[]);
 const reads = vi.hoisted(() => ({ tasks: [] as unknown[], fail: false }));
 
-vi.mock('core/emitter', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('core/emitter')>()),
-    emitToAll: (event: string, data: unknown) => emissions.push({ event, data }),
+vi.mock('modules/chainlists/chainlists.socket', () => ({
+    emitWorkspaceTaskEvent: async (_projectId: string, _candidates: string[], event: string, data: unknown) =>
+        emissions.push({ event, data }),
 }));
 
 vi.mock('modules/chainlists/workspace/workspace.model', async (importOriginal) => ({
@@ -32,7 +32,7 @@ const task = (id: string, row: unknown) => ({
     row_id: `row-${id}`,
     project_id: 'project-1',
     blueprint_id: 'blueprint-1',
-    step: { name: 'Step one', duration: 60, settings: [] },
+    step: { name: 'Step one', duration: 60, settings: [], doers: [{ doer_id: 'doer-1' }] },
     row,
     project: { name: 'Project one' },
     blueprint: { name: 'Blueprint one' },

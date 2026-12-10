@@ -1,3 +1,4 @@
+import { invalidateWorkspaceCaches } from 'modules/chainlists/timeline/timeline.service';
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import Module from 'node:module';
 import { prisma } from 'config/database.config';
@@ -199,10 +200,10 @@ describe('utility step and the previous step', () => {
         const { assigner, utilityDoer, blueprint } = await setup();
         const chooseStepId = blueprint.steps[2]!.id;
 
-        const forAssigner = await fetchWorkspaceTasks(blueprint.id, assigner.id);
+        const forAssigner = await fetchWorkspaceTasks(assigner.id);
         expect(forAssigner.tasks.some((t) => t.step_id === chooseStepId)).toBe(true);
 
-        const forUtilityDoer = await fetchWorkspaceTasks(blueprint.id, utilityDoer.id);
+        const forUtilityDoer = await fetchWorkspaceTasks(utilityDoer.id);
         expect(forUtilityDoer.tasks.some((t) => t.step_id === chooseStepId)).toBe(false);
     });
 });
@@ -239,7 +240,8 @@ describe('utility step exclusions', () => {
         const project = await createProject(scope, blueprint.id, 'utility workspace');
         await createRow(project.id, blueprint.id, stepIds(blueprint), () => ({ planned: new Date() }));
 
-        const { tasks } = await fetchWorkspaceTasks(blueprint.id, doer!.id);
+        await invalidateWorkspaceCaches([blueprint.id]);
+        const { tasks } = await fetchWorkspaceTasks(doer!.id);
 
         expect(tasks.some((t) => t.step_id === blueprint.steps[0]!.id)).toBe(true);
         expect(tasks.some((t) => t.step_id === blueprint.steps[1]!.id)).toBe(false);

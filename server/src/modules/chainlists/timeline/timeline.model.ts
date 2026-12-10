@@ -281,14 +281,31 @@ export const findTimelineRowsByProject = (
         orderBy: rowOrderBy(order),
     });
 
-export const findPendingRowsByProject = (projectId: string, blueprintIds: string[]): Promise<RowRow[]> =>
-    prisma.chainlistRow.findMany({
-        where: {
-            project_id: projectId,
-            blueprint_id: { in: blueprintIds },
-            tasks: { some: { planned_at: { not: null }, completed_at: null, cancelled_at: null } },
-        },
+export const findTimelinePage = async (
+    projectId: string,
+    blueprintId: string,
+    order: string,
+    page: number,
+    size: number,
+) => {
+    const where = { project_id: projectId, blueprint_id: blueprintId };
+    const count = await prisma.chainlistRow.count({ where });
+    const total_pages = Math.max(1, Math.ceil(count / size));
+    const current_page = Math.min(page, total_pages);
+    const rows = await prisma.chainlistRow.findMany({
+        where,
         select: ROW_SELECT,
+        orderBy: rowOrderBy(order),
+        skip: (current_page - 1) * size,
+        take: size,
+    });
+    return { rows, pagination: { current_page, total_pages, has_next: current_page < total_pages } };
+};
+
+export const findTimelineSearchEmployees = (ids: string[]) =>
+    prisma.employee.findMany({
+        where: { id: { in: ids }, deleted_at: null },
+        select: { id: true, name: true, designation: true, department: true },
     });
 
 export const createMissingTasks = async (

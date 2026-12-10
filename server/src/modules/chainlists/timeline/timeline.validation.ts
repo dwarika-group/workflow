@@ -9,7 +9,6 @@ const rowListQuerySchema = z.object({
     blueprint_id: z.string().cuid().optional(),
     page: z.coerce.number().int().min(1).default(1),
     order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
 });
 export const iRowListQuery: ValidationSchema = { schema: rowListQuerySchema, type: 'query' };
 
@@ -18,7 +17,6 @@ const rowSearchQuerySchema = z.object({
     q: z.string().min(1).max(50),
     page: z.coerce.number().int().min(1).default(1),
     order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
 });
 export const iRowSearchQuery: ValidationSchema = { schema: rowSearchQuerySchema, type: 'query' };
 

@@ -6,11 +6,6 @@ import type { ChainlistProjectData } from 'features/chainlists/shared/series/Pro
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { RowFormField, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
 
-export interface BlueprintOption {
-    id: string;
-    name: string;
-}
-
 export interface WorkspaceTask {
     id: string;
     step_id: string;
@@ -35,17 +30,12 @@ export interface WorkspaceTask {
 }
 
 export interface WorkspaceSlotState {
-    selectedBlueprint: BlueprintOption | null;
-    dialogOpen: boolean;
     tasks: WorkspaceTask[];
     tasksHasNextPage: boolean;
 }
 
 export interface WorkspaceSlotHandle {
-    openDialog: () => void;
-    closeDialog: () => void;
-    selectBlueprint: (blueprintId: string) => void;
-    searchTasks: (q: string, order: 'NEWEST' | 'OLDEST', year: number | null) => void;
+    searchTasks: (q: string, order: 'NEWEST' | 'OLDEST') => void;
 }
 
 export interface WorkspaceViewOwnProps {
@@ -53,7 +43,6 @@ export interface WorkspaceViewOwnProps {
     projects: ChainlistProjectData[];
     pendingIds: Set<string>;
     writeLocked: boolean;
-    blueprintOptions: BlueprintOption[];
     blueprints: ChainlistBlueprintData[];
     hasFreshBlueprints: boolean;
     filters: SearchFilters;

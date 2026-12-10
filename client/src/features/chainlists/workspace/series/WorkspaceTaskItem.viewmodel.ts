@@ -5,7 +5,7 @@ import { getCachedWorkspaceTaskExpanded, setCachedWorkspaceTaskExpanded } from '
 
 const SCOPE = 'workspace-task';
 
-export function useWorkspaceTaskExpanded(taskId: string) {
+export function useWorkspaceTaskExpanded(taskId: string, persistExpansion: boolean) {
     const { user } = useAuthContext();
     const employeeId = user?.id ?? null;
     const [loaded, setLoaded] = useState<boolean | undefined>(undefined);
@@ -27,7 +27,7 @@ export function useWorkspaceTaskExpanded(taskId: string) {
         setLoaded(next);
         if (employeeId) {
             rememberExpanded(employeeId, SCOPE, taskId, next);
-            void setCachedWorkspaceTaskExpanded(employeeId, taskId, next);
+            if (persistExpansion) void setCachedWorkspaceTaskExpanded(employeeId, taskId, next);
         }
     };
 

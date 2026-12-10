@@ -574,12 +574,12 @@ const apiRegistry = {
         timelineSearchMoreRows: { method: 'GET', path: '/chainlists/timeline/project/:projectId/search' },
         timelineRowCreate: { method: 'POST', path: '/chainlists/timeline/project/:projectId/row/create' },
         timelineRowRemove: { method: 'DELETE', path: '/chainlists/timeline/project/:projectId/row/:rowId/remove' },
-        workspaceListTasks: { method: 'GET', path: '/chainlists/workspace/blueprint/:blueprintId/list' },
-        workspaceListMoreTasks: { method: 'GET', path: '/chainlists/workspace/blueprint/:blueprintId/list' },
-        workspaceSearchTasks: { method: 'GET', path: '/chainlists/workspace/blueprint/:blueprintId/search' },
+        workspaceListTasks: { method: 'GET', path: '/chainlists/workspace/list' },
+        workspaceListMoreTasks: { method: 'GET', path: '/chainlists/workspace/list' },
+        workspaceSearchTasks: { method: 'GET', path: '/chainlists/workspace/search' },
         workspaceSearchMoreTasks: {
             method: 'GET',
-            path: '/chainlists/workspace/blueprint/:blueprintId/search',
+            path: '/chainlists/workspace/search',
         },
         publicFormShow: {
             method: 'GET',

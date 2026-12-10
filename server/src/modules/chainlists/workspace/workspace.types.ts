@@ -1,6 +1,6 @@
 import type { shapeWorkspaceTask } from './workspace.view';
 
-export type { BlueprintParam, WorkspaceListQuery, WorkspaceSearchQuery } from './workspace.validation';
+export type { WorkspaceListQuery, WorkspaceSearchQuery } from './workspace.validation';
 
 export type ShapedWorkspaceTask = ReturnType<typeof shapeWorkspaceTask> & { can_choose_doer?: boolean };
 

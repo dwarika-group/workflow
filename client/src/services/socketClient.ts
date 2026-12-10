@@ -316,7 +316,11 @@ export interface ServerToClientEvents {
         blueprint_id: string;
         row: SocketChainlistTimelineRow;
     }) => void;
-    'chainlists:timeline:task:resolve': (data: { project_id: string; tasks: SocketChainlistTask[] }) => void;
+    'chainlists:timeline:task:resolve': (data: {
+        project_id: string;
+        tasks: SocketChainlistTask[];
+        optimistic?: boolean;
+    }) => void;
     'chainlists:timeline:row:remove': (data: { id: string; project_id: string; blueprint_id: string }) => void;
     'chainlists:workspace:task:create': (data: { task: SocketWorkspaceTask }) => void;
     'pipelines:repeating:create': (data: { repeating: SocketChainlistRepeating }) => void;

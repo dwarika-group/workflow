@@ -267,7 +267,7 @@ export default function WorkspaceTaskDetails({
                                     readOnly={remarksReadOnly}
                                     maxLength={REMARKS_MAX_LENGTH}
                                     placeholder="No remarks yet"
-                                    editingPlaceholder="Start typing remarks..."
+                                    editingPlaceholder="Type your remarks here…"
                                     placeholderAlign="center"
                                     sx={{
                                         p: 0,

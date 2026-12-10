@@ -105,13 +105,13 @@ describe('Choose Doer: Everyone', () => {
         await choose(second.id);
 
         expect(await taskState(id)).toMatchObject({ planned_at: original.planned_at, doer_id: second.id });
-        const mine = await fetchWorkspaceTasks(blueprint.id, lead.id);
+        const mine = await fetchWorkspaceTasks(lead.id);
         expect(mine.tasks).toContainEqual(
             expect.objectContaining({ id, can_choose_doer: true, chosen_doer_id: second.id }),
         );
-        const previous = await fetchWorkspaceTasks(blueprint.id, first.id);
+        const previous = await fetchWorkspaceTasks(first.id);
         expect(previous.tasks.some((task) => task.id === id)).toBe(false);
-        const assigned = await fetchWorkspaceTasks(blueprint.id, second.id);
+        const assigned = await fetchWorkspaceTasks(second.id);
         expect(assigned.tasks.find((task) => task.id === id)).not.toHaveProperty('can_choose_doer');
 
         await assignEveryone(id, lead.id);
@@ -123,7 +123,7 @@ describe('Choose Doer: Everyone', () => {
 
         await resolveTaskSubmission(id, 'COMPLETED', first.id);
         await expect(assignEveryone(id, lead.id)).rejects.toMatchObject({ code: 409 });
-        expect((await fetchWorkspaceTasks(blueprint.id, lead.id)).tasks.some((task) => task.id === id)).toBe(false);
+        expect((await fetchWorkspaceTasks(lead.id)).tasks.some((task) => task.id === id)).toBe(false);
     });
 
     it('keeps active doer choices available when the preceding continuation setting is changed', async () => {
@@ -140,7 +140,7 @@ describe('Choose Doer: Everyone', () => {
 
         await assignEveryone(id, lead.id);
         expect(await taskState(id)).toMatchObject({ planned_at, doer_id: null });
-        expect((await fetchWorkspaceTasks(blueprint.id, lead.id)).tasks).toContainEqual(
+        expect((await fetchWorkspaceTasks(lead.id)).tasks).toContainEqual(
             expect.objectContaining({ id, can_choose_doer: true, chosen_doer_id: null }),
         );
 

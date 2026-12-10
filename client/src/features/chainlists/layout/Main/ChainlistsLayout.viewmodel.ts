@@ -22,12 +22,7 @@ import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/B
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { TimelineSlotHandle, TimelineSlotState } from 'features/chainlists/timeline/series/TimelineView.types';
 import { countActionablePoints } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
-import type {
-    BlueprintOption,
-    WorkspaceSlotHandle,
-    WorkspaceSlotState,
-} from 'features/chainlists/workspace/series/WorkspaceView.types';
-import { collectDescendantIds } from 'features/chainlists/workspace/series/WorkspaceView.model';
+import type { WorkspaceSlotHandle, WorkspaceSlotState } from 'features/chainlists/workspace/series/WorkspaceView.types';
 import { usePipelinePreviews } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import { ChainlistTimelineService } from 'features/chainlists/shared/service/ChainlistTimelineService';
 import {
@@ -248,20 +243,6 @@ export function useChainlistsLayoutViewModel() {
         }
     }, [isDesktop]);
 
-    const blueprintOptions: BlueprintOption[] = useMemo(() => {
-        if (!currentEmployeeId) return [];
-        return blueprints
-            .filter((b) => b.parents.length === 0)
-            .filter((root) => {
-                const familyIds = collectDescendantIds(blueprints, root.id);
-                return blueprints
-                    .filter((b) => familyIds.has(b.id))
-                    .some((b) => b.steps.some((s) => (s.doer_ids ?? []).includes(currentEmployeeId)));
-            })
-            .map((b) => ({ id: b.id, name: b.name }))
-            .sort((a, b) => a.name.localeCompare(b.name));
-    }, [blueprints, currentEmployeeId]);
-
     const tabs = useMemo(() => buildTabs(slotOrder.length, isDesktop), [slotOrder.length, isDesktop]);
 
     const tabsWithBadges = useMemo(
@@ -280,7 +261,7 @@ export function useChainlistsLayoutViewModel() {
     );
 
     const timelineShowing = isTimelineTab && !!currentTimelineState?.selectedProject;
-    const workspaceShowing = tab === WORKSPACE_TAB_ID && !!workspaceState?.selectedBlueprint;
+    const workspaceShowing = tab === WORKSPACE_TAB_ID;
     const activeShowing = isTimelineTab ? timelineShowing : workspaceShowing;
     const hintForTab = tabs.find((t) => t.id === tab)?.hint ?? WORKSPACE_TAB.hint;
     const searchEnabledForTab = activeShowing;
@@ -288,33 +269,32 @@ export function useChainlistsLayoutViewModel() {
     if (page === 'CHAINLISTS') {
         register({
             searchEnabled: searchEnabledForTab,
-            filtersEnabled: searchEnabledForTab,
-            filtersPersistent: true,
+            orderToggle: searchEnabledForTab,
             hint: hintForTab,
         });
     }
 
     useEffect(() => {
         if (page !== 'CHAINLISTS') return;
-        setEnabled(searchEnabledForTab ? { filter: { persistent: true } } : false);
+        setEnabled(searchEnabledForTab);
         setHintText(hintForTab);
     }, [searchEnabledForTab, hintForTab, tab, page, setEnabled, setHintText]);
 
     onSearch((q, f) => {
         if (isTimelineTab) {
             if (currentTimelineSlotIndex !== undefined) {
-                timelineHandleRefs.current[currentTimelineSlotIndex]?.searchRows(q.trim(), f.order, f.year);
+                timelineHandleRefs.current[currentTimelineSlotIndex]?.searchRows(q.trim(), f.order);
             }
         } else {
-            workspaceHandleRef.current?.searchTasks(q.trim(), f.order, f.year);
+            workspaceHandleRef.current?.searchTasks(q.trim(), f.order);
         }
     });
 
     useEffect(() => {
         if (query.trim()) return;
-        timelineHandleRefs.current.forEach((handle) => handle?.searchRows('', filters.order, filters.year));
-        workspaceHandleRef.current?.searchTasks('', filters.order, filters.year);
-    }, [query, filters.order, filters.year]);
+        timelineHandleRefs.current.forEach((handle) => handle?.searchRows('', filters.order));
+        workspaceHandleRef.current?.searchTasks('', filters.order);
+    }, [query, filters.order]);
 
     const reconnectTick = useSocketReconnectTick();
     useEffect(() => {
@@ -532,8 +512,6 @@ export function useChainlistsLayoutViewModel() {
         if (isTimelineTab) {
             if (currentTimelineSlotIndex !== undefined)
                 timelineHandleRefs.current[currentTimelineSlotIndex]?.openDialog();
-        } else {
-            workspaceHandleRef.current?.openDialog();
         }
     };
 
@@ -567,7 +545,6 @@ export function useChainlistsLayoutViewModel() {
         noBlueprints,
         visibleProjects: projects,
         timelineDialogProjects,
-        blueprintOptions,
         projects,
         setProjects,
         blueprints,

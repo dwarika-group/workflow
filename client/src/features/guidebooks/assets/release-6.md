@@ -6,6 +6,9 @@
 - Checklist search includes the assigner's and doer's names, designations and departments, plus weekdays, day numbers, months and years.
 - Undo restores the draft after submitting an internal form from Feedbacks, Timeline or a step's form link.
 
+- Workspace automatically shows all pending steps across your accessible blueprints and linked projects.
+- Chainlists search matches quoted phrases, doer details, and dates, including a year such as `2026`.
+
 ### Changed
 
 - Use the sort icon in the search bar to switch between **Oldest** and **Newest**. The app remembers your choice for lists and search in all three Checklist tabs.
@@ -20,6 +23,9 @@
 - Timeline and Workspace remarks, the note placeholder, unavailable search, empty form responses and skipped Timeline cards use the disabled action color. The search hint also uses that color on focus.
 - Disputes shows the Chainlist serial number and step number together, such as `#31 — Step 2: Check receipt`.
 
+- Workspace and Timeline use the search bar’s sort icon for lists and search. New entries follow that order as they arrive. Keep scrolling to load more results.
+- Chainlist task uploads and remark edits now have an Undo window.
+
 ### Fixed
 
 - Assigners can withdraw incomplete overdue Checklist tasks and postpone them to an available date through six days after today.
@@ -31,5 +37,7 @@
 - Repeating tasks wait until the next available day after leave or an office closure. Month-end dates follow the same rule, and duplicate occurrences are skipped.
 
 ### Removed
+
+- Removed the Workspace blueprint chooser and the Chainlists year filter.
 
 - Checklist lists and searches no longer have a year filter. Type a year in the search bar to look up tasks by date.

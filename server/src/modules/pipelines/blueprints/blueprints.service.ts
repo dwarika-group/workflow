@@ -1,7 +1,8 @@
+import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { redis, scanKeys, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
+import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { matchesSearch, searchKeywords } from 'util/search.util';
 import {
     REDIS_TTL,
@@ -26,14 +27,13 @@ import {
     BLUEPRINTS_LIST_KEY as CHAINLISTS_BLUEPRINTS_LIST_KEY,
     PROJECTS_ALL_KEY,
     TIMELINE_BLUEPRINT_REVISION_KEY,
-    WORKSPACE_INVALIDATE_PATTERN,
     WORKSPACE_TASK_KEY,
 } from 'modules/chainlists/timeline/timeline.constants';
 import { refreshPublicFormsForBlueprints } from 'modules/chainlists/chainlists.service';
 import { err } from 'util/errors.util';
 import { isIndependentFormStep } from 'util/settings.util';
 import type { StepPayload, BlueprintRow } from './blueprints.model';
-import { buildFamilyGraph, isReachable, findReachableIds } from 'modules/chainlists/timeline/timeline.reachability';
+import { isReachable } from 'modules/chainlists/timeline/timeline.reachability';
 import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
 import type {
     ShapedBlueprint,
@@ -154,6 +154,7 @@ export const invalidateBlueprint = () =>
         BLUEPRINTS_LIST_REVISION_KEY,
         CHAINLISTS_BLUEPRINTS_LIST_KEY,
         TIMELINE_BLUEPRINT_REVISION_KEY,
+        WORKSPACE_REVISION_KEY,
         REMINDER_CHAINLIST_REVISION,
     );
 
@@ -161,12 +162,8 @@ const IMPORT_TRANSACTION_OPTIONS = { timeout: 120_000, maxWait: 10_000 };
 
 const invalidateProjectCaches = () => redis.del(PROJECT_LIST_REVISION_KEY, PROJECTS_ALL_KEY);
 
-const invalidateWorkspaceCaches = async (blueprintId: string): Promise<void> => {
-    const edges = await findLinkEdges();
-    const familyIds = findReachableIds(buildFamilyGraph(edges), blueprintId);
-    const keyLists = await Promise.all(familyIds.map((id) => scanKeys(WORKSPACE_INVALIDATE_PATTERN(id))));
-    const keys = keyLists.flat();
-    if (keys.length > 0) await redis.del(...keys);
+const invalidateWorkspaceCaches = async (): Promise<void> => {
+    await redis.del(WORKSPACE_REVISION_KEY);
 };
 
 const isBlueprintDoer = (blueprint: ShapedBlueprint, employeeId: string): boolean =>
@@ -416,7 +413,7 @@ const syncLinkTargetSerialField = async (targetBlueprintId: string): Promise<boo
     const nextForm = await syncSerialField(targetBlueprintId, target.form);
     if (!nextForm) return false;
     await updateBlueprint(targetBlueprintId, { form: nextForm as Prisma.InputJsonValue });
-    await invalidateWorkspaceCaches(targetBlueprintId);
+    await invalidateWorkspaceCaches();
     return true;
 };
 
@@ -656,7 +653,7 @@ export const update = async (
     await Promise.all([
         invalidateBlueprint(),
         invalidateProjectCaches(),
-        invalidateWorkspaceCaches(id),
+        invalidateWorkspaceCaches(),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
     ]);
     await refreshPublicFormsForBlueprints([id]);
@@ -896,7 +893,7 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
 
     await Promise.all([
         invalidateBlueprint(),
-        invalidateWorkspaceCaches(blueprintId),
+        invalidateWorkspaceCaches(),
         invalidateProjectCaches(),
         invalidateAnalyzeForDoers(step.doers),
     ]);
@@ -1038,7 +1035,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
 
     await Promise.all([
         invalidateBlueprint(),
-        invalidateWorkspaceCaches(existing.blueprint_id),
+        invalidateWorkspaceCaches(),
         invalidateAnalyzeForDoers(existing.doers, step.doers),
     ]);
     await refreshPublicFormsForBlueprints([existing.blueprint_id, ...linkTargetsToSync]);
@@ -1090,8 +1087,8 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
 
     await Promise.all([
         invalidateBlueprint(),
-        invalidateWorkspaceCaches(existing.blueprint_id),
-        existing.link_blueprint_id ? invalidateWorkspaceCaches(existing.link_blueprint_id) : Promise.resolve(),
+        invalidateWorkspaceCaches(),
+        existing.link_blueprint_id ? invalidateWorkspaceCaches() : Promise.resolve(),
         invalidateAnalyzeForDoers(existing.doers),
     ]);
     await refreshPublicFormsForBlueprints([

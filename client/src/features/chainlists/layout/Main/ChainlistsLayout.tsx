@@ -2,7 +2,6 @@ import Box from '@mui/material/Box';
 import { PageLayout } from 'layouts/PageLayout';
 import EmptyVector from 'features/chainlists/shared/vector/EmptyVector';
 import { TimelineDialog } from 'features/chainlists/timeline/dialog';
-import { WorkspaceDialog } from 'features/chainlists/workspace/dialog';
 import { TimelineView } from 'features/chainlists/timeline/series';
 import { useSelectableText } from 'hooks/useSelectableText';
 import { WorkspaceView } from 'features/chainlists/workspace/series';
@@ -32,7 +31,6 @@ export default function ChainlistsLayout() {
         noBlueprints,
         visibleProjects,
         timelineDialogProjects,
-        blueprintOptions,
         projects,
         setProjects,
         blueprints,
@@ -56,16 +54,11 @@ export default function ChainlistsLayout() {
     useSelectableText(true);
     const noProjectSelected =
         isTimelineTab && !noBlueprints && visibleProjects.length > 0 && !currentTimelineState?.selectedProject;
-    const noBlueprintSelected = !isTimelineTab && blueprintOptions.length > 0 && !workspaceState?.selectedBlueprint;
     const workspaceTaskCount = workspaceState?.tasks.length ?? 0;
     const showPlaceholder = isTimelineTab
         ? noBlueprints || visibleProjects.length === 0 || noProjectSelected
-        : blueprintOptions.length === 0 || noBlueprintSelected || workspaceTaskCount === 0;
-    const emptyDescription = isTimelineTab
-        ? 'Tap + to select a project'
-        : noBlueprintSelected || blueprintOptions.length === 0
-          ? 'Tap + to select a blueprint'
-          : 'Pending tasks will appear here';
+        : workspaceTaskCount === 0;
+    const emptyDescription = isTimelineTab ? 'Tap + to select a project' : 'Pending tasks will appear here';
 
     return (
         <PageLayout
@@ -80,8 +73,8 @@ export default function ChainlistsLayout() {
             nav={{ tabs: tabsWithBadges, value: tab, onChange: setTab }}
             disableScroll
             fab={{
-                show: isTimelineTab ? !currentTimelineState?.selectedProject : true,
-                tooltip: isTimelineTab ? 'Select project' : 'Select blueprint',
+                show: isTimelineTab && !currentTimelineState?.selectedProject,
+                tooltip: 'Select project',
                 onClick: handleFabClick,
             }}
             overlay={
@@ -96,14 +89,6 @@ export default function ChainlistsLayout() {
                             currentTimelineSlotIndex !== undefined &&
                             timelineHandleRefs.current[currentTimelineSlotIndex]?.closeDialog()
                         }
-                    />
-                    <WorkspaceDialog
-                        isOpen={workspaceState?.dialogOpen ?? false}
-                        blueprints={blueprintOptions}
-                        pendingIds={pendingIds}
-                        initialBlueprintId={workspaceState?.selectedBlueprint?.id}
-                        onSave={({ blueprint_id }) => workspaceHandleRef.current?.selectBlueprint(blueprint_id)}
-                        onCancel={() => workspaceHandleRef.current?.closeDialog()}
                     />
                 </>
             }
@@ -139,7 +124,6 @@ export default function ChainlistsLayout() {
                     writeLocked={writeLocked}
                     projects={projects}
                     pendingIds={pendingIds}
-                    blueprintOptions={blueprintOptions}
                     blueprints={blueprints}
                     hasFreshBlueprints={hasFreshBlueprints}
                     filters={filters}

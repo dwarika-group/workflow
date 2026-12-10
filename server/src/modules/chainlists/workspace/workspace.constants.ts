@@ -2,23 +2,13 @@ import { encodeSearchCacheTerm } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { SETTING_ROWS_SELECT } from 'util/settings.util';
 
-export const WORKSPACE_LIST_IDS_KEY = (
-    blueprintId: string,
-    scope: string,
-    order: string,
-    year: number | null,
-): string => `chainlists:workspace:list:${blueprintId}:${scope}:${order}:${year ?? 'all'}:v5`;
-export const WORKSPACE_DOER_SEARCH_REVISION_KEY = 'chainlists:workspace:search-doers:revision';
+export const WORKSPACE_REVISION_KEY = 'chainlists:workspace:revision';
+export const WORKSPACE_DOER_SEARCH_REVISION_KEY = 'chainlists:search-people:revision';
 
-export const WORKSPACE_SEARCH_IDS_KEY = (
-    blueprintId: string,
-    scope: string,
-    order: string,
-    year: number | null,
-    term: string,
-    revision: string,
-): string =>
-    `chainlists:workspace:search:${blueprintId}:${scope}:${order}:${year ?? 'all'}:${encodeSearchCacheTerm(term)}:${revision}:v5`;
+export const WORKSPACE_LIST_IDS_KEY = (employeeId: string, order: string, revision: string): string =>
+    `chainlists:workspace:list:${employeeId}:${order}:${revision}`;
+export const WORKSPACE_SEARCH_IDS_KEY = (listKey: string, terms: readonly string[], revision: string): string =>
+    `${listKey}:search:${encodeSearchCacheTerm(JSON.stringify(terms))}:${revision}`;
 
 export { REDIS_TTL, PAGE_SIZE };
 
@@ -36,6 +26,7 @@ export const WORKSPACE_TASK_SELECT = {
         select: {
             name: true,
             duration: true,
+            doers: { select: { doer_id: true } },
             settings: SETTING_ROWS_SELECT,
         },
     },

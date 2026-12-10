@@ -1,7 +1,14 @@
+import {
+    WORKSPACE_DOER_SEARCH_REVISION_KEY,
+    WORKSPACE_REVISION_KEY,
+} from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
-import { redis, jitter, singleFlight, scanKeys, getCacheRevision } from 'config/cache.config';
-import { buildYearWhere, paginate, searchKeywords, matchesSearch } from 'util/search.util';
+import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
+import { checklistSearchKeywords, matchesChecklistSearch } from 'util/checklistSearch';
+import { chainlistDateTokens } from 'util/chainlistSearch';
+import { TIMEZONE } from 'util/timezone.util';
+import { PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
 import { paginateRows } from 'util/list.util';
 import {
     REDIS_TTL,
@@ -13,14 +20,13 @@ import {
     TIMELINE_LIST_KEY,
     TIMELINE_SEARCH_KEY,
     TIMELINE_LIST_TTL,
-    WORKSPACE_INVALIDATE_PATTERN,
     WORKSPACE_TASK_KEY,
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
 } from './timeline.constants';
 import { err } from 'util/errors.util';
 import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
 import { FREQUENCY_LABEL } from 'util/repeating.util';
-import { buildLinkGraph, buildFamilyGraph, isReachable, findReachableIds } from './timeline.reachability';
+import { buildLinkGraph, isReachable, findReachableIds } from './timeline.reachability';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { findAccessibleBlueprintIds, projectDoerListWhere } from 'modules/chainlists/chainlists.model';
 import { notifyDoers } from './timeline.notify';
@@ -42,14 +48,13 @@ import type {
     TaskAttachment,
 } from './timeline.types';
 import {
-    compareRowsByOrder,
     createMissingTasks,
     createTimelineRowWithCascade,
     deleteTimelineRowWithReversal,
     findBlueprints,
     findBlueprintsSteps,
     findLinkEdges,
-    findPendingRowsByProject,
+    findTimelineSearchEmployees,
     findPreviousStepState,
     findProjectBase,
     findRowForRemove,
@@ -57,6 +62,7 @@ import {
     findProjects,
     findStepDoerIds,
     findTimelineRowsByProject,
+    findTimelinePage,
     countProjectBlueprintRows,
 } from './timeline.model';
 import { shapeBlueprint, shapeProject, shapeRow, shapeTask } from './timeline.view';
@@ -93,14 +99,23 @@ export const fetchTimelineOptions = async (
     isWrite: boolean = true,
     employeeId: string | null = null,
 ): Promise<TimelineOptionsResult> => {
-    const [{ blueprints }, projects] = await Promise.all([
-        list(),
-        isWrite
-            ? listAllProjects().then((r) => r.projects)
-            : projectDoerListWhere(employeeId!)
-                  .then((where) => findProjects(where, 'NEWEST'))
-                  .then((rows) => rows.map(shapeProject)),
-    ]);
+    const loadProjects = async () => {
+        if (isWrite) return (await listAllProjects()).projects;
+        const [projectRevision, blueprintRevision] = await Promise.all([
+            getCacheRevision(PROJECT_LIST_REVISION_KEY),
+            getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY),
+        ]);
+        const key = `chainlists:timeline:options:${employeeId}:${projectRevision}:${blueprintRevision}`;
+        const cached = await redisRecord.get(key);
+        if (cached) return JSON.parse(cached) as ShapedProject[];
+        return singleFlight(key, async () => {
+            const rows = await findProjects(await projectDoerListWhere(employeeId!), 'NEWEST');
+            const projects = rows.map(shapeProject);
+            await redisRecord.set(key, projects, jitter(REDIS_TTL));
+            return projects;
+        });
+    };
+    const [{ blueprints }, projects] = await Promise.all([list(), loadProjects()]);
     return { blueprints, projects };
 };
 
@@ -166,14 +181,8 @@ export const collectAnalyzeEmployeeIds = async (
 };
 
 export const invalidateWorkspaceCaches = async (blueprintIds: string[]): Promise<void> => {
-    const uniqueIds = [...new Set(blueprintIds)];
-    if (uniqueIds.length === 0) return;
-    const edges = await findLinkEdges();
-    const graph = buildFamilyGraph(edges);
-    const familyIds = new Set(uniqueIds.flatMap((id) => findReachableIds(graph, id)));
-    const keyLists = await Promise.all([...familyIds].map((id) => scanKeys(WORKSPACE_INVALIDATE_PATTERN(id))));
-    const keys = keyLists.flat();
-    if (keys.length > 0) await redis.del(...keys);
+    if (blueprintIds.length === 0) return;
+    await redis.del(WORKSPACE_REVISION_KEY);
 };
 
 export const invalidateTimeline = (projectId: string) => redis.del(TIMELINE_PROJECT_REVISION_KEY(projectId));
@@ -203,11 +212,6 @@ export const removeRow = async (
     ]);
 
     return { project_id: row.project_id, blueprint_id: row.blueprint_id, updatedTasks };
-};
-
-const mergeRowsByOrder = (rows: RowRow[], order: string): RowRow[] => {
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    return [...byId.values()].sort(compareRowsByOrder(order));
 };
 
 const resolveReachableBlueprintIds = async (rootBlueprintId: string): Promise<string[]> => {
@@ -272,27 +276,6 @@ const backfillMissingTasks = async (
     for (const row of rows) row.tasks.sort((a, b) => stepIds.indexOf(a.step_id) - stepIds.indexOf(b.step_id));
 };
 
-const paginateAndBackfillRows = async (
-    rows: RowRow[],
-    page: number,
-    stepIds: string[],
-    projectId: string,
-    blueprintId: string,
-) => {
-    const { pageIds, safePage, total_pages } = paginate(
-        rows.map((r) => r.id),
-        page,
-        PAGE_SIZE,
-    );
-    const idSet = new Set(pageIds);
-    const pageRows = rows.filter((r) => idSet.has(r.id));
-    await backfillMissingTasks(pageRows, stepIds, projectId, blueprintId);
-    return {
-        rows: pageRows.map(shapeRow),
-        pagination: { current_page: safePage, total_pages, has_next: safePage < total_pages },
-    };
-};
-
 const resolveVisibleBlueprintIds = async (
     projectId: string,
     blueprintId: string | undefined,
@@ -316,7 +299,6 @@ export const fetchTimelineRows = async (
     isWrite: boolean = true,
     employeeId: string | null = null,
     order: string = 'NEWEST',
-    year: number | null = null,
 ): Promise<TimelineRowsResult> => {
     const blueprintRevision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
     const blueprintIds = await resolveVisibleBlueprintIds(projectId, blueprintId, isWrite, employeeId);
@@ -324,10 +306,16 @@ export const fetchTimelineRows = async (
 
     const projectRevision = await getCacheRevision(TIMELINE_PROJECT_REVISION_KEY(projectId));
     const targetPage = blueprintId ? page : 1;
-    const key = TIMELINE_LIST_KEY(projectId, blueprintId, order, year, targetPage, blueprintRevision, projectRevision);
-    return cacheTimelineRows(key, targetPage, () =>
-        buildTimelineRows(projectId, blueprintIds, targetPage, order, year),
+    const key = TIMELINE_LIST_KEY(
+        projectId,
+        blueprintId,
+        order,
+        [...blueprintIds].sort(),
+        targetPage,
+        blueprintRevision,
+        projectRevision,
     );
+    return cacheTimelineRows(key, targetPage, () => buildTimelineRows(projectId, blueprintIds, targetPage, order));
 };
 
 const cacheTimelineRows = async (key: string, targetPage: number, load: () => Promise<TimelineRowsResult>) => {
@@ -348,37 +336,41 @@ const buildTimelineRows = async (
     blueprintIds: string[],
     page: number,
     order: string,
-    year: number | null,
 ): Promise<TimelineRowsResult> => {
-    const [blueprintsSteps, yearRows, pendingRows] = await Promise.all([
-        findBlueprintsSteps(blueprintIds),
-        findTimelineRowsByProject(projectId, blueprintIds, buildYearWhere(year), order),
-        year ? findPendingRowsByProject(projectId, blueprintIds) : Promise.resolve([]),
-    ]);
-    const merged = year ? mergeRowsByOrder([...yearRows, ...pendingRows], order) : yearRows;
-
-    const stepsByBlueprint = new Map(blueprintsSteps.map((b) => [b.id, b.steps.map((s) => s.id)]));
-    const rowsByBlueprint = new Map<string, RowRow[]>(blueprintIds.map((id) => [id, []]));
-    for (const row of merged) rowsByBlueprint.get(row.blueprint_id)?.push(row);
-
+    const blueprintsSteps = await findBlueprintsSteps(blueprintIds);
+    const stepsByBlueprint = new Map(
+        blueprintsSteps.map((blueprint) => [blueprint.id, blueprint.steps.map(({ id }) => id)]),
+    );
     const blueprints = await Promise.all(
         blueprintIds.map(async (id) => {
-            const { rows, pagination } = await paginateAndBackfillRows(
-                rowsByBlueprint.get(id) ?? [],
-                page,
-                stepsByBlueprint.get(id) ?? [],
-                projectId,
-                id,
-            );
-            return { blueprint_id: id, rows, pagination };
+            const { rows, pagination } = await findTimelinePage(projectId, id, order, page, PAGE_SIZE);
+            await backfillMissingTasks(rows, stepsByBlueprint.get(id) ?? [], projectId, id);
+            return { blueprint_id: id, rows: rows.map(shapeRow), pagination };
         }),
     );
-
     return { blueprints };
 };
 
-const matchesRowTerm = (row: Pick<RowRow, 'serial_number' | 'form_data'>, term: readonly string[]): boolean =>
-    matchesSearch(term, row.serial_number, ...((row.form_data ?? []) as FormDataEntry[]).map((field) => field?.data));
+const matchesRowTerm = (
+    row: RowRow,
+    terms: readonly string[],
+    stepDoers: ReadonlyMap<string, string[]>,
+    people: ReadonlyMap<string, string[]>,
+): boolean =>
+    matchesChecklistSearch(terms, [
+        row.serial_number,
+        ...((row.form_data ?? []) as FormDataEntry[]).map((field) => field?.data),
+        chainlistDateTokens(row.created_at, TIMEZONE),
+        ...row.tasks.flatMap((task) => [
+            chainlistDateTokens(task.planned_at, TIMEZONE),
+            chainlistDateTokens(task.completed_at, TIMEZONE),
+            chainlistDateTokens(task.cancelled_at, TIMEZONE),
+            task.remarks,
+            ...(task.doer_id ? [task.doer_id] : (stepDoers.get(task.step_id) ?? [])).flatMap(
+                (id) => people.get(id) ?? [],
+            ),
+        ]),
+    ]);
 
 export const queryTimelineRows = async (
     projectId: string,
@@ -386,11 +378,10 @@ export const queryTimelineRows = async (
     blueprintId: string | undefined,
     page: number = 1,
     order: string = 'NEWEST',
-    year: number | null = null,
     isWrite: boolean = true,
     employeeId: string | null = null,
 ): Promise<TimelineRowsResult> => {
-    const term = searchKeywords(q);
+    const term = checklistSearchKeywords(q);
     if (!term.length) return { blueprints: [] };
 
     const blueprintRevision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
@@ -403,16 +394,30 @@ export const queryTimelineRows = async (
         projectId,
         blueprintId,
         order,
-        year,
+        [...blueprintIds].sort(),
         targetPage,
         blueprintRevision,
         projectRevision,
     );
-    return cacheTimelineRows(TIMELINE_SEARCH_KEY(listKey, term.join(' ')), targetPage, async () => {
-        const allRows = await findTimelineRowsByProject(projectId, blueprintIds, buildYearWhere(year), order);
+    const peopleRevision = await getCacheRevision(WORKSPACE_DOER_SEARCH_REVISION_KEY);
+    return cacheTimelineRows(TIMELINE_SEARCH_KEY(listKey, term, peopleRevision), targetPage, async () => {
+        const allRows = await findTimelineRowsByProject(projectId, blueprintIds, {}, order);
+        const tasks = allRows.flatMap((row) => row.tasks);
+        const steps = await findStepDoerIds([...new Set(tasks.map((task) => task.step_id))]);
+        const stepDoers = new Map(steps.map((step) => [step.id, step.doers.map((doer) => doer.doer_id)]));
+        const employeeIds = [
+            ...new Set([
+                ...tasks.flatMap((task) => (task.doer_id ? [task.doer_id] : [])),
+                ...[...stepDoers.values()].flat(),
+            ]),
+        ];
+        const employees = await findTimelineSearchEmployees(employeeIds);
+        const people = new Map(
+            employees.map(({ id, name, designation, department }) => [id, [name, designation, department]]),
+        );
         const rowsByBlueprint = new Map<string, RowRow[]>(blueprintIds.map((id) => [id, []]));
         for (const row of allRows) {
-            if (matchesRowTerm(row, term)) rowsByBlueprint.get(row.blueprint_id)?.push(row);
+            if (matchesRowTerm(row, term, stepDoers, people)) rowsByBlueprint.get(row.blueprint_id)?.push(row);
         }
 
         const blueprints = blueprintIds.map((id) => {

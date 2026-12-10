@@ -6,17 +6,13 @@ import { STEP_SETTING_TYPE, stepFlagIs } from 'util/settings.util';
 
 export type WorkspaceTaskRow = Prisma.ChainlistRowTaskGetPayload<{ select: typeof WORKSPACE_TASK_SELECT }>;
 
-export const findPendingTasksForBlueprints = async (
-    blueprintIds: string[],
+export const findPendingTasksForEmployee = async (
     employeeId: string,
-    extraWhere: Prisma.ChainlistRowTaskWhereInput = {},
     order: string = 'NEWEST',
 ): Promise<WorkspaceTaskRow[]> =>
     prisma.chainlistRowTask.findMany({
         where: {
-            blueprint_id: { in: blueprintIds },
             ...(await pendingStepTaskWhere(employeeId)),
-            ...extraWhere,
         },
         select: WORKSPACE_TASK_SELECT,
         orderBy: { planned_at: order === 'OLDEST' ? 'asc' : 'desc' },
@@ -28,7 +24,7 @@ export const findWorkspaceTasksByIds = (ids: string[]): Promise<WorkspaceTaskRow
         select: WORKSPACE_TASK_SELECT,
     });
 
-const SEARCH_DOER_SELECT = { id: true, name: true, designation: true, deleted_at: true };
+const SEARCH_DOER_SELECT = { id: true, name: true, designation: true, department: true, deleted_at: true };
 
 export const findWorkspaceSearchDoers = async (taskIds: string[]) => {
     const rows = await prisma.chainlistRowTask.findMany({
@@ -52,20 +48,18 @@ export const findWorkspaceSearchDoers = async (taskIds: string[]) => {
                     if (project.doer_mode === 'BLACKLIST') return !listedDoers.has(doerId);
                     return true;
                 })
-                .flatMap(({ name, designation }) => [name, designation]);
+                .flatMap(({ name, designation, department }) => [name, designation, department]);
             return [id, terms];
         }),
     );
 };
 
 export const findChooseDoerCandidates = async (
-    blueprintIds: string[],
     employeeId: string,
     extraWhere: Prisma.ChainlistRowTaskWhereInput = {},
 ): Promise<{ id: string; row_id: string; planned_at: Date | null; step: { id: string; position: number } }[]> =>
     prisma.chainlistRowTask.findMany({
         where: {
-            blueprint_id: { in: blueprintIds },
             completed_at: null,
             cancelled_at: null,
             step: stepFlagIs(STEP_SETTING_TYPE.CHOOSE_DOER, true),

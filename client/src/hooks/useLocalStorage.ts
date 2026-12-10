@@ -42,7 +42,6 @@ const scopedRegistry = {
         range: null,
         performance: { from: null, employee: null },
         attendance: { employee: null, month: null, year: null },
-        blueprint: null,
     },
 } as const;
 

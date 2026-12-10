@@ -1,6 +1,6 @@
 import { api, apiCall, apiUpload, endpointPath, ApiEndpoint, throwOnFailure } from 'services/apiClient';
-import { formPasswordHeaders } from '../utility/formPassword';
-import type { FormFieldConfig } from '../series/BlueprintItem.types';
+import { formPasswordHeaders } from 'features/chainlists/shared/utility/formPassword';
+import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { cacheProtectedBlob, evictProtectedBlob } from 'hooks/useProtectedFile';
 import type { TaskRow, NewRowEvent } from 'features/chainlists/timeline/series/TimelineView.types';
 import type { TaskAttachment, PointResolution, DoerChoice } from 'features/chainlists/shared/series/Task.types';

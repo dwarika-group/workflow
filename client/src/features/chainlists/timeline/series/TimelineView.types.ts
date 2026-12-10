@@ -63,7 +63,7 @@ export interface TimelineSlotHandle {
     openDialog: () => void;
     closeDialog: () => void;
     selectTimeline: (projectId: string) => void;
-    searchRows: (q: string, order: 'NEWEST' | 'OLDEST', year: number | null) => void;
+    searchRows: (q: string, order: 'NEWEST' | 'OLDEST') => void;
     clearSelectedProject: () => void;
 }
 

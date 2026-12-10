@@ -1,4 +1,4 @@
-import { getRecord, mergeRecords } from 'services/indexedDb';
+import { getRecord, patchMatchingRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
 import { createEntityCache } from 'services/entityCache';
 import type { WorkspaceTask } from './WorkspaceView.types';
@@ -18,7 +18,8 @@ const workspaceCache = createEntityCache<WorkspaceTask, WorkspaceTaskRecord>({
         task as WorkspaceTask,
 });
 
-export const getCachedWorkspaceTasks = workspaceCache.getAll;
+export const getCachedWorkspaceTasks = async (ownerId: string) =>
+    (await workspaceCache.getAll(ownerId)).filter((task) => task.blueprint_id && task.step_id);
 export const cacheWorkspaceTasks = workspaceCache.cacheAll;
 export const cacheWorkspaceTask = workspaceCache.cacheOne;
 export const removeCachedWorkspaceTask = workspaceCache.remove;
@@ -34,17 +35,12 @@ export async function setCachedWorkspaceTaskExpanded(
     taskId: string,
     expanded: boolean,
 ): Promise<void> {
-    await mergeRecords<WorkspaceTaskRecord>(ownerId, WORKSPACE_STORE, [{ id: taskId, is_expanded: expanded }]);
+    await patchMatchingRecords<WorkspaceTaskRecord>(ownerId, WORKSPACE_STORE, (task) => task.id === taskId, {
+        is_expanded: expanded,
+    });
 }
 
-export async function removeCachedWorkspaceBlueprint(ownerId: string, blueprintIds: Set<string>): Promise<void> {
-    await reconcileCachedWorkspaceTasks(ownerId, blueprintIds, []);
-}
+export const reconcileCachedWorkspaceTasks = workspaceCache.reconcile;
 
-export async function reconcileCachedWorkspaceTasks(
-    ownerId: string,
-    blueprintIds: Set<string>,
-    tasks: WorkspaceTask[],
-): Promise<void> {
-    await workspaceCache.reconcile(ownerId, tasks, (existing) => blueprintIds.has(existing.blueprint_id));
-}
+export const patchCachedWorkspaceTask = (ownerId: string, id: string, changes: Partial<WorkspaceTask>) =>
+    patchMatchingRecords<WorkspaceTaskRecord>(ownerId, WORKSPACE_STORE, (task) => task.id === id, changes);

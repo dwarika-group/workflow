@@ -6,6 +6,8 @@ import { EMPLOYEE_ITEM_GRID_MIN } from 'features/employees/record/Main/EmployeeI
 import { APP_SPACING } from 'config/theme';
 import type { LeaderboardEntry } from '../service/LeaderboardService';
 
+const scoreFormat = new Intl.NumberFormat('en-IN');
+
 export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
     const { getEmployeeById } = useEmployeeContext();
     const renderCard = (entry: LeaderboardEntry, index: number, podium = false) => {
@@ -31,7 +33,7 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
                 primaryText={employee?.name ?? 'Unknown employee'}
                 secondaryText={employee?.designation}
                 leftChip={{ label: `#${entry.rank}` }}
-                rightChip={{ label: String(entry.rankScore) }}
+                rightChip={{ label: scoreFormat.format(entry.rankScore) }}
             />
         );
     };

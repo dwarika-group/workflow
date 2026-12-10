@@ -221,7 +221,12 @@ export const createEmployee = async (
             ...(addressCreates.length > 0 ? { addresses: { create: addressCreates } } : {}),
             ...(accountCreates.length > 0 ? { accounts: { create: accountCreates } } : {}),
         } as Prisma.EmployeeUncheckedCreateInput);
-        await Promise.all([invalidateIds(), dropSearchCache(), redis.del(REMINDER_EMPLOYEES_REVISION)]);
+        await Promise.all([
+            invalidateIds(),
+            dropSearchCache(),
+            redis.del(REMINDER_EMPLOYEES_REVISION),
+            invalidateLeaderboardEmployees(),
+        ]);
         return { employee: shapeEmployee(employee), socketEmployee: shapeSocketEmployee(employee) };
     } catch (e) {
         return throwIfDuplicate(e);

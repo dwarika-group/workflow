@@ -1,9 +1,5 @@
-import type { scorePerformance } from '../performance.scoring';
-import type { DeviceSummary } from 'modules/attendance/records/records.types';
+import type { score } from '../performance.service';
 
 export type { EmployeeParam, QueryRange } from './analyze.validation';
 
-export interface AnalyzeResult extends ReturnType<typeof scorePerformance> {
-    employee_id: string;
-    attendance: DeviceSummary[];
-}
+export type AnalyzeResult = Awaited<ReturnType<typeof score>>;

@@ -1,9 +1,14 @@
 ## 1.1 View the leaderboard
 
-1. Open **Performance** and select **Leaderboard**. It starts with the current year when you first use it.
-2. To change the year, open **Filter results**, select a year and save.
-3. Read the rank on the left of each card and the total points on the right.
+1. Open **Performance** and select **Leaderboard**.
+2. Read the rank on the left of each card and the score on the right.
 
-At midnight, the app converts the previous day’s grade to points for each active employee. A+ earns 10 points, A− earns 9, and each grade down to E− earns one point less. The list shows the top scorers for the selected year. Deactivated employees leave the list and stop earning points. Their past points count again if they are reactivated.
+The leaderboard uses all recorded days. The highest score is first. The sort icon shows that the order is fixed. Search and filters are unavailable.
 
-The year is the only filter on this tab. Rankings use highest points first. Search is unavailable.
+## 1.2 How points and ranks work
+
+At midnight in Asia/Kolkata, the app grades the previous day using the same rules as the **Analyze** report. A+ earns 10 points, A− earns 9, and each grade down to E− earns one point less. Running the job again replaces that day's points. An open leaderboard refreshes automatically once the scores are saved.
+
+The score starts at **50** when an employee has no ranked days. It uses the employee's daily points plus ten starting days worth five points each. The app takes that average, multiplies it by ten and rounds it for display. Ranking uses the score before rounding, so two cards can display the same number while showing different ranks. Equal scores before rounding share a rank.
+
+Deactivated employees leave the list and stop earning points. Their past points count again when they are reactivated.

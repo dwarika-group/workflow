@@ -4,7 +4,7 @@ import { redis } from 'config/cache.config';
 import { completeTask } from 'modules/checklists/checklists.service';
 import { requestRevision, verifyTask } from 'modules/checklists/delegated/delegated.service';
 import { ANALYZE_KEY } from 'modules/performance/analyze/analyze.constants';
-import { toZonedUTCDay, toZonedUTCDayEnd } from 'util/timezone.util';
+import { toZonedDateKey } from 'util/timezone.util';
 import { stepSettingCreates } from 'util/settings.util';
 import { invalidateDisputes, listDisputes } from 'modules/performance/disputes/disputes.service';
 import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
@@ -211,8 +211,8 @@ describe('performance disputes', () => {
                 [chainlist[2]!.id, 'DELAYED'],
             ]),
         );
-        expect(report.received).toMatchObject({ received: 7, completed: 2, delayed: 2, pending: 3 });
-        expect(report.delegated).toMatchObject({ delegated: 0, completed: 0, delayed: 0, pending: 0 });
+        expect(report.received).toMatchObject({ total: 7, completed: 2, delayed: 2, pending: 3 });
+        expect(report.delegated).toMatchObject({ total: 0, completed: 0, delayed: 0, pending: 0 });
         expect(disputes.filter((d) => d.status === 'PENDING')).toHaveLength(report.received.pending);
         expect(disputes.filter((d) => d.status === 'DELAYED')).toHaveLength(report.received.delayed);
     });
@@ -236,22 +236,18 @@ describe('performance disputes', () => {
         const doerReport = () => analyzeEmployee(doer.id, range);
         const taskDisputes = async (employeeId: string) =>
             (await listDisputes(employeeId, from, to)).disputes.find((dispute) => dispute.id === task.id);
-        const cacheKey = ANALYZE_KEY(
-            assigner.id,
-            toZonedUTCDay(from).toISOString(),
-            toZonedUTCDayEnd(to).toISOString(),
-        );
+        const cacheKey = ANALYZE_KEY(assigner.id, toZonedDateKey(from), toZonedDateKey(to));
         await redis.set(cacheKey, JSON.stringify({ assignments: { assigned: 8 }, deadlines: {} }), 'EX', 60);
 
         const first = await report();
-        expect(first.delegated).toMatchObject({ delegated: 1, completed: 0, delayed: 0, pending: 1 });
-        expect(first.received.received).toBe(0);
-        expect((await doerReport()).received).toMatchObject({ received: 1, completed: 0, delayed: 0, pending: 1 });
+        expect(first.delegated).toMatchObject({ total: 1, completed: 0, delayed: 0, pending: 1 });
+        expect(first.received.total).toBe(0);
+        expect((await doerReport()).received).toMatchObject({ total: 1, completed: 0, delayed: 0, pending: 1 });
         expect(await taskDisputes(assigner.id)).toMatchObject({ source: 'Checklists/Delegated', status: 'PENDING' });
         expect(await taskDisputes(doer.id)).toMatchObject({ source: 'Checklists/Unplanned', status: 'PENDING' });
 
         await completeTask(task.id, doer.id);
-        expect((await report()).delegated).toMatchObject({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
+        expect((await report()).delegated).toMatchObject({ total: 1, completed: 1, delayed: 0, pending: 0 });
         expect((await doerReport()).received.completed).toBe(1);
         expect(await taskDisputes(assigner.id)).toBeUndefined();
         expect(await taskDisputes(doer.id)).toBeUndefined();
@@ -263,7 +259,7 @@ describe('performance disputes', () => {
         expect(await taskDisputes(doer.id)).toMatchObject({ status: 'PENDING' });
 
         await verifyTask(task.id, assigner.id);
-        expect((await report()).delegated).toMatchObject({ delegated: 1, completed: 1, delayed: 0, pending: 0 });
+        expect((await report()).delegated).toMatchObject({ total: 1, completed: 1, delayed: 0, pending: 0 });
     });
 
     it('names and sources a chainlist task by its step, blueprint and project', async () => {

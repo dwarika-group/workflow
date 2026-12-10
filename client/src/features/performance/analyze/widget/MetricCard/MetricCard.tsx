@@ -14,7 +14,7 @@ import { GaugeCard } from 'components';
 import type { MetricCardProps } from './MetricCard.types';
 
 export const MetricCard = memo(function MetricCard(props: MetricCardProps) {
-    const { title, completed, delayed, pending, score, index } = props;
+    const { title, total, completed, delayed, pending, score, index } = props;
     const { palette } = useTheme();
     const totalColor = palette.info.main;
     const completedColor = palette.success.main;
@@ -24,7 +24,7 @@ export const MetricCard = memo(function MetricCard(props: MetricCardProps) {
     const rows = [
         {
             label: title,
-            value: props.title === 'Received' ? props.received : props.delegated,
+            value: total,
             color: totalColor,
             icon: (
                 <Box

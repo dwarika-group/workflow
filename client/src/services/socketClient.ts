@@ -326,6 +326,7 @@ export interface ServerToClientEvents {
     'pipelines:repeating:create': (data: { repeating: SocketChainlistRepeating }) => void;
     'pipelines:repeating:modify': (data: { repeating: SocketChainlistRepeating }) => void;
     'pipelines:repeating:discontinue': (data: { id: string }) => void;
+    'performance:leaderboard:update': (data: { date: string }) => void;
     'performance:discredit:create': (data: { discredit: SocketDiscredit }) => void;
     'performance:discredit:modify': (data: { discredit: SocketDiscredit }) => void;
     'performance:discredit:withdraw': (data: { id: string; employee_id: string }) => void;

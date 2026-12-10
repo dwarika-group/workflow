@@ -1,6 +1,8 @@
 import { clearStore, getRecord, putRecord } from 'services/indexedDb';
 import type { LeaderboardEntry } from './LeaderboardService';
 
+const LEADERBOARD_CACHE_ID = 'smoothed:all-time';
+
 const STORE = 'DataPerformanceLeaderboard';
 let cacheMutation = Promise.resolve();
 
@@ -11,20 +13,20 @@ interface LeaderboardRecord {
     updated_at: number;
 }
 
-export const getCachedLeaderboard = async (ownerId: string, year: number) => {
+export const getCachedLeaderboard = async (ownerId: string) => {
     await cacheMutation;
-    const record = await getRecord<LeaderboardRecord>(ownerId, STORE, String(year));
+    const record = await getRecord<LeaderboardRecord>(ownerId, STORE, LEADERBOARD_CACHE_ID);
     if (!record) return;
-    const entries = record.entries.map(({ employee_id, rank, points }) => ({ employee_id, rank, points }));
+    const entries = record.entries.map(({ employee_id, rank, rankScore }) => ({ employee_id, rank, rankScore }));
     if (record.entries.some((entry) => 'name' in entry || 'avatar_url' in entry || 'designation' in entry)) {
-        await cacheLeaderboard(ownerId, year, entries);
+        await cacheLeaderboard(ownerId, entries);
     }
     return entries;
 };
 
-export const cacheLeaderboard = (ownerId: string, year: number, entries: LeaderboardEntry[]) =>
+export const cacheLeaderboard = (ownerId: string, entries: LeaderboardEntry[]) =>
     (cacheMutation = cacheMutation.then(() =>
-        putRecord<LeaderboardRecord>(ownerId, STORE, { id: String(year), entries }),
+        putRecord<LeaderboardRecord>(ownerId, STORE, { id: LEADERBOARD_CACHE_ID, entries }),
     ));
 
 export const clearLeaderboardCache = (ownerId: string) =>

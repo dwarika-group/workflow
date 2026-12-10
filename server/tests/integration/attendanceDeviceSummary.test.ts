@@ -9,7 +9,7 @@ import {
     invalidateEmployeeSummary,
 } from 'modules/attendance/records/records.service';
 import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
-import { pickEmployees } from '../fixtures';
+import { createEmployee, createScope, pickEmployees } from '../fixtures';
 
 const range = { from: new Date('2031-03-01T12:00:00Z'), to: new Date('2031-03-31T12:00:00Z') };
 
@@ -121,7 +121,17 @@ describe('attendance list carries the selected device summary', () => {
         expect(all.devices.map((d) => d.id).sort()).toEqual([a.id, b.id].sort());
 
         const report = await analyzeEmployee(emp!.id, range);
-        expect(report.attendance).toEqual(all.devices);
+        expect(report.devices).toEqual(
+            all.devices.map(({ name, summary }) =>
+                expect.objectContaining({
+                    name,
+                    avgIn: summary.avg_check_in_time,
+                    avgOut: summary.avg_check_out_time,
+                    avgWorkingHours: summary.avg_work_duration === null ? null : summary.avg_work_duration / 60,
+                    avgBreakHours: summary.avg_break_duration === null ? null : summary.avg_break_duration / 60,
+                }),
+            ),
+        );
 
         const scopedAgain = await summarizeAttendance(emp!.id, { ...range, deviceId: b.id });
         expect(scopedAgain.devices.map((d) => d.id)).toEqual([b.id]);
@@ -138,4 +148,71 @@ describe('attendance list carries the selected device summary', () => {
         expect(list.device.records).toEqual([]);
         expect(list.device.summary).toBeNull();
     });
+});
+
+it('scores range totals once and uses second-precise checks for each device and day', async () => {
+    const scope = createScope();
+    const employee = await createEmployee(scope, 'Daily scoring');
+    const doer = await createEmployee(scope, 'Daily scoring other doer');
+    const a = await createDevice('daily scores A');
+    const b = await createDevice('daily scores B');
+    const planned = new Date('2031-03-10T00:00:00Z');
+    const next = new Date('2031-03-11T00:00:00Z');
+    try {
+        await prisma.employee.update({
+            where: { id: employee.id },
+            data: { start_time: '09:00', working_hours: 8, break_duration: 60 },
+        });
+        await prisma.checklistTask.createMany({
+            data: [
+                {
+                    assigner_id: employee.id,
+                    doer_id: employee.id,
+                    name: 'Finished on time',
+                    planned_at: planned,
+                    completed_at: planned,
+                },
+                {
+                    assigner_id: employee.id,
+                    doer_id: employee.id,
+                    name: 'Finished late',
+                    planned_at: next,
+                    completed_at: new Date('2031-03-12'),
+                },
+                { assigner_id: employee.id, doer_id: employee.id, name: 'Still pending', planned_at: next },
+                {
+                    assigner_id: employee.id,
+                    doer_id: doer.id,
+                    name: 'Delegation done',
+                    planned_at: next,
+                    completed_at: next,
+                },
+            ],
+        });
+        const latePunch = punch(employee.id, a.id, '11', 'IN', 540);
+        latePunch.checked_at.setUTCSeconds(1);
+        await prisma.attendance.createMany({
+            data: [
+                punch(employee.id, a.id, '10', 'IN', 540),
+                punch(employee.id, a.id, '10', 'OUT', 1020),
+                latePunch,
+                punch(employee.id, a.id, '11', 'OUT', 1021),
+                punch(employee.id, b.id, '10', 'IN', 540),
+                punch(employee.id, b.id, '10', 'OUT', 1020),
+            ],
+        });
+        const report = await analyzeEmployee(employee.id, { from: new Date('2031-03-09T18:30Z'), to: next });
+        expect(report.range).toEqual({ from: '2031-03-10', to: '2031-03-11', days: 2 });
+        expect(report.received).toMatchObject({ total: 3, completed: 1, delayed: 1, pending: 1 });
+        expect(report.received.score).toBeCloseTo(-125 / 3);
+        expect(report.delegated.score).toBe(0);
+        expect(report.devices.find(({ name }) => name === a.name)?.score).toBeCloseTo(-100 / 6);
+        expect(report.devices.find(({ name }) => name === b.name)?.score).toBe(-50);
+        expect(report.grade).toBe('B+');
+    } finally {
+        await prisma.attendance.deleteMany({ where: { employee_id: employee.id } });
+        await prisma.checklistTask.deleteMany({ where: { assigner_id: employee.id } });
+        await invalidateAnalyze(employee.id);
+        await scope.cleanup();
+    }
 });

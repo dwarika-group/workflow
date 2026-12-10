@@ -57,7 +57,7 @@ An **index** gives PostgreSQL a faster way to find rows. The app uses several ki
 | --- | --- |
 | **Primary and unique keys** | Find a record by ID and prevent duplicates. The Leaderboard allows one points row per employee per day. |
 | **Compound indexes** | Look up records by several fields together. Attendance can find records for one employee and device across a date range. |
-| **Date and ordering indexes** | Narrow a report to a period or help return rows in order. Leaderboard can use its date index to limit the rows included in a yearly ranking. |
+| **Date and ordering indexes** | Narrow a report to a period or help return rows in order. Performance uses dates to find the task and attendance records for a report. |
 
 Many searches match individual words across several fields. For example, Workspace can match a word in a step name and another word in a doer’s designation. PostgreSQL indexes help narrow the records the server needs to consider. The keyword matching for that search happens on the server after it loads those records.
 

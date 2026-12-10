@@ -4,35 +4,25 @@ import { findLeaderboard } from './leaderboard.model';
 
 const configuredLimit = Number(process.env.LEADERBOARD_MAX);
 const LEADERBOARD_MAX = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
-const employeeRevisionKey = 'performance:leaderboard:employees:revision';
-const revisionKey = (year: number) => `performance:leaderboard:revision:${year}`;
+const REVISION_KEY = 'performance:leaderboard:smoothed:revision';
 
-export const invalidateLeaderboard = (year: number) => redis.del(revisionKey(year));
+const listKey = (revision: string) => `performance:leaderboard:list:smoothed:${LEADERBOARD_MAX}:${revision}`;
 
-export const invalidateLeaderboardEmployees = () => redis.del(employeeRevisionKey);
+export const invalidateLeaderboard = async () => {
+    const revision = await redis.getdel(REVISION_KEY);
+    if (revision) await redis.del(listKey(revision));
+};
+export const invalidateLeaderboardEmployees = invalidateLeaderboard;
 
-export const listLeaderboard = async (year: number) => {
-    const [revision, employeeRevision] = await Promise.all([
-        getCacheRevision(revisionKey(year)),
-        getCacheRevision(employeeRevisionKey),
-    ]);
-    const key = `performance:leaderboard:list:v7:${year}:${LEADERBOARD_MAX}:${revision}:${employeeRevision}`;
+export const listLeaderboard = async () => {
+    const revision = await getCacheRevision(REVISION_KEY);
+    const key = listKey(revision);
     const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as LeaderboardEntry[];
+    if (cached) return JSON.parse(cached) as Awaited<ReturnType<typeof findLeaderboard>>;
 
     return singleFlight(key, async () => {
-        const rows = await findLeaderboard(year, LEADERBOARD_MAX);
-        const entries = rows.map(({ points, ...row }, index) => ({
-            ...row,
-            rank: index + 1,
-            points: Number(points),
-        }));
-        await redisRecord.set(key, entries, jitter(REDIS_TTL));
-        return entries;
+        const rows = await findLeaderboard(LEADERBOARD_MAX);
+        await redisRecord.set(key, rows, jitter(REDIS_TTL));
+        return rows;
     });
-};
-
-export type LeaderboardEntry = Omit<Awaited<ReturnType<typeof findLeaderboard>>[number], 'points'> & {
-    rank: number;
-    points: number;
 };

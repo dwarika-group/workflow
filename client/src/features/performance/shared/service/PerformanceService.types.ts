@@ -7,19 +7,18 @@ export interface GetReportPayload {
 }
 
 export interface TaskCheckpoints {
+    total: number;
+    score: number;
     completed: number;
     delayed: number;
     pending: number;
 }
 
-export type ReceivedTasks = TaskCheckpoints & { received: number };
-export type DelegatedTasks = TaskCheckpoints & { delegated: number };
-
 export interface PerformanceResult {
     employee_id: string;
     grade: string;
-    received: ReceivedTasks & { score: number };
-    delegated: DelegatedTasks & { score: number };
+    received: TaskCheckpoints;
+    delegated: TaskCheckpoints;
     startDate: string;
     endDate: string;
     attendance: AttendanceDeviceSummary[];
@@ -33,9 +32,8 @@ export interface AttendanceSummary {
 }
 
 export interface AttendanceDeviceSummary {
-    id: string;
     name: string;
-    location: string | null;
+    score: number;
     summary: AttendanceSummary;
 }
 

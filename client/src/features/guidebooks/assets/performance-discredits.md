@@ -1,12 +1,12 @@
 # Chapter 6 — Discredits
 
-A discredit is a formal penalty entry raised against an employee. It records what happened. It also deducts a set number of points from their performance score.
+A discredit is a formal penalty entry raised against an employee. It records what happened. The point value records the penalty. Analyze and Leaderboard grades use task and attendance scores.
 
 The Discredits tab lists the discredits of the employee whose report is currently loaded.
 
 - A badge on the tab shows how many there are.
 - When there are none, the tab shows **No discredits**.
-- Each card shows the note, the date the discredit was created, and the points taken off. For example, **Deducted 5 points**.
+- Each card shows the note, the date the discredit was created, and the penalty value. For example, **Deducted 5 points**.
 
 Who can change discredits:
 
@@ -75,22 +75,21 @@ Use this when a discredit was raised in error, or the matter has been resolved.
 Then:
 
 - The entry leaves the list immediately.
-- The grade updates after the withdrawal is saved.
 - A **30-second undo window** opens. If you tap **Undo**, the discredit comes back.
-- When the window closes, the discredit is permanently removed. Its points are no longer counted in the employee's score.
+- When the window closes, the discredit is permanently removed. Its penalty is removed from the discredit list.
 
 ## 6.4 How Discredits Affect the Score
 
 Discredit points add up.
 
 - Example: an employee has three active discredits worth −5, −10 and −5 points.
-- A total of **20 points** is deducted from their final score.
+- The entries record a total penalty of **20 points**.
 
 More facts:
 
 - There is no cap on how many discredits can be active at one time. The final score still never goes below −100 (the **Analyze** guide).
 - Discredits count in every report, whenever they were raised (the **Analyze** guide).
-- Saved discredit changes refresh the grade for the open report. Daily leaderboard scores stay as recorded.
+- The penalty values remain in Discredits. Analyze and Leaderboard grades use the calculation in the **Analyze** guide.
 
 ## 6.5 Searching and Filtering
 

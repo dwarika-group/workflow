@@ -150,8 +150,9 @@ export default function AppBarLayout() {
                         )}
                         {orderToggle && (
                             <TooltipButton
-                                label={orderLabel}
-                                aria-label={orderLabel}
+                                label={orderDisabled ? 'Sort order is fixed' : orderLabel}
+                                aria-label={orderDisabled ? 'Sort order is fixed' : orderLabel}
+                                disabled={orderDisabled}
                                 color="inherit"
                                 size="small"
                                 onMouseDown={(e) => e.preventDefault()}
@@ -159,7 +160,10 @@ export default function AppBarLayout() {
                                 sx={{ p: 0.75 }}
                             >
                                 <SortIcon
-                                    sx={{ fontSize: '1rem', transform: oldestFirst ? 'scaleY(-1)' : undefined }}
+                                    sx={{
+                                        fontSize: '1rem',
+                                        transform: !orderDisabled && oldestFirst ? 'scaleY(-1)' : undefined,
+                                    }}
                                 />
                             </TooltipButton>
                         )}

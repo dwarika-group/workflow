@@ -8,12 +8,12 @@ import { cacheLeaderboard, getCachedLeaderboard } from '../service/Leaderboard.c
 import { listLeaderboard } from '../service/LeaderboardService';
 import type { LeaderboardEntry } from '../service/LeaderboardService';
 
-export function useLeaderboardViewModel(year: number, active: boolean) {
+export function useLeaderboardViewModel(active: boolean) {
     const { user } = useAuthContext();
     const ownerId = user?.id;
     const { enqueue } = useToastContext();
     const reconnectTick = useSocketReconnectTick();
-    const [result, setResult] = useState<{ ownerId: string; year: number; entries: LeaderboardEntry[] } | null>(null);
+    const [result, setResult] = useState<{ ownerId: string; entries: LeaderboardEntry[] } | null>(null);
     const [revision, setRevision] = useState(0);
     const latestRevision = useRef(0);
 
@@ -35,6 +35,8 @@ export function useLeaderboardViewModel(year: number, active: boolean) {
 
     useSocketEvents(
         {
+            'performance:leaderboard:update': () => invalidate(),
+            'employees:create': () => invalidate(),
             'employees:deactivate': ({ id }) => invalidate(id),
             'employees:reactivate': () => invalidate(),
         },
@@ -46,18 +48,16 @@ export function useLeaderboardViewModel(year: number, active: boolean) {
         let cancelled = false;
         let hasFreshResult = false;
         const isCurrent = () => !cancelled && revision === latestRevision.current;
-        void getCachedLeaderboard(ownerId, year).then((entries) => {
+        void getCachedLeaderboard(ownerId).then((entries) => {
             if (!entries || !isCurrent() || hasFreshResult) return;
-            setResult((current) =>
-                current?.ownerId === ownerId && current.year === year ? current : { ownerId, year, entries },
-            );
+            setResult((current) => (current?.ownerId === ownerId ? current : { ownerId, entries }));
         });
-        void listLeaderboard(year)
+        void listLeaderboard()
             .then((entries) => {
                 if (!isCurrent()) return;
                 hasFreshResult = true;
-                setResult({ ownerId, year, entries });
-                void cacheLeaderboard(ownerId, year, entries);
+                setResult({ ownerId, entries });
+                void cacheLeaderboard(ownerId, entries);
             })
             .catch((error) => {
                 if (isCurrent()) enqueue({ message: failureMessage(error, 'Failed to load leaderboard') });
@@ -65,7 +65,7 @@ export function useLeaderboardViewModel(year: number, active: boolean) {
         return () => {
             cancelled = true;
         };
-    }, [active, enqueue, ownerId, reconnectTick, revision, year]);
+    }, [active, enqueue, ownerId, reconnectTick, revision]);
 
-    return result && result.ownerId === ownerId && result.year === year ? result.entries : null;
+    return result && result.ownerId === ownerId ? result.entries : null;
 }

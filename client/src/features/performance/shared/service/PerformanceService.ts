@@ -14,8 +14,7 @@ import type {
     PerformanceResult,
     DiscreditItem,
     DisputeItem,
-    ReceivedTasks,
-    DelegatedTasks,
+    TaskCheckpoints,
     GetReportPayload,
 } from './PerformanceService.types';
 export type { DisputeItem, DisputeStatus } from './PerformanceService.types';
@@ -40,20 +39,18 @@ interface DisputeListPage {
 }
 
 interface AnalyzeResponse {
-    employee_id: string;
+    employeeId: string;
+    range: { from: string; to: string; days: number };
     grade: string;
-    received: ReceivedTasks & { score: number };
-    delegated: DelegatedTasks & { score: number };
-    attendance: {
-        id: string;
+    received: TaskCheckpoints;
+    delegated: TaskCheckpoints;
+    devices: {
         name: string;
-        location: string | null;
-        summary: {
-            avg_check_in_time: string | null;
-            avg_check_out_time: string | null;
-            avg_work_duration: number | null;
-            avg_break_duration: number | null;
-        };
+        avgIn: string;
+        avgOut: string;
+        avgWorkingHours: number | null;
+        avgBreakHours: number | null;
+        score: number;
     }[];
 }
 
@@ -94,23 +91,22 @@ export const PerformanceService = {
             `${endpointPath(ApiEndpoint.performance.analyze, { employeeId: payload.employeeId })}?${params}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load performance');
-        const { employee_id, grade, received, delegated, attendance } = res.data;
+        const { employeeId, grade, received, delegated, devices, range } = res.data;
         return {
-            employee_id,
+            employee_id: employeeId,
             grade,
             received,
             delegated,
-            startDate: start.format('DD/MM/YYYY'),
-            endDate: end.format('DD/MM/YYYY'),
-            attendance: (attendance ?? []).map((d) => ({
-                id: d.id,
-                name: d.name,
-                location: d.location,
+            startDate: dayjs(range.from).format('DD/MM/YYYY'),
+            endDate: dayjs(range.to).format('DD/MM/YYYY'),
+            attendance: devices.map(({ name, score, avgIn, avgOut, avgWorkingHours, avgBreakHours }) => ({
+                name,
+                score,
                 summary: {
-                    avgCheckInTime: d.summary.avg_check_in_time ?? 'N/A',
-                    avgCheckOutTime: d.summary.avg_check_out_time ?? 'N/A',
-                    avgOfficeDuration: d.summary.avg_work_duration ?? 0,
-                    avgOooDuration: d.summary.avg_break_duration ?? 0,
+                    avgCheckInTime: avgIn,
+                    avgCheckOutTime: avgOut,
+                    avgOfficeDuration: Math.round((avgWorkingHours ?? 0) * 60),
+                    avgOooDuration: Math.round((avgBreakHours ?? 0) * 60),
                 },
             })),
         };

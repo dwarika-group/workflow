@@ -145,7 +145,12 @@ export default function AnalyzeLayout() {
                             <MetricCard title="Delegated" {...result.delegated} index={2} />
                         </Box>
                         {result.attendance.map((d, i) => (
-                            <AttendanceAveragesCard key={d.id} title={d.name} summary={d.summary} index={3 + i} />
+                            <AttendanceAveragesCard
+                                key={`${d.name}:${i}`}
+                                title={d.name}
+                                summary={d.summary}
+                                index={3 + i}
+                            />
                         ))}
                     </Stack>
                 </Box>

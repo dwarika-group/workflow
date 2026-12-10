@@ -47,9 +47,10 @@ export function useAppBar(moduleId: ModuleId) {
     }, [searchTrigger, page, moduleId]);
 
     const { applyModuleSearch } = ctx;
-    useEffect(() => {
+    const applyRegisteredConfig = useCallback(() => {
         if (page === moduleId) applyModuleSearch(moduleId);
     }, [page, moduleId, applyModuleSearch]);
+    useEffect(applyRegisteredConfig, [applyRegisteredConfig]);
 
     const setEnabled = useCallback(
         (cfg?: boolean | EnabledConfig) => {
@@ -111,8 +112,9 @@ export function useAppBar(moduleId: ModuleId) {
             setHistorySource,
             onSearch,
             register,
+            applyRegisteredConfig,
         }),
-        [query, ctx.filters, setEnabled, setHintText, setHistorySource, onSearch, register],
+        [query, ctx.filters, setEnabled, setHintText, setHistorySource, onSearch, register, applyRegisteredConfig],
     );
 
     return useMemo(() => ({ search, setBusyMode, setFakeBusy }), [search, setBusyMode, setFakeBusy]);

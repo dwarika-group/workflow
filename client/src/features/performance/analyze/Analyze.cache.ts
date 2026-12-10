@@ -12,7 +12,7 @@ interface AnalyzeRecord extends PerformanceResult {
 }
 
 export const analyzeKey = (employeeId: string, range: string, date: string): string =>
-    `${employeeId}:completion-timeliness:${range}:${date}`;
+    `${employeeId}:daily-attendance-grade:${range}:${date}`;
 
 export async function getCachedAnalyze(
     ownerId: string,

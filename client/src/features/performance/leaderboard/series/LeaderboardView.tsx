@@ -27,7 +27,7 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
                         primaryText={employee?.name ?? ''}
                         secondaryText={employee?.designation}
                         leftChip={{ label: `#${entry.rank}` }}
-                        rightChip={{ label: String(entry.points) }}
+                        rightChip={{ label: String(entry.rankScore) }}
                     />
                 );
             }}

@@ -43,7 +43,7 @@ export function useAnalyzeLayoutViewModel() {
     const { params, page } = useNavigationContext();
     const { enqueue } = useToastContext();
     const appBar = useAppBar('PERFORMANCE');
-    const { query, filters, register, setEnabled, setHintText, setHistorySource, onSearch } = appBar.search;
+    const { query, filters, register, applyRegisteredConfig, setHistorySource, onSearch } = appBar.search;
     const { canWrite, writeLocked } = useModuleMode('PERFORMANCE');
     const hasWriteAccess = useHasWriteAccess('PERFORMANCE');
     const { user } = useAuthContext();
@@ -317,11 +317,6 @@ export function useAnalyzeLayoutViewModel() {
         fetchDiscredits(emp.id);
     }, [page, reconnectTick, doFetch, fetchDiscredits, fetchDisputes]);
 
-    const refreshReportAfterDiscredit = (employeeId: string) => {
-        const current = stateRef.current;
-        if (current.employee?.id === employeeId) doFetch(current.employee, current.range, current.date);
-    };
-
     const cacheBaseBucket = (empId: string, rows: DiscreditItem[]) => {
         const cacheKey = baseDiscreditKey(empId);
         discreditCacheRef.current.set(cacheKey, rows);
@@ -373,17 +368,14 @@ export function useAnalyzeLayoutViewModel() {
             'performance:discredit:create': ({ discredit }) => {
                 if (!fetchedDiscreditIdsRef.current.has(discredit.employee_id)) return;
                 applyCreatedDiscredit(mapDiscredit(discredit));
-                refreshReportAfterDiscredit(discredit.employee_id);
             },
             'performance:discredit:modify': ({ discredit }) => {
                 if (!fetchedDiscreditIdsRef.current.has(discredit.employee_id)) return;
                 applyModifiedDiscredit(mapDiscredit(discredit));
-                refreshReportAfterDiscredit(discredit.employee_id);
             },
             'performance:discredit:withdraw': ({ id, employee_id }) => {
                 if (!fetchedDiscreditIdsRef.current.has(employee_id)) return;
                 applyWithdrawnDiscredit(id, employee_id);
-                refreshReportAfterDiscredit(employee_id);
             },
         },
         [],
@@ -445,7 +437,6 @@ export function useAnalyzeLayoutViewModel() {
                 )
                     .then((created) => {
                         created.forEach(applyCreatedDiscredit);
-                        refreshReportAfterDiscredit(empId);
                     })
                     .catch((err) => {
                         dropTemps();
@@ -550,9 +541,9 @@ export function useAnalyzeLayoutViewModel() {
                               },
                           );
 
-                return Promise.allSettled([primaryPromise, extraPromise])
-                    .then(() => refreshReportAfterDiscredit(empId))
-                    .finally(() => pendingDiscredits.removeMany(lockedIds));
+                return Promise.allSettled([primaryPromise, extraPromise]).finally(() =>
+                    pendingDiscredits.removeMany(lockedIds),
+                );
             },
             onUndo: () => {
                 pendingDiscredits.removeMany(lockedIds);
@@ -587,7 +578,6 @@ export function useAnalyzeLayoutViewModel() {
                 PerformanceService.withdrawDiscredit(discreditId).then(
                     () => {
                         applyWithdrawnDiscredit(discreditId, empId);
-                        refreshReportAfterDiscredit(empId);
                     },
                     (err) => {
                         restoreDiscredit(item, listIndex, searchIndex, searchKey);
@@ -598,31 +588,23 @@ export function useAnalyzeLayoutViewModel() {
         });
     };
 
-    const leaderboardEntries = useLeaderboardViewModel(filters.year, page === 'PERFORMANCE' && tab === 'LEADERBOARD');
+    const leaderboardEntries = useLeaderboardViewModel(page === 'PERFORMANCE' && tab === 'LEADERBOARD');
 
     if (page === 'PERFORMANCE')
         register({
             searchEnabled: tab === 'DISCREDITS',
-            filtersEnabled: tab === 'DISCREDITS' || tab === 'LEADERBOARD',
-            filtersPersistent: tab === 'LEADERBOARD',
+            filtersEnabled: tab === 'DISCREDITS',
+            orderToggle: tab === 'LEADERBOARD',
             orderDisabled: tab === 'LEADERBOARD',
-            filterScope: tab === 'LEADERBOARD' ? 'LEADERBOARD' : undefined,
             hint: 'Search discredits…',
         });
 
     useEffect(() => {
         if (page !== 'PERFORMANCE') return;
-        setEnabled(
-            tab === 'LEADERBOARD'
-                ? { search: false, filter: { persistent: true, order: false, scope: 'LEADERBOARD' } }
-                : tab === 'DISCREDITS'
-                  ? { filter: true }
-                  : false,
-        );
-        if (tab === 'DISCREDITS') setHintText('Search discredits…');
+        applyRegisteredConfig();
         setHistorySource(tab === 'DISCREDITS' ? 'DISCREDITS' : null);
         return () => setHistorySource(null);
-    }, [page, tab, setEnabled, setHintText, setHistorySource]);
+    }, [page, tab, applyRegisteredConfig, setHistorySource]);
 
     onSearch((q, f) => {
         if (tab !== 'DISCREDITS' || !employee) return;

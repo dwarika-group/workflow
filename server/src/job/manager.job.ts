@@ -77,17 +77,18 @@ export const scheduleByDeadline = (
 export const scheduleDailyAtMidnight = (
     run: () => Promise<number | void>,
     onError: (error: unknown) => void,
+    timeZone?: string,
 ): (() => void) => {
     let nextAt: number | undefined;
     return scheduleByDeadline(async () => {
         const now = new Date();
         if (nextAt === undefined) {
-            const { hour, minute } = zonedDateParts(now);
-            nextAt = hour === 0 && minute === 0 ? now.getTime() : nextZonedMidnight(now).getTime();
+            const { hour, minute } = zonedDateParts(now, timeZone);
+            nextAt = hour === 0 && minute === 0 ? now.getTime() : nextZonedMidnight(now, timeZone).getTime();
         }
         if (now.getTime() < nextAt) return nextAt;
 
-        nextAt = (await run()) ?? nextZonedMidnight().getTime();
+        nextAt = (await run()) ?? nextZonedMidnight(undefined, timeZone).getTime();
         return nextAt;
     }, onError);
 };

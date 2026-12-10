@@ -1,4 +1,3 @@
-import { invalidateAnalyze } from '../analyze/analyze.service';
 import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, dropByPattern } from 'config/cache.config';
 import { matchesSearch, buildYearWhere, getDateTokens, searchKeywords } from 'util/search.util';
@@ -75,9 +74,7 @@ export const createDiscredits = async (items: CreateItem[]): Promise<ShapedDiscr
     });
 
     const employeeIds = [...new Set(discredits.map((d) => d.employee_id))];
-    await Promise.all(
-        employeeIds.flatMap((id) => [redis.del(DISCREDIT_IDS_KEY(id)), dropSearchCache(id), invalidateAnalyze(id)]),
-    );
+    await Promise.all(employeeIds.flatMap((id) => [redis.del(DISCREDIT_IDS_KEY(id)), dropSearchCache(id)]));
 
     return discredits.map(shapeDiscredit);
 };
@@ -96,7 +93,6 @@ export const modifyDiscredit = async (
     await Promise.all([
         redisRecord.set(DISCREDIT_KEY(id), shaped, jitter(REDIS_TTL)),
         dropSearchCache(existing.employee_id),
-        invalidateAnalyze(existing.employee_id),
     ]);
     return shaped;
 };
@@ -111,7 +107,6 @@ export const withdrawDiscredit = async (id: string): Promise<WithdrawResult> => 
         redis.del(DISCREDIT_IDS_KEY(existing.employee_id)),
         redis.del(DISCREDIT_KEY(id)),
         dropSearchCache(existing.employee_id),
-        invalidateAnalyze(existing.employee_id),
     ]);
 
     return { employee_id: existing.employee_id };

@@ -18,7 +18,7 @@
 - Delegated assignments notify the doer with the full task name. Revision alerts use **Task Revision** and begin with **Revision**.
 - Repeating tasks send assignment alerts when the scheduler creates an occurrence. Self-assigned one-time tasks, initial repeating occurrences and completed backdated assignments stay silent.
 - Leave and closure calendars add one date per click. Create Leave selects you by default. People with Read access can edit or withdraw their own entries for today or later.
-- The Leaderboard score chip shows the total points without a medal badge.
+- The Leaderboard score chip shows an all-time score based on a smoothed average of daily points. Equal scores share a rank before rounding.
 - Employee office timing fields have equal widths. The time zone has matching spacing on both sides and ends with an ellipsis when it runs out of space.
 - Timeline and Workspace remarks, the note placeholder, unavailable search, empty form responses and skipped Timeline cards use the disabled action color. The search hint also uses that color on focus.
 - Disputes shows the Chainlist serial number and step number together, such as `#31 — Step 2: Check receipt`.
@@ -27,6 +27,9 @@
 - Chainlist task uploads and remark edits now have an Undo window.
 
 ### Fixed
+
+- Analyze and Leaderboard use the same grade calculation. Empty task categories and missing attendance count as −100. Attendance is scored day by day.
+- The nightly Leaderboard job updates existing scores for the same day and refreshes open leaderboards automatically after saving.
 
 - Assigners can withdraw incomplete overdue Checklist tasks and postpone them to an available date through six days after today.
 - Use **Repeating Blueprint** to discontinue a rule and remove its unfinished occurrences. Use **Withdraw** to remove just one unfinished occurrence.
@@ -37,6 +40,8 @@
 - Repeating tasks wait until the next available day after leave or an office closure. Month-end dates follow the same rule, and duplicate occurrences are skipped.
 
 ### Removed
+
+- Removed the Leaderboard year filter. The sort icon stays visible with ranking fixed from highest to lowest.
 
 - Removed the Workspace blueprint chooser and the Chainlists year filter.
 

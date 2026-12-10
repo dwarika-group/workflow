@@ -70,7 +70,7 @@ The report is a stack of cards.
 
 **The grade card**
 
-- The grade already includes the attendance and discredit deductions.
+- The grade combines Received, Delegated and attendance scores.
 - The final score itself is not shown.
 
 **The gauge on the Received and Delegated cards**
@@ -108,11 +108,9 @@ See Chapter 3.4 for how these figures are averaged and scored.
 
 A report shows the data as it was at the moment you generated it. Saving your private note keeps the report open. Generate the report again to pick up newer task or attendance activity.
 
-The report grade refreshes after discredit changes are saved (the **Discredits** guide).
-
 # Chapter 3 — How the Score Is Calculated
 
-The final score runs from **−100** to **0**. It combines the task scores with attendance and discredit deductions.
+The final score runs from **−100** to **0**. It averages the two task scores and the attendance scores.
 
 ## 3.1 Received Tasks
 
@@ -136,88 +134,39 @@ score = (((completed + delayed) / total + completed / (completed + delayed)) / 2
 
 The two rates count equally. With two tasks completed on time, two completed late and one pending, the completion rate is 80% and the on-time rate among finished tasks is 50%. Averaging them gives 65%, so the score is **−35%**. A card with no tasks or no finished tasks shows **−100%**.
 
-For the grade, the app adds the scores for the cards that contain tasks. A period with no tasks in either card starts at **−100**. Attendance and discredit deductions are then applied.
+Task counts are added up across the whole report period, then each card is scored once.
 
-## 3.4 Attendance Deduction
+## 3.4 Attendance Scores
 
-Up to **15 additional points** can be deducted for attendance.
-
-- If the employee has attendance records in the period, three checks are made.
-- With no records, no attendance deduction applies.
-
-Each check either passes or fails.
-
-- The averages are the figures on the Attendance cards (Chapter 2.2).
-- The limits come from the employee's **Office Timings**: **Start Time**, **Working Hours** and **Break Duration**.
+Every device with a record in the period gets its own score. For each calendar day in the report, the app checks the employee's actual punches against their **Office Timings**.
 
 | Check | Passes if |
 | --- | --- |
-| Check-in time | Average check-in (**Arrival Hours**) is at or before the employee's **Start Time** |
-| Office hours | Average time in office (**Work Hours**) meets or exceeds the employee's **Working Hours** |
-| Out-of-office time | Average out-of-office duration (**Break Hours**) is within the employee's **Break Duration** |
+| Check-in time | The first punch is at or before **Start Time**. Arriving even one second late fails this check. |
+| Working hours | Time at work, excluding breaks, meets or exceeds **Working Hours**. |
+| Break hours | Total break time is within **Break Duration**. |
 
-Each failed check deducts **5 points** from the score. **Checkout Hours** is shown for information only. It is not scored.
+Each check counts equally. Passing all three gives **0** and passing none gives **−100**. The device score is the average of its daily scores, including **−100** for a day without punches on that device. With only one punch, the app can check arrival. Work and break hours need a check-out.
 
-If the employee is tracked on more than one attendance device:
+If there are no attendance cards in the report, attendance contributes one score of **−100**. The four typical values shown on the Attendance cards are for reference. The app scores each day using its actual times.
 
-- The **System** entry counts as a device.
-- Each device is scored separately against the same three checks.
-- The final attendance deduction is the average of all the devices' penalties. It is not one combined check.
+## 3.5 Final Score
 
-How each average is worked out:
-
-- Each average is a *typical* value, not a plain mean.
-- The employee's days are split into two groups of similar times. The centre of the larger group is used.
-- So a few unusual days barely move the result. One very late arrival is an example.
-- On each day, the first punch is the check-in and the last punch is the check-out.
-- The punches in between are taken in pairs. Each pair is time out of the office.
-- A day with only one punch is left out of Work Hours and Break Hours.
-
-## 3.5 Discredit Deduction
-
-Every discredit on the employee's list is added up and deducted from the score.
-
-- Discredits are not tied to the report's period.
-- One raised at any time counts in every report until it is withdrawn.
-- Each entry has its own point value, from **−1 to −10**.
-- The value is chosen when the entry is created. The default is **−5**.
-- You can change it later by modifying the entry.
-
-## 3.6 Final Score
-
-The final adjusted score is:
-
-```
-final = base score + attendance deduction + discredit deduction
-```
-
-The result is kept inside the range −100 to 0.
-
-The final score itself is not displayed anywhere:
-
-- The grade card shows the grade it maps to (Chapter 4).
-- The Received and Delegated cards show their own scores.
+The app adds the Received score, the Delegated score and each device score, then divides by the number of scores. Both task cards count, including empty cards. Analyze and the nightly Leaderboard job use this same calculation. Read about recorded penalties in the **Discredits** guide.
 
 # Chapter 4 — Grades
 
-The final score maps to a letter grade as follows.
+The app chooses a grade before rounding the final score.
 
 | Score | Grade |
 | ---: | :---: |
-| 0 | A+ |
-| Below 0, down to −10 | A− |
-| Below −10, down to −20 | B+ |
-| Below −20, down to −30 | B− |
-| Below −30, down to −40 | C+ |
-| Below −40, down to −50 | C− |
-| Below −50, down to −60 | D+ |
-| Below −60, down to −70 | D− |
-| Below −70, down to −80 | E+ |
-| Below −80, down to −100 | E− |
-
-Scores are not rounded before the grade is chosen. So the bands run without gaps. A score of −0.5 is an A−. A score of −10.5 is a B+.
-
-| Grade | What it means |
-| --- | --- |
-| **A+** | A perfect score of **0**. This needs at least one task planned for the period, all of them completed on time, and no attendance or discredit deductions. |
-| **E−** | Near-zero completion, or heavy penalty deductions. |
+| 0 to above −10 | A+ |
+| −10 to above −20 | A− |
+| −20 to above −30 | B+ |
+| −30 to above −40 | B− |
+| −40 to above −50 | C+ |
+| −50 to above −60 | C− |
+| −60 to above −70 | D+ |
+| −70 to above −80 | D− |
+| −80 to above −90 | E+ |
+| −90 through −100 | E− |

@@ -12,13 +12,7 @@ import {
     KMEANS_AVG_K,
     REDIS_TTL,
 } from './records.constants';
-import {
-    toZonedUTCDay,
-    toZonedUTCDayEnd,
-    toZonedDateKey,
-    getZonedMinutesSinceMidnight,
-    naiveLocalToUTC,
-} from 'util/timezone.util';
+import { toZonedUTCDay, toZonedUTCDayEnd, toZonedDateKey, zonedDateParts, naiveLocalToUTC } from 'util/timezone.util';
 import type {
     ListQuery,
     CreateEntry,
@@ -171,48 +165,51 @@ const buildAttendanceSummary = async (
 
     if (!employee) throw err('Employee could not be found.', 404);
 
-    if (records.length === 0) return { devices: [] };
-
-    const toM = (d: Date): number => getZonedMinutesSinceMidnight(d);
-    const toHHMM = (mins: number): string => {
-        const h = String(Math.floor(mins / 60)).padStart(2, '0');
-        const m = String(Math.round(mins % 60)).padStart(2, '0');
-        return `${h}:${m}`;
+    return {
+        devices: groupAttendanceDays(records).map(({ days, ...device }) => ({
+            ...device,
+            summary: summarizeAttendanceDays(days),
+        })),
     };
-    const avg = (arr: number[]): number => arr.reduce((a, b) => a + b, 0) / arr.length;
-    const robustAvg = (arr: number[]): number => dominantClusterCenter(arr, KMEANS_AVG_K) ?? avg(arr);
+};
 
-    const summarizeByDate = (byDate: Map<string, Date[]>): DailySummary => {
-        const inMins: number[] = [],
-            outMins: number[] = [],
-            workMins: number[] = [],
-            breakMins: number[] = [];
+const MINUTE_MS = 60_000;
 
-        for (const entries of byDate.values()) {
-            const inM = toM(entries[0]!);
-            const outM = toM(entries[entries.length - 1]!);
-            inMins.push(inM);
-            outMins.push(outM);
+export interface AttendanceDay {
+    checkIn: number;
+    checkOut: number;
+    workMinutes: number | null;
+    breakMinutes: number | null;
+}
 
-            if (outM <= inM) continue;
+const wallClockMinutes = (date: Date, timeZone?: string): number => {
+    const { hour, minute, second } = zonedDateParts(date, timeZone);
+    return hour * 60 + minute + second / 60 + date.getUTCMilliseconds() / MINUTE_MS;
+};
 
-            const middle = entries.slice(1, -1);
-            let totalBreak = 0;
-            for (let i = 0; i + 1 < middle.length; i += 2) {
-                totalBreak += toM(middle[i + 1]!) - toM(middle[i]!);
-            }
-            breakMins.push(totalBreak);
-            workMins.push(outM - inM - totalBreak);
-        }
+const measureAttendanceDay = (entries: Date[], timeZone?: string): AttendanceDay => {
+    const first = entries[0]!;
+    const last = entries[entries.length - 1]!;
+    const checkIn = wallClockMinutes(first, timeZone);
+    const checkOut = wallClockMinutes(last, timeZone);
+    if (last <= first) return { checkIn, checkOut, workMinutes: null, breakMinutes: null };
 
-        return {
-            avg_check_in_time: toHHMM(robustAvg(inMins)),
-            avg_check_out_time: toHHMM(robustAvg(outMins)),
-            avg_work_duration: workMins.length ? Math.round(robustAvg(workMins)) : null,
-            avg_break_duration: breakMins.length ? Math.round(robustAvg(breakMins)) : null,
-        };
+    let breakMs = 0;
+    for (let i = 1; i + 1 < entries.length - 1; i += 2) {
+        breakMs += entries[i + 1]!.getTime() - entries[i]!.getTime();
+    }
+    return {
+        checkIn,
+        checkOut,
+        workMinutes: (last.getTime() - first.getTime() - breakMs) / MINUTE_MS,
+        breakMinutes: breakMs / MINUTE_MS,
     };
+};
 
+export const groupAttendanceDays = (
+    records: Awaited<ReturnType<typeof findAttendanceSummaryRows>>,
+    timeZone?: string,
+) => {
     const byDevice = new Map<string, { id: string; name: string; mac_address: string; byDate: Map<string, Date[]> }>();
     for (const r of records) {
         if (!byDevice.has(r.device.id)) {
@@ -224,17 +221,32 @@ const buildAttendanceSummary = async (
             });
         }
         const bucket = byDevice.get(r.device.id)!;
-        const key = toZonedDateKey(r.checked_at);
+        const key = toZonedDateKey(r.checked_at, timeZone);
         if (!bucket.byDate.has(key)) bucket.byDate.set(key, []);
         bucket.byDate.get(key)!.push(r.checked_at);
     }
 
-    const devices = Array.from(byDevice.values()).map(({ id, name, mac_address, byDate }) => ({
-        id,
-        name,
-        mac_address,
-        summary: summarizeByDate(byDate),
+    return Array.from(byDevice.values(), ({ byDate, ...device }) => ({
+        ...device,
+        days: Array.from(byDate.values(), (entries) => measureAttendanceDay(entries, timeZone)),
     }));
+};
 
-    return { devices };
+export const summarizeAttendanceDays = (days: AttendanceDay[]): DailySummary => {
+    const avg = (values: number[]): number =>
+        dominantClusterCenter(values, KMEANS_AVG_K) ?? values.reduce((a, b) => a + b, 0) / values.length;
+    const toHHMM = (minutes: number): string => {
+        const rounded = Math.round(minutes) % (24 * 60);
+        return `${String(Math.floor(rounded / 60)).padStart(2, '0')}:${String(rounded % 60).padStart(2, '0')}`;
+    };
+    const duration = (values: (number | null)[]) => {
+        const present = values.filter((value) => value !== null);
+        return present.length ? Math.round(avg(present)) : null;
+    };
+    return {
+        avg_check_in_time: toHHMM(avg(days.map(({ checkIn }) => checkIn))),
+        avg_check_out_time: toHHMM(avg(days.map(({ checkOut }) => checkOut))),
+        avg_work_duration: duration(days.map(({ workMinutes }) => workMinutes)),
+        avg_break_duration: duration(days.map(({ breakMinutes }) => breakMinutes)),
+    };
 };

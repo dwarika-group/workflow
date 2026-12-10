@@ -166,14 +166,14 @@ describe('Choose Doer: Everyone', () => {
 
         for (const doer of [first, second]) {
             const { received } = await analyzeEmployee(doer.id, lastWeek());
-            expect(received).toEqual({ received: 1, completed: 0, delayed: 0, pending: 1, score: -100 });
+            expect(received).toEqual({ total: 1, completed: 0, delayed: 0, pending: 1, score: -100 });
         }
 
         await resolveTaskSubmission(row.tasks[1]!.id, 'COMPLETED', first.id);
 
         for (const doer of [first, second]) {
             const { received } = await analyzeEmployee(doer.id, lastWeek());
-            expect(received).toEqual({ received: 1, completed: 0, delayed: 1, pending: 0, score: -50 });
+            expect(received).toEqual({ total: 1, completed: 0, delayed: 1, pending: 0, score: -50 });
         }
     });
 

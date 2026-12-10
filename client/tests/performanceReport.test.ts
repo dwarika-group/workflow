@@ -16,18 +16,19 @@ describe('server performance grades and scores', () => {
         mocks.get.mockResolvedValue({
             success: true,
             data: {
-                employee_id: 'employee',
+                employeeId: 'employee',
+                range: { from: '2026-11-09', to: '2026-11-15', days: 7 },
                 grade: 'D+',
-                received: { received: 5, completed: 2, delayed: 2, pending: 1, score: -20 },
-                delegated: { delegated: 4, completed: 1, delayed: 1, pending: 2, score: -50 },
-                attendance: [],
+                received: { total: 5, completed: 2, delayed: 2, pending: 1, score: -20 },
+                delegated: { total: 4, completed: 1, delayed: 1, pending: 2, score: -50 },
+                devices: [],
             },
         });
 
         expect(await PerformanceService.getReport(payload)).toMatchObject({
             grade: 'D+',
-            received: { received: 5, completed: 2, delayed: 2, pending: 1, score: -20 },
-            delegated: { delegated: 4, completed: 1, delayed: 1, pending: 2, score: -50 },
+            received: { total: 5, completed: 2, delayed: 2, pending: 1, score: -20 },
+            delegated: { total: 4, completed: 1, delayed: 1, pending: 2, score: -50 },
         });
         expect(mocks.get).toHaveBeenLastCalledWith('/performance/analyze/employee?from=2026-11-09&to=2026-11-15');
     });
@@ -36,11 +37,12 @@ describe('server performance grades and scores', () => {
         mocks.get.mockResolvedValue({
             success: true,
             data: {
-                employee_id: 'employee',
+                employeeId: 'employee',
+                range: { from: '2026-11-09', to: '2026-11-15', days: 7 },
                 grade: 'A+',
-                received: { received: 0, completed: 0, delayed: 0, pending: 0, score: -100 },
-                delegated: { delegated: 1, completed: 0, delayed: 1, pending: 0, score: 0 },
-                attendance: [],
+                received: { total: 0, completed: 0, delayed: 0, pending: 0, score: -100 },
+                delegated: { total: 1, completed: 0, delayed: 1, pending: 0, score: 0 },
+                devices: [],
             },
         });
 

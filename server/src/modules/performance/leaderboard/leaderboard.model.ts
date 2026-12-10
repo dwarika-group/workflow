@@ -1,53 +1,67 @@
+import { PERFORMANCE_TIME_ZONE } from '../performance.constants';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { fromZonedWallClock } from 'util/timezone.util';
 
+const PRIOR_DAYS = 10;
+const PRIOR_POINTS_PER_DAY = 5;
+
 interface RankedEmployee {
     employee_id: string;
-    points: bigint;
+    numerator: number;
+    denominator: number;
+    rankScore: number;
 }
 
-export const findLeaderboard = (year: number, limit: number) =>
+export const findLeaderboard = (limit: number) =>
     prisma.$queryRaw<RankedEmployee[]>`
-        SELECT totals.employee_id, totals.points
-        FROM (
-            SELECT scores.employee_id, SUM(scores.points) AS points
-            FROM "PerformanceLeaderboard" AS scores
-            JOIN "Employee" AS active ON active.id = scores.employee_id AND active.deleted_at IS NULL
-            WHERE scores.date >= ${`${year}-01-01`}::date
-              AND scores.date < ${`${year + 1}-01-01`}::date
-            GROUP BY scores.employee_id
-            ORDER BY points DESC, scores.employee_id ASC
-            LIMIT ${limit}
-        ) AS totals
-        ORDER BY totals.points DESC, totals.employee_id ASC
+        WITH totals AS (
+            SELECT employee_id, SUM(points) AS points, COUNT(*) AS days
+            FROM "PerformanceLeaderboard"
+            GROUP BY employee_id
+        ), scores AS (
+            SELECT active.id AS employee_id,
+                COALESCE(totals.points, 0) + ${PRIOR_DAYS * PRIOR_POINTS_PER_DAY} AS numerator,
+                COALESCE(totals.days, 0) + ${PRIOR_DAYS} AS denominator
+            FROM "Employee" AS active
+            LEFT JOIN totals ON totals.employee_id = active.id
+            WHERE active.deleted_at IS NULL
+        )
+        SELECT employee_id, numerator::int, denominator::int,
+            ROUND(10 * numerator::numeric / denominator)::int AS "rankScore"
+        FROM scores
+        ORDER BY numerator::numeric / denominator DESC, employee_id ASC
+        LIMIT ${limit}
     `;
 
-export const findUnscoredEmployees = (date: Date) => {
+export const findEmployeesForDay = (date: Date) => {
     const nextDay = new Date(date);
     nextDay.setUTCDate(nextDay.getUTCDate() + 1);
     return prisma.employee.findMany({
-        where: {
-            created_at: { lt: fromZonedWallClock(nextDay) },
-            deleted_at: null,
-            leaderboard_scores: { none: { date } },
-        },
+        where: { created_at: { lt: fromZonedWallClock(nextDay, PERFORMANCE_TIME_ZONE) }, deleted_at: null },
         select: { id: true },
     });
 };
 
-export const insertDailyScores = (data: Prisma.PerformanceLeaderboardCreateManyInput[]) =>
-    prisma.$transaction(async (tx) => {
-        // Hold employee rows through insertion so deactivation and deposits are ordered.
-        const active = await tx.$queryRaw<{ id: string }[]>`
+export const upsertDailyScores = (data: Prisma.PerformanceLeaderboardCreateManyInput[]) =>
+    prisma.$transaction(
+        async (tx) => {
+            const active = await tx.$queryRaw<{ id: string }[]>`
             SELECT id FROM "Employee"
             WHERE id = ANY(${data.map((score) => score.employee_id)}::text[]) AND deleted_at IS NULL
             ORDER BY id
             FOR SHARE
         `;
-        const activeIds = new Set(active.map(({ id }) => id));
-        return tx.performanceLeaderboard.createMany({
-            data: data.filter(({ employee_id }) => activeIds.has(employee_id)),
-            skipDuplicates: true,
-        });
-    });
+            const scores = new Map(data.map((row) => [row.employee_id, row]));
+            for (const { id } of active) {
+                const row = scores.get(id)!;
+                await tx.performanceLeaderboard.upsert({
+                    where: { employee_id_date: { employee_id: id, date: row.date } },
+                    create: row,
+                    update: { points: row.points },
+                });
+            }
+            return active.length;
+        },
+        { timeout: 30_000 },
+    );

@@ -1,95 +1,130 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { prisma } from 'config/database.config';
+import { redis, scanKeys } from 'config/cache.config';
+import { emitToAll } from 'core/emitter';
 import { deactivateEmployee, restore } from 'modules/employees/employees.service';
+import { score } from 'modules/performance/performance.service';
 import { run } from 'modules/performance/leaderboard/leaderboard.job';
 import {
     findLeaderboard,
-    findUnscoredEmployees,
-    insertDailyScores,
+    findEmployeesForDay,
+    upsertDailyScores,
 } from 'modules/performance/leaderboard/leaderboard.model';
+import { rankLeaderboard } from 'modules/performance/leaderboard/leaderboard.controller';
 import { invalidateLeaderboard, listLeaderboard } from 'modules/performance/leaderboard/leaderboard.service';
-import { createEmployee, createScope, pickEmployees } from '../fixtures';
+import { iList } from 'modules/performance/leaderboard/leaderboard.validation';
+import { createEmployee, createScope } from '../fixtures';
+
+vi.mock('core/emitter', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('core/emitter')>()),
+    emitToAll: vi.fn(),
+}));
 
 const date = new Date('2098-01-02T00:00:00.000Z');
 const nextDate = new Date('2098-01-03T00:00:00.000Z');
 const previousYear = new Date('2097-12-31T00:00:00.000Z');
+const revisionKey = 'performance:leaderboard:smoothed:revision';
+let scope = createScope();
 
 afterEach(async () => {
     await prisma.performanceLeaderboard.deleteMany({ where: { date: { in: [date, nextDate, previousYear] } } });
     await prisma.checklistTask.deleteMany({ where: { name: 'Leaderboard test task', planned_at: date } });
-    await invalidateLeaderboard(2098);
+    await invalidateLeaderboard();
+    await scope.cleanup();
+    scope = createScope();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
 });
 
-it('stores a daily grade once and invalidates previously cached standings', async () => {
-    const [employee] = await pickEmployees(1);
-    const id = employee!.id;
-    const row = { assigner_id: id, doer_id: id, name: 'Leaderboard test task', planned_at: date };
-    await prisma.checklistTask.create({ data: { ...row, completed_at: date } });
-
-    expect(await listLeaderboard(2098)).toEqual([]);
-    await run(date);
-    expect(await listLeaderboard(2098)).toContainEqual(
-        expect.objectContaining({ employee_id: id, points: 10, rank: 1 }),
-    );
-
-    await prisma.checklistTask.updateMany({ where: row, data: { completed_at: null } });
-    await run(date);
-    const scores = await prisma.performanceLeaderboard.findMany({ where: { employee_id: id, date } });
-    expect(scores.map(({ points }) => points)).toEqual([10]);
-});
-
-it('sums only the selected year, orders ties deterministically, and limits results in SQL', async () => {
-    const employees = (await pickEmployees(2)).map(({ id }) => id).sort();
-    const [first, second] = employees;
-    await prisma.performanceLeaderboard.createMany({
-        data: [
-            { employee_id: first!, date, points: 3 },
-            { employee_id: first!, date: nextDate, points: 6 },
-            { employee_id: second!, date, points: 9 },
-            { employee_id: second!, date: previousYear, points: 10 },
-        ],
+it('uses the same daily grade, updates retries, and invalidates Redis before announcing updated standings', async () => {
+    const { id } = await createEmployee(scope, 'Nightly leaderboard');
+    const task = await prisma.checklistTask.create({
+        data: { assigner_id: id, doer_id: id, name: 'Leaderboard test task', planned_at: date, completed_at: date },
+    });
+    await prisma.performanceLeaderboard.create({
+        data: { employee_id: id, date: nextDate, points: 10 },
     });
 
-    const rows = await findLeaderboard(2098, 1);
-    expect(rows.map(({ employee_id, points }) => [employee_id, points])).toEqual([[first, 9n]]);
-    expect((await listLeaderboard(2098)).map(({ employee_id, rank, points }) => [employee_id, rank, points])).toEqual([
-        [first, 1, 9],
-        [second, 2, 9],
-    ]);
+    expect((await score(id, date, date)).grade).toBe('D+');
+    const previousStandings = await listLeaderboard();
+    const firstRevision = await redis.get(revisionKey);
+    expect(firstRevision).not.toBeNull();
+    const [previousCacheKey] = await scanKeys(`performance:leaderboard:list:smoothed:*:${firstRevision}`);
+    expect(previousCacheKey).toBeDefined();
+    let revisionWhenAnnounced: Promise<string | null> | undefined;
+    vi.mocked(emitToAll)
+        .mockClear()
+        .mockImplementationOnce(() => {
+            revisionWhenAnnounced = redis.get(revisionKey);
+        });
+    vi.setSystemTime(new Date('2098-01-02T18:31:00Z'));
+    await run();
+    expect(await revisionWhenAnnounced).toBeNull();
+    expect(await redis.get(previousCacheKey!)).toBeNull();
+    expect(await redis.get(revisionKey)).toBeNull();
+    expect(emitToAll).toHaveBeenCalledExactlyOnceWith('performance:leaderboard:update', { date: '2098-01-02' });
+    expect(await listLeaderboard()).not.toEqual(previousStandings);
+
+    await prisma.checklistTask.update({ where: { id: task.id }, data: { completed_at: null } });
+    expect((await score(id, date, date)).grade).toBe('E-');
+    await run(date);
+    expect(await redis.get(revisionKey)).toBeNull();
+    const scores = await prisma.performanceLeaderboard.findMany({
+        where: { employee_id: id },
+        orderBy: { date: 'asc' },
+    });
+    expect(scores.map(({ points }) => points)).toEqual([1, 10]);
 });
 
-it('skips inactive employees and refreshes cached standings when they are deactivated or restored', async () => {
-    const scope = createScope();
-    const [active] = await pickEmployees(1);
-    const top = await createEmployee(scope, 'leaderboard');
-    const lastMonth = new Date();
-    lastMonth.setUTCDate(lastMonth.getUTCDate() - 30);
-    const historicalDate = new Date(lastMonth.toISOString().slice(0, 10));
-    try {
-        await prisma.employee.update({ where: { id: top.id }, data: { created_at: new Date(0) } });
-        await prisma.performanceLeaderboard.createMany({
-            data: [
-                { employee_id: top.id, date, points: 10 },
-                { employee_id: active!.id, date, points: 5 },
-            ],
-        });
-        expect((await listLeaderboard(2098)).map(({ employee_id }) => employee_id)).toEqual([top.id, active!.id]);
-
-        await deactivateEmployee(top.id);
-        expect(await findLeaderboard(2098, 1)).toMatchObject([{ employee_id: active!.id }]);
-        expect(await listLeaderboard(2098)).toMatchObject([{ employee_id: active!.id, rank: 1 }]);
-        expect(await findUnscoredEmployees(historicalDate)).not.toContainEqual({ id: top.id });
-        expect(await insertDailyScores([{ employee_id: top.id, date: nextDate, points: 10 }])).toEqual({
-            count: 0,
-        });
-
-        await restore(top.id);
-        expect(await listLeaderboard(2098)).toMatchObject([
-            { employee_id: top.id, rank: 1, points: 10 },
-            { employee_id: active!.id, rank: 2, points: 5 },
-        ]);
-    } finally {
-        await prisma.performanceLeaderboard.deleteMany({ where: { employee_id: top.id } });
-        await scope.cleanup();
+it('ranks all-time scores, gives employees with no rows 50, and ranks before rounding', async () => {
+    await invalidateLeaderboard();
+    const cases = [
+        { points: [10, 10, 9], expected: 61 },
+        { points: [4, 6], expected: 50 },
+        { points: [2, 3, 1, 2], expected: 41 },
+        { points: [], expected: 50 },
+        { points: [6], expected: 51 },
+        { points: [6, 5], expected: 51 },
+    ];
+    const days = [previousYear, date, nextDate, new Date('2098-01-04T00:00:00.000Z')];
+    const ids: string[] = [];
+    for (const [index, { points }] of cases.entries()) {
+        const { id } = await createEmployee(scope, `Leaderboard calculation ${index}`);
+        ids.push(id);
+        if (points.length) {
+            await prisma.performanceLeaderboard.createMany({
+                data: points.map((value, i) => ({ employee_id: id, date: days[i]!, points: value })),
+            });
+        }
     }
+    try {
+        const ranked = rankLeaderboard(await findLeaderboard(500));
+        const entries = ids.map((id) => ranked.find(({ employee_id }) => employee_id === id)!);
+        expect(entries.map(({ rankScore }) => rankScore)).toEqual(cases.map(({ expected }) => expected));
+        expect(entries[1]!.rank).toBe(entries[3]!.rank);
+        expect(entries[4]!.rank).toBeLessThan(entries[5]!.rank);
+        expect(await findLeaderboard(1)).toMatchObject([{ employee_id: ids[0], rankScore: 61 }]);
+    } finally {
+        await prisma.performanceLeaderboard.deleteMany({ where: { employee_id: { in: ids } } });
+    }
+});
+
+it('excludes inactive employees from the standings and from daily writes', async () => {
+    const { id } = await createEmployee(scope, 'Leaderboard deactivation');
+    await prisma.performanceLeaderboard.create({ data: { employee_id: id, date, points: 10 } });
+    await invalidateLeaderboard();
+    expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 55 }));
+
+    await deactivateEmployee(id);
+    expect(await listLeaderboard()).not.toContainEqual(expect.objectContaining({ employee_id: id }));
+    expect(await findEmployeesForDay(date)).not.toContainEqual({ id });
+    expect(await upsertDailyScores([{ employee_id: id, date: nextDate, points: 10 }])).toBe(0);
+
+    await restore(id);
+    expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 55 }));
+});
+
+it('accepts no leaderboard query parameters', () => {
+    expect(iList.schema.safeParse({}).success).toBe(true);
+    expect(iList.schema.safeParse({ year: 2098 }).success).toBe(false);
 });

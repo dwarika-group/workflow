@@ -9,9 +9,9 @@ export interface ZonedDateParts {
     second: number;
 }
 
-export const zonedDateParts = (date: string | number | Date): ZonedDateParts => {
+export const zonedDateParts = (date: string | number | Date, timeZone = TIMEZONE): ZonedDateParts => {
     const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: TIMEZONE,
+        timeZone,
         year: 'numeric',
         month: '2-digit',
         day: '2-digit',
@@ -37,13 +37,13 @@ export const toUTCDateOnly = (date: Date): Date => {
     return day;
 };
 
-export const toZonedUTCDay = (date: string | number | Date): Date => {
-    const { year, month, day } = zonedDateParts(date);
+export const toZonedUTCDay = (date: string | number | Date, timeZone = TIMEZONE): Date => {
+    const { year, month, day } = zonedDateParts(date, timeZone);
     return new Date(Date.UTC(year, month - 1, day));
 };
 
-export const previousZonedDay = (): Date => {
-    const day = toZonedUTCDay(new Date());
+export const previousZonedDay = (timeZone = TIMEZONE): Date => {
+    const day = toZonedUTCDay(new Date(), timeZone);
     day.setUTCDate(day.getUTCDate() - 1);
     return day;
 };
@@ -59,7 +59,8 @@ export const isInPlanningDateRange = (date: Date, today: Date): boolean => {
 export const toZonedUTCDayEnd = (date: string | number | Date): Date =>
     new Date(toZonedUTCDay(date).getTime() + 24 * 60 * 60 * 1000 - 1);
 
-export const toZonedDateKey = (date: string | number | Date): string => toZonedUTCDay(date).toISOString().slice(0, 10);
+export const toZonedDateKey = (date: string | number | Date, timeZone = TIMEZONE): string =>
+    toZonedUTCDay(date, timeZone).toISOString().slice(0, 10);
 
 export const getZonedYear = (date: string | number | Date = new Date()): number => zonedDateParts(date).year;
 
@@ -81,10 +82,10 @@ export const zonedDateAtMinutes = (dateOnly: string | number | Date, minutesSinc
     return new Date(naiveUTC - offsetMinutes * 60000);
 };
 
-export const nextZonedMidnight = (from: Date = new Date()): Date => {
-    const { year, month, day } = zonedDateParts(from);
+export const nextZonedMidnight = (from: Date = new Date(), timeZone = TIMEZONE): Date => {
+    const { year, month, day } = zonedDateParts(from, timeZone);
     const midnight = new Date(Date.UTC(year, month - 1, day + 1));
-    return fromZonedWallClock(midnight);
+    return fromZonedWallClock(midnight, timeZone);
 };
 
 export const isWithinWorkingHours = (
@@ -140,23 +141,23 @@ export const naiveLocalToUTC = (naive: string, timeZone: string | null | undefin
     return new Date(naiveUTC - offsetMinutes * 60000);
 };
 
-export const toNaiveZonedTimestamp = (date: string | number | Date): string => {
-    const { year, month, day, hour, minute, second } = zonedDateParts(date);
+export const toNaiveZonedTimestamp = (date: string | number | Date, timeZone = TIMEZONE): string => {
+    const { year, month, day, hour, minute, second } = zonedDateParts(date, timeZone);
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}`;
 };
 
 // Interpret the UTC fields of this date as local clock fields in the application's time zone.
-export const fromZonedWallClock = (wallClock: Date): Date => {
+export const fromZonedWallClock = (wallClock: Date, timeZone = TIMEZONE): Date => {
     const wallTime = wallClock.getTime();
     const minute = 60_000;
     const day = 24 * 60 * minute;
-    const before = zonedUtcOffsetMinutes(TIMEZONE, new Date(wallTime - day));
-    const after = zonedUtcOffsetMinutes(TIMEZONE, new Date(wallTime + day));
+    const before = zonedUtcOffsetMinutes(timeZone, new Date(wallTime - day));
+    const after = zonedUtcOffsetMinutes(timeZone, new Date(wallTime + day));
     const local = wallClock.toISOString().slice(0, 19);
 
     const first = new Date(wallTime - before * minute);
-    if (before === after || toNaiveZonedTimestamp(first) === local) return first;
+    if (before === after || toNaiveZonedTimestamp(first, timeZone) === local) return first;
 
     const second = new Date(wallTime - after * minute);
     return toNaiveZonedTimestamp(second) === local ? second : first;

@@ -42,11 +42,3 @@ export const findChainlistRowTasksInRange = async (
         where: await reportChainlistTasksWhere(employeeId, start, end),
         select: TASK_RANGE_SELECT,
     });
-
-export const sumDiscreditPoints = async (employeeId: string): Promise<number> => {
-    const { _sum } = await prisma.performanceDiscredit.aggregate({
-        where: { employee_id: employeeId },
-        _sum: { points: true },
-    });
-    return _sum.points ?? 0;
-};

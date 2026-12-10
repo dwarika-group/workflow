@@ -1,7 +1,7 @@
 import { clearStore, getRecord, putRecord } from 'services/indexedDb';
 import type { LeaderboardEntry } from './LeaderboardService';
 
-const LEADERBOARD_CACHE_ID = 'smoothed:all-time';
+const LEADERBOARD_CACHE_ID = 'smoothed:all-time:scale-100000';
 
 const STORE = 'DataPerformanceLeaderboard';
 let cacheMutation = Promise.resolve();

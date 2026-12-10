@@ -28,7 +28,7 @@ export const findLeaderboard = (limit: number) =>
             WHERE active.deleted_at IS NULL
         )
         SELECT employee_id, numerator::int, denominator::int,
-            ROUND(10 * numerator::numeric / denominator)::int AS "rankScore"
+            ROUND(100000 * numerator::numeric / denominator)::int AS "rankScore"
         FROM scores
         ORDER BY numerator::numeric / denominator DESC, employee_id ASC
         LIMIT ${limit}

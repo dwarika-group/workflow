@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { prisma } from 'config/database.config';
 import { redis, scanKeys } from 'config/cache.config';
+import { redisRecord } from 'config/redisRecord.config';
 import { emitToAll } from 'core/emitter';
 import { deactivateEmployee, restore } from 'modules/employees/employees.service';
 import { score } from 'modules/performance/performance.service';
@@ -23,7 +24,7 @@ vi.mock('core/emitter', async (importOriginal) => ({
 const date = new Date('2098-01-02T00:00:00.000Z');
 const nextDate = new Date('2098-01-03T00:00:00.000Z');
 const previousYear = new Date('2097-12-31T00:00:00.000Z');
-const revisionKey = 'performance:leaderboard:smoothed:revision';
+const revisionKey = 'performance:leaderboard:smoothed:scale-100000:revision';
 let scope = createScope();
 
 afterEach(async () => {
@@ -49,7 +50,7 @@ it('uses the same daily grade, updates retries, and invalidates Redis before ann
     const previousStandings = await listLeaderboard();
     const firstRevision = await redis.get(revisionKey);
     expect(firstRevision).not.toBeNull();
-    const [previousCacheKey] = await scanKeys(`performance:leaderboard:list:smoothed:*:${firstRevision}`);
+    const [previousCacheKey] = await scanKeys(`performance:leaderboard:list:smoothed:scale-100000:*:${firstRevision}`);
     expect(previousCacheKey).toBeDefined();
     let revisionWhenAnnounced: Promise<string | null> | undefined;
     vi.mocked(emitToAll)
@@ -76,15 +77,15 @@ it('uses the same daily grade, updates retries, and invalidates Redis before ann
     expect(scores.map(({ points }) => points)).toEqual([1, 10]);
 });
 
-it('ranks all-time scores, gives employees with no rows 50, and ranks before rounding', async () => {
+it('ranks all-time scores, gives employees with no rows 500000, and ranks before rounding', async () => {
     await invalidateLeaderboard();
     const cases = [
-        { points: [10, 10, 9], expected: 61 },
-        { points: [4, 6], expected: 50 },
-        { points: [2, 3, 1, 2], expected: 41 },
-        { points: [], expected: 50 },
-        { points: [6], expected: 51 },
-        { points: [6, 5], expected: 51 },
+        { points: [10, 10, 9], expected: 607692 },
+        { points: [4, 6], expected: 500000 },
+        { points: [2, 3, 1, 2], expected: 414286 },
+        { points: [], expected: 500000 },
+        { points: [6], expected: 509091 },
+        { points: [6, 5], expected: 508333 },
     ];
     const days = [previousYear, date, nextDate, new Date('2098-01-04T00:00:00.000Z')];
     const ids: string[] = [];
@@ -103,7 +104,7 @@ it('ranks all-time scores, gives employees with no rows 50, and ranks before rou
         expect(entries.map(({ rankScore }) => rankScore)).toEqual(cases.map(({ expected }) => expected));
         expect(entries[1]!.rank).toBe(entries[3]!.rank);
         expect(entries[4]!.rank).toBeLessThan(entries[5]!.rank);
-        expect(await findLeaderboard(1)).toMatchObject([{ employee_id: ids[0], rankScore: 61 }]);
+        expect(await findLeaderboard(1)).toMatchObject([{ employee_id: ids[0], rankScore: 607692 }]);
     } finally {
         await prisma.performanceLeaderboard.deleteMany({ where: { employee_id: { in: ids } } });
     }
@@ -113,7 +114,7 @@ it('excludes inactive employees from the standings and from daily writes', async
     const { id } = await createEmployee(scope, 'Leaderboard deactivation');
     await prisma.performanceLeaderboard.create({ data: { employee_id: id, date, points: 10 } });
     await invalidateLeaderboard();
-    expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 55 }));
+    expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545455 }));
 
     await deactivateEmployee(id);
     expect(await listLeaderboard()).not.toContainEqual(expect.objectContaining({ employee_id: id }));
@@ -121,10 +122,36 @@ it('excludes inactive employees from the standings and from daily writes', async
     expect(await upsertDailyScores([{ employee_id: id, date: nextDate, points: 10 }])).toBe(0);
 
     await restore(id);
-    expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 55 }));
+    expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545455 }));
 });
 
 it('accepts no leaderboard query parameters', () => {
     expect(iList.schema.safeParse({}).success).toBe(true);
     expect(iList.schema.safeParse({ year: 2098 }).success).toBe(false);
+});
+
+it('keeps distinct ranks when scores round to the same number', () => {
+    const ranks = rankLeaderboard([
+        { employee_id: 'higher', numerator: 2501, denominator: 500, rankScore: 500200 },
+        { employee_id: 'lower', numerator: 2506, denominator: 501, rankScore: 500200 },
+    ]);
+    expect(ranks.map(({ rank }) => rank)).toEqual([1, 2]);
+});
+
+it('ignores the previously deployed Redis cache', async () => {
+    const legacyRevisionKey = 'performance:leaderboard:smoothed:revision';
+    const legacyRevision = 'old-scale';
+    const configuredLimit = Number(process.env.LEADERBOARD_MAX);
+    const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
+    const legacyListKey = `performance:leaderboard:list:smoothed:${limit}:${legacyRevision}`;
+    const { id } = await createEmployee(scope, 'Leaderboard cache upgrade');
+    await prisma.performanceLeaderboard.create({ data: { employee_id: id, date, points: 10 } });
+    await redis.set(legacyRevisionKey, legacyRevision, 'EX', 60);
+    await redisRecord.set(legacyListKey, [{ employee_id: id, numerator: 60, denominator: 11, rankScore: 55 }], 60);
+    try {
+        await invalidateLeaderboard();
+        expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545455 }));
+    } finally {
+        await redis.del(legacyRevisionKey, legacyListKey);
+    }
 });

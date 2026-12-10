@@ -45,18 +45,18 @@ const backfillPreviewSchema = z
     .max(100);
 export const iBackfillPreview: ValidationSchema = { schema: backfillPreviewSchema, type: 'body' };
 
-const remarks = z
-    .string()
-    .max(300)
-    .transform((value) => value.trim() || null);
-const remarksSchema = z.object({ remarks });
+const remarks = z.string().max(300).trim();
+const optionalRemarks = remarks.transform((value) => value || null).optional();
+const remarksSchema = z.object({ remarks: remarks.min(1) });
+const revisionSchema = z.object({ remarks: optionalRemarks }).default({});
 export const iRemarks: ValidationSchema = { schema: remarksSchema, type: 'body' };
-export const iRevision: ValidationSchema = { schema: remarksSchema.partial(), type: 'body' };
+export const iRevision: ValidationSchema = { schema: revisionSchema, type: 'body' };
 export type RemarksBody = z.infer<typeof remarksSchema>;
+export type RevisionBody = z.infer<typeof revisionSchema>;
 
 const postponeSchema = z.object({
     planned_at: plannedDateSchema,
-    remarks: remarks.optional(),
+    remarks: optionalRemarks,
 });
 export const iPostpone: ValidationSchema = { schema: postponeSchema, type: 'body' };
 

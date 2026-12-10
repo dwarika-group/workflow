@@ -976,7 +976,7 @@ export function useChecklistLayoutViewModel() {
         const send = {
             remarks: () => ChecklistService.updateRemarks(id, remarks),
             postpone: () => ChecklistService.postpone(id, values.date!, changedRemarks ? remarks : undefined),
-            revision: () => ChecklistService.revision(id, remarks),
+            revision: () => ChecklistService.revision(id, changedRemarks ? remarks : undefined),
         };
         const messages = {
             remarks: ['Remark will be updated', 'Failed to update remark'],

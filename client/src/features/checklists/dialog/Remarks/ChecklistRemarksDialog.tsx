@@ -21,6 +21,7 @@ export function ChecklistRemarksDialog({
 }) {
     const {
         title,
+        remarksRequired,
         postponing,
         calendar,
         date,
@@ -40,6 +41,7 @@ export function ChecklistRemarksDialog({
             isOpen={isOpen}
             title={title}
             type="modify"
+            skipDirtyCheck={draft.type === 'revision'}
             onCancel={onCancel}
             onConfirm={() => valid && onSave(draft, values)}
         >
@@ -63,6 +65,7 @@ export function ChecklistRemarksDialog({
                 )}
                 <TextField
                     label="Remarks"
+                    required={remarksRequired}
                     multiline
                     rows={3}
                     fullWidth

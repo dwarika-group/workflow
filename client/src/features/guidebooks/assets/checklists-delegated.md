@@ -226,7 +226,7 @@ To **verify** the task:
 To send the task back instead:
 
 1. Open the **options menu** and select **Revision**.
-2. Enter or update the remarks and tap **Save**.
+2. Tap **Save** to request the revision. Adding or updating a remark is optional.
 3. After the Undo window, the doer receives a **Task Revision** alert and the task reopens in their Unplanned tab. It returns to awaiting completion in yours.
 
 ## 5.2 Delegated Tasks — Awaiting Completion
@@ -248,7 +248,7 @@ To send the task back instead:
 
 ## 5.6 Remarks, Postpone and Undo
 
-Choose **Remarks** from a task's menu to add, edit or clear up to 300 characters. The assigner and doer share the same remark. Remarks are added after the task is created.
+Choose **Remarks** from a task's menu to add or edit up to 300 characters. Enter a remark to save this dialog. The assigner and doer share the same remark. Remarks are added after the task is created.
 
 **Postpone** opens a dialog with a date picker above the remarks box. Only the assigner can postpone or withdraw an unfinished task, including an overdue one. For a task that is due today or later, choose a later date within seven days from today. For an overdue task, another available past date, today or any date through six days from today can be selected. Full-day closures and the doer's full-day leave stay unavailable.
 

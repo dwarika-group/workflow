@@ -216,7 +216,7 @@ Tap the **checkbox** on a Repeating task card to complete it.
 
 | Option      | Effect                                                                             |
 | ----------- | ---------------------------------------------------------------------------------- |
-| Remarks     | View or update the task's remark, up to 300 characters                             |
+| Remarks     | Add or edit the task's remark, up to 300 characters                                |
 | Postpone    | Move this unfinished occurrence to an available date and optionally update remarks |
 | Withdraw    | Remove this unfinished occurrence                                                  |
 | Discontinue | Stop the repeating rule and remove its upcoming open occurrences                   |

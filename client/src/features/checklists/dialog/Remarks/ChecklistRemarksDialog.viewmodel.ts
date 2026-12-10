@@ -60,10 +60,15 @@ export function useChecklistRemarksViewModel(draft: ChecklistRemarksDraft, emplo
         !shouldDisableDate(date);
     const values = { remarks, date: dateValid ? date!.format('YYYY-MM-DD') : null };
     const current = { ...values, remarks: remarks.trim() };
-    const valid = remarks.length <= MAX_REMARKS_CHARS && (!postponing || dateValid);
+    const remarksRequired = type === 'remarks';
+    const valid =
+        remarks.length <= MAX_REMARKS_CHARS &&
+        (!remarksRequired || current.remarks.length > 0) &&
+        (!postponing || dateValid);
 
     return {
         title: TITLES[type],
+        remarksRequired,
         postponing,
         calendar,
         date,

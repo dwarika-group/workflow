@@ -4,7 +4,7 @@ import { redisRecord } from 'config/redisRecord.config';
 import { TASK_CACHE_KEY } from 'modules/checklists/checklists.constants';
 import { fetchUnplanned, searchUnplanned } from 'modules/checklists/unplanned/unplanned.service';
 import { postponeTask, updateTaskRemarks, withdrawTask } from 'modules/checklists/checklists.service';
-import { iRemarks } from 'modules/checklists/checklists.validation';
+import { iRemarks, iRevision } from 'modules/checklists/checklists.validation';
 import { createEmployee, createScope } from '../fixtures';
 
 vi.mock('util/office.util', async (importOriginal) => ({
@@ -108,7 +108,9 @@ describe('postponing a checklist task', () => {
         });
         expect((await fetchUnplanned(doer.id)).tasks[0]?.remarks).toBe('New date confirmed');
         expect(iRemarks.schema.safeParse({ remarks: 'x'.repeat(301) }).success).toBe(false);
-        await updateTaskRemarks(id, doer.id, null);
+        expect(iRemarks.schema.safeParse({ remarks: '' }).success).toBe(false);
+        expect(iRevision.schema.parse(undefined)).toEqual({});
+        await postponeTask(id, employeeId, date(2), null);
         expect((await fetchUnplanned(doer.id)).tasks[0]).not.toHaveProperty('remarks');
     });
 

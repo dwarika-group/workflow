@@ -137,11 +137,11 @@ it('sends saved checklist remarks, completion and verification to both participa
         const sockets = await Promise.all([connect(assigner), connect(doer)]);
         const remarkPath = `/checklists/${task.id}/remarks`;
         expect((await outsider(remarkPath, 'PATCH', { remarks: 'unauthorized' })).status).toBe(403);
-        for (const remark of ['Check the delivery', '']) {
-            expect((await doer(remarkPath, 'PATCH', { remarks: remark })).status).toBe(200);
-            const expected = ['checklists:remarks', { id: task.id, remarks: remark || null }];
-            expect(await Promise.all(sockets.map((read) => read()))).toEqual([expected, expected]);
-        }
+        expect((await doer(remarkPath, 'PATCH', { remarks: '   ' })).status).toBe(422);
+        const remark = 'Check the delivery';
+        expect((await doer(remarkPath, 'PATCH', { remarks: remark })).status).toBe(200);
+        const expected = ['checklists:remarks', { id: task.id, remarks: remark }];
+        expect(await Promise.all(sockets.map((read) => read()))).toEqual([expected, expected]);
         expect((await doer(`/checklists/${task.id}/complete`, 'PATCH')).status).toBe(200);
         const { completed_at } = await prisma.checklistTask.findUniqueOrThrow({ where: { id: task.id } });
         const completed = [
@@ -157,7 +157,7 @@ it('sends saved checklist remarks, completion and verification to both participa
             { id: task.id, completed_at: completed_at!.toISOString(), verified_at: verified_at!.toISOString() },
         ];
         expect(await Promise.all(sockets.map((read) => read()))).toEqual([verified, verified]);
-        expect(rooms).toHaveBeenCalledTimes(4);
+        expect(rooms).toHaveBeenCalledTimes(3);
         for (const [recipients] of rooms.mock.calls) {
             expect(new Set(recipients)).toEqual(new Set([`user:${doer.employeeId}`, `user:${assigner.employeeId}`]));
         }

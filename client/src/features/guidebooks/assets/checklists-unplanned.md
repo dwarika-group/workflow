@@ -225,7 +225,7 @@ Use **Remarks** to view or update the task remark. Only the assigner can withdra
 
 ## 5.6 Remarks, Postpone and Undo
 
-Choose **Remarks** from a task's menu to add, edit or clear up to 300 characters. The assigner and doer share the same remark. Remarks are added after the task is created.
+Choose **Remarks** from a task's menu to add or edit up to 300 characters. Enter a remark to save this dialog. The assigner and doer share the same remark. Remarks are added after the task is created.
 
 **Postpone** opens a dialog with a date picker above the remarks box. Only the assigner can postpone or withdraw an unfinished task, including an overdue one. For a task that is due today or later, choose a later date within seven days from today. For an overdue task, another available past date, today or any date through six days from today can be selected. Full-day closures and the doer's full-day leave stay unavailable.
 

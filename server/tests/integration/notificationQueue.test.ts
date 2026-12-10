@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { redis, scanKeys } from 'config/cache.config';
 import { prisma } from 'config/database.config';
 import { enqueueNotification, onEnqueue, processPendingNotifications } from 'util/notification.util';
@@ -11,6 +11,11 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const queued = () => scanKeys('notifications:*');
 
 let scope = createScope();
+
+beforeAll(async () => {
+    const keys = await queued();
+    if (keys.length > 0) await redis.del(...keys);
+});
 
 afterEach(async () => {
     const keys = [...(await queued()), ...(await scanKeys('otp:*'))];

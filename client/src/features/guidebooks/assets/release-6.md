@@ -1,7 +1,7 @@
 ### Added
 
-- Every Checklist task has a **Remarks** option. The assigner and doer can add or edit up to 300 characters after creation. Saved remarks sync across devices.
-- **Postpone** opens a dialog with a date picker and a remarks field. **Revision** opens the remarks dialog before sending the task back. Undo reopens either dialog with your draft.
+- Every Checklist task has a **Remarks** option. The assigner and doer can add or edit a remark of up to 300 characters after creation. The standalone dialog requires a remark, and saved remarks sync across devices.
+- **Postpone** opens a dialog with a date picker and a remarks field. **Revision** opens the remarks dialog before sending the task back. Remarks are optional in both dialogs. Undo reopens either dialog with your draft.
 - Checklist search supports quoted phrases, such as `"night shift" john`. It matches every word or phrase across the searchable fields.
 - Checklist search includes the assigner's and doer's names, designations and departments, plus weekdays, day numbers, months and years.
 - Undo restores the draft after submitting an internal form from Feedbacks, Timeline or a step's form link.

@@ -43,6 +43,7 @@ import {
 } from './ChecklistLayout.model';
 import type { ChecklistTaskSnapshot } from './ChecklistLayout.model';
 import type { ChecklistRemarksDraft } from 'features/checklists/dialog/Remarks/ChecklistRemarksDialog';
+import { syncRemarksDraft } from 'features/checklists/dialog/Remarks/ChecklistRemarksDialog.model';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useChecklistSearch } from './useChecklistSearch';
 import { failureMessage } from 'services/apiClient';
@@ -372,6 +373,9 @@ export function useChecklistLayoutViewModel() {
                 },
         );
 
+        const { remarks } = changes;
+        if (persist && remarks !== undefined) setRemarksDraft((draft) => syncRemarksDraft(draft, id, remarks));
+
         const ownerId = employeeIdRef.current;
         if (!persist || !ownerId) return;
         const originals = [...unplannedRef.current, ...repeatingRef.current, ...delegatedRef.current];
@@ -595,8 +599,10 @@ export function useChecklistLayoutViewModel() {
                 applyTaskChanges(id, { planned_at, ...(remarks !== undefined && { remarks }) });
             },
             'checklists:remarks': ({ id, remarks, repeating_id }) => {
-                if (repeating_id) applyRepeatingRemarks(repeating_id, remarks);
-                else applyTaskChanges(id, { remarks });
+                if (repeating_id) {
+                    applyRepeatingRemarks(repeating_id, remarks);
+                    setRemarksDraft((draft) => syncRemarksDraft(draft, id, remarks, repeating_id));
+                } else applyTaskChanges(id, { remarks });
             },
 
             'checklists:withdraw': ({ id }) => {

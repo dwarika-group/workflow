@@ -1,3 +1,4 @@
+import { resolveRemarksEdit, syncRemarksDraft } from 'features/checklists/dialog/Remarks/ChecklistRemarksDialog.model';
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import {
@@ -120,4 +121,38 @@ it('updates cached occurrences of the same repeating blueprint only', async () =
         'Shared',
         'Previous',
     ]);
+});
+
+describe('synchronizing remarks in an open dialog', () => {
+    it('adopts the saved text if there are no local edits', () => {
+        const draft = { key: 1, task: { ...task('a'), remarks: 'Old' }, type: 'remarks' as const };
+        const updated = syncRemarksDraft(draft, 'a', 'New');
+        expect(resolveRemarksEdit(updated!.task.remarks!, null)).toEqual({
+            value: 'New',
+            pending: null,
+            savedRemarkChanged: false,
+        });
+        expect(syncRemarksDraft(draft, 'other', 'New')).toBe(draft);
+    });
+
+    it('preserves a local draft and reports a conflicting saved value', () => {
+        const edit = { value: 'My draft ', basedOn: 'Old' };
+        expect(resolveRemarksEdit('New', edit)).toEqual({
+            value: 'My draft ',
+            pending: edit,
+            savedRemarkChanged: true,
+        });
+        expect(resolveRemarksEdit('My draft ', edit).pending).toBeNull();
+        expect(resolveRemarksEdit('Old', { value: 'Old ', basedOn: 'Old' }).value).toBe('Old ');
+    });
+
+    it('matches remote edits to a repeating blueprint even when another occurrence was edited', () => {
+        const draft = {
+            key: 1,
+            task: { ...task('a'), kind: 'repeating' as const, repeating_id: 'rule-a', frequency: 'DAILY' as const },
+            type: 'remarks' as const,
+        };
+        expect(syncRemarksDraft(draft, 'other', 'Shared', 'rule-a')?.task.remarks).toBe('Shared');
+        expect(syncRemarksDraft(draft, 'other', 'Shared', 'rule-b')).toBe(draft);
+    });
 });

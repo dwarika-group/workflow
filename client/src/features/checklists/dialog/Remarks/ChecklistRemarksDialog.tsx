@@ -2,9 +2,9 @@ import { Stack, TextField } from '@mui/material';
 import { ContentDialog, ContentDialogState, DatePicker } from 'components';
 import { APP_SPACING } from 'config/theme';
 import { MAX_REMARKS_CHARS, useChecklistRemarksViewModel } from './ChecklistRemarksDialog.viewmodel';
-import type { ChecklistRemarksDraft } from './ChecklistRemarksDialog.viewmodel';
+import type { ChecklistRemarksDraft } from './ChecklistRemarksDialog.model';
 
-export type { ChecklistRemarksDraft } from './ChecklistRemarksDialog.viewmodel';
+export type { ChecklistRemarksDraft } from './ChecklistRemarksDialog.model';
 
 export function ChecklistRemarksDialog({
     draft,
@@ -30,6 +30,8 @@ export function ChecklistRemarksDialog({
         shouldDisableDate,
         remarks,
         setRemarks,
+        savedRemarks,
+        savedRemarkChanged,
         current,
         values,
         valid,
@@ -72,7 +74,17 @@ export function ChecklistRemarksDialog({
                     value={remarks}
                     onChange={(event) => setRemarks(event.target.value.slice(0, MAX_REMARKS_CHARS))}
                     placeholder="Type your remarks here…"
-                    slotProps={{ htmlInput: { maxLength: MAX_REMARKS_CHARS } }}
+                    helperText={
+                        savedRemarkChanged
+                            ? savedRemarks
+                                ? `Latest saved remark: ${savedRemarks}`
+                                : 'The saved remark was cleared.'
+                            : undefined
+                    }
+                    slotProps={{
+                        htmlInput: { maxLength: MAX_REMARKS_CHARS },
+                        formHelperText: { sx: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } },
+                    }}
                 />
             </Stack>
         </ContentDialog>

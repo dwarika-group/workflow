@@ -1,20 +1,12 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import dayjs, { getDateDialogRange, getNextAvailableDate } from 'utils/dayjs';
 import { isPastChecklistTask } from 'features/checklists/utility/functions';
-import type { TaskItemData } from 'features/checklists/series/Main/ChecklistItem.types';
-
 import { MAX_REMARKS_CHARS } from '@shared/checklist-limits';
+import { resolveRemarksEdit, type ChecklistRemarksDraft } from './ChecklistRemarksDialog.model';
 
 export { MAX_REMARKS_CHARS };
 const TITLES = { remarks: 'Remarks', revision: 'Request revision', postpone: 'Postpone task' } as const;
-
-export interface ChecklistRemarksDraft {
-    key: number;
-    task: TaskItemData;
-    type: keyof typeof TITLES;
-    values?: { remarks: string; date: string | null };
-}
 
 export function useChecklistRemarksViewModel(draft: ChecklistRemarksDraft, employeeId: string) {
     const { closedDates, leaveDates } = useCalendarContext();
@@ -53,8 +45,15 @@ export function useChecklistRemarksViewModel(draft: ChecklistRemarksDraft, emplo
             shouldDisableDate,
         );
     });
-    const [remarks, setRemarks] = useState(draft.values?.remarks ?? task.remarks ?? '');
-    const initialRef = useRef({ remarks: task.remarks ?? '', date: postponing ? originalDate : null });
+    const savedRemarks = task.remarks ?? '';
+    const [edit, setEdit] = useState(() =>
+        draft.values ? { value: draft.values.remarks, basedOn: savedRemarks } : null,
+    );
+    const { value: remarks, pending, savedRemarkChanged } = resolveRemarksEdit(savedRemarks, edit);
+    if (pending !== edit) setEdit(pending);
+    const setRemarks = (value: string) =>
+        setEdit((previous) => (value === savedRemarks ? null : { value, basedOn: previous?.basedOn ?? savedRemarks }));
+    const initialRef = { current: { remarks: savedRemarks, date: postponing ? originalDate : null } };
     const dateValid =
         !!date?.isValid() &&
         !date.isBefore(calendar.minDate, 'day') &&
@@ -79,6 +78,8 @@ export function useChecklistRemarksViewModel(draft: ChecklistRemarksDraft, emplo
         shouldDisableDate,
         remarks,
         setRemarks,
+        savedRemarks,
+        savedRemarkChanged,
         current,
         values,
         valid,

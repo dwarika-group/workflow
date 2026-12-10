@@ -18,7 +18,7 @@ import {
 import type { SearchResults } from 'features/checklists/layout/Main/ChecklistLayout.types';
 import type { TaskItemData } from 'features/checklists/series/Main/ChecklistItem.types';
 
-const task = (id: string, name = id) => ({ id, name }) as TaskItemData;
+const task = (id: string, name = id) => ({ id, name, doer_id: 'employee-1' }) as TaskItemData;
 const tab = (...tasks: TaskItemData[]) => ({ tasks, page: 1, hasNext: false });
 
 describe('undoing one checklist task', () => {

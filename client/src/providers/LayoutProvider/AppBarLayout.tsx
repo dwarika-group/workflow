@@ -4,8 +4,8 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import MenuIcon from '@mui/icons-material/MenuTwoTone';
 import SearchIcon from '@mui/icons-material/SearchTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMoreTwoTone';
-import ExpandLessIcon from '@mui/icons-material/ExpandLessTwoTone';
+import ArrowDownwardIcon from '@mui/icons-material/ArrowDownwardTwoTone';
+import ArrowUpwardIcon from '@mui/icons-material/ArrowUpwardTwoTone';
 import TuneIcon from '@mui/icons-material/TuneTwoTone';
 import { EmployeeAvatar, TooltipButton } from 'components';
 import { mutedInputPlaceholder } from 'config/theme';
@@ -161,9 +161,9 @@ export default function AppBarLayout() {
                                 sx={{ p: 0.75 }}
                             >
                                 {!orderDisabled && oldestFirst ? (
-                                    <ExpandLessIcon sx={{ fontSize: '1rem' }} />
+                                    <ArrowUpwardIcon sx={{ fontSize: '1rem' }} />
                                 ) : (
-                                    <ExpandMoreIcon sx={{ fontSize: '1rem' }} />
+                                    <ArrowDownwardIcon sx={{ fontSize: '1rem' }} />
                                 )}
                             </TooltipButton>
                         )}

@@ -1,6 +1,6 @@
 # Chapter 5 — Disputes
 
-The employee card at the top identifies whose report you are viewing and shows the report dates. The **Disputes** tab lists the tasks behind the **Pending** and **Delayed** counts on both the Received and Delegated cards.
+The **Disputes** tab lists the tasks behind the **Pending** and **Delayed** counts on both the Received and Delegated cards.
 
 - It always follows the report. Generate a new report and the list changes with it.
 - The tab is read-only.

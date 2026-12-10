@@ -6,7 +6,7 @@ export interface DiscreditInput {
 export interface Discredit {
     id: string;
     deductee_id: string;
-    deductor_id: string | null;
+    deductor_id: string;
     text: string;
     points: number;
     timestamp: string;

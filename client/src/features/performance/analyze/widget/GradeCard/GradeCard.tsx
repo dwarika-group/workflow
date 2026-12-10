@@ -20,9 +20,9 @@ export const GradeCard = memo(function GradeCard({
             leading={{ kind: 'employee', employeeId: employee.id, avatarUrl: employee.avatar_url }}
             primaryText={employee.name}
             secondaryText={employee.designation ?? '—'}
-            trailingBadge={grade ? { label: grade } : undefined}
-            leftChip={rangeLabel ? { label: rangeLabel } : undefined}
-            rightChip={startDate && endDate ? [{ label: startDate }, { label: endDate }] : undefined}
+            trailingBadge={{ label: grade }}
+            leftChip={{ label: rangeLabel }}
+            rightChip={[{ label: startDate }, { label: endDate }]}
         />
     );
 });

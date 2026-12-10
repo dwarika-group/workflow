@@ -10,6 +10,7 @@ export interface UnplannedTaskData {
     completed_at: string | null;
     verified_at: string | null;
     assigner_id: string;
+    doer_id: string;
 }
 
 export interface DelegatedTaskData {
@@ -28,6 +29,7 @@ export interface RepeatingTaskData {
     kind: 'repeating';
     id: string;
     repeating_id: string;
+    doer_id: string;
     name: string;
     remarks?: string | null;
     priority: TaskPriority;

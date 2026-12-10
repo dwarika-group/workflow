@@ -17,6 +17,7 @@ interface TaskListPage<T> {
 
 export interface BlueprintRule {
     id: string;
+    doer_id: string;
     name: string;
     frequency: string;
 }

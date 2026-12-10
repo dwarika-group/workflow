@@ -37,7 +37,7 @@ export const create = async (req: Request, res: Response) => {
     for (const r of results) {
         if (r.type === 'recurring') {
             emitToUser(req.user!.id, 'checklists:blueprint:create', {
-                rule: { id: r.data.id, name: r.data.name, frequency: r.data.frequency },
+                rule: { id: r.data.id, doer_id: r.data.doer_id, name: r.data.name, frequency: r.data.frequency },
             });
             for (const task of r.createdTasks) {
                 emitToUser(req.user!.id, 'checklists:create', { task });

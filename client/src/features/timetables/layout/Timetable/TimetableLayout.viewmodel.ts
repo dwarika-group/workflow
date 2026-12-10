@@ -366,6 +366,7 @@ export function useTimetableLayoutViewModel() {
                 try {
                     const { closures, purgedLeaves, convertedLeaves } = await TimetableService.createClosure(
                         entries.map((e) => ({
+                            employee_id: user.id,
                             note: e.note,
                             date: e.date,
                             status: e.status,

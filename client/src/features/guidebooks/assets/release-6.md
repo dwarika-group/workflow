@@ -11,11 +11,10 @@
 
 ### Changed
 
-- Disputes and Discredits show the selected employee at the top, with report dates on Disputes.
 - Disputes and Discredits support quoted search, date keywords, and newest or oldest order in lists and searches. Scroll to load more.
 - Discredit cards show who issued the penalty and display values such as **-5 points**.
 - Leaderboard puts the first three cards on a podium and uses the standard employee card width for the rest.
-- The shared search bar uses two-tone chevrons for order. Analyze and Leaderboard show a disabled Sort control.
+- The shared search bar uses two-tone arrows for order. Analyze and Leaderboard show a disabled Sort control.
 
 - Use the sort icon in the search bar to switch between **Oldest** and **Newest**. The app remembers your choice for lists and search in all three Checklist tabs.
 - All three Checklist tabs load more cards as you scroll. List and search page sizes use the server's `PAGINATION_MAX` setting.

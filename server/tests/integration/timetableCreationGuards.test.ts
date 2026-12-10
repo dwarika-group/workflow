@@ -471,7 +471,7 @@ it('accepts 30 dates and rejects 31 in both create request schemas', () => {
         date: `2026-12-${String(index + 1).padStart(2, '0')}`,
         note: 'Timetable request',
     }));
-    const closures = rows.map((row) => ({ ...row, status: 'CLOSED' }));
+    const closures = rows.map((row) => ({ ...row, status: 'CLOSED', employee_id: 'c123456789012345678901234' }));
     const leaves = rows.map((row) => ({ ...row, status: 'LEAVE', employee_id: 'c123456789012345678901234' }));
     for (const [schema, items] of [
         [iCreateClosure.schema, closures],

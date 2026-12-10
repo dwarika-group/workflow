@@ -12,8 +12,6 @@ import type { BlueprintRule } from 'features/checklists/service/ChecklistService
 import type { Frequency } from 'components';
 import { failureMessage } from 'services/apiClient';
 
-const createRow = (): BlueprintRule => ({ id: '', name: '', frequency: '' });
-
 export function useBlueprintDialogViewModel(
     isOpen: boolean,
     onDiscontinue: (id: string, onRestore?: () => void) => void,
@@ -24,7 +22,7 @@ export function useBlueprintDialogViewModel(
 
     const [frequency, setFrequency] = useState<Frequency>('DAILY');
     const rowsApi = useContentDialogRows<BlueprintRule>({
-        createRow,
+        createRow: () => ({ id: '', doer_id: user?.id ?? '', name: '', frequency: '' }),
         initial: [],
         isRowValid: () => true,
         canAddOnEnter: false,

@@ -24,7 +24,10 @@ export async function getCachedChecklist<T extends ChecklistEntity>(
     kind: ChecklistKind,
 ): Promise<T[]> {
     const records = await getAllRecords<ChecklistRecord<T>>(employeeId, CHECKLIST_STORE[kind]);
-    return records.map(({ created_at: _created_at, updated_at: _updated_at, ...item }) => item as unknown as T);
+    return records.flatMap(({ created_at: _created_at, updated_at: _updated_at, ...item }) => {
+        const doerId = item.doer_id || (kind === 'delegated' ? null : employeeId);
+        return doerId ? [{ ...item, doer_id: doerId } as unknown as T] : [];
+    });
 }
 
 export async function cacheChecklistItems(

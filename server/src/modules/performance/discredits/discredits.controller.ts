@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { err } from 'util/errors.util';
 import { sendSuccess } from 'util/response.util';
 import { emitPerformanceEvent } from 'modules/performance/performance.socket';
 import type { DeducteeParam, DiscreditParam, ListQuery, SearchQuery, CreateBody, ModifyBody } from './discredits.types';
@@ -12,7 +13,7 @@ import {
 
 export const list = async (req: Request, res: Response) => {
     const { deductee_id } = req.params as unknown as DeducteeParam;
-    const targetId = req.isWrite ? (deductee_id ?? req.user!.id) : req.user!.id;
+    const targetId = req.isWrite ? deductee_id : req.user!.id;
     const { page, order } = req.query as unknown as ListQuery;
     const result = await listDiscredits(targetId, page, order);
     return sendSuccess(res).data(result).send();
@@ -20,14 +21,22 @@ export const list = async (req: Request, res: Response) => {
 
 export const search = async (req: Request, res: Response) => {
     const { deductee_id } = req.params as unknown as DeducteeParam;
-    const targetId = req.isWrite ? (deductee_id ?? req.user!.id) : req.user!.id;
+    const targetId = req.isWrite ? deductee_id : req.user!.id;
     const { q, page, order } = req.query as unknown as SearchQuery;
     const result = await searchDiscredits(targetId, q, page, order);
     return sendSuccess(res).data(result).send();
 };
 
 export const create = async (req: Request, res: Response) => {
-    const discredits = await createDiscredits(req.body as CreateBody, req.user!.id);
+    const items = req.body as CreateBody;
+    const deductorId = req.user!.id;
+    if (items.some(({ deductor_id }) => deductor_id !== deductorId)) {
+        throw err('Deductor must be the signed-in employee.', 403);
+    }
+    const discredits = await createDiscredits(
+        items.map(({ deductor_id: _deductor_id, ...item }) => item),
+        deductorId,
+    );
     await Promise.all(
         discredits.map((discredit) =>
             emitPerformanceEvent(discredit.deductee_id, 'performance:discredit:create', { discredit }),

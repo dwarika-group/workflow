@@ -9,4 +9,5 @@ export const shapeUnplanned = (t: TaskRow) => ({
     completed_at: t.completed_at,
     verified_at: t.verified_at,
     assigner_id: t.assigner_id,
+    doer_id: t.doer_id,
 });

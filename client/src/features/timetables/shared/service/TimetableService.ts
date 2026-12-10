@@ -27,7 +27,7 @@ interface LeavesPage {
     pagination: PaginationMeta;
 }
 
-interface CreateClosurePayload {
+interface ClosureDetails {
     note: string;
     date: string;
     status: 'HALF_DAY' | 'CLOSED';
@@ -79,7 +79,9 @@ export const TimetableService = {
         return res.data;
     },
 
-    async createClosure(payloads: CreateClosurePayload[]): Promise<{ closures: ClosureItem[] } & LeaveCascade> {
+    async createClosure(
+        payloads: (ClosureDetails & { employee_id: string })[],
+    ): Promise<{ closures: ClosureItem[] } & LeaveCascade> {
         const res = await apiCall<{ closures: ClosureItem[] } & LeaveCascade>(ApiEndpoint.timetable.createClosure, {
             body: payloads,
             queueOnOffline: true,
@@ -88,7 +90,7 @@ export const TimetableService = {
         return res.data;
     },
 
-    async updateClosure(id: string, payload: CreateClosurePayload): Promise<{ closure: ClosureItem } & LeaveCascade> {
+    async updateClosure(id: string, payload: ClosureDetails): Promise<{ closure: ClosureItem } & LeaveCascade> {
         const res = await apiCall<{ closure: ClosureItem } & LeaveCascade>(ApiEndpoint.timetable.updateClosure, {
             body: payload,
             params: { id },

@@ -60,7 +60,7 @@ export interface SocketLeave {
 
 export interface SocketDiscredit {
     id: string;
-    deductor_id: string | null;
+    deductor_id: string;
     deductee_id: string;
     note: string;
     points: number;
@@ -85,11 +85,12 @@ export interface SocketTask {
     completed_at?: string | null;
     verified_at?: string | null;
     assigner_id?: string;
-    doer_id?: string;
+    doer_id: string;
 }
 
 export interface SocketBlueprintRule {
     id: string;
+    doer_id: string;
     name: string;
     frequency: string;
 }

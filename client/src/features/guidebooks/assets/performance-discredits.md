@@ -2,7 +2,7 @@
 
 A discredit is a formal penalty entry raised against an employee. It records what happened. The point value records the penalty. Analyze and Leaderboard grades use task and attendance scores.
 
-The employee card at the top shows whose discredits you are viewing. The list covers all recorded dates.
+Discredits lists all recorded entries for the employee selected in Analyze.
 
 - A badge on the tab shows how many there are.
 - When there are none, the tab shows **No discredits**.

@@ -21,7 +21,7 @@ export type { DisputeItem, DisputeStatus } from './PerformanceService.types';
 
 interface BackendDiscredit {
     id: string;
-    deductor_id: string | null;
+    deductor_id: string;
     deductee_id: string;
     note: string;
     points: number;
@@ -155,6 +155,7 @@ export const PerformanceService = {
 
     async createDiscredit(
         payloads: {
+            deductor_id: string;
             deductee_id: string;
             text: string;
             points: number;
@@ -162,6 +163,7 @@ export const PerformanceService = {
     ): Promise<DiscreditItem[]> {
         const res = await apiCall<BackendDiscredit[]>(ApiEndpoint.performance.createDiscredits, {
             body: payloads.map((payload) => ({
+                deductor_id: payload.deductor_id,
                 deductee_id: payload.deductee_id,
                 note: payload.text,
                 points: payload.points,

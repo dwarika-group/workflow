@@ -34,7 +34,6 @@ export const findDiscredits = (deducteeId: string, order: string, terms: readonl
                     OR lower(employee.designation) LIKE ${pattern}
                     OR lower(employee.department) LIKE ${pattern})
             )
-            OR (discredit.deductor_id IS NULL AND 'unknown deductor' LIKE ${pattern})
         )`;
     });
     return prisma.$queryRaw<DiscreditRow[]>`

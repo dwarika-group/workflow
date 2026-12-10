@@ -23,7 +23,7 @@ export async function getCachedBaseDiscredits(
         DISCREDITS_STORE,
         baseDiscreditKey(deducteeId, order),
     );
-    return record?.rows;
+    return record?.rows.filter((item) => !!item.deductor_id && !!item.deductee_id);
 }
 
 export async function cacheBaseDiscredits(

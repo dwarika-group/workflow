@@ -12,8 +12,14 @@ import {
 } from './discredits.model';
 
 const load = async (deducteeId: string, page: number, order: SearchQuery['order'], terms?: readonly string[]) => {
-    const { items, pagination } = await loadPerformanceList('discredits', deducteeId, 'all', order, page, terms, () =>
-        terms?.length === 0 ? Promise.resolve([]) : findDiscredits(deducteeId, order, terms),
+    const { items, pagination } = await loadPerformanceList(
+        'discredits',
+        deducteeId,
+        'with-deductor',
+        order,
+        page,
+        terms,
+        () => (terms?.length === 0 ? Promise.resolve([]) : findDiscredits(deducteeId, order, terms)),
     );
     return { discredits: items, pagination };
 };
@@ -26,7 +32,7 @@ export const searchDiscredits = (deducteeId: string, q: string, page = 1, order:
 
 const invalidate = (deducteeId: string) => invalidatePerformanceList('discredits', deducteeId);
 
-export const createDiscredits = async (items: CreateItem[], deductorId: string) => {
+export const createDiscredits = async (items: Omit<CreateItem, 'deductor_id'>[], deductorId: string) => {
     const deducteeIds = [...new Set(items.map(({ deductee_id }) => deductee_id))];
     const discredits = await runTransaction(async (tx) => {
         const employees = new Map(

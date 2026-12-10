@@ -41,9 +41,9 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                 alignItems: 'end',
-                gap: { xs: 0.5, sm: APP_SPACING.sm },
-                px: APP_SPACING.sm,
-                py: APP_SPACING.sm,
+                gap: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
+                px: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
+                pt: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
             }}
         >
             {[1, 0, 2].map((index) => {

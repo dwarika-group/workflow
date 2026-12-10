@@ -12,14 +12,14 @@ export const DiscreditItem = memo(function DiscreditItem({
     onMenuOpen,
 }: DiscreditItemProps) {
     const { getEmployeeById } = useEmployeeContext();
-    const deductor = item.deductor_id ? getEmployeeById(item.deductor_id) : undefined;
+    const deductor = getEmployeeById(item.deductor_id);
     return (
         <TimetableItem
             id={item.id}
             index={index}
             title={deductor?.name ?? 'Unknown deductor'}
             subtitle={deductor?.designation}
-            employeeId={item.deductor_id ?? undefined}
+            employeeId={item.deductor_id}
             avatarUrl={deductor?.avatar_url}
             showAvatar
             body={item.text}

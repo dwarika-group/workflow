@@ -437,6 +437,7 @@ export function useChecklistLayoutViewModel() {
                         kind: 'repeating',
                         id: task.id,
                         repeating_id: task.repeating_id,
+                        doer_id: task.doer_id,
                         name: task.name,
                         remarks: task.remarks,
                         priority: task.priority,
@@ -474,6 +475,7 @@ export function useChecklistLayoutViewModel() {
                         completed_at: task.completed_at ?? null,
                         verified_at: task.verified_at ?? null,
                         assigner_id: task.assigner_id!,
+                        doer_id: task.doer_id,
                     };
                     setUnplanned((prev) => {
                         if (prev.some((t) => t.id === task.id)) return prev;
@@ -507,7 +509,7 @@ export function useChecklistLayoutViewModel() {
                         planned_at: task.planned_at,
                         completed_at: task.completed_at ?? null,
                         verified_at: task.verified_at ?? null,
-                        doer_id: task.doer_id!,
+                        doer_id: task.doer_id,
                     };
                     setDelegated((prev) => {
                         if (prev.some((t) => t.id === task.id)) return prev;
@@ -667,6 +669,7 @@ export function useChecklistLayoutViewModel() {
                     completed_at: null,
                     verified_at: null,
                     assigner_id: task.assigner_id!,
+                    doer_id: task.doer_id,
                 };
                 setUnplanned((prev) => (prev.some((item) => item.id === task.id) ? prev : [unplannedTask, ...prev]));
                 if (employeeIdRef.current) {
@@ -748,6 +751,7 @@ export function useChecklistLayoutViewModel() {
                     completed_at: reportedPastDate,
                     verified_at: reportedPastDate,
                     assigner_id: user?.id ?? '',
+                    doer_id: pair.doer.id,
                 }));
                 setUnplanned((prev) => [...optimisticItems, ...prev]);
                 pendingTempUnplannedRef.current.push(...tempIds);
@@ -759,6 +763,7 @@ export function useChecklistLayoutViewModel() {
                     kind: 'repeating',
                     id: tempIds[i],
                     repeating_id: ruleIds[occurrence.ruleIndex],
+                    doer_id: occurrence.doer.id,
                     name: occurrence.name,
                     priority: occurrence.priority,
                     planned_at: occurrence.plannedAt,
@@ -1055,7 +1060,7 @@ export function useChecklistLayoutViewModel() {
             ? baseItems.filter((task) => {
                   if (!task.id.startsWith('temp_')) return false;
                   const assigner = getEmployeeById(task.kind === 'unplanned' ? task.assigner_id : (employeeId ?? ''));
-                  const doer = getEmployeeById(task.kind === 'delegated' ? task.doer_id : (employeeId ?? ''));
+                  const doer = getEmployeeById(task.doer_id);
                   return matchesChecklistSearch(keywords, [
                       task.name,
                       task.priority,

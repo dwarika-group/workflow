@@ -3,6 +3,7 @@ import type { RecurringRow } from './repeating.model';
 
 export const shapeRepeatingTask = (t: TaskRow) => ({
     id: t.id,
+    doer_id: t.doer_id,
     repeating_id: t.repeating_id,
     name: t.name,
     ...(t.remarks ? { remarks: t.remarks } : {}),
@@ -15,6 +16,7 @@ export const shapeRepeatingTask = (t: TaskRow) => ({
 
 export const shapeBlueprint = (r: RecurringRow) => ({
     id: r.id,
+    doer_id: r.doer_id,
     name: r.name,
     ...(r.remarks ? { remarks: r.remarks } : {}),
     priority: r.priority,

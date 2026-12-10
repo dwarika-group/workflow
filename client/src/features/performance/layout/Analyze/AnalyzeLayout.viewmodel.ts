@@ -486,13 +486,13 @@ export function useAnalyzeLayoutViewModel() {
     };
 
     const handleDiscreditsSaved = (items: DiscreditInput[]) => {
-        if (!employee) return;
+        if (!employee || !user) return;
         const empId = employee.id;
         const capturedInputs = items;
         const tempItems: Discredit[] = items.map((inp) => ({
             id: tempDiscreditId(),
             deductee_id: empId,
-            deductor_id: user?.id ?? null,
+            deductor_id: user.id,
             text: inp.text.trim(),
             points: inp.points,
             timestamp: new Date().toISOString(),
@@ -509,6 +509,7 @@ export function useAnalyzeLayoutViewModel() {
             onCommit: () =>
                 PerformanceService.createDiscredit(
                     items.map((inp) => ({
+                        deductor_id: user.id,
                         deductee_id: empId,
                         text: inp.text.trim(),
                         points: inp.points,
@@ -554,7 +555,7 @@ export function useAnalyzeLayoutViewModel() {
     };
 
     const handleDiscreditEdited = (items: DiscreditInput[]) => {
-        if (!employee || discreditDialogTarget?.mode !== 'edit') return;
+        if (!employee || !user || discreditDialogTarget?.mode !== 'edit') return;
         const empId = employee.id;
         const oldItem = discreditDialogTarget.editTarget;
         const capturedInputs = items;
@@ -566,7 +567,7 @@ export function useAnalyzeLayoutViewModel() {
         const extraItems: Discredit[] = items.slice(1).map((inp) => ({
             id: tempDiscreditId(),
             deductee_id: empId,
-            deductor_id: user?.id ?? null,
+            deductor_id: user.id,
             text: inp.text.trim(),
             points: inp.points,
             timestamp: new Date().toISOString(),
@@ -607,6 +608,7 @@ export function useAnalyzeLayoutViewModel() {
                         ? Promise.resolve()
                         : PerformanceService.createDiscredit(
                               items.slice(1).map((inp) => ({
+                                  deductor_id: user.id,
                                   deductee_id: empId,
                                   text: inp.text.trim(),
                                   points: inp.points,
@@ -775,7 +777,6 @@ export function useAnalyzeLayoutViewModel() {
             dayjs(item.timestamp).year(),
             fieldsFor(item.deductor_id),
             fieldsFor(item.deductee_id),
-            item.deductor_id ? null : 'Unknown deductor',
         ]);
     const currentDiscreditById = new Map(currentDiscredits.map((item) => [item.id, item]));
     const displayDiscredits = (

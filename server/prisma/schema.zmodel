@@ -988,8 +988,8 @@ model EmployeeActivity {
 
 model PerformanceDiscredit {
     id String @id @default(cuid())
-    deductor_id String?
-    deductor Employee? @relation("DiscreditDeductor", fields: [deductor_id], references: [id], onDelete: SetNull)
+    deductor_id String
+    deductor Employee @relation("DiscreditDeductor", fields: [deductor_id], references: [id], onDelete: Restrict)
     deductee_id String
     deductee Employee @relation("DiscreditTarget", fields: [deductee_id], references: [id])
     note String @db.VarChar(100)

@@ -39,7 +39,7 @@ export interface AttendanceDeviceSummary {
 
 export interface DiscreditItem {
     id: string;
-    deductor_id: string | null;
+    deductor_id: string;
     deductee_id: string;
     text: string;
     points: number;

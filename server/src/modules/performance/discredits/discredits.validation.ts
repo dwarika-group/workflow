@@ -15,7 +15,8 @@ const listSchema = z.strictObject({
 });
 export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
 
-const createItemSchema = z.object({
+const createItemSchema = z.strictObject({
+    deductor_id: z.string().cuid(),
     deductee_id: z.string().cuid(),
     note: z.string().min(10).max(100),
     points: z.number().int().min(-10).max(-1),
@@ -23,7 +24,7 @@ const createItemSchema = z.object({
 const createSchema = z.array(createItemSchema).min(1).max(100);
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
 
-const modifySchema = z.object({
+const modifySchema = z.strictObject({
     note: z.string().min(10).max(100),
     points: z.number().int().min(-10).max(-1),
 });

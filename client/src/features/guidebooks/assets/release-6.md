@@ -11,6 +11,12 @@
 
 ### Changed
 
+- Disputes and Discredits show the selected employee at the top, with report dates on Disputes.
+- Disputes and Discredits support quoted search, date keywords, and newest or oldest order in lists and searches. Scroll to load more.
+- Discredit cards show who issued the penalty and display values such as **-5 points**.
+- Leaderboard puts the first three cards on a podium and uses the standard employee card width for the rest.
+- The shared search bar uses two-tone chevrons for order. Analyze and Leaderboard show a disabled Sort control.
+
 - Use the sort icon in the search bar to switch between **Oldest** and **Newest**. The app remembers your choice for lists and search in all three Checklist tabs.
 - All three Checklist tabs load more cards as you scroll. List and search page sizes use the server's `PAGINATION_MAX` setting.
 - Checklist list, search, Repeating Blueprint and backfill preview use Redis. All three tab lists are available from IndexedDB, and search results stay in the current view.
@@ -21,7 +27,7 @@
 - The Leaderboard score chip shows an all-time score based on a smoothed average of daily points. Equal scores share a rank before rounding.
 - Employee office timing fields have equal widths. The time zone has matching spacing on both sides and ends with an ellipsis when it runs out of space.
 - Timeline and Workspace remarks, the note placeholder, unavailable search, empty form responses and skipped Timeline cards use the disabled action color. The search hint also uses that color on focus.
-- Disputes shows the Chainlist serial number and step number together, such as `#31 — Step 2: Check receipt`.
+- Disputes shows module icons, Checklist doer names and Chainlist titles such as `#31/Step 2: Check receipt`.
 
 - Workspace and Timeline use the search bar’s sort icon for lists and search. New entries follow that order as they arrive. Keep scrolling to load more results.
 - Chainlist task uploads and remark edits now have an Undo window.

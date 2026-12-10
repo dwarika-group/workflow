@@ -200,9 +200,16 @@ export const removeRow = async (
         .map((a) => a.url);
     const taskIds = row.tasks.map((t) => t.id);
 
+    const affectedEmployees = await collectAnalyzeEmployeeIds(
+        row.tasks.map((task) => ({
+            ...task,
+            chosen_doer_id: task.doer_id,
+        })),
+    );
     const updatedTasks = await deleteTimelineRowWithReversal(row);
 
     await Promise.all([
+        ...affectedEmployees.map(invalidateAnalyze),
         redis.del(REMINDER_CHAINLIST_REVISION),
         invalidateTimeline(row.project_id),
         deleteAllChainlistFiles('form', formUrls),

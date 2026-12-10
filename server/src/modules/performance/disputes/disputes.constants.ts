@@ -1,11 +1,3 @@
-import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
-
-export const DISPUTES_KEY = (employeeId: string, from: string, to: string): string =>
-    `performance:disputes:${employeeId}:v5:${from}:${to}`;
-export const DISPUTES_EMPLOYEE_PATTERN = (employeeId: string): string => `performance:disputes:${employeeId}:*`;
-
-export { REDIS_TTL, PAGE_SIZE };
-
 export const CHECKLIST_TASK_SELECT = {
     id: true,
     name: true,
@@ -18,6 +10,7 @@ export const CHECKLIST_TASK_SELECT = {
 export const CHAINLIST_TASK_SELECT = {
     id: true,
     planned_at: true,
+    doer_id: true,
     step: { select: { name: true, position: true } },
     row: { select: { serial_number: true } },
     project: { select: { name: true } },

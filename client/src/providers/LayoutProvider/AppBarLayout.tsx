@@ -4,7 +4,8 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import MenuIcon from '@mui/icons-material/MenuTwoTone';
 import SearchIcon from '@mui/icons-material/SearchTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
-import SortIcon from '@mui/icons-material/SortTwoTone';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMoreTwoTone';
+import ExpandLessIcon from '@mui/icons-material/ExpandLessTwoTone';
 import TuneIcon from '@mui/icons-material/TuneTwoTone';
 import { EmployeeAvatar, TooltipButton } from 'components';
 import { mutedInputPlaceholder } from 'config/theme';
@@ -150,8 +151,8 @@ export default function AppBarLayout() {
                         )}
                         {orderToggle && (
                             <TooltipButton
-                                label={orderDisabled ? 'Sort order is fixed' : orderLabel}
-                                aria-label={orderDisabled ? 'Sort order is fixed' : orderLabel}
+                                label={orderDisabled ? 'Sort' : orderLabel}
+                                aria-label={orderDisabled ? 'Sort' : orderLabel}
                                 disabled={orderDisabled}
                                 color="inherit"
                                 size="small"
@@ -159,12 +160,11 @@ export default function AppBarLayout() {
                                 onClick={() => setFilters({ ...filters, order: oldestFirst ? 'NEWEST' : 'OLDEST' })}
                                 sx={{ p: 0.75 }}
                             >
-                                <SortIcon
-                                    sx={{
-                                        fontSize: '1rem',
-                                        transform: !orderDisabled && oldestFirst ? 'scaleY(-1)' : undefined,
-                                    }}
-                                />
+                                {!orderDisabled && oldestFirst ? (
+                                    <ExpandLessIcon sx={{ fontSize: '1rem' }} />
+                                ) : (
+                                    <ExpandMoreIcon sx={{ fontSize: '1rem' }} />
+                                )}
                             </TooltipButton>
                         )}
                         {!orderToggle &&

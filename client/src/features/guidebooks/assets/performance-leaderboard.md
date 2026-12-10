@@ -3,7 +3,7 @@
 1. Open **Performance** and select **Leaderboard**.
 2. Read the rank on the left of each card and the score on the right.
 
-The leaderboard uses all recorded days. The highest score is first. The sort icon shows that the order is fixed. Search and filters are unavailable.
+The leaderboard uses all recorded days. The top three cards appear together, with first place in the centre. The remaining cards follow in rank order. The sort icon shows that the order is fixed. Search and filters are unavailable.
 
 ## 1.2 How points and ranks work
 

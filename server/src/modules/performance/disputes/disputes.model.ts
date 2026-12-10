@@ -65,7 +65,11 @@ export const findPendingTasks = async (employeeId: string, range?: PlannedRange)
     return { checklistTasks, chainlistTasks };
 };
 
-export const findReportTasks = async (employeeId: string, range: PlannedRange): Promise<ReportTasks> => {
+export const findReportTasks = async (
+    employeeId: string,
+    range: PlannedRange,
+    chainlistRange = range,
+): Promise<ReportTasks> => {
     const [checklistTasks, chainlistTasks] = await Promise.all([
         prisma.checklistTask.findMany({
             where: {
@@ -77,7 +81,7 @@ export const findReportTasks = async (employeeId: string, range: PlannedRange): 
             select: CHECKLIST_REPORT_TASK_SELECT,
         }),
         prisma.chainlistRowTask.findMany({
-            where: await reportChainlistTasksWhere(employeeId, range.start, range.end),
+            where: await reportChainlistTasksWhere(employeeId, chainlistRange.start, chainlistRange.end),
             select: CHAINLIST_REPORT_TASK_SELECT,
         }),
     ]);

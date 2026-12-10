@@ -1,4 +1,4 @@
-import ChecklistIcon from '@mui/icons-material/ChecklistTwoTone';
+import ChecklistIcon from '@mui/icons-material/FactCheckTwoTone';
 import ChainlistsIcon from '@mui/icons-material/SchemaTwoTone';
 import PipelinesIcon from '@mui/icons-material/AccountTreeTwoTone';
 import LeaderboardIcon from '@mui/icons-material/LeaderboardTwoTone';

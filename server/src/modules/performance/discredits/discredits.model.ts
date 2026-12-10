@@ -1,16 +1,13 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { LIST_SELECT } from './discredits.constants';
 
-export type DiscreditRow = Prisma.PerformanceDiscreditGetPayload<{
-    select: typeof LIST_SELECT;
-}>;
+export type DiscreditRow = Prisma.PerformanceDiscreditGetPayload<{ select: typeof LIST_SELECT }>;
 
-type Client = Prisma.TransactionClient;
+export const runTransaction = <T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> =>
+    prisma.$transaction(fn);
 
-export const runTransaction = <T>(fn: (tx: Client) => Promise<T>): Promise<T> => prisma.$transaction(fn);
-
-export const findEmployeesBasic = (employeeIds: string[], client: Client = prisma) =>
+export const findEmployeesBasic = (employeeIds: string[], client: Prisma.TransactionClient) =>
     client.employee.findMany({
         where: { id: { in: employeeIds } },
         select: { id: true, deleted_at: true },
@@ -18,45 +15,40 @@ export const findEmployeesBasic = (employeeIds: string[], client: Client = prism
 
 export const createDiscreditRows = (
     data: Prisma.PerformanceDiscreditUncheckedCreateInput[],
-    client: Client = prisma,
-): Promise<DiscreditRow[]> => client.performanceDiscredit.createManyAndReturn({ data, select: LIST_SELECT });
+    client: Prisma.TransactionClient,
+) => client.performanceDiscredit.createManyAndReturn({ data, select: LIST_SELECT });
 
-export const findAllByEmployee = (employeeId: string): Promise<DiscreditRow[]> =>
-    prisma.performanceDiscredit.findMany({
-        where: { employee_id: employeeId },
-        select: LIST_SELECT,
-        orderBy: { created_at: 'desc' },
+export const findDiscredits = (deducteeId: string, order: string, terms: readonly string[] = []) => {
+    const direction = order === 'OLDEST' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const match = terms.map((term) => {
+        const pattern = '%' + term.replace(/[\\%_]/g, (character) => '\\' + character) + '%';
+        return Prisma.sql`AND (
+            lower(discredit.note) LIKE ${pattern}
+            OR checklist_search_date((discredit.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date) LIKE ${pattern}
+            OR lower(to_char(discredit.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata', 'Dy Mon FMDD, YYYY')) LIKE ${pattern}
+            OR ('-' || abs(discredit.points)::text || ' points') LIKE ${pattern}
+            OR EXISTS (
+                SELECT 1 FROM "Employee" AS employee
+                WHERE employee.id IN (discredit.deductor_id, discredit.deductee_id)
+                AND (lower(employee.name) LIKE ${pattern}
+                    OR lower(employee.designation) LIKE ${pattern}
+                    OR lower(employee.department) LIKE ${pattern})
+            )
+            OR (discredit.deductor_id IS NULL AND 'unknown deductor' LIKE ${pattern})
+        )`;
     });
+    return prisma.$queryRaw<DiscreditRow[]>`
+        SELECT discredit.id, discredit.deductor_id, discredit.deductee_id, discredit.note,
+               discredit.points, discredit.created_at, discredit.updated_at
+        FROM "PerformanceDiscredit" AS discredit
+        WHERE discredit.deductee_id = ${deducteeId}
+        ${match.length ? Prisma.join(match, ' ') : Prisma.empty}
+        ORDER BY discredit.created_at ${direction}, discredit.id ${direction}
+    `;
+};
 
-export const findByIds = (ids: string[]): Promise<DiscreditRow[]> =>
-    prisma.performanceDiscredit.findMany({
-        where: { id: { in: ids } },
-        select: LIST_SELECT,
-    });
-
-export const findForModify = (id: string) =>
-    prisma.performanceDiscredit.findUnique({
-        where: { id },
-        select: { id: true, employee_id: true },
-    });
-
-export const updateDiscreditRow = (id: string, data: Prisma.PerformanceDiscreditUpdateInput): Promise<DiscreditRow> =>
+export const updateDiscreditRow = (id: string, data: Prisma.PerformanceDiscreditUpdateInput) =>
     prisma.performanceDiscredit.update({ where: { id }, data, select: LIST_SELECT });
 
-export const findForWithdraw = (id: string) =>
-    prisma.performanceDiscredit.findUnique({
-        where: { id },
-        select: { id: true, employee_id: true },
-    });
-
-export const deleteDiscreditRow = (id: string) => prisma.performanceDiscredit.delete({ where: { id } });
-
-export const findByEmployeeAndYear = (
-    where: Prisma.PerformanceDiscreditWhereInput,
-    order: string,
-): Promise<DiscreditRow[]> =>
-    prisma.performanceDiscredit.findMany({
-        where,
-        select: LIST_SELECT,
-        orderBy: { created_at: order === 'OLDEST' ? 'asc' : 'desc' },
-    });
+export const deleteDiscreditRow = (id: string) =>
+    prisma.performanceDiscredit.delete({ where: { id }, select: LIST_SELECT });

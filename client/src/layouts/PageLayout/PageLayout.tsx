@@ -26,6 +26,7 @@ import { useNavigationContext } from 'routes/NavigationContext';
 
 interface PageLayoutProps {
     children?: ReactNode;
+    header?: ReactNode;
     pt?: number;
     pb?: number;
     overlay?: ReactNode;
@@ -57,6 +58,7 @@ const imageContainerSx = {
 
 export function PageLayout({
     children,
+    header,
     overlay,
     placeholder,
     fab,
@@ -92,6 +94,7 @@ export function PageLayout({
                 pb: nav ? 0 : ANDROID_NAVIGATION_INSET,
             }}
         >
+            {header}
             {showPlaceholder && (
                 <Box
                     sx={{

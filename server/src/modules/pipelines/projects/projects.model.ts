@@ -71,5 +71,10 @@ export const deleteProjectRow = (id: string, client: Client = prisma) =>
 export const findProjectFilesForDelete = (projectId: string, client: Client = prisma) =>
     client.chainlistRow.findMany({
         where: { project_id: projectId },
-        select: { id: true, blueprint_id: true, form_data: true, tasks: { select: { id: true, attachments: true } } },
+        select: {
+            id: true,
+            blueprint_id: true,
+            form_data: true,
+            tasks: { select: { id: true, attachments: true, doer_id: true, step_id: true, planned_at: true } },
+        },
     });

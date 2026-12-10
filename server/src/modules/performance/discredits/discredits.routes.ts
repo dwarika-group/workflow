@@ -3,15 +3,15 @@ import { safeRouter } from 'middleware/error.middleware';
 import { group } from 'middleware/group.middleware';
 import { permit } from 'middleware/permission.middleware';
 import { list, search, create, modify, withdraw } from './discredits.controller';
-import { iEmployeeParam, iDiscreditParam, iList, iSearch, iCreate, iModify } from './discredits.validation';
+import { iDeducteeParam, iDiscreditParam, iList, iSearch, iCreate, iModify } from './discredits.validation';
 
 const router = safeRouter();
 
 router.use(
     group(permit('PERFORMANCE', 'READ'), (r) => {
-        r.get('/:employee_id/list', list, [validate(iEmployeeParam), validate(iList)]);
+        r.get('/:deductee_id/list', list, [validate(iDeducteeParam), validate(iList)]);
 
-        r.get('/:employee_id/search', search, [validate(iEmployeeParam), validate(iSearch)]);
+        r.get('/:deductee_id/search', search, [validate(iDeducteeParam), validate(iSearch)]);
     }),
 );
 

@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
+import { removeRow } from 'modules/chainlists/timeline/timeline.service';
+import { listDisputes } from 'modules/performance/disputes/disputes.service';
 import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { fetchProjects, queryProjects, updateProject } from 'modules/pipelines/projects/projects.service';
 import { modifyBlueprintStep } from 'modules/pipelines/blueprints/blueprints.service';
@@ -103,5 +105,27 @@ describe('analyze cache invalidation', () => {
         expect(projects.map(({ id }) => id)).toContain(project.id);
 
         await invalidateAnalyze(other!.id);
+    });
+    it('refreshes Analyze and a live Disputes search after a Timeline row is removed', async () => {
+        const [employee] = await pickEmployees(1);
+        const blueprint = await createBlueprint(scope, 'removed dispute', [{ yes: 'STOP' }], employee!.id);
+        const project = await createProject(scope, blueprint.id, 'removed dispute');
+        const planned = new Date(Date.now() - 3_600_000);
+        const row = await createRow(project.id, blueprint.id, [blueprint.steps[0]!.id], () => ({ planned }));
+        const step = await prisma.pipelineBlueprintStep.findUniqueOrThrow({
+            where: { id: blueprint.steps[0]!.id },
+            select: { name: true },
+        });
+        const { from, to } = range();
+        const report = () => analyzeEmployee(employee!.id, { from, to });
+        const search = () => listDisputes(employee!.id, from, to, 1, 'NEWEST', `"${step.name}"`);
+        await invalidateAnalyze(employee!.id);
+        const before = await report();
+        expect((await search()).disputes.some(({ id }) => id === row.tasks[0]!.id)).toBe(true);
+
+        await removeRow(row.id);
+
+        expect((await report()).received.total).toBe(before.received.total - 1);
+        expect((await search()).disputes.some(({ id }) => id === row.tasks[0]!.id)).toBe(false);
     });
 });

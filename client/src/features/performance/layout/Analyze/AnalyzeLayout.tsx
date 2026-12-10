@@ -11,6 +11,7 @@ import { DiscreditDialog } from 'features/performance/discredit/dialog';
 import { DiscreditItemRecord } from 'features/performance/discredit/record';
 import { DisputeItemRecord } from 'features/performance/disputes/record';
 import { useAnalyzeLayoutViewModel } from './AnalyzeLayout.viewmodel';
+import { computeEndDate } from 'features/performance/analyze/utility/ranges';
 import { APP_SPACING } from 'config/theme';
 
 export default function AnalyzeLayout() {
@@ -54,6 +55,20 @@ export default function AnalyzeLayout() {
 
     return (
         <PageLayout
+            header={
+                employee && (tab === 'DISPUTES' || tab === 'DISCREDITS') ? (
+                    <Box sx={{ px: APP_SPACING, pt: APP_SPACING, flexShrink: 0 }}>
+                        <GradeCard
+                            employee={employee}
+                            rangeLabel={tab === 'DISPUTES' ? rangeLabel : undefined}
+                            startDate={tab === 'DISPUTES' ? date.format('DD/MM/YYYY') : undefined}
+                            endDate={
+                                tab === 'DISPUTES' ? computeEndDate(range.value, date).format('DD/MM/YYYY') : undefined
+                            }
+                        />
+                    </Box>
+                ) : undefined
+            }
             placeholder={
                 tab === 'LEADERBOARD'
                     ? {

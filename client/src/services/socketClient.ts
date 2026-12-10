@@ -60,7 +60,8 @@ export interface SocketLeave {
 
 export interface SocketDiscredit {
     id: string;
-    employee_id: string;
+    deductor_id: string | null;
+    deductee_id: string;
     note: string;
     points: number;
     created_at: string;
@@ -329,7 +330,8 @@ export interface ServerToClientEvents {
     'performance:leaderboard:update': (data: { date: string }) => void;
     'performance:discredit:create': (data: { discredit: SocketDiscredit }) => void;
     'performance:discredit:modify': (data: { discredit: SocketDiscredit }) => void;
-    'performance:discredit:withdraw': (data: { id: string; employee_id: string }) => void;
+    'performance:discredit:withdraw': (data: { id: string; deductee_id: string }) => void;
+    'performance:disputes:invalidate': (data: { employee_id: string }) => void;
     'timetables:holiday:modify': (data: {
         holiday: {
             id: string;

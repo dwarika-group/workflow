@@ -1,36 +1,65 @@
+import { Box } from '@mui/material';
 import { ContentCard } from 'components';
 import { VirtualizedGrid } from 'layouts';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { PERFORMANCE_CARD_GRID_MIN } from 'features/performance/shared/PerformanceGrid.model';
+import { EMPLOYEE_ITEM_GRID_MIN } from 'features/employees/record/Main/EmployeeItemRecord.model';
+import { APP_SPACING } from 'config/theme';
 import type { LeaderboardEntry } from '../service/LeaderboardService';
 
 export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
     const { getEmployeeById } = useEmployeeContext();
+    const renderCard = (entry: LeaderboardEntry, index: number, podium = false) => {
+        const employee = getEmployeeById(entry.employee_id);
+        return (
+            <ContentCard
+                key={entry.employee_id}
+                id={entry.employee_id}
+                index={index}
+                width={podium ? 'auto' : 'constrained'}
+                contentLayout={podium ? 'column' : undefined}
+                contentSx={
+                    podium
+                        ? {
+                              p: { xs: 0.75, sm: 2 },
+                              '&:last-child': { pb: { xs: 0.75, sm: 2 } },
+                          }
+                        : undefined
+                }
+                sx={podium ? { pt: index === 0 ? 3 : 1 } : undefined}
+                height="auto"
+                leading={{ kind: 'employee', employeeId: entry.employee_id, avatarUrl: employee?.avatar_url }}
+                primaryText={employee?.name ?? 'Unknown employee'}
+                secondaryText={employee?.designation}
+                leftChip={{ label: `#${entry.rank}` }}
+                rightChip={{ label: String(entry.rankScore) }}
+            />
+        );
+    };
+    const podium = (
+        <Box
+            sx={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                alignItems: 'end',
+                gap: { xs: 0.5, sm: APP_SPACING.sm },
+                px: APP_SPACING.sm,
+                py: APP_SPACING.sm,
+            }}
+        >
+            {[1, 0, 2].map((index) => {
+                const entry = entries[index];
+                return entry ? renderCard(entry, index, true) : <Box key={index} />;
+            })}
+        </Box>
+    );
+    if (entries.length <= 3) return podium;
     return (
         <VirtualizedGrid
-            items={entries}
-            minItemWidth={PERFORMANCE_CARD_GRID_MIN}
+            header={podium}
+            items={entries.slice(3)}
+            minItemWidth={EMPLOYEE_ITEM_GRID_MIN}
             getKey={(entry) => entry.employee_id}
-            renderItem={(entry, index) => {
-                const employee = getEmployeeById(entry.employee_id);
-                return (
-                    <ContentCard
-                        key={entry.employee_id}
-                        id={entry.employee_id}
-                        index={index}
-                        height="auto"
-                        leading={{
-                            kind: 'employee',
-                            employeeId: entry.employee_id,
-                            avatarUrl: employee?.avatar_url ?? undefined,
-                        }}
-                        primaryText={employee?.name ?? ''}
-                        secondaryText={employee?.designation}
-                        leftChip={{ label: `#${entry.rank}` }}
-                        rightChip={{ label: String(entry.rankScore) }}
-                    />
-                );
-            }}
+            renderItem={(entry, index) => renderCard(entry, index + 3)}
         />
     );
 }

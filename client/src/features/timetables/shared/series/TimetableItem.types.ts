@@ -11,5 +11,5 @@ export interface TimetableItemProps {
     isMenuOpen?: boolean;
     disabled?: boolean;
     index?: number;
-    onMenuOpen: (id: string, anchor: HTMLElement) => void;
+    onMenuOpen?: (id: string, anchor: HTMLElement) => void;
 }

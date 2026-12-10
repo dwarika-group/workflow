@@ -530,7 +530,7 @@ export const findRowForRemove = (id: string) =>
             blueprint_id: true,
             serial_number: true,
             form_data: true,
-            tasks: { select: { id: true, attachments: true } },
+            tasks: { select: { id: true, attachments: true, doer_id: true, step_id: true, planned_at: true } },
         },
     });
 

@@ -1,3 +1,5 @@
+import { collectAnalyzeEmployeeIds } from 'modules/chainlists/timeline/timeline.service';
+import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
@@ -193,7 +195,14 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult> =>
 
     const taskIds = rows.flatMap((row) => row.tasks.map((t) => t.id));
 
-    await Promise.all([deleteAllChainlistFiles('task', taskFileUrls), deleteAllChainlistFiles('form', formFileUrls)]);
+    const affectedEmployees = await collectAnalyzeEmployeeIds(
+        rows.flatMap(({ tasks }) => tasks.map((task) => ({ ...task, chosen_doer_id: task.doer_id }))),
+    );
+    await Promise.all([
+        deleteAllChainlistFiles('task', taskFileUrls),
+        deleteAllChainlistFiles('form', formFileUrls),
+        ...affectedEmployees.map(invalidateAnalyze),
+    ]);
 
     const remaining = await countProjectsByBlueprint(existing.blueprint_id);
     await Promise.all([

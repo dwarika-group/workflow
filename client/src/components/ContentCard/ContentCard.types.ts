@@ -3,7 +3,7 @@ import type { CardProps, SxProps, Theme, TooltipProps } from '@mui/material';
 
 type CardWidth = 'constrained' | 'auto';
 type CardHeight = 'full' | 'auto';
-type CardContentLayout = 'row';
+type CardContentLayout = 'row' | 'column';
 type CardAnimation = 'fadeUp' | 'none';
 
 export type ContentCardLeading =

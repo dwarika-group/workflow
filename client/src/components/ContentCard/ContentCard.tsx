@@ -166,6 +166,8 @@ export const ContentCard = memo(
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
+                                flexDirection: contentLayout === 'column' ? 'column' : 'row',
+                                textAlign: contentLayout === 'column' ? 'center' : undefined,
                                 gap: 1.5,
                                 mb: resolvedBody || leftChips.length || rightChips.length ? 1.5 : 0,
                             }}
@@ -181,7 +183,9 @@ export const ContentCard = memo(
                                 <Avatar sx={{ ...AVATAR_SX, cursor: 'default' }}>{leading.icon}</Avatar>
                             )}
                             {leading?.kind === 'checkbox' && <CardCheckbox {...leading} />}
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Box
+                                sx={{ flex: 1, minWidth: 0, maxWidth: contentLayout === 'column' ? '100%' : undefined }}
+                            >
                                 {primaryText && (
                                     <Typography
                                         variant="body1"
@@ -252,7 +256,13 @@ export const ContentCard = memo(
                             resolvedBody
                         ))}
                     {(leftChips.length > 0 || rightChips.length > 0) && (
-                        <Box sx={{ ...spaceBetween, mx: 1, gap: 1 }}>
+                        <Box
+                            sx={{
+                                ...spaceBetween,
+                                mx: contentLayout === 'column' ? 0 : 1,
+                                gap: contentLayout === 'column' ? 0.5 : 1,
+                            }}
+                        >
                             {leftChips.length > 0 ? <ChipSlot chips={leftChips} bg={chipBg} /> : <span />}
                             <ChipSlot chips={rightChips} bg={chipBg} />
                         </Box>

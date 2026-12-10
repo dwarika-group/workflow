@@ -85,3 +85,20 @@ export function getDefaultDate(range: RangeValue): Dayjs {
             return today.startOf('year').subtract(1, 'year');
     }
 }
+
+export function computeEndDate(range: RangeValue, start: ReturnType<typeof dayjs>): ReturnType<typeof dayjs> {
+    switch (range) {
+        case 'WEEKLY':
+            return start.add(6, 'day');
+        case 'FORTNIGHTLY':
+            return start.date() === 1 ? start.date(15) : start.endOf('month').startOf('day');
+        case 'MONTHLY':
+            return start.endOf('month').startOf('day');
+        case 'QUARTERLY':
+            return start.add(3, 'month').subtract(1, 'day');
+        case 'SEMIANNUALLY':
+            return start.add(6, 'month').subtract(1, 'day');
+        case 'ANNUALLY':
+            return start.add(1, 'year').subtract(1, 'day');
+    }
+}

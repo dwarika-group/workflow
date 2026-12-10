@@ -1,20 +1,22 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 
-export { iEmployeeParam } from 'modules/performance/performance.validation';
-export type { EmployeeParam } from 'modules/performance/performance.validation';
+const deducteeParamSchema = z.object({ deductee_id: z.string().cuid() });
+export type DeducteeParam = z.infer<typeof deducteeParamSchema>;
+export const iDeducteeParam: ValidationSchema = { schema: deducteeParamSchema, type: 'params' };
 
 const discreditParamSchema = z.object({ discredit_id: z.string().cuid() });
 export const iDiscreditParam: ValidationSchema = { schema: discreditParamSchema, type: 'params' };
 export type DiscreditParam = z.infer<typeof discreditParamSchema>;
 
-const listSchema = z.object({
+const listSchema = z.strictObject({
     page: z.coerce.number().int().min(1).default(1),
+    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
 });
 export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
 
 const createItemSchema = z.object({
-    employee_id: z.string().cuid(),
+    deductee_id: z.string().cuid(),
     note: z.string().min(10).max(100),
     points: z.number().int().min(-10).max(-1),
 });
@@ -27,11 +29,10 @@ const modifySchema = z.object({
 });
 export const iModify: ValidationSchema = { schema: modifySchema, type: 'body' };
 
-const searchSchema = z.object({
+const searchSchema = z.strictObject({
     q: z.string().min(1).max(50),
     page: z.coerce.number().int().min(1).default(1),
     order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
 });
 export const iSearch: ValidationSchema = {
     schema: searchSchema,

@@ -15,6 +15,7 @@ const disputeStatus = (t: { completed_at: Date | null }): Status => (t.completed
 export const shapeChecklistDispute = (t: ChecklistReportRow, employeeId: string) => ({
     id: t.id,
     name: t.name,
+    doer_id: t.doer_id,
     serial_number: null,
     step_number: null,
     source: checklistSource(t, employeeId),
@@ -22,9 +23,10 @@ export const shapeChecklistDispute = (t: ChecklistReportRow, employeeId: string)
     status: disputeStatus(t),
 });
 
-export const shapeChainlistDispute = (t: ChainlistReportRow) => ({
+export const shapeChainlistDispute = (t: ChainlistReportRow, employeeId: string) => ({
     id: t.id,
     name: t.step.name,
+    doer_id: t.doer_id ?? employeeId,
     serial_number: t.row.serial_number,
     step_number: t.step.position + 1,
     source: `${CHAINLISTS}/${t.blueprint.name}/${t.project.name}`,

@@ -2,11 +2,11 @@
 
 A discredit is a formal penalty entry raised against an employee. It records what happened. The point value records the penalty. Analyze and Leaderboard grades use task and attendance scores.
 
-The Discredits tab lists the discredits of the employee whose report is currently loaded.
+The employee card at the top shows whose discredits you are viewing. The list covers all recorded dates.
 
 - A badge on the tab shows how many there are.
 - When there are none, the tab shows **No discredits**.
-- Each card shows the note, the date the discredit was created, and the penalty value. For example, **Deducted 5 points**.
+- Each card shows who issued the discredit, the note, the date and the penalty, for example **-5 points**.
 
 Who can change discredits:
 
@@ -78,34 +78,12 @@ Then:
 - A **30-second undo window** opens. If you tap **Undo**, the discredit comes back.
 - When the window closes, the discredit is permanently removed. Its penalty is removed from the discredit list.
 
-## 6.4 How Discredits Affect the Score
+## 6.4 Penalty Values
 
-Discredit points add up.
+Discredits keep a record of the penalty. Analyze and Leaderboard grades use the task and attendance scores in the **Analyze** guide.
 
-- Example: an employee has three active discredits worth −5, −10 and −5 points.
-- The entries record a total penalty of **20 points**.
+## 6.5 Searching and Sorting
 
-More facts:
+Type up to 50 characters and press **Enter**. Search can match the note, the employee who issued it, the reported employee, the point value or the date, including the year. Put words in double quotes to search for a phrase, such as **"night shift" 2026**. Every term must match.
 
-- There is no cap on how many discredits can be active at one time. The final score still never goes below −100 (the **Analyze** guide).
-- Discredits count in every report, whenever they were raised (the **Analyze** guide).
-- The penalty values remain in Discredits. Analyze and Leaderboard grades use the calculation in the **Analyze** guide.
-
-## 6.5 Searching and Filtering
-
-With the Discredits tab open, the search bar at the top searches that employee's discredits (**Search discredits…**).
-
-- Type up to 50 characters and press **Enter**.
-- The search runs on the server.
-- It matches the note text.
-- It also matches the day name, month name or day number of the date the discredit was created. Examples: *Monday*, *September* or *29*.
-- Clear the search to return to the full list.
-- More results load as you scroll.
-- Search is available to everyone. Without write access, it covers your own discredits.
-
-Tap the search bar to reveal the filter button. It opens **Filter results**.
-
-| Filter | What it does |
-| --- | --- |
-| **Order** | Sorts the results by **Newest** or **Oldest** |
-| **Year** | Limits the results to discredits created in that year. It starts as the current year. So a search covers only this year until you change it. |
+The sort control switches between newest and oldest, in the regular list and in search. Scroll to load more entries. Clear the search to return to the full list.

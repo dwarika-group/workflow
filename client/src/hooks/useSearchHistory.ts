@@ -8,6 +8,7 @@ export type SearchHistoryModule =
     | 'BLUEPRINTS'
     | 'PROJECTS'
     | 'REPEATING'
+    | 'DISPUTES'
     | 'DISCREDITS'
     | 'LEAVES'
     | 'DEVICES'

@@ -1,4 +1,5 @@
 import dayjs from 'utils/dayjs';
+import { computeEndDate } from 'features/performance/analyze/utility/ranges';
 import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 export type {
@@ -10,7 +11,6 @@ export type {
     DiscreditItem,
 } from './PerformanceService.types';
 import type {
-    RangeValue,
     PerformanceResult,
     DiscreditItem,
     DisputeItem,
@@ -21,7 +21,8 @@ export type { DisputeItem, DisputeStatus } from './PerformanceService.types';
 
 interface BackendDiscredit {
     id: string;
-    employee_id: string;
+    deductor_id: string | null;
+    deductee_id: string;
     note: string;
     points: number;
     created_at: string;
@@ -54,26 +55,10 @@ interface AnalyzeResponse {
     }[];
 }
 
-function computeEndDate(range: RangeValue, start: ReturnType<typeof dayjs>): ReturnType<typeof dayjs> {
-    switch (range) {
-        case 'WEEKLY':
-            return start.add(6, 'day');
-        case 'FORTNIGHTLY':
-            return start.date() === 1 ? start.date(15) : start.endOf('month').startOf('day');
-        case 'MONTHLY':
-            return start.endOf('month').startOf('day');
-        case 'QUARTERLY':
-            return start.add(3, 'month').subtract(1, 'day');
-        case 'SEMIANNUALLY':
-            return start.add(6, 'month').subtract(1, 'day');
-        case 'ANNUALLY':
-            return start.add(1, 'year').subtract(1, 'day');
-    }
-}
-
 export const mapDiscredit = (d: BackendDiscredit): DiscreditItem => ({
     id: d.id,
-    employee_id: d.employee_id,
+    deductee_id: d.deductee_id,
+    deductor_id: d.deductor_id,
     text: d.note,
     points: d.points,
     timestamp: d.created_at,
@@ -115,6 +100,8 @@ export const PerformanceService = {
     async listDisputes(
         payload: GetReportPayload,
         page = 1,
+        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
+        q?: string,
     ): Promise<{ disputes: DisputeItem[]; pagination: DisputeListPage['pagination'] }> {
         const start = dayjs(payload.date);
         const end = computeEndDate(payload.range, start);
@@ -122,21 +109,25 @@ export const PerformanceService = {
             from: start.format('YYYY-MM-DD'),
             to: end.format('YYYY-MM-DD'),
             page: String(page),
+            order,
         });
+        if (q) params.set('q', q);
+        const endpoint = q ? ApiEndpoint.performance.searchDisputes : ApiEndpoint.performance.listDisputes;
         const res = await api.get<DisputeListPage>(
-            `${endpointPath(ApiEndpoint.performance.listDisputes, { employeeId: payload.employeeId })}?${params}`,
+            `${endpointPath(endpoint, { employeeId: payload.employeeId })}?${params}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load disputes');
         return res.data;
     },
 
     async listDiscredits(
-        employeeId: string,
+        deducteeId: string,
         page = 1,
+        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
     ): Promise<{ discredits: DiscreditItem[]; pagination: DiscreditListPage['pagination'] }> {
-        const params = new URLSearchParams({ page: String(page) });
+        const params = new URLSearchParams({ page: String(page), order });
         const res = await api.get<DiscreditListPage>(
-            `${endpointPath(ApiEndpoint.performance.listDiscredits, { employeeId })}?${params}`,
+            `${endpointPath(ApiEndpoint.performance.listDiscredits, { deducteeId })}?${params}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load discredits');
         return {
@@ -146,16 +137,14 @@ export const PerformanceService = {
     },
 
     async searchDiscredits(
-        employeeId: string,
+        deducteeId: string,
         q: string,
         page = 1,
         order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year?: number,
     ): Promise<{ discredits: DiscreditItem[]; pagination: DiscreditListPage['pagination'] }> {
         const params = new URLSearchParams({ q, page: String(page), order });
-        if (year) params.set('year', String(year));
         const res = await api.get<DiscreditListPage>(
-            `${endpointPath(ApiEndpoint.performance.searchDiscredits, { employeeId })}?${params}`,
+            `${endpointPath(ApiEndpoint.performance.searchDiscredits, { deducteeId })}?${params}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
         return {
@@ -166,14 +155,14 @@ export const PerformanceService = {
 
     async createDiscredit(
         payloads: {
-            employee_id: string;
+            deductee_id: string;
             text: string;
             points: number;
         }[],
     ): Promise<DiscreditItem[]> {
         const res = await apiCall<BackendDiscredit[]>(ApiEndpoint.performance.createDiscredits, {
             body: payloads.map((payload) => ({
-                employee_id: payload.employee_id,
+                deductee_id: payload.deductee_id,
                 note: payload.text,
                 points: payload.points,
             })),

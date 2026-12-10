@@ -34,6 +34,8 @@ export function useAppBarLayoutViewModel(isDesktop: boolean) {
         submitSearch,
         removeFromHistory,
     } = useSearchContext();
+    const activeSort =
+        typeof orderToggle === 'boolean' ? orderToggle : query.trim() ? orderToggle.search : orderToggle.list;
     let searchPlaceholder = searchEnabled ? hint : 'Search is unavailable…';
     if (page === 'CHAINLISTS') {
         const savedTab = scoped.get(ScopedKey.tab.chainlist, WORKSPACE_TAB.id);
@@ -83,9 +85,9 @@ export function useAppBarLayoutViewModel(isDesktop: boolean) {
         searchEnabled,
         filtersEnabled,
         filtersPersistent,
-        orderToggle,
+        orderToggle: activeSort !== false,
         yearDisabled,
-        orderDisabled,
+        orderDisabled: orderDisabled || activeSort === 'disabled',
         filters,
         history,
         setQuery,

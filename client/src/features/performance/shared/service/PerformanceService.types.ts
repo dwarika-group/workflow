@@ -39,7 +39,8 @@ export interface AttendanceDeviceSummary {
 
 export interface DiscreditItem {
     id: string;
-    employee_id: string;
+    deductor_id: string | null;
+    deductee_id: string;
     text: string;
     points: number;
     timestamp: string;
@@ -49,6 +50,7 @@ export type DisputeStatus = 'PENDING' | 'DELAYED';
 
 export interface DisputeItem {
     id: string;
+    doer_id: string;
     name: string;
     serial_number: number | null;
     step_number: number | null;

@@ -7,11 +7,14 @@ export interface SearchFilters {
     year: number;
 }
 
+type OrderToggleMode = boolean | 'disabled';
+export type OrderToggleVisibility = boolean | { list: OrderToggleMode; search: OrderToggleMode };
+
 export interface ModuleSearchConfig {
     searchEnabled?: boolean;
     filtersEnabled?: boolean;
     filtersPersistent?: boolean;
-    orderToggle?: boolean;
+    orderToggle?: OrderToggleVisibility;
     yearDisabled?: boolean;
     orderDisabled?: boolean;
     filterScope?: SearchHistoryModule;
@@ -23,7 +26,7 @@ export interface AppBarContextValue {
     searchEnabled: boolean;
     filtersEnabled: boolean;
     filtersPersistent: boolean;
-    orderToggle: boolean;
+    orderToggle: OrderToggleVisibility;
     yearDisabled: boolean;
     orderDisabled: boolean;
     filters: SearchFilters;

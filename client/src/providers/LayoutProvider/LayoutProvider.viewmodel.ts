@@ -24,14 +24,19 @@ import {
 import type { SearchHistoryEntry, SearchHistoryModule } from 'hooks/useSearchHistory';
 import { DEFAULT_FILTERS, MIN_BUSY_MS } from './LayoutProvider.model';
 import { SEARCH_MAX_CHARS, setStoreQuery, getStoreQuery } from './queryStore';
-import type { AppBarContextValue, ModuleSearchConfig, SearchFilters } from './LayoutProvider.types';
+import type {
+    AppBarContextValue,
+    ModuleSearchConfig,
+    OrderToggleVisibility,
+    SearchFilters,
+} from './LayoutProvider.types';
 
 export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const [hint, setHint] = useState('Search…');
     const [searchEnabled, setSearchEnabledState] = useState(false);
     const [filtersEnabled, setFiltersEnabledState] = useState(false);
     const [filtersPersistent, setFiltersPersistentState] = useState(false);
-    const [orderToggle, setOrderToggle] = useState(false);
+    const [orderToggle, setOrderToggle] = useState<OrderToggleVisibility>(false);
     const [yearDisabled, setYearDisabledState] = useState(false);
     const [orderDisabled, setOrderDisabledState] = useState(false);
 

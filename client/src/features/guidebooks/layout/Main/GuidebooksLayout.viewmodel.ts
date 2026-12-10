@@ -75,7 +75,7 @@ export function useGuidebooksViewModel() {
                 ready,
             ]);
             if (requestId !== previewRequest.current) return;
-            const separator = key === 'CHECKLISTS' || key === 'CHAINLISTS' ? '/' : ' · ';
+            const separator = key === 'CHECKLISTS' || key === 'CHAINLISTS' || key === 'PERFORMANCE' ? '/' : ' · ';
             setPreview({
                 ...meta,
                 itemId,

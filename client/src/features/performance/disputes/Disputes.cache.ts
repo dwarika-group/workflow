@@ -12,7 +12,7 @@ interface DisputesRecord {
 
 export const getCachedDisputes = async (ownerId: string, key: string) => {
     const items = (await getRecord<DisputesRecord>(ownerId, STORE, key))?.disputes;
-    return items?.every((item) => 'step_number' in item) ? items : undefined;
+    return items?.every((item) => 'doer_id' in item) ? items : undefined;
 };
 
 export const cacheDisputes = (ownerId: string, key: string, disputes: DisputeItem[]) =>

@@ -1,4 +1,4 @@
-import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
+import { matchesChecklistSearch, checklistSearchKeywords } from 'utils/searchKeywords';
 import { normalizeStoredFrequency } from 'utils/storedFrequency';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { Dayjs } from 'dayjs';
@@ -10,9 +10,10 @@ import { useIdSet } from 'hooks/useIdSet';
 import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
+import { setStoreQuery } from 'providers/LayoutProvider/queryStore';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import dayjs, { searchDateTokens } from 'utils/dayjs';
+import dayjs, { searchDateTokens, formatShortDate } from 'utils/dayjs';
 import { failureMessage } from 'services/apiClient';
 import { useContentDialogServerErrors } from 'components';
 import { mergeById } from 'utils/pagination';
@@ -22,8 +23,6 @@ import type { PerformanceResult, DiscreditItem } from 'features/performance/shar
 import { cacheDisputes, getCachedDisputes } from 'features/performance/disputes/Disputes.cache';
 import { getCachedAnalyze, cacheAnalyze, analyzeKey } from 'features/performance/analyze/Analyze.cache';
 import {
-    getCachedDiscredits,
-    cacheDiscredits,
     getCachedBaseDiscredits,
     cacheBaseDiscredits,
     baseDiscreditKey,
@@ -38,7 +37,7 @@ import { TABS, tempDiscreditId, withCreatedDiscredit } from './AnalyzeLayout.mod
 import type { DiscreditDialogTarget, DiscreditSearchState, DisputesState } from './AnalyzeLayout.types';
 
 export function useAnalyzeLayoutViewModel() {
-    const { employees: employeeRecords, subscribeEmployeeUpdated } = useEmployeeContext();
+    const { employees: employeeRecords, subscribeEmployeeUpdated, getEmployeeById } = useEmployeeContext();
     const activeEmployees = useMemo(() => employeeRecords.filter((e) => !e.is_deleted), [employeeRecords]);
     const { params, page } = useNavigationContext();
     const { enqueue } = useToastContext();
@@ -100,6 +99,7 @@ export function useAnalyzeLayoutViewModel() {
     const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.performance, TABS[0].id)));
     const setTab = (next: string) => {
         const id = readTabId(TABS, next);
+        if (tab !== id) setStoreQuery('');
         startTransition(() => setTabState(id));
         scoped.set(ScopedKey.tab.performance, id);
     };
@@ -108,15 +108,36 @@ export function useAnalyzeLayoutViewModel() {
     const [discreditForceEnable, setDiscreditForceEnable] = useState(false);
     const discreditServerErrors = useContentDialogServerErrors();
     const pendingDiscredits = useIdSet();
+    const pendingIdsRef = useRef(pendingDiscredits.ids);
+    useEffect(() => {
+        pendingIdsRef.current = pendingDiscredits.ids;
+    }, [pendingDiscredits.ids]);
+    const filtersRef = useRef(filters);
+    useEffect(() => {
+        filtersRef.current = filters;
+    }, [filters]);
 
     const [discreditSearch, setDiscreditSearch] = useState<DiscreditSearchState | null>(null);
     const [discreditSearchQuery, setDiscreditSearchQuery] = useState('');
     const activeDiscreditSearchRef = useRef<{ empId: string; cacheKey: string } | null>(null);
 
+    const [disputeQuery, setDisputeQuery] = useState('');
+    const [disputesRevision, setDisputesRevision] = useState(0);
+    const [discreditPages, setDiscreditPages] = useState<Record<string, { page: number; hasNext: boolean }>>({});
+    const activeDiscreditListRef = useRef(new Map<string, symbol>());
+    const incomingDiscredits = useRef(new Map<string, Map<string, DiscreditItem | null>>());
+    const [discreditSearchRevision, setDiscreditSearchRevision] = useState(0);
+    const loadMoreRef = useRef(new Set<string>());
     const [loadedDisputes, setDisputes] = useState<DisputesState | null>(null);
     const disputesRequestRef = useRef(0);
-    const disputesKey = employee ? `${employee.id}:${range.value}:${date.toISOString()}` : null;
+    const disputesKey = employee
+        ? `${employee.id}:${range.value}:${date.toISOString()}:${filters.order}:${disputeQuery}`
+        : null;
     const disputes = loadedDisputes?.key === disputesKey ? loadedDisputes : null;
+    const disputesPageRef = useRef<DisputesState | null>(null);
+    useEffect(() => {
+        disputesPageRef.current = disputes;
+    }, [disputes]);
 
     const doFetch = useCallback(
         (emp: Employee, rng: RangeOption, dt: Dayjs) => {
@@ -156,45 +177,69 @@ export function useAnalyzeLayoutViewModel() {
     );
 
     const fetchDiscredits = useCallback(
-        (empId: string) => {
-            fetchedDiscreditIdsRef.current.add(empId);
-            const cacheKey = baseDiscreditKey(empId);
-            const cached = discreditCacheRef.current.get(cacheKey);
-            if (cached) {
-                setDiscredits((prev) => ({ ...prev, [empId]: mergeById(prev[empId] ?? [], cached) }));
-            } else if (ownerIdRef.current) {
-                const ownerId = ownerIdRef.current;
-                getCachedBaseDiscredits(ownerId, empId).then((cachedRows) => {
-                    if (!cachedRows || discreditCacheRef.current.has(cacheKey)) return;
-                    discreditCacheRef.current.set(cacheKey, cachedRows);
-                    startTransition(() =>
-                        setDiscredits((prev) => ({ ...prev, [empId]: mergeById(prev[empId] ?? [], cachedRows) })),
-                    );
+        async (deducteeId: string, order: 'NEWEST' | 'OLDEST', page = 1) => {
+            const owner = ownerIdRef.current;
+            const request = Symbol();
+            const incoming = incomingDiscredits.current.get(deducteeId) ?? new Map<string, DiscreditItem | null>();
+            incomingDiscredits.current.set(deducteeId, incoming);
+            activeDiscreditListRef.current.set(deducteeId, request);
+            fetchedDiscreditIdsRef.current.add(deducteeId);
+            const key = baseDiscreditKey(deducteeId, order);
+            let fresh = false;
+            const cached = discreditCacheRef.current.get(key);
+            if (page === 1 && owner && !cached) {
+                void getCachedBaseDiscredits(owner, deducteeId, order).then((items) => {
+                    if (!items || fresh || activeDiscreditListRef.current.get(deducteeId) !== request) return;
+                    setDiscredits((prev) => ({ ...prev, [deducteeId]: mergeById(items, prev[deducteeId] ?? []) }));
                 });
             }
-            PerformanceService.listDiscredits(empId)
-                .then(({ discredits: items }) => {
-                    discreditCacheRef.current.set(cacheKey, items);
-                    startTransition(() =>
-                        setDiscredits((prev) => ({ ...prev, [empId]: mergeById(prev[empId] ?? [], items) })),
-                    );
-                    if (ownerIdRef.current) void cacheBaseDiscredits(ownerIdRef.current, empId, items);
-                })
-                .catch((error) => {
-                    fetchedDiscreditIdsRef.current.delete(empId);
+            try {
+                const { discredits: items, pagination } = await PerformanceService.listDiscredits(
+                    deducteeId,
+                    page,
+                    order,
+                );
+                if (activeDiscreditListRef.current.get(deducteeId) !== request || ownerIdRef.current !== owner) return;
+                fresh = true;
+                const socketItems = [...incoming.values()].filter((item): item is DiscreditItem => item !== null);
+                const found = mergeById(items, socketItems).filter((item) => incoming.get(item.id) !== null);
+                const confirmed = (
+                    page === 1 ? found : mergeById(discreditCacheRef.current.get(key) ?? [], found)
+                ).filter((item) => incoming.get(item.id) !== null);
+                discreditCacheRef.current.set(key, confirmed);
+                setDiscredits((prev) => ({
+                    ...prev,
+                    [deducteeId]: mergeById(
+                        page === 1
+                            ? (prev[deducteeId] ?? []).filter((item) => pendingIdsRef.current.has(item.id))
+                            : (prev[deducteeId] ?? []),
+                        found,
+                    ).filter((item) => incoming.get(item.id) !== null),
+                }));
+                setDiscreditPages((prev) => ({
+                    ...prev,
+                    [key]: { page: pagination.current_page, hasNext: pagination.has_next },
+                }));
+                if (owner) void cacheBaseDiscredits(owner, deducteeId, order, confirmed);
+            } catch (error) {
+                if (activeDiscreditListRef.current.get(deducteeId) === request) {
                     enqueue({ message: failureMessage(error, 'Failed to load discredits') });
-                });
+                }
+            } finally {
+                if (activeDiscreditListRef.current.get(deducteeId) === request)
+                    incomingDiscredits.current.delete(deducteeId);
+            }
         },
         [enqueue],
     );
 
     const fetchDisputes = useCallback(
-        (emp: Employee, rng: RangeOption, dt: Dayjs, page = 1, useCached = true) => {
-            const key = `${emp.id}:${rng.value}:${dt.toISOString()}`;
+        (emp: Employee, rng: RangeOption, dt: Dayjs, page = 1, useCached = true, term = disputeQuery) => {
+            const key = `${emp.id}:${rng.value}:${dt.toISOString()}:${filters.order}:${term}`;
             const request = ++disputesRequestRef.current;
             const owner = ownerIdRef.current;
             let receivedFreshPage = false;
-            if (owner && page === 1 && useCached) {
+            if (owner && page === 1 && useCached && !term) {
                 void getCachedDisputes(owner, key).then((cached) => {
                     if (
                         !cached ||
@@ -208,23 +253,28 @@ export function useAnalyzeLayoutViewModel() {
                     );
                 });
             }
-            return PerformanceService.listDisputes(
-                { employeeId: emp.id, range: rng.value, date: dt.toISOString() },
-                page,
+            const payload = { employeeId: emp.id, range: rng.value, date: dt.toISOString() };
+            const previous = disputesPageRef.current;
+            const pages = page === 1 && previous?.key === key ? previous.page : 1;
+            return Promise.all(
+                Array.from({ length: pages }, (_, index) =>
+                    PerformanceService.listDisputes(payload, page + index, filters.order, term || undefined),
+                ),
             )
-                .then((result) => {
+                .then((results) => {
+                    const matching = results.filter(
+                        ({ pagination }) => pagination.current_page <= pagination.total_pages,
+                    );
+                    const end = matching.at(-1) ?? results[0]!;
+                    const incoming = matching.flatMap(({ disputes }) => disputes);
                     if (request !== disputesRequestRef.current || ownerIdRef.current !== owner) return;
                     receivedFreshPage = true;
-                    if (owner && page === 1) void cacheDisputes(owner, key, result.disputes);
-                    setDisputes((prev) => ({
-                        key,
-                        disputes:
-                            page === 1
-                                ? result.disputes
-                                : [...(prev?.key === key ? prev.disputes : []), ...result.disputes],
-                        page: result.pagination.current_page,
-                        hasNext: result.pagination.has_next,
-                    }));
+                    setDisputes((prev) => {
+                        const disputes =
+                            page === 1 ? incoming : mergeById(prev?.key === key ? prev.disputes : [], incoming);
+                        if (owner && !term) void cacheDisputes(owner, key, disputes);
+                        return { key, disputes, page: end.pagination.current_page, hasNext: end.pagination.has_next };
+                    });
                 })
                 .catch((error) => {
                     if (request === disputesRequestRef.current) {
@@ -232,21 +282,22 @@ export function useAnalyzeLayoutViewModel() {
                     }
                 });
         },
-        [enqueue],
+        [enqueue, disputeQuery, filters.order],
     );
 
     const handleDisputesLoadMore = useCallback(async () => {
-        if (!disputes?.hasNext || !employee) return;
-        await fetchDisputes(employee, range, date, disputes.page + 1);
+        if (!disputes?.hasNext || !employee || loadMoreRef.current.has(disputes.key)) return;
+        loadMoreRef.current.add(disputes.key);
+        try {
+            await fetchDisputes(employee, range, date, disputes.page + 1);
+        } finally {
+            loadMoreRef.current.delete(disputes.key);
+        }
     }, [disputes, employee, range, date, fetchDisputes]);
 
     useEffect(() => {
-        if (page !== 'PERFORMANCE' || tab === 'LEADERBOARD' || !employee) return;
-        const key = `${employee.id}:${range.value}:${date.toISOString()}`;
-        if (tab !== 'DISPUTES' && disputes?.key === key) return;
-        fetchDisputes(employee, range, date, 1);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, tab, employee?.id, range.value, date, fetchDisputes]);
+        if (page === 'PERFORMANCE' && tab === 'DISPUTES' && employee) void fetchDisputes(employee, range, date);
+    }, [page, tab, employee, range, date, fetchDisputes, disputesRevision]);
 
     useEffect(() => {
         const navEmp = params.performanceEmployee;
@@ -284,10 +335,10 @@ export function useAnalyzeLayoutViewModel() {
     useEffect(() => {
         if (page !== 'PERFORMANCE') return;
         if (!employee) return;
-        if (fetchedDiscreditIdsRef.current.has(employee.id)) return;
-        fetchDiscredits(employee.id);
+        if (tab !== 'DISCREDITS') return;
+        void fetchDiscredits(employee.id, filters.order);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, tab, employee?.id, fetchDiscredits]);
+    }, [page, tab, employee?.id, fetchDiscredits, filters.order]);
 
     const stateRef = useRef({ employee, range, date, tab, hasWriteAccess, selfEmployee });
     useEffect(() => {
@@ -311,16 +362,21 @@ export function useAnalyzeLayoutViewModel() {
         const emp = mayViewOthers || !self || current.id === self.id ? current : self;
         if (emp !== current) setEmployee(emp);
         doFetch(emp, rng, dt);
-        if (activeTab === 'DISPUTES') void fetchDisputes(emp, rng, dt, 1, false);
-        else setDisputes(null);
-        fetchedDiscreditIdsRef.current.delete(emp.id);
-        fetchDiscredits(emp.id);
-    }, [page, reconnectTick, doFetch, fetchDiscredits, fetchDisputes]);
+        if (activeTab === 'DISPUTES') setDisputesRevision((current) => current + 1);
+        if (activeTab === 'DISCREDITS') void fetchDiscredits(emp.id, filtersRef.current.order);
+    }, [page, reconnectTick, doFetch, fetchDiscredits]);
 
     const cacheBaseBucket = (empId: string, rows: DiscreditItem[]) => {
-        const cacheKey = baseDiscreditKey(empId);
+        const order = filtersRef.current.order;
+        const cacheKey = baseDiscreditKey(empId, order);
         discreditCacheRef.current.set(cacheKey, rows);
-        if (ownerIdRef.current) void cacheBaseDiscredits(ownerIdRef.current, empId, rows);
+        if (ownerIdRef.current)
+            void cacheBaseDiscredits(
+                ownerIdRef.current,
+                empId,
+                order,
+                rows.filter((row) => !row.id.startsWith('temp_discredit_')),
+            );
     };
 
     const setEmployeeDiscredits = (empId: string, update: (list: Discredit[]) => Discredit[], cache: boolean) =>
@@ -337,17 +393,27 @@ export function useAnalyzeLayoutViewModel() {
         setDiscreditSearch((prev) => (prev ? { ...prev, discredits: update(prev.discredits) } : prev));
     };
 
-    const applyCreatedDiscredit = (mapped: Discredit) =>
-        setEmployeeDiscredits(mapped.employee_id, (current) => withCreatedDiscredit(current, mapped), true);
+    const applyCreatedDiscredit = (mapped: Discredit) => {
+        incomingDiscredits.current.get(mapped.deductee_id)?.set(mapped.id, mapped);
+        setEmployeeDiscredits(mapped.deductee_id, (current) => withCreatedDiscredit(current, mapped), true);
+    };
 
     const applyModifiedDiscredit = (mapped: Discredit, cache = true) => {
+        if (cache) {
+            incomingDiscredits.current.get(mapped.deductee_id)?.set(mapped.id, mapped);
+            setDiscreditSearchRevision((revision) => revision + 1);
+        }
         const swap = (list: Discredit[]) =>
             list.some((d) => d.id === mapped.id) ? list.map((d) => (d.id === mapped.id ? mapped : d)) : list;
-        setEmployeeDiscredits(mapped.employee_id, swap, cache);
-        setSearchedDiscredits(mapped.employee_id, swap);
+        setEmployeeDiscredits(mapped.deductee_id, swap, cache);
+        setSearchedDiscredits(mapped.deductee_id, swap);
     };
 
     const applyWithdrawnDiscredit = (id: string, empId: string, cache = true) => {
+        if (cache) {
+            incomingDiscredits.current.get(empId)?.set(id, null);
+            setDiscreditSearchRevision((revision) => revision + 1);
+        }
         const drop = (list: Discredit[]) => (list.some((d) => d.id === id) ? list.filter((d) => d.id !== id) : list);
         setEmployeeDiscredits(empId, drop, cache);
         setSearchedDiscredits(empId, drop);
@@ -358,24 +424,36 @@ export function useAnalyzeLayoutViewModel() {
             list.some((d) => d.id === item.id)
                 ? list
                 : [...list.slice(0, Math.max(0, index)), item, ...list.slice(Math.max(0, index))];
-        if (listIndex !== -1) setEmployeeDiscredits(item.employee_id, putBack(listIndex), false);
+        if (listIndex !== -1) setEmployeeDiscredits(item.deductee_id, putBack(listIndex), false);
         if (searchIndex !== -1 && activeDiscreditSearchRef.current?.cacheKey === searchKey)
-            setSearchedDiscredits(item.employee_id, putBack(searchIndex));
+            setSearchedDiscredits(item.deductee_id, putBack(searchIndex));
     };
 
     useSocketEvents(
         {
+            'pipelines:blueprint:modify': () => {
+                if (stateRef.current.tab === 'DISPUTES') setDisputesRevision((revision) => revision + 1);
+            },
+            'pipelines:project:modify': () => {
+                if (stateRef.current.tab === 'DISPUTES') setDisputesRevision((revision) => revision + 1);
+            },
+            'performance:disputes:invalidate': ({ employee_id }) => {
+                const current = stateRef.current;
+                if (current.employee?.id !== employee_id) return;
+                setDisputesRevision((revision) => revision + 1);
+                if (current.tab === 'ANALYZE') doFetch(current.employee, current.range, current.date);
+            },
             'performance:discredit:create': ({ discredit }) => {
-                if (!fetchedDiscreditIdsRef.current.has(discredit.employee_id)) return;
+                if (!fetchedDiscreditIdsRef.current.has(discredit.deductee_id)) return;
                 applyCreatedDiscredit(mapDiscredit(discredit));
             },
             'performance:discredit:modify': ({ discredit }) => {
-                if (!fetchedDiscreditIdsRef.current.has(discredit.employee_id)) return;
+                if (!fetchedDiscreditIdsRef.current.has(discredit.deductee_id)) return;
                 applyModifiedDiscredit(mapDiscredit(discredit));
             },
-            'performance:discredit:withdraw': ({ id, employee_id }) => {
-                if (!fetchedDiscreditIdsRef.current.has(employee_id)) return;
-                applyWithdrawnDiscredit(id, employee_id);
+            'performance:discredit:withdraw': ({ id, deductee_id }) => {
+                if (!fetchedDiscreditIdsRef.current.has(deductee_id)) return;
+                applyWithdrawnDiscredit(id, deductee_id);
             },
         },
         [],
@@ -413,7 +491,8 @@ export function useAnalyzeLayoutViewModel() {
         const capturedInputs = items;
         const tempItems: Discredit[] = items.map((inp) => ({
             id: tempDiscreditId(),
-            employee_id: empId,
+            deductee_id: empId,
+            deductor_id: user?.id ?? null,
             text: inp.text.trim(),
             points: inp.points,
             timestamp: new Date().toISOString(),
@@ -430,7 +509,7 @@ export function useAnalyzeLayoutViewModel() {
             onCommit: () =>
                 PerformanceService.createDiscredit(
                     items.map((inp) => ({
-                        employee_id: empId,
+                        deductee_id: empId,
                         text: inp.text.trim(),
                         points: inp.points,
                     })),
@@ -461,7 +540,9 @@ export function useAnalyzeLayoutViewModel() {
     };
 
     const handleEditDiscredit = (empId: string, discreditId: string) => {
-        const item = discredits[empId]?.find((d) => d.id === discreditId);
+        const item =
+            discredits[empId]?.find((d) => d.id === discreditId) ??
+            discreditSearch?.discredits.find((d) => d.id === discreditId && d.deductee_id === empId);
         if (!item) return;
         setDiscreditDialogTarget({
             mode: 'edit',
@@ -484,7 +565,8 @@ export function useAnalyzeLayoutViewModel() {
         };
         const extraItems: Discredit[] = items.slice(1).map((inp) => ({
             id: tempDiscreditId(),
-            employee_id: empId,
+            deductee_id: empId,
+            deductor_id: user?.id ?? null,
             text: inp.text.trim(),
             points: inp.points,
             timestamp: new Date().toISOString(),
@@ -525,7 +607,7 @@ export function useAnalyzeLayoutViewModel() {
                         ? Promise.resolve()
                         : PerformanceService.createDiscredit(
                               items.slice(1).map((inp) => ({
-                                  employee_id: empId,
+                                  deductee_id: empId,
                                   text: inp.text.trim(),
                                   points: inp.points,
                               })),
@@ -590,122 +672,131 @@ export function useAnalyzeLayoutViewModel() {
 
     const leaderboardEntries = useLeaderboardViewModel(page === 'PERFORMANCE' && tab === 'LEADERBOARD');
 
+    const listTab = tab === 'DISPUTES' || tab === 'DISCREDITS';
     if (page === 'PERFORMANCE')
         register({
-            searchEnabled: tab === 'DISCREDITS',
-            filtersEnabled: tab === 'DISCREDITS',
-            orderToggle: tab === 'LEADERBOARD',
-            orderDisabled: tab === 'LEADERBOARD',
-            hint: 'Search discredits…',
+            searchEnabled: listTab,
+            orderToggle: { list: listTab || 'disabled', search: listTab || 'disabled' },
+            hint: tab === 'DISPUTES' ? 'Search disputes…' : 'Search discredits…',
         });
 
     useEffect(() => {
         if (page !== 'PERFORMANCE') return;
         applyRegisteredConfig();
-        setHistorySource(tab === 'DISCREDITS' ? 'DISCREDITS' : null);
+        setHistorySource(tab === 'DISPUTES' || tab === 'DISCREDITS' ? tab : null);
         return () => setHistorySource(null);
     }, [page, tab, applyRegisteredConfig, setHistorySource]);
 
-    onSearch((q, f) => {
-        if (tab !== 'DISCREDITS' || !employee) return;
-        const trimmed = q.trim();
-        if (!trimmed) {
-            setDiscreditSearch(null);
-            setDiscreditSearchQuery('');
-            return;
-        }
-        setDiscreditSearchQuery(trimmed);
-        const empId = employee.id;
-        const cacheKey = `${empId}:${trimmed.toLowerCase()}:${f.order}:${f.year ?? ''}`;
-        activeDiscreditSearchRef.current = { empId, cacheKey };
-        const cached = discreditCacheRef.current.get(cacheKey);
-        if (cached) {
-            setDiscreditSearch({ discredits: cached, page: 1, hasNext: false });
-        } else if (ownerIdRef.current) {
-            const ownerId = ownerIdRef.current;
-            getCachedDiscredits(ownerId, empId, trimmed, f.order, f.year ?? null).then((cachedRows) => {
-                if (!cachedRows || discreditCacheRef.current.has(cacheKey)) return;
-                if (activeDiscreditSearchRef.current?.cacheKey !== cacheKey) return;
-                discreditCacheRef.current.set(cacheKey, cachedRows);
-                setDiscreditSearch({ discredits: cachedRows, page: 1, hasNext: false });
-            });
-        }
-        PerformanceService.searchDiscredits(empId, trimmed, 1, f.order, f.year)
-            .then((result) => {
-                discreditCacheRef.current.set(cacheKey, result.discredits);
-                if (activeDiscreditSearchRef.current?.cacheKey === cacheKey)
-                    setDiscreditSearch({ discredits: result.discredits, page: 1, hasNext: result.pagination.has_next });
-                if (ownerIdRef.current) {
-                    void cacheDiscredits(
-                        ownerIdRef.current,
-                        empId,
-                        trimmed,
-                        f.order,
-                        f.year ?? null,
-                        result.discredits,
-                    );
-                }
-            })
-            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
+    onSearch((q) => {
+        if (tab === 'DISPUTES') setDisputeQuery(q.trim());
+        if (tab === 'DISCREDITS') setDiscreditSearchQuery(q.trim());
     });
 
     useEffect(() => {
-        if (!query.trim()) {
-            activeDiscreditSearchRef.current = null;
-            setDiscreditSearch(null);
-            setDiscreditSearchQuery('');
-        }
+        if (query.trim()) return;
+        setDisputeQuery('');
+        setDiscreditSearchQuery('');
     }, [query]);
 
-    const handleDiscreditSearchLoadMore = useCallback(async () => {
-        if (!discreditSearch?.hasNext || !employee) return;
-        const empId = employee.id;
-        const result = await PerformanceService.searchDiscredits(
-            empId,
-            discreditSearchQuery,
-            discreditSearch.page + 1,
-            filters.order,
-            filters.year,
-        );
-        const merged = mergeById(discreditSearch.discredits, result.discredits);
-        setDiscreditSearch({
-            discredits: merged,
-            page: result.pagination.current_page,
-            hasNext: result.pagination.has_next,
-        });
-        const cacheKey = `${empId}:${discreditSearchQuery.toLowerCase()}:${filters.order}:${filters.year ?? ''}`;
-        discreditCacheRef.current.set(cacheKey, merged);
-        if (ownerIdRef.current) {
-            void cacheDiscredits(
-                ownerIdRef.current,
-                empId,
-                discreditSearchQuery,
-                filters.order,
-                filters.year ?? null,
-                merged,
-            );
+    const loadDiscreditSearch = useCallback(
+        async (deducteeId: string, term: string, order: 'NEWEST' | 'OLDEST', page = 1) => {
+            const key = JSON.stringify([deducteeId, term, order]);
+            if (loadMoreRef.current.has(key) && page !== 1) return;
+            loadMoreRef.current.add(key);
+            const request = { empId: deducteeId, cacheKey: key };
+            activeDiscreditSearchRef.current = request;
+            try {
+                const result = await PerformanceService.searchDiscredits(deducteeId, term, page, order);
+                if (activeDiscreditSearchRef.current !== request) return;
+                setDiscreditSearch((prev) => ({
+                    discredits: page === 1 ? result.discredits : mergeById(prev?.discredits ?? [], result.discredits),
+                    page: result.pagination.current_page,
+                    hasNext: result.pagination.has_next,
+                }));
+            } catch (error) {
+                if (activeDiscreditSearchRef.current === request)
+                    enqueue({ message: failureMessage(error, 'Search request failed') });
+            } finally {
+                loadMoreRef.current.delete(key);
+            }
+        },
+        [enqueue],
+    );
+
+    useEffect(() => {
+        if (page !== 'PERFORMANCE' || tab !== 'DISCREDITS' || !employee || !discreditSearchQuery) {
+            activeDiscreditSearchRef.current = null;
+            setDiscreditSearch(null);
+            return;
         }
-    }, [discreditSearch, discreditSearchQuery, employee, filters]);
+        const key = JSON.stringify([employee.id, discreditSearchQuery, filters.order]);
+        if (activeDiscreditSearchRef.current?.cacheKey !== key) setDiscreditSearch(null);
+        void loadDiscreditSearch(employee.id, discreditSearchQuery, filters.order);
+    }, [
+        page,
+        tab,
+        employee,
+        discreditSearchQuery,
+        filters.order,
+        loadDiscreditSearch,
+        reconnectTick,
+        discreditSearchRevision,
+    ]);
 
     const currentDiscredits = employee ? (discredits[employee.id] ?? []) : [];
-    const discreditKeywords = searchKeywords(discreditSearchQuery);
-    const matchingLiveDiscredits = discreditSearch
-        ? currentDiscredits.filter((item) =>
-              matchesSearch(discreditKeywords, item.text, employee?.name, searchDateTokens(item.timestamp)),
-          )
-        : [];
+    const basePage = employee ? discreditPages[baseDiscreditKey(employee.id, filters.order)] : undefined;
+    const handleDiscreditSearchLoadMore = async () => {
+        if (!employee) return;
+        if (discreditSearchQuery && discreditSearch?.hasNext) {
+            await loadDiscreditSearch(employee.id, discreditSearchQuery, filters.order, discreditSearch.page + 1);
+        } else if (!discreditSearchQuery && basePage?.hasNext) {
+            const key = baseDiscreditKey(employee.id, filters.order);
+            if (loadMoreRef.current.has(key)) return;
+            loadMoreRef.current.add(key);
+            try {
+                await fetchDiscredits(employee.id, filters.order, basePage.page + 1);
+            } finally {
+                loadMoreRef.current.delete(key);
+            }
+        }
+    };
+    const discreditKeywords = checklistSearchKeywords(discreditSearchQuery);
+    const fieldsFor = (id: string | null) => {
+        const person = id ? getEmployeeById(id) : null;
+        return person ? [person.name, person.designation, person.department] : [];
+    };
+    const discreditMatches = (item: DiscreditItem) =>
+        discreditKeywords.length > 0 &&
+        matchesChecklistSearch(discreditKeywords, [
+            item.text,
+            `-${Math.abs(item.points)} points`,
+            searchDateTokens(item.timestamp),
+            formatShortDate(item.timestamp),
+            dayjs(item.timestamp).year(),
+            fieldsFor(item.deductor_id),
+            fieldsFor(item.deductee_id),
+            item.deductor_id ? null : 'Unknown deductor',
+        ]);
+    const currentDiscreditById = new Map(currentDiscredits.map((item) => [item.id, item]));
     const displayDiscredits = (
-        discreditSearch ? mergeById(discreditSearch.discredits, matchingLiveDiscredits) : currentDiscredits
-    )
-        .filter(
-            (item) =>
-                discreditSearch === null || !filters.year || new Date(item.timestamp).getUTCFullYear() === filters.year,
-        )
-        .sort((a, b) => {
-            const byDate = Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.id.localeCompare(b.id);
-            return discreditSearch !== null && filters.order === 'OLDEST' ? byDate : -byDate;
-        });
-    const discreditHasNext = discreditSearch !== null ? discreditSearch.hasNext : false;
+        discreditSearchQuery
+            ? mergeById(
+                  (discreditSearch?.discredits ?? []).filter((row) => {
+                      const current = currentDiscreditById.get(row.id);
+                      return (
+                          !current ||
+                          (current.text === row.text && current.points === row.points) ||
+                          discreditMatches(current)
+                      );
+                  }),
+                  currentDiscredits.filter(discreditMatches),
+              )
+            : [...currentDiscredits]
+    ).sort((a, b) => {
+        const byDate = Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.id.localeCompare(b.id);
+        return filters.order === 'OLDEST' ? byDate : -byDate;
+    });
+    const discreditHasNext = discreditSearchQuery ? (discreditSearch?.hasNext ?? false) : (basePage?.hasNext ?? false);
 
     const rangeLabel = RANGE_OPTIONS.find((o) => o.value === range.value)?.label ?? '';
 
@@ -720,9 +811,11 @@ export function useAnalyzeLayoutViewModel() {
     const liveDiscreditInitialInputs = useMemo(() => {
         if (discreditDialogTarget?.mode !== 'edit' || discreditForceEnable) return discreditDialogTarget?.initialInputs;
         const { editTarget } = discreditDialogTarget;
-        const live = discredits[editTarget.employee_id]?.find((d) => d.id === editTarget.id);
+        const live =
+            discredits[editTarget.deductee_id]?.find((d) => d.id === editTarget.id) ??
+            discreditSearch?.discredits.find((d) => d.id === editTarget.id);
         return live ? [{ text: live.text, points: live.points }] : discreditDialogTarget.initialInputs;
-    }, [discreditDialogTarget, discreditForceEnable, discredits]);
+    }, [discreditDialogTarget, discreditForceEnable, discredits, discreditSearch]);
 
     return {
         canWrite,

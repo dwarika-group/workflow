@@ -629,9 +629,10 @@ const apiRegistry = {
     performance: {
         listLeaderboard: { method: 'GET', path: '/performance/leaderboard/list' },
         analyze: { method: 'GET', path: '/performance/analyze/:employeeId/show' },
+        searchDisputes: { method: 'GET', path: '/performance/disputes/:employeeId/search' },
         listDisputes: { method: 'GET', path: '/performance/disputes/:employeeId/show' },
-        listDiscredits: { method: 'GET', path: '/performance/discredits/:employeeId/list' },
-        searchDiscredits: { method: 'GET', path: '/performance/discredits/:employeeId/search' },
+        listDiscredits: { method: 'GET', path: '/performance/discredits/:deducteeId/list' },
+        searchDiscredits: { method: 'GET', path: '/performance/discredits/:deducteeId/search' },
         createDiscredits: { method: 'POST', path: '/performance/discredits/create' },
         updateDiscredit: { method: 'PUT', path: '/performance/discredits/:id/modify' },
         withdrawDiscredit: { method: 'DELETE', path: '/performance/discredits/:id/withdraw' },

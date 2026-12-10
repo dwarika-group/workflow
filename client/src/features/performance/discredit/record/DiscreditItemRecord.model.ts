@@ -1,7 +1,7 @@
 import EditIcon from '@mui/icons-material/EditTwoTone';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 
-export const DISCREDIT_ITEM_GRID_MIN = 560;
+export { TIMETABLE_GRID_MIN as DISCREDIT_ITEM_GRID_MIN } from 'features/timetables/shared/series/TimetableGrid';
 
 export const BASE_MENU = [
     { id: 'edit', label: 'Modify', icon: EditIcon },

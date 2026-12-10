@@ -74,6 +74,8 @@ Repeating rules and Link steps do not need either switch.
 
 ## Find an entry
 
-Type a term and press **Enter** to search by the project or Blueprint name. Use **Filter results** to select the order or a year. The **Year** filter uses when the project was created.
+Search by project or blueprint name, starting number, doer name, designation, department, or date. Press **Enter** to run the search. Every term must match. Use quotes for a phrase or type a year such as `2026`.
+
+Use the arrow in the search bar to switch between **Newest** and **Oldest** by creation date in the list and search. Scroll down to load more cards.
 
 Write access is required to make changes. If you choose **Undo** after modifying a project, the dialog reopens with your submitted name, access mode, and doer selection. You can save those choices again or edit them first.

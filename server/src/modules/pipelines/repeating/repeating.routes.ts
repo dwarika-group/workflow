@@ -1,3 +1,4 @@
+import { iPipelineList, iPipelineSearch } from 'modules/pipelines/pipelines.validation';
 import { validate } from 'middleware/validation.middleware';
 import { safeRouter } from 'middleware/error.middleware';
 import { group } from 'middleware/group.middleware';
@@ -11,13 +12,7 @@ import {
     createRepeating,
     discontinueRepeating,
 } from './repeating.controller';
-import {
-    iRepeatingParam,
-    iRepeatingCreate,
-    iRepeatingListQuery,
-    iRepeatingLimitCheck,
-    iRepeatingSearchQuery,
-} from './repeating.validation';
+import { iRepeatingParam, iRepeatingCreate, iRepeatingLimitCheck } from './repeating.validation';
 
 const router = safeRouter();
 
@@ -25,8 +20,8 @@ router.use([csrf, access]);
 
 router.use(
     group('/repeating', permit('PIPELINES', 'READ'), (r) => {
-        r.get('/list', listRepeating, [validate(iRepeatingListQuery)]);
-        r.get('/search', searchRepeating, [validate(iRepeatingSearchQuery)]);
+        r.get('/list', listRepeating, [validate(iPipelineList)]);
+        r.get('/search', searchRepeating, [validate(iPipelineSearch)]);
     }),
 );
 

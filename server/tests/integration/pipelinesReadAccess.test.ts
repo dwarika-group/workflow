@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import cookie from 'cookie';
 import { prisma } from 'config/database.config';
-import { redis } from 'config/cache.config';
+import { PAGE_SIZE, redis } from 'config/cache.config';
 import { BLUEPRINTS_LIST_KEY, BLUEPRINTS_LIST_REVISION_KEY } from 'modules/pipelines/blueprints/blueprints.constants';
 import { REPEATING_LIST_KEY, REPEATING_LIST_REVISION_KEY } from 'modules/pipelines/repeating/repeating.constants';
 import { PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
@@ -139,6 +139,68 @@ describe('Pipelines lists in read mode', () => {
         expect(ids(repeating)).toContain(hidden.repeating.id);
     });
 
+    it('searches quoted phrases, employee details and calendar dates with AND matching', async () => {
+        const reader = await signin('Pipelines Search Person', 'READ');
+        await prisma.employee.update({
+            where: { id: reader.employee.id },
+            data: { designation: 'Night supervisor', department: 'Fulfilment' },
+        });
+        const matching = await scheduleFor('west depot', reader.employee.id);
+        await scheduleFor('west only', reader.employee.id);
+        await scheduleFor('depot west', reader.employee.id);
+        const date = new Date('2026-12-11T09:00:00.000Z');
+        await Promise.all([
+            prisma.pipelineBlueprint.update({ where: { id: matching.blueprint.id }, data: { created_at: date } }),
+            prisma.pipelineProject.update({ where: { id: matching.project.id }, data: { created_at: date } }),
+            prisma.pipelineRepeating.update({ where: { id: matching.repeating.id }, data: { starts_at: date } }),
+        ]);
+
+        for (const [collection, id, query] of [
+            ['blueprints', matching.blueprint.id, '"west depot" "night supervisor" friday'],
+            ['projects', matching.project.id, '"west depot" fulfilment december 2026'],
+            ['repeating', matching.repeating.id, '"" weekly 2026 "west depot'],
+        ] as const) {
+            const path = `/${collection}/search?${new URLSearchParams({ q: query })}`;
+            expect(ids(await listed(await reader.call('GET', path), collection))).toEqual([id]);
+            expect(ids(await listed(await reader.call('GET', path), collection))).toEqual([id]);
+            expect((await reader.call('GET', `/${collection}/search?q=west&year=2026`)).status).toBe(422);
+        }
+    });
+
+    it('sorts Pipeline lists and searches before applying shared pagination', async () => {
+        const reader = await signin('Pipelines Ordering Reader', 'READ');
+        const fixtures = await Promise.all(
+            ['apple', 'pear', 'plum'].map((name) => scheduleFor(`pipelinetag ${name}`, reader.employee.id)),
+        );
+        for (const [index, fixture] of fixtures.entries()) {
+            const date = new Date(Date.UTC(2026, 10, index + 1));
+            await Promise.all([
+                prisma.pipelineBlueprint.update({ where: { id: fixture.blueprint.id }, data: { created_at: date } }),
+                prisma.pipelineProject.update({ where: { id: fixture.project.id }, data: { created_at: date } }),
+                prisma.pipelineRepeating.update({ where: { id: fixture.repeating.id }, data: { created_at: date } }),
+            ]);
+        }
+        for (const [collection, expected] of [
+            ['blueprints', fixtures.map(({ blueprint }) => blueprint.id)],
+            ['projects', fixtures.map(({ project }) => project.id)],
+            ['repeating', fixtures.map(({ repeating }) => repeating.id)],
+        ] as const) {
+            for (const path of [`/${collection}/list?`, `/${collection}/search?q=pipelinetag&`]) {
+                expect(ids(await listed(await reader.call('GET', `${path}order=OLDEST`), collection))).toEqual(
+                    expected.slice(0, PAGE_SIZE),
+                );
+                expect(ids(await listed(await reader.call('GET', `${path}order=NEWEST`), collection))).toEqual(
+                    [...expected].reverse().slice(0, PAGE_SIZE),
+                );
+                if (PAGE_SIZE < expected.length) {
+                    expect(
+                        ids(await listed(await reader.call('GET', `${path}order=OLDEST&page=2`), collection)),
+                    ).toEqual(expected.slice(PAGE_SIZE, PAGE_SIZE * 2));
+                }
+            }
+        }
+    });
+
     it('shares cache data across pipeline reads and refreshes it after changes', async () => {
         const writer = await signin('pipeline cache writer', 'WRITE');
         const reader = await signin('pipeline cache reader', 'READ');
@@ -223,9 +285,9 @@ describe('Pipelines lists in read mode', () => {
                 })
             ).status,
         ).toBe(201);
-        expect(
-            await listed(await reader.call('GET', '/repeating/search?q=future&year=2099'), 'repeating'),
-        ).toHaveLength(1);
-        expect(await listed(await reader.call('GET', '/repeating/search?q=future&year=2098'), 'repeating')).toEqual([]);
+        expect(await listed(await reader.call('GET', '/repeating/search?q=future%202099'), 'repeating')).toHaveLength(
+            1,
+        );
+        expect(await listed(await reader.call('GET', '/repeating/search?q=future%202098'), 'repeating')).toEqual([]);
     });
 });

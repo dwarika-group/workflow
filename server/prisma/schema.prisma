@@ -684,7 +684,7 @@ model PipelineBlueprint {
   linked_by_steps       PipelineBlueprintStep[]  @relation("ChainlistStepLink")
   project_form_settings PipelineProjectSetting[]
 
-  @@index([created_at])
+  @@index([created_at, id])
 }
 
 model PipelineBlueprintStep {
@@ -756,7 +756,7 @@ model PipelineProject {
   doer_list     PipelineProjectDoer[]
   form_settings PipelineProjectSetting[]
 
-  @@index([created_at])
+  @@index([created_at, id])
   @@index([blueprint_id, created_at])
 }
 
@@ -863,7 +863,7 @@ model PipelineRepeating {
 
   @@unique([project_id, frequency])
   @@index([blueprint_id, frequency])
-  @@index([created_at])
+  @@index([created_at, id])
   @@index([starts_at])
 }
 

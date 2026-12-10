@@ -3,7 +3,9 @@ import { redisRecord } from 'config/redisRecord.config';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
-import { matchesSearch, searchKeywords } from 'util/search.util';
+import { blueprintSearchFields } from 'util/pipelineSearch';
+import { TIMEZONE } from 'util/timezone.util';
+import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
 import {
     REDIS_TTL,
     MAX_BLUEPRINTS,
@@ -13,7 +15,7 @@ import {
     UTILITY_STEP_FIXED_FIELDS,
 } from './blueprints.constants';
 import { PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
-import { findAccessibleBlueprintIds, findProjectsByIds } from 'modules/pipelines/projects/projects.model';
+import { findProjectsByIds } from 'modules/pipelines/projects/projects.model';
 import { findRepeatingByBlueprintId } from 'modules/pipelines/repeating/repeating.model';
 import { shapeRepeating } from 'modules/pipelines/repeating/repeating.view';
 import type { ShapedRepeating } from 'modules/pipelines/repeating/repeating.types';
@@ -175,9 +177,6 @@ const filterBlueprintsForAccess = (
     employeeId: string | null,
 ): ShapedBlueprint[] => (isWrite ? blueprints : blueprints.filter((b) => isBlueprintDoer(b, employeeId!)));
 
-const matchesBlueprintTerm = (b: ShapedBlueprint, term: readonly string[]): boolean =>
-    matchesSearch(term, b.name, b.description);
-
 const isFirstPosition = (position: number): boolean => position === 0;
 
 const actionForPosition = <A extends string | undefined>(position: number, action: A, firstStepFallback: A): A =>
@@ -316,34 +315,42 @@ const loadBlueprints = async (): Promise<ShapedBlueprint[]> => {
     });
 };
 
-export const listBlueprints = async (
-    isWrite: boolean = true,
-    employeeId: string | null = null,
-): Promise<BlueprintListResult> => ({
-    blueprints: filterBlueprintsForAccess(await loadBlueprints(), isWrite, employeeId),
+const visibleBlueprints = async (isWrite: boolean, employeeId: string | null) =>
+    filterBlueprintsForAccess(await loadBlueprints(), isWrite, employeeId);
+
+export const listBlueprintOptions = async (isWrite: boolean, employeeId: string) => ({
+    blueprints: await visibleBlueprints(isWrite, employeeId),
 });
+
+export const listBlueprints = async (
+    page: number,
+    order: PipelineOrder,
+    isWrite: boolean,
+    employeeId: string,
+): Promise<BlueprintListResult> => {
+    const { items, pagination } = paginatePipelineRows(await visibleBlueprints(isWrite, employeeId), page, order);
+    return { blueprints: items, pagination };
+};
 
 export const searchBlueprints = async (
     q: string,
-    order: string = 'NEWEST',
-    year: number | null = null,
-    isWrite: boolean = true,
-    employeeId: string | null = null,
+    page: number,
+    order: PipelineOrder,
+    isWrite: boolean,
+    employeeId: string | null,
 ): Promise<BlueprintSearchResult> => {
-    const term = searchKeywords(q);
-    if (!term.length) return { blueprints: [] };
-
-    const allowedIds = isWrite ? null : new Set(await findAccessibleBlueprintIds(employeeId!));
-    if (allowedIds?.size === 0) return { blueprints: [] };
-
-    const blueprints = (await loadBlueprints()).filter(
-        (b) =>
-            (!allowedIds || allowedIds.has(b.id)) &&
-            (!year || new Date(b.created_at).getUTCFullYear() === year) &&
-            matchesBlueprintTerm(b, term),
-    );
-    if (order === 'OLDEST') blueprints.reverse();
-    return { blueprints };
+    const { items, pagination } = await searchPipelineRows({
+        revisionKeys: [BLUEPRINTS_LIST_REVISION_KEY],
+        isWrite,
+        employeeId,
+        q,
+        order,
+        page,
+        load: () => visibleBlueprints(isWrite, employeeId),
+        ids: (blueprint) => blueprint.steps.flatMap((step) => step.doer_ids),
+        fields: (row, findPerson) => blueprintSearchFields(row, TIMEZONE, findPerson),
+    });
+    return { blueprints: items, pagination };
 };
 
 const shapeAffectedBlueprints = async (ids: (string | null | undefined)[]): Promise<ShapedBlueprint[]> => {

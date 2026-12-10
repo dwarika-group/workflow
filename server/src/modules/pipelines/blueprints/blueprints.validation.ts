@@ -432,13 +432,6 @@ const importBlueprintItemSchema = createSchema.extend({
 const importSchema = z.array(importBlueprintItemSchema).min(1).max(MAX_BLUEPRINTS);
 export const iImport: ValidationSchema = { schema: importSchema, type: 'body' };
 
-const blueprintSearchSchema = z.object({
-    q: z.string().min(1).max(50),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
-});
-export const iBlueprintSearch: ValidationSchema = { schema: blueprintSearchSchema, type: 'query' };
-
 export type StepParam = z.infer<typeof stepParamSchema>;
 export type FormField = z.infer<typeof formFieldSchema>;
 export type StepFormLink = z.infer<typeof stepFormLinkSchema>;
@@ -454,4 +447,3 @@ export type ImportBlueprintItem = z.infer<typeof importBlueprintItemSchema>;
 export type ImportStepItem = z.infer<typeof importStepSchema>;
 export type StepSwapBody = z.infer<typeof stepSwapSchema>;
 export type StepMoveBody = z.infer<typeof stepMoveSchema>;
-export type BlueprintSearchQuery = z.infer<typeof blueprintSearchSchema>;

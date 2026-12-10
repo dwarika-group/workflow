@@ -1,5 +1,7 @@
-import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
-import { useState, useEffect, useMemo, useRef, startTransition } from 'react';
+import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
+import { repeatingPipelineSearchFields } from '@shared/pipeline-search';
+import { usePipelineSearch } from './usePipelineSearch';
+import { useCallback, useState, useEffect, useMemo, useRef, startTransition } from 'react';
 import type { RefObject } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
@@ -19,9 +21,13 @@ import { RepeatingService } from 'features/pipelines/repeating/service/Repeating
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { ModuleId } from 'routes/NavigationContext';
-import type { RepeatingSearchState } from './PipelinesLayout.types';
 import { sortNewestFirst } from './PipelinesLayout.model';
 import { failureMessage } from 'services/apiClient';
+
+const searchRepeatingPage = async (...args: Parameters<typeof RepeatingService.search>) => {
+    const { repeating, pagination } = await RepeatingService.search(...args);
+    return { items: repeating, pagination };
+};
 
 export function usePipelinesRepeating({
     page,
@@ -29,6 +35,9 @@ export function usePipelinesRepeating({
     projects,
     projectIdsBeingRemoved,
     ownerIdRef,
+    ownerId,
+    searchActive,
+    mayViewBlueprint,
     markPending,
     clearPending,
     enqueue,
@@ -38,6 +47,9 @@ export function usePipelinesRepeating({
     projects: PipelineProjectData[];
     projectIdsBeingRemoved: ReadonlySet<string>;
     ownerIdRef: RefObject<string | null>;
+    ownerId: string | null;
+    searchActive: boolean;
+    mayViewBlueprint: (id: string) => boolean;
     markPending: (id: string) => void;
     clearPending: (id: string) => void;
     enqueue: (options: EnqueueOptions) => () => void;
@@ -49,8 +61,15 @@ export function usePipelinesRepeating({
     const hasFreshRepeatingRef = useRef(false);
     const pendingRepeatingTempIdsRef = useRef<string[]>([]);
 
-    const [repeatingSearchResults, setRepeatingSearchResults] = useState<RepeatingSearchState | null>(null);
-    const [repeatingSearchQuery, setRepeatingSearchQuery] = useState('');
+    const search = usePipelineSearch(
+        searchRepeatingPage,
+        filters.order,
+        ownerId,
+        page === 'PIPELINES' && searchActive,
+        enqueue,
+    );
+    const repeatingSearchResults = search.result?.items;
+    const seedRepeatingSearch = search.seedSource;
 
     const [repeatingDialogOpen, setRepeatingDialogOpen] = useState(false);
     const [repeatingDialogMode, setRepeatingDialogMode] = useState<'edit' | 'view'>('edit');
@@ -73,52 +92,54 @@ export function usePipelinesRepeating({
     }, [ownerIdRef.current]);
 
     const reconnectTick = useSocketReconnectTick();
+    const listOrder = useRef(filters.order);
     useEffect(() => {
-        repeatingFetchedRef.current = false;
-    }, [reconnectTick]);
+        listOrder.current = filters.order;
+    }, [filters.order]);
 
     useEffect(() => {
-        if (page !== 'PIPELINES' || repeatingFetchedRef.current) return;
+        if (page !== 'PIPELINES') return;
         repeatingFetchedRef.current = true;
+        let active = true;
+        setRepeatingHasNext(false);
 
-        RepeatingService.list(1)
+        RepeatingService.list(1, filters.order)
             .then((result) => {
+                if (!active || ownerIdRef.current !== ownerId) return;
                 hasFreshRepeatingRef.current = true;
-                const ordered = sortNewestFirst(result.repeating);
+                seedRepeatingSearch(result.repeating);
                 startTransition(() => {
-                    setRepeating((prev) => replaceByIdStable(prev, ordered, jsonEqual));
+                    setRepeating((prev) =>
+                        replaceByIdStable(
+                            prev,
+                            mergeById(
+                                result.repeating,
+                                prev.filter((item) => pendingRepeatingTempIdsRef.current.includes(item.id)),
+                            ),
+                            jsonEqual,
+                        ),
+                    );
                     setRepeatingPage(result.pagination.current_page);
                     setRepeatingHasNext(result.pagination.has_next);
                 });
-                if (ownerIdRef.current) void reconcileCachedRepeating(ownerIdRef.current, result.repeating);
+                if (ownerId) {
+                    if (result.pagination.has_next) void cacheRepeatingItems(ownerId, result.repeating);
+                    else void reconcileCachedRepeating(ownerId, result.repeating);
+                }
             })
             .catch((error) => {
-                repeatingFetchedRef.current = false;
-                enqueue({ message: failureMessage(error, 'Failed to load repeating chaintasks') });
+                if (active) enqueue({ message: failureMessage(error, 'Failed to load repeating chaintasks') });
             });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, enqueue, reconnectTick]);
-
-    useEffect(() => {
-        if (!repeatingSearchQuery || page !== 'PIPELINES') return;
-        const ownerId = ownerIdRef.current;
-        RepeatingService.search(repeatingSearchQuery, 1, filters.order, filters.year)
-            .then((result) => {
-                if (ownerIdRef.current !== ownerId) return;
-                if (ownerId) void cacheRepeatingItems(ownerId, result.repeating);
-                setRepeatingSearchResults({
-                    repeating: result.repeating,
-                    page: 1,
-                    hasNext: result.pagination.has_next,
-                });
-            })
-            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filters.order, filters.year]);
+        return () => {
+            active = false;
+        };
+    }, [page, enqueue, reconnectTick, filters.order, ownerId, ownerIdRef, seedRepeatingSearch]);
 
     const handleLoadMoreRepeating = async () => {
         if (!repeatingHasNext) return;
-        const result = await RepeatingService.list(repeatingPage + 1);
+        const result = await RepeatingService.list(repeatingPage + 1, filters.order);
+        if (ownerIdRef.current !== ownerId || listOrder.current !== filters.order) return;
+        seedRepeatingSearch(result.repeating);
         applyPageResult(
             setRepeating,
             setRepeatingPage,
@@ -127,31 +148,13 @@ export function usePipelinesRepeating({
             result.pagination,
             'append',
         );
-        if (ownerIdRef.current) void cacheRepeatingItems(ownerIdRef.current, result.repeating);
-    };
-
-    const handleSearchLoadMoreRepeating = async () => {
-        if (!repeatingSearchResults?.hasNext) return;
-        const nextPage = repeatingSearchResults.page + 1;
-        const ownerId = ownerIdRef.current;
-        const result = await RepeatingService.search(repeatingSearchQuery, nextPage, filters.order, filters.year);
-        if (ownerIdRef.current !== ownerId) return;
         if (ownerId) void cacheRepeatingItems(ownerId, result.repeating);
-        setRepeatingSearchResults((prev) =>
-            !prev
-                ? prev
-                : {
-                      repeating: mergeById(prev.repeating, result.repeating),
-                      page: result.pagination.current_page,
-                      hasNext: result.pagination.has_next,
-                  },
-        );
     };
 
     useSocketEvents(
         {
             'pipelines:repeating:create': ({ repeating: created }) => {
-                if (!repeatingFetchedRef.current) return;
+                if (!repeatingFetchedRef.current || !mayViewBlueprint(created.blueprint.id)) return;
                 const pendingTempIds = pendingRepeatingTempIdsRef.current;
                 setRepeating((prev) => {
                     if (prev.some((r) => r.id === created.id)) return prev;
@@ -169,20 +172,15 @@ export function usePipelinesRepeating({
             },
 
             'pipelines:repeating:modify': ({ repeating }) => {
+                if (!mayViewBlueprint(repeating.blueprint.id)) return;
                 setRepeating((prev) => prev.map((r) => (r.id === repeating.id ? repeating : r)));
-                setRepeatingSearchResults((prev) =>
-                    prev
-                        ? { ...prev, repeating: prev.repeating.map((r) => (r.id === repeating.id ? repeating : r)) }
-                        : prev,
-                );
+                search.updateItems((items) => items.map((r) => (r.id === repeating.id ? repeating : r)));
                 if (ownerIdRef.current) void cacheRepeatingItem(ownerIdRef.current, repeating);
             },
 
             'pipelines:repeating:discontinue': ({ id }) => {
                 setRepeating((prev) => prev.filter((r) => r.id !== id));
-                setRepeatingSearchResults((prev) =>
-                    prev ? { ...prev, repeating: prev.repeating.filter((r) => r.id !== id) } : prev,
-                );
+                search.updateItems((items) => items.filter((r) => r.id !== id));
                 if (ownerIdRef.current) void removeCachedRepeating(ownerIdRef.current, id);
             },
         },
@@ -198,7 +196,7 @@ export function usePipelinesRepeating({
     };
 
     const openPreviewRepeating = (id: string) => {
-        const target = repeating.find((r) => r.id === id);
+        const target = repeating.find((r) => r.id === id) ?? repeatingSearchResults?.find((r) => r.id === id);
         if (!target) return;
         setRepeatingDialogMode('view');
         setRepeatingViewRecord({
@@ -286,10 +284,18 @@ export function usePipelinesRepeating({
     };
 
     const handleDiscontinueRepeating = (id: string) => {
-        const target = repeating.find((r) => r.id === id);
+        const listed = repeating.find((r) => r.id === id);
+        const searched = repeatingSearchResults?.find((r) => r.id === id);
+        const target = listed ?? searched;
         if (!target) return;
 
         setRepeating((prev) => prev.filter((r) => r.id !== id));
+        search.updateItems((items) => items.filter((r) => r.id !== id));
+        const restore = () => {
+            if (listed) setRepeating((prev) => mergeById(prev, [target]));
+            if (searched) search.updateItems((items) => mergeById(items, [target]));
+            if (listed && ownerIdRef.current) void cacheRepeatingItem(ownerIdRef.current, target);
+        };
         markPending(id);
         if (ownerIdRef.current) void removeCachedRepeating(ownerIdRef.current, id);
 
@@ -300,9 +306,8 @@ export function usePipelinesRepeating({
                 RepeatingService.discontinue(id).then(
                     () => clearPending(id),
                     (err) => {
-                        setRepeating((prev) => [target, ...prev]);
+                        restore();
                         clearPending(id);
-                        if (ownerIdRef.current) void cacheRepeatingItem(ownerIdRef.current, target);
                         enqueue({
                             message: failureMessage(err, 'Failed to discontinue repeating chaintask'),
                             immediate: true,
@@ -311,59 +316,51 @@ export function usePipelinesRepeating({
                 );
             },
             onUndo: () => {
-                setRepeating((prev) => [target, ...prev]);
+                restore();
                 clearPending(id);
-                if (ownerIdRef.current) void cacheRepeatingItem(ownerIdRef.current, target);
             },
         });
     };
 
     const forgetRepeatingOfProject = (projectId: string) => {
         setRepeating((prev) => prev.filter((r) => r.project.id !== projectId));
-        setRepeatingSearchResults((prev) =>
-            prev ? { ...prev, repeating: prev.repeating.filter((r) => r.project.id !== projectId) } : prev,
-        );
+        search.updateItems((items) => items.filter((r) => r.project.id !== projectId));
     };
 
+    const matchingRepeating = search.matchingItems;
     const currentRepeating = useMemo(() => {
-        const listed = repeatingSearchResults ? mergeById(repeating, repeatingSearchResults.repeating) : repeating;
-        const keywords = searchKeywords(repeatingSearchQuery);
+        const keywords = checklistSearchKeywords(search.query);
         const nameById = new Map(projects.map((project) => [project.id, project.name]));
-        const ordered = sortNewestFirst(
-            listed.filter(
-                (r) =>
-                    !projectIdsBeingRemoved.has(r.project.id) &&
-                    (repeatingSearchResults === null ||
-                        ((!filters.year || new Date(r.starts_at).getUTCFullYear() === filters.year) &&
-                            matchesSearch(
-                                keywords,
-                                r.name,
-                                r.blueprint.name,
-                                nameById.get(r.project.id) ?? r.project.name,
-                            ))),
-            ),
-        );
-        if (repeatingSearchResults !== null && filters.order === 'OLDEST') ordered.reverse();
-        return ordered.map((r) => {
-            const name = nameById.get(r.project.id);
-            return name !== undefined && name !== r.project.name ? { ...r, project: { ...r.project, name } } : r;
-        });
-    }, [
-        repeatingSearchResults,
-        repeatingSearchQuery,
-        repeating,
-        projectIdsBeingRemoved,
-        projects,
-        filters.order,
-        filters.year,
-    ]);
-    const currentRepeatingHasNext = repeatingSearchResults !== null ? repeatingSearchResults.hasNext : repeatingHasNext;
-    const currentLoadMoreRepeating =
-        repeatingSearchResults !== null ? handleSearchLoadMoreRepeating : handleLoadMoreRepeating;
+        const withProjectName = (item: PipelineRepeatingData): PipelineRepeatingData => {
+            const name = nameById.get(item.project.id);
+            return name !== undefined && name !== item.project.name
+                ? { ...item, project: { ...item.project, name } }
+                : item;
+        };
+        const matching = search.query
+            ? matchingRepeating(
+                  repeating,
+                  (item) =>
+                      keywords.length > 0 &&
+                      matchesChecklistSearch(
+                          keywords,
+                          repeatingPipelineSearchFields(withProjectName(item), import.meta.env.VITE_TIMEZONE),
+                      ),
+                  new Set(pendingRepeatingTempIdsRef.current),
+              )
+            : repeating;
+        const visible = matching.filter((item) => !projectIdsBeingRemoved.has(item.project.id)).map(withProjectName);
+        return sortNewestFirst(visible, filters.order);
+    }, [search.query, matchingRepeating, repeating, projectIdsBeingRemoved, projects, filters.order]);
+
+    const submitSearch = search.searchNow;
+    const searchRepeating = useCallback((term: string) => submitSearch(term, repeating), [submitSearch, repeating]);
+
+    const currentRepeatingHasNext = search.query ? search.result?.pagination.has_next : repeatingHasNext;
+    const currentLoadMoreRepeating = search.query ? search.loadMore : handleLoadMoreRepeating;
 
     return {
-        setRepeatingSearchQuery,
-        setRepeatingSearchResults,
+        searchRepeating,
         repeatingDialogOpen,
         setRepeatingDialogOpen,
         repeatingDialogMode,

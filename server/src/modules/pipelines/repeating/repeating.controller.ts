@@ -1,14 +1,9 @@
+import type { PipelineListQuery, PipelineSearchQuery } from 'modules/pipelines/pipelines.validation';
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
 import { emitNewRows } from 'modules/chainlists/timeline/timeline.emit';
 import { emitToAll } from 'core/emitter';
-import type {
-    RepeatingParam,
-    RepeatingCreateBody,
-    RepeatingListQuery,
-    RepeatingLimitCheckQuery,
-    RepeatingSearchQuery,
-} from './repeating.types';
+import type { RepeatingParam, RepeatingCreateBody, RepeatingLimitCheckQuery } from './repeating.types';
 import {
     endRepeating,
     fetchRepeating,
@@ -18,8 +13,8 @@ import {
 } from './repeating.service';
 
 export const listRepeating = async (req: Request, res: Response) => {
-    const { page } = req.query as unknown as RepeatingListQuery;
-    const result = await fetchRepeating(page, req.isWrite, req.user!.id);
+    const { page, order } = req.query as unknown as PipelineListQuery;
+    const result = await fetchRepeating(page, req.isWrite === true, req.user!.id, order);
     return sendSuccess(res).data(result).send();
 };
 
@@ -30,8 +25,8 @@ export const checkRepeatingLimit = async (req: Request, res: Response) => {
 };
 
 export const searchRepeating = async (req: Request, res: Response) => {
-    const { q, page, order, year } = req.query as unknown as RepeatingSearchQuery;
-    const result = await queryRepeating(q, page, order, year ?? null, req.isWrite, req.user!.id);
+    const { q, page, order } = req.query as unknown as PipelineSearchQuery;
+    const result = await queryRepeating(q, page, order, req.isWrite === true, req.user!.id);
     return sendSuccess(res).data(result).send();
 };
 

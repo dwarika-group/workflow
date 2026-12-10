@@ -9,7 +9,12 @@
 - Workspace automatically shows all pending steps across your accessible blueprints and linked projects.
 - Chainlists search matches quoted phrases, doer details, and dates, including a year such as `2026`.
 
+- Pipelines search supports quoted phrases, doer names, designations and departments, and date keywords including years. Repeating schedules can also be searched by frequency.
+
 ### Changed
+
+- Blueprint, Project and Repeating cards load as you scroll. The search bar arrows set the order for both lists and search results.
+- Leaderboard scores use Indian digit grouping, for example **1,00,000**.
 
 - Disputes and Discredits support quoted search, date keywords, and newest or oldest order in lists and searches. Scroll to load more.
 - Discredit cards show who issued the penalty and display values such as **-5 points**.
@@ -45,6 +50,8 @@
 - Repeating tasks wait until the next available day after leave or an office closure. Month-end dates follow the same rule, and duplicate occurrences are skipped.
 
 ### Removed
+
+- Removed the Pipelines year filter. Enter a year in search to find matching cards.
 
 - Removed the Leaderboard year filter. The sort icon stays visible with ranking fixed from highest to lowest.
 

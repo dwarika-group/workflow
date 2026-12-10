@@ -1,3 +1,4 @@
+import { iPipelineList, iPipelineSearch } from 'modules/pipelines/pipelines.validation';
 import { validate } from 'middleware/validation.middleware';
 import { safeRouter } from 'middleware/error.middleware';
 import { group } from 'middleware/group.middleware';
@@ -6,6 +7,7 @@ import { access } from 'middleware/token.middleware';
 import { permit } from 'middleware/permission.middleware';
 import {
     list,
+    options,
     search,
     create,
     modify,
@@ -28,7 +30,6 @@ import {
     iStepUpdate,
     iStepSwap,
     iStepMove,
-    iBlueprintSearch,
     iImport,
 } from './blueprints.validation';
 
@@ -38,8 +39,9 @@ router.use([csrf, access]);
 
 router.use(
     group('/blueprints', permit('PIPELINES', 'READ'), (r) => {
-        r.get('/list', list);
-        r.get('/search', search, [validate(iBlueprintSearch)]);
+        r.get('/list', list, [validate(iPipelineList)]);
+        r.get('/options', options);
+        r.get('/search', search, [validate(iPipelineSearch)]);
     }),
 );
 

@@ -25,7 +25,8 @@ export function VirtualizedMasonryGrid<T>({
     getKey,
     hasNextPage,
     onLoadMore,
-}: VirtualizedGridProps<T>) {
+    preserveColumnPlacement = true,
+}: VirtualizedGridProps<T> & { preserveColumnPlacement?: boolean }) {
     const fetchingRef = useRef(false);
     const isMobile = useIsCompactScreen();
     const gapPx = (isMobile ? APP_SPACING.xs : gap) * SPACING_UNIT_PX;
@@ -66,7 +67,7 @@ export function VirtualizedMasonryGrid<T>({
         items,
         columnCount,
         keyOf,
-        placement.columnCount === columnCount ? placement.byKey : undefined,
+        preserveColumnPlacement && placement.columnCount === columnCount ? placement.byKey : undefined,
     );
     if (placement.columnCount !== columnCount || !isSameMasonryPlacement(placement.byKey, deal.placement)) {
         setPlacement({ columnCount, byKey: deal.placement });

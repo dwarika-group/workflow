@@ -29,24 +29,11 @@ const repeatingCreateSchema = z
     });
 export const iRepeatingCreate: ValidationSchema = { schema: repeatingCreateSchema, type: 'body' };
 
-const repeatingListQuerySchema = z.object({ page: z.coerce.number().int().min(1).default(1) });
-export const iRepeatingListQuery: ValidationSchema = { schema: repeatingListQuerySchema, type: 'query' };
-
 const repeatingLimitCheckSchema = z.object({
     project_id: z.string().cuid(),
     frequency: REPEATING_FREQUENCY_ENUM,
 });
 export const iRepeatingLimitCheck: ValidationSchema = { schema: repeatingLimitCheckSchema, type: 'query' };
 
-const repeatingSearchQuerySchema = z.object({
-    q: z.string().min(1).max(50),
-    page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
-});
-export const iRepeatingSearchQuery: ValidationSchema = { schema: repeatingSearchQuerySchema, type: 'query' };
-
 export type RepeatingCreateBody = z.infer<typeof repeatingCreateSchema>;
-export type RepeatingListQuery = z.infer<typeof repeatingListQuerySchema>;
 export type RepeatingLimitCheckQuery = z.infer<typeof repeatingLimitCheckSchema>;
-export type RepeatingSearchQuery = z.infer<typeof repeatingSearchQuerySchema>;

@@ -603,6 +603,7 @@ const apiRegistry = {
         },
     },
     pipeline: {
+        blueprintOptions: { method: 'GET', path: '/pipelines/blueprints/options' },
         listBlueprints: { method: 'GET', path: '/pipelines/blueprints/list' },
         searchBlueprints: { method: 'GET', path: '/pipelines/blueprints/search' },
         createBlueprint: { method: 'POST', path: '/pipelines/blueprints/create' },

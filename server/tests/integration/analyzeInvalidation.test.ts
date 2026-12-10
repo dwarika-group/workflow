@@ -101,7 +101,7 @@ describe('analyze cache invalidation', () => {
         expect(after.received.total).toBe(before.received.total - 1);
 
         expect((await fetchProjects(1, false, emp!.id)).projects.map(({ id }) => id)).not.toContain(project.id);
-        const { projects } = await queryProjects('analyze', 1, 'NEWEST', null, false, other!.id);
+        const { projects } = await queryProjects('analyze', 1, 'NEWEST', false, other!.id);
         expect(projects.map(({ id }) => id)).toContain(project.id);
 
         await invalidateAnalyze(other!.id);

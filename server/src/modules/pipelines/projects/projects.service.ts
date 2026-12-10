@@ -5,8 +5,9 @@ import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
 import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
-import { matchesSearch, searchKeywords } from 'util/search.util';
-import { EMPTY_PAGE, paginateRows } from 'util/list.util';
+import { projectSearchFields } from 'util/pipelineSearch';
+import { TIMEZONE } from 'util/timezone.util';
+import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
 import { REDIS_TTL, PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from './projects.constants';
 import { invalidateBlueprint } from 'modules/pipelines/blueprints/blueprints.service';
 import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
@@ -98,29 +99,30 @@ export const fetchProjects = async (
     page: number = 1,
     isWrite: boolean = true,
     employeeId: string | null = null,
+    order: PipelineOrder = 'NEWEST',
 ): Promise<ProjectSearchResult> => {
-    const { items, pagination } = paginateRows(await visibleProjects(isWrite, employeeId), page, (project) => project);
+    const { items, pagination } = paginatePipelineRows(await visibleProjects(isWrite, employeeId), page, order);
     return { projects: items, pagination };
 };
 
 export const queryProjects = async (
     q: string,
-    page: number = 1,
-    order: string = 'NEWEST',
-    year: number | null = null,
-    isWrite: boolean = true,
-    employeeId: string | null = null,
+    page: number,
+    order: PipelineOrder,
+    isWrite: boolean,
+    employeeId: string | null,
 ): Promise<ProjectSearchResult> => {
-    const term = searchKeywords(q);
-    if (!term.length) return { projects: [], pagination: EMPTY_PAGE };
-
-    const matched = (await visibleProjects(isWrite, employeeId)).filter(
-        (project) =>
-            (!year || new Date(project.created_at).getUTCFullYear() === year) &&
-            matchesSearch(term, project.name, project.blueprint.name),
-    );
-    if (order === 'OLDEST') matched.reverse();
-    const { items, pagination } = paginateRows(matched, page, (project) => project);
+    const { items, pagination } = await searchPipelineRows({
+        revisionKeys: [PROJECT_LIST_REVISION_KEY],
+        isWrite,
+        employeeId,
+        q,
+        order,
+        page,
+        load: () => visibleProjects(isWrite, employeeId),
+        ids: (project) => [...project.doer_ids, ...project.doer_list],
+        fields: (row, findPerson) => projectSearchFields(row, TIMEZONE, findPerson),
+    });
     return { projects: items, pagination };
 };
 

@@ -10,6 +10,8 @@ import { useBlueprintItemRecordViewModel } from './BlueprintItemRecord.viewmodel
 export default function BlueprintItemRecord({
     items,
     canWrite = true,
+    hasNextPage,
+    onLoadMore,
     onModify,
     onModifyForm,
     onRemove,
@@ -91,6 +93,9 @@ export default function BlueprintItemRecord({
             />
             <VirtualizedMasonryGrid
                 items={items}
+                preserveColumnPlacement={false}
+                hasNextPage={hasNextPage}
+                onLoadMore={onLoadMore}
                 minItemWidth={BLUEPRINT_ITEM_GRID_MIN}
                 hasFab={canWrite}
                 getKey={(m: PipelineBlueprintData) => m.id}

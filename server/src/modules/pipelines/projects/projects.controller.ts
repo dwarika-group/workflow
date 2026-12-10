@@ -1,3 +1,4 @@
+import type { PipelineListQuery, PipelineSearchQuery } from 'modules/pipelines/pipelines.validation';
 import type { Request, Response } from 'express';
 import {
     fetchProjects,
@@ -8,25 +9,23 @@ import {
     deleteProject,
 } from './projects.service';
 import { sendSuccess } from 'util/response.util';
-import { parsePage } from 'util/list.util';
 import { emitToAll } from 'core/emitter';
 import type {
     ProjectParam,
-    SearchQuery,
     ProjectCreateBody,
     ProjectUpdateBody,
     ProjectFormSettingUpdateBody,
 } from './projects.types';
 
 export const listProjects = async (req: Request, res: Response) => {
-    const page = parsePage(req.query.page);
-    const result = await fetchProjects(page, req.isWrite, req.user!.id);
+    const { page, order } = req.query as unknown as PipelineListQuery;
+    const result = await fetchProjects(page, req.isWrite === true, req.user!.id, order);
     return sendSuccess(res).data(result).send();
 };
 
 export const searchProjects = async (req: Request, res: Response) => {
-    const { q, page, order, year } = req.query as unknown as SearchQuery;
-    const result = await queryProjects(q, page, order, year ?? null, req.isWrite, req.user!.id);
+    const { q, page, order } = req.query as unknown as PipelineSearchQuery;
+    const result = await queryProjects(q, page, order, req.isWrite === true, req.user!.id);
     return sendSuccess(res).data(result).send();
 };
 

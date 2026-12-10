@@ -1,3 +1,4 @@
+import type { CacheAsideListResult } from 'util/list.util';
 import type { shapeStep, shapeBlueprint } from './blueprints.view';
 import type { ShapedProject } from 'modules/pipelines/projects/projects.types';
 
@@ -14,7 +15,6 @@ export type {
     StepCreateBody,
     StepSwapBody,
     StepMoveBody,
-    BlueprintSearchQuery,
     ImportBody,
     ImportBlueprintItem,
     ImportStepItem,
@@ -24,11 +24,10 @@ export type ShapedStep = ReturnType<typeof shapeStep>;
 export type ShapedBlueprint = ReturnType<typeof shapeBlueprint>;
 
 export interface BlueprintListResult {
+    pagination: CacheAsideListResult<ShapedBlueprint>['pagination'];
     blueprints: ShapedBlueprint[];
 }
-export interface BlueprintSearchResult {
-    blueprints: ShapedBlueprint[];
-}
+export type BlueprintSearchResult = BlueprintListResult;
 export interface RemoveBlueprintResult {
     affectedBlueprints: ShapedBlueprint[];
 }

@@ -1,4 +1,6 @@
-import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
+import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
+import { blueprintSearchFields, projectSearchFields } from '@shared/pipeline-search';
+import { usePipelineSearch } from './usePipelineSearch';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { ChangeEvent } from 'react';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -54,8 +56,6 @@ import {
 } from 'features/pipelines/shared/utility/blueprintTransfer';
 import type { BlueprintExportFile } from 'features/pipelines/shared/utility/blueprintTransfer';
 import { PipelineService } from 'features/pipelines/shared/service/PipelineService';
-import { cacheRepeatingItems } from 'features/pipelines/repeating/series/Repeating.cache';
-import { RepeatingService } from 'features/pipelines/repeating/service/RepeatingService';
 import { readTabId } from 'utils/tabs';
 import {
     TABS,
@@ -68,20 +68,24 @@ import {
     withPendingNewProjects,
     withLiveBlueprintNames,
 } from './PipelinesLayout.model';
-import type {
-    StepDialogContext,
-    StepDialogMode,
-    DialogFormType,
-    ProjectSearchState,
-    BlueprintSearchState,
-} from './PipelinesLayout.types';
+import type { StepDialogContext, StepDialogMode, DialogFormType } from './PipelinesLayout.types';
 import { usePipelinesRepeating } from './usePipelinesRepeating';
 import { failureMessage } from 'services/apiClient';
+
+const searchBlueprintPage = async (...args: Parameters<typeof PipelineService.search>) => {
+    const { blueprints, pagination } = await PipelineService.search(...args);
+    return { items: blueprints, pagination };
+};
+
+const searchProjectPage = async (...args: Parameters<typeof PipelineService.searchProjects>) => {
+    const { projects, pagination } = await PipelineService.searchProjects(...args);
+    return { items: projects, pagination };
+};
 
 export function usePipelinesLayoutViewModel() {
     const { enqueue } = useToastContext();
     const appBar = useAppBar('PIPELINES');
-    const { query, filters, register, setHintText, setEnabled, setHistorySource, onSearch } = appBar.search;
+    const { query, filters, register, applyRegisteredConfig, setHistorySource, onSearch } = appBar.search;
     const { page } = useNavigationContext();
     const { canWrite, writeLocked } = useModuleMode('PIPELINES');
     const hasWriteAccess = useHasWriteAccess('PIPELINES');
@@ -156,8 +160,18 @@ export function usePipelinesLayoutViewModel() {
     const pendingTempIdsRef = useRef<string[]>([]);
     const importFileInputRef = useRef<HTMLInputElement>(null);
 
-    const [blueprintSearchResults, setBlueprintSearchResults] = useState<BlueprintSearchState | null>(null);
-    const [blueprintSearchQuery, setBlueprintSearchQuery] = useState('');
+    const blueprintSearch = usePipelineSearch(
+        searchBlueprintPage,
+        filters.order,
+        user?.id ?? null,
+        page === 'PIPELINES' && tab === 'BLUEPRINTS',
+        enqueue,
+    );
+    const blueprintSearchResults = blueprintSearch.result?.items;
+    const seedBlueprintSearch = blueprintSearch.seedSource;
+    const [blueprintList, setBlueprintList] = useState<{ page: number; hasNext: boolean; ids: Set<string> }>();
+    const [liveBlueprintIds, setLiveBlueprintIds] = useState<ReadonlySet<string>>(() => new Set());
+    const blueprintPageRequest = useRef(false);
 
     const [blueprintDialogOpen, setBlueprintDialogOpen] = useState(false);
     const blueprintDialogServerErrors = useContentDialogServerErrors();
@@ -202,8 +216,15 @@ export function usePipelinesLayoutViewModel() {
     const projectsFetchedRef = useRef(false);
     const pendingProjectTempIdsRef = useRef<string[]>([]);
 
-    const [projectSearchResults, setProjectSearchResults] = useState<ProjectSearchState | null>(null);
-    const [projectSearchQuery, setProjectSearchQuery] = useState('');
+    const projectSearch = usePipelineSearch(
+        searchProjectPage,
+        filters.order,
+        user?.id ?? null,
+        page === 'PIPELINES' && tab === 'PROJECTS',
+        enqueue,
+    );
+    const projectSearchResults = projectSearch.result?.items;
+    const seedProjectSearch = projectSearch.seedSource;
 
     const [projectDialogOpen, setProjectDialogOpen] = useState(false);
     const [modifyingProjectId, setModifyingProjectId] = useState<string | null>(null);
@@ -230,12 +251,15 @@ export function usePipelinesLayoutViewModel() {
         projects,
         projectIdsBeingRemoved,
         ownerIdRef,
+        ownerId: user?.id ?? null,
+        searchActive: tab === 'REPEATING',
+        mayViewBlueprint: (id: string) =>
+            hasWriteAccessRef.current || blueprintsRef.current.some((blueprint) => blueprint.id === id),
         markPending,
         clearPending,
         enqueue,
     });
-    const { setRepeatingSearchQuery, setRepeatingSearchResults, openCreateRepeating, forgetRepeatingOfProject } =
-        pipelinesRepeating;
+    const { searchRepeating, openCreateRepeating, forgetRepeatingOfProject } = pipelinesRepeating;
 
     useEffect(() => {
         if (!ownerIdRef.current) return;
@@ -383,117 +407,34 @@ export function usePipelinesLayoutViewModel() {
     if (page === 'PIPELINES') {
         register({
             searchEnabled: true,
-            filtersEnabled: true,
-            filtersPersistent: false,
+            orderToggle: { list: true, search: true },
             hint: activeTabConfig.hint,
         });
     }
 
     useEffect(() => {
         if (page !== 'PIPELINES') return;
-        setEnabled({ filter: { persistent: false } });
-        setHintText(activeTabConfig.hint);
+        applyRegisteredConfig();
         setHistorySource(tab);
         return () => setHistorySource(null);
-    }, [tab, activeTabConfig, page, setEnabled, setHintText, setHistorySource]);
+    }, [tab, page, applyRegisteredConfig, setHistorySource]);
 
-    onSearch((q, f) => {
-        const trimmed = q.trim();
-        const ownerId = ownerIdRef.current;
-
-        if (tab === 'BLUEPRINTS') {
-            if (!trimmed) {
-                setBlueprintSearchResults(null);
-                setBlueprintSearchQuery('');
-                return;
-            }
-            setBlueprintSearchQuery(trimmed);
-            PipelineService.search(trimmed, f.order, f.year)
-                .then((result) => {
-                    if (ownerIdRef.current !== ownerId) return;
-                    if (ownerId) void cacheBlueprints(ownerId, result.blueprints);
-                    setBlueprintSearchResults(result.blueprints);
-                })
-                .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
-            return;
-        }
-
-        if (tab === 'PROJECTS') {
-            if (!trimmed) {
-                setProjectSearchResults(null);
-                setProjectSearchQuery('');
-                return;
-            }
-            setProjectSearchQuery(trimmed);
-            PipelineService.searchProjects(trimmed, 1, f.order, f.year)
-                .then((result) => {
-                    if (ownerIdRef.current !== ownerId) return;
-                    if (ownerId) void cacheProjects(ownerId, result.projects);
-                    setProjectSearchResults({
-                        projects: result.projects,
-                        page: 1,
-                        hasNext: result.pagination.has_next,
-                    });
-                })
-                .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
-            return;
-        }
-
-        if (!trimmed) {
-            setRepeatingSearchResults(null);
-            setRepeatingSearchQuery('');
-            return;
-        }
-        setRepeatingSearchQuery(trimmed);
-        RepeatingService.search(trimmed, 1, f.order, f.year)
-            .then((result) => {
-                if (ownerIdRef.current !== ownerId) return;
-                if (ownerId) void cacheRepeatingItems(ownerId, result.repeating);
-                setRepeatingSearchResults({
-                    repeating: result.repeating,
-                    page: 1,
-                    hasNext: result.pagination.has_next,
-                });
-            })
-            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
+    const searchBlueprints = blueprintSearch.searchNow;
+    const searchProjects = projectSearch.searchNow;
+    onSearch((q) => {
+        const term = q.trim();
+        if (tab === 'BLUEPRINTS') searchBlueprints(term, blueprints);
+        if (tab === 'PROJECTS') searchProjects(term, projects);
+        if (tab === 'REPEATING') searchRepeating(term);
     });
 
     useEffect(() => {
-        if (!blueprintSearchQuery || page !== 'PIPELINES') return;
-        const ownerId = ownerIdRef.current;
-        PipelineService.search(blueprintSearchQuery, filters.order, filters.year)
-            .then((result) => {
-                if (ownerIdRef.current !== ownerId) return;
-                if (ownerId) void cacheBlueprints(ownerId, result.blueprints);
-                setBlueprintSearchResults(result.blueprints);
-            })
-            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filters.order, filters.year]);
-
-    useEffect(() => {
-        if (!projectSearchQuery || page !== 'PIPELINES') return;
-        const ownerId = ownerIdRef.current;
-        PipelineService.searchProjects(projectSearchQuery, 1, filters.order, filters.year)
-            .then((result) => {
-                if (ownerIdRef.current !== ownerId) return;
-                if (ownerId) void cacheProjects(ownerId, result.projects);
-                setProjectSearchResults({ projects: result.projects, page: 1, hasNext: result.pagination.has_next });
-            })
-            .catch((error) => enqueue({ message: failureMessage(error, 'Search request failed') }));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filters.order, filters.year]);
-
-    useEffect(() => {
         if (!query.trim()) {
-            setBlueprintSearchResults(null);
-            setBlueprintSearchQuery('');
-            setProjectSearchResults(null);
-            setProjectSearchQuery('');
-            setRepeatingSearchResults(null);
-            setRepeatingSearchQuery('');
+            searchBlueprints('');
+            searchProjects('');
+            searchRepeating('');
         }
-    }, [query, setRepeatingSearchResults, setRepeatingSearchQuery]);
+    }, [query, searchBlueprints, searchProjects, searchRepeating]);
 
     const reconnectTick = useSocketReconnectTick();
     useEffect(() => {
@@ -504,60 +445,120 @@ export function usePipelinesLayoutViewModel() {
     useEffect(() => {
         if (page !== 'PIPELINES' || fetchedRef.current) return;
         fetchedRef.current = true;
-        PipelineService.getList()
+        const owner = ownerIdRef.current;
+        PipelineService.getBlueprintOptions()
             .then((list) => {
+                if (ownerIdRef.current !== owner) return;
                 hasFreshBlueprintsRef.current = true;
+                seedBlueprintSearch(list);
                 const ordered = sortNewestFirst(list);
-                startTransition(() => setBlueprints((prev) => replaceByIdStable(prev, ordered, jsonEqual)));
+                startTransition(() =>
+                    setBlueprints((prev) =>
+                        replaceByIdStable(
+                            prev,
+                            mergeById(
+                                ordered,
+                                prev.filter((item) => isTempId(item.id)),
+                            ),
+                            jsonEqual,
+                        ),
+                    ),
+                );
                 if (ownerIdRef.current) void reconcileCachedBlueprints(ownerIdRef.current, list);
             })
             .catch((error) => enqueue({ message: failureMessage(error, 'Failed to load blueprints') }));
-    }, [page, enqueue, reconnectTick]);
+    }, [page, enqueue, reconnectTick, seedBlueprintSearch]);
+
+    const loadBlueprintPage = useCallback(
+        async (nextPage: number, active: () => boolean) => {
+            const owner = ownerIdRef.current;
+            const result = await PipelineService.getList(nextPage, filters.order);
+            if (!active() || ownerIdRef.current !== owner) return;
+            seedBlueprintSearch(result.blueprints);
+            const ids = result.blueprints.map(({ id }) => id);
+            setBlueprintList((prev) => ({
+                page: result.pagination.current_page,
+                hasNext: result.pagination.has_next,
+                ids: new Set([...(nextPage === 1 ? [] : (prev?.ids ?? [])), ...ids]),
+            }));
+            setBlueprints((prev) => mergeById(result.blueprints, prev));
+            if (owner && !hasFreshBlueprintsRef.current) void cacheBlueprints(owner, result.blueprints);
+        },
+        [filters.order, seedBlueprintSearch],
+    );
 
     useEffect(() => {
-        if (page !== 'PIPELINES' || projectsFetchedRef.current) return;
-        projectsFetchedRef.current = true;
+        if (page !== 'PIPELINES' || tab !== 'BLUEPRINTS') return;
+        let active = true;
+        void loadBlueprintPage(1, () => active).catch((error) => {
+            if (active) enqueue({ message: failureMessage(error, 'Failed to load blueprints') });
+        });
+        return () => {
+            active = false;
+        };
+    }, [page, tab, enqueue, reconnectTick, loadBlueprintPage]);
 
-        PipelineService.getProjects(1)
+    const currentListIdentity = useRef(filters.order);
+    useEffect(() => {
+        currentListIdentity.current = filters.order;
+    }, [filters.order]);
+
+    const handleLoadMoreBlueprints = async () => {
+        if (!blueprintList?.hasNext || blueprintPageRequest.current) return;
+        blueprintPageRequest.current = true;
+        try {
+            await loadBlueprintPage(blueprintList.page + 1, () => currentListIdentity.current === filters.order);
+        } finally {
+            blueprintPageRequest.current = false;
+        }
+    };
+
+    useEffect(() => {
+        if (page !== 'PIPELINES') return;
+        projectsFetchedRef.current = true;
+        const owner = ownerIdRef.current;
+        let active = true;
+        setProjectsHasNext(false);
+        PipelineService.getProjects(1, filters.order)
             .then((result) => {
+                if (!active || ownerIdRef.current !== owner) return;
                 hasFreshProjectsRef.current = true;
-                const ordered = sortNewestFirst(result.projects);
+                seedProjectSearch(result.projects);
                 startTransition(() => {
-                    setProjects((prev) => replaceByIdStable(prev, ordered, jsonEqual));
+                    setProjects((prev) =>
+                        replaceByIdStable(
+                            prev,
+                            mergeById(
+                                result.projects,
+                                prev.filter((project) => isTempId(project.id)),
+                            ),
+                            jsonEqual,
+                        ),
+                    );
                     setProjectsPage(result.pagination.current_page);
                     setProjectsHasNext(result.pagination.has_next);
                 });
-                if (ownerIdRef.current) void reconcileCachedProjects(ownerIdRef.current, result.projects);
+                if (owner) {
+                    if (result.pagination.has_next) void cacheProjects(owner, result.projects);
+                    else void reconcileCachedProjects(owner, result.projects);
+                }
             })
             .catch((error) => {
-                projectsFetchedRef.current = false;
-                enqueue({ message: failureMessage(error, 'Failed to load projects') });
+                if (active) enqueue({ message: failureMessage(error, 'Failed to load projects') });
             });
-    }, [page, enqueue, reconnectTick]);
+        return () => {
+            active = false;
+        };
+    }, [page, enqueue, reconnectTick, filters.order, seedProjectSearch]);
 
     const handleLoadMoreProjects = async () => {
         if (!projectsHasNext) return;
-        const result = await PipelineService.getProjects(projectsPage + 1);
+        const owner = ownerIdRef.current;
+        const result = await PipelineService.getProjects(projectsPage + 1, filters.order);
+        if (ownerIdRef.current !== owner || currentListIdentity.current !== filters.order) return;
+        seedProjectSearch(result.projects);
         applyPageResult(setProjects, setProjectsPage, setProjectsHasNext, result.projects, result.pagination, 'append');
-        if (ownerIdRef.current) void cacheProjects(ownerIdRef.current, result.projects);
-    };
-
-    const handleSearchLoadMoreProjects = async () => {
-        if (!projectSearchResults?.hasNext) return;
-        const nextPage = projectSearchResults.page + 1;
-        const ownerId = ownerIdRef.current;
-        const result = await PipelineService.searchProjects(projectSearchQuery, nextPage, filters.order, filters.year);
-        if (ownerIdRef.current !== ownerId) return;
-        if (ownerId) void cacheProjects(ownerId, result.projects);
-        setProjectSearchResults((prev) =>
-            !prev
-                ? prev
-                : {
-                      projects: mergeById(prev.projects, result.projects),
-                      page: result.pagination.current_page,
-                      hasNext: result.pagination.has_next,
-                  },
-        );
+        if (owner) void cacheProjects(owner, result.projects);
     };
 
     const markProjectPending = (projectId: string, blueprintId: string) => {
@@ -585,6 +586,10 @@ export function usePipelinesLayoutViewModel() {
         {
             'pipelines:blueprint:create': ({ blueprint }) => {
                 if (!fetchedRef.current) return;
+                const owner = ownerIdRef.current;
+                if (!hasWriteAccessRef.current && !blueprint.steps.some((step) => step.doer_ids.includes(owner ?? '')))
+                    return;
+                setLiveBlueprintIds((prev) => new Set([...prev, blueprint.id]));
                 const pendingTempIds = pendingTempIdsRef.current;
                 setBlueprints((prev) => {
                     if (prev.some((b) => b.id === blueprint.id)) return prev;
@@ -600,6 +605,16 @@ export function usePipelinesLayoutViewModel() {
             },
 
             'pipelines:blueprint:modify': ({ blueprint }) => {
+                const owner = ownerIdRef.current;
+                if (
+                    !hasWriteAccessRef.current &&
+                    !blueprint.steps.some((step) => step.doer_ids.includes(owner ?? ''))
+                ) {
+                    setBlueprints((prev) => prev.filter((b) => b.id !== blueprint.id));
+                    blueprintSearch.updateItems((items) => items.filter((b) => b.id !== blueprint.id));
+                    if (owner) void removeCachedBlueprint(owner, blueprint.id);
+                    return;
+                }
                 const withPendingSteps = (existing: PipelineBlueprintData): PipelineBlueprintData => {
                     const pendingSteps = existing.steps.filter((s) => s.id.startsWith('temp_step_'));
                     return pendingSteps.length > 0
@@ -614,14 +629,23 @@ export function usePipelinesLayoutViewModel() {
                         return next;
                     }),
                 );
-                setBlueprintSearchResults((prev) =>
-                    prev ? prev.map((b) => (b.id === blueprint.id ? withPendingSteps(b) : b)) : prev,
+                blueprintSearch.updateItems((items) =>
+                    items.map((b) => (b.id === blueprint.id ? withPendingSteps(b) : b)),
                 );
+                if (
+                    !hasWriteAccessRef.current &&
+                    fetchedRef.current &&
+                    !blueprintsRef.current.some((b) => b.id === blueprint.id)
+                ) {
+                    setLiveBlueprintIds((prev) => new Set([...prev, blueprint.id]));
+                    setBlueprints((prev) => (prev.some((b) => b.id === blueprint.id) ? prev : [...prev, blueprint]));
+                    if (owner) void cacheBlueprint(owner, blueprint);
+                }
             },
 
             'pipelines:blueprint:remove': ({ id }) => {
                 setBlueprints((prev) => prev.filter((b) => b.id !== id));
-                setBlueprintSearchResults((prev) => (prev ? prev.filter((b) => b.id !== id) : prev));
+                blueprintSearch.updateItems((items) => items.filter((b) => b.id !== id));
                 if (ownerIdRef.current) void removeCachedBlueprint(ownerIdRef.current, id);
             },
 
@@ -687,14 +711,11 @@ export function usePipelinesLayoutViewModel() {
                         return next;
                     }),
                 );
-                setBlueprintSearchResults((prev) =>
-                    prev ? prev.map((b) => (b.id === project.blueprint.id ? { ...b, has_projects: true } : b)) : prev,
+                blueprintSearch.updateItems((items) =>
+                    items.map((b) => (b.id === project.blueprint.id ? { ...b, has_projects: true } : b)),
                 );
                 if (!projectsFetchedRef.current) return;
-                const employeeId = ownerIdRef.current;
-                const blueprint = blueprintsRef.current.find((b) => b.id === project.blueprint.id);
-                const isDoer = !!employeeId && !!blueprint?.steps.some((s) => s.doer_ids.includes(employeeId));
-                if (!hasWriteAccessRef.current && !isDoer) return;
+                if (!hasWriteAccessRef.current && !project.doer_ids.includes(ownerIdRef.current ?? '')) return;
                 const pendingTempIds = pendingProjectTempIdsRef.current;
                 setProjects((prev) => {
                     if (prev.some((p) => p.id === project.id)) return prev;
@@ -712,18 +733,21 @@ export function usePipelinesLayoutViewModel() {
             },
 
             'pipelines:project:modify': ({ project }) => {
+                const owner = ownerIdRef.current;
+                if (!hasWriteAccessRef.current && !project.doer_ids.includes(owner ?? '')) {
+                    setProjects((prev) => prev.filter((p) => p.id !== project.id));
+                    projectSearch.updateItems((items) => items.filter((p) => p.id !== project.id));
+                    if (owner) void removeCachedProject(owner, project.id);
+                    return;
+                }
                 setProjects((prev) => prev.map((p) => (p.id === project.id ? project : p)));
-                setProjectSearchResults((prev) =>
-                    prev ? { ...prev, projects: prev.projects.map((p) => (p.id === project.id ? project : p)) } : prev,
-                );
+                projectSearch.updateItems((items) => items.map((p) => (p.id === project.id ? project : p)));
                 if (ownerIdRef.current) void cacheProject(ownerIdRef.current, project);
             },
 
             'pipelines:project:remove': ({ id, blueprint_id, has_projects }) => {
                 setProjects((prev) => prev.filter((p) => p.id !== id));
-                setProjectSearchResults((prev) =>
-                    prev ? { ...prev, projects: prev.projects.filter((p) => p.id !== id) } : prev,
-                );
+                projectSearch.updateItems((items) => items.filter((p) => p.id !== id));
                 setBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== blueprint_id) return b;
@@ -732,8 +756,8 @@ export function usePipelinesLayoutViewModel() {
                         return next;
                     }),
                 );
-                setBlueprintSearchResults((prev) =>
-                    prev ? prev.map((b) => (b.id === blueprint_id ? { ...b, has_projects } : b)) : prev,
+                blueprintSearch.updateItems((items) =>
+                    items.map((b) => (b.id === blueprint_id ? { ...b, has_projects } : b)),
                 );
                 if (ownerIdRef.current) void removeCachedProject(ownerIdRef.current, id);
             },
@@ -807,7 +831,7 @@ export function usePipelinesLayoutViewModel() {
     };
 
     const openModifyProject = (id: string) => {
-        const target = projects.find((p) => p.id === id) ?? projectSearchResults?.projects.find((p) => p.id === id);
+        const target = projects.find((p) => p.id === id) ?? projectSearchResults?.find((p) => p.id === id);
         if (!target) return;
         setModifyingProjectId(id);
         setModifyProjectDialogData(toModifyProjectPayload(target, employees));
@@ -959,6 +983,12 @@ export function usePipelinesLayoutViewModel() {
         if (!target) return;
 
         setBlueprints((prev) => prev.filter((b) => b.id !== id));
+        const searched = blueprintSearchResults?.some((b) => b.id === id);
+        blueprintSearch.updateItems((items) => items.filter((b) => b.id !== id));
+        const restoreBlueprint = () => {
+            setBlueprints((prev) => mergeById(prev, [target]));
+            if (searched) blueprintSearch.updateItems((items) => mergeById(items, [target]));
+        };
         const finishPreview = pipelinePreviewStore.stage(user?.id, { kind: 'blueprint', id, patch: null });
         markPending(
             id,
@@ -976,7 +1006,7 @@ export function usePipelinesLayoutViewModel() {
                         clearPending(id);
                     },
                     (err) => {
-                        setBlueprints((prev) => [target, ...prev]);
+                        restoreBlueprint();
                         finishPreview();
                         clearPending(id);
                         enqueue({
@@ -987,7 +1017,7 @@ export function usePipelinesLayoutViewModel() {
                 );
             },
             onUndo: () => {
-                setBlueprints((prev) => [target, ...prev]);
+                restoreBlueprint();
                 finishPreview();
                 clearPending(id);
             },
@@ -1044,7 +1074,7 @@ export function usePipelinesLayoutViewModel() {
     const handleModifyProject = (payload: ModifyProjectSavePayload) => {
         if (!modifyingProjectId) return;
         const id = modifyingProjectId;
-        const previous = projects.find((p) => p.id === id);
+        const previous = projects.find((p) => p.id === id) ?? projectSearchResults?.find((p) => p.id === id);
         if (!previous) return;
 
         const merged = {
@@ -1054,7 +1084,11 @@ export function usePipelinesLayoutViewModel() {
             doer_list: payload.doer_ids,
             updated_at: new Date().toISOString(),
         };
-        setProjects((prev) => prev.map((p) => (p.id === id ? merged : p)));
+        const updateProject = (project: PipelineProjectData) => {
+            setProjects((prev) => prev.map((p) => (p.id === id ? project : p)));
+            projectSearch.updateItems((items) => items.map((p) => (p.id === id ? project : p)));
+        };
+        updateProject(merged);
         const finishPreview = pipelinePreviewStore.stage(user?.id, {
             kind: 'project',
             id,
@@ -1080,7 +1114,7 @@ export function usePipelinesLayoutViewModel() {
                         clearPending(id);
                     },
                     (err) => {
-                        setProjects((prev) => prev.map((p) => (p.id === id ? previous : p)));
+                        updateProject(previous);
                         finishPreview();
                         clearPending(id);
                         modifyProjectDialogServerErrors.captureFailure(err);
@@ -1093,7 +1127,7 @@ export function usePipelinesLayoutViewModel() {
                 );
             },
             onUndo: () => {
-                setProjects((prev) => prev.map((p) => (p.id === id ? previous : p)));
+                updateProject(previous);
                 finishPreview();
                 clearPending(id);
             },
@@ -1237,12 +1271,15 @@ export function usePipelinesLayoutViewModel() {
     };
 
     const handleRemoveProject = (id: string) => {
-        const target = projects.find((p) => p.id === id);
+        const listed = projects.find((p) => p.id === id);
+        const searched = projectSearchResults?.find((p) => p.id === id);
+        const target = listed ?? searched;
         if (!target) return;
         const blueprintId = target.blueprint.id;
         const wasLastProject = !projects.some((p) => p.id !== id && p.blueprint.id === blueprintId);
 
         setProjects((prev) => prev.filter((p) => p.id !== id));
+        projectSearch.updateItems((items) => items.filter((p) => p.id !== id));
         if (wasLastProject)
             setBlueprints((prev) => prev.map((b) => (b.id === blueprintId ? { ...b, has_projects: false } : b)));
         const finishPreview = pipelinePreviewStore.stage(user?.id, { kind: 'project', id, patch: null });
@@ -1250,7 +1287,8 @@ export function usePipelinesLayoutViewModel() {
         markProjectPending(id, blueprintId);
 
         const restore = () => {
-            setProjects((prev) => [target, ...prev]);
+            if (listed) setProjects((prev) => mergeById(prev, [target]));
+            if (searched) projectSearch.updateItems((items) => mergeById(items, [target]));
             if (wasLastProject)
                 setBlueprints((prev) => prev.map((b) => (b.id === blueprintId ? { ...b, has_projects: true } : b)));
             finishPreview();
@@ -2144,35 +2182,70 @@ export function usePipelinesLayoutViewModel() {
         [pendingProjectsByBlueprint],
     );
 
-    const currentBlueprints = useMemo(() => {
-        if (blueprintSearchResults === null) return sortNewestFirst(blueprints);
-        const ordered = sortNewestFirst(
-            mergeById(blueprintSearchResults, blueprints).filter((b) => {
-                const keywords = searchKeywords(blueprintSearchQuery);
-                return (
-                    (!filters.year || new Date(b.created_at).getUTCFullYear() === filters.year) &&
-                    matchesSearch(keywords, b.name, b.description)
-                );
-            }),
-        );
-        return filters.order === 'OLDEST' ? ordered.reverse() : ordered;
-    }, [blueprintSearchResults, blueprintSearchQuery, blueprints, filters.order, filters.year]);
+    const employeeById = useMemo(() => new Map(employees.map((person) => [person.id, person])), [employees]);
+    const findPerson = useCallback((id: string) => employeeById.get(id), [employeeById]);
+    const availableBlueprints = useMemo(
+        () =>
+            blueprintList
+                ? blueprints.filter(
+                      (blueprint) =>
+                          blueprintList.ids.has(blueprint.id) ||
+                          liveBlueprintIds.has(blueprint.id) ||
+                          isTempId(blueprint.id),
+                  )
+                : blueprints,
+        [blueprintList, blueprints, liveBlueprintIds],
+    );
 
+    const matchingBlueprints = blueprintSearch.matchingItems;
+    const currentBlueprints = useMemo(() => {
+        const keywords = checklistSearchKeywords(blueprintSearch.query);
+        const timeZone = import.meta.env.VITE_TIMEZONE;
+        const matched = blueprintSearch.query
+            ? matchingBlueprints(
+                  blueprints,
+                  (blueprint) =>
+                      keywords.length > 0 &&
+                      matchesChecklistSearch(keywords, blueprintSearchFields(blueprint, timeZone, findPerson)),
+                  pendingIds,
+              )
+            : availableBlueprints;
+        return sortNewestFirst(matched, filters.order);
+    }, [
+        availableBlueprints,
+        blueprints,
+        blueprintSearch.query,
+        matchingBlueprints,
+        filters.order,
+        findPerson,
+        pendingIds,
+    ]);
+    const currentBlueprintsHasNext = blueprintSearch.query
+        ? blueprintSearch.result?.pagination.has_next
+        : blueprintList?.hasNext;
+    const currentLoadMoreBlueprints = blueprintSearch.query ? blueprintSearch.loadMore : handleLoadMoreBlueprints;
+
+    const matchingProjects = projectSearch.matchingItems;
     const currentProjects = useMemo(() => {
-        if (!projectSearchResults) return sortNewestFirst(projects);
-        const keywords = searchKeywords(projectSearchQuery);
-        const ordered = sortNewestFirst(
-            withLiveBlueprintNames(mergeById(projects, projectSearchResults.projects), blueprints).filter(
-                (p) =>
-                    (!filters.year || new Date(p.created_at).getUTCFullYear() === filters.year) &&
-                    matchesSearch(keywords, p.name, p.blueprint.name),
+        if (!projectSearch.query) return sortNewestFirst(projects, filters.order);
+        const keywords = checklistSearchKeywords(projectSearch.query);
+        const timeZone = import.meta.env.VITE_TIMEZONE;
+        return sortNewestFirst(
+            withLiveBlueprintNames(
+                matchingProjects(
+                    projects,
+                    (project) =>
+                        keywords.length > 0 &&
+                        matchesChecklistSearch(keywords, projectSearchFields(project, timeZone, findPerson)),
+                    pendingIds,
+                ),
+                blueprints,
             ),
+            filters.order,
         );
-        return filters.order === 'OLDEST' ? ordered.reverse() : ordered;
-    }, [projectSearchResults, projectSearchQuery, blueprints, projects, filters.order, filters.year]);
-    const currentProjectsHasNext = projectSearchResults !== null ? projectSearchResults.hasNext : projectsHasNext;
-    const currentLoadMoreProjects =
-        projectSearchResults !== null ? handleSearchLoadMoreProjects : handleLoadMoreProjects;
+    }, [matchingProjects, projectSearch.query, blueprints, projects, filters.order, findPerson, pendingIds]);
+    const currentProjectsHasNext = projectSearch.query ? projectSearch.result?.pagination.has_next : projectsHasNext;
+    const currentLoadMoreProjects = projectSearch.query ? projectSearch.loadMore : handleLoadMoreProjects;
 
     const blueprintDialogFormType: DialogFormType = modifyingBlueprintId ? 'modify' : 'create';
 
@@ -2202,7 +2275,7 @@ export function usePipelinesLayoutViewModel() {
             return modifyProjectDialogData;
         const target =
             projects.find((p) => p.id === modifyingProjectId) ??
-            projectSearchResults?.projects.find((p) => p.id === modifyingProjectId);
+            projectSearchResults?.find((p) => p.id === modifyingProjectId);
         return target ? toModifyProjectPayload(target, employees) : modifyProjectDialogData;
     }, [
         modifyProjectDialogOpen,
@@ -2328,6 +2401,8 @@ export function usePipelinesLayoutViewModel() {
         blueprintOptions,
         projectBlueprintOptions,
         currentBlueprints,
+        currentBlueprintsHasNext,
+        currentLoadMoreBlueprints,
         projects,
         visibleProjects,
         currentProjects,

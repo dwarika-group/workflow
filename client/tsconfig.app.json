@@ -22,6 +22,7 @@
         "paths": {
             "@shared/checklist-limits": ["../../server/src/util/checklistLimits"],
             "@shared/checklist-search": ["../../server/src/util/checklistSearch"],
+            "@shared/pipeline-search": ["../../server/src/util/pipelineSearch"],
             "@shared/chainlist-search": ["../../server/src/util/chainlistSearch"],
             "*": ["./*"]
         }

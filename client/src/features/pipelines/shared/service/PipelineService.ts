@@ -15,12 +15,12 @@ import type { PipelineProjectData } from 'features/pipelines/projects/series/Pro
 import type { PipelineRepeatingData } from 'features/pipelines/repeating/series/RepeatingItem.types';
 import type { BlueprintExportItem } from 'features/pipelines/shared/utility/blueprintTransfer';
 
-interface ListResponse {
+interface BlueprintOptionsResponse {
     blueprints: PipelineBlueprintData[];
 }
 
-interface BlueprintSearchResponse {
-    blueprints: PipelineBlueprintData[];
+interface BlueprintListResponse extends BlueprintOptionsResponse {
+    pagination: PaginationMeta;
 }
 
 interface BlueprintPayload {
@@ -86,32 +86,25 @@ interface ProjectUpdatePayload {
     doer_ids: string[];
 }
 
-const searchQuery = (q: string, page: number, order: 'NEWEST' | 'OLDEST', year: number | null) => {
-    const params = new URLSearchParams({ q, page: String(page), order });
-    if (year) params.set('year', String(year));
-    return params.toString();
-};
-
-const blueprintSearchQuery = (q: string, order: 'NEWEST' | 'OLDEST', year: number | null) => {
-    const params = new URLSearchParams({ q, order });
-    if (year) params.set('year', String(year));
-    return params.toString();
-};
-
 export const PipelineService = {
-    async getList(): Promise<PipelineBlueprintData[]> {
-        const res = await apiCall<ListResponse>(ApiEndpoint.pipeline.listBlueprints);
+    async getBlueprintOptions(): Promise<PipelineBlueprintData[]> {
+        const res = await apiCall<BlueprintOptionsResponse>(ApiEndpoint.pipeline.blueprintOptions);
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load blueprints');
         return res.data.blueprints;
     },
 
-    async search(
-        q: string,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
-    ): Promise<BlueprintSearchResponse> {
-        const res = await api.get<BlueprintSearchResponse>(
-            `${endpointPath(ApiEndpoint.pipeline.searchBlueprints)}?${blueprintSearchQuery(q, order, year)}`,
+    async getList(page: number, order: 'NEWEST' | 'OLDEST'): Promise<BlueprintListResponse> {
+        const res = await api.get<BlueprintListResponse>(
+            `${endpointPath(ApiEndpoint.pipeline.listBlueprints)}?page=${page}&order=${order}`,
+        );
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load blueprints');
+        return res.data;
+    },
+
+    async search(q: string, page: number, order: 'NEWEST' | 'OLDEST'): Promise<BlueprintListResponse> {
+        const params = new URLSearchParams({ q, page: String(page), order });
+        const res = await api.get<BlueprintListResponse>(
+            `${endpointPath(ApiEndpoint.pipeline.searchBlueprints)}?${params}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to search blueprints');
         return res.data;
@@ -254,22 +247,18 @@ export const PipelineService = {
         return res.data.steps;
     },
 
-    async getProjects(page = 1): Promise<ProjectListResponse> {
+    async getProjects(page: number, order: 'NEWEST' | 'OLDEST'): Promise<ProjectListResponse> {
         const res = await api.get<ProjectListResponse>(
-            `${endpointPath(ApiEndpoint.pipeline.listProjects)}?page=${page}`,
+            `${endpointPath(ApiEndpoint.pipeline.listProjects)}?page=${page}&order=${order}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load projects');
         return res.data;
     },
 
-    async searchProjects(
-        q: string,
-        page = 1,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
-    ): Promise<ProjectListResponse> {
+    async searchProjects(q: string, page: number, order: 'NEWEST' | 'OLDEST'): Promise<ProjectListResponse> {
+        const params = new URLSearchParams({ q, page: String(page), order });
         const res = await api.get<ProjectListResponse>(
-            `${endpointPath(ApiEndpoint.pipeline.searchProjects)}?${searchQuery(q, page, order, year)}`,
+            `${endpointPath(ApiEndpoint.pipeline.searchProjects)}?${params}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to search projects');
         return res.data;

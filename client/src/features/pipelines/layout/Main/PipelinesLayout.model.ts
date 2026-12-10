@@ -16,11 +16,15 @@ import type { ModifyProjectPayload } from 'features/pipelines/projects/dialog/Mo
 export const MAX_BLUEPRINTS = 100;
 export const MAX_STEPS_PER_BLUEPRINT = 100;
 
-export function sortNewestFirst<T extends { id: string; created_at: string }>(items: T[]): T[] {
+export function sortNewestFirst<T extends { id: string; created_at: string }>(
+    items: T[],
+    order: 'NEWEST' | 'OLDEST' = 'NEWEST',
+): T[] {
     const hasCreationDates = items.every((item) => item.created_at);
-    return [...items].sort(
+    const sorted = [...items].sort(
         (a, b) => (hasCreationDates ? b.created_at.localeCompare(a.created_at) : 0) || b.id.localeCompare(a.id),
     );
+    return order === 'OLDEST' ? sorted.reverse() : sorted;
 }
 
 export const TABS = [

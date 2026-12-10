@@ -75,11 +75,15 @@ export function useGuidebooksViewModel() {
                 ready,
             ]);
             if (requestId !== previewRequest.current) return;
-            const separator = key === 'CHECKLISTS' || key === 'CHAINLISTS' || key === 'PERFORMANCE' ? '/' : ' · ';
+            const separator =
+                key === 'CHECKLISTS' || key === 'CHAINLISTS' || key === 'PERFORMANCE' || key === 'PIPELINES'
+                    ? '/'
+                    : ' · ';
+            const sectionLabel = key === 'PIPELINES' && section?.id === 'BLUEPRINTS' ? 'Blueprint' : section?.label;
             setPreview({
                 ...meta,
                 itemId,
-                title: section ? `${meta.title}${separator}${section.label}` : meta.title,
+                title: sectionLabel ? `${meta.title}${separator}${sectionLabel}` : meta.title,
                 content,
             });
         } catch {

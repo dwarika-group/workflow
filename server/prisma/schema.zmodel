@@ -730,7 +730,7 @@ model PipelineBlueprint {
     linked_by_steps PipelineBlueprintStep[] @relation("ChainlistStepLink")
     project_form_settings PipelineProjectSetting[]
 
-    @@index([created_at])
+    @@index([created_at, id])
 
     @@allow('all', auth() != null)
 }
@@ -812,7 +812,7 @@ model PipelineProject {
     doer_list PipelineProjectDoer[]
     form_settings PipelineProjectSetting[]
 
-    @@index([created_at])
+    @@index([created_at, id])
     @@index([blueprint_id, created_at])
 
     @@allow('all', auth() != null)
@@ -933,7 +933,7 @@ model PipelineRepeating {
 
     @@index([blueprint_id, frequency])
     @@unique([project_id, frequency])
-    @@index([created_at])
+    @@index([created_at, id])
     @@index([starts_at])
 
     @@allow('all', auth() != null)

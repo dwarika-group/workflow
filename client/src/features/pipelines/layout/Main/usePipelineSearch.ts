@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { failureMessage } from 'services/apiClient';
-import { mergeById, type PaginationMeta } from 'utils/pagination';
+import { jsonEqual, mergeById, type PaginationMeta } from 'utils/pagination';
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 
 type Order = 'NEWEST' | 'OLDEST';
@@ -15,34 +15,43 @@ export function usePipelineSearch<T extends { id: string }>(
 ) {
     const [query, submit] = useState('');
     const [result, setResult] = useState<{ items: T[]; pagination: PaginationMeta } | null>(null);
-    const request = useRef<symbol | null>(null);
+    const baseline = useRef(new Map<string, T>());
+    const request = useRef<{ updates: ((items: T[]) => T[])[] } | null>(null);
 
-    const load = useCallback(async (page: number, term: string) => {
-        const token = Symbol();
-        request.current = token;
-        try {
-            const next = await search(term, page, order);
-            if (request.current !== token) return;
-            setResult((prev) => ({
-                items: page === 1 ? next.items : mergeById(prev?.items ?? [], next.items),
-                pagination: next.pagination,
-            }));
-        } catch (error) {
-            if (request.current === token) enqueue({ message: failureMessage(error, 'Search request failed') });
-        } finally {
-            if (request.current === token) request.current = null;
-        }
-    }, [enqueue, order, search]);
+    const load = useCallback(
+        async (page: number, term: string) => {
+            const token: NonNullable<typeof request.current> = { updates: [] };
+            request.current = token;
+            try {
+                const next = await search(term, page, order);
+                if (request.current !== token) return;
+                const incoming = token.updates.reduce((items, update) => update(items), next.items);
+                setResult((prev) => ({
+                    items: page === 1 ? incoming : mergeById(prev?.items ?? [], incoming),
+                    pagination: next.pagination,
+                }));
+            } catch (error) {
+                if (request.current === token) enqueue({ message: failureMessage(error, 'Search request failed') });
+            } finally {
+                if (request.current === token) request.current = null;
+            }
+        },
+        [enqueue, order, search],
+    );
 
-    const searchNow = (term: string) => {
-        request.current = null;
-        if (term !== query) {
-            setResult(null);
-            submit(term);
-        } else if (term && active) {
-            void load(1, term);
-        }
-    };
+    const searchNow = useCallback(
+        (term: string, source: T[] = []) => {
+            baseline.current = new Map(source.map((item) => [item.id, item]));
+            request.current = null;
+            if (term !== query) {
+                setResult(null);
+                submit(term);
+            } else if (term && active) {
+                void load(1, term);
+            }
+        },
+        [active, load, query],
+    );
 
     useEffect(() => {
         setResult(null);
@@ -52,14 +61,33 @@ export function usePipelineSearch<T extends { id: string }>(
         };
     }, [active, load, ownerId, query]);
 
-    const updateItems = (update: (items: T[]) => T[]) => {
+    const seedSource = useCallback((items: T[]) => {
+        for (const item of items) {
+            if (!baseline.current.has(item.id)) baseline.current.set(item.id, item);
+        }
+    }, []);
+
+    const updateItems = useCallback((update: (items: T[]) => T[]) => {
+        request.current?.updates.push(update);
         setResult((prev) => (prev ? { ...prev, items: update(prev.items) } : prev));
-    };
+    }, []);
+
+    const matchingItems = useCallback(
+        (source: T[], matches: (item: T) => boolean, pending?: ReadonlySet<string>) => {
+            const live = source.filter((item) => {
+                const previous = baseline.current.get(item.id);
+                return pending?.has(item.id) || !previous || (previous !== item && !jsonEqual(previous, item));
+            });
+            const liveIds = new Set(live.map(({ id }) => id));
+            return [...(result?.items ?? []).filter((item) => !liveIds.has(item.id)), ...live].filter(matches);
+        },
+        [result],
+    );
 
     const loadMore = async () => {
         if (request.current || !result?.pagination.has_next) return;
         await load(result.pagination.current_page + 1, query);
     };
 
-    return { query, searchNow, updateItems, result, loadMore };
+    return { query, searchNow, seedSource, updateItems, result, matchingItems, loadMore };
 }

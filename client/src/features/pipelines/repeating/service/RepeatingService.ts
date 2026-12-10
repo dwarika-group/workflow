@@ -13,12 +13,6 @@ interface RepeatingListResponse {
     pagination: PaginationMeta;
 }
 
-const searchQuery = (q: string, page: number, order: 'NEWEST' | 'OLDEST', year: number | null) => {
-    const params = new URLSearchParams({ q, page: String(page), order });
-    if (year) params.set('year', String(year));
-    return params.toString();
-};
-
 interface RepeatingLimitCheckResponse {
     limit_reached: boolean;
 }
@@ -37,22 +31,18 @@ interface RepeatingCreateResponse {
 }
 
 export const RepeatingService = {
-    async list(page = 1): Promise<RepeatingListResponse> {
+    async list(page: number, order: 'NEWEST' | 'OLDEST'): Promise<RepeatingListResponse> {
         const res = await api.get<RepeatingListResponse>(
-            `${endpointPath(ApiEndpoint.pipeline.listRepeating)}?page=${page}`,
+            `${endpointPath(ApiEndpoint.pipeline.listRepeating)}?page=${page}&order=${order}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load repeating chaintasks');
         return res.data;
     },
 
-    async search(
-        q: string,
-        page = 1,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-        year: number | null = null,
-    ): Promise<RepeatingListResponse> {
+    async search(q: string, page: number, order: 'NEWEST' | 'OLDEST'): Promise<RepeatingListResponse> {
+        const params = new URLSearchParams({ q, page: String(page), order });
         const res = await api.get<RepeatingListResponse>(
-            `${endpointPath(ApiEndpoint.pipeline.searchRepeating)}?${searchQuery(q, page, order, year)}`,
+            `${endpointPath(ApiEndpoint.pipeline.searchRepeating)}?${params}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to search repeating chaintasks');
         return res.data;

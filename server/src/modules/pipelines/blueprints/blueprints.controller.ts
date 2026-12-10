@@ -1,6 +1,8 @@
+import type { PipelineListQuery, PipelineSearchQuery } from 'modules/pipelines/pipelines.validation';
 import type { Request, Response } from 'express';
 import {
     listBlueprints,
+    listBlueprintOptions,
     searchBlueprints,
     createBlueprint,
     update,
@@ -18,7 +20,6 @@ import { emitToAll } from 'core/emitter';
 import type {
     BlueprintParam,
     StepParam,
-    BlueprintSearchQuery,
     CreateBody,
     UpdateBody,
     FormUpdateBody,
@@ -39,13 +40,19 @@ const emitAffectedProjects = (affectedProjects: ShapedProject[] | undefined) => 
 };
 
 export const list = async (req: Request, res: Response) => {
-    const result = await listBlueprints(req.isWrite, req.user!.id);
+    const { page, order } = req.query as unknown as PipelineListQuery;
+    const result = await listBlueprints(page, order, req.isWrite === true, req.user!.id);
+    return sendSuccess(res).data(result).send();
+};
+
+export const options = async (req: Request, res: Response) => {
+    const result = await listBlueprintOptions(req.isWrite === true, req.user!.id);
     return sendSuccess(res).data(result).send();
 };
 
 export const search = async (req: Request, res: Response) => {
-    const { q, order, year } = req.query as unknown as BlueprintSearchQuery;
-    const result = await searchBlueprints(q, order, year ?? null, req.isWrite, req.user!.id);
+    const { q, page, order } = req.query as unknown as PipelineSearchQuery;
+    const result = await searchBlueprints(q, page, order, req.isWrite === true, req.user!.id);
     return sendSuccess(res).data(result).send();
 };
 

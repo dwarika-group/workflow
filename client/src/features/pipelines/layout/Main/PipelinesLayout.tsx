@@ -81,6 +81,8 @@ export default function PipelinesLayout() {
         projectBlueprintOptions,
         blueprints,
         currentBlueprints,
+        currentBlueprintsHasNext,
+        currentLoadMoreBlueprints,
         visibleProjects,
         currentProjects,
         currentProjectsHasNext,
@@ -246,6 +248,8 @@ export default function PipelinesLayout() {
             {tab === 'BLUEPRINTS' && (
                 <BlueprintItemRecord
                     items={currentBlueprints}
+                    hasNextPage={currentBlueprintsHasNext}
+                    onLoadMore={currentLoadMoreBlueprints}
                     canWrite={canWrite}
                     onModify={openModifyBlueprint}
                     onModifyForm={openModifyForm}

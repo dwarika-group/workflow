@@ -1,7 +1,9 @@
+import { BLUEPRINTS_LIST_REVISION_KEY } from 'modules/pipelines/blueprints/blueprints.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, singleFlight, getCacheRevision, REDIS_TTL } from 'config/cache.config';
-import { matchesSearch, searchKeywords } from 'util/search.util';
-import { EMPTY_PAGE, paginateRows } from 'util/list.util';
+import { repeatingPipelineSearchFields } from 'util/pipelineSearch';
+import { TIMEZONE } from 'util/timezone.util';
+import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
 import { spawnRow, shapeNewRow } from 'modules/chainlists/timeline/timeline.service';
 import { refreshPublicForms } from 'modules/chainlists/chainlists.service';
 import { err } from 'util/errors.util';
@@ -27,7 +29,7 @@ import {
     touchRepeating,
 } from './repeating.model';
 import { shapeRepeating } from './repeating.view';
-import { findAccessibleBlueprintIds } from 'modules/pipelines/projects/projects.model';
+import { listBlueprintOptions } from 'modules/pipelines/blueprints/blueprints.service';
 import { REPEATING_LIST_KEY, REPEATING_LIST_REVISION_KEY } from './repeating.constants';
 
 const loadRepeating = async (): Promise<ShapedRepeating[]> => {
@@ -45,7 +47,8 @@ const loadRepeating = async (): Promise<ShapedRepeating[]> => {
 
 const visibleRepeating = async (isWrite: boolean, employeeId: string | null): Promise<ShapedRepeating[]> => {
     if (isWrite) return loadRepeating();
-    const allowedIds = new Set(await findAccessibleBlueprintIds(employeeId!));
+    const { blueprints } = await listBlueprintOptions(false, employeeId!);
+    const allowedIds = new Set(blueprints.map(({ id }) => id));
     if (allowedIds.size === 0) return [];
     return (await loadRepeating()).filter(({ blueprint }) => allowedIds.has(blueprint.id));
 };
@@ -54,9 +57,10 @@ export const fetchRepeating = async (
     page: number = 1,
     isWrite: boolean = true,
     employeeId: string | null = null,
+    order: PipelineOrder = 'NEWEST',
 ): Promise<RepeatingListResult> => {
     const rows = await visibleRepeating(isWrite, employeeId);
-    const { items, pagination } = paginateRows(rows, page, (row) => row);
+    const { items, pagination } = paginatePipelineRows(rows, page, order);
     return { repeating: items, pagination };
 };
 
@@ -64,29 +68,27 @@ export const verifyRepeatingLimit = async (
     projectId: string,
     frequency: RepeatingRow['frequency'],
 ): Promise<RepeatingLimitResult> => {
-    const count = await countRepeating(projectId, frequency);
-    return { limit_reached: count >= 1 };
+    const repeating = await loadRepeating();
+    return { limit_reached: repeating.some((row) => row.project.id === projectId && row.frequency === frequency) };
 };
-
-const matchesRepeatingTerm = (r: ReturnType<typeof shapeRepeating>, term: readonly string[]): boolean =>
-    matchesSearch(term, r.name, r.blueprint?.name, r.project?.name);
 
 export const queryRepeating = async (
     q: string,
-    page: number = 1,
-    order: string = 'NEWEST',
-    year: number | null = null,
-    isWrite: boolean = true,
-    employeeId: string | null = null,
+    page: number,
+    order: PipelineOrder,
+    isWrite: boolean,
+    employeeId: string | null,
 ): Promise<RepeatingListResult> => {
-    const term = searchKeywords(q);
-    if (!term.length) return { repeating: [], pagination: EMPTY_PAGE };
-
-    const matched = (await visibleRepeating(isWrite, employeeId)).filter(
-        (row) => (!year || new Date(row.starts_at).getUTCFullYear() === year) && matchesRepeatingTerm(row, term),
-    );
-    if (order === 'OLDEST') matched.reverse();
-    const { items, pagination } = paginateRows(matched, page, (row) => row);
+    const { items, pagination } = await searchPipelineRows({
+        revisionKeys: [REPEATING_LIST_REVISION_KEY, BLUEPRINTS_LIST_REVISION_KEY],
+        isWrite,
+        employeeId,
+        q,
+        order,
+        page,
+        load: () => visibleRepeating(isWrite, employeeId),
+        fields: (row) => repeatingPipelineSearchFields(row, TIMEZONE),
+    });
     return { repeating: items, pagination };
 };
 

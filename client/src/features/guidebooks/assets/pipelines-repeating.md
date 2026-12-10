@@ -49,6 +49,8 @@ More facts:
 
 ## Find an entry
 
-Type a term and press **Enter** to search by the rule name, project name or Blueprint name. Use **Filter results** to select the order or a year. The **Year** filter uses the rule’s start date.
+Search by schedule name, project or blueprint name, repeat frequency, start date or creation date. Press **Enter** to run the search. Every term must match. Use quotes for a phrase or type a year such as `2026`.
+
+Use the arrow in the search bar to switch between **Newest** and **Oldest** by creation date in the list and search. Scroll down to load more cards.
 
 Write access is required to make changes. The undo message lets you reverse a change before it is saved.

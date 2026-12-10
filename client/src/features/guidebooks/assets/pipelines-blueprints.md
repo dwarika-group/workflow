@@ -8,19 +8,19 @@ The Pipelines section has three tabs. The app remembers the tab you used last.
 | **Projects** | Create one or more live copies (instances) of a blueprint. Each project gets its own timeline of submissions in Chainlists. |
 | **Repeating** | Schedule a project to produce a new timeline entry by itself, again and again, at a chosen time of day. |
 
-**Search and filters**
+**Search and order**
 
-- The search bar's hint changes with the tab.
-- The filter options sort results **Newest** or **Oldest** first.
-- They also narrow results to a **Year**.
-  - For blueprints and projects, this is the year created.
-  - For repeating rules, this is the year of the start date.
+Type a search and press **Enter**. Every word must match somewhere on the same record. Use double quotes to keep a phrase together. For example, `"night shift" 2026` finds records that contain the phrase and the year.
+
+Use the arrow in the search bar to switch between **Newest** and **Oldest** by creation date. It works in the normal list and in search results. Scroll down to load more cards.
 
 | Tab | What search matches |
 | --- | --- |
-| Blueprints | The blueprint's name or description |
-| Projects | The project's name, or its blueprint's name |
-| Repeating | The rule's name, its project's name, or its blueprint's name |
+| Blueprints | Blueprint name, description, parent and step names, doer details and dates |
+| Projects | Project name, blueprint name, starting number, doer details and dates |
+| Repeating | Schedule name, project name, blueprint name, frequency and dates |
+
+Search for a doer by name, designation or department. Search dates by weekday, day of the month, month name or year.
 
 **Undo**
 

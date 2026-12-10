@@ -2,7 +2,6 @@ import type { shapeProject } from './projects.view';
 
 export type {
     ProjectParam,
-    SearchQuery,
     ProjectCreateItem,
     ProjectCreateBody,
     ProjectUpdateBody,

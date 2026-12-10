@@ -4,20 +4,11 @@ import { PROJECT_SELECT } from './projects.constants';
 
 export type ProjectRow = Prisma.PipelineProjectGetPayload<{ select: typeof PROJECT_SELECT }>;
 
-export const findAccessibleBlueprintIds = (employeeId: string): Promise<string[]> =>
-    prisma.pipelineBlueprintStep
-        .findMany({
-            where: { doers: { some: { doer_id: employeeId } } },
-            select: { blueprint_id: true },
-            distinct: ['blueprint_id'],
-        })
-        .then((rows) => rows.map((r) => r.blueprint_id));
-
 export const findProjects = (where: Prisma.PipelineProjectWhereInput, order: string): Promise<ProjectRow[]> =>
     prisma.pipelineProject.findMany({
         where,
         select: PROJECT_SELECT,
-        orderBy: { created_at: order === 'OLDEST' ? 'asc' : 'desc' },
+        orderBy: [{ created_at: order === 'OLDEST' ? 'asc' : 'desc' }, { id: order === 'OLDEST' ? 'asc' : 'desc' }],
     });
 
 export const findProjectsByIds = (ids: string[]): Promise<ProjectRow[]> =>

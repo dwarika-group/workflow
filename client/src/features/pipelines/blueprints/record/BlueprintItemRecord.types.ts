@@ -3,6 +3,8 @@ import type { PipelineBlueprintData, PipelineStep } from 'features/pipelines/blu
 export interface BlueprintItemRecordProps {
     items: PipelineBlueprintData[];
     canWrite?: boolean;
+    hasNextPage?: boolean;
+    onLoadMore?: () => Promise<void>;
     onModify: (id: string) => void;
     onModifyForm: (id: string) => void;
     onRemove: (id: string) => void;

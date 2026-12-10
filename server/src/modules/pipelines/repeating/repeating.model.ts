@@ -33,7 +33,7 @@ export const createRepeating = (data: Prisma.PipelineRepeatingUncheckedCreateInp
 export const findRepeating = (): Promise<RepeatingRow[]> =>
     prisma.pipelineRepeating.findMany({
         select: REPEATING_SELECT,
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
     });
 
 export const findRepeatingForDiscontinue = (id: string) =>

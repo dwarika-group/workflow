@@ -1,3 +1,4 @@
+import { iPipelineList, iPipelineSearch } from 'modules/pipelines/pipelines.validation';
 import { validate } from 'middleware/validation.middleware';
 import { safeRouter } from 'middleware/error.middleware';
 import { group } from 'middleware/group.middleware';
@@ -12,13 +13,7 @@ import {
     modifyProjectFormSetting,
     removeProject,
 } from './projects.controller';
-import {
-    iProjectParam,
-    iSearch,
-    iProjectCreate,
-    iProjectUpdate,
-    iProjectFormSettingUpdate,
-} from './projects.validation';
+import { iProjectParam, iProjectCreate, iProjectUpdate, iProjectFormSettingUpdate } from './projects.validation';
 
 const router = safeRouter();
 
@@ -26,8 +21,8 @@ router.use([csrf, access]);
 
 router.use(
     group('/projects', permit('PIPELINES', 'READ'), (r) => {
-        r.get('/list', listProjects);
-        r.get('/search', searchProjects, [validate(iSearch)]);
+        r.get('/list', listProjects, [validate(iPipelineList)]);
+        r.get('/search', searchProjects, [validate(iPipelineSearch)]);
     }),
 );
 

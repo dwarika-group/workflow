@@ -5,14 +5,6 @@ const paramSchema = z.object({ project_id: z.string().cuid() });
 export const iProjectParam: ValidationSchema = { schema: paramSchema, type: 'params' };
 export type ProjectParam = z.infer<typeof paramSchema>;
 
-const searchSchema = z.object({
-    q: z.string().min(1).max(50),
-    page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
-});
-export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' };
-
 const projectCreateItemSchema = z.object({
     blueprint_id: z.string().cuid(),
     name: z.string().min(1).max(100),
@@ -34,7 +26,6 @@ const projectFormSettingUpdateSchema = z.object({
 });
 export const iProjectFormSettingUpdate: ValidationSchema = { schema: projectFormSettingUpdateSchema, type: 'body' };
 
-export type SearchQuery = z.infer<typeof searchSchema>;
 export type ProjectCreateItem = z.infer<typeof projectCreateItemSchema>;
 export type ProjectCreateBody = z.infer<typeof projectCreateSchema>;
 export type ProjectUpdateBody = z.infer<typeof projectUpdateSchema>;

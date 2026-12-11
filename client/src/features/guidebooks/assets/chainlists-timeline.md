@@ -38,7 +38,7 @@ Good to know:
 - A project that is already open in another Timeline tab is not offered again.
 - The app remembers the last project you viewed in each Timeline tab.
 - Opening a populated Timeline closes the main menu and Note drawer. Returning to Workspace or an empty Timeline restores them if you did not manually change either drawer.
-- If that project is deleted, or you can no longer open it, its tab closes the next time it tries to load. A toast gives the reason, for example "Project could not be found.". The other tabs stay as they are.
+- If a project is deleted or you lose access, its tab closes when the app receives the update. The remaining projects keep their relative order.
 - It also remembers which linked-blueprint tab you had open. When you reopen the project, you return to the same tab, at the same horizontal scroll position. It does not reset to the main blueprint tab.
 - Timelines work only on a desktop-width screen. On a narrow (mobile) screen you see only Workspace (the **Workspace** guide).
 

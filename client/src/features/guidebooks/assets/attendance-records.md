@@ -5,7 +5,7 @@ Attendance has three tabs.
 | Tab | What it does |
 | --- | --- |
 | **Records** (everyone) | Shows the daily check-in and check-out history of an employee for one month. It also shows how each date is classed: worked, on leave, closed or absent. |
-| **Leaves** (everyone) | Shows the leave entries of the employee whose report is open in Records. The data is shared with Timetables, so leaves created here also appear there. |
+| **Leaves** (everyone) | Shows your own leave entries. The data is shared with Timetables, so leaves created here also appear there. |
 | **Devices** (only employees with write access to Attendance) | Manage the Bluetooth fingerprint devices that record check-ins. See the **Devices** guide. |
 
 The app remembers the tab you used last and opens it next time.
@@ -15,10 +15,10 @@ What you can do depends on your access:
 | With write access | Without write access |
 | --- | --- |
 | View records of any employee | View only your own records |
-| Manage leaves for any employee | View only your own leaves |
+| Manage your own leaves | Manage your own leaves |
 | Manage devices | Cannot see the Devices tab |
-| | Can add leaves for yourself |
-| | Cannot change or withdraw a leave afterwards (the **Leaves** guide) |
+
+Both access levels can add their own leaves and change or withdraw their own entries dated today or later. See the **Leaves** guide.
 
 # Chapter 2 — Records
 
@@ -40,6 +40,8 @@ The device list also has a **System** entry.
 The report remembers the device, employee, month and year on this device. A first visit starts with **System**, your own profile and the current month and year. Saving a report uses the selections shown in the dialog. With Read access, the employee stays set to you.
 
 Shortcut: in the Employees section, choose **Records** in an employee's options menu. This opens the tab on that employee for the current month.
+
+The Records tab displays dates in calendar order. Its search and sort controls are disabled.
 
 ## 2.2 Reading the Records
 

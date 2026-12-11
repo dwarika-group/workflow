@@ -29,6 +29,16 @@
 
 ### Changed
 
+- Notes select all within the current divider section.
+- New pasted lines use the saved note alignment.
+- The Note drawer opens with the main layout.
+- Guidebooks Basics lists Account, Note, Settings and Engineering in that order.
+- Guidebooks show submodule titles in Module/Submodule format.
+- The Timeline serial limit defaults to the highest loaded serial number plus one.
+- The Timeline date limit defaults to tomorrow.
+- Timetables lists public holidays from the current year and earlier.
+- Option-menu toggles respond without a loading indicator.
+
 - Broadcast lists include records across all years.
 - The sort arrow controls Broadcast list and search order.
 - Broadcast search uses the shared quoted phrase parser.
@@ -102,6 +112,13 @@
 
 ### Fixed
 
+- Timeline keeps one project picker tab when there is room for another project.
+- Closing a Timeline tab preserves the relative order of the remaining projects.
+- Blueprint backups can restore drafts with no steps.
+- Blueprint backups retain form options, location settings and step links.
+- Late Employees directory responses preserve newer socket updates.
+- Timetables applies live updates even when the affected record has not loaded yet.
+
 - The search bar always shows the sort arrow and disables it where sorting is unavailable.
 
 - Sign-in uses the same configured refresh lifetime for the token, cookies and Redis entry.
@@ -147,6 +164,8 @@
 - Duplicate occurrences are skipped.
 
 ### Removed
+
+- Removed the Attendance Devices time endpoint.
 
 - Removed the app-wide search filter dialog.
 - Removed the Broadcast year parameter from list and search APIs.

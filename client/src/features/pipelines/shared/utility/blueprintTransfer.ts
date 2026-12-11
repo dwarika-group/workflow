@@ -12,8 +12,15 @@ import type {
 import { getReachableBlueprints } from './blueprintReachability';
 import {
     validateForm,
+    isFormFieldList,
     backfillLegacyFieldBounds,
 } from 'features/pipelines/blueprints/dialog/Form/FormDesignerDialog.model';
+import {
+    NAME_MIN_CHARS,
+    NAME_MAX_CHARS,
+    DESCRIPTION_MIN_CHARS,
+    DESCRIPTION_MAX_CHARS,
+} from 'features/pipelines/blueprints/dialog/Blueprint/BlueprintDialog.model';
 import { MAX_BLUEPRINTS, MAX_STEPS_PER_BLUEPRINT } from 'features/pipelines/layout/Main/PipelinesLayout.model';
 
 export const BLUEPRINT_EXPORT_VERSION = 1;
@@ -69,12 +76,26 @@ export interface BlueprintExportFile {
     blueprints: BlueprintExportItem[];
 }
 
+export function getBlueprintExportFamily(rootId: string, blueprints: PipelineBlueprintData[]) {
+    const family = getReachableBlueprints(blueprints, rootId);
+    const ids = new Set(family.map(({ id }) => id));
+    if (!ids.has(rootId)) return null;
+    if (
+        family.some(({ steps }) =>
+            steps.some((step) => step.type === 'LINK' && !ids.has(step.link_blueprint?.id ?? '')),
+        )
+    )
+        return null;
+    return family;
+}
+
 export function buildBlueprintExport(
     rootId: string,
     blueprints: PipelineBlueprintData[],
     employees: Employee[],
 ): BlueprintExportFile {
-    const family = getReachableBlueprints(blueprints, rootId);
+    const family = getBlueprintExportFamily(rootId, blueprints);
+    if (!family) throw new Error('Could not load the full blueprint family.');
     const indexById = new Map(family.map((b, i) => [b.id, i]));
     const phoneById = new Map(employees.map((e) => [e.id, e.phone]));
 
@@ -163,7 +184,16 @@ export async function parseBlueprintImportFile(file: File): Promise<BlueprintExp
         throw new Error('File is not valid JSON.');
     }
     const blueprints = (parsed as Partial<BlueprintExportFile> | null)?.blueprints;
-    if (!Array.isArray(blueprints) || blueprints.length === 0 || !blueprints.every((b) => Array.isArray(b?.form))) {
+    if (
+        !Array.isArray(blueprints) ||
+        blueprints.length === 0 ||
+        !blueprints.every(
+            (blueprint) =>
+                isFormFieldList(blueprint?.form) &&
+                Array.isArray(blueprint.steps) &&
+                blueprint.steps.every((step) => step?.type === 'STEP' || step?.type === 'LINK'),
+        )
+    ) {
         throw new Error('Not a valid blueprint export.');
     }
     return parsed as BlueprintExportFile;
@@ -215,18 +245,22 @@ export function validateBlueprintImport(
 
     items.forEach((item, index) => {
         const prefix = `Blueprint ${index + 1}`;
-        if (typeof item.name !== 'string' || item.name.trim().length < 5 || item.name.length > 100) {
+        if (
+            typeof item.name !== 'string' ||
+            item.name.trim().length < NAME_MIN_CHARS ||
+            item.name.length > NAME_MAX_CHARS
+        ) {
             errors.push(`${prefix}: invalid name.`);
         }
         if (
             typeof item.description !== 'string' ||
-            item.description.trim().length < 10 ||
-            item.description.length > 250
+            item.description.trim().length < DESCRIPTION_MIN_CHARS ||
+            item.description.length > DESCRIPTION_MAX_CHARS
         ) {
             errors.push(`${prefix}: invalid description.`);
         }
-        if (!Array.isArray(item.steps) || item.steps.length === 0) {
-            errors.push(`${prefix}: no steps found.`);
+        if (!Array.isArray(item.steps)) {
+            errors.push(`${prefix}: invalid steps.`);
             return;
         }
         if (item.steps.length > MAX_STEPS_PER_BLUEPRINT) {
@@ -281,12 +315,11 @@ export function validateBlueprintImport(
                     errors.push(`${prefix}: links to itself.`);
                     return;
                 }
-                if (isReachable(index, step.link_index)) {
-                    errors.push(`${prefix}: already linked elsewhere.`);
+                if (graph.get(index)?.includes(step.link_index) || isReachable(step.link_index, index)) {
+                    errors.push(`${prefix}: duplicate link or circular reference.`);
                     return;
                 }
                 addEdge(index, step.link_index);
-                addEdge(step.link_index, index);
             } else {
                 if (!validateStepFormLinks(step.setting_form_submit)) {
                     errors.push(`${prefix}: invalid form links.`);

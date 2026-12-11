@@ -10,6 +10,12 @@ import type {
     PipelineStep,
     FormFieldConfig,
 } from 'features/pipelines/blueprints/series/BlueprintItem.types';
+import {
+    applyImportedForm,
+    buildFormExport,
+    parseFormImportFile,
+    validateForm,
+} from 'features/pipelines/blueprints/dialog/Form/FormDesignerDialog.model';
 import type { Employee } from 'providers/EmployeeProvider';
 
 vi.mock('components/FormEngine', () => import('components/FormEngine/FormEngine.model'));
@@ -137,6 +143,44 @@ const settingKeys = (s: PipelineStep) =>
     Object.keys(s).filter((key) => key.startsWith('setting_') || key === 'formula_data') as (keyof PipelineStep)[];
 
 describe('blueprint export', () => {
+    it('round-trips a draft blueprint and its form with location and 100 options', async () => {
+        const fields: FormFieldConfig[] = [
+            { label: 'Position', type: 'location', location_parts: { coordinates: true, city: false, area: true } },
+            {
+                label: 'Category',
+                type: 'options',
+                options: Array.from({ length: 100 }, (_, index) => `Category ${index + 1}`),
+                default: 'Category 100',
+            },
+        ];
+        const draft = { ...blueprint('draft', 'X', fields, []), description: 'x'.repeat(300) };
+        const backup = new File([JSON.stringify(buildBlueprintExport(draft.id, [draft], []))], 'draft.blueprint.json');
+        const imported = await parseBlueprintImportFile(backup);
+        expect(validateBlueprintImport(imported, [], [])).toEqual([]);
+        expect(imported.blueprints[0]).toMatchObject({
+            name: 'X',
+            description: draft.description,
+            steps: [],
+            form: fields,
+        });
+
+        const formFile = new File([JSON.stringify(buildFormExport(fields))], 'draft.form.json');
+        const importedForm = await parseFormImportFile(formFile);
+        const restored = applyImportedForm(importedForm.fields, [], false, false);
+        expect(restored).toEqual(fields);
+        expect(validateForm(restored, false, false).error).toBeUndefined();
+    });
+
+    it('rejects malformed rows when opening either backup file', async () => {
+        const formFile = new File([JSON.stringify({ fields: [null] })], 'invalid.form.json');
+        await expect(parseFormImportFile(formFile)).rejects.toThrow('Not a valid form export.');
+        const backup = new File(
+            [JSON.stringify({ blueprints: [{ form: [{ label: 'Name', type: 'text' }], steps: [null] }] })],
+            'invalid.blueprint.json',
+        );
+        await expect(parseBlueprintImportFile(backup)).rejects.toThrow('Not a valid blueprint export.');
+    });
+
     const file = buildBlueprintExport('main', [main, target], [DOER]);
     const [exportedMain] = file.blueprints;
 
@@ -177,6 +221,29 @@ describe('blueprint export', () => {
             setting_forward_uploads: false,
             formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
         });
+    });
+
+    it('requires all reachable blueprints and accepts branches that share a linked target', () => {
+        const form = [main.form[0]!];
+        const link = (parent: string, position: number, child: string) =>
+            step(parent, position, { type: 'LINK', link_blueprint: { id: child, name: child } });
+        const root = blueprint('root', 'Root', form, [link('root', 0, 'left'), link('root', 1, 'right')]);
+        const left = blueprint('left', 'Left', form, [link('left', 0, 'leaf')]);
+        const right = blueprint('right', 'Right', form, [link('right', 0, 'leaf')]);
+        const leaf = blueprint('leaf', 'Leaf', form, []);
+
+        expect(() => buildBlueprintExport(root.id, [root, left, right], [])).toThrow(
+            'Could not load the full blueprint family.',
+        );
+        const backup = buildBlueprintExport(root.id, [root, left, right, leaf], []);
+        expect(backup.blueprints.map(({ name }) => name)).toEqual(['Root', 'Left', 'Right', 'Leaf']);
+        expect(validateBlueprintImport(backup, [], [])).toEqual([]);
+
+        const cyclic = { ...leaf, steps: [link('leaf', 0, 'root')] };
+        const cyclicBackup = buildBlueprintExport(root.id, [root, left, right, cyclic], []);
+        expect(validateBlueprintImport(cyclicBackup, [], [])).toContain(
+            'Blueprint 4: duplicate link or circular reference.',
+        );
     });
 
     it('produces a file that passes the import checks', () => {

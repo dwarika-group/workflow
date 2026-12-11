@@ -4,7 +4,6 @@ import type { SocketChainlistProject } from 'services/socketClient';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { collectDescendantIds } from 'features/chainlists/workspace/series/WorkspaceView.model';
 
-export const DEFAULT_TIMELINE_TABS = 1;
 export const MAX_TIMELINE_TABS = Number(import.meta.env.VITE_MAX_TIMELINE_TABS);
 
 export const WORKSPACE_TAB_ID = 'WORKSPACE';
@@ -14,10 +13,39 @@ export const timelineTabId = (position: number): string => (position === 0 ? 'TI
 export const timelinePositionFromTabId = (id: string): number =>
     id === 'TIMELINE' ? 0 : Number(id.slice('TIMELINE_'.length));
 
+export function removeTimelineSlots(
+    slotOrder: number[],
+    droppedSlots: ReadonlySet<number>,
+    current: number,
+): { slotOrder: number[]; position: number } {
+    const remaining = slotOrder.filter((slot) => !droppedSlots.has(slot));
+    if (current < 0 || remaining.length === 0) return { slotOrder: remaining, position: -1 };
+    const activeSlot = slotOrder[current];
+    const activePosition = activeSlot === undefined ? -1 : remaining.indexOf(activeSlot);
+    if (activePosition !== -1) return { slotOrder: remaining, position: activePosition };
+    const previousCount = slotOrder.slice(0, current).filter((slot) => !droppedSlots.has(slot)).length;
+    return { slotOrder: remaining, position: Math.max(previousCount - 1, 0) };
+}
+
+export function timelineSlotsWithPicker(
+    slotOrder: number[],
+    selectedSlots: ReadonlySet<number>,
+    maxTabs: number,
+    activeSlot?: number,
+): number[] {
+    const selected = slotOrder.filter((slot) => selectedSlots.has(slot));
+    if (selected.length >= maxTabs) return selected;
+    const empty = slotOrder.filter((slot) => !selectedSlots.has(slot));
+    const picker = activeSlot !== undefined && empty.includes(activeSlot) ? activeSlot : empty[0];
+    const freeSlot =
+        picker ?? Array.from({ length: maxTabs }, (_, index) => index).find((slot) => !selectedSlots.has(slot));
+    return freeSlot === undefined ? selected : [...selected, freeSlot];
+}
+
 export function closeTimelineTab(slotOrder: number[], position: number): { slotOrder: number[]; position: number } {
-    const remaining = slotOrder.filter((_, i) => i !== position);
-    if (remaining.length === 0) return { slotOrder: [0], position: 0 };
-    return { slotOrder: remaining, position: Math.max(position - 1, 0) };
+    const slot = slotOrder[position];
+    if (slot === undefined) return { slotOrder, position };
+    return removeTimelineSlots(slotOrder, new Set([slot]), position);
 }
 
 export function dropTimelineTab(
@@ -25,12 +53,9 @@ export function dropTimelineTab(
     dropped: number,
     current: number,
 ): { slotOrder: number[]; position: number } {
-    if (dropped < 0 || dropped >= slotOrder.length || slotOrder.length <= 1) return { slotOrder, position: current };
-    if (dropped === current) return closeTimelineTab(slotOrder, dropped);
-    return {
-        slotOrder: slotOrder.filter((_, i) => i !== dropped),
-        position: current > dropped ? current - 1 : current,
-    };
+    const slot = slotOrder[dropped];
+    if (slot === undefined) return { slotOrder, position: current };
+    return removeTimelineSlots(slotOrder, new Set([slot]), current);
 }
 
 export const canSeeProject = (

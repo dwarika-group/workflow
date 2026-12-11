@@ -49,6 +49,7 @@ import { DEFAULT_FORM_TEMPLATE } from 'features/pipelines/blueprints/dialog/Form
 import { canLinkToBlueprint } from 'features/pipelines/shared/utility/blueprintReachability';
 import {
     buildBlueprintExport,
+    getBlueprintExportFamily,
     downloadBlueprintExport,
     parseBlueprintImportFile,
     validateBlueprintImport,
@@ -303,8 +304,13 @@ export function usePipelinesLayoutViewModel() {
         openPreviewList('Preview blueprint', target.parents);
     };
 
-    const handleExportBlueprint = (id: string) => {
-        downloadBlueprintExport(buildBlueprintExport(id, blueprints, employees));
+    const handleExportBlueprint = async (id: string) => {
+        try {
+            const family = getBlueprintExportFamily(id, blueprints) ?? (await PipelineService.getBlueprintOptions());
+            downloadBlueprintExport(buildBlueprintExport(id, family, employees));
+        } catch (error) {
+            enqueue({ message: failureMessage(error, 'Failed to export blueprint'), immediate: true });
+        }
     };
 
     const handleFabLongPress = () => {

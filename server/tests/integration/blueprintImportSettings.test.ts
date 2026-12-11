@@ -105,6 +105,59 @@ const importFile = (phone: string, tag: string) => [
 ];
 
 describe('blueprint import', () => {
+    it('stores a draft with no steps and preserves location and the full options list', async () => {
+        const form = [
+            { label: 'Position', type: 'location', location_parts: { coordinates: true, city: false, area: true } },
+            {
+                label: 'Category',
+                type: 'options',
+                options: Array.from({ length: 100 }, (_, index) => `Category ${index + 1}`),
+                default: 'Category 100',
+            },
+        ];
+        const draft = { name: 'X', description: 'x'.repeat(300), form, steps: [] };
+        const file = iImport.schema.parse([draft]) as Parameters<typeof importBlueprintFamily>[0];
+
+        const [created] = await importBlueprintFamily(file);
+        scope.track({ blueprintId: created!.id });
+        const stored = await prisma.pipelineBlueprint.findUniqueOrThrow({
+            where: { id: created!.id },
+            include: { steps: true },
+        });
+        expect(stored).toMatchObject(draft);
+    });
+
+    it('restores parallel branches with a shared target and rejects directed cycles', async () => {
+        const link = (link_index: number) => ({
+            type: 'LINK',
+            name: 'Link blueprint',
+            color: null,
+            link_index,
+        });
+        const drafts = [[link(1), link(2)], [link(3)], [link(3)], []].map((steps, index) => ({
+            name: `Branch ${index}`,
+            description: 'Linked blueprint for the shared target import',
+            form: [{ label: 'Name', type: 'text', min: 1, max: 100 }],
+            steps,
+        }));
+        const parse = (payload: typeof drafts) =>
+            iImport.schema.parse(payload) as Parameters<typeof importBlueprintFamily>[0];
+        const cyclic = drafts.map((draft, index) => (index === 3 ? { ...draft, steps: [link(0)] } : draft));
+        await expect(importBlueprintFamily(parse(cyclic))).rejects.toMatchObject({
+            code: 409,
+            message: 'Duplicate link or circular reference.',
+        });
+        const created = await importBlueprintFamily(parse(drafts));
+        created.forEach(({ id }) => scope.track({ blueprintId: id }));
+
+        const shared = created.find(({ name }) => name === 'Branch 3')!;
+        expect(
+            created
+                .filter(({ name }) => name === 'Branch 1' || name === 'Branch 2')
+                .map(({ steps }) => steps[0]!.link_blueprint?.id),
+        ).toEqual([shared.id, shared.id]);
+    });
+
     it('stores every step setting from the file, including the yes, no and skip jumps', async () => {
         const [doer] = await pickEmployees(1);
         const { phone } = await prisma.employee.findUniqueOrThrow({ where: { id: doer!.id }, select: { phone: true } });

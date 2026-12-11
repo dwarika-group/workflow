@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { closeTimelineTab, dropTimelineTab } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
+import {
+    closeTimelineTab,
+    dropTimelineTab,
+    removeTimelineSlots,
+    timelineSlotsWithPicker,
+} from 'features/chainlists/layout/Main/ChainlistsLayout.model';
 
 describe('closeTimelineTab', () => {
     it('falls back to the previous timeline when a middle one is closed', () => {
@@ -19,11 +24,11 @@ describe('closeTimelineTab', () => {
         expect(closeTimelineTab([0, 1, 2], 0)).toEqual({ slotOrder: [1, 2], position: 0 });
     });
 
-    it('keeps the default empty tab when the only timeline is closed', () => {
-        expect(closeTimelineTab([0], 0)).toEqual({ slotOrder: [0], position: 0 });
+    it('returns to Workspace when the only timeline is closed', () => {
+        expect(closeTimelineTab([0], 0)).toEqual({ slotOrder: [], position: -1 });
     });
 
-    it('lands on the empty tab only when nothing else is open', () => {
+    it('selects the next project after closing the first of two timelines', () => {
         expect(closeTimelineTab([0, 1], 0)).toEqual({ slotOrder: [1], position: 0 });
     });
 
@@ -53,9 +58,37 @@ describe('dropTimelineTab', () => {
         expect(dropTimelineTab([0, 1, 2], 1, -1)).toEqual({ slotOrder: [0, 2], position: -1 });
     });
 
-    it('never drops the last remaining tab, or a tab that is not there', () => {
-        expect(dropTimelineTab([0], 0, 0)).toEqual({ slotOrder: [0], position: 0 });
+    it('drops the last unavailable project and ignores nonexistent slots', () => {
+        expect(dropTimelineTab([0], 0, 0)).toEqual({ slotOrder: [], position: -1 });
         expect(dropTimelineTab([0, 1], 5, 0)).toEqual({ slotOrder: [0, 1], position: 0 });
         expect(dropTimelineTab([0, 1], -1, 1)).toEqual({ slotOrder: [0, 1], position: 1 });
+    });
+});
+
+describe('removing unavailable timelines together', () => {
+    it('preserves the active project as its position changes', () => {
+        expect(removeTimelineSlots([2, 0, 1], new Set([2, 0]), 2)).toEqual({ slotOrder: [1], position: 0 });
+    });
+
+    it('selects the nearest remaining previous project, or Workspace if none remain', () => {
+        expect(removeTimelineSlots([2, 0, 1], new Set([0, 1]), 2)).toEqual({ slotOrder: [2], position: 0 });
+        expect(removeTimelineSlots([2, 0], new Set([2, 0]), 0)).toEqual({ slotOrder: [], position: -1 });
+    });
+});
+
+describe('the spare Timeline tab', () => {
+    it('shows exactly one picker when all tabs are empty', () => {
+        expect(timelineSlotsWithPicker([0, 1, 2], new Set(), 3)).toEqual([0]);
+        expect(timelineSlotsWithPicker([0, 1, 2], new Set(), 3, 1)).toEqual([1]);
+    });
+
+    it('fills the gap after a middle project closes and puts the picker last', () => {
+        expect(timelineSlotsWithPicker([0, 2], new Set([0, 2]), 3)).toEqual([0, 2, 1]);
+    });
+
+    it('appends a picker after selecting a project, up to the tab limit', () => {
+        expect(timelineSlotsWithPicker([0], new Set([0]), 3)).toEqual([0, 1]);
+        expect(timelineSlotsWithPicker([0, 1], new Set([0, 1]), 3)).toEqual([0, 1, 2]);
+        expect(timelineSlotsWithPicker([0, 1, 2], new Set([0, 1, 2]), 3)).toEqual([0, 1, 2]);
     });
 });

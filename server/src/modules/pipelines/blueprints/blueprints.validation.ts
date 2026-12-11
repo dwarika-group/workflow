@@ -447,7 +447,7 @@ const importStepSchema = z
     });
 
 const importBlueprintItemSchema = createSchema.extend({
-    steps: z.array(importStepSchema).min(1).max(MAX_STEPS_PER_BLUEPRINT),
+    steps: z.array(importStepSchema).max(MAX_STEPS_PER_BLUEPRINT),
 });
 
 const importSchema = z.array(importBlueprintItemSchema).min(1).max(MAX_BLUEPRINTS);

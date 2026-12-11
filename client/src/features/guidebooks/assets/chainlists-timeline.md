@@ -21,7 +21,7 @@ A count badge on a tab shows what is waiting for you:
 About Timeline tabs:
 
 - On a desktop-width screen, you can keep up to three projects open at once, each in its own tab.
-- Once a second project is open, the tabs read **Timeline 1**, **Timeline 2** and **Timeline 3**.
+- Selected projects stay in order. When there is room, the final Timeline tab is empty so you can choose another project.
 - On a narrow (mobile) screen, the Timeline tabs are not available. Only **Workspace** is shown.
 
 # Chapter 2 — Selecting a Project
@@ -34,7 +34,7 @@ To open a project:
 Good to know:
 
 - Each Timeline tab shows one project at a time.
-- Once a project is loaded, the **+** button goes away. To switch, use **Select project** in the project card's options menu (Chapter 7).
+- Open the empty Timeline tab and tap **+** to choose another project. To replace the project in the current tab, use **Select project** in its options menu (Chapter 7).
 - A project that is already open in another Timeline tab is not offered again.
 - The app remembers the last project you viewed in each Timeline tab.
 - Opening a populated Timeline closes the main menu and Note drawer. Returning to Workspace or an empty Timeline restores them if you did not manually change either drawer.

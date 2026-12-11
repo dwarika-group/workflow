@@ -52,6 +52,7 @@ it('disables each selected item only until its delay and any request have finish
             { id: 'preview', label: 'Preview', fetchOnClick: true },
             { id: 'edit', label: 'Edit' },
             { id: 'remove', label: 'Remove' },
+            { id: 'reorder', label: 'Reorder', toggle: false },
         ],
         onClick,
     };
@@ -66,21 +67,27 @@ it('disables each selected item only until its delay and any request have finish
     };
     const click = (item: MenuItem['props']) => item.onClick({ currentTarget: props.anchor! });
 
+    click(render()[3]!);
+    expect(onClick).toHaveBeenCalledWith(props.items[3], expect.any(Promise));
+    expect(render()[3]!.disabled).toBeFalsy();
+    expect(vi.getTimerCount()).toBe(0);
+    onClick.mockClear();
+
     click(render()[0]!);
     expect(onClick).toHaveBeenCalledOnce();
-    expect(render().map((item) => !!item.disabled)).toEqual([true, false, false]);
+    expect(render().map((item) => !!item.disabled)).toEqual([true, false, false, false]);
 
     click(render()[1]!);
-    expect(render().map((item) => !!item.disabled)).toEqual([true, true, false]);
+    expect(render().map((item) => !!item.disabled)).toEqual([true, true, false, false]);
     await vi.advanceTimersByTimeAsync(499);
     expect(onClick).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(1);
     expect(onClick).toHaveBeenCalledTimes(2);
-    expect(render().map((item) => !!item.disabled)).toEqual([true, false, false]);
+    expect(render().map((item) => !!item.disabled)).toEqual([true, false, false, false]);
 
     resolveRequest();
     await vi.advanceTimersByTimeAsync(0);
-    expect(render().map((item) => !!item.disabled)).toEqual([false, false, false]);
+    expect(render().map((item) => !!item.disabled)).toEqual([false, false, false, false]);
 });
 
 it('delays opted-in submenu actions while keeping the selected item open', async () => {

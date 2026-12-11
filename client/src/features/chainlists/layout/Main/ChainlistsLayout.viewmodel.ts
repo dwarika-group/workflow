@@ -39,15 +39,14 @@ import { readTabId } from 'utils/tabs';
 import {
     buildTabs,
     canSeeProject,
-    DEFAULT_TIMELINE_TABS,
     MAX_TIMELINE_TABS,
     WORKSPACE_TAB,
     WORKSPACE_TAB_ID,
     ALL_TAB_IDS,
     timelineTabId,
     timelinePositionFromTabId,
-    closeTimelineTab,
-    dropTimelineTab,
+    removeTimelineSlots,
+    timelineSlotsWithPicker,
 } from './ChainlistsLayout.model';
 import { failureMessage } from 'services/apiClient';
 import { useTimelineNavigation } from './useTimelineNavigation';
@@ -76,23 +75,14 @@ export function useChainlistsLayoutViewModel() {
         [scoped],
     );
 
-    const [slotOrder, setSlotOrder] = useState<number[]>(() => {
-        if (!currentEmployeeId) return Array.from({ length: DEFAULT_TIMELINE_TABS }, (_, i) => i);
-        const restoredCount = restoreChainlistSlots(currentEmployeeId, MAX_TIMELINE_TABS).length;
-        if (restoredCount === 0) return Array.from({ length: DEFAULT_TIMELINE_TABS }, (_, i) => i);
-        const ids = Array.from({ length: restoredCount }, (_, i) => i);
-        return restoredCount < MAX_TIMELINE_TABS ? [...ids, restoredCount] : ids;
-    });
-    const initialProjectIdsRef = useRef<Record<number, string>>(
-        (() => {
-            if (!currentEmployeeId) return {};
-            const map: Record<number, string> = {};
-            restoreChainlistSlots(currentEmployeeId, MAX_TIMELINE_TABS).forEach((id, i) => {
-                map[i] = id;
-            });
-            return map;
-        })(),
+    const [initialProjects] = useState(() =>
+        currentEmployeeId ? restoreChainlistSlots(currentEmployeeId, MAX_TIMELINE_TABS) : [],
     );
+    const initialProjectIdsRef = useRef<Record<number, string>>({ ...initialProjects });
+    const [slotOrder, setSlotOrder] = useState<number[]>(() => {
+        const selected = initialProjects.map((_, index) => index);
+        return timelineSlotsWithPicker(selected, new Set(selected), MAX_TIMELINE_TABS);
+    });
     const consumedInitialSlotsRef = useRef<Set<number>>(new Set());
     useEffect(() => {
         keepChainlistSlots(false);
@@ -104,7 +94,7 @@ export function useChainlistsLayoutViewModel() {
     const isTimelineTab = tab !== WORKSPACE_TAB_ID;
 
     useEffect(() => {
-        if (!isDesktop && isTimelineTab) setTab(WORKSPACE_TAB_ID);
+        if (isTimelineTab && (!isDesktop || slotOrder.length === 0)) setTab(WORKSPACE_TAB_ID);
         else if (isTimelineTab && timelinePositionFromTabId(tab) >= slotOrder.length) {
             setTab(timelineTabId(slotOrder.length - 1));
         }
@@ -167,20 +157,6 @@ export function useChainlistsLayoutViewModel() {
         setWorkspaceState(state);
     }, []);
 
-    const autoExtendedFromLengthRef = useRef<number | null>(null);
-    useEffect(() => {
-        if (!isDesktop) return;
-        if (slotOrder.length >= MAX_TIMELINE_TABS) return;
-        const lastSlotIndex = slotOrder[slotOrder.length - 1];
-        if (!slotStates[lastSlotIndex]?.selectedProject) return;
-        if (autoExtendedFromLengthRef.current === slotOrder.length) return;
-        const nextIndex = Array.from({ length: MAX_TIMELINE_TABS }, (_, i) => i).find((i) => !slotOrder.includes(i));
-        if (nextIndex === undefined) return;
-        autoExtendedFromLengthRef.current = slotOrder.length;
-        setSlotOrder([...slotOrder, nextIndex]);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isDesktop, slotStates[slotOrder[slotOrder.length - 1]]?.selectedProject?.id, slotOrder]);
-
     const timelinePosition = Math.min(isTimelineTab ? timelinePositionFromTabId(tab) : -1, slotOrder.length - 1);
     const currentTimelineSlotIndex = isTimelineTab ? slotOrder[timelinePosition] : undefined;
     const currentTimelineState =
@@ -193,55 +169,97 @@ export function useChainlistsLayoutViewModel() {
     const timelinePositionRef = useRef(timelinePosition);
     timelinePositionRef.current = timelinePosition;
 
-    const otherSelectedProjectIds = useMemo(
-        () =>
-            new Set(
-                slotOrder
-                    .filter((_, i) => i !== timelinePosition)
-                    .map((idx) => slotStates[idx]?.selectedProject?.id)
-                    .filter((id): id is string => !!id),
-            ),
-        [slotOrder, slotStates, timelinePosition],
-    );
+    const timelineDialogProjects = useMemo(() => {
+        const otherProjectIds = new Set(
+            slotOrder
+                .filter((index) => index !== currentTimelineSlotIndex)
+                .map((index) => slotStates[index]?.selectedProjectId),
+        );
+        return projects.filter(({ id }) => !otherProjectIds.has(id));
+    }, [slotOrder, slotStates, currentTimelineSlotIndex, projects]);
 
-    const timelineDialogProjects = useMemo(
-        () => projects.filter((p) => !otherSelectedProjectIds.has(p.id)),
-        [projects, otherSelectedProjectIds],
+    const closeSlots = useCallback(
+        (indexes: number[]) => {
+            const currentOrder = slotOrderRef.current;
+            const closing = currentOrder.filter((index) => indexes.includes(index));
+            if (closing.length === 0) return;
+            const owner = ownerIdRef.current;
+            for (const index of closing) {
+                const projectId =
+                    slotStatesRef.current[index]?.selectedProjectId ?? initialProjectIdsRef.current[index];
+                if (owner && projectId) forgetChainlistProject(owner, projectId);
+                delete initialProjectIdsRef.current[index];
+            }
+            const current = timelinePositionRef.current;
+            const { slotOrder: remaining, position } = removeTimelineSlots(currentOrder, new Set(closing), current);
+            slotOrderRef.current = remaining;
+            timelinePositionRef.current = position;
+            setSlotStates((prev) => {
+                const next = { ...prev };
+                for (const index of closing) delete next[index];
+                return next;
+            });
+            setSlotOrder(remaining);
+            if (position !== current) {
+                const next = position < 0 ? WORKSPACE_TAB_ID : timelineTabId(position);
+                setTabState(next);
+                scoped.set(ScopedKey.tab.chainlist, next);
+            }
+        },
+        [scoped],
     );
-
-    const clearSlotStates = (indexes: number[]) => {
-        if (indexes.length === 0) return;
-        setSlotStates((prev) => {
-            const next = { ...prev };
-            for (const idx of indexes) delete next[idx];
-            return next;
-        });
-    };
 
     const handleCloseTimeline = () => {
-        if (currentTimelineSlotIndex !== undefined) {
-            timelineHandleRefs.current[currentTimelineSlotIndex]?.clearSelectedProject();
-        }
-        const closed = closeTimelineTab(slotOrder, timelinePosition);
-        const nextTab = timelineTabId(closed.position);
-        autoExtendedFromLengthRef.current = null;
-        if (currentTimelineSlotIndex !== undefined) clearSlotStates([currentTimelineSlotIndex]);
-        setSlotOrder(closed.slotOrder);
-        setTabState(nextTab);
-        scoped.set(ScopedKey.tab.chainlist, nextTab);
+        if (currentTimelineSlotIndex !== undefined) closeSlots([currentTimelineSlotIndex]);
     };
 
     useEffect(() => {
         if (isDesktop) return;
-        slotOrderRef.current.forEach((idx) => {
-            if (slotStatesRef.current[idx]?.selectedProject) timelineHandleRefs.current[idx]?.clearSelectedProject();
+        closeSlots(slotOrderRef.current);
+    }, [isDesktop, closeSlots]);
+
+    useEffect(() => {
+        if (!hasFreshProjectsRef.current) return;
+        const confirmedIds = new Set(confirmedProjects.map(({ id }) => id));
+        const unavailable = slotOrder.filter((index) => {
+            const state = slotStates[index];
+            const projectId = state ? state.selectedProjectId : initialProjectIdsRef.current[index];
+            return !!projectId && !confirmedIds.has(projectId) && !pendingIds.has(projectId);
         });
-        if (slotOrderRef.current.length > DEFAULT_TIMELINE_TABS) {
-            autoExtendedFromLengthRef.current = null;
-            clearSlotStates(slotOrderRef.current.filter((idx) => idx >= DEFAULT_TIMELINE_TABS));
-            setSlotOrder(Array.from({ length: DEFAULT_TIMELINE_TABS }, (_, i) => i));
+        closeSlots(unavailable);
+    }, [confirmedProjects, slotOrder, slotStates, pendingIds, closeSlots]);
+
+    useEffect(() => {
+        if (!isDesktop || slotOrderRef.current !== slotOrder) return;
+        const activePosition = timelinePositionRef.current;
+        const activeSlot = slotOrder[activePosition];
+        const selectedSlots = new Set(
+            slotOrder.filter((index) => {
+                const state = slotStates[index];
+                return state ? !!state.selectedProjectId : !!initialProjectIdsRef.current[index];
+            }),
+        );
+        const next = timelineSlotsWithPicker(slotOrder, selectedSlots, MAX_TIMELINE_TABS, activeSlot);
+        if (next.length === slotOrder.length && next.every((slot, position) => slot === slotOrder[position])) return;
+        const extras = slotOrder.filter((slot) => !next.includes(slot));
+        if (extras.length) {
+            for (const slot of extras) delete initialProjectIdsRef.current[slot];
+            setSlotStates((prev) => {
+                const remaining = { ...prev };
+                for (const slot of extras) delete remaining[slot];
+                return remaining;
+            });
         }
-    }, [isDesktop]);
+        setSlotOrder(next);
+        if (activeSlot !== undefined) {
+            const position = next.indexOf(activeSlot);
+            if (position !== activePosition) {
+                const nextTab = position < 0 ? WORKSPACE_TAB_ID : timelineTabId(position);
+                setTabState(nextTab);
+                scoped.set(ScopedKey.tab.chainlist, nextTab);
+            }
+        }
+    }, [isDesktop, slotOrder, slotStates, scoped]);
 
     const tabs = useMemo(() => buildTabs(slotOrder.length, isDesktop), [slotOrder.length, isDesktop]);
 
@@ -338,28 +356,15 @@ export function useChainlistsLayoutViewModel() {
             forgetChainlistProject(ownerIdRef.current, id);
         }
 
-        const currentSlotOrder = slotOrderRef.current;
-        const currentSlotStates = slotStatesRef.current;
-        const removedPosition =
-            slotIndex !== undefined
-                ? currentSlotOrder.indexOf(slotIndex)
-                : currentSlotOrder.findIndex((idx) => currentSlotStates[idx]?.selectedProjectId === id);
-        if (removedPosition === -1 || currentSlotOrder.length <= 1) return;
-        const currentPosition = timelinePositionRef.current;
-        const dropped = dropTimelineTab(currentSlotOrder, removedPosition, currentPosition);
-        autoExtendedFromLengthRef.current = null;
-        clearSlotStates([currentSlotOrder[removedPosition]!]);
-        setSlotOrder(dropped.slotOrder);
-        if (currentPosition === -1 || dropped.position === currentPosition) return;
-        const nextTab = timelineTabId(dropped.position);
-        setTabState(nextTab);
-        scoped.set(ScopedKey.tab.chainlist, nextTab);
+        const indexes = slotOrderRef.current.filter((index) => {
+            const state = slotStatesRef.current[index];
+            const selectedId = state ? state.selectedProjectId : initialProjectIdsRef.current[index];
+            return selectedId === id || (index === slotIndex && !selectedId);
+        });
+        closeSlots(indexes);
     };
 
-    const handleTimelineUnavailable = (slotIndex: number, id: string) => {
-        const shownId = slotStatesRef.current[slotIndex]?.selectedProject?.id;
-        removeProjectAndSlot(id, !shownId || shownId === id ? slotIndex : undefined);
-    };
+    const handleTimelineUnavailable = (slotIndex: number, id: string) => removeProjectAndSlot(id, slotIndex);
 
     useSocketEvents(
         {
@@ -495,11 +500,7 @@ export function useChainlistsLayoutViewModel() {
 
             'pipelines:project:remove': ({ id }) => {
                 optionsRevision.current++;
-                const index = slotOrderRef.current.find(
-                    (slot) => slotStatesRef.current[slot]?.selectedProjectId === id,
-                );
-                if (index !== undefined) timelineHandleRefs.current[index]?.clearSelectedProject();
-                removeProjectAndSlot(id, index);
+                removeProjectAndSlot(id);
             },
 
             'chainlists:project:access:granted': ({ project }) => {
@@ -516,10 +517,7 @@ export function useChainlistsLayoutViewModel() {
     );
 
     const handleFabClick = () => {
-        if (isTimelineTab) {
-            if (currentTimelineSlotIndex !== undefined)
-                timelineHandleRefs.current[currentTimelineSlotIndex]?.openDialog();
-        }
+        if (currentTimelineSlotIndex !== undefined) timelineHandleRefs.current[currentTimelineSlotIndex]?.openDialog();
     };
 
     const { handleSelectTab, handleSelectTimeline } = useTimelineNavigation({
@@ -536,8 +534,6 @@ export function useChainlistsLayoutViewModel() {
         scopeKey: `${currentEmployeeId}:${isDesktop}`,
     });
 
-    const noBlueprints = blueprints.length === 0;
-
     return {
         canWrite,
         writeLocked,
@@ -549,7 +545,7 @@ export function useChainlistsLayoutViewModel() {
         handleTimelineUnavailable,
         tabsWithBadges,
         handleFabClick,
-        noBlueprints,
+        noBlueprints: blueprints.length === 0,
         visibleProjects: projects,
         timelineDialogProjects,
         projects,

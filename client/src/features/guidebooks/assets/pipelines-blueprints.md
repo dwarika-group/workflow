@@ -98,7 +98,7 @@ If another blueprint links to this one:
 
 The whole family in the file is created together. It goes through the same undo-toast flow as any other creation.
 
-Blueprint backups keep the **Forward Uploads** setting. It starts off when you import an older backup that predates the setting.
+Blueprint backups can include drafts with no steps. They preserve form settings, including the location values and option choices, as well as **Form Submit** links and **Forward Uploads**. Forward Uploads starts off when an older backup omits it.
 
 The import is rejected outright, with a message explaining why, if:
 
@@ -106,7 +106,6 @@ The import is rejected outright, with a message explaining why, if:
   - name or description length;
   - step count;
   - step name length;
-  - it has no steps. Every blueprint needs at least one step. So a blueprint with none can be exported but not imported back;
 - the total would pass **100 blueprints**;
 - a Link step's target cannot be found inside the same file;
 - a Link step would create a cycle;

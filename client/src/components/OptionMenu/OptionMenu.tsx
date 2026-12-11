@@ -61,7 +61,7 @@ export default function OptionMenu({
 
     const selectItem = async (item: OptionMenuItem) => {
         if (!anchor || item.disabled || item.loading || isItemPending(item.id)) return;
-        if (nested && !delayNestedActions) {
+        if (item.toggle !== undefined || (nested && !delayNestedActions)) {
             await onClick(item, Promise.resolve());
             return;
         }

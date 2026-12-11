@@ -57,10 +57,7 @@ export function useTimelineSelection({
         }
 
         const project = projects.find((p) => p.id === selectedProjectId);
-        if (!project) {
-            if (projects.length > 0 && !pendingIds?.has(selectedProjectId)) setSelectedProjectId(null);
-            return;
-        }
+        if (!project) return;
 
         const visible = getVisibleBlueprints(project.blueprint.id);
         if (

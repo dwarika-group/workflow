@@ -262,15 +262,24 @@ export function validateForm(
         ) {
             return { error: `${prefix} "regex" must be 1 to ${REGEX_MAX_CHARS} characters.` };
         }
-        if (entry.error !== undefined && entry.error.length > ERROR_MAX_CHARS) {
-            return { error: `${prefix} "error" must be at most ${ERROR_MAX_CHARS} characters.` };
+        if (
+            entry.error !== undefined &&
+            (typeof entry.error !== 'string' || entry.error.length < 1 || entry.error.length > ERROR_MAX_CHARS)
+        ) {
+            return { error: `${prefix} "error" must be 1 to ${ERROR_MAX_CHARS} characters.` };
         }
-        if (entry.hint !== undefined && entry.hint.length > HINT_MAX_CHARS) {
-            return { error: `${prefix} "hint" must be at most ${HINT_MAX_CHARS} characters.` };
+        if (
+            entry.hint !== undefined &&
+            (typeof entry.hint !== 'string' || entry.hint.length < 1 || entry.hint.length > HINT_MAX_CHARS)
+        ) {
+            return { error: `${prefix} "hint" must be 1 to ${HINT_MAX_CHARS} characters.` };
         }
         if (
             entry.location_parts !== undefined &&
             (entry.type !== 'location' ||
+                !entry.location_parts ||
+                typeof entry.location_parts !== 'object' ||
+                Array.isArray(entry.location_parts) ||
                 !Object.values(entry.location_parts).some((enabled) => enabled === true) ||
                 Object.entries(entry.location_parts).some(
                     ([key, value]) => !['coordinates', 'city', 'area'].includes(key) || typeof value !== 'boolean',
@@ -286,8 +295,10 @@ export function validateForm(
         }
         if (
             Array.isArray(entry.options) &&
-            entry.options.some(
-                (option) => typeof option === 'string' && (option.length < 1 || option.length > OPTION_MAX_CHARS),
+            entry.options.some((option) =>
+                typeof option === 'string'
+                    ? option.length < 1 || option.length > OPTION_MAX_CHARS
+                    : !Number.isFinite(option),
             )
         ) {
             return { error: `${prefix} each option must be 1 to ${OPTION_MAX_CHARS} characters.` };
@@ -425,6 +436,14 @@ export function downloadFormExport(file: FormExportFile): void {
     URL.revokeObjectURL(url);
 }
 
+export function isFormFieldList(fields: unknown): fields is FormFieldConfig[] {
+    return (
+        Array.isArray(fields) &&
+        fields.length > 0 &&
+        fields.every((field) => typeof field?.label === 'string' && ALLOWED_TYPES.includes(field.type))
+    );
+}
+
 export async function parseFormImportFile(file: File): Promise<FormExportFile> {
     if (!file.name.endsWith(FORM_IMPORT_EXTENSION)) {
         throw new Error(`Please choose a "${FORM_IMPORT_EXTENSION}" file.`);
@@ -436,7 +455,7 @@ export async function parseFormImportFile(file: File): Promise<FormExportFile> {
         throw new Error('File is not valid JSON.');
     }
     const fields = (parsed as Partial<FormExportFile> | null)?.fields;
-    if (!Array.isArray(fields) || fields.length === 0) {
+    if (!isFormFieldList(fields)) {
         throw new Error('Not a valid form export.');
     }
     return parsed as FormExportFile;

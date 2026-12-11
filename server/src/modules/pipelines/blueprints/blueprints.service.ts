@@ -482,11 +482,10 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
             if (step.link_index >= items.length) throw err('Invalid link reference in payload.', 400);
             const from = String(index);
             const to = String(step.link_index);
-            if (isReachable(localGraph, from, to)) {
-                throw err('Blueprints are already linked together.', 409);
+            if (localGraph.get(from)?.includes(to) || isReachable(localGraph, to, from)) {
+                throw err('Duplicate link or circular reference.', 409);
             }
             addLocalEdge(from, to);
-            addLocalEdge(to, from);
         });
     });
 

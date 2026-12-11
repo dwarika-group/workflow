@@ -6,6 +6,8 @@ import { useModuleMode } from 'providers/AuthProvider';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useToastContext } from 'providers/ToastProvider';
 import { API_ORIGIN } from 'services/apiOrigin';
+import { failureMessage } from 'services/apiClient';
+import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import {
     FORM_PASSWORD_HEADER,
     FORM_PASSWORD_MAX_CHARS,
@@ -36,6 +38,8 @@ export function useFormSettingsDialogViewModel({
 >) {
     const [formSettingDraft, setFormSettingDraft] = useState(formSetting);
     const [keepLimitsOpen, setKeepLimitsOpen] = useState(false);
+    const [serialLimitLoading, setSerialLimitLoading] = useState(false);
+    const serialLimitRequest = useRef(0);
     const [showPassword, setShowPassword] = useState(false);
     const initialFormSettingRef = useRef(formSetting);
     const { enqueue } = useToastContext();
@@ -55,10 +59,14 @@ export function useFormSettingsDialogViewModel({
             setFormSettingDraft(formSetting);
             setShowPassword(false);
             setKeepLimitsOpen(false);
+            setSerialLimitLoading(false);
             initialFormSettingRef.current = formSetting;
         }
+        return () => {
+            serialLimitRequest.current++;
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen]);
+    }, [isOpen, projectId, blueprintId]);
 
     const basePath = `/chainlists/project/${projectId}/blueprint/${blueprintId}`;
     const link = `${window.location.origin}/form/${projectId}/${blueprintId}`;
@@ -98,20 +106,41 @@ export function useFormSettingsDialogViewModel({
         }));
     };
 
+    const today = zonedDayjs().startOf('day');
+    const earliestDateLimit = today.add(1, 'day');
     const limitsEnabled =
         keepLimitsOpen || formSettingDraft.serial_number_limit != null || !!formSettingDraft.date_limit;
-    const handleLimitsToggle = (checked: boolean) => {
+    const handleLimitsToggle = async (checked: boolean) => {
         if (!canEdit) return;
+        const request = ++serialLimitRequest.current;
         setKeepLimitsOpen(checked);
+        setSerialLimitLoading(checked);
         setFormSettingDraft((prev) => ({
             ...prev,
-            serial_number_limit: checked ? 1000 : null,
-            date_limit: null,
+            serial_number_limit: null,
+            date_limit: checked ? earliestDateLimit.format('YYYY-MM-DD') : null,
         }));
+        if (!checked) return;
+
+        try {
+            const serial = await ChainlistService.getFormLimitDefaults(projectId, blueprintId);
+            if (serialLimitRequest.current !== request || serial > 999_999) return;
+            setFormSettingDraft((prev) =>
+                prev.serial_number_limit == null ? { ...prev, serial_number_limit: serial } : prev,
+            );
+        } catch (error) {
+            if (serialLimitRequest.current === request) {
+                enqueue({ message: failureMessage(error, 'Failed to load the next serial number') });
+            }
+        } finally {
+            if (serialLimitRequest.current === request) setSerialLimitLoading(false);
+        }
     };
     const handleSerialLimitChange = (text: string) => {
         if (!canEdit) return;
         setKeepLimitsOpen(true);
+        serialLimitRequest.current++;
+        setSerialLimitLoading(false);
         const digits = text.replace(/\D/g, '').slice(0, 6);
         setFormSettingDraft((prev) => ({ ...prev, serial_number_limit: digits ? Number(digits) : null }));
     };
@@ -124,10 +153,10 @@ export function useFormSettingsDialogViewModel({
         }));
     };
     const dateLimit = formSettingDraft.date_limit;
-    const today = zonedDayjs().format('YYYY-MM-DD');
-    const earliestDateLimit = zonedDayjs().add(1, 'day').startOf('day');
     const dateLimitInvalid =
-        !!dateLimit && dateLimit !== initialFormSettingRef.current.date_limit && dateLimit <= today;
+        !!dateLimit &&
+        dateLimit !== initialFormSettingRef.current.date_limit &&
+        dateLimit <= today.format('YYYY-MM-DD');
 
     const limitsMissing = limitsEnabled && formSettingDraft.serial_number_limit == null && !dateLimit;
 
@@ -161,6 +190,7 @@ export function useFormSettingsDialogViewModel({
         handleToggle,
         limitsEnabled,
         limitsMissing,
+        serialLimitLoading,
         handleLimitsToggle,
         handleSerialLimitChange,
         handleDateLimitChange,

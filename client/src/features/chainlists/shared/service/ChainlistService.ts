@@ -46,6 +46,14 @@ export const ChainlistService = {
         );
     },
 
+    async getFormLimitDefaults(projectId: string, blueprintId: string): Promise<number> {
+        const res = await apiCall<{ next_serial_number: number }>(ApiEndpoint.chainlist.formLimitDefaults, {
+            params: { projectId, blueprintId },
+        });
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load the next serial number');
+        return res.data.next_serial_number;
+    },
+
     async updateProjectFormSetting(
         projectId: string,
         formSetting: Omit<ChainlistFormSetting, 'setting_password_protect_form'> & {

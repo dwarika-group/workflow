@@ -28,6 +28,7 @@ import {
     addTimelineRow,
     uploadPublicFormFiles,
     setProjectFormSetting,
+    getFormLimitDefaults,
     emitFormSettingChange,
     removeRowAttachment,
     resolveTaskSubmission,
@@ -82,6 +83,12 @@ export const uploadPublicFormFilesController = async (req: Request, res: Respons
         .message(type === 'document' ? 'Documents uploaded.' : 'Photos uploaded.')
         .data({ urls })
         .send();
+};
+
+export const showFormLimitDefaults = async (req: Request, res: Response) => {
+    const { project_id, blueprint_id } = req.params as unknown as ProjectBlueprintParam;
+    const defaults = await getFormLimitDefaults(project_id, blueprint_id, !!req.isWrite, req.user!.id);
+    return sendSuccess(res).data(defaults).send();
 };
 
 export const updateProjectFormSetting = async (req: Request, res: Response) => {

@@ -730,6 +730,35 @@ const buildTaskAttachmentShowUrl = (
     filename: string,
 ): string => `/api/v1/chainlists/project/${projectId}/task/${taskId}/upload/${type}/${filename}/show`;
 
+const resolveFormSettingTarget = async (
+    id: string,
+    blueprintId: string | null,
+    isWrite: boolean,
+    employeeId: string | null,
+) => {
+    const project = await findProjectBase(id);
+    if (!project) throw err('Project could not be found.', 404);
+
+    const targetBlueprintId = blueprintId ?? project.blueprint_id;
+    if (!(await isBlueprintReachable(project.blueprint_id, targetBlueprintId)))
+        throw err('Project could not be found.', 404);
+    if (!isWrite) await requireFamilyDoer(targetBlueprintId, employeeId!);
+
+    return { project, targetBlueprintId };
+};
+
+export const getFormLimitDefaults = async (
+    id: string,
+    blueprintId: string,
+    isWrite: boolean,
+    employeeId: string,
+): Promise<{ next_serial_number: number }> => {
+    const { project, targetBlueprintId } = await resolveFormSettingTarget(id, blueprintId, isWrite, employeeId);
+    const { _max } = await findLastSerialNumber(id, targetBlueprintId);
+    const startNumber = targetBlueprintId === project.blueprint_id ? project.start_number : null;
+    return { next_serial_number: Math.max(startNumber ?? 1, (_max.serial_number ?? 0) + 1) };
+};
+
 export const setProjectFormSetting = async (
     id: string,
     settings: ProjectFormSettingInput,
@@ -737,18 +766,7 @@ export const setProjectFormSetting = async (
     employeeId: string | null = null,
     blueprintId: string | null = null,
 ): Promise<{ project: ShapedProject; blueprint_id: string }> => {
-    const existing = await findProjectForUpdateCheck(id);
-    if (!existing) throw err('Project could not be found.', 404);
-
-    let targetBlueprintId = blueprintId;
-    if (targetBlueprintId && targetBlueprintId !== existing.blueprint_id) {
-        if (!(await isBlueprintReachable(existing.blueprint_id, targetBlueprintId)))
-            throw err('Project could not be found.', 404);
-    } else {
-        targetBlueprintId = existing.blueprint_id;
-    }
-
-    if (!isWrite) await requireFamilyDoer(targetBlueprintId, employeeId!);
+    const { targetBlueprintId } = await resolveFormSettingTarget(id, blueprintId, isWrite, employeeId);
 
     await upsertProjectFormSetting(id, targetBlueprintId, settings);
     const project = await findProjectById(id);

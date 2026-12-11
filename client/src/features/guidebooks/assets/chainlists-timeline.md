@@ -411,7 +411,7 @@ The dialog opens for the blueprint tab you are on. Each blueprint that has a for
 
 The response switches are independent. A form checks whether it accepts responses for the way you opened it, then checks its limits, then asks for its password if one is set.
 
-Turn on **Limit Responses** to close the form at a serial number, after a future date, or whichever comes first. The serial number starts at **#1000** and includes that submission. A **Date Limit** includes the selected day in the app’s time zone. Clear one field to use the other limit on its own.
+Turn on **Limit Responses** to close the form at a serial number, after a future date, or whichever comes first. The defaults are the form’s next serial number and tomorrow’s date. The serial number limit includes that submission. A **Date Limit** includes the selected day in the app’s time zone. Clear one field to use the other limit on its own.
 
 About **Password Protect Responses**:
 

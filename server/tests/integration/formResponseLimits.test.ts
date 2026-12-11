@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
-import { addTimelineRow, fetchPublicForm, requireAuthenticatedFormEntry } from 'modules/chainlists/chainlists.service';
+import {
+    addTimelineRow,
+    fetchPublicForm,
+    getFormLimitDefaults,
+    requireAuthenticatedFormEntry,
+} from 'modules/chainlists/chainlists.service';
 import { upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
 import { iFormUpdate } from 'modules/pipelines/blueprints/blueprints.validation';
 import { createScope, createBlueprint, createProject, pickEmployees } from '../fixtures';
@@ -31,6 +36,7 @@ const setup = async () => {
     return {
         projectId: project.id,
         blueprintId: blueprint.id,
+        doerId: doer!.id,
         setLimits: (patch: { serial_number_limit?: number | null; date_limit?: string | null }) =>
             upsertProjectFormSetting(project.id, blueprint.id, {
                 setting_internal_form_enabled: true,
@@ -41,6 +47,21 @@ const setup = async () => {
 };
 
 describe('Timeline form response limits', () => {
+    it('gets the next serial for form settings even with responses disabled', async () => {
+        const { projectId, blueprintId, doerId, setLimits } = await setup();
+        await prisma.pipelineProject.update({ where: { id: projectId }, data: { start_number: 42 } });
+        await expect(getFormLimitDefaults(projectId, blueprintId, false, doerId)).resolves.toEqual({
+            next_serial_number: 42,
+        });
+
+        await setLimits({});
+        const data = [{ label: 'Location', data: ['22.5726, 88.3639', 'Kolkata', 'Park Street'] }];
+        await addTimelineRow(projectId, data, blueprintId);
+        await expect(getFormLimitDefaults(projectId, blueprintId, true, doerId)).resolves.toEqual({
+            next_serial_number: 43,
+        });
+    });
+
     it('uses the serial number, blocks concurrent excess submissions and stores selected location columns', async () => {
         const { projectId, blueprintId, setLimits } = await setup();
         await setLimits({ serial_number_limit: 1 });

@@ -17,6 +17,7 @@ import {
     submitPublicForm,
     uploadPublicFormFilesController,
     updateProjectFormSetting,
+    showFormLimitDefaults,
     removeRowAttachmentController,
     resolveTask,
     chooseTaskDoer,
@@ -79,6 +80,9 @@ router.post('/timeline/project/:project_id/row/create', createTimelineRow, [
 
 router.use(
     group(permit('CHAINLISTS', 'READ'), (r) => {
+        r.get('/project/:project_id/blueprint/:blueprint_id/form/limit-defaults', showFormLimitDefaults, [
+            validate(iProjectBlueprintParam),
+        ]);
         r.put('/project/:project_id/form/setting', updateProjectFormSetting, [
             validate(iProjectParam),
             validate(iProjectFormSettingUpdate),

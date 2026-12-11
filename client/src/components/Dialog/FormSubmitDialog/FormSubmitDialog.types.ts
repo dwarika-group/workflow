@@ -26,6 +26,7 @@ export interface FormSubmitDialogProps extends FormSubmitTarget {
 
 export interface FormSubmitFieldsProps {
     form: FormFieldConfig[];
+    readOnly?: boolean;
     title: string;
     initialData?: RowFormFieldInput[] | null;
     prefill?: FormPrefill;

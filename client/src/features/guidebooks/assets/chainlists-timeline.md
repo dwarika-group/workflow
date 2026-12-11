@@ -409,7 +409,9 @@ The dialog opens for the blueprint tab you are on. Each blueprint that has a for
 | **Accept External Responses**  | Off by default. Allows opening the public form in a browser and sending responses through the public link or its API.                                                    |
 | **Password Protect Responses** | Off by default. Its text reads "Require users to enter a password to open and submit the form". When it is on, anyone opening or submitting the form needs its password. |
 
-The response switches are independent. A form checks the setting for the way you opened it, then asks for its password if responses are enabled and password protection is on.
+The response switches are independent. A form checks whether it accepts responses for the way you opened it, then checks its limits, then asks for its password if one is set.
+
+Turn on **Limit Responses** to close the form at a serial number, after a future date, or whichever comes first. The serial number starts at **#1000** and includes that submission. A deadline includes the selected day in the app’s time zone. Clear one field to use the other limit on its own.
 
 About **Password Protect Responses**:
 
@@ -421,7 +423,7 @@ About **Password Protect Responses**:
 When you save a change:
 
 - You see the undo toast "Form will be updated".
-- The change takes effect when its 30-second undo window closes (4.1).
+- You see the settings update in Timeline during the undo window. Once saved, open settings and submission forms refresh for other users.
 
 At the top of the dialog, above the toggles, you find what you need to share the form or connect it to another system.
 

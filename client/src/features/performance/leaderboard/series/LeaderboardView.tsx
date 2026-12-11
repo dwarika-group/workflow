@@ -1,15 +1,20 @@
-import { Box } from '@mui/material';
+import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { ContentCard } from 'components';
 import { VirtualizedGrid } from 'layouts';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { EMPLOYEE_ITEM_GRID_MIN } from 'features/employees/record/Main/EmployeeItemRecord.model';
 import { APP_SPACING } from 'config/theme';
+import { DESKTOP_BREAKPOINT, TOUCH_DEVICE_MEDIA_QUERY, useIsDesktop } from 'hooks/useResponsive';
 import type { LeaderboardEntry } from '../service/LeaderboardService';
 
 const scoreFormat = new Intl.NumberFormat('en-IN');
 
 export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
     const { getEmployeeById } = useEmployeeContext();
+    const isDesktop = useIsDesktop();
+    const isTouchDevice = useMediaQuery(TOUCH_DEVICE_MEDIA_QUERY);
+    const showPodium = isDesktop && !isTouchDevice;
+    const desktopWidth = useTheme().breakpoints.values[DESKTOP_BREAKPOINT];
     const renderCard = (entry: LeaderboardEntry, index: number, podium = false) => {
         const employee = getEmployeeById(entry.employee_id);
         return (
@@ -37,12 +42,16 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
             />
         );
     };
-    const podium = (
+    const podium = showPodium ? (
         <Box
             sx={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                 alignItems: 'end',
+                width: '100%',
+                maxWidth: (theme) => `calc(${3 * EMPLOYEE_ITEM_GRID_MIN}px + ${theme.spacing(4 * APP_SPACING.sm)})`,
+                boxSizing: 'border-box',
+                mx: 'auto',
                 gap: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
                 px: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
                 pt: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
@@ -53,15 +62,16 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
                 return entry ? renderCard(entry, index, true) : <Box key={index} />;
             })}
         </Box>
-    );
-    if (entries.length <= 3) return podium;
+    ) : undefined;
+    if (showPodium && entries.length <= 3) return podium;
+    const listOffset = showPodium ? 3 : 0;
     return (
         <VirtualizedGrid
             header={podium}
-            items={entries.slice(3)}
-            minItemWidth={EMPLOYEE_ITEM_GRID_MIN}
+            items={entries.slice(listOffset)}
+            minItemWidth={showPodium ? EMPLOYEE_ITEM_GRID_MIN : desktopWidth}
             getKey={(entry) => entry.employee_id}
-            renderItem={(entry, index) => renderCard(entry, index + 3)}
+            renderItem={(entry, index) => renderCard(entry, index + listOffset)}
         />
     );
 }

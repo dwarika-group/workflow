@@ -1,3 +1,4 @@
+import { DEFAULT_LOCATION_PARTS } from '@shared/form-location';
 import { toMinutes } from 'components/FormEngine/duration';
 import type { DurationUnit } from 'components/FormEngine/duration';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
@@ -20,6 +21,11 @@ export const FORM_SETTINGS = [
         name: 'Password Protect Responses',
         description: 'Require users to enter a password to open and submit the form',
     },
+    {
+        key: 'limitResponses',
+        name: 'Limit Responses',
+        description: 'Stop accepting responses at a serial number or after a date',
+    },
 ] as const satisfies readonly SettingDef[];
 
 export type FormSettingKey = (typeof FORM_SETTINGS)[number]['key'];
@@ -32,12 +38,14 @@ const keepEditOrTake = <K extends keyof ChainlistFormSetting>(
     draft: ChainlistFormSetting,
     previous: ChainlistFormSetting,
     incoming: ChainlistFormSetting,
-): ChainlistFormSetting[K] => (draft[key] === previous[key] ? incoming[key] : draft[key]);
+): ChainlistFormSetting[K] => ((draft[key] ?? null) === (previous[key] ?? null) ? incoming[key] : draft[key]);
 
 export const isFormSettingEdited = (draft: ChainlistFormSetting, baseline: ChainlistFormSetting): boolean =>
     draft.setting_internal_form_enabled !== baseline.setting_internal_form_enabled ||
     draft.setting_external_form_enabled !== baseline.setting_external_form_enabled ||
-    formPasswordOf(draft) !== formPasswordOf(baseline);
+    formPasswordOf(draft) !== formPasswordOf(baseline) ||
+    (draft.serial_number_limit ?? null) !== (baseline.serial_number_limit ?? null) ||
+    (draft.response_deadline ?? null) !== (baseline.response_deadline ?? null);
 
 export const rebaseFormSetting = (
     draft: ChainlistFormSetting,
@@ -46,6 +54,12 @@ export const rebaseFormSetting = (
 ): ChainlistFormSetting => ({
     setting_internal_form_enabled: keepEditOrTake('setting_internal_form_enabled', draft, previous, incoming),
     setting_external_form_enabled: keepEditOrTake('setting_external_form_enabled', draft, previous, incoming),
+    ...(incoming.serial_number_limit !== undefined || draft.serial_number_limit !== undefined
+        ? { serial_number_limit: keepEditOrTake('serial_number_limit', draft, previous, incoming) }
+        : {}),
+    ...(incoming.response_deadline !== undefined || draft.response_deadline !== undefined
+        ? { response_deadline: keepEditOrTake('response_deadline', draft, previous, incoming) }
+        : {}),
     setting_password_protect_form:
         formPasswordOf(draft) === formPasswordOf(previous) ? formPasswordOf(incoming) : formPasswordOf(draft),
 });
@@ -62,6 +76,14 @@ const exampleUploadUrls = (uploadBaseUrl: string, type: 'photo' | 'document', ex
     Array.from({ length: count }, () => `${uploadBaseUrl}/${type}/${exampleUploadFilename(ext)}/show`);
 
 const exampleFieldValue = (field: FormFieldConfig, uploadBaseUrl: string): string | string[] => {
+    if (field.type === 'location') {
+        const parts = field.location_parts ?? DEFAULT_LOCATION_PARTS;
+        return [
+            parts.coordinates ? '22.5726, 88.3639' : '',
+            parts.city ? 'Kolkata' : '',
+            parts.area ? 'Park Street' : '',
+        ];
+    }
     if (field.type === 'duration' && Array.isArray(field.default)) {
         const [unit, amount] = field.default;
         return String(toMinutes(unit as DurationUnit, Number(amount)));

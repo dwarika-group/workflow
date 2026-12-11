@@ -15,7 +15,6 @@ export function queueFormSubmission(
         onCommit: async () => {
             try {
                 await submission.commit();
-                enqueue({ message: 'Form submitted.', immediate: true });
             } catch (error) {
                 submission.rollback?.();
                 enqueue({ message: failureMessage(error, 'Failed to submit form'), immediate: true });

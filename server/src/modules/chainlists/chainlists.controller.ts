@@ -96,9 +96,7 @@ export const updateProjectFormSetting = async (req: Request, res: Response) => {
     );
     await emitFormSettingChange(project_id, targetBlueprintId, req.user!.id);
     if (targetBlueprintId === project.blueprint.id) {
-        const { broadcastProjectUpdate } = require('modules/pipelines/projects/projects.service') as {
-            broadcastProjectUpdate: (id: string) => Promise<void>;
-        };
+        const { broadcastProjectUpdate } = await import('modules/pipelines/projects/projects.service');
         await broadcastProjectUpdate(project_id);
     }
     return sendSuccess(res).message('Form setting updated.').data(project).send();

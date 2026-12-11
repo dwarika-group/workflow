@@ -825,8 +825,10 @@ model PipelineProjectSetting {
     blueprint_id String
     blueprint PipelineBlueprint @relation(fields: [blueprint_id], references: [id], onDelete: Cascade)
     password String? @db.VarChar(300)
+    serial_number_limit Int?
     name PipelineProjectSettingType
     status Boolean @default(false)
+    response_deadline DateTime? @db.Date
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
 

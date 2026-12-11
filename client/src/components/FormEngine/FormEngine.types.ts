@@ -1,9 +1,12 @@
-export type FormFieldType = 'text' | 'number' | 'options' | 'photos' | 'documents' | 'duration' | 'serial';
+import type { LocationParts } from '@shared/form-location';
+
+export type FormFieldType = 'text' | 'number' | 'options' | 'photos' | 'documents' | 'duration' | 'serial' | 'location';
 
 export interface FormFieldConfig {
     label: string;
     type: FormFieldType;
     required?: boolean;
+    location_parts?: LocationParts;
     decimal?: boolean;
     regex?: string;
     error?: string;

@@ -1,3 +1,4 @@
+import LocationIcon from '@mui/icons-material/LocationOnTwoTone';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { Box, CircularProgress, Stack, Typography } from '@mui/material';
@@ -31,6 +32,7 @@ const TOOLBAR_BUTTONS: { key: AppendableFieldType; label: string; icon: React.Re
     { key: 'text', label: 'Text', icon: <TextFieldsIcon fontSize="small" /> },
     { key: 'number', label: 'Number', icon: <NumbersIcon fontSize="small" /> },
     { key: 'options', label: 'Options', icon: <FormatAlignJustifyIcon fontSize="small" /> },
+    { key: 'location', label: 'Location', icon: <LocationIcon fontSize="small" /> },
     { key: 'photos', label: 'Photos', icon: <PhotosIcon fontSize="small" /> },
     { key: 'documents', label: 'Documents', icon: <DocumentIcon fontSize="small" /> },
 ];
@@ -41,6 +43,7 @@ const TYPE_LABEL: Record<FormFieldType, string> = {
     text: 'Text',
     number: 'Number',
     options: 'Options',
+    location: 'Location',
     photos: 'Photos',
     documents: 'Documents',
     duration: 'Duration',
@@ -563,7 +566,10 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
                                         mode === 'preview' ||
                                         (key === 'photos' && hasPhotos) ||
                                         (key === 'documents' && hasDocuments) ||
-                                        ((key === 'text' || key === 'number' || key === 'options') &&
+                                        ((key === 'text' ||
+                                            key === 'number' ||
+                                            key === 'options' ||
+                                            key === 'location') &&
                                             countedFieldCount(fields) >= MAX_FORM_FIELDS)
                                     }
                                     sx={TOOLBAR_ICON_BTN_SX}

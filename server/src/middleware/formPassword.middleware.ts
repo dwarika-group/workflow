@@ -1,8 +1,13 @@
+import { checkFormResponseLimit } from 'modules/chainlists/chainlists.service';
 import type { Request, Response, NextFunction } from 'express';
 import logger from 'util/logger.util';
 import { sendError } from 'util/response.util';
 import { isFormPasswordAccepted } from 'util/settings.util';
-import { findProjectFormSetting, findPublicFormNames } from 'modules/chainlists/timeline/timeline.model';
+import {
+    findProjectBase,
+    findProjectFormSetting,
+    findPublicFormNames,
+} from 'modules/chainlists/timeline/timeline.model';
 import { FORM_PASSWORD_HEADER } from 'modules/chainlists/timeline/timeline.constants';
 
 export const formPassword = async (req: Request, res: Response, next: NextFunction) => {
@@ -10,6 +15,15 @@ export const formPassword = async (req: Request, res: Response, next: NextFuncti
     const setting = await findProjectFormSetting(project_id, blueprint_id);
     if (!setting?.setting_external_form_enabled) {
         return sendError(res).message('Form is not accepting responses.').code(403).send();
+    }
+    if (setting.serial_number_limit != null || setting.response_deadline) {
+        const project = setting.serial_number_limit == null ? null : await findProjectBase(project_id);
+        await checkFormResponseLimit(
+            project_id,
+            blueprint_id,
+            setting,
+            project?.blueprint_id === blueprint_id ? project.start_number : null,
+        );
     }
     const expected = setting.setting_password_protect_form;
     const given = req.get(FORM_PASSWORD_HEADER) || null;

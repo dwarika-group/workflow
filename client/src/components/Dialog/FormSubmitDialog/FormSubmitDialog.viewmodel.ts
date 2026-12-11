@@ -70,7 +70,7 @@ export function useFormSubmitDialogViewModel({
         [],
     );
 
-    const handleChange = (index: number, value: string) => {
+    const handleChange = (index: number, value: FieldValue) => {
         setValues((prev) => prev.map((v, i) => (i === index ? value : v)));
         const message = validateFillField(form[index], value);
         setErrors((prev) => prev.map((e, i) => (i === index ? message : e)));

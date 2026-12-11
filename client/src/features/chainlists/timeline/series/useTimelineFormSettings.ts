@@ -1,3 +1,5 @@
+import { useAuthContext } from 'providers/AuthProvider';
+import { pipelinePreviewStore } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import { useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useIdSet } from 'hooks/useIdSet';
@@ -26,6 +28,7 @@ export function useTimelineFormSettings({
     setProjects: Dispatch<SetStateAction<ChainlistProjectData[]>>;
     enqueue: (opts: EnqueueOptions) => () => void;
 }) {
+    const { user } = useAuthContext();
     const [formSubmitDialogOpen, setFormSubmitDialogOpen] = useState(false);
     const [formSubmitInitialData, setFormSubmitInitialData] = useState<RowFormFieldInput[] | null>(null);
     const [formSettingsDialogOpen, setFormSettingsDialogOpen] = useState(false);
@@ -71,9 +74,26 @@ export function useTimelineFormSettings({
         const settingsUpdate = {
             ...formSetting,
             setting_password_protect_form: password === previous.setting_password_protect_form ? undefined : password,
+            serial_number_limit:
+                (formSetting.serial_number_limit ?? null) === (previous.serial_number_limit ?? null)
+                    ? undefined
+                    : (formSetting.serial_number_limit ?? null),
+            response_deadline:
+                (formSetting.response_deadline ?? null) === (previous.response_deadline ?? null)
+                    ? undefined
+                    : (formSetting.response_deadline ?? null),
         };
+        const clearPreview = pipelinePreviewStore.stage(user?.id, {
+            kind: 'formSetting',
+            id: projectId,
+            blueprintId,
+            setting: formSetting,
+        });
 
-        const clearPendingFormSetting = () => pendingFormSetting.remove(blueprintId);
+        const clearPendingFormSetting = () => {
+            clearPreview();
+            pendingFormSetting.remove(blueprintId);
+        };
         const clearFormSettingRestoreValue = () =>
             setFormSettingRestoreValues((prev) => {
                 if (!(blueprintId in prev)) return prev;

@@ -676,14 +676,17 @@ Use the five icon buttons at the left of the toolbar to append a new field.
 | Text | `text` | Text Input 1 (then 2, 3, …) |
 | Number | `number` | Number Input 1 (then 2, 3, …) |
 | Options | `options` | Option Input 1 (then 2, 3, …) |
+| Location | `location` | Location 1 (then 2, 3, …) |
 | Photos | `photos` | Upload Photos |
 | Documents | `documents` | Upload Docs |
 
-A new `options` field starts with the choices Apple, Banana and Cherry.
+A new `options` field starts with Apple, Banana and Cherry and can hold up to **100 choices**.
+
+A **Location** field takes one slot in a designer row. People can use their device’s current location to fill it. It records the area by default. In field settings, turn **Lat/Long**, **City** and **Area** on or off. Each enabled value appears in its own Timeline response column. The browser sends coordinates to the location lookup provider when it needs a city or area name.
 
 Limits:
 
-- A form can have up to **10** text/number/options fields combined. Their buttons are disabled once you reach it.
+- A form can have up to **10** text, number, options or location fields combined. Their buttons are disabled once you reach it.
 - Only **one** `photos` field and **one** `documents` field are allowed per form. Once one exists, its add button is disabled.
 
 Two more field types are never added by hand: `duration` (5.4) and `serial` (5.5). Both appear or disappear automatically, based on other settings.
@@ -731,7 +734,7 @@ Limits on some of these settings:
 
 | Field types | Row rule |
 | --- | --- |
-| `text`, `number`, `options` | Can be dragged into rows of up to **3** side by side |
+| `text`, `number`, `options`, `location` | Can be dragged into rows of up to **3** side by side |
 | `photos`, `documents`, `duration` | Always occupy a row by themselves |
 | `serial` | Starts out in a row of its own |
 
@@ -789,7 +792,7 @@ Both buttons show a spinner for a moment. Then the file downloads, or the import
 To keep the result valid, an import:
 
 - keeps only the first `photos` field and the first `documents` field;
-- keeps only the first 10 text/number/options fields;
+- keeps only the first 10 text, number, options or location fields;
 - renames a repeated label by adding a number (for example *Qty 1*);
 - spreads any row of more than 3 fields over new rows;
 - leaves this blueprint's automatic **Additional Duration** and **Serial Number** fields in place. It takes only a label or default from the file for them.

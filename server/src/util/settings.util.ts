@@ -28,9 +28,13 @@ export interface ProjectSettingRow {
     name: string;
     status: boolean;
     password?: string | null;
+    serial_number_limit?: number | null;
+    response_deadline?: Date | null;
 }
 
-export const PROJECT_SETTING_ROWS_SELECT = { select: { name: true, status: true, password: true } } as const;
+export const PROJECT_SETTING_ROWS_SELECT = {
+    select: { name: true, status: true, password: true, serial_number_limit: true, response_deadline: true },
+} as const;
 
 type StepValueName = 'FILE_UPLOAD' | 'YES_ACTION' | 'NO_ACTION' | 'SKIP_ACTION';
 type StepFlagName = Exclude<PipelineBlueprintStepSettingType, StepValueName>;
@@ -85,7 +89,11 @@ export const PROJECT_SETTING_NAMES = Object.keys(PROJECT_SETTING_KEYS) as Projec
 
 export type ProjectFlags = { [N in keyof typeof PROJECT_SETTING_KEYS as (typeof PROJECT_SETTING_KEYS)[N]]: boolean };
 
-export type ProjectFormSettings = ProjectFlags & { setting_password_protect_form: string | null };
+export type ProjectFormSettings = ProjectFlags & {
+    setting_password_protect_form: string | null;
+    serial_number_limit?: number | null;
+    response_deadline?: string | null;
+};
 
 const findRow = (rows: readonly SettingRow[], name: string): SettingRow | undefined =>
     rows.find((row) => row.name === name);
@@ -292,11 +300,18 @@ export const clearFirstPositionSettings = {
     },
 } satisfies Prisma.PipelineBlueprintStepUpdateInput;
 
-export const readProjectFormSettings = (rows: readonly ProjectSettingRow[]): ProjectFormSettings => ({
-    ...readProjectFlags(rows),
-    setting_password_protect_form:
-        rows.find((row) => row.name === PipelineProjectSettingType.PASSWORD_PROTECT_FORM)?.password ?? null,
-});
+export const readProjectFormSettings = (rows: readonly ProjectSettingRow[]): ProjectFormSettings => {
+    const settings = rows.find((row) => row.name === PipelineProjectSettingType.INTERNAL_FORM_ENABLED);
+    return {
+        ...readProjectFlags(rows),
+        ...(settings?.serial_number_limit != null && { serial_number_limit: settings.serial_number_limit }),
+        ...(settings?.response_deadline && {
+            response_deadline: settings.response_deadline.toISOString().slice(0, 10),
+        }),
+        setting_password_protect_form:
+            rows.find((row) => row.name === PipelineProjectSettingType.PASSWORD_PROTECT_FORM)?.password ?? null,
+    };
+};
 
 const passwordDigest = (value: string): Buffer => crypto.createHash('sha256').update(value).digest();
 

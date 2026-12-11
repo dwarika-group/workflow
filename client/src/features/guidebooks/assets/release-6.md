@@ -1,5 +1,8 @@
 ### Added
 
+- Timeline forms can stop accepting internal and external responses at a serial number or after a deadline. Open forms and settings update after changes are saved.
+- Blueprint forms can capture location. Choose which of latitude and longitude, city, and area appear in Timeline.
+
 - Every Checklist task has a **Remarks** option. The assigner and doer can add or edit a remark of up to 300 characters after creation. The standalone dialog requires a remark, and saved remarks sync across devices.
 - **Postpone** opens a dialog with a date picker and a remarks field. **Revision** opens the remarks dialog before sending the task back. Remarks are optional in both dialogs. Undo reopens either dialog with your draft. Repeating occurrences share their blueprint’s remark.
 - Checklist search supports quoted phrases, such as `"night shift" john`. It matches every word or phrase across the searchable fields.
@@ -12,6 +15,9 @@
 - Pipelines search supports quoted phrases, doer names, designations and departments, and date keywords including years. Repeating schedules can also be searched by frequency.
 
 ### Changed
+
+- Blueprint options fields support up to 100 choices.
+- Leaderboard uses standard rows on phones and a centred, width-limited podium on desktop.
 
 - Blueprint, Project and Repeating cards load as you scroll. The search bar arrows set the order for both lists and search results.
 - Leaderboard scores use Indian digit grouping, for example **1,00,000**.
@@ -38,6 +44,8 @@
 
 ### Fixed
 
+- Blueprint and Workspace cards can be expanded during Undo. Pending actions stay disabled.
+
 - Analyze and Leaderboard use the same grade calculation. Empty task categories and missing attendance count as −100. Attendance is scored day by day.
 - The nightly Leaderboard job updates existing scores for the same day and refreshes open leaderboards automatically after saving. Analyze refreshes when tasks, attendance records or devices change.
 
@@ -50,6 +58,8 @@
 - Repeating tasks wait until the next available day after leave or an office closure. Month-end dates follow the same rule, and duplicate occurrences are skipped.
 
 ### Removed
+
+- Internal form submission keeps the Undo toast and no longer shows a second success toast.
 
 - Removed the Pipelines year filter. Enter a year in search to find matching cards.
 

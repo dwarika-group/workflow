@@ -441,6 +441,7 @@ interface SpawnRowOptions {
     repeatingFrequency?: string | null;
     baseTime?: Date | null;
     serialNumberOverride?: number | null;
+    submissionMode?: 'internal' | 'external';
 }
 type Prisma_JsonValue = FormDataEntry[] | { type: string; label: string; data: string | string[] }[];
 
@@ -452,6 +453,7 @@ export const spawnRow = async (
         repeatingFrequency = null,
         baseTime = null,
         serialNumberOverride = null,
+        submissionMode,
     }: SpawnRowOptions,
 ): Promise<SpawnRowResult> => {
     const firstStep = project.blueprint.steps[0]!;
@@ -485,13 +487,12 @@ export const spawnRow = async (
         plannedAt,
         formData: finalFormData,
         serialNumberOverride,
+        submissionMode,
     });
     await invalidateTimeline(project.id);
 
     if (startNumberPopped) {
-        const { broadcastProjectUpdate } = require('modules/pipelines/projects/projects.service') as {
-            broadcastProjectUpdate: (id: string) => Promise<void>;
-        };
+        const { broadcastProjectUpdate } = await import('modules/pipelines/projects/projects.service');
         await broadcastProjectUpdate(project.id);
     }
 

@@ -146,6 +146,7 @@ const StepCard = memo(function StepCard({
                         label="Options"
                         wrapperStyle={{ alignSelf: 'flex-start' }}
                         aria-label="options"
+                        disabled={isPending}
                         onClick={(e) => onMenuOpen(step.id, e.currentTarget)}
                         sx={{
                             color: isMenuOpen ? 'action.active' : 'inherit',
@@ -209,7 +210,7 @@ export default function BlueprintStepsGrid({
 
     const isStepInsertOver = (node?: StepNode) => isStepDragOver(node) && insertMode;
 
-    const blueprintPending = isTempId(record.id);
+    const blueprintPending = isTempId(record.id) || pendingIds?.has(record.id) === true;
 
     const isStepPending = (node?: StepNode) =>
         !!node && node.kind === 'step' && (blueprintPending || (pendingIds?.has(node.step.id) ?? false));

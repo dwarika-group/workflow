@@ -225,7 +225,7 @@ export default function PublicFormPage({ projectId, blueprintId }: { projectId: 
                     getFormFieldProps={(index) => ({
                         value: values[index] ?? '',
                         error: errors[index] || uploadErrors[index] || '',
-                        onChange: (value: string) => handleChange(index, value),
+                        onChange: (value) => handleChange(index, value),
                         uploading: uploading[index] ?? false,
                         onFilesAdd: (files: File[]) => handleFilesAdd(index, files),
                         onFileRemove: (url: string) => handleFileRemove(index, url),

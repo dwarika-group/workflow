@@ -464,26 +464,33 @@ export function useChainlistsLayoutViewModel() {
                 setting_internal_form_enabled,
                 setting_external_form_enabled,
                 setting_password_protect_form,
+                serial_number_limit,
+                response_deadline,
             }) => {
-                let updatedProject: ChainlistProjectData | undefined;
                 setProjects((prev) =>
                     prev.map((p) => {
                         if (p.id !== project_id) return p;
-                        updatedProject = {
+                        const updatedProject = {
                             ...p,
+                            ...(blueprint_id === p.blueprint.id && {
+                                setting_internal_form_enabled,
+                                setting_external_form_enabled,
+                            }),
                             form_settings: {
                                 ...p.form_settings,
                                 [blueprint_id]: {
                                     setting_internal_form_enabled,
                                     setting_external_form_enabled,
                                     setting_password_protect_form: setting_password_protect_form ?? null,
+                                    serial_number_limit: serial_number_limit ?? null,
+                                    response_deadline: response_deadline ?? null,
                                 },
                             },
                         };
+                        if (ownerIdRef.current) void cacheProject(ownerIdRef.current, updatedProject);
                         return updatedProject;
                     }),
                 );
-                if (ownerIdRef.current && updatedProject) void cacheProject(ownerIdRef.current, updatedProject);
             },
 
             'pipelines:project:remove': ({ id }) => {

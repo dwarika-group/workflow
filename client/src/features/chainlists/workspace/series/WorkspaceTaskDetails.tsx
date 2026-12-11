@@ -35,6 +35,7 @@ interface WorkspaceTaskDetailsProps {
     task: WorkspaceTask;
     canWrite: boolean;
     writeDisabled?: boolean;
+    actionsPending?: boolean;
     pendingDoerChoice?: DoerChoice;
     step: ChainlistStep | undefined;
     stepNumber: number;
@@ -51,6 +52,7 @@ export default function WorkspaceTaskDetails({
     task,
     canWrite,
     writeDisabled,
+    actionsPending,
     pendingDoerChoice,
     step,
     stepNumber,
@@ -220,7 +222,7 @@ export default function WorkspaceTaskDetails({
                                     label="Preview"
                                     aria-label="preview attachments"
                                     onClick={openPreview}
-                                    disabled={!hasAttachments || previewLoading}
+                                    disabled={actionsPending || !hasAttachments || previewLoading}
                                 >
                                     {previewLoading ? <CircularProgress size={18} /> : <PreviewIcon />}
                                 </TooltipButton>

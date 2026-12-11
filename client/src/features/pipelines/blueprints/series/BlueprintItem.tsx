@@ -4,6 +4,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMoreTwoTone';
 import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import BlueprintIcon from '@mui/icons-material/DeviceHubTwoTone';
 import { ContentCard, TooltipButton } from 'components';
+import { isTempId } from './BlueprintItem.model';
 import { useBlueprintExpanded } from './BlueprintItem.viewmodel';
 import BlueprintStepsGrid from './BlueprintStepsGrid';
 import type { BlueprintItemProps } from './BlueprintItem.types';
@@ -25,6 +26,7 @@ export default memo(function BlueprintItem({
     onStepMenuOpen,
 }: BlueprintItemProps) {
     const { expanded, setExpanded } = useBlueprintExpanded(record.id);
+    const blueprintPending = isTempId(record.id) || pendingIds?.has(record.id);
 
     useEffect(() => {
         onExpandedChange(record.id, expanded);
@@ -81,7 +83,7 @@ export default memo(function BlueprintItem({
                         <TooltipButton
                             label="Options"
                             aria-label="options"
-                            disabled={!canWrite}
+                            disabled={!canWrite || blueprintPending}
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onMenuOpen?.(record.id, e.currentTarget);

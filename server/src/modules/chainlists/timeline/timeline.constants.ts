@@ -81,7 +81,14 @@ export const PROJECT_SELECT = {
     name: true,
     start_number: true,
     form_settings: {
-        select: { blueprint_id: true, name: true, status: true, password: true },
+        select: {
+            blueprint_id: true,
+            name: true,
+            status: true,
+            password: true,
+            serial_number_limit: true,
+            response_deadline: true,
+        },
     },
     created_at: true,
     updated_at: true,

@@ -1,3 +1,4 @@
+import { validLocationResponse } from '@shared/form-location';
 import { toMinutes } from './duration';
 import { getFormResponseMaxChars, formatDecimalNumber, isDecimalNumber } from './FormEngine.model';
 import type { DurationUnit } from './duration';
@@ -9,6 +10,9 @@ const isRequired = (field: FormFieldConfig) =>
 export function validateFillField(field: FormFieldConfig, value: FieldValue): string {
     const required = isRequired(field);
     const fail = (message: string) => field.error || message;
+
+    if (field.type === 'location')
+        return validLocationResponse(field, value, required) ? '' : fail('Select a valid location.');
 
     if (field.type === 'photos' || field.type === 'documents') {
         const urls = Array.isArray(value) ? value : [];

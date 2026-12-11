@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { err } from 'util/errors.util';
+import { toZonedDateKey } from 'util/timezone.util';
+import { formResponseLimitMessage } from 'modules/chainlists/formResponseLimits';
 import logger from 'util/logger.util';
 import { deleteAllChainlistFiles } from 'util/storage.util';
 import { BLUEPRINT_SELECT, CHAIN_STEP_SELECT, PROJECT_SELECT, TASK_SELECT, ROW_SELECT } from './timeline.constants';
@@ -164,8 +166,15 @@ export const findProjectBase = (id: string) =>
         },
     });
 
-export const findProjectFormSetting = (projectId: string, blueprintId: string): Promise<ProjectFormSettings | null> =>
-    prisma.pipelineProjectSetting
+const lockFormTarget = (tx: Prisma.TransactionClient, projectId: string, blueprintId: string) =>
+    tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${projectId + ':' + blueprintId}, 0))`;
+
+export const findProjectFormSetting = (
+    projectId: string,
+    blueprintId: string,
+    client: Prisma.TransactionClient = prisma,
+): Promise<ProjectFormSettings | null> =>
+    client.pipelineProjectSetting
         .findMany({
             where: { project_id: projectId, blueprint_id: blueprintId },
             select: PROJECT_SETTING_ROWS_SELECT.select,
@@ -176,31 +185,39 @@ export const upsertProjectFormSetting = async (
     projectId: string,
     blueprintId: string,
     settings: ProjectFormSettingInput,
-): Promise<ProjectFormSettings> => {
-    const password = settings.setting_password_protect_form;
-    const key = { project_id: projectId, blueprint_id: blueprintId };
-    const passwordKey = { ...key, name: PROJECT_SETTING_TYPE.PASSWORD_PROTECT_FORM };
-    await prisma.$transaction([
-        ...projectSettingRows(settings).map(({ name, status }) =>
-            prisma.pipelineProjectSetting.upsert({
+): Promise<ProjectFormSettings> =>
+    prisma.$transaction(async (tx) => {
+        await lockFormTarget(tx, projectId, blueprintId);
+        const password = settings.setting_password_protect_form;
+        const key = { project_id: projectId, blueprint_id: blueprintId };
+        const passwordKey = { ...key, name: PROJECT_SETTING_TYPE.PASSWORD_PROTECT_FORM };
+        const deadline = settings.response_deadline;
+        if (deadline && deadline <= toZonedDateKey(new Date())) {
+            const current = await findProjectFormSetting(projectId, blueprintId, tx);
+            if (current?.response_deadline !== deadline) throw err('Choose a future response deadline.', 422);
+        }
+        const limits = {
+            serial_number_limit: settings.serial_number_limit,
+            response_deadline: deadline ? new Date(deadline + 'T00:00:00Z') : deadline,
+        };
+        for (const { name, status } of projectSettingRows(settings)) {
+            const data = name === PROJECT_SETTING_TYPE.INTERNAL_FORM_ENABLED ? { status, ...limits } : { status };
+            await tx.pipelineProjectSetting.upsert({
                 where: { project_id_blueprint_id_name: { ...key, name } },
-                create: { ...key, name, status },
-                update: { status },
-            }),
-        ),
-        ...(password === null ? [prisma.pipelineProjectSetting.deleteMany({ where: passwordKey })] : []),
-        ...(typeof password === 'string'
-            ? [
-                  prisma.pipelineProjectSetting.upsert({
-                      where: { project_id_blueprint_id_name: passwordKey },
-                      create: { ...passwordKey, password },
-                      update: { password },
-                  }),
-              ]
-            : []),
-    ]);
-    return (await findProjectFormSetting(projectId, blueprintId))!;
-};
+                create: { ...key, name, ...data },
+                update: data,
+            });
+        }
+        if (password === null) await tx.pipelineProjectSetting.deleteMany({ where: passwordKey });
+        if (typeof password === 'string') {
+            await tx.pipelineProjectSetting.upsert({
+                where: { project_id_blueprint_id_name: passwordKey },
+                create: { ...passwordKey, password },
+                update: { password },
+            });
+        }
+        return (await findProjectFormSetting(projectId, blueprintId, tx))!;
+    });
 
 export const isProjectAccessible = (id: string, where: Prisma.PipelineProjectWhereInput): Promise<boolean> =>
     prisma.pipelineProject.count({ where: { id, ...where } }).then((count) => count > 0);
@@ -327,6 +344,7 @@ interface CreateRowWithCascadeInput {
     plannedAt: Date;
     formData: Prisma.JsonValue;
     serialNumberOverride?: number | null;
+    submissionMode?: 'internal' | 'external';
 }
 
 export const createTimelineRowWithCascade = ({
@@ -338,13 +356,39 @@ export const createTimelineRowWithCascade = ({
     plannedAt,
     formData,
     serialNumberOverride = null,
+    submissionMode,
 }: CreateRowWithCascadeInput) =>
     withCascadeTransaction(async (tx, state) => {
+        await lockFormTarget(tx, project_id, blueprint_id);
         const current = await tx.pipelineProject.findUnique({
             where: { id: project_id },
             select: { start_number: true, blueprint_id: true },
         });
         const isRootBlueprint = current?.blueprint_id === blueprint_id;
+
+        const maximumSerial =
+            (
+                await tx.chainlistRow.aggregate({
+                    where: { project_id, blueprint_id },
+                    _max: { serial_number: true },
+                })
+            )._max.serial_number ?? 0;
+        const nextSerial = (isRootBlueprint ? current?.start_number : null) ?? maximumSerial + 1;
+        const serialNumber = serialNumberOverride ?? nextSerial;
+
+        if (submissionMode) {
+            const settings = await findProjectFormSetting(project_id, blueprint_id, tx);
+            const enabled =
+                submissionMode === 'internal'
+                    ? settings?.setting_internal_form_enabled
+                    : settings?.setting_external_form_enabled;
+            if (!enabled) throw err('Form is not accepting responses.', 403);
+            const limitError = formResponseLimitMessage(
+                settings,
+                Math.max(maximumSerial + 1, nextSerial, serialNumber),
+            );
+            if (limitError) throw err(limitError, 409);
+        }
 
         let startNumberPopped = false;
         if (serialNumberOverride === null && isRootBlueprint && current?.start_number != null) {
@@ -354,17 +398,6 @@ export const createTimelineRowWithCascade = ({
             });
             startNumberPopped = popped.count > 0;
         }
-
-        const serialNumber =
-            serialNumberOverride ??
-            (startNumberPopped
-                ? current!.start_number!
-                : ((
-                      await tx.chainlistRow.aggregate({
-                          where: { project_id, blueprint_id },
-                          _max: { serial_number: true },
-                      })
-                  )._max.serial_number ?? 0) + 1);
 
         const row = await tx.chainlistRow.create({
             data: {

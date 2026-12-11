@@ -1,3 +1,4 @@
+import { FORM_OPTIONS_MAX, locationResponseLabels } from '@shared/form-location';
 import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { FORM_TEXT_MAX_CHARS, groupIndicesByRow } from 'components/FormEngine/FormEngine.model';
 import { UNIT_MAX_VALUE } from 'components/FormEngine/duration';
@@ -17,10 +18,11 @@ export const ALLOWED_TYPES: FormFieldType[] = [
     'documents',
     'duration',
     'serial',
+    'location',
 ];
 export const MAX_FIELDS_PER_ROW = 3;
 
-const COUNTED_TYPES: FormFieldType[] = ['text', 'number', 'options'];
+const COUNTED_TYPES: FormFieldType[] = ['text', 'number', 'options', 'location'];
 export const countedFieldCount = (fields: FormFieldConfig[]): number =>
     fields.filter((f) => COUNTED_TYPES.includes(f.type)).length;
 
@@ -28,7 +30,7 @@ export const DEFAULT_FORM_TEMPLATE: FormFieldConfig[] = [
     { label: 'Name', type: 'text', required: true, row: 1, min: 1, max: FORM_TEXT_MAX_CHARS },
 ];
 
-const DRAGGABLE_TYPES: FormFieldType[] = ['text', 'number', 'options'];
+const DRAGGABLE_TYPES: FormFieldType[] = ['text', 'number', 'options', 'location'];
 export const isDraggableField = (field: FormFieldConfig): boolean => DRAGGABLE_TYPES.includes(field.type);
 
 export const nextRow = (fields: FormFieldConfig[]): number => {
@@ -164,13 +166,17 @@ export function validateForm(
         return { error: 'At least one field is required.' };
     }
     if (countedFieldCount(fields) > MAX_FORM_FIELDS) {
-        return { error: `Maximum ${MAX_FORM_FIELDS} text/number/options fields allowed.` };
+        return { error: `Maximum ${MAX_FORM_FIELDS} text, number, options, or location fields allowed.` };
     }
 
     let photoFieldCount = 0;
     let documentFieldCount = 0;
     let durationFieldCount = 0;
     let serialFieldCount = 0;
+    const labels = fields.flatMap((field) =>
+        field.type === 'location' ? [field.label, ...locationResponseLabels(field)] : [field.label],
+    );
+    if (new Set(labels).size !== labels.length) return { error: 'Form response labels must be unique.' };
     const seenLabels = new Set<string>();
 
     for (let i = 0; i < fields.length; i++) {
@@ -262,6 +268,19 @@ export function validateForm(
         if (entry.hint !== undefined && entry.hint.length > HINT_MAX_CHARS) {
             return { error: `${prefix} "hint" must be at most ${HINT_MAX_CHARS} characters.` };
         }
+        if (
+            entry.location_parts !== undefined &&
+            (entry.type !== 'location' ||
+                !Object.values(entry.location_parts).some((enabled) => enabled === true) ||
+                Object.entries(entry.location_parts).some(
+                    ([key, value]) => !['coordinates', 'city', 'area'].includes(key) || typeof value !== 'boolean',
+                ))
+        ) {
+            return { error: `${prefix} choose at least one location value.` };
+        }
+        if (entry.type === 'options' && Array.isArray(entry.options) && entry.options.length > FORM_OPTIONS_MAX) {
+            return { error: `${prefix} no more than ${FORM_OPTIONS_MAX} options are allowed.` };
+        }
         if (entry.type === 'options' && (!Array.isArray(entry.options) || entry.options.length === 0)) {
             return { error: `${prefix} "options" type requires a non-empty "options" array.` };
         }
@@ -274,7 +293,12 @@ export function validateForm(
             return { error: `${prefix} each option must be 1 to ${OPTION_MAX_CHARS} characters.` };
         }
         if (entry.default !== undefined) {
-            if (entry.type === 'photos' || entry.type === 'documents' || entry.type === 'serial') {
+            if (
+                entry.type === 'photos' ||
+                entry.type === 'documents' ||
+                entry.type === 'serial' ||
+                entry.type === 'location'
+            ) {
                 return { error: `${prefix} "${entry.type}" fields cannot use "default".` };
             }
             if (entry.type === 'text' && typeof entry.default !== 'string') {

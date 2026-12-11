@@ -167,7 +167,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
                 : ''
             : String(form?.next_serial_number ?? '');
 
-    const handleChange = (index: number, value: string) => {
+    const handleChange = (index: number, value: FieldValue) => {
         setValues((prev) => prev.map((v, i) => (i === index ? value : v)));
         setErrors((prev) => prev.map((e, i) => (i === index ? validateFillField(fields[index], value) : e)));
     };

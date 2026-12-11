@@ -3,6 +3,7 @@ import { TextField } from '@mui/material';
 import { OptionPicker } from 'components';
 import { PhotosField } from './PhotosField';
 import { DocumentsField } from './DocumentsField';
+import { LocationField } from './LocationField';
 import { DurationField } from './DurationField';
 import { getFormResponseMaxChars } from '../FormEngine.model';
 import type { FormFieldConfig, FieldValue } from '../FormEngine.types';
@@ -13,7 +14,7 @@ export interface FormFieldProps {
     error?: string;
     disabled?: boolean;
     autoFocus?: boolean;
-    onChange: (value: string) => void;
+    onChange: (value: FieldValue) => void;
     uploading?: boolean;
     onFilesAdd?: (files: File[]) => void;
     onFileRemove?: (url: string) => void;
@@ -34,6 +35,10 @@ export function FormField({
     renderPhotoThumb,
     renderDocumentThumb,
 }: FormFieldProps) {
+    if (field.type === 'location') {
+        return <LocationField field={field} value={value} disabled={disabled} error={error} onChange={onChange} />;
+    }
+
     if (field.type === 'photos') {
         return (
             <PhotosField

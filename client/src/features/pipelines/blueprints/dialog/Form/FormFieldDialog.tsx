@@ -1,3 +1,4 @@
+import { LOCATION_PARTS } from '@shared/form-location';
 import type { KeyboardEvent } from 'react';
 import { Box, Divider, Stack, TextField, InputAdornment } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
@@ -94,6 +95,8 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
         setMaxLength,
         required,
         setRequired,
+        locationParts,
+        setLocationPart,
         decimal,
         setDecimal,
         invalidMin,
@@ -166,6 +169,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                     label.trim().length > 0,
                     !existingLabels.includes(label.trim()),
                     !invalidNumericSettings,
+                    field.type !== 'location' || Object.values(locationParts).some(Boolean),
                     ...(field.type === 'text' ? [min.trim() !== '', max.trim() !== ''] : []),
                     ...(field.type === 'number' ? [minLength, maxLength] : []),
                     ...(['text', 'number', 'photos', 'documents'].includes(field.type)
@@ -187,6 +191,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                     minLength,
                     maxLength,
                     required,
+                    locationParts,
                     decimal,
                     regex,
                     errorMessage,
@@ -371,6 +376,16 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                     <Box>
                         <SectionLabel>Settings</SectionLabel>
                         <Stack spacing={APP_SPACING}>
+                            {field.type === 'location' &&
+                                LOCATION_PARTS.map(({ key, label: partLabel }) => (
+                                    <SettingToggleRow
+                                        key={key}
+                                        checked={!!locationParts[key]}
+                                        onChange={(checked) => setLocationPart(key, checked)}
+                                        label={partLabel}
+                                        description={`Include ${partLabel.toLowerCase()} in the Timeline response`}
+                                    />
+                                ))}
                             {FORM_FIELD_SETTINGS.filter(
                                 (setting) => setting.key !== 'decimal' || field.type === 'number',
                             ).map((setting) => (

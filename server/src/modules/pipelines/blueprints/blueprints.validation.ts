@@ -1,3 +1,4 @@
+import { FORM_OPTIONS_MAX, locationResponseLabels } from 'util/formLocation';
 import { z } from 'zod';
 import { clientOrigin } from 'util/origin.util';
 import type { ValidationSchema } from 'middleware/validation.middleware';
@@ -28,8 +29,12 @@ const DURATION_UNIT_MAX: Record<string, number> = { MINUTES: 59, HOURS: 23, DAYS
 const formFieldSchema = z
     .object({
         label: z.string().min(1).max(LABEL_MAX_CHARS),
-        type: z.enum(['text', 'number', 'options', 'photos', 'documents', 'duration', 'serial']),
+        type: z.enum(['text', 'number', 'options', 'photos', 'documents', 'duration', 'serial', 'location']),
         required: z.boolean().optional(),
+        location_parts: z
+            .object({ coordinates: z.boolean().optional(), city: z.boolean().optional(), area: z.boolean().optional() })
+            .strict()
+            .optional(),
         decimal: z.boolean().optional(),
         regex: z.string().min(1).max(REGEX_MAX_CHARS).optional(),
         error: z.string().min(1).max(200).optional(),
@@ -41,12 +46,19 @@ const formFieldSchema = z
         options: z
             .array(z.union([z.string().min(1).max(OPTION_MAX_CHARS), z.number()]))
             .min(1)
+            .max(FORM_OPTIONS_MAX)
             .optional(),
         default: z.union([z.string(), z.number(), z.tuple([z.string(), z.number()])]).optional(),
         row: z.number().int().min(1).optional(),
     })
     .strict()
     .superRefine((field, ctx) => {
+        if (field.location_parts && (field.type !== 'location' || !Object.values(field.location_parts).some(Boolean))) {
+            ctx.addIssue({ code: 'custom', path: ['location_parts'], message: 'Choose at least one location value.' });
+        }
+        if (field.type === 'location' && field.default !== undefined) {
+            ctx.addIssue({ code: 'custom', path: ['default'], message: 'Location cannot use a default value.' });
+        }
         const allowDecimals = field.type === 'number' && field.decimal === true;
         if (field.type !== 'number' && field.decimal !== undefined) {
             ctx.addIssue({ code: 'custom', path: ['decimal'], message: 'Decimal is only allowed for number fields.' });
@@ -157,16 +169,25 @@ const formFieldSchema = z
         { message: 'Default must be an option.', path: ['default'] },
     );
 
-const COUNTED_TYPES = ['text', 'number', 'options'];
+const COUNTED_TYPES = ['text', 'number', 'options', 'location'];
 
 const formArraySchema = z
     .array(formFieldSchema)
     .refine((fields) => fields.some((f) => f.type !== 'duration' && f.type !== 'serial'), {
         message: 'At least one field required.',
     })
-    .refine((fields) => new Set(fields.map((f) => f.label)).size === fields.length, {
-        message: 'Form labels must be unique.',
-    })
+    .refine(
+        (fields) => {
+            const labels = [
+                ...fields.map((f) => f.label),
+                ...fields.flatMap((f) => (f.type === 'location' ? locationResponseLabels(f) : [])),
+            ];
+            return new Set(labels).size === labels.length;
+        },
+        {
+            message: 'Form labels must be unique.',
+        },
+    )
     .refine((fields) => fields.filter((f) => COUNTED_TYPES.includes(f.type)).length <= MAX_FORM_FIELDS, {
         message: 'Field limit has been reached.',
     })

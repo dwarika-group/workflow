@@ -13,6 +13,7 @@ export interface PublicFormData {
     form: FormFieldConfig[];
     setting_external_form_enabled: boolean;
     max_entries_reached: boolean;
+    response_limit_message?: string;
     next_serial_number: number;
 }
 
@@ -51,6 +52,8 @@ export const presentPublicForm = (result: PublicFormResult): PublicFormPresentat
     if (result.kind === 'locked') return { state: 'password', message: null };
     if (result.kind === 'gone') return { state: 'message', message: NOT_FOUND_MESSAGE };
     if (!result.form.setting_external_form_enabled) return { state: 'message', message: NOT_ACCEPTING_MESSAGE };
+    if (result.form.response_limit_message)
+        return { state: 'message', message: errorMessage(result.form.response_limit_message) };
     if (result.form.max_entries_reached) return { state: 'message', message: MAX_ENTRIES_MESSAGE };
     return { state: 'ready', message: null };
 };

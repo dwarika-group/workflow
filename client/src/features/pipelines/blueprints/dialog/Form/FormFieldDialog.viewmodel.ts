@@ -1,3 +1,4 @@
+import { DEFAULT_LOCATION_PARTS, type LocationPart, type LocationParts } from '@shared/form-location';
 import { useEffect, useRef, useState } from 'react';
 import { useContentDialogRows } from 'components';
 import { FORM_TEXT_MAX_CHARS, formatDecimalNumber } from 'components/FormEngine/FormEngine.model';
@@ -14,6 +15,7 @@ interface DirtySnapshot {
     minLength: number | null;
     maxLength: number | null;
     required: boolean;
+    locationParts: LocationParts;
     decimal: boolean;
     regex: string;
     errorMessage: string;
@@ -40,6 +42,7 @@ export function useFormFieldDialogViewModel({
     const [minLength, setMinLength] = useState<number | null>(null);
     const [maxLength, setMaxLength] = useState<number | null>(null);
     const [required, setRequired] = useState(false);
+    const [locationParts, setLocationParts] = useState<LocationParts>(DEFAULT_LOCATION_PARTS);
     const [decimal, setDecimal] = useState(false);
     const [regex, setRegex] = useState('');
     const [errorMessage, setErrorMessage] = useState('');
@@ -64,6 +67,7 @@ export function useFormFieldDialogViewModel({
         minLength: null,
         maxLength: null,
         required: false,
+        locationParts: DEFAULT_LOCATION_PARTS,
         decimal: false,
         regex: '',
         errorMessage: '',
@@ -107,6 +111,7 @@ export function useFormFieldDialogViewModel({
         setMinLength(nextMinLength);
         setMaxLength(nextMaxLength);
         setRequired(nextRequired);
+        setLocationParts(field.location_parts ?? DEFAULT_LOCATION_PARTS);
         setDecimal(nextDecimal);
         setRegex(nextRegex);
         setErrorMessage(nextErrorMessage);
@@ -125,6 +130,7 @@ export function useFormFieldDialogViewModel({
             minLength: nextMinLength,
             maxLength: nextMaxLength,
             required: nextRequired,
+            locationParts: field.location_parts ?? DEFAULT_LOCATION_PARTS,
             decimal: nextDecimal,
             regex: nextRegex,
             errorMessage: nextErrorMessage,
@@ -209,6 +215,9 @@ export function useFormFieldDialogViewModel({
         } else if (field.type === 'duration') {
             patch.required = true;
             patch.default = durationValue !== null ? [durationUnit, durationValue] : undefined;
+        } else if (field.type === 'location') {
+            if (!Object.values(locationParts).some(Boolean)) return;
+            patch.location_parts = locationParts;
         } else if (field.type === 'serial') {
             patch.required = true;
         }
@@ -234,6 +243,9 @@ export function useFormFieldDialogViewModel({
         setMaxLength,
         required,
         setRequired,
+        locationParts,
+        setLocationPart: (part: LocationPart, checked: boolean) =>
+            setLocationParts((prev) => ({ ...prev, [part]: checked })),
         decimal,
         setDecimal,
         invalidMin,

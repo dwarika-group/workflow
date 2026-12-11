@@ -15,6 +15,7 @@ interface WorkspaceTaskItemProps {
     canWrite: boolean;
     persistExpansion: boolean;
     writeDisabled?: boolean;
+    actionsPending?: boolean;
     pendingDoerChoice?: DoerChoice;
     step: ChainlistStep | undefined;
     stepNumber: number;
@@ -33,6 +34,7 @@ export default memo(function WorkspaceTaskItem({
     canWrite,
     persistExpansion,
     writeDisabled,
+    actionsPending,
     pendingDoerChoice,
     step,
     stepNumber,
@@ -45,13 +47,14 @@ export default memo(function WorkspaceTaskItem({
     onChooseDoer,
     onRemoveRow,
 }: WorkspaceTaskItemProps) {
-    const { expanded, setExpanded } = useWorkspaceTaskExpanded(task.id, persistExpansion);
+    const temporary = isTemporaryRowId(task.row_id);
+    const pending = temporary || actionsPending;
+    const { expanded, setExpanded } = useWorkspaceTaskExpanded(task.id, persistExpansion && !temporary);
 
     return (
         <ContentCard index={index} contentSx={{ p: 0, '&:last-child': { pb: 0 } }}>
             <Accordion
-                expanded={expanded && !isTemporaryRowId(task.row_id)}
-                disabled={isTemporaryRowId(task.row_id)}
+                expanded={expanded}
                 onChange={(_, isExpanded) => setExpanded(isExpanded)}
                 disableGutters
                 elevation={0}
@@ -98,7 +101,8 @@ export default memo(function WorkspaceTaskItem({
                 <WorkspaceTaskDetails
                     task={task}
                     canWrite={canWrite}
-                    writeDisabled={writeDisabled}
+                    writeDisabled={writeDisabled || pending}
+                    actionsPending={pending}
                     pendingDoerChoice={pendingDoerChoice}
                     step={step}
                     stepNumber={stepNumber}

@@ -1,3 +1,4 @@
+import { locationResponseColumns } from '@shared/form-location';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
 import { chainlistDateTokens } from '@shared/chainlist-search';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
@@ -710,11 +711,11 @@ export function useTimelineViewModel({
                 serial_number: nextSerial,
                 form_data: formData
                     .filter((f) => typeByLabel.get(f.label) !== 'serial')
-                    .map((f) => ({
-                        label: f.label,
-                        data: f.data,
-                        type: typeByLabel.get(f.label) ?? 'text',
-                    })),
+                    .flatMap((f) => {
+                        const field = form.find(({ label }) => label === f.label);
+                        if (field?.type === 'location') return locationResponseColumns(field, f.data);
+                        return [{ label: f.label, data: f.data, type: field?.type ?? 'text' }];
+                    }),
                 created_at: new Date().toISOString(),
                 points: steps.map((step) => ({
                     id: `${tempId}_${step.id}`,

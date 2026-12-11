@@ -1,3 +1,4 @@
+import { DEFAULT_LOCATION_PARTS } from '@shared/form-location';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import SettingsIcon from '@mui/icons-material/SettingsTwoTone';
@@ -34,6 +35,7 @@ const APPEND_LABEL: Record<AppendableFieldType, string> = {
     text: 'Text Input',
     number: 'Number Input',
     options: 'Option Input',
+    location: 'Location',
     photos: 'Upload Photos',
     documents: 'Upload Docs',
 };
@@ -42,6 +44,7 @@ const FIELD_DEFAULTS: Record<AppendableFieldType, Partial<FormFieldConfig>> = {
     text: { hint: 'eg. John Doe', min: 1, max: FORM_TEXT_MAX_CHARS },
     number: { hint: 'eg. 3', min: 1, max: 100, minLength: 1, maxLength: 25 },
     options: { options: DEFAULT_OPTIONS },
+    location: { location_parts: DEFAULT_LOCATION_PARTS },
     photos: { min: 1, max: 6 },
     documents: { min: 1, max: 6 },
 };
@@ -105,7 +108,7 @@ export function useFormDesignerDialogViewModel({
         if (type === 'photos' && hasPhotos) return;
         if (type === 'documents' && hasDocuments) return;
         if (
-            (type === 'text' || type === 'number' || type === 'options') &&
+            (type === 'text' || type === 'number' || type === 'options' || type === 'location') &&
             countedFieldCount(fields) >= MAX_FORM_FIELDS
         ) {
             return;

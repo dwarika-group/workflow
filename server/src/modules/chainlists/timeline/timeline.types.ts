@@ -92,6 +92,7 @@ export interface PublicFormResult {
     form: unknown;
     setting_external_form_enabled: boolean;
     max_entries_reached: boolean;
+    response_limit_message?: string;
     next_serial_number: number;
 }
 
@@ -129,8 +130,9 @@ export type DoerChoice = { choice: 'DOER'; employee_id: string } | { choice: 'EV
 
 export interface FormField {
     label: string;
-    type: 'text' | 'number' | 'options' | 'photos' | 'documents' | 'duration' | 'serial';
+    type: 'text' | 'number' | 'options' | 'photos' | 'documents' | 'duration' | 'serial' | 'location';
     required?: boolean;
+    location_parts?: import('util/formLocation').LocationParts;
     decimal?: boolean;
     regex?: string;
     error?: string;

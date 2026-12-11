@@ -7,7 +7,7 @@ export function useFormEnginePreviewState(form: FormFieldConfig[]) {
     const [values, setValues] = useState<FieldValue[]>(() => form.map(defaultValue));
     const [touched, setTouched] = useState<boolean[]>(() => form.map(() => false));
 
-    const handleChange = (index: number, value: string) => {
+    const handleChange = (index: number, value: FieldValue) => {
         setValues((prev) => prev.map((v, i) => (i === index ? value : v)));
         setTouched((prev) => prev.map((t, i) => (i === index ? true : t)));
     };
@@ -19,7 +19,7 @@ export function useFormEnginePreviewState(form: FormFieldConfig[]) {
             value,
             error: !isUpload && touched[index] ? validateFillField(field, value) : '',
             disabled: isUpload,
-            onChange: (v: string) => handleChange(index, v),
+            onChange: (v: FieldValue) => handleChange(index, v),
         };
     };
 

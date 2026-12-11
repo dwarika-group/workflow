@@ -1,3 +1,5 @@
+import { locationResponseColumns, validLocationResponse } from 'util/formLocation';
+import { formResponseLimitMessage } from './formResponseLimits';
 import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
@@ -89,6 +91,7 @@ import {
 import type {
     ShapedProject,
     ProjectFormSettingInput,
+    ProjectFormSettings,
     CreateTimelineRowResult,
     PublicFormResult,
     PublicFormNames,
@@ -177,6 +180,8 @@ const resolveProjectForBlueprint = async (projectId: string, requestedBlueprintI
         setting_internal_form_enabled: formSetting?.setting_internal_form_enabled ?? false,
         setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
         setting_password_protect_form: formSetting?.setting_password_protect_form ?? null,
+        serial_number_limit: formSetting?.serial_number_limit ?? null,
+        response_deadline: formSetting?.response_deadline ?? null,
         blueprint: { name: blueprint.name, steps: blueprint.steps, form: blueprint.form },
     };
 };
@@ -307,15 +312,21 @@ const loadPublicForm = async (
     if (isRoot && !project) throw formNotFound();
 
     const enabled = formSetting?.setting_external_form_enabled ?? false;
+    const nextFromRows = (_max.serial_number ?? 0) + 1;
+    const nextSerial = project?.start_number ?? nextFromRows;
+    const limitMessage = enabled
+        ? formResponseLimitMessage(formSetting, Math.max(nextFromRows, nextSerial))
+        : undefined;
     return {
         form: {
             ...metadata,
-            form: enabled ? targetForm : [],
+            form: enabled && !limitMessage ? targetForm : [],
             setting_external_form_enabled: enabled,
             max_entries_reached: rowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT,
-            next_serial_number: project?.start_number ?? (_max.serial_number ?? 0) + 1,
+            next_serial_number: nextSerial,
+            response_limit_message: limitMessage,
         },
-        password: enabled ? (formSetting?.setting_password_protect_form ?? null) : null,
+        password: enabled && !limitMessage ? (formSetting?.setting_password_protect_form ?? null) : null,
     };
 };
 
@@ -346,6 +357,12 @@ export const requireAuthenticatedFormEntry = async (
     if (!project || project.blueprint.steps.length === 0) throw formNotFound();
     if (!project.isRoot) await loadPublicFormMetadata(projectId, project.blueprint_id);
     if (!project.setting_internal_form_enabled) throw err('Form is not accepting responses.', 403);
+    await checkFormResponseLimit(
+        project.id,
+        project.blueprint_id,
+        project,
+        project.isRoot ? project.start_number : null,
+    );
     if (!isFormPasswordAccepted(project.setting_password_protect_form, password)) {
         throw err(password ? 'Password is incorrect.' : 'Password is required.', 403, {
             error: { form_password: password ? 'incorrect' : 'required' },
@@ -520,6 +537,12 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
 
         const fail = (message: string) => failures.push(field.error || message);
 
+        if (field.type === 'location') {
+            if (!validLocationResponse(field, entry.data, isFieldRequired(field)))
+                fail(`${field.label} has invalid location data.`);
+            continue;
+        }
+
         if (field.type === 'photos' || field.type === 'documents') {
             const urls = Array.isArray(entry.data) ? entry.data : null;
             if (urls === null) {
@@ -597,11 +620,15 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
 
     if (failures.length > 0) throw err(failures[0]!, 400);
 
-    return formData.map((entry) => ({
-        type: fieldByLabel.get(entry.label)!.type,
-        label: entry.label,
-        data: entry.data,
-    }));
+    const locationsWithoutResponse = form
+        .filter((field) => field.type === 'location' && !seenLabels.has(field.label))
+        .flatMap((field) => locationResponseColumns(field, ''));
+    const columns = formData.flatMap((entry) => {
+        const field = fieldByLabel.get(entry.label)!;
+        if (field.type === 'location') return locationResponseColumns(field, entry.data);
+        return [{ type: field.type, label: entry.label, data: entry.data }];
+    });
+    return [...columns, ...locationsWithoutResponse];
 };
 
 export const addTimelineRow = async (
@@ -625,7 +652,22 @@ export const addTimelineRow = async (
     const formEnabled = employeeId ? project.setting_internal_form_enabled : project.setting_external_form_enabled;
     if (!formEnabled) throw err('Form not accepting responses.', 403);
     if (project.blueprint.steps.length === 0) throw err('Blueprint has no steps.', 409);
-    return createRowForForm(project, formData);
+    return createRowForForm(project, formData, employeeId ? 'internal' : 'external');
+};
+
+export const checkFormResponseLimit = async (
+    projectId: string,
+    blueprintId: string,
+    settings: Pick<ProjectFormSettings, 'serial_number_limit' | 'response_deadline'>,
+    startNumber: number | null,
+) => {
+    if (settings.serial_number_limit == null && !settings.response_deadline) return;
+    const maximum =
+        settings.serial_number_limit == null
+            ? null
+            : (await findLastSerialNumber(projectId, blueprintId))._max.serial_number;
+    const message = formResponseLimitMessage(settings, Math.max(startNumber ?? 1, (maximum ?? 0) + 1));
+    if (message) throw err(message, 409);
 };
 
 export const checkFormEntryLimit = async (project: ResolvedProject): Promise<void> => {
@@ -637,6 +679,7 @@ export const checkFormEntryLimit = async (project: ResolvedProject): Promise<voi
 export const createRowForForm = async (
     project: ResolvedProject,
     formData: FormDataEntry[],
+    submissionMode: 'internal' | 'external' = 'internal',
 ): Promise<CreateTimelineRowResult> => {
     await checkFormEntryLimit(project);
 
@@ -651,6 +694,7 @@ export const createRowForForm = async (
     const { row, newRows, updatedTasks } = await spawnRow(project, {
         formData: normalizedFormData.filter((f) => f.type !== 'serial'),
         serialNumberOverride,
+        submissionMode,
     });
     await refreshPublicForms({ projectIds: [project.id] });
     return {
@@ -710,14 +754,8 @@ export const setProjectFormSetting = async (
     const project = await findProjectById(id);
     if (!project) throw err('Project could not be found.', 404);
 
-    await Promise.all([
-        redis.del(PROJECTS_ALL_KEY),
-        (
-            require('modules/pipelines/projects/projects.service') as {
-                invalidateProject: () => Promise<unknown>;
-            }
-        ).invalidateProject(),
-    ]);
+    const { invalidateProject } = await import('modules/pipelines/projects/projects.service');
+    await Promise.all([redis.del(PROJECTS_ALL_KEY), invalidateProject()]);
     await broadcastPublicFormUpdate(id, targetBlueprintId);
     return { project: shapeProject(project), blueprint_id: targetBlueprintId };
 };

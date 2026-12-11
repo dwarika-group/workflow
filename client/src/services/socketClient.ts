@@ -1,3 +1,4 @@
+import type { FormFieldConfig } from 'components/FormEngine';
 import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
 import { io, type Socket } from 'socket.io-client';
 import { API_ORIGIN } from 'services/apiOrigin';
@@ -131,16 +132,13 @@ interface SocketChainlistStep {
     updated_at: string;
 }
 
-interface SocketChainlistFormField {
-    type: 'text' | 'number' | 'options' | 'photos' | 'documents' | 'duration' | 'serial';
-    label: string;
-}
+type SocketChainlistFormField = Pick<FormFieldConfig, 'type' | 'label'>;
 
 export interface SocketChainlistBlueprint {
     id: string;
     name: string;
     description: string;
-    form: SocketChainlistFormField[];
+    form: FormFieldConfig[];
     created_at: string;
     updated_at: string;
     steps: SocketChainlistStep[];
@@ -307,6 +305,8 @@ export interface ServerToClientEvents {
         setting_internal_form_enabled: boolean;
         setting_external_form_enabled: boolean;
         setting_password_protect_form?: string | null;
+        serial_number_limit?: number | null;
+        response_deadline?: string | null;
     }) => void;
     'chainlists:timeline:row:create': (data: {
         project_id: string;

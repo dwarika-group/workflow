@@ -3,7 +3,8 @@ import { Box, Collapse, Divider, InputAdornment, Stack, TextField } from '@mui/m
 import ContentCopyIcon from '@mui/icons-material/ContentCopyTwoTone';
 import VisibilityIcon from '@mui/icons-material/VisibilityTwoTone';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOffTwoTone';
-import { TooltipButton, SectionLabel, SettingToggleRow } from 'components';
+import { DatePicker, TooltipButton, SectionLabel, SettingToggleRow } from 'components';
+import { AdornmentDivider } from 'components/Picker/AdornmentDivider';
 import { ContentDialog, ContentDialogState } from 'components';
 import { FORM_PASSWORD_MAX_CHARS } from 'features/chainlists/shared/utility/formPassword';
 import { FORM_SETTINGS } from './FormSettingsDialog.model';
@@ -60,6 +61,13 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
         formSettingDraft,
         initialFormSettingRef,
         handleToggle,
+        limitsEnabled,
+        handleLimitsToggle,
+        handleSerialLimitChange,
+        handleDeadlineChange,
+        earliestDeadline,
+        deadlineDate,
+        deadlineInvalid,
         handlePasswordProtectToggle,
         handlePasswordChange,
         shownPassword,
@@ -83,6 +91,7 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
             checked: formSettingDraft.setting_external_form_enabled,
             onChange: handleToggle('setting_external_form_enabled'),
         },
+        limitResponses: { checked: limitsEnabled, onChange: handleLimitsToggle },
         passwordProtectResponses: {
             checked: passwordProtected,
             onChange: handlePasswordProtectToggle,
@@ -98,7 +107,11 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
             onCancel={onCancel}
             onConfirm={handleSave}
         >
-            <ContentDialogState valid={passwordValid} current={formSettingDraft} initialRef={initialFormSettingRef} />
+            <ContentDialogState
+                valid={passwordValid && !deadlineInvalid && formSettingDraft.serial_number_limit !== 0}
+                current={formSettingDraft}
+                initialRef={initialFormSettingRef}
+            />
             <Stack sx={{ gap: { xs: 1.5, sm: 3 } }} divider={<Divider sx={{ mx: { xs: -1.5, sm: -3 } }} />}>
                 <Stack spacing={APP_SPACING}>
                     <Collapse in={passwordProtected} unmountOnExit>
@@ -140,6 +153,39 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                                 },
                             }}
                         />
+                    </Collapse>
+                    <Collapse in={limitsEnabled} unmountOnExit>
+                        <Stack spacing={APP_SPACING}>
+                            <TextField
+                                fullWidth
+                                label="Serial Number Limit"
+                                type="tel"
+                                value={formSettingDraft.serial_number_limit ?? ''}
+                                onChange={(event) => handleSerialLimitChange(event.target.value)}
+                                disabled={!canEdit}
+                                error={formSettingDraft.serial_number_limit === 0}
+                                slotProps={{
+                                    htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6 },
+                                    input: {
+                                        startAdornment: (
+                                            <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                                                #
+                                                <AdornmentDivider />
+                                            </Box>
+                                        ),
+                                    },
+                                }}
+                            />
+                            <DatePicker
+                                label="Response Deadline"
+                                minDate={earliestDeadline}
+                                value={deadlineDate}
+                                onChange={handleDeadlineChange}
+                                onDelete={deadlineDate ? () => handleDeadlineChange(null) : undefined}
+                                disabled={!canEdit}
+                                slotProps={{ textField: { fullWidth: true, error: deadlineInvalid } }}
+                            />
+                        </Stack>
                     </Collapse>
                     <CopyField label="Form Link" value={link} onCopy={() => copyToClipboard(link, 'Link')} />
                     {canViewIntegrationDetails && (

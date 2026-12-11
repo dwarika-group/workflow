@@ -16,7 +16,7 @@ function DocumentItem({ url, onRemove }: { url: string; onRemove: () => void }) 
 }
 
 export default function FormSubmitFields(props: FormSubmitFieldsProps) {
-    const { form, onCancel, title } = props;
+    const { form, onCancel, title, readOnly } = props;
     const { values, errors, uploading, saving, handleChange, handleFilesAdd, handleFileRemove, handleSave } =
         useFormSubmitDialogViewModel(props);
 
@@ -28,8 +28,8 @@ export default function FormSubmitFields(props: FormSubmitFieldsProps) {
             title={title}
             type="create"
             onCancel={onCancel}
-            onConfirm={handleSave}
-            confirmDisabled={saving}
+            onConfirm={readOnly ? undefined : handleSave}
+            confirmDisabled={saving || readOnly}
             cancelDisabled={saving}
         >
             <FieldValidity valid={allValid} />
@@ -37,9 +37,10 @@ export default function FormSubmitFields(props: FormSubmitFieldsProps) {
                 form={form}
                 getFormFieldProps={(index) => ({
                     value: values[index] ?? '',
+                    disabled: readOnly,
                     error: errors[index] ?? '',
                     autoFocus: index === 0,
-                    onChange: (value: string) => handleChange(index, value),
+                    onChange: (value) => handleChange(index, value),
                     uploading: uploading[index] ?? false,
                     onFilesAdd: (files: File[]) => handleFilesAdd(index, files),
                     onFileRemove: (url: string) => handleFileRemove(index, url),

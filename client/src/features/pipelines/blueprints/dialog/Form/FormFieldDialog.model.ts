@@ -1,3 +1,4 @@
+import { FORM_OPTIONS_MAX } from '@shared/form-location';
 import { isDecimalNumber } from 'components/FormEngine/FormEngine.model';
 import type { SettingDef } from 'components';
 
@@ -34,19 +35,20 @@ export const NUMBER_LENGTH_BOUNDS: { min: NumericBound; max: NumericBound } = {
 };
 
 export const LABEL_HINT: Record<
-    'text' | 'number' | 'options' | 'photos' | 'documents' | 'duration' | 'serial',
+    'text' | 'number' | 'options' | 'photos' | 'documents' | 'duration' | 'serial' | 'location',
     string
 > = {
     text: 'eg. Name',
     number: 'eg. Quantity',
     options: 'eg. Department',
+    location: 'eg. Site Location',
     photos: 'eg. Receipt Photo',
     documents: 'eg. ID Proof',
     duration: 'eg. Estimated Time',
     serial: 'eg. Serial Number',
 };
 
-export const MAX_OPTIONS = 20;
+export const MAX_OPTIONS = FORM_OPTIONS_MAX;
 export const OPTION_MAX_CHARS = 25;
 
 export const FORM_FIELD_SETTINGS = [

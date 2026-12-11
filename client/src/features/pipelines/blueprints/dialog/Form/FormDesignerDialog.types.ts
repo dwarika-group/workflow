@@ -11,4 +11,7 @@ export interface FormDesignerDialogProps {
     onCancel: () => void;
 }
 
-export type AppendableFieldType = Extract<FormFieldType, 'text' | 'number' | 'options' | 'photos' | 'documents'>;
+export type AppendableFieldType = Extract<
+    FormFieldType,
+    'text' | 'number' | 'options' | 'photos' | 'documents' | 'location'
+>;

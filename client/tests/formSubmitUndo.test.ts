@@ -32,7 +32,7 @@ describe('in-app form submission undo', () => {
         expect(submit).not.toHaveBeenCalled();
         await action.onCommit?.();
         expect(submit).toHaveBeenCalledExactlyOnceWith(draft);
-        expect(enqueue).toHaveBeenLastCalledWith({ message: 'Form submitted.', immediate: true });
+        expect(enqueue).toHaveBeenCalledOnce();
         expect(restore).not.toHaveBeenCalled();
     });
 

@@ -6,6 +6,7 @@ import { queueFormSubmission } from './FormSubmitDialog.model';
 import type { FormSubmitDialogProps } from './FormSubmitDialog.types';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { ChainlistTimelineService } from 'features/chainlists/shared/service/ChainlistTimelineService';
+import { useFormPipelinePreview } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import { useToastContext } from 'providers/ToastProvider';
 import { useAuthContext } from 'providers/AuthProvider';
 import { FORM_PASSWORD_MAX_CHARS, isValidFormPassword } from 'features/chainlists/shared/utility/formPassword';
@@ -42,6 +43,7 @@ function FormSubmitSession({
     onCancel,
 }: FormSubmitDialogProps) {
     const { user } = useAuthContext();
+    const preview = useFormPipelinePreview(user?.id, projectId, blueprintId);
     const { enqueue } = useToastContext();
     const [state, setState] = useState<FormSubmitState>({ kind: 'loading' });
     const [password, setPassword] = useState('');
@@ -78,7 +80,7 @@ function FormSubmitSession({
                         : res.httpStatus === 403
                           ? NOT_ACCEPTING_MESSAGE.subtitle
                           : res.httpStatus === 409
-                            ? MAX_ENTRIES_MESSAGE.subtitle
+                            ? res.message || MAX_ENTRIES_MESSAGE.subtitle
                             : res.message;
                 setState({ kind: 'error', message: message || 'Failed to open the form.' });
             }
@@ -118,11 +120,17 @@ function FormSubmitSession({
         };
     }, [load, projectId, blueprintId]);
 
-    if (state.kind === 'ready') {
+    const previewMessage = preview.removed
+        ? NOT_FOUND_MESSAGE.subtitle
+        : preview.setting?.setting_internal_form_enabled === false
+          ? NOT_ACCEPTING_MESSAGE.subtitle
+          : undefined;
+    if (state.kind === 'ready' && !previewMessage) {
         return (
             <FormSubmitFields
                 title={title}
-                form={state.form}
+                form={preview.form ?? state.form}
+                readOnly={!!(preview.form || preview.setting)}
                 initialData={initialData}
                 prefill={prefill}
                 uploadFiles={(files, type) =>
@@ -154,7 +162,7 @@ function FormSubmitSession({
         );
     }
 
-    const passwordRequired = state.kind === 'password';
+    const passwordRequired = state.kind === 'password' && !previewMessage;
     return (
         <ContentDialog
             title={title}
@@ -173,7 +181,7 @@ function FormSubmitSession({
             confirmLabel="Open"
             confirmDisabled={unlocking}
         >
-            {state.kind === 'password' ? (
+            {state.kind === 'password' && passwordRequired ? (
                 <>
                     <FieldValidity valid={isValidFormPassword(password, 1)} />
                     <TextField
@@ -194,11 +202,11 @@ function FormSubmitSession({
                 </>
             ) : (
                 <Box sx={{ display: 'grid', placeItems: 'center', minHeight: 96 }}>
-                    {state.kind === 'loading' ? (
+                    {state.kind === 'loading' && !previewMessage ? (
                         <CircularProgress size={28} aria-label="Loading form" />
                     ) : (
                         <Typography role="status" color="text.secondary" align="center">
-                            {state.message}
+                            {previewMessage ?? ('message' in state ? state.message : '')}
                         </Typography>
                     )}
                 </Box>

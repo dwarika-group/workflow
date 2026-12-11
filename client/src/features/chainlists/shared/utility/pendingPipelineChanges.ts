@@ -1,12 +1,13 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { ChainlistBlueprintData, ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
-import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
+import type { ChainlistFormSetting, ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 
 export type PipelinePreview =
     | { kind: 'step'; blueprintId: string; id: string; step: ChainlistStep | null }
     | { kind: 'newBlueprint'; id: string; blueprint: ChainlistBlueprintData }
     | { kind: 'blueprint'; id: string; patch: Partial<ChainlistBlueprintData> | null }
     | { kind: 'project'; id: string; patch: Partial<ChainlistProjectData> | null }
+    | { kind: 'formSetting'; id: string; blueprintId: string; setting: ChainlistFormSetting }
     | { kind: 'newProject'; id: string; project: ChainlistProjectData };
 
 class PipelinePreviewStore {
@@ -87,6 +88,22 @@ export function applyPipelinePreviews(
                     : projects.filter((project) => project.id !== id);
                 break;
             }
+            case 'formSetting': {
+                const { id, blueprintId, setting } = preview;
+                projects = projects.map((project) =>
+                    project.id === id
+                        ? {
+                              ...project,
+                              ...(project.blueprint.id === blueprintId && {
+                                  setting_internal_form_enabled: setting.setting_internal_form_enabled,
+                                  setting_external_form_enabled: setting.setting_external_form_enabled,
+                              }),
+                              form_settings: { ...project.form_settings, [blueprintId]: setting },
+                          }
+                        : project,
+                );
+                break;
+            }
             case 'newProject':
                 projects = [preview.project, ...projects];
                 break;
@@ -146,4 +163,23 @@ export function usePipelinePreviews(
             ),
         [confirmedBlueprints, confirmedProjects, employeeId, pending],
     );
+}
+
+export function useFormPipelinePreview(employeeId: string | undefined, projectId: string, blueprintId: string) {
+    const pending = useSyncExternalStore(pipelinePreviewStore.subscribe, pipelinePreviewStore.snapshot);
+    return useMemo(() => {
+        const previews = pending.filter((entry) => entry.employeeId === employeeId).flatMap((entry) => entry.previews);
+        const blueprintEdit = previews.findLast(
+            (item): item is Extract<PipelinePreview, { kind: 'blueprint' }> =>
+                item.kind === 'blueprint' && item.id === blueprintId && (item.patch === null || !!item.patch.form),
+        );
+        const settingEdit = previews.findLast(
+            (item): item is Extract<PipelinePreview, { kind: 'formSetting' }> =>
+                item.kind === 'formSetting' && item.id === projectId && item.blueprintId === blueprintId,
+        );
+        const removed =
+            blueprintEdit?.patch === null ||
+            previews.some((item) => item.kind === 'project' && item.id === projectId && item.patch === null);
+        return { form: blueprintEdit?.patch?.form, setting: settingEdit?.setting, removed };
+    }, [pending, employeeId, projectId, blueprintId]);
 }

@@ -1,3 +1,5 @@
+import zonedDayjs from 'utils/dayjs';
+import type { Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { useDialogSourceSync } from 'components';
 import { useModuleMode } from 'providers/AuthProvider';
@@ -94,6 +96,33 @@ export function useFormSettingsDialogViewModel({
         }));
     };
 
+    const limitsEnabled = formSettingDraft.serial_number_limit != null || !!formSettingDraft.response_deadline;
+    const handleLimitsToggle = (checked: boolean) => {
+        if (!canEdit) return;
+        setFormSettingDraft((prev) => ({
+            ...prev,
+            serial_number_limit: checked ? 1000 : null,
+            response_deadline: null,
+        }));
+    };
+    const handleSerialLimitChange = (text: string) => {
+        if (!canEdit) return;
+        const digits = text.replace(/\D/g, '').slice(0, 6);
+        setFormSettingDraft((prev) => ({ ...prev, serial_number_limit: digits ? Number(digits) : null }));
+    };
+    const handleDeadlineChange = (date: Dayjs | null) => {
+        if (!canEdit) return;
+        setFormSettingDraft((prev) => ({
+            ...prev,
+            response_deadline: date?.isValid() ? date.format('YYYY-MM-DD') : null,
+        }));
+    };
+    const deadline = formSettingDraft.response_deadline;
+    const today = zonedDayjs().format('YYYY-MM-DD');
+    const earliestDeadline = zonedDayjs().add(1, 'day').startOf('day');
+    const deadlineInvalid =
+        !!deadline && deadline !== initialFormSettingRef.current.response_deadline && deadline <= today;
+
     const password = formPasswordOf(formSettingDraft);
     const passwordProtected = password !== null;
     let passwordError = '';
@@ -122,6 +151,13 @@ export function useFormSettingsDialogViewModel({
         formSettingDraft,
         initialFormSettingRef,
         handleToggle,
+        limitsEnabled,
+        handleLimitsToggle,
+        handleSerialLimitChange,
+        handleDeadlineChange,
+        earliestDeadline,
+        deadlineDate: deadline ? zonedDayjs(deadline) : null,
+        deadlineInvalid,
         handlePasswordProtectToggle,
         handlePasswordChange,
         shownPassword,

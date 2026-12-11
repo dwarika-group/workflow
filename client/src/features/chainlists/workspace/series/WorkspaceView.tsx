@@ -51,6 +51,7 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
         <>
             <VirtualizedMasonryGrid
                 items={tasks}
+                preserveColumnPlacement={false}
                 minItemWidth={WORKSPACE_TASK_GRID_MIN}
                 hasNextPage={tasksHasNextPage}
                 onLoadMore={loadMoreTasks}
@@ -64,8 +65,8 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
                             task={task}
                             canWrite={canWrite}
                             persistExpansion={persistExpansion}
-                            writeDisabled={
-                                writeLocked ||
+                            writeDisabled={writeLocked}
+                            actionsPending={
                                 pendingIds.has(task.step_id) ||
                                 pendingIds.has(task.blueprint_id) ||
                                 pendingIds.has(task.project_id)

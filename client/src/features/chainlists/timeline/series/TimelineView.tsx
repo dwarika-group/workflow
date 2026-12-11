@@ -109,6 +109,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         formSettingsDialogOpen,
         formSettingsDialogBlueprintId,
         formSettingsDialogForm,
+        formSettingsNextSerial,
         formSettingsDialogValue,
         formSettingForceEnable,
         pendingFormSettingBlueprintIds,
@@ -541,6 +542,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                 projectId={selectedProject.id}
                 blueprintId={formSettingsDialogBlueprintId ?? selectedProject.blueprint.id}
                 form={formSettingsDialogForm}
+                nextSerialNumber={formSettingsNextSerial}
                 formSetting={formSettingsDialogValue}
                 forceEnable={formSettingForceEnable}
                 onSaveSettings={updateFormSetting}

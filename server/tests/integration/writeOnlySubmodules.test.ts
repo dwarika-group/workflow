@@ -86,7 +86,7 @@ it('blocks READ users from Devices and Delegated management routes', async () =>
     });
 });
 
-it('keeps WRITE lists and fingerprint clock time available', async () => {
+it('keeps WRITE lists available and removes the device time endpoint', async () => {
     const request = await signIn('WRITE');
     for (const path of [
         '/attendance/devices/list',
@@ -95,7 +95,7 @@ it('keeps WRITE lists and fingerprint clock time available', async () => {
     ]) {
         expect((await request(path)).status, path).toBe(200);
     }
-    expect((await fetch(`${origin}/attendance/devices/${SYSTEM_DEVICE_ID}/time`)).status).toBe(200);
+    expect((await request(`/attendance/devices/${SYSTEM_DEVICE_ID}/time`)).status).toBe(404);
 });
 
 it('sends saved checklist remarks, completion and verification to both participants with server timestamps', async () => {

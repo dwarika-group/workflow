@@ -553,10 +553,6 @@ const apiRegistry = {
             method: 'GET',
             path: '/chainlists/project/:projectId/blueprint/:blueprintId/timeline/form/show',
         },
-        formLimitDefaults: {
-            method: 'GET',
-            path: '/chainlists/project/:projectId/blueprint/:blueprintId/form/limit-defaults',
-        },
         formSetting: { method: 'PUT', path: '/chainlists/project/:projectId/form/setting' },
         formUpload: {
             method: 'POST',

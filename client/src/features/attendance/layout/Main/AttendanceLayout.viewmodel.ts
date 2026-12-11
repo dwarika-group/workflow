@@ -37,6 +37,8 @@ import { useAttendanceDevices } from './useAttendanceDevices';
 import { useAttendanceCalendar } from './useAttendanceCalendar';
 import { failureMessage } from 'services/apiClient';
 
+const RECORDS_ORDER_TOGGLE = { list: 'disabled', search: 'disabled' } as const;
+
 export function useAttendanceLayoutViewModel() {
     const { user } = useAuthContext();
     const { employees, subscribeEmployeeUpdated, getEmployeeById } = useEmployeeContext();
@@ -76,10 +78,11 @@ export function useAttendanceLayoutViewModel() {
         [canWrite, writeLocked],
     );
 
+    const orderToggle = tab === 'RECORDS' ? RECORDS_ORDER_TOGGLE : tab === 'LEAVES';
     if (page === 'ATTENDANCE')
         register({
             searchEnabled: tab === 'LEAVES' || tab === 'DEVICES',
-            orderToggle: tab === 'LEAVES',
+            orderToggle,
             hint: `Search ${tab === 'DEVICES' ? 'devices' : 'leaves'}…`,
         });
 
@@ -163,12 +166,12 @@ export function useAttendanceLayoutViewModel() {
 
     useEffect(() => {
         if (page !== 'ATTENDANCE') return;
-        setEnabled({ search: tab !== 'RECORDS', filter: false, orderToggle: tab === 'LEAVES' });
+        setEnabled({ search: tab !== 'RECORDS', filter: false, orderToggle });
         if (tab === 'LEAVES') setHintText('Search leaves…');
         if (tab === 'DEVICES') setHintText('Search devices…');
         setHistorySource(tab === 'LEAVES' ? 'LEAVES' : tab === 'DEVICES' ? 'DEVICES' : null);
         return () => setHistorySource(null);
-    }, [page, tab, setEnabled, setHintText, setHistorySource]);
+    }, [page, tab, orderToggle, setEnabled, setHintText, setHistorySource]);
 
     useLayoutEffect(() => {
         if (page !== 'ATTENDANCE') return;

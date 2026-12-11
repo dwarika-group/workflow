@@ -653,6 +653,14 @@ export function useTimelineViewModel({
         [formSettingsDialogBlueprintId, blueprints],
     );
 
+    const formSettingsBlueprintId = formSettingsDialogBlueprintId ?? selectedBlueprintId;
+    const formSettingsRows =
+        selectedProjectId && formSettingsBlueprintId
+            ? rowsByProject[selectedProjectId]?.[formSettingsBlueprintId]?.rows
+            : undefined;
+    const formSettingsNextSerial =
+        (formSettingsRows ?? EMPTY_ROWS).reduce((max, row) => Math.max(max, row.serial_number), 0) + 1;
+
     const activeBucket = selectedBlueprintId
         ? searchQuery
             ? searchResults?.[selectedBlueprintId]
@@ -1347,5 +1355,6 @@ export function useTimelineViewModel({
         getLinkNodeCount,
         getLinkFormData,
         formSettingsDialogForm,
+        formSettingsNextSerial,
     };
 }

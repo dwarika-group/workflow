@@ -1,9 +1,8 @@
-import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config/cache.config';
+import { redis, getCacheRevision } from 'config/cache.config';
 import { err } from 'util/errors.util';
-import { zonedUtcOffsetMinutes } from 'util/timezone.util';
-import { SYSTEM_DEVICE_ID, DEVICES_REVISION_KEY, DEVICE_TIMEZONE_KEY } from './devices.constants';
+import { SYSTEM_DEVICE_ID, DEVICES_REVISION_KEY } from './devices.constants';
 import { invalidateAllAttendanceCaches } from 'modules/attendance/records/records.service';
-import type { ShapedDevice, DeviceCreateBody, DeviceUpdateBody, GetTimeResult } from './devices.types';
+import type { ShapedDevice, DeviceCreateBody, DeviceUpdateBody } from './devices.types';
 import {
     DEVICE_LIMIT,
     countDevices,
@@ -11,7 +10,6 @@ import {
     deleteDeviceRow,
     findDeviceByMacOrSerial,
     findDeviceId,
-    findDeviceWithTimezone,
     findDeviceWifi,
     updateDeviceRow,
 } from './devices.model';
@@ -68,26 +66,4 @@ export const deleteDevice = async (id: string): Promise<void> => {
     if (!exists) throw err('Device could not be found.', 404);
     await deleteDeviceRow(id);
     await Promise.all([redis.del(DEVICES_REVISION_KEY), invalidateAllAttendanceCaches()]);
-};
-
-const loadDeviceTimezone = async (id: string): Promise<string> => {
-    const revision = await getCacheRevision(DEVICES_REVISION_KEY);
-    const key = DEVICE_TIMEZONE_KEY(id, revision);
-    const cached = await redis.get(key);
-    if (cached !== null) return cached;
-
-    return singleFlight(key, async () => {
-        const device = await findDeviceWithTimezone(id);
-        if (!device) throw err('Device could not be found.', 404);
-        await redis.set(key, device.timezone, 'EX', jitter(REDIS_TTL));
-        return device.timezone;
-    });
-};
-
-export const fetchDeviceTime = async (id: string): Promise<GetTimeResult> => {
-    const offsetMin = zonedUtcOffsetMinutes(await loadDeviceTimezone(id));
-    const local = new Date(Date.now() + offsetMin * 60000);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const timestamp = `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}T${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}:${pad(local.getUTCSeconds())}`;
-    return { timestamp, day_of_week: local.getUTCDay() };
 };

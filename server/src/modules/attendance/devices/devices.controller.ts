@@ -3,7 +3,7 @@ import { sendSuccess } from 'util/response.util';
 import { emitToAll } from 'core/emitter';
 import type { DeviceParam } from 'modules/attendance/attendance.validation';
 import type { DeviceCreateBody, DeviceUpdateBody } from './devices.validation';
-import { deleteDevice, fetchDeviceTime, fetchDevices, modifyDevice, registerDevice } from './devices.service';
+import { deleteDevice, fetchDevices, modifyDevice, registerDevice } from './devices.service';
 
 export const listDevices = async (_req: Request, res: Response) => {
     const result = await fetchDevices();
@@ -28,10 +28,4 @@ export const removeDevice = async (req: Request, res: Response) => {
     await deleteDevice(id);
     emitToAll('attendance:device:remove', { id });
     return sendSuccess(res).message('Device removed.').send();
-};
-
-export const getTime = async (req: Request, res: Response) => {
-    const { device_id: id } = req.params as unknown as DeviceParam;
-    const result = await fetchDeviceTime(id);
-    return sendSuccess(res).data(result).send();
 };

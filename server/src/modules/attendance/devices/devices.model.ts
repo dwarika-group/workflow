@@ -60,9 +60,3 @@ export const findDeviceBasic = (id: string) =>
         where: { id },
         select: { id: true, name: true, mac_address: true },
     });
-
-export const findDeviceWithTimezone = (id: string) =>
-    prisma.attendanceDevice.findUnique({
-        where: { id },
-        select: { id: true, timezone: true },
-    });

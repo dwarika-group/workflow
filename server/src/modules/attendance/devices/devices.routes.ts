@@ -4,12 +4,10 @@ import { group } from 'middleware/group.middleware';
 import { csrf } from 'middleware/csrf.middleware';
 import { access } from 'middleware/token.middleware';
 import { permit } from 'middleware/permission.middleware';
-import { listDevices, createDevice, updateDevice, removeDevice, getTime } from './devices.controller';
+import { listDevices, createDevice, updateDevice, removeDevice } from './devices.controller';
 import { iDeviceParam, iDeviceCreate, iDeviceUpdate } from './devices.validation';
 
 const router = safeRouter();
-
-router.get('/:device_id/time', getTime, [validate(iDeviceParam)]);
 
 router.use([csrf, access]);
 

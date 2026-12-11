@@ -63,7 +63,6 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
         handleToggle,
         limitsEnabled,
         limitsMissing,
-        serialLimitLoading,
         handleLimitsToggle,
         handleSerialLimitChange,
         handleDateLimitChange,
@@ -108,7 +107,6 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
             skipDirtyCheck={forceEnable}
             onCancel={onCancel}
             onConfirm={handleSave}
-            confirmDisabled={serialLimitLoading}
         >
             <ContentDialogState
                 valid={
@@ -176,13 +174,7 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                                 disabled={!canEdit}
                                 required={formSettingDraft.serial_number_limit != null && !dateLimitDate}
                                 error={limitsMissing || formSettingDraft.serial_number_limit === 0}
-                                helperText={
-                                    serialLimitLoading
-                                        ? 'Loading the next serial number…'
-                                        : limitsMissing
-                                          ? 'Enter a serial number limit or a date limit.'
-                                          : undefined
-                                }
+                                helperText={limitsMissing ? 'Enter a serial number limit or a date limit.' : undefined}
                                 slotProps={{
                                     htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6 },
                                     input: {

@@ -4,7 +4,6 @@ import type { SearchHistoryEntry, SearchHistoryModule } from 'hooks/useSearchHis
 
 export interface SearchFilters {
     order: 'NEWEST' | 'OLDEST';
-    year: number;
 }
 
 type OrderToggleMode = boolean | 'disabled';
@@ -12,23 +11,14 @@ export type OrderToggleVisibility = boolean | { list: OrderToggleMode; search: O
 
 export interface ModuleSearchConfig {
     searchEnabled?: boolean;
-    filtersEnabled?: boolean;
-    filtersPersistent?: boolean;
     orderToggle?: OrderToggleVisibility;
-    yearDisabled?: boolean;
-    orderDisabled?: boolean;
-    filterScope?: SearchHistoryModule;
     hint?: string;
 }
 
 export interface AppBarContextValue {
     hint: string;
     searchEnabled: boolean;
-    filtersEnabled: boolean;
-    filtersPersistent: boolean;
     orderToggle: OrderToggleVisibility;
-    yearDisabled: boolean;
-    orderDisabled: boolean;
     filters: SearchFilters;
     searchTrigger: number;
     history: SearchHistoryEntry[];
@@ -37,12 +27,7 @@ export interface AppBarContextValue {
     setQueryAndSearch: (q: string) => void;
     registerHint: (hint: string) => void;
     setSearchEnabled: (enabled: boolean) => void;
-    setFiltersEnabled: (enabled: boolean) => void;
-    setFiltersPersistent: (persistent: boolean) => void;
-    setYearDisabled: (disabled: boolean) => void;
-    setFilterScope: (scope?: SearchHistoryModule) => void;
     setOrderToggle: (value: OrderToggleVisibility) => void;
-    setOrderDisabled: (disabled: boolean) => void;
     setFilters: (filters: SearchFilters) => void;
     registerModuleSearch: (pageId: ModuleId, config: ModuleSearchConfig) => void;
     applyModuleSearch: (pageId: ModuleId) => void;

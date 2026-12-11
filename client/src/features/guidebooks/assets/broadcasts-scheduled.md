@@ -7,10 +7,7 @@ The Broadcasts section has two tabs: **Scheduled** and **Sent**.
 | **Scheduled** | Messages waiting for their scheduled time or for the Undo countdown to end. Repeating messages wait here until they go out for the first time. |
 | **Sent** | Messages that have gone out. A repeating message stays here after its first send until you stop it (3.4). |
 
-The list waits for current data on first load, so old or duplicate cards do not appear briefly. The Scheduled tab has a badge with the number of scheduled broadcasts in the list you are viewing.
-
-- It follows the **Year** filter (Chapter 4).
-- It is hidden when there are none.
+The list waits for current data on first load, so old or duplicate cards do not appear briefly. The list includes broadcasts from any year. Use search to find a particular year (Chapter 4). The Scheduled tab shows a badge when the list contains broadcasts waiting to go out.
 
 Each card shows:
 
@@ -227,33 +224,12 @@ A repeating broadcast shows **Discontinue** in its options menu instead of Withd
 | Was already sent at least once | A **30-second undo window** opens with the notice *Broadcast will be discontinued*. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
 | Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the *Broadcast will be withdrawn* notice. |
 
-# Chapter 4 — Searching and Filtering
+# Chapter 4 — Searching and Sorting
 
-Type in the search bar at the top (*Search broadcasts…*, up to 50 characters) and press **Enter**.
+Type up to 50 characters in **Search broadcasts…** and press **Enter**. The results follow the Scheduled or Sent tab you’re viewing and can include broadcasts from any year. Clear the search box to return to the regular list.
 
-- The search runs on the server across all matching broadcasts, not only the ones already loaded.
-- It covers only the tab you are on when you press **Enter**, with the **Order** and **Year** you have selected.
-- If you switch tabs or change a filter, press **Enter** again to refresh the results.
-- Clear the search box to go back to the normal list.
+Every word or phrase must match. Different terms can match different fields. Use double quotes to keep a phrase together, as in **"night shift" operations**. An unclosed quote groups the rest of the query, and empty quotes are ignored.
 
-What it looks for:
+Search by message, sender, named recipient or date. Sender and recipient searches match names, designations and departments. The sender’s phone number and email address also match. Date terms include weekday, day of the month, month name, month number and year. The creation, scheduled and sent dates are all searchable.
 
-- It ignores upper and lower case.
-- Each word can match a different field. Search checks these fields.
-  - the message;
-  - the recipients' names;
-  - the sender's name, designation, department, phone number and email address;
-  - the date the broadcast was sent or is scheduled for.
-- The date search matches the weekday, month name or day of the month.
-- Use the **Year** filter to search by year.
-- A broadcast sent to **Everyone** has no named recipients to match.
-
-To set filters, tap the **Filter results** button at the right end of the search bar. It is always available on this page. Then tap **Save**.
-
-- Filters apply to the lists as well as to search.
-- Your choices are remembered on this device.
-
-| Filter | What it does |
-| --- | --- |
-| **Order** | **Newest** or **Oldest**. Broadcasts are ordered by the date on their card: when they were sent, or else when they are scheduled to send. |
-| **Year** | Filters by the year a broadcast was written. A broadcast scheduled for the following year appears under the earlier year. A repeating broadcast stays under the year it was created in. |
+Use the arrow in the search bar to switch between **Newest** and **Oldest** for the list and search results. The app remembers your choice. Broadcasts are ordered by the sent date, the scheduled date or, when neither applies, the creation date.

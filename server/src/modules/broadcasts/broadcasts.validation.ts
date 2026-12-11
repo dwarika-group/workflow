@@ -5,11 +5,12 @@ import { REPEAT_START_DAY_MESSAGE, isAllowedRepeatStart } from 'util/repeating.u
 const paramSchema = z.object({ broadcast_id: z.string().cuid() });
 export const iBroadcastParam: ValidationSchema = { schema: paramSchema, type: 'params' };
 
-const listSchema = z.object({
-    page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
-});
+const listSchema = z
+    .object({
+        page: z.coerce.number().int().min(1).default(1),
+        order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+    })
+    .strict();
 export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
 
 const frequencyEnum = z.enum(['DAILY', 'WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'QUARTERLY', 'SEMIANNUALLY', 'ANNUALLY']);
@@ -36,13 +37,14 @@ const createSchema = z
     });
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
 
-const searchSchema = z.object({
-    q: z.string().min(1).max(50),
-    page: z.coerce.number().int().min(1).default(1),
-    tab: z.enum(['scheduled', 'sent', 'all']).default('all'),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
-});
+const searchSchema = z
+    .object({
+        q: z.string().min(1).max(50),
+        page: z.coerce.number().int().min(1).default(1),
+        tab: z.enum(['scheduled', 'sent', 'all']).default('all'),
+        order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+    })
+    .strict();
 export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' };
 
 export type BroadcastParam = z.infer<typeof paramSchema>;

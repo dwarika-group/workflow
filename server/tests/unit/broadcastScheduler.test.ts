@@ -34,10 +34,12 @@ vi.mock('config/cache.config', () => ({
     PAGE_SIZE: 100,
 }));
 vi.mock('modules/broadcasts/broadcasts.service', () => ({
-    invalidateBroadcastIds: vi.fn().mockResolvedValue(undefined),
-    dropBroadcastSearchCache: vi.fn().mockResolvedValue(undefined),
+    invalidateBroadcasts: async () => {
+        fake.cache.delete('broadcasts:schedule:revision');
+        fake.cache.delete('broadcasts:list:revision');
+    },
 }));
-vi.mock('core/emitter', () => ({ emitToAll: fake.emit }));
+vi.mock('modules/broadcasts/broadcasts.socket', () => ({ emitBroadcastEvent: fake.emit }));
 vi.mock('util/logger.util', () => ({ default: { error: fake.logError, warn: vi.fn() } }));
 vi.mock('util/notification.util', () => ({
     enqueueNotification: fake.enqueue,
@@ -46,11 +48,14 @@ vi.mock('util/notification.util', () => ({
 
 const timestamp = Date.parse('2026-11-25T08:13:00.000Z');
 const recipient = {
+    employee_id: 'recipient',
     employee: { phone_code: '+1', phone: '5555551111', email: null, deleted_at: null, members: [] },
 };
 const scheduled = (id: string, scheduledAt: number, frequency: Frequency | null = null) => ({
     id,
     message: id,
+    employee_id: 'author',
+    created_at: new Date(timestamp),
     serial_number: 12,
     cc_family: false,
     scheduled_at: new Date(scheduledAt),
@@ -113,6 +118,18 @@ describe('broadcast scheduler', () => {
         });
         expect(broadcasts[0]!.executed_at?.getTime()).toBe(timestamp + 91_000);
         expect(fake.findMany).toHaveBeenCalledOnce();
+        expect(fake.emit).toHaveBeenCalledWith('broadcasts:send', {
+            broadcast: {
+                id: 'scheduled',
+                employee_id: 'author',
+                broadcast: expect.objectContaining({
+                    is_scheduled: false,
+                    executed_at: new Date(timestamp + 91_000),
+                    scheduled_at: new Date(timestamp + 91_000),
+                    recipient_ids: ['recipient'],
+                }),
+            },
+        });
     });
 
     it('replaces the timer when an earlier broadcast is saved while the job is scanning', async () => {

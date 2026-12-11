@@ -48,4 +48,4 @@ export const avatarSx = {
     fontSize: '0.875rem',
 } as const;
 
-export const DEFAULT_FILTERS: SearchFilters = { order: 'NEWEST', year: new Date().getFullYear() };
+export const DEFAULT_FILTERS: SearchFilters = { order: 'NEWEST' };

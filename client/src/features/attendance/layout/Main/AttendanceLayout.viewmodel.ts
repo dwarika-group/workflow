@@ -166,7 +166,7 @@ export function useAttendanceLayoutViewModel() {
 
     useEffect(() => {
         if (page !== 'ATTENDANCE') return;
-        setEnabled({ search: tab !== 'RECORDS', filter: false, orderToggle });
+        setEnabled({ search: tab !== 'RECORDS', orderToggle });
         if (tab === 'LEAVES') setHintText('Search leaves…');
         if (tab === 'DEVICES') setHintText('Search devices…');
         setHistorySource(tab === 'LEAVES' ? 'LEAVES' : tab === 'DEVICES' ? 'DEVICES' : null);

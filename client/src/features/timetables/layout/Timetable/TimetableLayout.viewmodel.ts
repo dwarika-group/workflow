@@ -41,7 +41,7 @@ export function useTimetableLayoutViewModel() {
     const { page } = useNavigationContext();
     useSelectableText(page === 'TIMETABLES');
     const appBar = useAppBar('TIMETABLES');
-    const { query: draftQuery, onSearch, filters, register, setEnabled, setHintText, setHistorySource } = appBar.search;
+    const { query: draftQuery, onSearch, filters, register, setHintText, setHistorySource } = appBar.search;
     const { setFakeBusy } = appBar;
     const query = useSubmittedSearch(draftQuery, onSearch, setFakeBusy);
     const { employees: employeeRecords, getEmployeeById } = useEmployeeContext();
@@ -112,11 +112,10 @@ export function useTimetableLayoutViewModel() {
 
     useEffect(() => {
         if (page !== 'TIMETABLES') return;
-        setEnabled({ filter: false });
         setHintText(activeTabConfig.hint);
         setHistorySource(tab);
         return () => setHistorySource(null);
-    }, [page, tab, activeTabConfig, setEnabled, setHintText, setHistorySource]);
+    }, [page, tab, activeTabConfig, setHintText, setHistorySource]);
 
     useEffect(() => {
         if (page === 'TIMETABLES') setFakeBusy(MIN_BUSY_MS);

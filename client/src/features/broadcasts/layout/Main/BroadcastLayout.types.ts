@@ -3,6 +3,7 @@ import type { BroadcastItemData } from 'features/broadcasts/series/Main/Broadcas
 export type DialogMode = 'compose' | 'view';
 
 export interface SearchState {
+    scope: object;
     broadcasts: BroadcastItemData[];
     page: number;
     hasNext: boolean;

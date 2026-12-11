@@ -54,7 +54,7 @@ Every signed-in user can open **Basics** and **Changelog**. **Others** shows gui
 
 1. Open the relevant module and tab.
 2. Type up to 50 characters in the search bar and press **Enter**.
-3. Use the sort arrow to change the order where sorting is available. Some modules also offer **Filter results** for additional options.
+3. Use the sort arrow to change the order where sorting is available.
 4. Clear the search to return to the regular list.
 
 Many searches require every word to match and can match words across fields. Use double quotes to search for a phrase. Employees and Timetables search the records already loaded on your device when you press **Enter**.

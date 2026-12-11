@@ -264,8 +264,8 @@ export interface ServerToClientEvents {
     'employees:session:invalidate': (data: Record<string, never>) => void;
     'broadcasts:create': (data: { broadcast: SocketBroadcast }) => void;
     'broadcasts:withdraw': (data: { id: string }) => void;
-    'broadcasts:discontinue': (data: { id: string }) => void;
-    'broadcasts:send': (data: { id: string; executed_at: string }) => void;
+    'broadcasts:discontinue': (data: { broadcast: SocketBroadcast }) => void;
+    'broadcasts:send': (data: { broadcast: SocketBroadcast }) => void;
     'timetables:closure:create': (data: { closure: SocketClosure }) => void;
     'timetables:closure:modify': (data: { closure: SocketClosure }) => void;
     'timetables:closure:withdraw': (data: { id: string }) => void;

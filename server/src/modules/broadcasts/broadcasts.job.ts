@@ -3,25 +3,22 @@ import { redis } from 'config/cache.config';
 import { cachedNotificationCheck } from 'util/notificationCache.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
-import { emitToAll } from 'core/emitter';
+import { emitBroadcastEvent } from './broadcasts.socket';
 import logger from 'util/logger.util';
 import { JOB_RETRY_MS, scheduleByDeadline } from 'job/manager.job';
-import { BROADCAST_KEY, BROADCAST_SCHEDULE_REVISION } from './broadcasts.constants';
+import { BROADCAST_SCHEDULE_REVISION, LIST_SELECT } from './broadcasts.constants';
 import { getNextRepeatAt } from './broadcasts.schedule';
-import { invalidateBroadcastIds, dropBroadcastSearchCache } from './broadcasts.service';
+import { invalidateBroadcasts } from './broadcasts.service';
+import { shapeBroadcast } from './broadcasts.view';
 
 const RESCAN_MS = 60 * 60 * 1000;
 
 const DUE_SELECT = {
-    id: true,
-    message: true,
+    ...LIST_SELECT,
     serial_number: true,
-    cc_family: true,
-    executed_at: true,
-    scheduled_at: true,
-    frequency: true,
     recipients: {
         select: {
+            employee_id: true,
             employee: {
                 select: {
                     phone_code: true,
@@ -116,11 +113,15 @@ const dispatchDue = async (): Promise<number> => {
                 where: { id: broadcast.id, executed_at: broadcast.executed_at, frequency: broadcast.frequency },
                 data: { executed_at: sentAt },
             });
-            await redis.del(BROADCAST_SCHEDULE_REVISION);
             if (claimed.count === 0) {
+                await redis.del(BROADCAST_SCHEDULE_REVISION);
                 nextAt = Math.min(nextAt, Date.now() + JOB_RETRY_MS);
                 continue;
             }
+            await invalidateBroadcasts();
+            await emitBroadcastEvent('broadcasts:send', {
+                broadcast: shapeBroadcast({ ...broadcast, executed_at: sentAt }),
+            });
             if (broadcast.frequency && broadcast.scheduled_at) {
                 const repeatAt = getNextRepeatAt(broadcast.scheduled_at, broadcast.frequency, sentAt);
                 nextAt = Math.min(nextAt, repeatAt.getTime());
@@ -139,13 +140,6 @@ const dispatchDue = async (): Promise<number> => {
             if (!results.some(Boolean)) {
                 logger.warn(`[BroadcastJob] ${broadcast.id} had no reachable recipients.`);
             }
-
-            await Promise.all([
-                redis.del(BROADCAST_KEY(broadcast.id)),
-                invalidateBroadcastIds(),
-                dropBroadcastSearchCache(),
-            ]);
-            emitToAll('broadcasts:send', { id: broadcast.id, executed_at: sentAt.toISOString() });
         } catch (e) {
             logger.error(`[BroadcastJob] Failed for ${entry.id}: ${(e as Error).message}`);
             nextAt = Math.min(nextAt, Date.now() + JOB_RETRY_MS);

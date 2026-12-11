@@ -33,7 +33,6 @@ interface SearchHistoryRecord extends SearchHistoryEntry {
 interface SearchFiltersRecord {
     id: SearchHistoryModule;
     order: SearchFilters['order'];
-    year: SearchFilters['year'];
     created_at: number;
     updated_at: number;
 }
@@ -90,7 +89,7 @@ export async function clearSearchHistory(employeeId: string, module: SearchHisto
 
 export async function getSearchFilters(employeeId: string, module: SearchHistoryModule): Promise<SearchFilters | null> {
     const record = await getRecord<SearchFiltersRecord>(employeeId, 'SystemSearchFilter', module);
-    return record ? { order: record.order, year: record.year } : null;
+    return record ? { order: record.order } : null;
 }
 
 export async function setSearchFilters(
@@ -101,6 +100,5 @@ export async function setSearchFilters(
     await putRecord<SearchFiltersRecord>(employeeId, 'SystemSearchFilter', {
         id: module,
         order: filters.order,
-        year: filters.year,
     });
 }

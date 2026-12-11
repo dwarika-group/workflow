@@ -29,6 +29,18 @@
 
 ### Changed
 
+- Broadcast lists include records across all years.
+- The sort arrow controls Broadcast list and search order.
+- Broadcast search uses the shared quoted phrase parser.
+- Broadcast search matches every word or phrase across searchable fields.
+- Broadcast search matches sender and recipient names, designations and departments.
+- Broadcast search matches the weekday, day, month and year of creation, scheduled and sent dates.
+- Broadcast search uses indexed PostgreSQL queries.
+- Broadcast list and search caches refresh when broadcast data changes.
+- Broadcast search caches refresh when searchable employee details change.
+- Broadcast searches keep results out of IndexedDB.
+- Updated the Scheduled and Sent guides to cover the new Broadcast search and sort controls.
+
 - Employees, Timetables and Attendance Leaves search the local registries when you press Enter.
 - The sort arrow applies to the list and search results.
 - Search includes dates from all years.
@@ -90,6 +102,14 @@
 
 ### Fixed
 
+- Live send events move Broadcast cards to Sent with the updated timestamp.
+- Broadcast socket events go to employees with Broadcasts access.
+- Employee search combines multiple presence terms with AND, like other search terms.
+- Live discontinue events update Broadcast cards even before their list page has loaded.
+- Late Broadcast list and search responses preserve newer socket updates.
+- Broadcast Preview and Resend work on search results.
+- Broadcast lists load additional pages when the current tab has no cards in the pages already loaded.
+
 - Timetables refreshes all years before clearing withdrawn entries from browser storage.
 - Pipelines repeating tasks only show a temporary preview when their start date is today.
 - Backdated Checklist repeating tasks preview the eligible occurrences during Undo, with past occurrences pre-checked.
@@ -120,6 +140,9 @@
 - Duplicate occurrences are skipped.
 
 ### Removed
+
+- Removed the app-wide search filter dialog.
+- Removed the Broadcast year parameter from list and search APIs.
 
 - Internal form submission keeps the Undo toast and no longer shows a second success toast.
 

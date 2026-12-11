@@ -32,17 +32,12 @@ import type {
 export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const [hint, setHint] = useState('Search…');
     const [searchEnabled, setSearchEnabledState] = useState(false);
-    const [filtersEnabled, setFiltersEnabledState] = useState(false);
-    const [filtersPersistent, setFiltersPersistentState] = useState(false);
     const [orderToggle, setOrderToggle] = useState<OrderToggleVisibility>(false);
-    const [yearDisabled, setYearDisabledState] = useState(false);
-    const [orderDisabled, setOrderDisabledState] = useState(false);
 
     const { user } = useAuthContext();
     const employeeId = user?.id ?? null;
 
-    const [filterScope, setFilterScopeState] = useState<SearchHistoryModule | undefined>();
-    const filterModule = filterScope ?? page;
+    const filterModule = page;
     const filterKey = `${employeeId ?? ''}:${filterModule}`;
     const [storedFilters, setFiltersState] = useState<{ key: string; filters: SearchFilters } | null>(null);
     const filterRevision = useRef(0);
@@ -97,12 +92,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const applyModuleSearch = useCallback((pageId: ModuleId) => {
         const config = configRegistry.current[pageId] ?? {};
         setSearchEnabledState(config.searchEnabled ?? false);
-        setFiltersEnabledState(config.filtersEnabled ?? false);
-        setFiltersPersistentState(config.filtersPersistent ?? false);
         setOrderToggle(config.orderToggle ?? false);
-        setYearDisabledState(config.yearDisabled ?? false);
-        setOrderDisabledState(config.orderDisabled ?? false);
-        setFilterScopeState(config.filterScope);
         if (config.hint) setHint(config.hint);
     }, []);
 
@@ -143,11 +133,6 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     );
     const registerHint = useCallback((h: string) => setHint(h), []);
     const setSearchEnabled = useCallback((v: boolean) => setSearchEnabledState(v), []);
-    const setFiltersEnabled = useCallback((v: boolean) => setFiltersEnabledState(v), []);
-    const setFiltersPersistent = useCallback((v: boolean) => setFiltersPersistentState(v), []);
-    const setYearDisabled = useCallback((v: boolean) => setYearDisabledState(v), []);
-    const setFilterScope = useCallback((scope?: SearchHistoryModule) => setFilterScopeState(scope), []);
-    const setOrderDisabled = useCallback((v: boolean) => setOrderDisabledState(v), []);
     const registerModuleSearch = useCallback((pageId: ModuleId, config: ModuleSearchConfig) => {
         configRegistry.current[pageId] = config;
     }, []);
@@ -176,11 +161,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
         () => ({
             hint,
             searchEnabled,
-            filtersEnabled,
-            filtersPersistent,
             orderToggle,
-            yearDisabled,
-            orderDisabled,
             filters,
             searchTrigger,
             history,
@@ -189,12 +170,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             setQueryAndSearch,
             registerHint,
             setSearchEnabled,
-            setFiltersEnabled,
-            setFiltersPersistent,
-            setYearDisabled,
             setOrderToggle,
-            setOrderDisabled,
-            setFilterScope,
             setFilters,
             registerModuleSearch,
             applyModuleSearch,
@@ -206,11 +182,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
         [
             hint,
             searchEnabled,
-            filtersEnabled,
-            filtersPersistent,
             orderToggle,
-            yearDisabled,
-            orderDisabled,
             filters,
             searchTrigger,
             history,
@@ -219,12 +191,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             setQueryAndSearch,
             registerHint,
             setSearchEnabled,
-            setFiltersEnabled,
-            setFiltersPersistent,
-            setYearDisabled,
             setOrderToggle,
-            setOrderDisabled,
-            setFilterScope,
             setFilters,
             registerModuleSearch,
             applyModuleSearch,

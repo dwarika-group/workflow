@@ -21,11 +21,7 @@ export function useAppBarLayoutViewModel(isDesktop: boolean) {
     const {
         hint,
         searchEnabled,
-        filtersEnabled,
-        filtersPersistent,
         orderToggle,
-        yearDisabled,
-        orderDisabled,
         filters,
         history,
         setQuery,
@@ -45,7 +41,6 @@ export function useAppBarLayoutViewModel(isDesktop: boolean) {
             searchPlaceholder = TIMELINE_TAB.hint;
         }
     }
-    const [filterDialogOpen, setFilterDialogOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
     const { user } = useAuthContext();
     const avatarSrc = user?.avatar_url;
@@ -83,21 +78,15 @@ export function useAppBarLayoutViewModel(isDesktop: boolean) {
         query,
         searchPlaceholder,
         searchEnabled,
-        filtersEnabled,
-        filtersPersistent,
         orderToggle: activeSort !== false,
         alphabeticalSort: page === 'EMPLOYEES',
-        yearDisabled,
-        orderDisabled: orderDisabled || activeSort === 'disabled',
+        orderDisabled: activeSort === 'disabled',
         filters,
         history,
         setQuery,
         setFilters,
         submitSearch,
         removeFromHistory,
-        filterDialogOpen,
-        setFilterDialogOpen,
-        historyOpen,
         setHistoryOpen,
         user,
         avatarSrc,

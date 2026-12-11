@@ -19,7 +19,7 @@ import {
     SEARCH_IDS_KEY,
     SEARCH_ALL_PATTERN,
 } from './employees.constants';
-import { invalidateBroadcastIds, dropBroadcastSearchCache } from 'modules/broadcasts/broadcasts.service';
+import { BROADCAST_PEOPLE_SEARCH_REVISION } from 'modules/broadcasts/broadcasts.constants';
 import { invalidateLeaveIds } from 'modules/timetables/leaves/leaves.service';
 import { CHECKLIST_PEOPLE_SEARCH_REVISION } from 'modules/checklists/checklists.constants';
 import { REMINDER_EMPLOYEES_REVISION } from 'modules/checklists/reminder.constants';
@@ -339,8 +339,13 @@ export const updateEmployee = async (
             invalidateEmployee(id),
             invalidatePermissions(id),
             invalidateUser(id),
-            invalidateBroadcastIds(),
-            dropBroadcastSearchCache(),
+            ...(employee.name !== exists.name ||
+            employee.designation !== exists.designation ||
+            employee.department !== exists.department ||
+            employee.phone !== exists.phone ||
+            employee.email !== exists.email
+                ? [redis.del(BROADCAST_PEOPLE_SEARCH_REVISION)]
+                : []),
             invalidateLeaveIds(),
             invalidateSchedule(id),
             redis.del(REMINDER_EMPLOYEES_REVISION),
@@ -401,8 +406,6 @@ const invalidateAvatarCaches = (id: string) =>
     Promise.all([
         invalidateEmployee(id),
         invalidateUser(id),
-        invalidateBroadcastIds(),
-        dropBroadcastSearchCache(),
         invalidateLeaveIds(),
         invalidateEmployeeSummary(id),
         invalidateAnalyze(id),
@@ -520,7 +523,7 @@ export const searchEmployees = async (
     const employees = await withLatestEmployeeActivity(items);
     if (!presence.length) return { employees, pagination };
 
-    const filtered = employees.filter(({ activity }) => presence.includes(activity.status));
+    const filtered = employees.filter(({ activity }) => presence.every((term) => term === activity.status));
     const currentPage = paginateRows(filtered, page, (employee) => employee);
     return { employees: currentPage.items, pagination: currentPage.pagination };
 };

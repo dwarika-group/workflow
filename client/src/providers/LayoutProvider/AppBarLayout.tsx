@@ -6,10 +6,8 @@ import SearchIcon from '@mui/icons-material/SearchTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownwardTwoTone';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpwardTwoTone';
-import TuneIcon from '@mui/icons-material/TuneTwoTone';
 import { EmployeeAvatar, TooltipButton } from 'components';
 import { mutedInputPlaceholder } from 'config/theme';
-import { SearchFilterDialog } from './SearchFilterDialog';
 import { SearchHistoryDropdown } from './SearchHistoryDropdown';
 import {
     APP_BAR_ELEVATION,
@@ -71,9 +69,6 @@ export default function AppBarLayout() {
         orderToggle,
         alphabeticalSort,
         searchEnabled,
-        filtersEnabled,
-        filtersPersistent,
-        yearDisabled,
         orderDisabled,
         filters,
         history,
@@ -81,9 +76,6 @@ export default function AppBarLayout() {
         setFilters,
         submitSearch,
         removeFromHistory,
-        filterDialogOpen,
-        setFilterDialogOpen,
-        historyOpen,
         setHistoryOpen,
         user,
         avatarSrc,
@@ -174,22 +166,6 @@ export default function AppBarLayout() {
                                 )}
                             </TooltipButton>
                         )}
-                        {!orderToggle &&
-                            filtersEnabled &&
-                            (filtersPersistent ||
-                                (searchEnabled && (!!query.trim() || historyOpen || filterDialogOpen))) && (
-                                <TooltipButton
-                                    label="Filter results"
-                                    color="inherit"
-                                    size="small"
-                                    onMouseDown={(e) => e.preventDefault()}
-                                    onClick={() => setFilterDialogOpen(true)}
-                                    aria-label="Filter results"
-                                    sx={{ p: 0.75 }}
-                                >
-                                    <TuneIcon sx={{ fontSize: '1rem' }} />
-                                </TooltipButton>
-                            )}
                     </InputAdornment>
                 }
             />
@@ -330,17 +306,6 @@ export default function AppBarLayout() {
                     aria-label="Loading..."
                     color="inherit"
                     sx={{ position: 'absolute', bottom: 0, left: 0, right: 0 }}
-                />
-            )}
-
-            {!orderToggle && (
-                <SearchFilterDialog
-                    isOpen={filtersEnabled && filterDialogOpen}
-                    filters={filters}
-                    yearDisabled={yearDisabled}
-                    orderDisabled={orderDisabled}
-                    onClose={() => setFilterDialogOpen(false)}
-                    onSave={setFilters}
                 />
             )}
         </AppBar>

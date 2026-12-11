@@ -14,7 +14,8 @@ const state = vi.hoisted(() => ({
     closeMain: vi.fn(),
     accountMenus: [] as OptionMenuProps[],
     searchEnabled: false,
-    yearOnlyFilter: false,
+    orderToggle: false,
+    orderDisabled: false,
     mainMenuOpen: false,
     noteMenuOpen: false,
     toggleMain: vi.fn(),
@@ -136,9 +137,6 @@ vi.mock('components', async () => {
         },
     };
 });
-vi.mock('providers/LayoutProvider/SearchFilterDialog', () => ({
-    SearchFilterDialog: ({ isOpen }: { isOpen: boolean }) => (isOpen ? 'Filter dialog' : null),
-}));
 vi.mock('providers/LayoutProvider/SearchHistoryDropdown', () => ({ SearchHistoryDropdown: () => 'Search history' }));
 vi.mock('providers/LayoutProvider/AppBarLayout.viewmodel', () => ({
     useAppBarLayoutViewModel: () => ({
@@ -147,12 +145,9 @@ vi.mock('providers/LayoutProvider/AppBarLayout.viewmodel', () => ({
         query: 'previous module query',
         searchPlaceholder: state.searchEnabled ? 'Search employees…' : 'Search is unavailable…',
         searchEnabled: state.searchEnabled,
-        filtersEnabled: state.searchEnabled || state.yearOnlyFilter,
-        orderDisabled: state.yearOnlyFilter,
-        filtersPersistent: true,
+        orderToggle: state.orderToggle,
+        orderDisabled: state.orderDisabled,
         filters: { order: 'OLDEST' },
-        historyOpen: true,
-        filterDialogOpen: true,
         showHistory: true,
         showBusy: false,
         user: { id: 'self', name: 'Person Name', designation: 'Role' },
@@ -162,7 +157,6 @@ vi.mock('providers/LayoutProvider/AppBarLayout.viewmodel', () => ({
         handleToggleMain: state.toggleMain,
         handleToggleNote: state.toggleNote,
         setHistoryOpen: vi.fn(),
-        setFilterDialogOpen: vi.fn(),
         setQuery: vi.fn(),
     }),
 }));
@@ -178,7 +172,8 @@ beforeEach(() => {
     state.closeMain.mockClear();
     state.accountMenus.length = 0;
     state.searchEnabled = false;
-    state.yearOnlyFilter = false;
+    state.orderToggle = false;
+    state.orderDisabled = false;
     state.mainMenuOpen = false;
     state.noteMenuOpen = false;
     state.toggleMain.mockClear();
@@ -214,12 +209,21 @@ describe('persistent app bar search', () => {
         },
     );
 
-    it('allows the Leaderboard year filter with search disabled', () => {
-        state.yearOnlyFilter = true;
+    it('shows the disabled sort arrow without opening a filter dialog', () => {
+        state.orderToggle = true;
+        state.orderDisabled = true;
         const html = renderAppBar();
         expect(searchInput(html)).toContain('disabled=""');
-        expect(html).toContain('Filter results');
-        expect(html).toContain('Filter dialog');
+        expect(state.tooltipButtons).toContainEqual(expect.objectContaining({ label: 'Sort', disabled: true }));
+        expect(html).not.toContain('Filter results');
+        expect(html).not.toContain('Filter dialog');
+    });
+
+    it('shows the sort arrow with enabled search', () => {
+        state.searchEnabled = true;
+        state.orderToggle = true;
+        expect(renderAppBar()).toContain('aria-label="Oldest"');
+        expect(state.tooltipButtons).toContainEqual(expect.objectContaining({ label: 'Oldest', disabled: false }));
     });
 
     it('keeps enabled search and its module hint usable', () => {

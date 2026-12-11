@@ -8,21 +8,7 @@ import { busySignal } from 'services/apiClient';
 import { startFakeAppBarBusy } from './LayoutProvider.model';
 import { subscribeQuery, getStoreQuery } from './queryStore';
 
-type FilterOpts = { persistent?: boolean; year?: boolean; order?: boolean; scope?: SearchHistoryModule };
-type EnabledConfig = { search?: boolean; filter?: boolean | FilterOpts; orderToggle?: OrderToggleVisibility };
-
-function parseEnabled(cfg?: boolean | EnabledConfig) {
-    const opts = typeof cfg === 'object' ? cfg : undefined;
-    const filter = typeof opts?.filter === 'object' ? opts.filter : undefined;
-    return {
-        searchEnabled: cfg !== false && opts?.search !== false,
-        filtersEnabled: cfg !== false && opts?.filter !== false,
-        filtersPersistent: filter?.persistent ?? false,
-        yearDisabled: filter?.year === false,
-        orderDisabled: filter?.order === false,
-        filterScope: filter?.scope,
-    };
-}
+type EnabledConfig = { search?: boolean; orderToggle?: OrderToggleVisibility };
 
 export function useAppBar(moduleId: ModuleId) {
     const ctx = useSearchContext();
@@ -54,25 +40,11 @@ export function useAppBar(moduleId: ModuleId) {
 
     const setEnabled = useCallback(
         (cfg?: boolean | EnabledConfig) => {
-            const p = parseEnabled(cfg);
-            ctx.setSearchEnabled(p.searchEnabled);
-            ctx.setFiltersEnabled(p.filtersEnabled);
-            ctx.setFiltersPersistent(p.filtersPersistent);
-            ctx.setYearDisabled(p.yearDisabled);
-            ctx.setOrderDisabled(p.orderDisabled);
-            ctx.setFilterScope(p.filterScope);
+            ctx.setSearchEnabled(cfg !== false && (typeof cfg !== 'object' || cfg.search !== false));
             if (typeof cfg === 'object' && cfg.orderToggle !== undefined) ctx.setOrderToggle(cfg.orderToggle);
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [
-            ctx.setSearchEnabled,
-            ctx.setFiltersEnabled,
-            ctx.setFiltersPersistent,
-            ctx.setYearDisabled,
-            ctx.setOrderDisabled,
-            ctx.setFilterScope,
-            ctx.setOrderToggle,
-        ],
+        [ctx.setSearchEnabled, ctx.setOrderToggle],
     );
 
     // eslint-disable-next-line react-hooks/exhaustive-deps

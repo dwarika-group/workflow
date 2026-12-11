@@ -13,7 +13,7 @@ interface BroadcastDetail {
 
 export const shapeBroadcast = (b: BroadcastRow) => {
     const broadcast: BroadcastDetail = {
-        is_scheduled: b.executed_at == null && b.scheduled_at != null,
+        is_scheduled: b.executed_at == null,
         message: b.message,
         recipient_ids: b.recipients.map((r) => r.employee_id),
         cc_family: b.cc_family,

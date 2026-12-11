@@ -484,6 +484,7 @@ model BroadcastMessage {
     updated_at DateTime @default(now()) @updatedAt
     recipients Broadcast[]
 
+    @@index([employee_id])
     @@index([scheduled_at])
     @@index([created_at])
     @@index([executed_at])
@@ -501,6 +502,7 @@ model Broadcast {
     updated_at DateTime @default(now()) @updatedAt
 
     @@unique([broadcast_id, employee_id])
+    @@index([employee_id])
 
     @@allow('all', auth() != null)
 }

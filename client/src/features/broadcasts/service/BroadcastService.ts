@@ -1,4 +1,4 @@
-import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { apiCall, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { BroadcastItemData } from 'features/broadcasts/series/Main/BroadcastItem.types';
 
@@ -18,21 +18,13 @@ interface CreateBroadcastPayload {
 interface GetListParams {
     page?: number;
     order?: 'NEWEST' | 'OLDEST';
-    year?: number;
 }
 
 export const BroadcastService = {
-    async getList({
-        page = 1,
-        order = 'NEWEST',
-        year = new Date().getFullYear(),
-    }: GetListParams = {}): Promise<BroadcastListPage> {
-        const params = new URLSearchParams({
-            page: String(page),
-            order,
-            year: String(year),
+    async getList({ page = 1, order = 'NEWEST' }: GetListParams = {}): Promise<BroadcastListPage> {
+        const res = await apiCall<BroadcastListPage>(ApiEndpoint.broadcast.getList, {
+            query: { page: String(page), order },
         });
-        const res = await api.get<BroadcastListPage>(`${endpointPath(ApiEndpoint.broadcast.getList)}?${params}`);
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load broadcasts');
         return res.data;
     },
@@ -51,17 +43,15 @@ export const BroadcastService = {
         page = 1,
         tab = 'all',
         order = 'NEWEST',
-        year,
     }: {
         q: string;
         page?: number;
         tab?: 'scheduled' | 'sent' | 'all';
         order?: 'NEWEST' | 'OLDEST';
-        year?: number;
     }): Promise<BroadcastListPage> {
-        const params = new URLSearchParams({ q, page: String(page), tab, order });
-        if (year) params.set('year', String(year));
-        const res = await api.get<BroadcastListPage>(`${endpointPath(ApiEndpoint.broadcast.search)}?${params}`);
+        const res = await apiCall<BroadcastListPage>(ApiEndpoint.broadcast.search, {
+            query: { q, page: String(page), tab, order },
+        });
         if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
         return res.data;
     },

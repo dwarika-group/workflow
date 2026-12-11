@@ -1,0 +1,107 @@
+import { expect, it } from 'vitest';
+import { getCacheRevision, redis } from 'config/cache.config';
+import { prisma } from 'config/database.config';
+import {
+    BROADCAST_LIST_REVISION,
+    BROADCAST_PEOPLE_SEARCH_REVISION,
+    SEARCH_IDS_KEY,
+} from 'modules/broadcasts/broadcasts.constants';
+import {
+    invalidateBroadcasts,
+    listBroadcasts,
+    searchBroadcasts,
+    withdrawBroadcast,
+} from 'modules/broadcasts/broadcasts.service';
+import { updateEmployee } from 'modules/employees/employees.service';
+import { iList, iSearch } from 'modules/broadcasts/broadcasts.validation';
+import { searchKeywords } from 'util/search.util';
+import { createEmployee, createScope } from '../fixtures';
+
+it('lists across years and searches quoted phrases, named recipients and dates with Redis invalidation', async () => {
+    const scope = createScope();
+    const sender = await createEmployee(scope, 'Broadcast author');
+    const recipient = await createEmployee(scope, 'Broadcast recipient');
+    try {
+        await prisma.employee.update({
+            where: { id: recipient.id },
+            data: { designation: 'Shift Supervisor', department: 'Broadcast Operations' },
+        });
+        const scheduled = await prisma.broadcastMessage.create({
+            data: {
+                employee_id: sender.id,
+                message: 'midnight drill: night shift 100% ready',
+                created_at: new Date('2025-01-01T00:00:00Z'),
+                scheduled_at: new Date('2031-03-09T20:00:00Z'),
+                recipients: { create: { employee_id: recipient.id } },
+            },
+        });
+        const sent = await prisma.broadcastMessage.create({
+            data: {
+                employee_id: sender.id,
+                message: 'midnight drill: night delivery shift 100X ready',
+                created_at: new Date('2025-01-02T00:00:00Z'),
+                executed_at: new Date('2031-03-10T00:00:00Z'),
+                recipients: { create: { employee_id: recipient.id } },
+            },
+        });
+        await invalidateBroadcasts();
+
+        const fromFixtures = (broadcasts: { id: string }[]) =>
+            broadcasts.filter(({ id }) => id === scheduled.id || id === sent.id).map(({ id }) => id);
+        expect(fromFixtures((await listBroadcasts()).broadcasts)).toEqual([sent.id, scheduled.id]);
+        expect(fromFixtures((await listBroadcasts(1, 'OLDEST')).broadcasts)).toEqual([scheduled.id, sent.id]);
+
+        const query = '"night shift" supervisor Monday 10 March 03 2031';
+        const matches = await searchBroadcasts(query, 1, 'scheduled');
+        expect(matches.broadcasts).toMatchObject([
+            { id: scheduled.id, employee_id: sender.id, broadcast: { recipient_ids: [recipient.id] } },
+        ]);
+        expect(matches.broadcasts[0]?.broadcast).not.toHaveProperty('recipients');
+        expect((await searchBroadcasts('midnight drill night shift')).broadcasts.map(({ id }) => id)).toEqual([
+            sent.id,
+            scheduled.id,
+        ]);
+        expect((await searchBroadcasts('midnight drill "night shift')).broadcasts.map(({ id }) => id)).toEqual([
+            scheduled.id,
+        ]);
+        expect((await searchBroadcasts('midnight drill 100%')).broadcasts.map(({ id }) => id)).toEqual([scheduled.id]);
+        expect((await searchBroadcasts('""')).broadcasts).toEqual([]);
+        expect((await searchBroadcasts(query, 1, 'sent')).broadcasts).toEqual([]);
+        expect((await searchBroadcasts('"broadcast operations" 2025 "night shift"')).broadcasts).toHaveLength(1);
+
+        const listRevision = await getCacheRevision(BROADCAST_LIST_REVISION);
+        const peopleRevision = await getCacheRevision(BROADCAST_PEOPLE_SEARCH_REVISION);
+        expect(
+            await redis.exists(
+                SEARCH_IDS_KEY(
+                    JSON.stringify(searchKeywords(query)),
+                    'scheduled',
+                    'NEWEST',
+                    listRevision,
+                    peopleRevision,
+                ),
+            ),
+        ).toBe(1);
+
+        await updateEmployee(recipient.id, { designation: 'Night Coordinator' }, true);
+        expect((await searchBroadcasts(query, 1, 'scheduled')).broadcasts).toEqual([]);
+        expect(await getCacheRevision(BROADCAST_PEOPLE_SEARCH_REVISION)).not.toBe(peopleRevision);
+
+        const updatedQuery = '"night shift" coordinator Monday 10 March 03 2031';
+        expect((await searchBroadcasts(updatedQuery, 1, 'scheduled')).broadcasts).toHaveLength(1);
+        await withdrawBroadcast(scheduled.id);
+        expect((await searchBroadcasts(query, 1, 'scheduled')).broadcasts).toEqual([]);
+        expect((await searchBroadcasts(updatedQuery, 1, 'scheduled')).broadcasts).toEqual([]);
+        expect(await getCacheRevision(BROADCAST_LIST_REVISION)).not.toBe(listRevision);
+    } finally {
+        await prisma.broadcastMessage.deleteMany({ where: { employee_id: sender.id } });
+        await invalidateBroadcasts();
+        await scope.cleanup();
+    }
+});
+
+it('rejects the removed year query parameter on both Broadcast endpoints', () => {
+    expect(iList.schema.safeParse({ year: '2026' }).success).toBe(false);
+    expect(iSearch.schema.safeParse({ q: '2026', year: '2026' }).success).toBe(false);
+    expect(iSearch.schema.safeParse({ q: '2026' }).success).toBe(true);
+});

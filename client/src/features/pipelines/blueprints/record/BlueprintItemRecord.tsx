@@ -38,7 +38,9 @@ export default function BlueprintItemRecord({
         setRemoveTarget,
         reorderArmedIds,
         handleExpandedChange,
-        stepMenu,
+        isBlueprintMenuPending,
+        stepMenuAnchor,
+        stepMenuId,
         setStepAnchor,
         stepMenuItems,
         handleStepMenuOpen,
@@ -80,13 +82,13 @@ export default function BlueprintItemRecord({
                 }}
             />
             <OptionMenu
-                anchor={menu?.anchor ?? null}
+                anchor={menu && !isBlueprintMenuPending(menu.id) ? menu.anchor : null}
                 setAnchor={setAnchor}
                 items={menuItems}
                 onClick={(item) => handleMenuClick(item.id)}
             />
             <OptionMenu
-                anchor={stepMenu?.anchor ?? null}
+                anchor={stepMenuAnchor}
                 setAnchor={setStepAnchor}
                 items={stepMenuItems}
                 onClick={(item) => handleStepMenuClick(item.id)}
@@ -102,7 +104,8 @@ export default function BlueprintItemRecord({
                 renderItem={(m: PipelineBlueprintData, index) => (
                     <BlueprintItem
                         record={m}
-                        isMenuOpen={menu?.id === m.id}
+                        isMenuOpen={menu?.id === m.id && !isBlueprintMenuPending(m.id)}
+                        menuDisabled={isBlueprintMenuPending(m.id)}
                         index={index}
                         canWrite={canWrite}
                         onMenuOpen={handleMenuOpen}
@@ -113,7 +116,7 @@ export default function BlueprintItemRecord({
                         reorderModeArmed={reorderArmedIds.has(m.id)}
                         onExpandedChange={handleExpandedChange}
                         pendingIds={pendingIds}
-                        stepMenuOpenId={stepMenu?.id ?? null}
+                        stepMenuOpenId={stepMenuId ?? null}
                         onStepMenuOpen={handleStepMenuOpen}
                     />
                 )}

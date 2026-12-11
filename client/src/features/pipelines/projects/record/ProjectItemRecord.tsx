@@ -21,16 +21,16 @@ export default function ProjectItemRecord({
     return (
         <>
             <ConfirmDialog
-                isOpen={removeTarget !== null}
+                isOpen={removeTarget !== null && !pendingIds?.has(removeTarget)}
                 description="Do you really want to remove this project?"
                 onCancel={() => setRemoveTarget(null)}
                 onConfirm={() => {
-                    if (removeTarget) onRemove(removeTarget);
+                    if (removeTarget && !pendingIds?.has(removeTarget)) onRemove(removeTarget);
                     setRemoveTarget(null);
                 }}
             />
             <OptionMenu
-                anchor={menu?.anchor ?? null}
+                anchor={menu && !pendingIds?.has(menu.id) ? menu.anchor : null}
                 setAnchor={setAnchor}
                 items={menuItems}
                 onClick={(item) => handleMenuClick(item.id)}
@@ -46,7 +46,8 @@ export default function ProjectItemRecord({
                     <ProjectItem
                         key={m.id}
                         record={m}
-                        isMenuOpen={menu?.id === m.id}
+                        isMenuOpen={menu?.id === m.id && !pendingIds?.has(m.id)}
+                        menuDisabled={pendingIds?.has(m.id)}
                         index={index}
                         canWrite={canWrite}
                         onMenuOpen={handleMenuOpen}

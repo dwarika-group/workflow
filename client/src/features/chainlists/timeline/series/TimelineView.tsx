@@ -334,12 +334,11 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         canUseFormMenu,
         canWrite,
         isFamilyDoer,
-        formSubmitPending: pipelineWriteLocked,
-        formSettingPending:
-            pipelineWriteLocked || isFormSettingPending(selectedBlueprintId, pendingFormSettingBlueprintIds),
+        pending: pipelineWriteLocked || isFormSettingPending(selectedBlueprintId, pendingFormSettingBlueprintIds),
     });
 
     const handleFormMenuClick = (item: OptionMenuItem) => {
+        if (formMenuItems.length === 0) return;
         setFormMenuAnchor(null);
         if (item.id === 'select-project') {
             openDialog();
@@ -426,7 +425,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                                     <MoreVertIcon fontSize="inherit" />
                                 </TooltipButton>
                                 <OptionMenu
-                                    anchor={formMenuAnchor}
+                                    anchor={formMenuItems.length ? formMenuAnchor : null}
                                     setAnchor={setFormMenuAnchor}
                                     items={formMenuItems}
                                     onClick={handleFormMenuClick}

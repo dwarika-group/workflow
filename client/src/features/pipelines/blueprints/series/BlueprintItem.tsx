@@ -12,6 +12,7 @@ import type { BlueprintItemProps } from './BlueprintItem.types';
 export default memo(function BlueprintItem({
     record,
     isMenuOpen,
+    menuDisabled,
     index,
     canWrite = true,
     onMenuOpen,
@@ -83,7 +84,7 @@ export default memo(function BlueprintItem({
                         <TooltipButton
                             label="Options"
                             aria-label="options"
-                            disabled={!canWrite || blueprintPending}
+                            disabled={!canWrite || blueprintPending || menuDisabled}
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onMenuOpen?.(record.id, e.currentTarget);

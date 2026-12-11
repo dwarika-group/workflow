@@ -9,18 +9,19 @@ import { useRepeatingItemRecordViewModel } from './RepeatingItemRecord.viewmodel
 export default function RepeatingItemRecord({
     items,
     canWrite = true,
+    pendingIds,
     onPreview,
     onDiscontinue,
     hasNextPage,
     onReachedEnd,
 }: RepeatingItemRecordProps) {
     const { menu, setAnchor, menuItems, handleMenuOpen, handleMenuClick, discontinueTarget, setDiscontinueTarget } =
-        useRepeatingItemRecordViewModel(canWrite, onPreview);
+        useRepeatingItemRecordViewModel(canWrite, pendingIds, onPreview);
 
     return (
         <>
             <ConfirmDialog
-                isOpen={discontinueTarget !== null}
+                isOpen={discontinueTarget !== null && !pendingIds.has(discontinueTarget)}
                 description="Do you really want to discontinue this rule?"
                 onCancel={() => setDiscontinueTarget(null)}
                 onConfirm={() => {
@@ -29,7 +30,7 @@ export default function RepeatingItemRecord({
                 }}
             />
             <OptionMenu
-                anchor={menu?.anchor ?? null}
+                anchor={menu && !pendingIds?.has(menu.id) ? menu.anchor : null}
                 setAnchor={setAnchor}
                 items={menuItems}
                 onClick={(item) => handleMenuClick(item.id)}
@@ -45,7 +46,8 @@ export default function RepeatingItemRecord({
                     <RepeatingItem
                         key={m.id}
                         record={m}
-                        isMenuOpen={menu?.id === m.id}
+                        isMenuOpen={menu?.id === m.id && !pendingIds?.has(m.id)}
+                        menuDisabled={pendingIds?.has(m.id)}
                         index={index}
                         canWrite={canWrite}
                         onMenuOpen={handleMenuOpen}

@@ -8,6 +8,7 @@ export const DiscreditItem = memo(function DiscreditItem({
     item,
     canWrite,
     isMenuOpen,
+    menuDisabled,
     index,
     onMenuOpen,
 }: DiscreditItemProps) {
@@ -24,6 +25,7 @@ export const DiscreditItem = memo(function DiscreditItem({
             showAvatar
             body={item.text}
             isMenuOpen={isMenuOpen}
+            disabled={menuDisabled}
             onMenuOpen={canWrite ? onMenuOpen : undefined}
             dateLabel={formatShortDate(item.timestamp)}
             statusLabel={`-${Math.abs(item.points)} points`}

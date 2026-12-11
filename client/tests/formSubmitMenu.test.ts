@@ -9,7 +9,6 @@ const menu = (access: Partial<MenuAccess> = {}) =>
         canUseFormMenu: true,
         canWrite: false,
         isFamilyDoer: false,
-        formSettingPending: false,
         ...access,
     });
 
@@ -19,7 +18,7 @@ describe('Form submit in the Timeline options menu', () => {
     it.each([{ canWrite: true }, { isFamilyDoer: true }, {}])(
         'lets any Timeline viewer open the form dialog',
         (access) => {
-            expect(formSubmit(access)).toMatchObject({ disabled: false });
+            expect(formSubmit(access)).toBeDefined();
         },
     );
 
@@ -31,23 +30,17 @@ describe('Form submit in the Timeline options menu', () => {
         expect(menu().map((item) => item.id)).toEqual(['select-project', 'form-submit', 'close-project']);
     });
 
-    it('is disabled while the project is being updated', () => {
-        expect(formSubmit({ canWrite: true, formSubmitPending: true })).toMatchObject({
-            disabled: true,
-        });
+    it('gives the Options button no actions while the Timeline or form settings are pending', () => {
+        expect(menu({ canWrite: true, pending: true })).toEqual([]);
     });
 
-    it('sits before Form settings, which is greyed out only by its own pending save', () => {
-        const items = menu({ canWrite: true, formSettingPending: true });
-
-        expect(items.map((item) => item.id)).toEqual([
+    it('puts Form submit before Form settings when the menu is available', () => {
+        expect(menu({ canWrite: true }).map((item) => item.id)).toEqual([
             'select-project',
             'form-submit',
             'form-settings',
             'close-project',
         ]);
-        expect(items.find((item) => item.id === 'form-submit')).toMatchObject({ disabled: false });
-        expect(items.find((item) => item.id === 'form-settings')).toMatchObject({ disabled: true });
     });
 });
 

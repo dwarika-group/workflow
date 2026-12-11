@@ -24,16 +24,16 @@ export function DiscreditItemRecord({
     return (
         <>
             <ConfirmDialog
-                isOpen={withdrawTarget !== null}
+                isOpen={withdrawTarget !== null && !pendingAddIds.has(withdrawTarget)}
                 description="Do you really want to withdraw this discredit?"
                 onCancel={() => setWithdrawTarget(null)}
                 onConfirm={() => {
-                    if (withdrawTarget) onWithdraw(withdrawTarget);
+                    if (withdrawTarget && !pendingAddIds.has(withdrawTarget)) onWithdraw(withdrawTarget);
                     setWithdrawTarget(null);
                 }}
             />
             <OptionMenu
-                anchor={menu?.anchor ?? null}
+                anchor={menu && !pendingAddIds.has(menu.id) ? menu.anchor : null}
                 setAnchor={setAnchor}
                 items={menuItems}
                 onClick={(item) => handleMenuClick(item.id)}
@@ -50,7 +50,8 @@ export function DiscreditItemRecord({
                         key={d.id}
                         item={d}
                         canWrite={canWrite}
-                        isMenuOpen={menu?.id === d.id}
+                        isMenuOpen={menu?.id === d.id && !pendingAddIds.has(d.id)}
+                        menuDisabled={pendingAddIds.has(d.id)}
                         index={index}
                         onMenuOpen={handleMenuOpen}
                     />

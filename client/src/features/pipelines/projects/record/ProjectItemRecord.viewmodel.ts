@@ -15,23 +15,21 @@ export function useProjectItemRecordViewModel(
 
     const menuItems = useMemo(() => {
         if (!canWrite) return [];
-        const isPending = !!(menu && pendingIds?.has(menu.id));
         return lockWriteActions(
             [
                 {
                     id: 'modify',
                     label: 'Modify',
                     icon: ModifyIcon,
-                    disabled: isPending,
                 },
-                { id: 'remove', label: 'Remove', icon: DeleteIcon, color: 'error' as const, disabled: isPending },
+                { id: 'remove', label: 'Remove', icon: DeleteIcon, color: 'error' as const },
             ],
             writeLocked,
         );
-    }, [canWrite, writeLocked, menu, pendingIds]);
+    }, [canWrite, writeLocked]);
 
     const handleMenuClick = (itemId: string) => {
-        if (!menu) return;
+        if (!menu || pendingIds?.has(menu.id)) return;
         const id = menu.id;
         if (itemId === 'modify') {
             setMenu(null);

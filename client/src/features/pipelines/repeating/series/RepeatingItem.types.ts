@@ -14,6 +14,7 @@ export interface PipelineRepeatingData {
 export interface RepeatingItemProps {
     record: PipelineRepeatingData;
     isMenuOpen?: boolean;
+    menuDisabled?: boolean;
     index?: number;
     canWrite?: boolean;
     onMenuOpen?: (id: string, anchor: HTMLElement) => void;

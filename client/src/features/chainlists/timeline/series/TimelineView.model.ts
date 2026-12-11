@@ -75,20 +75,21 @@ export const getFormMenuItems = ({
     canUseFormMenu,
     canWrite,
     isFamilyDoer,
-    formSettingPending,
-    formSubmitPending,
+    pending = false,
 }: {
     canUseFormMenu: boolean;
     canWrite: boolean;
     isFamilyDoer: boolean;
-    formSettingPending: boolean;
-    formSubmitPending?: boolean;
-}): OptionMenuItem[] => [
-    CHANGE_PROJECT_ITEM,
-    ...(canUseFormMenu ? [{ ...FORM_SUBMIT_ITEM, disabled: !!formSubmitPending }] : []),
-    ...(canUseFormMenu && (canWrite || isFamilyDoer) ? [{ ...FORM_SETTINGS_ITEM, disabled: formSettingPending }] : []),
-    CLOSE_PROJECT_ITEM,
-];
+    pending?: boolean;
+}): OptionMenuItem[] =>
+    pending
+        ? []
+        : [
+              CHANGE_PROJECT_ITEM,
+              ...(canUseFormMenu ? [FORM_SUBMIT_ITEM] : []),
+              ...(canUseFormMenu && (canWrite || isFamilyDoer) ? [FORM_SETTINGS_ITEM] : []),
+              CLOSE_PROJECT_ITEM,
+          ];
 
 const extractDurationValue = (formData: RowFormField[]): number => {
     const entry = formData.find((f) => f.type === 'duration');

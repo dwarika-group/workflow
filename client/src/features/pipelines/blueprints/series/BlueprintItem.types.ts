@@ -66,6 +66,7 @@ export interface PipelineBlueprintData {
 export interface BlueprintItemProps {
     record: PipelineBlueprintData;
     isMenuOpen?: boolean;
+    menuDisabled?: boolean;
     index?: number;
     canWrite?: boolean;
     onMenuOpen?: (id: string, anchor: HTMLElement) => void;

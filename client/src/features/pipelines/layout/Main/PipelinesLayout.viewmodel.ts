@@ -253,6 +253,7 @@ export function usePipelinesLayoutViewModel() {
         ownerIdRef,
         ownerId: user?.id ?? null,
         searchActive: tab === 'REPEATING',
+        pendingIds,
         mayViewBlueprint: (id: string) =>
             hasWriteAccessRef.current || blueprintsRef.current.some((blueprint) => blueprint.id === id),
         markPending,

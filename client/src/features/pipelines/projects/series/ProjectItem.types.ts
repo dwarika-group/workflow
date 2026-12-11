@@ -17,6 +17,7 @@ export interface PipelineProjectData {
 export interface ProjectItemProps {
     record: PipelineProjectData;
     isMenuOpen?: boolean;
+    menuDisabled?: boolean;
     index?: number;
     canWrite?: boolean;
     onMenuOpen?: (id: string, anchor: HTMLElement) => void;

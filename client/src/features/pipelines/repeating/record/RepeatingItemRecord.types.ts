@@ -3,6 +3,7 @@ import type { PipelineRepeatingData } from 'features/pipelines/repeating/series/
 export interface RepeatingItemRecordProps {
     items: PipelineRepeatingData[];
     canWrite?: boolean;
+    pendingIds: Set<string>;
     onPreview: (id: string) => void;
     onDiscontinue: (id: string) => void;
     hasNextPage?: boolean;

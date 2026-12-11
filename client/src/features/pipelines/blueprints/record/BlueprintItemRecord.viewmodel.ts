@@ -7,6 +7,7 @@ import DownloadIcon from '@mui/icons-material/DownloadTwoTone';
 import { useRowMenu } from 'components';
 import { lockWriteActions, useModuleMode } from 'providers/AuthProvider';
 import { useIdSet } from 'hooks/useIdSet';
+import { isTempId } from 'features/pipelines/blueprints/series/BlueprintItem.model';
 import type { PipelineBlueprintData, PipelineStep } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 
 export function useBlueprintItemRecordViewModel(
@@ -41,11 +42,10 @@ export function useBlueprintItemRecordViewModel(
     const [removeStepTarget, setRemoveStepTarget] = useState<{ blueprintId: string; stepId: string } | null>(null);
 
     const { writeLocked } = useModuleMode('PIPELINES');
+    const isBlueprintMenuPending = (id: string) =>
+        isTempId(id) || !!(pendingIds?.has(id) || pendingFormIds?.has(id) || pendingProjectBlueprintIds?.has(id));
     const menuItems = useMemo(() => {
         if (!canWrite) return [];
-        const isPending = !!(menu && pendingIds?.has(menu.id));
-        const isFormPending = !!(menu && pendingFormIds?.has(menu.id));
-        const isProjectPending = !!(menu && pendingProjectBlueprintIds?.has(menu.id));
         const target = menu ? items.find((i) => i.id === menu.id) : undefined;
         const hasProjects = target?.has_projects === true;
         const isChild = (target?.parents.length ?? 0) > 0;
@@ -56,7 +56,7 @@ export function useBlueprintItemRecordViewModel(
                     id: 'reorder',
                     label: 'Reorder',
                     toggle: !!menu && reorderArmed.ids.has(menu.id),
-                    disabled: isPending || !(menu && expanded.ids.has(menu.id)),
+                    disabled: !(menu && expanded.ids.has(menu.id)),
                 },
                 ...(isChild
                     ? [
@@ -73,7 +73,6 @@ export function useBlueprintItemRecordViewModel(
                               id: 'form',
                               label: 'Form',
                               icon: FormIcon,
-                              disabled: isPending || isFormPending,
                           },
                       ]
                     : []),
@@ -81,7 +80,6 @@ export function useBlueprintItemRecordViewModel(
                     id: 'modify',
                     label: 'Modify',
                     icon: ModifyIcon,
-                    disabled: isPending,
                 },
                 ...(isChild
                     ? []
@@ -90,7 +88,6 @@ export function useBlueprintItemRecordViewModel(
                               id: 'export',
                               label: 'Export',
                               icon: DownloadIcon,
-                              disabled: isPending,
                           },
                       ]),
                 {
@@ -98,26 +95,16 @@ export function useBlueprintItemRecordViewModel(
                     label: 'Remove',
                     icon: DeleteIcon,
                     color: 'error' as const,
-                    disabled: isPending || hasProjects || isChild || isProjectPending,
+                    disabled: hasProjects || isChild,
                 },
             ],
             writeLocked,
             ['preview', 'export'],
         );
-    }, [
-        writeLocked,
-        canWrite,
-        menu,
-        pendingIds,
-        pendingFormIds,
-        pendingProjectBlueprintIds,
-        reorderArmed.ids,
-        expanded.ids,
-        items,
-    ]);
+    }, [writeLocked, canWrite, menu, reorderArmed.ids, expanded.ids, items]);
 
     const handleMenuClick = (itemId: string) => {
-        if (!menu) return;
+        if (!menu || isBlueprintMenuPending(menu.id)) return;
         const id = menu.id;
         if (itemId === 'reorder') {
             reorderArmed.toggle(id);
@@ -158,12 +145,15 @@ export function useBlueprintItemRecordViewModel(
         [items],
     );
 
+    const isStepMenuPending = (blueprintId: string, stepId: string) =>
+        isTempId(blueprintId) || isTempId(stepId) || !!(pendingIds?.has(blueprintId) || pendingIds?.has(stepId));
+    const stepMenuOwner = stepMenu && findStepOwner(stepMenu.id);
+    const stepMenuAnchor =
+        stepMenu && stepMenuOwner && !isStepMenuPending(stepMenuOwner.blueprintId, stepMenu.id)
+            ? stepMenu.anchor
+            : null;
+
     const stepMenuItems = useMemo(() => {
-        const owner = stepMenu ? findStepOwner(stepMenu.id) : undefined;
-        const isPending = !!(
-            stepMenu &&
-            (pendingIds?.has(stepMenu.id) || (owner && pendingIds?.has(owner.blueprintId)))
-        );
         const previewItem = {
             id: 'preview',
             label: 'Preview',
@@ -177,20 +167,19 @@ export function useBlueprintItemRecordViewModel(
                     id: 'modify',
                     label: 'Modify',
                     icon: ModifyIcon,
-                    disabled: isPending,
                 },
-                { id: 'remove', label: 'Remove', icon: DeleteIcon, color: 'error' as const, disabled: isPending },
+                { id: 'remove', label: 'Remove', icon: DeleteIcon, color: 'error' as const },
             ],
             writeLocked,
             ['preview'],
         );
-    }, [stepMenu, pendingIds, canWrite, writeLocked, findStepOwner]);
+    }, [canWrite, writeLocked]);
 
     const handleStepMenuClick = (itemId: string) => {
         if (!stepMenu) return;
         const stepId = stepMenu.id;
         const owner = findStepOwner(stepId);
-        if (!owner) {
+        if (!owner || isStepMenuPending(owner.blueprintId, stepId)) {
             setStepMenu(null);
             return;
         }
@@ -219,7 +208,9 @@ export function useBlueprintItemRecordViewModel(
         setRemoveTarget,
         reorderArmedIds: reorderArmed.ids,
         handleExpandedChange,
-        stepMenu,
+        isBlueprintMenuPending,
+        stepMenuId: stepMenuAnchor ? stepMenu?.id : undefined,
+        stepMenuAnchor,
         setStepAnchor,
         stepMenuItems,
         handleStepMenuOpen: openStepMenu,

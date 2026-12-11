@@ -3,7 +3,14 @@ import ProjectIcon from '@mui/icons-material/ArchitectureTwoTone';
 import { ContentCard } from 'components';
 import type { ProjectItemProps } from './ProjectItem.types';
 
-export default memo(function ProjectItem({ record, isMenuOpen, index, canWrite = true, onMenuOpen }: ProjectItemProps) {
+export default memo(function ProjectItem({
+    record,
+    isMenuOpen,
+    menuDisabled,
+    index,
+    canWrite = true,
+    onMenuOpen,
+}: ProjectItemProps) {
     return (
         <ContentCard
             id={record.id}
@@ -13,7 +20,7 @@ export default memo(function ProjectItem({ record, isMenuOpen, index, canWrite =
             secondaryText={record.blueprint.name}
             isMenuOpen={isMenuOpen}
             onMenuOpen={onMenuOpen}
-            menuDisabled={!canWrite}
+            menuDisabled={!canWrite || menuDisabled}
         />
     );
 });

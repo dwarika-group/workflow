@@ -282,6 +282,7 @@ export default function PipelinesLayout() {
             {tab === 'REPEATING' && (
                 <RepeatingItemRecord
                     items={currentRepeating}
+                    pendingIds={pendingIds}
                     canWrite={canWrite}
                     onPreview={openPreviewRepeating}
                     onDiscontinue={handleDiscontinueRepeating}

@@ -1,5 +1,6 @@
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
 import { repeatingPipelineSearchFields } from '@shared/pipeline-search';
+import { isTempId } from 'features/pipelines/blueprints/series/BlueprintItem.model';
 import { usePipelineSearch } from './usePipelineSearch';
 import { useCallback, useState, useEffect, useMemo, useRef, startTransition } from 'react';
 import type { RefObject } from 'react';
@@ -37,6 +38,7 @@ export function usePipelinesRepeating({
     ownerIdRef,
     ownerId,
     searchActive,
+    pendingIds,
     mayViewBlueprint,
     markPending,
     clearPending,
@@ -49,6 +51,7 @@ export function usePipelinesRepeating({
     ownerIdRef: RefObject<string | null>;
     ownerId: string | null;
     searchActive: boolean;
+    pendingIds: ReadonlySet<string>;
     mayViewBlueprint: (id: string) => boolean;
     markPending: (id: string) => void;
     clearPending: (id: string) => void;
@@ -284,6 +287,7 @@ export function usePipelinesRepeating({
     };
 
     const handleDiscontinueRepeating = (id: string) => {
+        if (isTempId(id) || pendingIds.has(id)) return;
         const listed = repeating.find((r) => r.id === id);
         const searched = repeatingSearchResults?.find((r) => r.id === id);
         const target = listed ?? searched;

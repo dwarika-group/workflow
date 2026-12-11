@@ -32,11 +32,11 @@ export default function ChecklistItemRecord({
                 }}
             />
             <OptionMenu
-                anchor={menu?.anchor ?? null}
+                anchor={menu && !disabledIds.has(menu.id) && !pendingAddIds.has(menu.id) ? menu.anchor : null}
                 setAnchor={setAnchor}
                 items={menuItems}
                 onClick={(item) => {
-                    if (!menu) return;
+                    if (!menu || disabledIds.has(menu.id) || pendingAddIds.has(menu.id)) return;
                     setMenu(null);
                     const payload = {
                         id: menu.id,

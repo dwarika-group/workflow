@@ -14,12 +14,11 @@ export function useDiscreditItemRecordViewModel(
 
     const menuItems = useMemo(() => {
         if (!canWrite) return [];
-        if (menu && pendingAddIds?.has(menu.id)) return BASE_MENU.map((m) => ({ ...m, disabled: true }));
         return lockWriteActions(BASE_MENU, writeLocked);
-    }, [canWrite, writeLocked, menu, pendingAddIds]);
+    }, [canWrite, writeLocked]);
 
     const handleMenuClick = (itemId: string) => {
-        if (!menu) return;
+        if (!menu || pendingAddIds.has(menu.id)) return;
         const id = menu.id;
         setMenu(null);
         if (itemId === 'edit') onEdit(id);

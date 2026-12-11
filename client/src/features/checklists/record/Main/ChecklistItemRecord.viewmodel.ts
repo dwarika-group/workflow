@@ -19,11 +19,10 @@ export function useChecklistItemRecordViewModel(
 
     const menuItems = useMemo(() => {
         if (!menu) return [];
-        const isPending = pendingAddIds.has(menu.id);
         const task = items.find((item) => item.id === menu.id);
         if (!task) return [];
 
-        const actions: OptionMenuItem[] = [{ id: 'remarks', label: 'Remarks', icon: NotesIcon, disabled: isPending }];
+        const actions: OptionMenuItem[] = [{ id: 'remarks', label: 'Remarks', icon: NotesIcon }];
         if (task.kind === 'unplanned' && task.assigner_id !== currentUserId) return actions;
 
         if (task.kind === 'delegated' && task.completed_at != null && task.verified_at == null) {
@@ -33,7 +32,7 @@ export function useChecklistItemRecordViewModel(
                     id: 'revision',
                     label: 'Revision',
                     icon: ReplayIcon,
-                    disabled: isPending || isPastChecklistTask(task.planned_at),
+                    disabled: isPastChecklistTask(task.planned_at),
                 },
             ];
         }
@@ -43,7 +42,7 @@ export function useChecklistItemRecordViewModel(
                     id: 'postpone',
                     label: 'Postpone',
                     icon: EventRepeatIcon,
-                    disabled: isPending || !canPostponeTask(task.planned_at),
+                    disabled: !canPostponeTask(task.planned_at),
                 });
             }
             actions.push({
@@ -51,11 +50,10 @@ export function useChecklistItemRecordViewModel(
                 label: 'Withdraw',
                 icon: EventBusyIcon,
                 color: 'error',
-                disabled: isPending,
             });
         }
         return actions;
-    }, [menu, pendingAddIds, items, currentUserId]);
+    }, [menu, items, currentUserId]);
 
     const handleMenuOpen = useCallback(
         (id: string, anchor: HTMLElement) => {

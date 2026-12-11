@@ -37,9 +37,9 @@ describe('guidebooks submodules', () => {
         for (const permissions of [[], undefined]) {
             const guides = buildGuides(permissions);
             expect(guides.filter(({ type }) => type === 'basics').map(({ key }) => key)).toEqual([
-                'settings',
                 'account',
                 'note',
+                'settings',
                 'engineering',
             ]);
             expect(guides.filter(({ type }) => type === 'others')).toEqual([]);

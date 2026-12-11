@@ -16,7 +16,7 @@ Tap the **+** button to open the leave form (**Create leave**). It asks for:
 
 | Field | Details |
 | --- | --- |
-| **Employee** | The employee the leave applies to. Deactivated employees are not listed. |
+| **Employee** | You are selected by default. With Write access, you can choose another active employee. |
 | **Note** | A short description of the reason. 10 to 100 characters. |
 | **Dates** | One or more date rows, each with a status (**Leave** by default). |
 
@@ -26,22 +26,22 @@ Tap the **+** button to open the leave form (**Create leave**). It asks for:
 | Half Day | The employee is present for part of the day only |
 | On Duty | The employee is working on a day the office is closed. It is recorded, but it is not an absence. It never makes the employee unavailable. |
 
-1. Choose a status on the last empty row, then open its date picker.
-2. Select the first date. The calendar closes and reopens to ask for the end date.
-3. Choose the end date, or choose **Add one date** to keep just the first date.
-4. Review the dates. The app adds available dates in order and skips unavailable or already selected dates. Adjust any status before saving.
+1. Choose a status on the empty row and open its date picker.
+2. Select one available date. The picker closes and adds that date to the form.
+3. To add another date, repeat from the next empty row. Review each date and status before saving.
 
-Only the final empty row offers a date range. A row with a date opens a single-date picker. You can add up to 30 dates per submission. The spare empty row is ignored when you save.
+You can add up to 30 dates per submission. The spare empty row is ignored when you save.
 
 You can create leave for any available date in the previous, current or next calendar month. When editing an existing leave, you can choose today through the end of next month.
 
 These dates cannot be selected for a given employee:
 
 - For **Leave** or **Half Day**, days fully closed by the weekly schedule, a public holiday or an office closure
-- Dates already covered by an existing leave entry for that employee, whatever its status
-- Dates already entered in the current form
+- For any status, dates already covered by **Leave**
+- For **Leave** or **Half Day**, dates already covered by **Half Day**
+- For **On Duty**, dates with an **On Duty** entry for the same employee and note
 
-When the leave is saved, the server checks the dates again and prevents duplicate leave for the same employee and date.
+When the leave is saved, the server checks the dates again and applies the same rules to existing entries and rows in the current submission.
 
 - A **Leave** or **Half Day** entry is refused for a date on which the office is fully closed. The closure can come from the weekly schedule, a public holiday or a closure. For example, someone changed the schedule while you were filling in the form.
 - None of the entries are created.
@@ -110,9 +110,9 @@ When creating leave or closure entries, these rules decide which dates can be se
 | Weeks | That weekday is Closed and the new status is Leave or Half Day | That weekday is set to Closed |
 | Holidays | That date is Closed and the new status is Leave or Half Day | That date is a public holiday set to Closed |
 | Closures | There is a Closed closure and the new status is Leave or Half Day | There is already a closure for that date |
-| Leaves | The employee already has a leave entry on that date | Does not apply |
+| Leaves | An existing Leave blocks all three statuses. Half Day blocks Leave and another Half Day. On Duty blocks another On Duty with the same note. | Does not apply |
 
-Half-day schedules leave the date available. An existing closure or leave still reserves its own date. Choose **On Duty** to enter work on a fully closed date if the employee has no other leave entry for that day.
+Half-day schedules allow all three leave statuses. Choose **On Duty** to record work on a fully closed date.
 
 Two checks protect the dates:
 
@@ -152,8 +152,8 @@ The affected records are the leaves on that date.
 
 | Affected record | Closure set to Closed | Closure set to Half Day |
 | --- | --- | --- |
-| Full-day leaves (Leave) | Removed | Converted to Half Day |
-| Half-day leaves (Half Day) | Removed | Removed |
+| Full-day leaves (Leave) | Removed | Kept |
+| Half-day leaves (Half Day) | Removed | Kept |
 
 Rules to remember:
 
@@ -168,9 +168,9 @@ How far each cascade reaches:
 | --- | --- |
 | A week change | The dates on that weekday, from today onwards |
 | A holiday change | The dates of every occurrence that was changed: today and later (see the **Holidays** guide) |
-| A closure change | The date the closure covers (for an edit, its new date). This applies only if that date is today or later. A closure on a past date leaves the leaves on that date alone. |
+| A closure change | The date the closure covers. Creating a full closure can remove conflicting leave on a backdated entry. Edits are available for today and later. |
 
-The app keeps all leave and closure records dated before today as they are.
+You can modify or withdraw individual leave and closure entries from today onwards.
 
 ## 6.3 Live Updates
 

@@ -104,8 +104,10 @@ With Independent Form **off**:
 
 | Part        | What it shows                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------- |
-| **Counter** | A `done/total` fraction. It counts how many of the spawned row's own steps are resolved so far. |
+| **Counter** | A `done/total` fraction. It counts how many of the spawned row’s own steps are finished or skipped. |
 | **Strip**   | Shows no field data. Always reads "No response yet."                                            |
+
+A linked workflow’s progress includes skipped steps in the completed count. The progress card stays highlighted until every counted step is complete.
 
 If the Link step has **Forward Uploads** on, open the linked entry’s Start card preview to see files copied from the parent’s earlier steps alongside the files from its Start form. The linked entry keeps its copies if you later replace or remove the originals, or delete the parent entry.
 
@@ -411,7 +413,7 @@ The dialog opens for the blueprint tab you are on. Each blueprint that has a for
 
 The response switches are independent. A form checks whether it accepts responses for the way you opened it, then checks its limits, then asks for its password if one is set.
 
-Turn on **Limit Responses** to close the form at a serial number, after a future date, or whichever comes first. The defaults are the form’s next serial number and tomorrow’s date. The serial number limit includes that submission. A **Date Limit** includes the selected day in the app’s time zone. Clear one field to use the other limit on its own.
+Turn on **Limit Responses** to close the form at a serial number, after a future date, or whichever comes first. The defaults are the highest serial number in the loaded Timeline rows plus one and tomorrow’s date. The serial number limit includes that submission. A **Date Limit** includes the selected day in the app’s time zone. Clear one field to use the other limit on its own. An open public form updates when another response arrives or when form settings change. Removing a limit reopens the form if it accepts responses and any password requirement is satisfied.
 
 About **Password Protect Responses**:
 

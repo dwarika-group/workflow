@@ -43,7 +43,7 @@ A **30-second undo window** opens, exactly as on the Weeks tab.
 
 - Setting a holiday to **Closed** or **Half Day** also cleans up existing leaves and closures. This covers the date of every occurrence that was changed.
 - See 6.2 for exactly what is removed or converted.
-- Holidays set to **Closed** cannot be selected when creating leave or closure entries.
+- A public holiday set to **Closed** is available for **On Duty**. Other leave statuses and closures require an available date.
 
 ## 3.1 Sorting
 

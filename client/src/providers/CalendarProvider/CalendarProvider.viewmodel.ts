@@ -5,7 +5,7 @@ import { useAuthContext } from 'providers/AuthProvider';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import dayjs, { getPlanningDateRange } from 'utils/dayjs';
-import { jsonEqual, replaceByIdStable } from 'utils/pagination';
+import { jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
 import {
     getCachedTimetable,
     cacheTimetableItem,
@@ -29,8 +29,6 @@ export function useCalendarViewModel(): CalendarContextValue {
     const [closures, setClosures] = useState<ClosureItem[]>([]);
     const [leaves, setLeaves] = useState<LeaveItem[]>([]);
 
-    const weeksRef = useRef(weeks);
-    const holidaysRef = useRef(holidays);
     const closuresRef = useRef(closures);
     const leavesRef = useRef(leaves);
     const employeeIdRef = useRef(employeeId);
@@ -42,14 +40,6 @@ export function useCalendarViewModel(): CalendarContextValue {
     const pendingTempLeaveIdsRef = useRef<string[]>([]);
     const closureHandlersRef = useRef<Set<ClosureCreatedHandler>>(new Set());
     const leaveHandlersRef = useRef<Set<LeaveCreatedHandler>>(new Set());
-
-    useEffect(() => {
-        weeksRef.current = weeks;
-    }, [weeks]);
-
-    useEffect(() => {
-        holidaysRef.current = holidays;
-    }, [holidays]);
 
     useEffect(() => {
         closuresRef.current = closures;
@@ -80,13 +70,14 @@ export function useCalendarViewModel(): CalendarContextValue {
     useEffect(() => {
         if (!employeeId) return;
         let cancelled = false;
+        const revision = calendarRevision.current;
         void Promise.all([
             getCachedTimetable<WeekItem>(employeeId, 'week'),
             getCachedTimetable<HolidayItem>(employeeId, 'holiday'),
             getCachedTimetable<ClosureItem>(employeeId, 'closure'),
             getCachedTimetable<LeaveItem>(employeeId, 'leave'),
         ]).then(([cachedWeeks, cachedHolidays, cachedClosures, cachedLeaves]) => {
-            if (cancelled || hasFreshDataRef.current) return;
+            if (cancelled || hasFreshDataRef.current || revision !== calendarRevision.current) return;
             startTransition(() => {
                 if (cachedWeeks.length > 0) setWeeks(cachedWeeks);
                 if (cachedHolidays.length > 0) setHolidays(cachedHolidays);
@@ -186,10 +177,7 @@ export function useCalendarViewModel(): CalendarContextValue {
                 const tempId =
                     pendingTempClosureIdsRef.current.find((id) =>
                         closuresRef.current.some(
-                            (c) =>
-                                c.id === id &&
-                                c.date === closure.date &&
-                                (!closure.employee_id || closure.employee_id === c.employee_id),
+                            (c) => c.id === id && c.date === closure.date && closure.employee_id === c.employee_id,
                         ),
                     ) ?? null;
                 if (tempId)
@@ -206,7 +194,7 @@ export function useCalendarViewModel(): CalendarContextValue {
             },
             'timetables:closure:modify': ({ closure }) => {
                 calendarRevision.current++;
-                setClosures((prev) => prev.map((c) => (c.id === closure.id ? closure : c)));
+                setClosures((prev) => mergeById(prev, [closure]));
                 if (employeeIdRef.current) void cacheTimetableItem(employeeIdRef.current, 'closure', closure);
             },
             'timetables:closure:withdraw': ({ id }) => {
@@ -240,7 +228,7 @@ export function useCalendarViewModel(): CalendarContextValue {
             },
             'timetables:leave:modify': ({ leave }) => {
                 calendarRevision.current++;
-                setLeaves((prev) => prev.map((l) => (l.id === leave.id ? (leave as LeaveItem) : l)));
+                setLeaves((prev) => mergeById(prev, [leave]));
                 if (employeeIdRef.current) void cacheTimetableItem(employeeIdRef.current, 'leave', leave as LeaveItem);
             },
             'timetables:leave:withdraw': ({ id }) => {
@@ -250,18 +238,15 @@ export function useCalendarViewModel(): CalendarContextValue {
             },
             'timetables:week:modify': ({ week }) => {
                 calendarRevision.current++;
-                const existing = weeksRef.current.find((w) => w.day === week.day);
-                const updated = existing ? { ...existing, status: week.status } : null;
-                setWeeks((prev) => prev.map((w) => (w.day === week.day ? { ...w, status: week.status } : w)));
-                if (updated && employeeIdRef.current) void cacheTimetableItem(employeeIdRef.current, 'week', updated);
+                const updated = { ...week, day: week.day as WeekDay };
+                setWeeks((prev) => mergeById(prev, [updated]));
+                if (employeeIdRef.current) void cacheTimetableItem(employeeIdRef.current, 'week', updated);
             },
             'timetables:holiday:modify': ({ holiday }) => {
+                if (holiday.date.slice(0, 4) > String(dayjs().year())) return;
                 calendarRevision.current++;
-                const existing = holidaysRef.current.find((h) => h.id === holiday.id);
-                const updated = existing ? { ...existing, status: holiday.status } : null;
-                setHolidays((prev) => prev.map((h) => (h.id === holiday.id ? { ...h, status: holiday.status } : h)));
-                if (updated && employeeIdRef.current)
-                    void cacheTimetableItem(employeeIdRef.current, 'holiday', updated);
+                setHolidays((prev) => mergeById(prev, [holiday]));
+                if (employeeIdRef.current) void cacheTimetableItem(employeeIdRef.current, 'holiday', holiday);
             },
         },
         [],

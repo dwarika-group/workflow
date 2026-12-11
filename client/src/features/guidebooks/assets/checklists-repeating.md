@@ -193,9 +193,9 @@ Working with rows:
 
 Tap **Save**.
 
-1. The task appears in your list at once in a **pending state**. Its checkbox and options button are disabled.
+1. A rule starting today shows a pending card. For a past start date, the list previews the eligible occurrences from the repeating schedule. Occurrences dated before today are already checked. A future start date shows no temporary card.
 2. A **30-second undo window** opens, with a countdown and an **Undo** button.
-3. If you tap **Undo**, the pending task is removed from the list. The form reopens with your data filled in, so you can change it or discard it. If you have moved to another module by then, the app brings you back to Checklists first.
+3. If you tap **Undo**, any previewed cards are removed from the list. The form reopens with your data filled in, so you can change it or discard it. If you have moved to another module by then, the app brings you back to Checklists first.
 4. If you dismiss the notification with its **×** button, the task is sent straight away.
 
 When the window closes, the task is sent to the server.

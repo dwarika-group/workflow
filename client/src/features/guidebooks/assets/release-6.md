@@ -1,67 +1,123 @@
 ### Added
 
-- Timeline forms can stop accepting internal and external responses at a serial number or after a date limit. Open forms and settings update after changes are saved.
+- Timeline forms can stop accepting internal and external responses at a serial number or after a date limit.
+- Open forms and settings update after changes are saved.
+- Public forms update the serial number when another response is submitted.
+- Link-step progress counts skipped steps as completed.
 - Blueprint forms can capture location. Choose which of latitude and longitude, city, and area appear in Timeline.
 
-- Every Checklist task has a **Remarks** option. The assigner and doer can add or edit a remark of up to 300 characters after creation. The standalone dialog requires a remark, and saved remarks sync across devices.
-- **Postpone** opens a dialog with a date picker and a remarks field. **Revision** opens the remarks dialog before sending the task back. Remarks are optional in both dialogs. Undo reopens either dialog with your draft. Repeating occurrences share their blueprint’s remark.
-- Checklist search supports quoted phrases, such as `"night shift" john`. It matches every word or phrase across the searchable fields.
+- Every Checklist task has a **Remarks** option. The assigner and doer can add or edit a remark of up to 300 characters after creation.
+- The standalone dialog requires a remark.
+- Saved remarks sync across devices.
+- **Postpone** opens a dialog with a date picker and a remarks field.
+- **Revision** opens the remarks dialog before sending the task back.
+- Remarks are optional in both dialogs.
+- Undo reopens either dialog with your draft.
+- Repeating occurrences share their blueprint’s remark.
+- Checklist search supports quoted phrases, such as `"night shift" john`.
+- Checklist search matches every word or phrase across the searchable fields.
 - Checklist search includes the assigner's and doer's names, designations and departments, plus weekdays, day numbers, months and years.
 - Undo restores the draft after submitting an internal form from Feedbacks, Timeline or a step's form link.
 
 - Workspace automatically shows all pending steps across your accessible blueprints and linked projects.
 - Chainlists search matches quoted phrases, doer details, and dates, including a year such as `2026`.
 
-- Pipelines search supports quoted phrases, doer names, designations and departments, and date keywords including years. Repeating schedules can also be searched by frequency.
+- Pipelines search supports quoted phrases.
+- Pipelines search supports doer names, designations and departments.
+- Pipelines search supports date keywords including years.
+- Repeating schedules can also be searched by frequency.
 
 ### Changed
 
-- Employees, Timetables and Attendance Leaves search the local registries when you press Enter. The sort arrow applies to the list and search results. Search includes dates from all years.
-- Timeline form limits appear together on desktop. Turning on Limit Responses requires either a serial number or a **Date Limit**.
+- Employees, Timetables and Attendance Leaves search the local registries when you press Enter.
+- The sort arrow applies to the list and search results.
+- Search includes dates from all years.
+- The Employees sort tooltip shows **Ascending** or **Descending**.
+- Timeline form limits appear together on desktop.
+- Turning on Limit Responses requires either a serial number or a **Date Limit**.
 
 - Blueprint options fields support up to 100 choices.
-- Leaderboard uses standard rows on phones and a centred, width-limited podium on desktop.
+- Leaderboard uses standard rows on phones.
+- Leaderboard uses a centred, width-limited podium on desktop.
 
-- Blueprint, Project and Repeating cards load as you scroll. The search bar arrows set the order for both lists and search results.
+- Blueprint, Project and Repeating cards load as you scroll.
+- The search bar arrows set the order for both lists and search results.
 - Leaderboard scores use Indian digit grouping, for example **1,00,000**.
 
-- Disputes and Discredits support quoted search, date keywords, and newest or oldest order in lists and searches. Scroll to load more.
-- Discredit cards show who issued the penalty and display values such as **-5 points**.
-- Leaderboard puts the first three cards on a podium and uses the standard employee card width for the rest.
-- The shared search bar uses two-tone arrows for order. Analyze and Leaderboard show a disabled Sort control.
+- Disputes and Discredits support quoted search.
+- Disputes and Discredits support date keywords.
+- Disputes and Discredits support newest or oldest order in lists and searches.
+- Scroll to load more in Disputes and Discredits.
+- Discredit cards show who issued the penalty.
+- Discredit cards display values such as **-5 points**.
+- Leaderboard puts the first three cards on a podium.
+- Leaderboard uses the standard employee card width for the rest.
+- The shared search bar uses two-tone arrows for order.
+- Analyze and Leaderboard show a disabled Sort control.
+- Leaderboard ranking stays fixed from highest to lowest.
+- Guidebooks shows a disabled Sort control.
 
-- Use the sort icon in the search bar to switch between **Oldest** and **Newest**. The app remembers your choice for lists and search in all three Checklist tabs.
-- All three Checklist tabs load more cards as you scroll. List and search page sizes use the server's `PAGINATION_MAX` setting.
-- Checklist list, search, Repeating Blueprint and backfill preview use Redis. All three tab lists are available from IndexedDB, and search results stay in the current view.
+- Use the sort icon in the search bar to switch between **Oldest** and **Newest**.
+- The app remembers your choice for lists and search in all three Checklist tabs.
+- All three Checklist tabs load more cards as you scroll.
+- List and search page sizes use the server's `PAGINATION_MAX` setting.
+- Checklist list, search, Repeating Blueprint and backfill preview use Redis.
+- All three tab lists are available from IndexedDB.
+- Search results stay in the current view.
 - Checklist and Leaderboard cards use the shared employee directory for current names, photos and designations.
-- Delegated assignments notify the doer with the full task name. Revision alerts use **Task Revision** and begin with **Revision**.
-- Repeating tasks send assignment alerts when the scheduler creates an occurrence. Self-assigned one-time tasks, initial repeating occurrences and completed backdated assignments stay silent.
-- Leave and closure calendars add one date per click. Create Leave selects you by default. People with Read access can edit or withdraw their own entries for today or later.
-- The Leaderboard score chip shows an all-time score based on a smoothed average of daily points. Equal scores share a rank before rounding.
-- Employee office timing fields have equal widths. The time zone has matching spacing on both sides and ends with an ellipsis when it runs out of space.
-- Timeline and Workspace remarks, the note placeholder, unavailable search, empty form responses and skipped Timeline cards use the disabled action color. The search hint also uses that color on focus.
-- Disputes shows module icons, Checklist doer names and Chainlist titles such as `#31/Step 2: Check receipt`.
+- Delegated assignments notify the doer with the full task name.
+- Revision alerts use **Task Revision** and begin with **Revision**.
+- Repeating tasks send assignment alerts when the scheduler creates an occurrence.
+- Self-assigned one-time tasks, initial repeating occurrences and completed backdated assignments stay silent.
+- Leave and closure calendars add one date per click.
+- Create Leave selects you by default.
+- People with Read access can edit or withdraw their own entries for today or later.
+- The Leaderboard score chip shows an all-time score based on a smoothed average of daily points.
+- Equal scores share a rank before rounding.
+- Employee office timing fields have equal widths.
+- The time zone has matching spacing on both sides.
+- The time zone ends with an ellipsis when it runs out of space.
+- Timeline and Workspace remarks, the note placeholder, unavailable search, empty form responses and skipped Timeline cards use the disabled action color.
+- The search hint also uses that color on focus.
+- Disputes shows module icons.
+- Disputes shows Checklist doer names.
+- Disputes shows Chainlist titles such as `#31/Step 2: Check receipt`.
 
-- Workspace and Timeline use the search bar’s sort icon for lists and search. New entries follow that order as they arrive. Keep scrolling to load more results.
+- Workspace and Timeline use the search bar’s sort icon for lists and search.
+- New entries follow that order as they arrive.
+- Keep scrolling to load more results.
 - Chainlist task uploads and remark edits now have an Undo window.
 
 ### Fixed
 
 - Timetables refreshes all years before clearing withdrawn entries from browser storage.
-- Repeating tasks only show a temporary preview when their start date is today.
+- Pipelines repeating tasks only show a temporary preview when their start date is today.
+- Backdated Checklist repeating tasks preview the eligible occurrences during Undo, with past occurrences pre-checked.
+- Future Checklist repeating tasks show no temporary preview.
 
-- Blueprint and Workspace cards can be expanded during Undo. Pending actions stay disabled.
+- Blueprint and Workspace cards can be expanded during Undo.
+- Pending actions stay disabled.
 
-- Analyze and Leaderboard use the same grade calculation. Empty task categories and missing attendance count as −100. Attendance is scored day by day.
-- The nightly Leaderboard job updates existing scores for the same day and refreshes open leaderboards automatically after saving. Analyze refreshes when tasks, attendance records or devices change.
+- Analyze and Leaderboard use the same grade calculation.
+- Empty task categories and missing attendance count as −100.
+- Attendance is scored day by day.
+- The nightly Leaderboard job updates existing scores for the same day.
+- The nightly Leaderboard job refreshes open leaderboards automatically after saving.
+- Analyze refreshes when tasks, attendance records or devices change.
 
-- Assigners can withdraw incomplete overdue Checklist tasks and postpone them to an available date through six days after today.
-- Use **Repeating Blueprint** to discontinue a rule and remove its unfinished occurrences. Use **Withdraw** to remove just one unfinished occurrence.
+- Assigners can withdraw incomplete overdue Checklist tasks.
+- Assigners can postpone incomplete overdue Checklist tasks to an available date through six days after today.
+- Use **Repeating Blueprint** to discontinue a rule and remove its unfinished occurrences.
+- Use **Withdraw** to remove just one unfinished occurrence.
 - Incoming Checklist cards follow the saved sort order, including when a list is loading or a matching search is open.
-- A date can have several On Duty entries with different notes and only one Half Day entry per employee. Half-day office closures allow leave and On Duty. Full office closures block or remove full and half-day leave while keeping On Duty.
+- A date can have several On Duty entries with different notes.
+- A date can have only one Half Day entry per employee.
+- Half-day office closures allow leave and On Duty.
+- Full office closures block or remove full and half-day leave while keeping On Duty.
 - Timeline search is disabled until a project is selected.
 
-- Repeating tasks wait until the next available day after leave or an office closure. Month-end dates follow the same rule, and duplicate occurrences are skipped.
+- Repeating tasks wait until the next available day after leave or an office closure. Month-end dates follow the same rule.
+- Duplicate occurrences are skipped.
 
 ### Removed
 
@@ -69,8 +125,9 @@
 
 - Removed the Pipelines year filter. Enter a year in search to find matching cards.
 
-- Removed the Leaderboard year filter. The sort icon stays visible with ranking fixed from highest to lowest.
+- Removed the Leaderboard year filter.
 
-- Removed the Workspace blueprint chooser and the Chainlists year filter.
+- Removed the Workspace blueprint chooser.
+- Removed the Chainlists year filter.
 
 - Checklist lists and searches no longer have a year filter. Type a year in the search bar to look up tasks by date.

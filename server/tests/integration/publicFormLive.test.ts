@@ -268,6 +268,39 @@ describe('what live forms are told', () => {
         expect(lastTo(room, UPDATE)?.data).toMatchObject({ setting_external_form_enabled: true });
     });
 
+    it('updates an open form as its serial limit is reached, changed, and removed', async () => {
+        const { projectId, blueprintId, room } = await setupProject();
+        const setSerialLimit = (limit: number | null) =>
+            setProjectFormSetting(
+                projectId,
+                { ...settings(true, true), serial_number_limit: limit },
+                true,
+                null,
+                blueprintId,
+            );
+
+        await setSerialLimit(1);
+        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 1, form: [textField('Name')] });
+
+        await addTimelineRow(projectId, [{ label: 'Name', data: 'First response' }], blueprintId);
+        expect(lastTo(room, UPDATE)?.data).toMatchObject({
+            next_serial_number: 2,
+            form: [],
+            response_limit_message: 'Form has reached its serial number limit.',
+        });
+
+        await setSerialLimit(2);
+        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 2, form: [textField('Name')] });
+        expect(lastTo(room, UPDATE)?.data.response_limit_message).toBeUndefined();
+
+        await addTimelineRow(projectId, [{ label: 'Name', data: 'Second response' }], blueprintId);
+        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 3, form: [] });
+
+        await setSerialLimit(null);
+        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 3, form: [textField('Name')] });
+        expect(lastTo(room, UPDATE)?.data.response_limit_message).toBeUndefined();
+    });
+
     it('reports form edits, blueprint renames and project renames', async () => {
         const { projectId, blueprintId, room } = await setupProject();
 

@@ -33,7 +33,7 @@ What happens next:
 
 Also good to know:
 
-- Days set to **Closed** in the weekly schedule cannot be selected when creating leave or closure entries.
+- A weekly **Closed** day is available for **On Duty**. Other leave statuses and closures require an available date.
 - Setting a day to **Closed** or **Half Day** also cleans up existing leaves and closures that fall on that weekday, from today onwards.
 - Leaves and closures on past dates are always kept.
 - See 6.2 for exactly what is removed or converted.
@@ -53,9 +53,9 @@ When creating leave or closure entries, these rules decide which dates can be se
 | Weeks | That weekday is Closed and the new status is Leave or Half Day | That weekday is set to Closed |
 | Holidays | That date is Closed and the new status is Leave or Half Day | That date is a public holiday set to Closed |
 | Closures | There is a Closed closure and the new status is Leave or Half Day | There is already a closure for that date |
-| Leaves | The employee already has a leave entry on that date | Does not apply |
+| Leaves | An existing Leave blocks all three statuses. Half Day blocks Leave and another Half Day. On Duty blocks another On Duty with the same note. | Does not apply |
 
-Half-day schedules leave the date available. An existing closure or leave still reserves its own date. Choose **On Duty** to enter work on a fully closed date if the employee has no other leave entry for that day.
+Half-day schedules allow all three leave statuses. Choose **On Duty** to record work on a fully closed date.
 
 Two checks protect the dates:
 
@@ -95,8 +95,8 @@ The affected records are the leaves on that date.
 
 | Affected record | Closure set to Closed | Closure set to Half Day |
 | --- | --- | --- |
-| Full-day leaves (Leave) | Removed | Converted to Half Day |
-| Half-day leaves (Half Day) | Removed | Removed |
+| Full-day leaves (Leave) | Removed | Kept |
+| Half-day leaves (Half Day) | Removed | Kept |
 
 Rules to remember:
 
@@ -111,9 +111,9 @@ How far each cascade reaches:
 | --- | --- |
 | A week change | The dates on that weekday, from today onwards |
 | A holiday change | The dates of every occurrence that was changed: today and later (see the **Holidays** guide) |
-| A closure change | The date the closure covers (for an edit, its new date). This applies only if that date is today or later. A closure on a past date leaves the leaves on that date alone. |
+| A closure change | The date the closure covers. Creating a full closure can remove conflicting leave on a backdated entry. Edits are available for today and later. |
 
-The app keeps all leave and closure records dated before today as they are.
+You can modify or withdraw individual leave and closure entries from today onwards.
 
 ## 6.3 Live Updates
 

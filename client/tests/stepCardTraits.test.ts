@@ -6,7 +6,7 @@ import {
     getRowStartCardWidth,
     getRowsStartCardFieldsWidth,
     isCardWriteLocked,
-    isLinkProgressComplete,
+    getLinkedRowProgress,
     wasPreviousStepContinued,
     REMARKS_PREVIEW_WIDTH,
     TIMESTAMP_COLUMN_WIDTH,
@@ -18,7 +18,7 @@ import {
 } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { RowFormField, PointResolution } from 'features/chainlists/shared/series/Task.types';
-import type { TaskPoint } from 'features/chainlists/timeline/series/TimelineView.types';
+import type { TaskPoint, TaskRow } from 'features/chainlists/timeline/series/TimelineView.types';
 
 const DOER = 'emp-1';
 
@@ -248,19 +248,24 @@ describe('getRowStartCardWidth', () => {
     });
 });
 
-describe('isLinkProgressComplete', () => {
-    it('is pending while any linked step is still open', () => {
-        expect(isLinkProgressComplete({ done: 0, total: 2 })).toBe(false);
-        expect(isLinkProgressComplete({ done: 1, total: 2 })).toBe(false);
-    });
-
-    it('is complete once every linked step is done', () => {
-        expect(isLinkProgressComplete({ done: 2, total: 2 })).toBe(true);
-        expect(isLinkProgressComplete({ done: 1, total: 1 })).toBe(true);
-    });
-
-    it('never counts a link with no steps as complete', () => {
-        expect(isLinkProgressComplete({ done: 0, total: 0 })).toBe(false);
+describe('getLinkedRowProgress', () => {
+    it('counts a skipped step and a completed step, and excludes utility steps', () => {
+        const steps = [
+            step(0, { setting_yes_action: 'CONTINUE_JUMP', setting_yes_jump_step_id: 'step-2' }),
+            step(1),
+            step(2),
+            step(3, { setting_utility_mode: true }),
+        ];
+        const points = [
+            { ...resolved('COMPLETED'), step_id: 'step-0' },
+            point({ step_id: 'step-1' }),
+            { ...active(), step_id: 'step-2' },
+            { ...active(), step_id: 'step-3' },
+        ];
+        const row = { points } as TaskRow;
+        expect(getLinkedRowProgress(steps, row)).toEqual({ done: 2, total: 3 });
+        points[2] = { ...resolved('COMPLETED'), step_id: 'step-2' };
+        expect(getLinkedRowProgress(steps, row)).toEqual({ done: 3, total: 3 });
     });
 });
 

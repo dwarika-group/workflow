@@ -24,12 +24,11 @@ Tap the **+** button to open the closure form (**Create closure**). It asks for:
 | Half Day | The office is open for part of the day only |
 | Closed | The office is fully closed |
 
-1. Choose a status on the last empty row, then open its date picker.
-2. Select the first date. The calendar closes and reopens to ask for the end date.
-3. Choose the end date, or choose **Add one date** to keep just the first date.
-4. Review the dates. The app adds available dates in order and skips unavailable or already selected dates. Adjust any status before saving.
+1. Choose a status on the empty row and open its date picker.
+2. Select one available date. The picker closes and adds that date to the form.
+3. To add another date, repeat from the next empty row. Review each date and status before saving.
 
-Only the final empty row offers a date range. A row with a date opens a single-date picker. You can add up to 30 dates per submission. The spare empty row is ignored when you save.
+You can add up to 30 dates per submission. The spare empty row is ignored when you save.
 
 You can choose a date in the previous, current or next calendar month. These dates are unavailable.
 
@@ -50,7 +49,7 @@ After submitting:
 - A **30-second undo window** opens.
 - If you tap **Undo**, the entries are removed. The form reopens with your data pre-filled, so nothing is lost.
 - If you have moved to another module by then, the app brings you back to Timetables first.
-- Once the window closes, any leaves already recorded on those dates are removed or converted. See 6.2.
+- Once the window closes, a full closure removes Leave and Half Day entries on that date. On Duty entries stay in place. See 6.2.
 
 ## 4.2 Modifying a Closure
 
@@ -68,7 +67,7 @@ After saving an edit:
 
 - A **30-second undo window** opens.
 - Tapping **Undo** puts the entry back as it was. It reopens the edit form with the changes you had just made, so you can adjust them.
-- Once the window closes, a closure saved as **Closed** or **Half Day** removes or converts any leaves already recorded on its date. This is just as when creating one. See 6.2.
+- Once the window closes, a closure saved as **Closed** removes Leave and Half Day entries on its date. See 6.2.
 
 ## 4.3 Withdrawing a Closure
 
@@ -92,7 +91,7 @@ Press **Enter** to search. Every word must match, and words can match different 
 | **Newest** | Shows the latest dates first |
 | **Oldest** | Shows the earliest dates first |
 
-Closure cards show the employee who declared the closure. The upgrade assigns older closures with no recorded creator to one randomly selected employee. Search by creator, note, status or date. To copy a note, select text in it and press **Ctrl+A** or **Cmd+A** to select the whole note.
+Closure cards show the employee who declared the closure. Search by creator, note, status or date. To copy a note, select text in it and press **Ctrl+A** or **Cmd+A** to select the whole note.
 
 # Chapter 6 — How It All Fits Together
 
@@ -107,9 +106,9 @@ When creating leave or closure entries, these rules decide which dates can be se
 | Weeks | That weekday is Closed and the new status is Leave or Half Day | That weekday is set to Closed |
 | Holidays | That date is Closed and the new status is Leave or Half Day | That date is a public holiday set to Closed |
 | Closures | There is a Closed closure and the new status is Leave or Half Day | There is already a closure for that date |
-| Leaves | The employee already has a leave entry on that date | Does not apply |
+| Leaves | An existing Leave blocks all three statuses. Half Day blocks Leave and another Half Day. On Duty blocks another On Duty with the same note. | Does not apply |
 
-Half-day schedules leave the date available. An existing closure or leave still reserves its own date. Choose **On Duty** to enter work on a fully closed date if the employee has no other leave entry for that day.
+Half-day schedules allow all three leave statuses. Choose **On Duty** to record work on a fully closed date.
 
 Two checks protect the dates:
 
@@ -149,8 +148,8 @@ The affected records are the leaves on that date.
 
 | Affected record | Closure set to Closed | Closure set to Half Day |
 | --- | --- | --- |
-| Full-day leaves (Leave) | Removed | Converted to Half Day |
-| Half-day leaves (Half Day) | Removed | Removed |
+| Full-day leaves (Leave) | Removed | Kept |
+| Half-day leaves (Half Day) | Removed | Kept |
 
 Rules to remember:
 
@@ -165,9 +164,9 @@ How far each cascade reaches:
 | --- | --- |
 | A week change | The dates on that weekday, from today onwards |
 | A holiday change | The dates of every occurrence that was changed: today and later (see the **Holidays** guide) |
-| A closure change | The date the closure covers (for an edit, its new date). This applies only if that date is today or later. A closure on a past date leaves the leaves on that date alone. |
+| A closure change | The date the closure covers. Creating a full closure can remove conflicting leave on a backdated entry. Edits are available for today and later. |
 
-The app keeps all leave and closure records dated before today as they are.
+You can modify or withdraw individual leave and closure entries from today onwards.
 
 ## 6.3 Live Updates
 

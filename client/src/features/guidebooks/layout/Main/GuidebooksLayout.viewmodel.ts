@@ -17,7 +17,11 @@ import type { MenuState, GuideEntry } from './GuidebooksLayout.types';
 export function useGuidebooksViewModel() {
     const { enqueue } = useToastContext();
     const { page } = useNavigationContext();
-    const { setFakeBusy } = useAppBar('GUIDEBOOKS');
+    const {
+        search: { register },
+        setFakeBusy,
+    } = useAppBar('GUIDEBOOKS');
+    if (page === 'GUIDEBOOKS') register({ orderToggle: { list: 'disabled', search: 'disabled' } });
     const permissions = useMyPermissions();
     const scoped = useScopedStorage();
     const previewRequest = useRef(0);
@@ -75,21 +79,11 @@ export function useGuidebooksViewModel() {
                 ready,
             ]);
             if (requestId !== previewRequest.current) return;
-            const separator = [
-                'CHECKLISTS',
-                'CHAINLISTS',
-                'PERFORMANCE',
-                'PIPELINES',
-                'EMPLOYEES',
-                'TIMETABLES',
-            ].includes(key)
-                ? '/'
-                : ' · ';
             const sectionLabel = key === 'PIPELINES' && section?.id === 'BLUEPRINTS' ? 'Blueprint' : section?.label;
             setPreview({
                 ...meta,
                 itemId,
-                title: sectionLabel ? `${meta.title}${separator}${sectionLabel}` : meta.title,
+                title: sectionLabel ? `${meta.title}/${sectionLabel}` : meta.title,
                 content,
             });
         } catch {

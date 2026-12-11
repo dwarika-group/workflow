@@ -348,13 +348,10 @@ export const updateEmployee = async (
             ...(employee.name !== exists.name ||
             employee.designation !== exists.designation ||
             employee.department !== exists.department
-                ? [redis.del(CHECKLIST_PEOPLE_SEARCH_REVISION)]
+                ? [redis.del(CHECKLIST_PEOPLE_SEARCH_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY)]
                 : []),
             invalidateEmployeeSummary(id),
             invalidateAnalyze(id),
-            ...(employee.name !== exists.name || employee.designation !== exists.designation
-                ? [redis.del(WORKSPACE_DOER_SEARCH_REVISION_KEY)]
-                : []),
         ]);
         return { employee: shapeEmployee(employee), socketEmployee: shapeSocketEmployee(employee) };
     } catch (e) {

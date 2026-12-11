@@ -17,4 +17,4 @@ Inactive employees keep their history and contact details. They cannot sign in a
 
 They can sign in again with their previous permissions. Their old sessions ended at deactivation. Performance includes their earlier Leaderboard points once they return.
 
-Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. The sort arrow applies to both the list and search results.
+Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. The sort arrow switches between **Ascending** and **Descending** for both the list and search results.

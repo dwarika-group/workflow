@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
-import { api, apiUpload, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { api, apiUpload, ApiEndpoint, endpointPath, throwOnFailure } from 'services/apiClient';
 import { API_ORIGIN } from 'services/apiOrigin';
 import { validateFillField, defaultValue } from 'components/FormEngine';
 import { getPrefilledValue, readFormPrefill } from 'features/chainlists/shared/utility/formPrefill';
@@ -28,7 +28,7 @@ type LoadState = 'ready' | 'message' | 'password';
 const defaultFieldValue = (field: FormFieldConfig): FieldValue => (field.type === 'serial' ? '' : defaultValue(field));
 
 export function usePublicFormPageViewModel(projectId: string, blueprintId: string) {
-    const basePath = `/chainlists/project/${projectId}/blueprint/${blueprintId}`;
+    const showPath = endpointPath(ApiEndpoint.chainlist.publicFormShow, { projectId, blueprintId });
     const [state, setState] = useState<LoadState>('message');
     const [form, setForm] = useState<PublicFormData | null>(null);
     const [values, setValues] = useState<FieldValue[]>([]);
@@ -95,13 +95,13 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
 
     const present = useCallback(
         (result: PublicFormResult) => {
-            if (result.kind === 'form') applyForm(result.form);
+            const presentation = presentPublicForm(result);
+            if (result.kind === 'form' && presentation.state === 'ready') applyForm(result.form);
             if (result.kind === 'locked') {
                 if (result.names) setLockedNames(result.names);
                 setPasswordError(passwordRef.current ? INCORRECT_PASSWORD : '');
                 passwordRef.current = null;
             }
-            const presentation = presentPublicForm(result);
             if (presentation.message) setMessage(presentation.message);
             setState(presentation.state);
         },
@@ -111,7 +111,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
     useEffect(() => {
         let cancelled = false;
         Promise.all([
-            api.get<PublicFormData>(`${basePath}/form/show`, false),
+            api.get<PublicFormData>(showPath, false),
             new Promise((resolve) => setTimeout(resolve, 1000)),
         ]).then(([res]) => {
             if (cancelled) return;
@@ -127,10 +127,15 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         return () => {
             cancelled = true;
         };
-    }, [basePath, present]);
+    }, [showPath, present]);
 
     useEffect(() => {
-        const publicSocket = io(`${API_ORIGIN}/public-forms`, { path: '/api/v1/ws', withCredentials: false });
+        const publicSocket = io(`${API_ORIGIN}/public-forms`, {
+            path: '/api/v1/ws',
+            withCredentials: false,
+            autoConnect: false,
+            tryAllTransports: true,
+        });
         socketRef.current = publicSocket;
         const receive = (result: PublicFormResult) => {
             liveResultRef.current = result;
@@ -147,6 +152,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         publicSocket.on('chainlists:public-form:locked', (payload: unknown) =>
             receive({ kind: 'locked', names: publicFormNamesOf(payload) }),
         );
+        publicSocket.connect();
         return () => {
             socketRef.current = null;
             publicSocket.disconnect();
@@ -160,12 +166,9 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         lockedNames ?? (form ? { project_name: form.project_name, blueprint_name: form.blueprint_name } : null);
 
     const serialFieldIndex = fields.findIndex((field) => field.type === 'serial');
+    const serialOverride = values[serialFieldIndex];
     const serialNumberLabel =
-        serialFieldIndex !== -1
-            ? typeof values[serialFieldIndex] === 'string'
-                ? (values[serialFieldIndex] as string)
-                : ''
-            : String(form?.next_serial_number ?? '');
+        (typeof serialOverride === 'string' && serialOverride) || String(form?.next_serial_number ?? '');
 
     const handleChange = (index: number, value: FieldValue) => {
         setValues((prev) => prev.map((v, i) => (i === index ? value : v)));
@@ -240,7 +243,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         }
 
         setUnlocking(true);
-        const res = await api.get<PublicFormData>(`${basePath}/form/show`, false, formPasswordHeaders(attempt));
+        const res = await api.get<PublicFormData>(showPath, false, formPasswordHeaders(attempt));
         setUnlocking(false);
         if (res.success && res.data) {
             passwordRef.current = attempt;
@@ -328,7 +331,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
 
         const items = fields.map((field, i) => ({ label: field.label, data: resolvedValues[i] }));
         const res = await api.post<{ row: { serial_number: number } }>(
-            `${basePath}/form/create`,
+            endpointPath(ApiEndpoint.chainlist.publicFormCreate, { projectId, blueprintId }),
             items,
             false,
             formPasswordHeaders(passwordRef.current),

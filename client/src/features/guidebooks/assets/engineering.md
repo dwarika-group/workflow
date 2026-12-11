@@ -51,6 +51,8 @@ Background jobs handle work that happens later. Examples include scheduled broad
 
 A **cache** keeps a copy of a recent result. If Redis has what the server needs, the server can reuse it. Otherwise, the server rebuilds the result from PostgreSQL. When data changes, the server clears the affected cache or changes its revision so the next request uses fresh data. The browser has its own cache in **IndexedDB**. A screen can show records saved on that device while it loads newer data.
 
+Records in other modules refer to employees by ID. Those screens use the shared Employees registry for names, designations and photos, so an edit to a profile can update every screen that displays it. Timetables has a shared registry too. Attendance, Checklists and Chainlists use it for availability.
+
 An **index** gives PostgreSQL a faster way to find rows. The app uses several kinds.
 
 | Technique | Where it helps |

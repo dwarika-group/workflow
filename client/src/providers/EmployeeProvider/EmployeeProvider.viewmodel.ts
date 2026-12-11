@@ -35,6 +35,7 @@ export function useEmployeeViewModel(): EmployeeContextValue {
     const employeesRef = useRef<Employee[]>(employees);
     const employeeIdRef = useRef<string | null>(employeeId);
     const hasFreshDataRef = useRef(false);
+    const directoryRevision = useRef(0);
     const updateHandlersRef = useRef<Set<EmployeeUpdateHandler>>(new Set());
     const sessionHandlersRef = useRef<Set<SessionInvalidatedHandler>>(new Set());
     const profileRequests = useRef(new Map<string, symbol>());
@@ -87,8 +88,10 @@ export function useEmployeeViewModel(): EmployeeContextValue {
     useEffect(() => {
         if (!employeeId) return;
         let cancelled = false;
+        const revision = directoryRevision.current;
         getCachedEmployees(employeeId).then((cached) => {
-            if (cancelled || hasFreshDataRef.current || cached.length === 0) return;
+            if (cancelled || hasFreshDataRef.current || cached.length === 0 || revision !== directoryRevision.current)
+                return;
             startTransition(() => setEmployees(cached));
         });
         return () => {
@@ -106,9 +109,14 @@ export function useEmployeeViewModel(): EmployeeContextValue {
         let cancelled = false;
         let retryTimer: ReturnType<typeof setTimeout>;
         const sync = () => {
+            const revision = directoryRevision.current;
             void EmployeeService.getList()
                 .then((list) => {
                     if (cancelled) return;
+                    if (revision !== directoryRevision.current) {
+                        retryTimer = setTimeout(sync, 1000);
+                        return;
+                    }
                     hasFreshDataRef.current = true;
                     startTransition(() =>
                         setEmployees((prev) =>
@@ -225,10 +233,12 @@ export function useEmployeeViewModel(): EmployeeContextValue {
     useSocketEvents(
         {
             'employees:create': ({ employee, profile_changed }) => {
+                directoryRevision.current++;
                 applyCreatedEmployee(fromSocketEmployee(employee));
                 if (profile_changed) refreshSearchProfile(employee.id);
             },
             'employees:modify': ({ employee, profile_changed }) => {
+                directoryRevision.current++;
                 applyUpdatedEmployee(fromSocketEmployee(employee));
                 if (profile_changed) refreshSearchProfile(employee.id);
             },
@@ -238,12 +248,14 @@ export function useEmployeeViewModel(): EmployeeContextValue {
                 void cacheEmployeeActivities(employeeIdRef.current, updates);
             },
             'employees:deactivate': ({ id }) => {
+                directoryRevision.current++;
                 setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, is_deleted: true } : e)));
                 if (!employeeIdRef.current) return;
                 void cacheEmployee(employeeIdRef.current, { id, is_deleted: true });
                 void clearLeaderboardCache(employeeIdRef.current);
             },
             'employees:reactivate': ({ id }) => {
+                directoryRevision.current++;
                 setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, is_deleted: false } : e)));
                 if (!employeeIdRef.current) return;
                 void cacheEmployee(employeeIdRef.current, { id, is_deleted: false });

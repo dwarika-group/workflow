@@ -72,8 +72,6 @@ export const getDisabledResolutions = (
 
 export const POINT_CARD_HEIGHT = 80;
 
-export const isLinkProgressComplete = ({ done, total }: { done: number; total: number }): boolean =>
-    total > 0 && done >= total;
 export const CONNECTOR_WIDTH = APP_SPACING.sm * 8;
 
 export const ROW_PITCH = POINT_CARD_HEIGHT + APP_SPACING.xs * SPACING_UNIT_PX;
@@ -265,6 +263,30 @@ export const getStepCardTraits = (
     const canManageDoer =
         traits.chooseDoer && point.resolution === null && (isActive || isPendingAssignment) && isPreviousDoer;
     return { variant, isActive, canAct, canChooseDoer: canManageDoer && !isStepSwapPending, canManageDoer };
+};
+
+export const getLinkedRowProgress = (steps: ChainlistStep[], row?: TaskRow): { done: number; total: number } => {
+    if (!row) return { done: 0, total: steps.filter((step) => !step.setting_utility_mode).length };
+
+    const pointsByStep = new Map(row.points.map((point) => [point.step_id, point]));
+    const orderedPoints = steps.flatMap((step) => {
+        const point = pointsByStep.get(step.id);
+        return point ? [{ step, point }] : [];
+    });
+    let done = 0;
+    let total = 0;
+    orderedPoints.forEach(({ step, point }, index) => {
+        if (step.setting_utility_mode) return;
+        total++;
+        if (
+            point.resolution !== null ||
+            (point.planned_at === null &&
+                getStepCardTraits(orderedPoints, index, null, false, row.created_at).variant === 'skipped')
+        ) {
+            done++;
+        }
+    });
+    return { done, total };
 };
 
 export const countActionablePoints = (

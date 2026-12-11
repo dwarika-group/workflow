@@ -23,7 +23,6 @@ import {
     isCardWriteLocked,
     deriveTextFields,
     POINT_CARD_HEIGHT,
-    isLinkProgressComplete,
     CONNECTOR_WIDTH,
     getCardWidth,
     DOER_CHOICE_WIDTH,
@@ -143,11 +142,9 @@ export const FutureCard = memo(function FutureCard({ cardWidth }: { cardWidth: n
 
 const LinkProgressCard = memo(function LinkProgressCard({
     cardWidth,
-    isActive,
     progress,
 }: {
     cardWidth: number;
-    isActive: boolean;
     progress: { done: number; total: number };
 }) {
     return (
@@ -160,7 +157,7 @@ const LinkProgressCard = memo(function LinkProgressCard({
                 alignItems: 'center',
                 justifyContent: 'center',
                 border: '1px solid',
-                borderColor: isActive && !isLinkProgressComplete(progress) ? 'primary.main' : 'divider',
+                borderColor: progress.done < progress.total ? 'primary.main' : 'divider',
                 borderRadius: 1,
                 bgcolor: 'searchBar.background',
             }}
@@ -658,7 +655,6 @@ export default memo(function ProjectTaskRow({
                                     ) : (
                                         <LinkProgressCard
                                             cardWidth={cardWidth}
-                                            isActive={cardTraits.isActive}
                                             progress={
                                                 step.link_blueprint
                                                     ? getLinkProgress(step.link_blueprint.id, point.linked_row_id)

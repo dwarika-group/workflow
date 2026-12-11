@@ -16,7 +16,7 @@ A deactivated employee:
 
 Each employee appears as a card. It shows their photo, name, designation, department, and a chip such as **3 permissions**.
 
-- Cards are ordered alphabetically by department, then by employee name within each department.
+- Cards are ordered by department, then by employee name within each department. Use the sort arrow to switch between **Ascending** and **Descending**.
 - Both tabs update live when anyone creates, edits, deactivates or reactivates an employee.
 - The dot on an employee photo shows **Online**, **Idle** or **Offline**. Hover over the photo to see the status and, when available, how long the person has been offline.
 
@@ -24,7 +24,7 @@ Each employee appears as a card. It shows their photo, name, designation, depart
 
 - Search both tabs by name, job details, contact information, or the fields in the **General** tab. You can also search by **Online**, **Idle**, or **Offline**, by enabled permission name, or by a phrase such as **3 permissions**. The search also matches the duration shown on the presence tooltip, such as **"5 days"**.
 - Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. The sort arrow applies to both the list and search results. Employees stay grouped by department name.
-- Press **Enter** to run the search. You can combine terms, such as **Engineering online**. Capital letters do not matter.
+- You can combine terms such as **Engineering online**. Capital letters do not matter.
 - Phone numbers match with or without the country code.
 - If nothing matches, or a tab is empty, the page reads *Nothing here yet*.
 
@@ -128,10 +128,10 @@ When you tap **Save**, the phone number and email address are checked against ex
 
 These values define the employee's working day.
 
-- They are used to calculate performance scores. The employee's average check-in time, time in the office and break length are compared with Start Time, Working Hours and Break Duration.
+- They are used to calculate performance scores. Each day’s check-in time, working hours and break time are compared with Start Time, Working Hours and Break Duration.
 - They set the employee's **duty hours**: from Start Time, for the number of Working Hours.
 - Task reminders and project-step reminders are sent only during duty hours.
-- A task cannot be planned for the employee for today while it is outside duty hours.
+- Delegating a task for today is restricted outside the doer’s duty hours. Employees can assign themselves tasks at any time.
 - Working Hours and Break Duration also guide **Generate Attendance** (Chapter 7).
 - New employees start with 10:00, 9 hours and a 60-minute break.
 

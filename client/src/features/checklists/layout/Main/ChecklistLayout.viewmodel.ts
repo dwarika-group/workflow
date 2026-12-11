@@ -738,7 +738,7 @@ export function useChecklistLayoutViewModel() {
                 return;
             }
         }
-        const tempIds = (tabKind !== 'repeating' || plannedAt === today ? occurrences : []).map(
+        const tempIds = (tabKind !== 'repeating' || plannedAt <= today ? occurrences : []).map(
             () => `temp_${Date.now()}_${Math.random()}`,
         );
 

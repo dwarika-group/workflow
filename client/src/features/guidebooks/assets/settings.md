@@ -45,8 +45,8 @@ Use the left app bar button to open the main menu. The right button opens your p
 ## 3.1 Find a Guide or Release Note
 
 1. Open the main menu and select **Guidebooks**.
-2. Choose **Basics** or **Others** to find a module guide. Choose **Changelog** to see what changed in each release.
-3. Open the card’s options and select the submodule you want to read. For Settings, Account, Note or a release note, choose **Preview**.
+2. Choose **Basics** for Account, Note, Settings and Engineering. Choose **Others** for the guides to the modules you can use, or **Changelog** for release notes.
+3. Open the card’s options and select the submodule you want to read. For a Basics guide or a release note, choose **Preview**.
 
 Every signed-in user can open **Basics** and **Changelog**. **Others** shows guides for the modules and tabs you can open. Guides for tabs that require Write access appear only when you have that access. When your permissions change, the cards and their menus update right away. If you lose access to a guide you are reading, it closes. You can find your own profile under **Preview** in your account menu.
 
@@ -54,10 +54,10 @@ Every signed-in user can open **Basics** and **Changelog**. **Others** shows gui
 
 1. Open the relevant module and tab.
 2. Type up to 50 characters in the search bar and press **Enter**.
-3. Use **Filter results** where it is available to change the order, year or other options for that list.
+3. Use the sort arrow to change the order where sorting is available. Some modules also offer **Filter results** for additional options.
 4. Clear the search to return to the regular list.
 
-Many searches match separate words across fields. For example, you can search Employees by a department and an activity status together.
+Many searches require every word to match and can match words across fields. Use double quotes to search for a phrase. Employees and Timetables search the records already loaded on your device when you press **Enter**.
 
 ## 3.3 Undo a Change
 

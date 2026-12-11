@@ -13,15 +13,6 @@ interface GuideDefinition {
 
 const guides: GuideDefinition[] = [
     {
-        key: 'settings',
-        title: 'Settings',
-        description:
-            'Find guides, use search and Undo, send feedback, clear stale Chrome files and troubleshoot Android navigation colors.',
-        date: '04-12-2026',
-        file: 'settings.md',
-        type: 'basics',
-    },
-    {
         key: 'account',
         title: 'Account',
         description:
@@ -37,6 +28,15 @@ const guides: GuideDefinition[] = [
             'Write and format a private note with links, checklists and tables. Your note syncs across devices when you finish editing.',
         date: '04-12-2026',
         file: 'note.md',
+        type: 'basics',
+    },
+    {
+        key: 'settings',
+        title: 'Settings',
+        description:
+            'Find guides, use search and Undo, send feedback, clear stale Chrome files and troubleshoot Android navigation colors.',
+        date: '04-12-2026',
+        file: 'settings.md',
         type: 'basics',
     },
     {
@@ -125,9 +125,9 @@ const guides: GuideDefinition[] = [
         title: 'Release 6',
         description:
             'Add remarks to Checklist tasks, search for phrases, sort tasks from the search bar, and get clearer assignment alerts.',
-        date: null,
+        date: '12-12-2026',
         file: 'release-6.md',
-        changes: 49,
+        changes: 106,
         type: 'changelog',
     },
     {
@@ -137,7 +137,7 @@ const guides: GuideDefinition[] = [
             'See the Performance Leaderboard, open forms from Timeline steps, and get assignment alerts and combined task reminders.',
         date: '04-12-2026',
         file: 'release-5.md',
-        changes: 49,
+        changes: 153,
         type: 'changelog',
     },
     {
@@ -147,7 +147,7 @@ const guides: GuideDefinition[] = [
             'See who is online, lock the app with a PIN and format notes as you type. Review received and delegated work side by side.',
         date: '28-11-2026',
         file: 'release-4.md',
-        changes: 24,
+        changes: 63,
         type: 'changelog',
     },
     {
@@ -157,7 +157,7 @@ const guides: GuideDefinition[] = [
             'Get sign-in codes faster, see Chainlist steps in task reminders and preview more of your changes during the Undo countdown.',
         date: '14-11-2026',
         file: 'release-3.md',
-        changes: 11,
+        changes: 24,
         type: 'changelog',
     },
     {
@@ -167,7 +167,7 @@ const guides: GuideDefinition[] = [
             'Protect shared forms with a password, submit entries with Write access and see project timeline updates without refreshing.',
         date: '06-11-2026',
         file: 'release-2.md',
-        changes: 15,
+        changes: 38,
         type: 'changelog',
     },
     {
@@ -177,7 +177,7 @@ const guides: GuideDefinition[] = [
             'Sign in with a WhatsApp code and manage tasks, projects, employees, attendance and announcements together in one place.',
         date: '31-10-2026',
         file: 'release-1.md',
-        changes: 14,
+        changes: 38,
         type: 'changelog',
     },
 ];

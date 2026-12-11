@@ -16,7 +16,7 @@ import {
 import type { CachedTimelineRow } from './TimelineView.cache';
 import { useToastContext } from 'providers/ToastProvider';
 import { usePreviewActions } from 'providers/PreviewProvider';
-import { rowFilesPreviewKey } from './ProjectTaskRow.model';
+import { getLinkedRowProgress, rowFilesPreviewKey } from './ProjectTaskRow.model';
 import { useHasWriteAccess } from 'providers/AuthProvider';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
@@ -1286,12 +1286,7 @@ export function useTimelineViewModel({
                     ? rowsByProject[selectedProjectId]?.[targetBlueprintId]?.rows.find((r) => r.id === linkedRowId)
                     : undefined;
             const targetSteps = blueprints.find((b) => b.id === targetBlueprintId)?.steps ?? [];
-            const utilityStepIds = new Set(targetSteps.filter((s) => s.setting_utility_mode).map((s) => s.id));
-            if (row) {
-                const points = row.points.filter((p) => !utilityStepIds.has(p.step_id));
-                return { done: points.filter((p) => p.resolution !== null).length, total: points.length };
-            }
-            return { done: 0, total: targetSteps.length - utilityStepIds.size };
+            return getLinkedRowProgress(targetSteps, row);
         },
         [selectedProjectId, rowsByProject, blueprints],
     );

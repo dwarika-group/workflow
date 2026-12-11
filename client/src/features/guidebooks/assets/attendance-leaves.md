@@ -1,4 +1,4 @@
-Use **Leaves** to manage time off for the employee selected in Attendance **Records**. The same leave entries also appear in Timetables.
+Use **Leaves** to manage your time off and On Duty entries. The same leave entries also appear in Timetables.
 
 # Chapter 3 — Leaves
 
@@ -6,15 +6,9 @@ The Leaves tab in Attendance uses the same leave entries and the same leave form
 
 ## 3.1 What You Can See
 
-The tab lists the leaves of the employee whose report is open in the Records tab. The list shows recent leave records. Use **Filter results** to choose newest or oldest first.
+The tab lists your own leave records. Use the sort arrow to choose newest or oldest first.
 
-| With write access | Without write access |
-| --- | --- |
-| Load another employee's report in Records to see their leaves | You see only your own leaves |
-| Can modify or withdraw leaves | Can add leaves for yourself |
-| | You can view leave details but cannot change or withdraw an existing leave |
-
-The options menu is disabled for past leaves. With Write access, you can still change or withdraw today’s and future leaves.
+With Read or Write access, you can add entries for yourself and edit or withdraw entries dated today or later. Past entries are available to view.
 
 Each card shows the employee, the note, the date and the status: **Leave**, **Half Day** or **On Duty**.
 
@@ -27,16 +21,15 @@ Tap the **+** button to open the **Create leave** form.
 
 The form has:
 
-- **Employee** — pre-filled with the person you are viewing in Records (yourself, if you do not have write access). You cannot change it here.
+- **Employee** — pre-filled with your own name and fixed.
 - **Note** — 10 to 100 characters.
 - **Dates** — pick one or more dates. Each row has its own status.
 
-1. Choose a status on the last empty row, then open its date picker.
-2. Select the first date. The calendar closes and reopens to ask for the end date.
-3. Choose the end date, or choose **Add one date** to keep just the first date.
-4. Review the dates. The app adds available dates in order and skips unavailable or already selected dates. Adjust any status before saving.
+1. Choose a status on the empty row and open its date picker.
+2. Select one available date. The picker closes and adds that date to the form.
+3. To add another date, repeat from the next empty row. Review each date and status before saving.
 
-Only the final empty row offers a date range. A row with a date opens a single-date picker. You can add up to 30 dates per submission. The spare empty row is ignored when you save.
+You can add up to 30 dates per submission. The spare empty row is ignored when you save.
 
 | Status | Meaning |
 | --- | --- |
@@ -44,7 +37,7 @@ Only the final empty row offers a date range. A row with a date opens a single-d
 | Half Day | The employee is present for part of the day only |
 | On Duty | The employee is working on a day the office is closed. Unlike Leave and Half Day, it is not removed when that date is later marked as closed |
 
-You can create leave in the previous, current or next calendar month. A date that already has a leave entry for that employee is unavailable. You can select a fully closed day with **On Duty**. **Leave** and **Half Day** require an open or half-day schedule.
+You can create leave in the previous, current or next calendar month. An existing **Leave** blocks all three statuses for that day. **Half Day** can be paired with **On Duty**, and there can be several **On Duty** entries on the same day if their notes differ. A fully closed day accepts **On Duty**.
 
 After you submit:
 

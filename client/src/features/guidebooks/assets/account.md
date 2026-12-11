@@ -70,16 +70,17 @@ To go back to the phone number screen, for example to fix a typo:
 
 # Chapter 2 — Your Session
 
-After you sign in, your session stays active for **30 days**.
+After you sign in, the server sets how long your session lasts.
 
 - You do not need to sign in again in that time unless you sign out. After **Signout**, reopening or reloading the app stays on the sign-in screen.
 - This depends on your browser keeping its cookies. If you clear them, the session ends.
 
 ## 2.1 Automatic Sign-Out
 
-After 30 days, your session ends and the sign-in screen appears.
+When the server says your session has ended, the sign-in screen appears.
 
-- This is a security measure. It happens whether or not you use the app.
+- While your session is valid, the app renews short-lived access automatically.
+- Temporary request limits or server outages can delay renewal. Your existing session stays in place.
 - If the app is open but idle, the sign-in screen appears the next time you do something that needs the server.
 - App updates keep your current session. If you see a message that the app is updating, give it a moment and reload if the message stays.
 

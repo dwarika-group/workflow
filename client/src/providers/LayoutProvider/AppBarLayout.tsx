@@ -66,7 +66,6 @@ export default function AppBarLayout() {
         noteMenuOpen,
         query,
         searchPlaceholder,
-        orderToggle,
         alphabeticalSort,
         searchEnabled,
         orderDisabled,
@@ -148,24 +147,22 @@ export default function AppBarLayout() {
                                 <CloseIcon sx={{ fontSize: '1rem' }} />
                             </TooltipButton>
                         )}
-                        {orderToggle && (
-                            <TooltipButton
-                                label={orderDisabled ? 'Sort' : orderLabel}
-                                aria-label={orderDisabled ? 'Sort' : orderLabel}
-                                disabled={orderDisabled}
-                                color="inherit"
-                                size="small"
-                                onMouseDown={(e) => e.preventDefault()}
-                                onClick={() => setFilters({ ...filters, order: oldestFirst ? 'NEWEST' : 'OLDEST' })}
-                                sx={{ p: 0.75 }}
-                            >
-                                {!orderDisabled && oldestFirst ? (
-                                    <ArrowUpwardIcon sx={{ fontSize: '1rem' }} />
-                                ) : (
-                                    <ArrowDownwardIcon sx={{ fontSize: '1rem' }} />
-                                )}
-                            </TooltipButton>
-                        )}
+                        <TooltipButton
+                            label={orderDisabled ? 'Sort' : orderLabel}
+                            aria-label={orderDisabled ? 'Sort' : orderLabel}
+                            disabled={orderDisabled}
+                            color="inherit"
+                            size="small"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => setFilters({ ...filters, order: oldestFirst ? 'NEWEST' : 'OLDEST' })}
+                            sx={{ p: 0.75 }}
+                        >
+                            {!orderDisabled && oldestFirst ? (
+                                <ArrowUpwardIcon sx={{ fontSize: '1rem' }} />
+                            ) : (
+                                <ArrowDownwardIcon sx={{ fontSize: '1rem' }} />
+                            )}
+                        </TooltipButton>
                     </InputAdornment>
                 }
             />

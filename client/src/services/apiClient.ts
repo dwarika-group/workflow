@@ -123,9 +123,8 @@ class ApiInterceptor {
 
     private async doRefresh(): Promise<void> {
         if (!this.tokenRefresher) {
-            this.tokenState = 'expired';
+            this.tokenState = 'deferred';
             this.flushWaiters(false);
-            this.sessionExpiredListeners.forEach((l) => l());
             return;
         }
         const ok = await this.tokenRefresher();
@@ -163,6 +162,15 @@ export const AVAILABILITY_MESSAGES: Record<AvailabilityIssue, string> = {
 export function reportServerUnavailable(status: number): boolean {
     if (status !== 502 && status !== 503 && status !== 504) return false;
     apiInterceptor.reportAvailability('server_down');
+    return true;
+}
+
+export function reportRateLimit(response: Response, payload: { message?: string; data?: unknown } | null): boolean {
+    if (response.status !== 429) return false;
+    const data = payload?.data as { release_at?: number } | undefined;
+    const reset = Number(data?.release_at ?? response.headers.get('X-RateLimit-Reset'));
+    const releaseAt = Number.isFinite(reset) && reset > 0 ? reset * 1000 : Date.now() + 60_000;
+    apiInterceptor.triggerRateLimit(new Date(releaseAt), payload?.message ?? 'Please wait before trying again.');
     return true;
 }
 
@@ -392,14 +400,7 @@ async function request<T>(
                 return { success: false, message: AVAILABILITY_MESSAGES.server_down, httpStatus: res.status };
             const parsed = (await res.json().catch(() => null)) as ApiResponse<T> | null;
             if (!parsed) return { success: false, httpStatus: res.status };
-            if (res.status === 429) {
-                const resetHeader = res.headers.get('X-RateLimit-Reset');
-                const restriction = (parsed as ApiResponse<{ release_at?: number }>).data;
-                const releaseAt = restriction?.release_at ?? resetHeader;
-                if (releaseAt) {
-                    apiInterceptor.triggerRateLimit(new Date(Number(releaseAt) * 1000), parsed.message ?? '');
-                }
-            }
+            reportRateLimit(res, parsed);
             return { ...parsed, httpStatus: res.status };
         });
         reportApiResult(json);

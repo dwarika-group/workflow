@@ -2,10 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import jwt from 'jsonwebtoken';
 import type { Request, Response } from 'express';
 
-const { stored } = vi.hoisted(() => ({ stored: new Map<string, string>() }));
+const { stored, readRefresh } = vi.hoisted(() => ({
+    stored: new Map<string, string>(),
+    readRefresh: vi.fn<(key: string) => string | null>(),
+}));
 
 vi.mock('config/cache.config', () => ({
-    redis: { get: async (key: string) => stored.get(key) ?? null, set: async () => 'OK', del: async () => 1 },
+    redis: { get: async (key: string) => readRefresh(key), set: async () => 'OK', del: async () => 1 },
     jitter: (n: number) => n,
     dropByPattern: async () => undefined,
 }));
@@ -47,6 +50,7 @@ describe('duplicate auth cookies', () => {
         vi.stubEnv('JWT_ACCESS_SECRET', 'this-environment-access');
         vi.stubEnv('JWT_REFRESH_SECRET', 'this-environment-refresh');
         stored.clear();
+        readRefresh.mockImplementation((key) => stored.get(key) ?? null);
     });
     afterEach(() => {
         vi.unstubAllEnvs();
@@ -105,6 +109,19 @@ describe('duplicate auth cookies', () => {
         expect(res.cookie).toHaveBeenCalledWith('refresh', own, expect.objectContaining({ path: REFRESH_PATH }));
         expect(res.cookie).toHaveBeenCalledWith('refresh', own, expect.objectContaining({ path: REVOKE_PATH }));
         for (const [, , options] of res.cookie.mock.calls) expect(options.maxAge).toBeLessThanOrEqual(3_600_000);
+    });
+
+    it('reports a refresh-store outage without clearing cookies or expiring the session', async () => {
+        readRefresh.mockImplementationOnce(() => {
+            throw new Error('Redis unavailable');
+        });
+        const own = sign('this-environment-refresh', 'refresh');
+        const foreign = sign('another-environment-refresh', 'refresh');
+        const { next, res } = await run(`refresh=${own}; refresh=${foreign}`);
+
+        expect(next).not.toHaveBeenCalled();
+        expect(res.status).toHaveBeenCalledWith(503);
+        expect(res.clearCookie).not.toHaveBeenCalled();
     });
 
     it('still refuses when no refresh cookie belongs to this environment', async () => {

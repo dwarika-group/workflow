@@ -4,27 +4,42 @@ import jwt from 'jsonwebtoken';
 import { redis, jitter, dropByPattern } from 'config/cache.config';
 import type { AuthUser, JwtPayload, Permission } from './types.util';
 
-const ACCESS_TTL = process.env.JWT_ACCESS_TTL || '15m';
-const REFRESH_TTL = process.env.JWT_REFRESH_TTL || '12h';
+const TTL_UNIT_SECONDS: Record<string, number> = {
+    s: 1,
+    sec: 1,
+    second: 1,
+    m: 60,
+    min: 60,
+    minute: 60,
+    h: 3600,
+    hr: 3600,
+    hour: 3600,
+    d: 86400,
+    day: 86400,
+    w: 604800,
+    week: 604800,
+    y: 31557600,
+    yr: 31557600,
+    year: 31557600,
+};
 
 export function parseTtlSeconds(ttl: string): number {
-    const n = parseInt(ttl, 10);
-    if (ttl.endsWith('d')) return n * 86400;
-    if (ttl.endsWith('h')) return n * 3600;
-    if (ttl.endsWith('m')) return n * 60;
-    return n;
+    const [, amount, suffix = 's'] = /^(\d+(?:\.\d+)?)\s*([a-z]+)?$/.exec(ttl.trim().toLowerCase()) ?? [];
+    const unit = suffix.length > 1 ? suffix.replace(/s$/, '') : suffix;
+    const seconds = Math.floor(Number(amount) * (TTL_UNIT_SECONDS[unit] ?? NaN));
+    if (!Number.isSafeInteger(seconds) || seconds <= 0) throw new Error('Invalid JWT lifetime.');
+    return seconds;
 }
 
-const ACCESS_TTL_SECONDS = parseTtlSeconds(ACCESS_TTL);
-const REFRESH_TTL_SECONDS = parseTtlSeconds(REFRESH_TTL);
+export const ACCESS_TTL_SECONDS = parseTtlSeconds(process.env.JWT_ACCESS_TTL || '15m');
+export const REFRESH_TTL_SECONDS = parseTtlSeconds(process.env.JWT_REFRESH_TTL || '12h');
 
 const JWT_ERRORS: Record<string, string> = {
     TokenExpiredError: 'Your access token has expired.',
     JsonWebTokenError: 'This token is invalid.',
 };
 
-const encode = (payload: object, secret: string, expiresIn: string): string =>
-    jwt.sign(payload, secret, { expiresIn } as jwt.SignOptions);
+const encode = (payload: object, secret: string, expiresIn: number): string => jwt.sign(payload, secret, { expiresIn });
 
 const decode = (token: string): JwtPayload | null => jwt.decode(token) as JwtPayload | null;
 
@@ -39,12 +54,12 @@ export const generateTokens = async (
     const access_token = encode(
         { id: user.id, device, type: 'access', ...session },
         process.env.JWT_ACCESS_SECRET as string,
-        ACCESS_TTL,
+        ACCESS_TTL_SECONDS,
     );
     const refresh_token = encode(
         { id: user.id, device, type: 'refresh', ...session },
         process.env.JWT_REFRESH_SECRET as string,
-        REFRESH_TTL,
+        REFRESH_TTL_SECONDS,
     );
 
     await redis.set(`refresh:${user.id}:${device}`, refresh_token, 'EX', REFRESH_TTL_SECONDS);
@@ -62,7 +77,7 @@ export const rotateAccessToken = (device: string, user: Pick<AuthUser, 'id'>, re
             session_expires_at: refresh?.session_expires_at ?? refresh?.exp,
         },
         process.env.JWT_ACCESS_SECRET as string,
-        ACCESS_TTL,
+        ACCESS_TTL_SECONDS,
     );
 
 export const cookieValues = (header: string | undefined, name: string): string[] =>
@@ -82,6 +97,7 @@ export const verifyFirst = async (
         try {
             return { token, decoded: await verifyFn(token) };
         } catch (e) {
+            if ((e as { code?: number }).code !== 401) throw e;
             failure = e;
         }
     }

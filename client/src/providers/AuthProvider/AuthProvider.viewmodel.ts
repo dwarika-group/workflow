@@ -113,21 +113,25 @@ export function useAuthViewModel() {
     }, [user?.id]);
 
     const resetAuthState = useCallback(
-        (serverMessage = '') => {
+        (explicitSignout = false) => {
             apiInterceptor.forceExpire();
-            const active = readRestrictions(storage);
-            storage.clear();
-            storage.set(LocalKey.auth.signedOut, 'true');
-            if (Object.keys(active).length) storage.set(LocalKey.auth.restrict, JSON.stringify(active));
-            restrictionsRef.current = active;
-            setRestrictions(active);
+            if (explicitSignout) {
+                const active = readRestrictions(storage);
+                storage.clear();
+                storage.set(LocalKey.auth.signedOut, 'true');
+                if (Object.keys(active).length) storage.set(LocalKey.auth.restrict, JSON.stringify(active));
+                restrictionsRef.current = active;
+                setRestrictions(active);
+            } else {
+                storage.remove(LocalKey.auth.pinUnlock);
+            }
 
             setUser(null);
             setPermissions(undefined);
             setPendingPermissions(null);
             setSigninMode(SigninMode.OTP_GENERATE);
             setSigninPhone('');
-            setSigninServerMessage(serverMessage);
+            setSigninServerMessage('');
             setOtpExpiresAt(undefined);
             setSigninError(false);
             setPhoneRejected(false);
@@ -138,7 +142,7 @@ export function useAuthViewModel() {
 
     const signout = useCallback(() => {
         void AuthService.signout();
-        resetAuthState();
+        resetAuthState(true);
         try {
             const ch = new BroadcastChannel('app:auth');
             ch.postMessage({ type: 'signout' });
@@ -195,7 +199,7 @@ export function useAuthViewModel() {
         const channel = new BroadcastChannel('app:auth');
         channel.onmessage = (event) => {
             if (event.data?.type !== 'signout') return;
-            resetAuthState();
+            resetAuthState(true);
         };
         return () => channel.close();
     }, [resetAuthState]);
@@ -246,7 +250,7 @@ export function useAuthViewModel() {
         window.addEventListener('online', handleOnline);
         if (navigator.onLine === false) handleOffline();
 
-        const unsubSessionExpired = apiInterceptor.subscribeSessionExpired(signout);
+        const unsubSessionExpired = apiInterceptor.subscribeSessionExpired(() => resetAuthState());
 
         return () => {
             unsubRateLimit();
@@ -256,7 +260,7 @@ export function useAuthViewModel() {
             window.removeEventListener('online', handleOnline);
             unsubSessionExpired();
         };
-    }, [applySession, signout, setRestriction, storage, attemptSessionRefresh]);
+    }, [applySession, resetAuthState, setRestriction, storage, attemptSessionRefresh]);
 
     const restriction =
         restrictions.internet_down ??
@@ -268,8 +272,8 @@ export function useAuthViewModel() {
     const handleExhaust = useCallback(() => {
         if (!restriction) return;
         setRestriction(restriction.type, null);
-        if (restriction.type !== 'quota') void attemptSessionRefresh();
-    }, [restriction, setRestriction, attemptSessionRefresh]);
+        if (restriction.type !== 'quota' || !signinOpen) void attemptSessionRefresh();
+    }, [restriction, setRestriction, attemptSessionRefresh, signinOpen]);
 
     const handleSignin = async (phone: string): Promise<boolean> => {
         setSigninPhone(phone);

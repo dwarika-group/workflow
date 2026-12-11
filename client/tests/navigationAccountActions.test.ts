@@ -14,8 +14,7 @@ const state = vi.hoisted(() => ({
     closeMain: vi.fn(),
     accountMenus: [] as OptionMenuProps[],
     searchEnabled: false,
-    orderToggle: false,
-    orderDisabled: false,
+    orderDisabled: true,
     mainMenuOpen: false,
     noteMenuOpen: false,
     toggleMain: vi.fn(),
@@ -145,7 +144,6 @@ vi.mock('providers/LayoutProvider/AppBarLayout.viewmodel', () => ({
         query: 'previous module query',
         searchPlaceholder: state.searchEnabled ? 'Search employees…' : 'Search is unavailable…',
         searchEnabled: state.searchEnabled,
-        orderToggle: state.orderToggle,
         orderDisabled: state.orderDisabled,
         filters: { order: 'OLDEST' },
         showHistory: true,
@@ -172,8 +170,7 @@ beforeEach(() => {
     state.closeMain.mockClear();
     state.accountMenus.length = 0;
     state.searchEnabled = false;
-    state.orderToggle = false;
-    state.orderDisabled = false;
+    state.orderDisabled = true;
     state.mainMenuOpen = false;
     state.noteMenuOpen = false;
     state.toggleMain.mockClear();
@@ -210,10 +207,9 @@ describe('persistent app bar search', () => {
     );
 
     it('shows the disabled sort arrow without opening a filter dialog', () => {
-        state.orderToggle = true;
-        state.orderDisabled = true;
         const html = renderAppBar();
         expect(searchInput(html)).toContain('disabled=""');
+        expect(html).toContain('aria-label="Sort"');
         expect(state.tooltipButtons).toContainEqual(expect.objectContaining({ label: 'Sort', disabled: true }));
         expect(html).not.toContain('Filter results');
         expect(html).not.toContain('Filter dialog');
@@ -221,7 +217,7 @@ describe('persistent app bar search', () => {
 
     it('shows the sort arrow with enabled search', () => {
         state.searchEnabled = true;
-        state.orderToggle = true;
+        state.orderDisabled = false;
         expect(renderAppBar()).toContain('aria-label="Oldest"');
         expect(state.tooltipButtons).toContainEqual(expect.objectContaining({ label: 'Oldest', disabled: false }));
     });
@@ -264,7 +260,7 @@ describe('profile and signout actions', () => {
         expect(html).toContain('data-employee-avatar="self"');
         expect(html).toContain('data-avatar-src="/favicon.svg"');
         expect(html).toContain('data-app-bar-z-index="1201"');
-        expect(state.tooltipButtons.map(({ label }) => label)).toEqual(['Open menu', 'Open note']);
+        expect(state.tooltipButtons.map(({ label }) => label)).toEqual(['Open menu', 'Sort', 'Open note']);
     });
 
     it.each([false, true])(

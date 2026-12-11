@@ -6,7 +6,7 @@ import {
     ApiEndpoint,
     hasFieldError,
     isCertificateMismatch,
-    reportServerUnavailable,
+    reportRateLimit,
 } from './apiClient';
 import { apiUrl } from './apiOrigin';
 import type { AuthUser, Permission } from 'providers/AuthProvider/AuthProvider.types';
@@ -64,8 +64,12 @@ async function loadSessionEmployee(employeeId: string): Promise<AuthUser | null>
             'X-Activity': 'passive',
         },
     });
-    if (reportServerUnavailable(response.status)) return null;
+    if (response.status >= 500) {
+        apiInterceptor.reportAvailability('server_down');
+        return null;
+    }
     const payload = await response.json().catch(() => null);
+    if (reportRateLimit(response, payload)) return null;
     if (isCertificateMismatch(response.status, payload?.message)) {
         apiInterceptor.reportAvailability('app_updating');
         return null;
@@ -91,8 +95,12 @@ async function refreshSession(): Promise<RefreshResult> {
                 'X-CSRF-Token': getCsrfToken(),
             },
         });
-        if (reportServerUnavailable(res.status)) return { success: false, networkError: true };
+        if (res.status >= 500) {
+            apiInterceptor.reportAvailability('server_down');
+            return { success: false, networkError: true };
+        }
         const json = await res.json().catch(() => null);
+        if (reportRateLimit(res, json)) return { success: false, networkError: true };
         if (!json) return { success: false, networkError: true };
         if (isCertificateMismatch(res.status, json.message)) {
             apiInterceptor.reportAvailability('app_updating');
@@ -100,7 +108,9 @@ async function refreshSession(): Promise<RefreshResult> {
         }
         apiInterceptor.reportClockSkew(json.data?.clock_skew ? (json.message ?? '') : null);
         if (json.data?.clock_skew) return { success: false, networkError: true };
-        if (!res.ok || !json.success || !json.data?.employee_id) return { success: false };
+        if (res.status === 401 || (res.status === 403 && json.message === 'Invalid or missing CSRF token.'))
+            return { success: false };
+        if (!res.ok || !json.success || !json.data?.employee_id) return { success: false, networkError: true };
         const employee = await loadSessionEmployee(json.data.employee_id);
         if (!employee) return { success: false, networkError: true };
         apiInterceptor.reportAvailability(null);

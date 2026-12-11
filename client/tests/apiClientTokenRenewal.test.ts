@@ -149,6 +149,39 @@ describe('api token renewal', () => {
         expect(onAvailability.mock.calls).toEqual([['app_updating'], [null]]);
     });
 
+    it.each([429, 500, 503])('defers session expiry when refresh returns a temporary %s response', async (status) => {
+        const { api, apiInterceptor, fetchMock } = await setup();
+        const { AuthService } = await import('services/AuthService');
+        const expired = vi.fn();
+        const limited = vi.fn();
+        apiInterceptor.subscribeSessionExpired(expired);
+        apiInterceptor.subscribeRateLimit(limited);
+        apiInterceptor.setTokenRefresher(async () => {
+            const refresh = await AuthService.refreshToken();
+            return !refresh.success && refresh.networkError ? 'deferred' : refresh.success;
+        });
+        const releaseAt = Math.floor(Date.now() / 1000) + 60;
+        fetchMock
+            .mockResolvedValueOnce(unauthorized())
+            .mockResolvedValueOnce(
+                new Response(
+                    JSON.stringify({ success: false, message: 'Please wait.', data: { release_at: releaseAt } }),
+                    { status },
+                ),
+            );
+
+        await expect(api.get('/things')).resolves.toMatchObject({ message: 'Please wait before trying again.' });
+        expect(expired).not.toHaveBeenCalled();
+        if (status === 429) expect(limited).toHaveBeenCalledWith(new Date(releaseAt * 1000), 'Please wait.');
+    });
+
+    it('uses the server rejection to require sign-in again', async () => {
+        const { fetchMock } = await setup();
+        const { AuthService } = await import('services/AuthService');
+        fetchMock.mockResolvedValueOnce(unauthorized());
+        await expect(AuthService.refreshToken()).resolves.toEqual({ success: false });
+    });
+
     it('distinguishes an offline request from an unavailable server', async () => {
         const { api, apiInterceptor, fetchMock } = await setup();
         const onAvailability = vi.fn();

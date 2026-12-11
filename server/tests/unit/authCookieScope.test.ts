@@ -1,7 +1,13 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import jwt from 'jsonwebtoken';
 import type { Response } from 'express';
 
-vi.mock('config/cache.config', () => ({ redis: {}, jitter: (n: number) => n, dropByPattern: async () => undefined }));
+const { set } = vi.hoisted(() => ({ set: vi.fn() }));
+vi.mock('config/cache.config', () => ({
+    redis: { set },
+    jitter: (n: number) => n,
+    dropByPattern: async () => undefined,
+}));
 
 type CookieCall = { kind: 'set' | 'clear'; name: string; domain?: string; path?: string };
 
@@ -44,6 +50,30 @@ describe('auth cookie scope', () => {
             { kind: 'set', name: 'csrf', domain: '.workflow.example.com', path: '/' },
         ]);
     });
+
+    it.each(['365d', '365 days', '31536000'])(
+        'uses the same configured lifetime for JWTs, cookies and Redis (%s)',
+        async (ttl) => {
+            vi.stubEnv('JWT_REFRESH_TTL', ttl);
+            vi.stubEnv('JWT_ACCESS_TTL', '15m');
+            vi.stubEnv('JWT_ACCESS_SECRET', 'test-access');
+            vi.stubEnv('JWT_REFRESH_SECRET', 'test-refresh');
+            const cookies = await loadCookies('');
+            const { generateTokens } = await import('util/token.util');
+            const { access_token, refresh_token } = await generateTokens('device', { id: 'employee' });
+            const access = jwt.verify(access_token, 'test-access') as jwt.JwtPayload;
+            const refresh = jwt.verify(refresh_token, 'test-refresh') as jwt.JwtPayload;
+            expect(access.exp! - access.iat!).toBe(900);
+            expect(refresh.exp! - refresh.iat!).toBe(31536000);
+            expect(set).toHaveBeenLastCalledWith('refresh:employee:device', refresh_token, 'EX', 31536000);
+
+            const res = { cookie: vi.fn(), clearCookie: vi.fn() };
+            cookies.setRefreshCookie(res as unknown as Response, refresh_token);
+            cookies.setCsrfCookie(res as unknown as Response, 'csrf');
+            expect(res.cookie.mock.calls.every(([, , options]) => options.maxAge === 31536000000)).toBe(true);
+            expect(res.cookie).toHaveBeenCalledTimes(3);
+        },
+    );
 
     it('removes domain-wide signin cookies left by older versions', async () => {
         const cookies = await loadCookies('.workflow.example.com');

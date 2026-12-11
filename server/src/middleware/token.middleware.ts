@@ -35,11 +35,11 @@ const authenticate = async (
         next();
     } catch (e) {
         const error = e as HttpError;
-        if (tokens.length) clearForeignAuthCookie(res, req.hostname, cookieName);
+        if (error.code === 401 && tokens.length) clearForeignAuthCookie(res, req.hostname, cookieName);
         logger.warn(`[Auth] ${req.method} ${req.originalUrl} - ${error.message}`);
         return sendError(res)
-            .message(error.message)
-            .code(error.code || 401)
+            .message(error.code === 401 ? error.message : 'Authentication is temporarily unavailable.')
+            .code(error.code === 401 ? 401 : 503)
             .send();
     }
 };

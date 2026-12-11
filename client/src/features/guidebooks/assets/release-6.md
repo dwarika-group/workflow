@@ -102,6 +102,13 @@
 
 ### Fixed
 
+- The search bar always shows the sort arrow and disables it where sorting is unavailable.
+
+- Sign-in uses the same configured refresh lifetime for the token, cookies and Redis entry.
+- Temporary server failures no longer end a sign-in session during token refresh.
+- Rate-limited token refreshes retry after the limit clears.
+- A rejected session no longer triggers a separate sign-out request from the client.
+
 - Live send events move Broadcast cards to Sent with the updated timestamp.
 - Broadcast socket events go to employees with Broadcasts access.
 - Employee search combines multiple presence terms with AND, like other search terms.

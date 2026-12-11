@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import { parseTtlSeconds } from 'util/token.util';
+import { ACCESS_TTL_SECONDS, REFRESH_TTL_SECONDS } from 'util/token.util';
 import { COOKIE_DOMAIN, COOKIE_SECURE, COOKIE_OPEN, REFRESH_COOKIE_PATH } from './authenticate.constants';
 
 const REVOKE_COOKIE_PATH = '/api/v1/authenticate/token/revoke';
@@ -26,7 +26,7 @@ export const setAccessCookie = (res: Response, token: string): void => {
     res.cookie('access', token, {
         ...COOKIE_SECURE,
         path: '/',
-        maxAge: parseTtlSeconds(process.env.JWT_ACCESS_TTL || '15m') * 1000,
+        maxAge: ACCESS_TTL_SECONDS * 1000,
     });
 };
 
@@ -37,10 +37,7 @@ const clearPreviousRefreshCookie = (res: Response): void => {
 
 export const setRefreshCookie = (res: Response, token: string, expiresAt?: number): void => {
     clearPreviousRefreshCookie(res);
-    const maxAge =
-        expiresAt === undefined
-            ? parseTtlSeconds(process.env.JWT_REFRESH_TTL || '12h') * 1000
-            : Math.max(0, expiresAt * 1000 - Date.now());
+    const maxAge = expiresAt === undefined ? REFRESH_TTL_SECONDS * 1000 : Math.max(0, expiresAt * 1000 - Date.now());
     for (const path of REFRESH_COOKIE_PATHS) {
         clearDomainWideCookie(res, 'refresh', path);
         res.cookie('refresh', token, { ...COOKIE_SECURE, path, maxAge });
@@ -51,7 +48,7 @@ export const setCsrfCookie = (res: Response, token: string): void => {
     res.cookie('csrf', token, {
         ...COOKIE_OPEN,
         path: '/',
-        maxAge: parseTtlSeconds(process.env.JWT_REFRESH_TTL || '12h') * 1000,
+        maxAge: REFRESH_TTL_SECONDS * 1000,
     });
 };
 

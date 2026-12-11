@@ -67,7 +67,7 @@ Many searches match individual words across several fields. For example, Workspa
 
 # Chapter 4 — Sign-In, Permissions, and Files
 
-After you verify a sign-in code, the server issues two signed **JSON Web Tokens (JWTs)**. A short-lived **access token** accompanies protected requests. A longer-lived **refresh token** lets the server issue another access token while the session is valid. The browser sends the tokens in **HttpOnly cookies**, which keeps page scripts from reading them. Redis tracks refresh sessions so the server can revoke them when you sign out.
+After you verify a sign-in code, the server issues two signed **JSON Web Tokens (JWTs)**. A short-lived **access token** accompanies protected requests. A longer-lived **refresh token** lets the server issue another access token while the session is valid. The browser sends the tokens in **HttpOnly cookies**, which keeps page scripts from reading them. Redis tracks refresh sessions so the server can revoke them when you sign out. The server determines whether either token has expired. The configured refresh lifetime is applied consistently to the token, cookies and Redis entry. Temporary server failures and rate limits defer renewal.
 
 A valid session identifies the account. Permission checks then decide what that account can do. For example, managing Attendance Devices requires Write access. Requests that change data also use a **CSRF check**, which helps prevent another site from sending unwanted actions through your signed-in browser. The app’s PIN controls the lock screen as an additional step after sign-in.
 

@@ -1,6 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
-import { Selection, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { isHistoryTransaction } from '@tiptap/pm/history';
 import { canJoin, Mapping } from '@tiptap/pm/transform';
@@ -18,6 +18,30 @@ export function noteContentForEditing(document: JSONContent): JSONContent {
     return blocks?.at(-1)?.type === 'codeBlock'
         ? { ...document, content: [...blocks, { type: 'paragraph' }] }
         : document;
+}
+
+export function selectNoteSection(state: EditorState): Transaction | undefined {
+    const { doc, selection } = state;
+    const cursor =
+        selection instanceof NodeSelection && selection.node.type.name === 'horizontalRule'
+            ? selection.from
+            : selection.head;
+    let hasDivider = false;
+    let start = 0;
+    let end = doc.content.size;
+    doc.descendants((node, position) => {
+        if (node.type.name !== 'horizontalRule') return;
+        hasDivider = true;
+        if (position <= cursor) start = position + node.nodeSize;
+        else end = Math.min(end, position);
+    });
+    if (!hasDivider) return;
+
+    const from = TextSelection.findFrom(doc.resolve(start), 1, true);
+    const to = TextSelection.findFrom(doc.resolve(end), -1, true);
+    const transaction = state.tr;
+    if (from && to && from.from <= to.to) transaction.setSelection(TextSelection.create(doc, from.from, to.to));
+    return transaction;
 }
 
 export function alignCurrentNoteBlock(transaction: Transaction, alignment: NoteAlignment) {
@@ -47,9 +71,11 @@ export function alignNewNoteBlocks(
 ) {
     const mapping = new Mapping();
     let inserted = false;
+    let pasted = false;
     for (const transaction of transactions) {
         const event = transaction.getMeta('uiEvent');
-        if (event === 'paste' || event === 'drop' || isHistoryTransaction(transaction)) return null;
+        if (event === 'drop' || isHistoryTransaction(transaction)) return null;
+        if (event === 'paste' && transaction.docChanged) pasted = true;
         mapping.appendMapping(transaction.mapping);
         for (const step of transaction.mapping.maps) {
             step.forEach((oldStart, oldEnd, newStart, newEnd) => {
@@ -69,17 +95,31 @@ export function alignNewNoteBlocks(
         alignCurrentNoteBlock(update, alignment);
         return update.docChanged ? update : null;
     }
-    if (!inserted) return null;
+    if (!inserted && !pasted) return null;
     const previousBlock = previousState?.selection.$head.parent;
-    const newBlockAlignment = previousBlock?.isTextblock
-        ? ((previousBlock.attrs.textAlign as NoteAlignment | null | undefined) ?? documentAlignment)
-        : alignment;
+    const newBlockAlignment =
+        !pasted && previousBlock?.isTextblock
+            ? ((previousBlock.attrs.textAlign as NoteAlignment | null | undefined) ?? documentAlignment)
+            : alignment;
+    const selection = previousState?.selection;
+    const $destination = selection?.$from;
+    // The first pasted line can reuse the opening token of a paragraph whose entire content was replaced.
+    const replacedPasteBlock =
+        pasted &&
+        selection &&
+        $destination?.depth &&
+        $destination.parent.isTextblock &&
+        $destination.parentOffset === 0 &&
+        selection.to >= $destination.end()
+            ? $destination.before()
+            : null;
     const previous = mapping.invert();
     const update = state.tr;
     state.doc.descendants((node, position) => {
         if (!node.isTextblock || !Object.hasOwn(node.attrs, 'textAlign')) return;
         // A new block has no opening token at this position in the previous document.
-        if (node.attrs.textAlign !== newBlockAlignment && previous.mapResult(position, 1).deleted) {
+        const prior = previous.mapResult(position, 1);
+        if (node.attrs.textAlign !== newBlockAlignment && (prior.deleted || prior.pos === replacedPasteBlock)) {
             update.setNodeMarkup(position, undefined, { ...node.attrs, textAlign: newBlockAlignment });
         }
         return false;
@@ -118,7 +158,7 @@ export function continueOrderedNoteLists(
     state: EditorState,
 ): Transaction | null {
     if (!transactions.some((tr) => tr.docChanged) || state.doc.content.size >= previous.doc.content.size) return null;
-    if (transactions.some((tr) => isHistoryTransaction(tr))) return null;
+    if (transactions.some((tr) => tr.getMeta('uiEvent') === 'paste' || isHistoryTransaction(tr))) return null;
     const cursor = previous.selection.$head;
     let depth = cursor.depth;
     while (depth > 0 && cursor.node(depth).type.name !== 'orderedList') depth--;

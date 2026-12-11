@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import { useNavigationContext } from 'routes/NavigationContext';
 import MainDrawerLayout from 'layouts/MainDrawerLayout';
+import NoteDrawerLayout from 'layouts/NoteDrawerLayout';
 import { useNoteDraft } from 'layouts/NoteDrawerLayout/NoteDrawerLayout.viewmodel';
 import { ToastProvider, ToastViewport } from 'providers/ToastProvider';
 import { PreviewProvider } from 'providers/PreviewProvider';
@@ -17,7 +18,6 @@ import { feedbackForm } from 'features/feedbacks/FeedbackForm.config';
 import { FormSubmitProvider } from 'components/Dialog/FormSubmitDialog/FormSubmitProvider';
 import { useOpenFormSubmit } from 'components/Dialog/FormSubmitDialog/FormSubmitProvider.context';
 
-const NoteDrawerLayout = lazy(() => import('layouts/NoteDrawerLayout'));
 const AccountPreviewDialog = lazy(() => import('./AccountPreviewDialog'));
 
 const AppBarContext = createContext<AppBarContextValue | null>(null);
@@ -125,9 +125,7 @@ function LayoutShell({
                         </Suspense>
                     )}
                 </PreviewProvider>
-                <Suspense fallback={null}>
-                    <NoteDrawerLayout draft={noteDraft} />
-                </Suspense>
+                <NoteDrawerLayout draft={noteDraft} />
             </Box>
         </Box>
     );

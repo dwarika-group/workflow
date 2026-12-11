@@ -2,7 +2,8 @@ import { getSchema } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
 import { liftListItem } from '@tiptap/pm/schema-list';
 import { history, undo } from '@tiptap/pm/history';
-import { EditorState, TextSelection } from '@tiptap/pm/state';
+import { Fragment, Slice } from '@tiptap/pm/model';
+import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
 import { importLegacyNote } from 'components/NoteEditor/legacyNote';
 import { emptyNoteDocument, readNoteEnvelope, serializeNote } from 'components/NoteEditor/noteDocument';
@@ -14,6 +15,7 @@ import {
     continueOrderedNoteLists,
     noteContentForEditing,
     removeEmptyMiddleOrderedItem,
+    selectNoteSection,
 } from 'components/NoteEditor/NoteEditor.model';
 
 const schema = getSchema(noteExtensions());
@@ -35,6 +37,35 @@ it('adds an editable paragraph after a saved trailing code block exactly once', 
 });
 
 describe('note paragraph alignment', () => {
+    it.each([null, 'right'])('uses the saved alignment for pasted lines with clipboard alignment %s', (textAlign) => {
+        const before = schema.node('paragraph', { textAlign: 'center' }, schema.text('Keep'));
+        const empty = schema.node('paragraph', { textAlign: 'right' });
+        const after = schema.node('paragraph', { textAlign: 'justify' }, schema.text('Also keep'));
+        const doc = schema.node('doc', null, [before, empty, after]);
+        const state = EditorState.create({ doc, selection: TextSelection.create(doc, before.nodeSize + 1) });
+        const paragraphs = ['One', 'Two'].map((text) => schema.node('paragraph', { textAlign }, schema.text(text)));
+        const paste = state.tr
+            .replaceSelection(new Slice(Fragment.fromArray(paragraphs), 1, 1))
+            .setMeta('uiEvent', 'paste');
+        const result = alignNewNoteBlocks([paste], state.apply(paste), 'left', state, 'right');
+        expect(result?.doc.content.content.map((node) => [node.textContent, node.attrs.textAlign])).toEqual([
+            ['Keep', 'center'],
+            ['One', 'left'],
+            ['Two', 'left'],
+            ['Also keep', 'justify'],
+        ]);
+    });
+
+    it('uses the saved alignment when pasted text replaces a whole line', () => {
+        const paragraph = schema.node('paragraph', { textAlign: 'right' }, schema.text('Old line'));
+        const doc = schema.node('doc', null, paragraph);
+        const state = EditorState.create({ doc, selection: TextSelection.create(doc, 1, paragraph.nodeSize - 1) });
+        const paste = state.tr.replaceSelectionWith(schema.text('New line')).setMeta('uiEvent', 'paste');
+        expect(alignNewNoteBlocks([paste], state.apply(paste), 'left', state)?.doc.firstChild?.attrs.textAlign).toBe(
+            'left',
+        );
+    });
+
     it('aligns only the paragraph at the cursor, even with a selection across paragraphs', () => {
         const first = schema.node('paragraph', { textAlign: 'left' }, schema.text('First'));
         const last = schema.node('paragraph', null, schema.text('Last'));
@@ -80,6 +111,41 @@ describe('note paragraph alignment', () => {
         const update = continueOrderedNoteLists([removal], state, state.apply(removal));
         expect(update?.doc.firstChild?.childCount).toBe(2);
         expect(update?.doc.childCount).toBe(5);
+    });
+});
+
+describe('selecting a note section', () => {
+    const paragraph = (text: string) => schema.node('paragraph', null, schema.text(text));
+    const divider = schema.node('horizontalRule');
+    const first = paragraph('First');
+    const middle = paragraph('Middle');
+    const last = paragraph('Last');
+    const doc = schema.node('doc', null, [first, divider, middle, divider, last]);
+    const startOfMiddle = first.nodeSize + divider.nodeSize + 1;
+
+    it('selects the current section and stays in it on subsequent presses', () => {
+        const state = EditorState.create({ doc, selection: TextSelection.create(doc, startOfMiddle + 1) });
+        const selected = selectNoteSection(state)!;
+        expect(selected.selection.content().content.textBetween(0, selected.selection.content().content.size)).toBe(
+            'Middle',
+        );
+        expect(selectNoteSection(state.apply(selected))?.selection.eq(selected.selection)).toBe(true);
+    });
+
+    it('uses the section after a selected divider', () => {
+        const state = EditorState.create({ doc, selection: NodeSelection.create(doc, first.nodeSize) });
+        expect(selectNoteSection(state)?.selection.from).toBe(startOfMiddle);
+    });
+
+    it('does not cross consecutive dividers when the intervening section is empty', () => {
+        const doc = schema.node('doc', null, [first, divider, divider, last]);
+        const state = EditorState.create({ doc, selection: NodeSelection.create(doc, first.nodeSize) });
+        expect(selectNoteSection(state)?.selectionSet).toBe(false);
+    });
+
+    it('defers to normal select-all when the note has no divider', () => {
+        const state = EditorState.create({ doc: schema.node('doc', null, [first, last]) });
+        expect(selectNoteSection(state)).toBeUndefined();
     });
 });
 

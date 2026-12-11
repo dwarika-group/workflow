@@ -5,6 +5,7 @@ import {
     completeSearchedTask,
     findSearchedTask,
     orderChecklistTasks,
+    previewRepeatingDates,
     replaceChecklistPage,
     restoreById,
     restoreSearchedTask,
@@ -154,5 +155,30 @@ describe('synchronizing remarks in an open dialog', () => {
         };
         expect(syncRemarksDraft(draft, 'other', 'Shared', 'rule-a')?.task.remarks).toBe('Shared');
         expect(syncRemarksDraft(draft, 'other', 'Shared', 'rule-b')).toBe(draft);
+    });
+});
+
+describe('local repeating checklist preview', () => {
+    const unavailable = (date: string) => ['2028-01-31', '2028-02-01'].includes(date);
+
+    it('carries a blocked weekly occurrence to the next available day within the preview', () => {
+        expect(previewRepeatingDates('2028-01-24', '2028-02-03', 'WEEKLY', unavailable)).toEqual([
+            '2028-01-24',
+            '2028-02-02',
+        ]);
+        expect(previewRepeatingDates('2028-01-24', '2028-02-01', 'WEEKLY', unavailable)).toEqual(['2028-01-24']);
+    });
+
+    it('does not duplicate daily dates and clamps short months', () => {
+        expect(previewRepeatingDates('2028-01-30', '2028-02-03', 'DAILY', unavailable)).toEqual([
+            '2028-01-30',
+            '2028-02-02',
+            '2028-02-03',
+        ]);
+        expect(previewRepeatingDates('2028-01-31', '2028-03-31', 'MONTHLY', () => false)).toEqual([
+            '2028-01-31',
+            '2028-02-29',
+            '2028-03-31',
+        ]);
     });
 });

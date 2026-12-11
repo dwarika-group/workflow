@@ -20,6 +20,7 @@
         "ignoreDeprecations": "6.0",
         "baseUrl": "./src",
         "paths": {
+            "@shared/repeat-day": ["../../server/src/util/repeatDay"],
             "@shared/checklist-limits": ["../../server/src/util/checklistLimits"],
             "@shared/checklist-search": ["../../server/src/util/checklistSearch"],
             "@shared/pipeline-search": ["../../server/src/util/pipelineSearch"],

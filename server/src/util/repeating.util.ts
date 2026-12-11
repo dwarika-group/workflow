@@ -1,6 +1,8 @@
 import { toZonedUTCDay, zonedDateParts } from './timezone.util';
 
-export type Frequency = 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'ANNUALLY';
+import { advanceRepeatDay } from './repeatDay';
+import type { Frequency } from './repeatDay';
+export type { Frequency } from './repeatDay';
 
 export const FREQUENCY_LABEL: Record<Frequency, string> = {
     DAILY: 'Daily',
@@ -18,26 +20,6 @@ export const REPEAT_START_DAY_MESSAGE = 'Repeating schedules cannot start on the
 
 export const isAllowedRepeatStart = (startsAt: string | number | Date): boolean =>
     zonedDateParts(startsAt).day <= MAX_REPEAT_START_DAY;
-
-const MONTH_INTERVALS = { MONTHLY: 1, QUARTERLY: 3, SEMIANNUALLY: 6, ANNUALLY: 12 };
-
-const advanceRepeatDay = (current: Date, frequency: Frequency, startDay: number): void => {
-    switch (frequency) {
-        case 'DAILY':
-            current.setUTCDate(current.getUTCDate() + 1);
-            break;
-        case 'WEEKLY':
-            current.setUTCDate(current.getUTCDate() + 7);
-            break;
-        case 'FORTNIGHTLY':
-            current.setUTCDate(current.getUTCDate() + 14);
-            break;
-        default:
-            current.setUTCMonth(current.getUTCMonth() + MONTH_INTERVALS[frequency] + 1, 0);
-            current.setUTCDate(Math.min(startDay, current.getUTCDate()));
-            break;
-    }
-};
 
 export const getNextDueDay = (
     startsAt: string | number | Date,

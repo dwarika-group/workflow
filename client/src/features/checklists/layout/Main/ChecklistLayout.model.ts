@@ -1,3 +1,4 @@
+import { advanceRepeatDay, type Frequency } from '@shared/repeat-day';
 import PendingIcon from '@mui/icons-material/PendingTwoTone';
 import ChangeCircleIcon from '@mui/icons-material/ChangeCircleTwoTone';
 import SwapHorizontalCircleIcon from '@mui/icons-material/SwapHorizontalCircleTwoTone';
@@ -29,6 +30,36 @@ export const TABS = [
         hint: 'Search delegated tasks…',
     },
 ] as const;
+
+export function previewRepeatingDates(
+    startsAt: string,
+    today: string,
+    frequency: Frequency,
+    unavailable: (date: string) => boolean,
+): string[] {
+    const due = new Date(startsAt);
+    const startDay = due.getUTCDate();
+    const dueDates = new Set<string>();
+    const dateKey = (date: Date) => date.toISOString().slice(0, 10);
+
+    while (dateKey(due) <= today) {
+        dueDates.add(dateKey(due));
+        advanceRepeatDay(due, frequency, startDay);
+    }
+
+    const planned = new Set<string>();
+    for (const date of dueDates) {
+        const candidate = new Date(date);
+        let key = date;
+        while (key <= today && unavailable(key)) {
+            candidate.setUTCDate(candidate.getUTCDate() + 1);
+            key = dateKey(candidate);
+        }
+        if (key <= today && (key === date || !dueDates.has(key))) planned.add(key);
+    }
+
+    return [...planned];
+}
 
 export function orderChecklistTasks(tasks: TaskItemData[], { order }: Pick<SearchFilters, 'order'>): TaskItemData[] {
     const direction = order === 'OLDEST' ? 1 : -1;

@@ -69,17 +69,16 @@ export function LocationField({
             required={field.required}
             value={display}
             placeholder="Use current location"
-            disabled={disabled}
+            disabled
             error={!!(error || captureError)}
             helperText={captureError || error}
             slotProps={{
                 input: {
-                    readOnly: true,
                     endAdornment: (
                         <InputAdornment position="end">
                             {display && (
                                 <TooltipButton
-                                    label="Clear location"
+                                    label="Clear"
                                     disabled={disabled || loading}
                                     onClick={() => {
                                         setCaptureError('');
@@ -89,11 +88,7 @@ export function LocationField({
                                     <CloseIcon fontSize="inherit" />
                                 </TooltipButton>
                             )}
-                            <TooltipButton
-                                label="Use current location"
-                                disabled={disabled || loading}
-                                onClick={capture}
-                            >
+                            <TooltipButton label="Geolocate" disabled={disabled || loading} onClick={capture}>
                                 <MyLocationIcon fontSize="inherit" />
                             </TooltipButton>
                         </InputAdornment>

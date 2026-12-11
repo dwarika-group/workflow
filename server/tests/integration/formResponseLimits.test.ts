@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
 import { addTimelineRow, fetchPublicForm, requireAuthenticatedFormEntry } from 'modules/chainlists/chainlists.service';
 import { upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
-import { iFormUpdate } from 'modules/pipelines/blueprints/blueprints.validation';
+import { iCreate, iFormUpdate, iImport } from 'modules/pipelines/blueprints/blueprints.validation';
 import { createScope, createBlueprint, createProject, pickEmployees } from '../fixtures';
 
 let scope = createScope();
@@ -107,5 +107,28 @@ describe('Timeline form response limits', () => {
                 form: [{ type: 'location', label: 'Location', location_parts: { area: false } }],
             }).success,
         ).toBe(false);
+    });
+
+    it('preserves location settings and rejects a second location on create, update, and import', () => {
+        const location = {
+            type: 'location',
+            label: 'Site',
+            required: true,
+            row: 1,
+            location_parts: { coordinates: true, city: false, area: true },
+        };
+        const blueprint = { name: 'Location form', description: 'A form with location.', form: [location], steps: [] };
+        expect(iFormUpdate.schema.parse(blueprint)).toMatchObject({ form: [location] });
+        expect(iCreate.schema.parse(blueprint)).toMatchObject({ form: [location] });
+        expect(iImport.schema.parse([blueprint])).toMatchObject([{ form: [location] }]);
+
+        const duplicate = { ...blueprint, form: [location, { ...location, label: 'Office' }] };
+        for (const result of [
+            iFormUpdate.schema.safeParse(duplicate),
+            iCreate.schema.safeParse(duplicate),
+            iImport.schema.safeParse([duplicate]),
+        ]) {
+            expect(result.error?.issues.map(({ message }) => message)).toContain('Only one location field.');
+        }
     });
 });

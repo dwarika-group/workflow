@@ -223,10 +223,7 @@ export function useChecklistDialogViewModel({
             return next;
         });
 
-    const [preparing, setPreparing] = useState(false);
-    const preparingRef = useRef(false);
-    const makeHandleConfirm = (onConfirm: TaskProps['onConfirm']) => async () => {
-        if (preparingRef.current) return;
+    const makeHandleConfirm = (onConfirm: TaskProps['onConfirm']) => () => {
         const newErrors = rowsApi.rows.map(
             ({ text }) => text.trim().length < MIN_TASK_CHARS || text.length > MAX_TASK_CHARS,
         );
@@ -239,24 +236,12 @@ export function useChecklistDialogViewModel({
         if (invalid || noDoer || noFrequency || duplicateRows.some(Boolean) || exceedsAssignmentLimit) return;
         if (!dateInRange || isDateClosed || onLeaveIds.length > 0 || offDutyIds.length > 0) return;
 
-        const backdated = isRepeating && !!date?.isBefore(dayjs(), 'day');
-        if (backdated) {
-            preparingRef.current = true;
-            setPreparing(true);
-        }
-        try {
-            await onConfirm({
-                doer: effectiveDoers,
-                frequency: isRepeating ? (frequency as TaskData['frequency']) : null,
-                tasks: rowsApi.rows,
-                date,
-            });
-        } finally {
-            if (backdated) {
-                preparingRef.current = false;
-                setPreparing(false);
-            }
-        }
+        return onConfirm({
+            doer: effectiveDoers,
+            frequency: isRepeating ? (frequency as TaskData['frequency']) : null,
+            tasks: rowsApi.rows,
+            date,
+        });
     };
 
     const currentForm: InitialForm = {
@@ -300,6 +285,5 @@ export function useChecklistDialogViewModel({
         handlePriorityChange,
         handleRemoveField,
         makeHandleConfirm,
-        preparing,
     };
 }

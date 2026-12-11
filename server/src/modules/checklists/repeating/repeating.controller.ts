@@ -1,6 +1,4 @@
 import type { Request, Response } from 'express';
-import { previewRepeatingBackfill } from 'modules/checklists/checklists.service';
-import type { BackfillPreviewBody } from 'modules/checklists/checklists.validation';
 import { listHandler, searchHandler } from 'modules/checklists/checklists.controller';
 import { fetchRepeating, searchRepeating, endRepeating, fetchBlueprintOptions } from './repeating.service';
 import { sendSuccess } from 'util/response.util';
@@ -9,11 +7,6 @@ import type { RepeatingParam, BlueprintQuery } from './repeating.types';
 
 export const list = listHandler(fetchRepeating);
 export const search = searchHandler(searchRepeating);
-
-export const previewBackfill = async (req: Request, res: Response) => {
-    const dates = await previewRepeatingBackfill(req.user!.id, req.body as BackfillPreviewBody);
-    return sendSuccess(res).data(dates).send();
-};
 
 export const discontinue = async (req: Request, res: Response) => {
     const { repeating_id: id } = req.params as unknown as RepeatingParam;

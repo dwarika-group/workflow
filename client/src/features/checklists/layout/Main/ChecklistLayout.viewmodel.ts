@@ -2,6 +2,7 @@ import { matchesChecklistSearch, checklistSearchKeywords } from 'utils/searchKey
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { RefObject } from 'react';
 import dayjs from 'utils/dayjs';
+import { useCalendarContext } from 'providers/CalendarProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
@@ -39,6 +40,7 @@ import {
     restoreById,
     restoreSearchedTask,
     orderChecklistTasks,
+    previewRepeatingDates,
     replaceChecklistPage,
 } from './ChecklistLayout.model';
 import type { ChecklistTaskSnapshot } from './ChecklistLayout.model';
@@ -705,7 +707,9 @@ export function useChecklistLayoutViewModel() {
         }
     };
 
-    const handleConfirm = async (payload: TaskData) => {
+    const { closedDates, leaveDates } = useCalendarContext();
+
+    const handleConfirm = (payload: TaskData) => {
         const tabKind = activeTabConfig.kind;
 
         const pairs = payload.tasks.flatMap((task) =>
@@ -724,19 +728,30 @@ export function useChecklistLayoutViewModel() {
             frequency: payload.frequency ?? undefined,
         }));
         let occurrences = pairs.map((pair, ruleIndex) => ({ ...pair, plannedAt, ruleIndex }));
-        if (tabKind === 'repeating' && reportedPastDate) {
-            try {
-                const dates = await ChecklistService.previewBackfill(requests);
-                occurrences = pairs.flatMap((pair, ruleIndex) =>
-                    dates[ruleIndex].map((date) => ({ ...pair, plannedAt: date, ruleIndex })),
+        if (tabKind === 'repeating' && reportedPastDate && payload.frequency) {
+            const frequency = payload.frequency;
+            const dateKey = (doerId: string, name: string, date: string) =>
+                JSON.stringify([doerId, name.trim().toLowerCase(), date.slice(0, 10)]);
+            const occupied = new Set(
+                [...unplannedRef.current, ...repeatingRef.current, ...delegatedRef.current].map((task) =>
+                    dateKey(task.doer_id, task.name, task.planned_at),
+                ),
+            );
+            occurrences = pairs.flatMap((pair, ruleIndex) => {
+                const dates = previewRepeatingDates(
+                    plannedAt,
+                    today,
+                    frequency,
+                    (date) => closedDates.has(date) || !!leaveDates.get(date)?.has(pair.doer.id),
                 );
-                requests.forEach((request, index) => {
-                    request.backfill_dates = dates[index];
+                requests[ruleIndex].backfill_dates = dates;
+                return dates.flatMap((date) => {
+                    const key = dateKey(pair.doer.id, pair.name, date);
+                    if (occupied.has(key)) return [];
+                    occupied.add(key);
+                    return [{ ...pair, plannedAt: date, ruleIndex }];
                 });
-            } catch (error) {
-                enqueue({ message: failureMessage(error, 'Failed to preview repeating tasks'), immediate: true });
-                return;
-            }
+            });
         }
         const tempIds = (tabKind !== 'repeating' || plannedAt <= today ? occurrences : []).map(
             () => `temp_${Date.now()}_${Math.random()}`,

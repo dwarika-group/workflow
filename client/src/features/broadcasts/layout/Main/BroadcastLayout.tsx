@@ -12,7 +12,6 @@ export default function BroadcastLayout() {
         tab,
         setTab,
         tabBroadcasts,
-        hasLoadedList,
         tabHasNext,
         scheduledBroadcasts,
         dialogOpen,
@@ -43,7 +42,7 @@ export default function BroadcastLayout() {
         <PageLayout
             disableScroll
             placeholder={{
-                show: hasLoadedList && tabBroadcasts.length === 0,
+                show: tabBroadcasts.length === 0,
                 vector: <EmptyVector />,
                 title: 'Nothing here yet',
                 readModeDescription: 'Broadcasts will appear here',

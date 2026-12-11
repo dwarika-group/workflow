@@ -22,7 +22,7 @@ import { TooltipButton, OptionMenu } from 'components';
 import { FormField, useFormEnginePreviewState } from 'components/FormEngine';
 import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { groupIndicesByRow } from 'components/FormEngine';
-import { isDraggableField, countedFieldCount, MAX_FORM_FIELDS, MAX_FIELDS_PER_ROW } from './FormDesignerDialog.model';
+import { isDraggableField, canAppendFormField, MAX_FIELDS_PER_ROW } from './FormDesignerDialog.model';
 import type { FormDesignerDialogProps, AppendableFieldType } from './FormDesignerDialog.types';
 import { useFormDesignerDialogViewModel } from './FormDesignerDialog.viewmodel';
 import FormFieldDialog from './FormFieldDialog';
@@ -472,8 +472,6 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
         setMode,
         fields,
         error,
-        hasPhotos,
-        hasDocuments,
         draggingIndex,
         dragKind,
         dragOverRow,
@@ -570,16 +568,7 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
                                     key={key}
                                     label={label}
                                     onClick={() => handleAppendField(key)}
-                                    disabled={
-                                        mode === 'preview' ||
-                                        (key === 'photos' && hasPhotos) ||
-                                        (key === 'documents' && hasDocuments) ||
-                                        ((key === 'text' ||
-                                            key === 'number' ||
-                                            key === 'options' ||
-                                            key === 'location') &&
-                                            countedFieldCount(fields) >= MAX_FORM_FIELDS)
-                                    }
+                                    disabled={mode === 'preview' || !canAppendFormField(fields, key)}
                                     sx={TOOLBAR_ICON_BTN_SX}
                                 >
                                     {icon}

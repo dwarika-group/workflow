@@ -10,7 +10,6 @@ import { FORM_TEXT_MAX_CHARS } from 'components/FormEngine/FormEngine.model';
 import { useToastContext } from 'providers/ToastProvider';
 import { stableStringify } from 'utils/stableStringify';
 import {
-    MAX_FORM_FIELDS,
     isDraggableField,
     nextRow,
     uniqueFieldLabel,
@@ -19,7 +18,7 @@ import {
     detachField,
     moveGroupBeforeIndex,
     swapGroupWithGroup,
-    countedFieldCount,
+    canAppendFormField,
     validateForm,
     DEFAULT_FORM_TEMPLATE,
     buildFormExport,
@@ -100,20 +99,9 @@ export function useFormDesignerDialogViewModel({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, syncVersion]);
 
-    const hasPhotos = fields.some((f) => f.type === 'photos');
-    const hasDocuments = fields.some((f) => f.type === 'documents');
-
     const handleAppendField = (type: AppendableFieldType) => {
-        if (type === 'photos' && hasPhotos) return;
-        if (type === 'documents' && hasDocuments) return;
-        if (
-            (type === 'text' || type === 'number' || type === 'options' || type === 'location') &&
-            countedFieldCount(fields) >= MAX_FORM_FIELDS
-        ) {
-            return;
-        }
-
         setFields((prev) => {
+            if (!canAppendFormField(prev, type)) return prev;
             if (type === 'photos' || type === 'documents') {
                 return [...prev, { label: APPEND_LABEL[type], type, required: false, ...FIELD_DEFAULTS[type] }];
             }
@@ -316,8 +304,6 @@ export function useFormDesignerDialogViewModel({
         setMode,
         fields,
         error,
-        hasPhotos,
-        hasDocuments,
         draggingIndex,
         dragKind,
         dragOverRow,

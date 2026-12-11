@@ -26,6 +26,12 @@ const COUNTED_TYPES: FormFieldType[] = ['text', 'number', 'options', 'location']
 export const countedFieldCount = (fields: FormFieldConfig[]): number =>
     fields.filter((f) => COUNTED_TYPES.includes(f.type)).length;
 
+const SINGLE_ENTRY_TYPES = new Set<FormFieldType>(['photos', 'documents', 'location']);
+
+export const canAppendFormField = (fields: FormFieldConfig[], type: FormFieldType): boolean =>
+    (!SINGLE_ENTRY_TYPES.has(type) || !fields.some((field) => field.type === type)) &&
+    (!COUNTED_TYPES.includes(type) || countedFieldCount(fields) < MAX_FORM_FIELDS);
+
 export const DEFAULT_FORM_TEMPLATE: FormFieldConfig[] = [
     { label: 'Name', type: 'text', required: true, row: 1, min: 1, max: FORM_TEXT_MAX_CHARS },
 ];
@@ -169,8 +175,7 @@ export function validateForm(
         return { error: `Maximum ${MAX_FORM_FIELDS} text, number, options, or location fields allowed.` };
     }
 
-    let photoFieldCount = 0;
-    let documentFieldCount = 0;
+    const seenSingleEntryTypes = new Set<FormFieldType>();
     let durationFieldCount = 0;
     let serialFieldCount = 0;
     const labels = fields.flatMap((field) =>
@@ -183,13 +188,11 @@ export function validateForm(
         const entry = fields[i];
         const prefix = `Field ${i + 1}:`;
 
-        if (entry.type === 'photos') {
-            photoFieldCount++;
-            if (photoFieldCount > 1) return { error: `${prefix} only one "photos" field is allowed.` };
-        }
-        if (entry.type === 'documents') {
-            documentFieldCount++;
-            if (documentFieldCount > 1) return { error: `${prefix} only one "documents" field is allowed.` };
+        if (SINGLE_ENTRY_TYPES.has(entry.type)) {
+            if (seenSingleEntryTypes.has(entry.type)) {
+                return { error: `${prefix} only one "${entry.type}" field is allowed.` };
+            }
+            seenSingleEntryTypes.add(entry.type);
         }
         if (entry.type === 'duration') {
             durationFieldCount++;
@@ -463,22 +466,10 @@ export async function parseFormImportFile(file: File): Promise<FormExportFile> {
 
 function sanitizeImportedFields(fields: FormFieldConfig[]): FormFieldConfig[] {
     const kept: FormFieldConfig[] = [];
-    let photosKept = false;
-    let documentsKept = false;
-    let countedKept = 0;
     const seenLabels = new Set<string>();
 
     for (const field of fields) {
-        if (field.type === 'photos') {
-            if (photosKept) continue;
-            photosKept = true;
-        } else if (field.type === 'documents') {
-            if (documentsKept) continue;
-            documentsKept = true;
-        } else if (COUNTED_TYPES.includes(field.type)) {
-            if (countedKept >= MAX_FORM_FIELDS) continue;
-            countedKept += 1;
-        }
+        if (!canAppendFormField(kept, field.type)) continue;
 
         const normalized: FormFieldConfig =
             field.type === 'photos' || field.type === 'documents' ? { ...field, row: undefined } : field;

@@ -40,12 +40,6 @@ const createItemSchema = z.object({
 const createSchema = z.array(createItemSchema).min(1).max(MAX_TASK_ASSIGNMENTS);
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
 
-const backfillPreviewSchema = z
-    .array(createItemSchema.omit({ backfill_dates: true }).required({ frequency: true }))
-    .min(1)
-    .max(MAX_TASK_ASSIGNMENTS);
-export const iBackfillPreview: ValidationSchema = { schema: backfillPreviewSchema, type: 'body' };
-
 const remarks = z.string().max(MAX_REMARKS_CHARS).trim();
 const optionalRemarks = remarks.transform((value) => value || null).optional();
 const remarksSchema = z.object({ remarks: remarks.min(1) });
@@ -65,5 +59,4 @@ export type ListQuery = z.infer<typeof listSchema>;
 export type SearchQuery = z.infer<typeof searchSchema>;
 export type CreateItem = z.infer<typeof createItemSchema>;
 export type CreateBody = z.infer<typeof createSchema>;
-export type BackfillPreviewBody = z.infer<typeof backfillPreviewSchema>;
 export type PostponeBody = z.infer<typeof postponeSchema>;

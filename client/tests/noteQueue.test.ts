@@ -48,3 +48,33 @@ it.each([200, 422])('delivers the latest note when the preceding request finishe
         expect(await getAllRecords(employee, 'SystemQueue')).toEqual([]);
     });
 });
+
+it.each(['offline', 'gateway'])('keeps the queue head through repeated %s failures', async (failure) => {
+    const employee = `queue-${failure}`;
+    let connected = false;
+    const fetch = vi.fn(async (_url: string, _options: { body: string }) => {
+        if (!connected && failure === 'offline') throw new TypeError('Network request failed');
+        return new Response(JSON.stringify({ success: connected }), { status: connected ? 200 : 503 });
+    });
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('document', { cookie: '' });
+    vi.stubGlobal('navigator', { onLine: false });
+    apiInterceptor.resetSession();
+    operationQueue.setEmployeeId(employee);
+    await operationQueue.add({ endpoint: ApiEndpoint.note.save, body: { content: 'first' } });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await operationQueue.add({ endpoint: ApiEndpoint.note.save, body: { content: 'second' } });
+
+    for (let attempts = 2; attempts <= 6; attempts++) {
+        await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(attempts));
+        const records = await getAllRecords<{ fail_count: number }>(employee, 'SystemQueue');
+        expect(records.map((record) => record.fail_count)).toEqual([0, 0]);
+        if (attempts < 6) operationQueue.resume();
+    }
+
+    connected = true;
+    fetch.mockClear();
+    operationQueue.resume();
+    await vi.waitFor(async () => expect(await getAllRecords(employee, 'SystemQueue')).toEqual([]));
+    expect(fetch.mock.calls.map(([, options]) => JSON.parse(options.body).content)).toEqual(['first', 'second']);
+});

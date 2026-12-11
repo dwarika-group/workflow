@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { queueSignal } from 'services/apiClient';
+import { AVAILABILITY_MESSAGES, queueSignal } from 'services/apiClient';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { ModuleId } from 'routes/NavigationContext';
 import { TOAST_DELAY_MS, TOAST_EXIT_MS } from './ToastStack.model';
@@ -115,6 +115,7 @@ export function useToastViewModel() {
             enqueuedAt = Date.now(),
             ignoreDeviceActivity,
         }: EnqueueOptions) => {
+            if (!onCommit && message === AVAILABILITY_MESSAGES.internet_down) return () => {};
             const safeCommit = onCommit ?? (() => {});
             const key = `${Date.now()}-${Math.random()}`;
             const dismiss = () => handleStartExit(key, 'dismiss');

@@ -4,7 +4,8 @@
 - Open forms and settings update after changes are saved.
 - Public forms update the serial number when another response is submitted.
 - Link-step progress counts skipped steps as completed.
-- Blueprint forms can capture location. Choose which of latitude and longitude, city, and area appear in Timeline.
+- Blueprint forms can capture location.
+- Location field settings control which location values appear in Timeline.
 
 - Every Checklist task has a **Remarks** option. The assigner and doer can add or edit a remark of up to 300 characters after creation.
 - The standalone dialog requires a remark.
@@ -31,6 +32,10 @@
 
 - Pipelines → Blueprints uses two rows for the Form Designer toolbar on phones.
 - Pipelines → Blueprints labels the location setting **Coordinates**.
+- Each blueprint form allows one **Location** field.
+- Form location values use the same disabled styling as employee preview inputs.
+- The location capture tooltip reads **Geolocate**.
+- The location reset tooltip reads **Clear**.
 
 - Notes select all within the current divider section.
 - New pasted lines use the saved note alignment.
@@ -86,7 +91,9 @@
 - The app remembers your choice for lists and search in all three Checklist tabs.
 - All three Checklist tabs load more cards as you scroll.
 - List and search page sizes use the server's `PAGINATION_MAX` setting.
-- Checklist list, search, Repeating Blueprint and backfill preview use Redis.
+- Checklist lists use Redis.
+- Checklist search uses Redis.
+- The Repeating Blueprint list uses Redis.
 - All three tab lists are available from IndexedDB.
 - Search results stay in the current view.
 - Checklist and Leaderboard cards use the shared employee directory for current names, photos and designations.
@@ -115,13 +122,22 @@
 
 ### Fixed
 
+- Broadcasts shows its empty illustration immediately.
+- Leaderboard shows its empty illustration immediately.
+- The employee Start Time field gives the timezone more room.
+- Queued requests stay pending when the connection drops.
+- The app shows the internet connection warning in the connection dialog only.
+- Backdated Checklist previews use the Timetables registry during Undo.
+
 - Form Designer validation errors clear as soon as the input is corrected.
 - Form Designer Save detects when field settings are restored to their original values.
 
 - Timeline keeps one project picker tab when there is room for another project.
 - Closing a Timeline tab preserves the relative order of the remaining projects.
 - Blueprint backups can restore drafts with no steps.
-- Blueprint backups retain form options, location settings and step links.
+- Blueprint backups retain form options.
+- Blueprint backups retain step links.
+- Blueprint and form backups preserve the Location field settings.
 - Late Employees directory responses preserve newer socket updates.
 - Timetables applies live updates even when the affected record has not loaded yet.
 
@@ -142,7 +158,7 @@
 
 - Timetables refreshes all years before clearing withdrawn entries from browser storage.
 - Pipelines repeating tasks only show a temporary preview when their start date is today.
-- Backdated Checklist repeating tasks preview the eligible occurrences during Undo, with past occurrences pre-checked.
+- Past Checklist repeating occurrences are pre-checked during Undo.
 - Future Checklist repeating tasks show no temporary preview.
 
 - Blueprint and Workspace cards can be expanded during Undo.
@@ -172,6 +188,7 @@
 ### Removed
 
 - Removed the Attendance Devices time endpoint.
+- Removed the Checklist backfill preview endpoint.
 
 - Removed the app-wide search filter dialog.
 - Removed the Broadcast year parameter from list and search APIs.

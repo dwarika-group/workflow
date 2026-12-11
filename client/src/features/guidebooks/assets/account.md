@@ -238,7 +238,7 @@ If the problem continues, contact your organization's IT support.
 
 ## 4.7 Network or Server Issues
 
-The **Just a moment** window tells you what interrupted the connection.
+The **Just a moment** window tells you what interrupted the connection. If a queued request cannot reach the server, the app keeps it and retries after reconnecting.
 
 | Message | What to do |
 | --- | --- |

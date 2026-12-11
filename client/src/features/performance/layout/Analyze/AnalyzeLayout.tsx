@@ -57,7 +57,7 @@ export default function AnalyzeLayout() {
             placeholder={
                 tab === 'LEADERBOARD'
                     ? {
-                          show: leaderboardEntries?.length === 0,
+                          show: !leaderboardEntries?.length,
                           vector: <EmptyVector />,
                           title: 'No rankings yet',
                           readModeDescription: 'Top performers will appear here',

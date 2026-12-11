@@ -162,7 +162,7 @@ For **Repeating** tasks, the date you pick is the **start date**. It is the firs
 
 - You can start a repeating task on any available date. If a month is too short for the chosen day, the task is due on that month's last day. For example, a monthly task starting on January 31 is due on February 28 or 29, then on March 31.
 - If the start date is today, today's occurrence is created as soon as the rule is saved. It appears in your Repeating tab.
-- If the start date is later, no occurrence exists yet. The placeholder card shown during the undo window clears once the rule is saved. A scheduled job creates the first occurrence when the date arrives (see Chapter 7).
+- If the start date is later, no occurrence or temporary card appears yet. A scheduled job creates the first occurrence when the date arrives (see Chapter 7).
 - Either way, once the rule is saved, it is listed in the **Repeating blueprint** (see Chapter 6).
 
 ## 3.4 Task Names and Priority
@@ -193,7 +193,7 @@ Working with rows:
 
 Tap **Save**.
 
-1. A rule starting today shows a pending card. For a past start date, the list previews the eligible occurrences from the repeating schedule. Occurrences dated before today are already checked. A future start date shows no temporary card.
+1. A rule starting today shows a pending card. For a past start date, the app uses its saved Timetables data to preview eligible occurrences. The preview checks closed weekdays, holidays, full-day office closures and the doer’s full-day leave. Occurrences dated before today are already checked. A future start date shows no temporary card.
 2. A **30-second undo window** opens, with a countdown and an **Undo** button.
 3. If you tap **Undo**, any previewed cards are removed from the list. The form reopens with your data filled in, so you can change it or discard it. If you have moved to another module by then, the app brings you back to Checklists first.
 4. If you dismiss the notification with its **×** button, the task is sent straight away.
@@ -303,7 +303,7 @@ What this means for you:
 - If the same rule is already scheduled to repeat on the next available day, only that day’s regular occurrence is created. For example, a daily task missed over a weekend appears once on the next workday.
 - Rules that belong to a deactivated employee are skipped.
 
-When you save a repeating rule with a past start date, the app previews and saves all eligible past occurrences together. They are already completed and verified. Full-day leave, closures and dates already covered by that rule follow the same carry-forward rules. The nightly job continues with later occurrences.
+When Undo ends, the app submits the date list in one request. The server checks the list against the current timetable and skips dates that already have the same task. Occurrences before today are saved as completed and verified. The nightly job handles later occurrences.
 
 So new occurrences of a repeating task appear in your **Repeating** tab automatically at the start of each day.
 

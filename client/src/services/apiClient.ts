@@ -514,7 +514,6 @@ const apiRegistry = {
         listRepeating: { method: 'GET', path: '/checklists/repeating/list' },
         search: { method: 'GET', path: '/checklists/:type/search' },
         blueprintList: { method: 'GET', path: '/checklists/repeating/blueprint/list' },
-        backfillPreview: { method: 'POST', path: '/checklists/repeating/backfill/preview' },
         create: { method: 'POST', path: '/checklists/create' },
         complete: { method: 'PATCH', path: '/checklists/:id/complete' },
         verify: { method: 'PATCH', path: '/checklists/delegated/:id/verify' },
@@ -701,6 +700,9 @@ export function endpointPath(endpoint: ApiEndpoint, params?: Record<string, stri
     return resolvePath(resolveEndpoint(endpoint).path, params);
 }
 
+const isRetryableOperationFailure = ({ httpStatus }: ApiResponse): boolean =>
+    httpStatus === undefined || [408, 429, 502, 503, 504].includes(httpStatus);
+
 export async function apiCall<T = unknown>(
     endpoint: ApiEndpoint,
     options?: {
@@ -724,8 +726,14 @@ export async function apiCall<T = unknown>(
             : method === 'PATCH'
               ? api.patch<T>(url, options?.body, includeAuth)
               : api.delete<T>(url, includeAuth));
-    if (!res.success && res.httpStatus === undefined && options?.queueOnOffline) {
-        await operationQueue.add({ endpoint, body: options.body, params: options.params, query: options.query });
+    if (!res.success && options?.queueOnOffline && isRetryableOperationFailure(res)) {
+        await operationQueue.add({
+            endpoint,
+            body: options.body,
+            params: options.params,
+            query: options.query,
+            includeAuth,
+        });
     }
     return res;
 }
@@ -796,7 +804,7 @@ class OperationQueueManager {
     }
 
     resume(): void {
-        void this.process();
+        this.kickProcess();
     }
 
     async hasPending(): Promise<boolean> {
@@ -856,7 +864,12 @@ class OperationQueueManager {
             for (const op of queue) {
                 if (this.employeeId !== employeeId) break;
                 try {
-                    await this.execute(op);
+                    const result = await this.execute(op);
+                    if (!result.success && isRetryableOperationFailure(result)) {
+                        hadFailure = true;
+                        break;
+                    }
+                    if (!result.success) throwOnFailure(result, 'Operation failed');
                     await deleteRecords(employeeId, QUEUE_STORE, [op.id]);
                     this.notifyChanged();
                 } catch (err) {
@@ -879,7 +892,9 @@ class OperationQueueManager {
         else if (hadFailure && this.employeeId === employeeId) this.scheduleRetry();
     }
 
-    private async execute(op: StoredOp): Promise<void> {
+    private async execute(
+        op: Pick<StoredOp, 'endpoint' | 'body' | 'params' | 'query' | 'includeAuth'>,
+    ): Promise<ApiResponse> {
         let body = op.body;
         if (op.endpoint === ApiEndpoint.checklist.create && Array.isArray(body)) {
             body = body.map(normalizeStoredFrequencyRecord);
@@ -889,13 +904,12 @@ class OperationQueueManager {
         ) {
             body = normalizeStoredFrequencyRecord(body);
         }
-        const res = await apiCall(op.endpoint, {
+        return apiCall(op.endpoint, {
             body,
             params: op.params,
             query: op.query,
             includeAuth: op.includeAuth,
         });
-        if (!res.success) throwOnFailure(res, 'Operation failed');
     }
 
     async runOrQueue(
@@ -906,9 +920,9 @@ class OperationQueueManager {
     ): Promise<void> {
         const query = options?.query;
         const includeAuth = options?.includeAuth;
-        const res = await apiCall(endpoint, { body, params, query, includeAuth });
+        const res = await this.execute({ endpoint, body, params, query, includeAuth });
         if (res.success) return;
-        if (res.httpStatus === undefined) {
+        if (isRetryableOperationFailure(res)) {
             await this.add({ endpoint, body, params, query, includeAuth });
             return;
         }

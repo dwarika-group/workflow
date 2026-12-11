@@ -208,6 +208,9 @@ const formArraySchema = z
     .refine((fields) => fields.filter((f) => f.type === 'documents').length <= 1, {
         message: 'Only one documents field.',
     })
+    .refine((fields) => fields.filter((f) => f.type === 'location').length <= 1, {
+        message: 'Only one location field.',
+    })
     .refine((fields) => fields.filter((f) => f.type === 'duration').length <= 1, {
         message: 'Only one duration field.',
     })

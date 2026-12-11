@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { iCreate as checklistRequest, iBackfillPreview } from 'modules/checklists/checklists.validation';
+import { iCreate as checklistRequest } from 'modules/checklists/checklists.validation';
 import { iCreate as discreditRequest } from 'modules/performance/discredits/discredits.validation';
 import { iCreateClosure } from 'modules/timetables/closures/closures.validation';
 import { iCreateLeave, iUpdateLeave } from 'modules/timetables/leaves/leaves.validation';
@@ -14,7 +14,7 @@ const discredit = { note, points: -5 };
 
 it.each([
     [checklistRequest, task, { doer_id: id }],
-    [iBackfillPreview, { ...task, frequency: 'DAILY' }, { doer_id: id }],
+    [checklistRequest, { ...task, frequency: 'DAILY', backfill_dates: [date] }, { doer_id: id }],
     [iCreateClosure, closure, { employee_id: id }],
     [iCreateLeave, leave, { employee_id: id }],
     [discreditRequest, { ...discredit, deductee_id: id }, { deductor_id: id }],

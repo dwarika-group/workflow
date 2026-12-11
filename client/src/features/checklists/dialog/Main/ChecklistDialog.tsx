@@ -148,7 +148,6 @@ export default function ChecklistDialog({
         handlePriorityChange,
         handleRemoveField,
         makeHandleConfirm,
-        preparing,
     } = useChecklistDialogViewModel({ typeId, textData, initialData, isOpen, serverFieldErrors });
 
     const handleConfirm = makeHandleConfirm(onConfirm);
@@ -161,8 +160,6 @@ export default function ChecklistDialog({
             type="create"
             onCancel={onCancel}
             onConfirm={handleConfirm}
-            confirmDisabled={preparing}
-            cancelDisabled={preparing}
         >
             <ContentDialogState
                 valid={isFieldsValid([

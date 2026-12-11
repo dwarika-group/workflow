@@ -244,7 +244,7 @@ export function useAuthViewModel() {
         const handleOffline = () => apiInterceptor.reportAvailability('internet_down');
         const handleOnline = () => {
             setRestriction('internet_down', null);
-            void attemptSessionRefresh();
+            void attemptSessionRefresh().finally(() => operationQueue.resume());
         };
         window.addEventListener('offline', handleOffline);
         window.addEventListener('online', handleOnline);

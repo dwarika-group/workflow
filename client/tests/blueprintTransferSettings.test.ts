@@ -13,6 +13,7 @@ import type {
 import {
     applyImportedForm,
     buildFormExport,
+    canAppendFormField,
     parseFormImportFile,
     validateForm,
 } from 'features/pipelines/blueprints/dialog/Form/FormDesignerDialog.model';
@@ -145,7 +146,13 @@ const settingKeys = (s: PipelineStep) =>
 describe('blueprint export', () => {
     it('round-trips a draft blueprint and its form with location and 100 options', async () => {
         const fields: FormFieldConfig[] = [
-            { label: 'Position', type: 'location', location_parts: { coordinates: true, city: false, area: true } },
+            {
+                label: 'Position',
+                type: 'location',
+                required: true,
+                row: 1,
+                location_parts: { coordinates: true, city: false, area: true },
+            },
             {
                 label: 'Category',
                 type: 'options',
@@ -169,6 +176,29 @@ describe('blueprint export', () => {
         const restored = applyImportedForm(importedForm.fields, [], false, false);
         expect(restored).toEqual(fields);
         expect(validateForm(restored, false, false).error).toBeUndefined();
+    });
+
+    it('allows one location alongside photos and documents, and handles duplicates on import', () => {
+        const location: FormFieldConfig = {
+            label: 'Site',
+            type: 'location',
+            location_parts: { coordinates: true, area: false },
+        };
+        const fields: FormFieldConfig[] = [
+            location,
+            { label: 'Photos', type: 'photos' },
+            { label: 'Documents', type: 'documents' },
+        ];
+        expect(canAppendFormField(fields.slice(1), 'location')).toBe(true);
+        expect(canAppendFormField(fields, 'location')).toBe(false);
+        expect(validateForm(fields, false).error).toBeUndefined();
+
+        const duplicates = [...fields, { ...location, label: 'Office' }];
+        expect(applyImportedForm(duplicates, [], false, false)).toEqual(fields);
+        const invalidBlueprint = blueprint('duplicate-location', 'Duplicate location', duplicates, []);
+        expect(
+            validateBlueprintImport(buildBlueprintExport(invalidBlueprint.id, [invalidBlueprint], []), [], []),
+        ).toEqual(['Blueprint 1: invalid form.']);
     });
 
     it('rejects malformed rows when opening either backup file', async () => {

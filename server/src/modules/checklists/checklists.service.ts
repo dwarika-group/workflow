@@ -30,7 +30,7 @@ import {
     deleteTask,
     createSingleTask,
 } from './checklists.model';
-import { dropTaskCache, dropEmployeeCache, fetchCachedBackfill, refreshTaskCache } from './checklists.cache';
+import { dropTaskCache, dropEmployeeCache, refreshTaskCache } from './checklists.cache';
 import { updateBlueprintRemarks } from './repeating/repeating.model';
 import { shapeCreatedTask } from './checklists.view';
 import {
@@ -97,31 +97,12 @@ const buildRepeatingPlan = async (
     const { dates, resumeFrom } = await planRepeatingOccurrences(calendar, { starts_at, doer_id, frequency }, today);
     const occupied = dates.length ? await findMatchingTaskDates(client, doer_id, name, dates) : [];
     const occupiedDates = new Set(occupied.map(({ planned_at }) => planned_at.getTime()));
-    return { starts_at, resumeFrom, dates: dates.filter((date) => !occupiedDates.has(date.getTime())) };
-};
-
-export const previewRepeatingBackfill = async (assignerId: string, items: RepeatingCreateItem[]) => {
-    const today = toZonedUTCDay(new Date());
-    if (items.some(({ planned_at }) => toZonedUTCDay(planned_at) >= today)) {
-        throw err('Backfill preview requires a past repeating task start date.', 422);
-    }
-    return fetchCachedBackfill(assignerId, dateKey(today), items, async () => {
-        const calendar = await createCalendar();
-        const reserved = new Set<string>();
-        const schedules: string[][] = [];
-        for (const item of items) {
-            const { dates } = await buildRepeatingPlan(prisma, assignerId, item, calendar, today);
-            schedules.push(
-                dates.map(dateKey).filter((date) => {
-                    const key = `${item.name.toLowerCase()}:${date}`;
-                    if (reserved.has(key)) return false;
-                    reserved.add(key);
-                    return true;
-                }),
-            );
-        }
-        return schedules;
-    });
+    return {
+        starts_at,
+        resumeFrom,
+        scheduleDates: dates,
+        availableDates: dates.filter((date) => !occupiedDates.has(date.getTime())),
+    };
 };
 
 const createOne = async (
@@ -135,18 +116,22 @@ const createOne = async (
     const settledFields = (date: Date) => ({ completed_at: date, verified_at: date });
 
     if (frequency) {
-        const {
-            starts_at,
-            resumeFrom,
-            dates: availableDates,
-        } = await buildRepeatingPlan(tx, assignerId, { ...item, frequency }, calendar, today);
+        const { starts_at, resumeFrom, scheduleDates, availableDates } = await buildRepeatingPlan(
+            tx,
+            assignerId,
+            { ...item, frequency },
+            calendar,
+            today,
+        );
         if (starts_at < today) {
-            const expected = availableDates.map(dateKey).sort();
-            const submitted = backfill_dates && [...backfill_dates].sort();
+            const allowed = new Set(scheduleDates.map(dateKey));
+            const submitted = new Set(backfill_dates);
+            // The client may not have loaded existing tasks on every date.
             if (
-                !submitted ||
-                submitted.length !== expected.length ||
-                expected.some((date, index) => submitted[index] !== date)
+                !backfill_dates ||
+                submitted.size !== backfill_dates.length ||
+                backfill_dates.some((date) => !allowed.has(date)) ||
+                availableDates.some((date) => !submitted.has(dateKey(date)))
             ) {
                 throw err('Submit all available repeating task dates from the start date through today.', 422);
             }

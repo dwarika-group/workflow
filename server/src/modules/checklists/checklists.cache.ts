@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { REMINDER_CALENDAR_REVISION } from './reminder.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, scanKeys, singleFlight, getCacheRevision } from 'config/cache.config';
 import { paginate } from 'util/search.util';
@@ -85,28 +83,6 @@ export const dropEmployeeCache = async (employeeId: string): Promise<void> => {
     const refKeys = taskKeys.map((k) => TASK_REF_KEY(k.split(':').pop()!));
     const all = [...taskKeys, ...refKeys];
     if (all.length > 0) await redis.del(...all);
-};
-
-export const fetchCachedBackfill = async (
-    employeeId: string,
-    day: string,
-    items: unknown,
-    build: () => Promise<string[][]>,
-): Promise<string[][]> => {
-    const [calendarRevision, taskRevision] = await Promise.all([
-        getCacheRevision(REMINDER_CALENDAR_REVISION),
-        getCacheRevision(CHECKLIST_TASK_SEARCH_REVISION(employeeId)),
-    ]);
-    const digest = createHash('sha256').update(JSON.stringify(items)).digest('hex');
-    const key = `checklists:backfill:${employeeId}:${day}:${calendarRevision}:${taskRevision}:${digest}`;
-    const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as string[][];
-
-    return singleFlight(key, async () => {
-        const schedules = await build();
-        await redisRecord.set(key, schedules, jitter(REDIS_TTL));
-        return schedules;
-    });
 };
 
 const shapePage = <Shaped>(rawTasks: (TaskRow | null)[], shape: (t: TaskRow) => Shaped): Shaped[] =>

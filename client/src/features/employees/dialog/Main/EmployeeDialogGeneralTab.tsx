@@ -317,10 +317,9 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                                 pr: 0,
                             },
                             '& .MuiPickersInputBase-sectionsContainer': {
-                                flex: '1 1 auto',
-                                minWidth: '5ch',
+                                flex: '0 0 auto',
+                                width: 'auto',
                                 justifyContent: 'flex-start',
-                                paddingRight: '1ch',
                             },
                         }}
                     >
@@ -352,9 +351,10 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                                                         position="end"
                                                         disablePointerEvents
                                                         sx={{
-                                                            ml: 0,
-                                                            flex: '0 1 15ch',
+                                                            ml: 'auto',
+                                                            flex: '0 1 auto',
                                                             minWidth: 0,
+                                                            maxWidth: '18ch',
                                                             pr: 1.5,
                                                             color: isView ? 'text.disabled' : 'inherit',
                                                             lineHeight: '1.4375em',

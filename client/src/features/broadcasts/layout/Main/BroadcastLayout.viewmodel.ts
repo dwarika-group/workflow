@@ -46,7 +46,6 @@ export function useBroadcastLayoutViewModel() {
 
     const [broadcasts, setBroadcasts] = useState<BroadcastItemData[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
-    const [hasLoadedList, setHasLoadedList] = useState(false);
     const [hasNextPage, setHasNextPage] = useState(false);
     const pendingAdd = useIdSet();
     const pendingChange = useIdSet();
@@ -174,7 +173,6 @@ export function useBroadcastLayoutViewModel() {
                 }
                 setCurrentPage(result.pagination.current_page);
                 setHasNextPage(result.pagination.has_next);
-                setHasLoadedList(true);
             })
             .catch(async (error) => {
                 if (!isCurrent()) return;
@@ -195,7 +193,6 @@ export function useBroadcastLayoutViewModel() {
                     );
                     setHasNextPage(false);
                 }
-                setHasLoadedList(true);
             });
     }, [page, employeeId, filters, enqueue, reconnectTick, reconcileIncoming]);
 
@@ -534,7 +531,6 @@ export function useBroadcastLayoutViewModel() {
         tab,
         setTab,
         tabBroadcasts,
-        hasLoadedList,
         tabHasNext,
         scheduledBroadcasts,
         dialogOpen,

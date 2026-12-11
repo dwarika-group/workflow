@@ -5,10 +5,13 @@ import { HOLIDAY_LIST_SELECT } from './holidays.constants';
 
 export type HolidayRow = Prisma.TimetableHolidayGetPayload<{ select: typeof HOLIDAY_LIST_SELECT }>;
 
-export const findHolidaysForList = (order: string, year?: number): Promise<HolidayRow[]> =>
+export const findHolidaysForList = (order: string, currentYear: number, year?: number): Promise<HolidayRow[]> =>
     prisma.timetableHoliday.findMany({
         select: HOLIDAY_LIST_SELECT,
-        where: buildYearWhere(year, 'date'),
+        where:
+            year === undefined
+                ? { date: { lt: new Date(Date.UTC(currentYear + 1, 0, 1)) } }
+                : buildYearWhere(year, 'date'),
         orderBy: [{ date: order === 'OLDEST' ? 'asc' : 'desc' }, { id: 'asc' }],
     });
 

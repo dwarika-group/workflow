@@ -1,5 +1,5 @@
-export const HOLIDAYS_IDS_KEY = (order: string, year?: number): string =>
-    `timetables:holidays:list:${year ?? 'throughout'}:${order}`;
+export const HOLIDAYS_IDS_KEY = (order: string, currentYear: number, year?: number): string =>
+    `timetables:holidays:list:through-${currentYear}:${year ?? 'all'}:${order}`;
 
 export const HOLIDAY_KEY = (id: string): string => `timetables:holidays:${id}:v5`;
 

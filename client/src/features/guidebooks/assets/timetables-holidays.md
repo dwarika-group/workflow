@@ -4,7 +4,7 @@ With Read access to Timetables, you can browse and search this tab. Write access
 
 # Chapter 3 — Holidays
 
-The Holidays tab lists public holidays across all available years. Each card shows the holiday's name, its date and its status.
+The Holidays tab lists public holidays from the current year and earlier. Each card shows the holiday's name, its date and its status.
 
 - Holidays are loaded into the system in advance.
 - Every one starts out **Closed**.

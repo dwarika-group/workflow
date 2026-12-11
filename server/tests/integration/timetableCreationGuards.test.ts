@@ -11,6 +11,8 @@ import {
     fetchClosures,
     modifyClosure,
 } from 'modules/timetables/closures/closures.service';
+import { HOLIDAYS_IDS_KEY, HOLIDAY_KEY } from 'modules/timetables/holidays/holidays.constants';
+import { fetchHolidays, modifyHoliday } from 'modules/timetables/holidays/holidays.service';
 import { CLOSURE_KEY } from 'modules/timetables/closures/closures.constants';
 import { iList, timetableDateSchema, timetableNoteSchema } from 'modules/timetables/timetables.validation';
 import { findAllWeeks, updateWeekRow } from 'modules/timetables/weeks/weeks.model';
@@ -66,6 +68,49 @@ it('rejects invalid calendar dates and notes padded to reach the minimum length'
     expect(timetableDateSchema.safeParse('2027-02-29').success).toBe(false);
     expect(timetableDateSchema.safeParse('2028-02-29').success).toBe(true);
     expect(timetableNoteSchema.safeParse('   Short   ').success).toBe(false);
+});
+
+it('returns holidays through the current year and rolls the cached list over at local midnight', async () => {
+    vi.setSystemTime(new Date('2099-12-31T18:29:59Z'));
+    const name = await prisma.timetableHolidayName.create({ data: { name: 'Holiday year cutoff' } });
+    holidayNameId = name.id;
+    const rows = await prisma.timetableHoliday.createManyAndReturn({
+        data: ['2098-12-31', '2099-12-31', '2100-01-01'].map((date) => ({
+            name_id: name.id,
+            date: new Date(date),
+            status: 'OPEN',
+        })),
+    });
+    const [past, current, future] = rows.sort((a, b) => a.date.getTime() - b.date.getTime());
+    if (!past || !current || !future) throw new Error('Could not create test holidays.');
+
+    try {
+        const { holidays } = await fetchHolidays();
+        expect(holidays).toEqual(expect.arrayContaining([expect.objectContaining({ id: current.id })]));
+        expect(holidays.every(({ date }) => date < '2100-01-01')).toBe(true);
+        expect((await fetchHolidays(1, 'NEWEST', 2098)).holidays).toEqual(
+            expect.arrayContaining([expect.objectContaining({ id: past.id })]),
+        );
+        expect((await fetchHolidays(1, 'NEWEST', 2100)).holidays).toEqual([]);
+
+        const updated = await modifyHoliday(current.id, 'HALF_DAY');
+        expect(updated.holidays.map(({ id }) => id)).toEqual([current.id]);
+        expect(await prisma.timetableHoliday.findUnique({ where: { id: future.id } })).toMatchObject({
+            status: 'HALF_DAY',
+        });
+
+        vi.setSystemTime(new Date('2099-12-31T18:30:00Z'));
+        expect((await fetchHolidays()).holidays).toEqual(
+            expect.arrayContaining([expect.objectContaining({ id: future.id })]),
+        );
+    } finally {
+        await redis.del(
+            HOLIDAYS_IDS_KEY('NEWEST', 2099),
+            HOLIDAYS_IDS_KEY('NEWEST', 2099, 2098),
+            HOLIDAYS_IDS_KEY('NEWEST', 2100),
+            ...[past, current, future].map(({ id }) => HOLIDAY_KEY(id)),
+        );
+    }
 });
 
 describe('leave creation is blocked on a fully-closed office date (holiday)', () => {

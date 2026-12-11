@@ -1,9 +1,9 @@
 import { redisRecord } from 'config/redisRecord.config';
 import { jitter, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { err } from 'util/errors.util';
-import { cacheAsideList } from 'util/list.util';
+import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { invalidateOffice } from 'util/office.util';
-import { toZonedUTCDay } from 'util/timezone.util';
+import { getZonedYear, toZonedUTCDay } from 'util/timezone.util';
 import { HOLIDAYS_IDS_KEY, HOLIDAY_KEY } from './holidays.constants';
 import { purgeLeavesByDate, EMPTY_PURGE } from 'modules/timetables/leaves/leaves.service';
 import { purgeClosuresByDate } from 'modules/timetables/closures/closures.service';
@@ -23,14 +23,17 @@ export const fetchHolidays = async (
     order: ListQuery['order'] = 'NEWEST',
     year?: number,
 ): Promise<HolidayListResult> => {
+    const currentYear = getZonedYear();
+    if (year !== undefined && year > currentYear) return { holidays: [], pagination: EMPTY_PAGE };
+
     const { items, pagination } = await cacheAsideList({
-        idsKey: HOLIDAYS_IDS_KEY(order, year),
+        idsKey: HOLIDAYS_IDS_KEY(order, currentYear, year),
         itemKey: HOLIDAY_KEY,
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const rows = await findHolidaysForList(order, year);
+            const rows = await findHolidaysForList(order, currentYear, year);
 
             return {
                 ids: rows.map((h) => h.id),
@@ -52,7 +55,9 @@ export const modifyHoliday = async (id: string, status: UpdateHolidayBody['statu
 
     if (!prev) throw err('Holiday could not be found.', 404);
 
-    const today = toZonedUTCDay(new Date());
+    const now = new Date();
+    const today = toZonedUTCDay(now);
+    const nextYear = `${getZonedYear(now) + 1}-01-01`;
 
     if (prev.date < today) throw err('Cannot modify past holiday.', 409);
 
@@ -88,7 +93,7 @@ export const modifyHoliday = async (id: string, status: UpdateHolidayBody['statu
     ]);
 
     return {
-        holidays: shapedList,
+        holidays: shapedList.filter(({ date }) => date < nextYear),
         purgedLeaves: purges.flatMap(([leaveResult]) => leaveResult.purged),
         convertedLeaves: purges.flatMap(([leaveResult]) => leaveResult.converted),
         purgedClosures: purges.flatMap(([, closures]) => closures),

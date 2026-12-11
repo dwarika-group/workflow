@@ -42,7 +42,7 @@ export const SEARCH_LIST_SELECT = {
     recipients: {
         select: {
             employee_id: true,
-            employee: { select: { name: true } },
+            employee: { select: { name: true, designation: true, department: true } },
         },
     },
     cc_family: true,

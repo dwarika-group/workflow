@@ -22,7 +22,7 @@ export async function loadPerformanceList<T>(
         getCacheRevision(performanceListRevision(module, employeeId)),
         terms?.length ? getCacheRevision(CHECKLIST_PEOPLE_SEARCH_REVISION) : '',
     ]);
-    const key = `performance:${module}:${employeeId}:${scope}:${order}:${revision}:${peopleRevision}:${terms ? encodeSearchCacheTerm(JSON.stringify(terms)) : 'list'}`;
+    const key = `performance:${module}:${employeeId}:${scope}:${order}:${revision}:${peopleRevision}:${terms ? `search:v2:${encodeSearchCacheTerm(JSON.stringify(terms))}` : 'list'}`;
     const cached = await redisRecord.get(key);
     const all = cached
         ? (JSON.parse(cached) as T[])

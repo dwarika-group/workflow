@@ -23,6 +23,7 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
         confirmAvatarCrop,
         form,
         idCard,
+        clearIdCard,
         recordsRowsApi,
         accountsRowsApi,
         membersRowsApi,
@@ -45,7 +46,7 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
         checking,
     } = vm;
 
-    const showIdCard = isOpen && activeTab === 'id-card';
+    const showIdCard = activeTab === 'id-card';
 
     return (
         <>
@@ -55,6 +56,7 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
                 title={dialogTitle}
                 type={frozenMode === 'edit' && !forceEnable ? 'modify' : 'create'}
                 onCancel={onCancel}
+                onExited={clearIdCard}
                 onConfirm={isView ? undefined : handleConfirm}
                 confirmDisabled={checking}
                 sx={showIdCard ? { '& .MuiDialogContent-root': { pb: 0 } } : undefined}

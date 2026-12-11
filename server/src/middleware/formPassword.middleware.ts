@@ -16,7 +16,7 @@ export const formPassword = async (req: Request, res: Response, next: NextFuncti
     if (!setting?.setting_external_form_enabled) {
         return sendError(res).message('Form is not accepting responses.').code(403).send();
     }
-    if (setting.serial_number_limit != null || setting.response_deadline) {
+    if (setting.serial_number_limit != null || setting.date_limit) {
         const project = setting.serial_number_limit == null ? null : await findProjectBase(project_id);
         await checkFormResponseLimit(
             project_id,

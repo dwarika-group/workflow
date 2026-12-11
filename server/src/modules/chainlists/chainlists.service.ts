@@ -181,7 +181,7 @@ const resolveProjectForBlueprint = async (projectId: string, requestedBlueprintI
         setting_external_form_enabled: formSetting?.setting_external_form_enabled ?? false,
         setting_password_protect_form: formSetting?.setting_password_protect_form ?? null,
         serial_number_limit: formSetting?.serial_number_limit ?? null,
-        response_deadline: formSetting?.response_deadline ?? null,
+        date_limit: formSetting?.date_limit ?? null,
         blueprint: { name: blueprint.name, steps: blueprint.steps, form: blueprint.form },
     };
 };
@@ -658,10 +658,10 @@ export const addTimelineRow = async (
 export const checkFormResponseLimit = async (
     projectId: string,
     blueprintId: string,
-    settings: Pick<ProjectFormSettings, 'serial_number_limit' | 'response_deadline'>,
+    settings: Pick<ProjectFormSettings, 'serial_number_limit' | 'date_limit'>,
     startNumber: number | null,
 ) => {
-    if (settings.serial_number_limit == null && !settings.response_deadline) return;
+    if (settings.serial_number_limit == null && !settings.date_limit) return;
     const maximum =
         settings.serial_number_limit == null
             ? null

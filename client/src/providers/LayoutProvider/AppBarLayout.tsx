@@ -69,6 +69,9 @@ export default function AppBarLayout() {
         query,
         searchPlaceholder,
         orderToggle,
+        showRegistryYear,
+        registryMaxYear,
+        alphabeticalSort,
         searchEnabled,
         filtersEnabled,
         filtersPersistent,
@@ -97,7 +100,7 @@ export default function AppBarLayout() {
     } = useAppBarLayoutViewModel(isDesktop);
 
     const oldestFirst = filters.order === 'OLDEST';
-    const orderLabel = oldestFirst ? 'Oldest' : 'Newest';
+    const orderLabel = alphabeticalSort ? (oldestFirst ? 'Z–A' : 'A–Z') : oldestFirst ? 'Oldest' : 'Newest';
 
     const searchInput = (
         <Search>
@@ -148,6 +151,40 @@ export default function AppBarLayout() {
                             >
                                 <CloseIcon sx={{ fontSize: '1rem' }} />
                             </TooltipButton>
+                        )}
+                        {showRegistryYear && (
+                            <Box
+                                component="select"
+                                aria-label="Year"
+                                value={filters.year}
+                                onChange={(event: React.ChangeEvent<HTMLSelectElement>) =>
+                                    setFilters({ ...filters, year: Number(event.target.value) })
+                                }
+                                sx={{
+                                    font: 'inherit',
+                                    fontSize: '0.75rem',
+                                    color: 'text.secondary',
+                                    bgcolor: 'background.paper',
+                                    border: 0,
+                                    borderRadius: 1,
+                                    maxWidth: { xs: 77, sm: 'none' },
+                                }}
+                            >
+                                <option value={0}>Throughout</option>
+                                {Array.from(
+                                    {
+                                        length:
+                                            Math.max(registryMaxYear, filters.year) -
+                                            Math.min(2026, filters.year || 2026) +
+                                            1,
+                                    },
+                                    (_, index) => Math.max(registryMaxYear, filters.year) - index,
+                                ).map((year) => (
+                                    <option key={year} value={year}>
+                                        {year}
+                                    </option>
+                                ))}
+                            </Box>
                         )}
                         {orderToggle && (
                             <TooltipButton

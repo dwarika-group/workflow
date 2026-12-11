@@ -1,3 +1,4 @@
+import { checklistSearchKeywords, matchesChecklistSearch } from './checklistSearch';
 import { toZonedUTCDay } from './timezone.util';
 
 export const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -18,7 +19,7 @@ export const MONTH_NAMES = [
 
 export const getDateTokens = (dateVal: string | number | Date): string => {
     const d = toZonedUTCDay(dateVal);
-    return `${DAY_NAMES[d.getUTCDay()]} ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCDate()}`;
+    return `${DAY_NAMES[d.getUTCDay()]} ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCDate()} ${d.getUTCFullYear()} ${d.getUTCMonth() + 1}`;
 };
 
 export interface PaginateResult {
@@ -48,13 +49,10 @@ export const buildYearWhere = (
     };
 };
 
-export const searchKeywords = (query: string): string[] =>
-    [...new Set(query.trim().toLowerCase().split(/\s+/).filter(Boolean))].sort();
+export const searchKeywords = checklistSearchKeywords;
 
-export const matchesSearch = (keywords: readonly string[], ...values: unknown[]): boolean => {
-    const fields = values.flat().flatMap((value) => (value == null ? [] : [String(value).toLowerCase()]));
-    return keywords.every((keyword) => fields.some((field) => field.includes(keyword)));
-};
+export const matchesSearch = (keywords: readonly string[], ...values: unknown[]): boolean =>
+    matchesChecklistSearch(keywords, values);
 
 export const encodeSearchCacheTerm = (term: string): string =>
     `${term.includes(' ') ? 'keywords:' : ''}${encodeURIComponent(term)}`;

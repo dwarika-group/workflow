@@ -1,14 +1,17 @@
+import { pinStatus } from 'modules/authenticate/pin/pin.service';
+import { buildYearWhere } from 'util/search.util';
 import { WORKSPACE_DOER_SEARCH_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { Prisma, type EmployeeMemberType } from '@prisma/client';
-import { MODULES, type ModuleName } from 'util/types.util';
+import { MODULES, type AuthUser, type ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
 import { redis, jitter, singleFlight, dropByPattern } from 'config/cache.config';
-import { buildYearWhere } from 'util/search.util';
 import { err } from 'util/errors.util';
 import { cacheAsideList, EMPTY_PAGE, paginateRows } from 'util/list.util';
 import {
     IDS_KEY,
+    IDS_PATTERN,
+    REGISTRY_EMPLOYEE_KEY,
     EMPLOYEE_KEY,
     DETAIL_KEY,
     REDIS_TTL,
@@ -55,7 +58,7 @@ import {
     deactivateEmployeeRow,
     findAllForList,
     findAvatarUrl,
-    findByIds,
+    findRegistryByIds,
     findByIdsForSearch,
     findConflicts,
     findDetailById,
@@ -138,24 +141,31 @@ const throwIfDuplicate = (e: unknown): never => {
     throw err;
 };
 
-const invalidateIds = () => redis.del(IDS_KEY);
-const invalidateEmployee = (id: string) => Promise.all([redis.del(EMPLOYEE_KEY(id)), redis.del(DETAIL_KEY(id))]);
+const invalidateIds = () => dropByPattern(IDS_PATTERN);
+const invalidateEmployee = (id: string) =>
+    Promise.all([redis.del(EMPLOYEE_KEY(id), DETAIL_KEY(id), REGISTRY_EMPLOYEE_KEY(id))]);
 const dropSearchCache = async (): Promise<void> => {
     await dropByPattern(SEARCH_ALL_PATTERN);
 };
 
-export const listEmployees = async (page: number = 1): Promise<EmployeeListResult> => {
+export const readSessionEmployee = async (user: AuthUser) => {
+    const { locked_at: _lockedAt, deleted_at: _deletedAt, ...account } = user;
+    const [employee] = await withLatestEmployeeActivity([account]);
+    return { ...employee!, ...(await pinStatus(account.id)) };
+};
+
+export const listEmployees = async (page: number = 1, year?: number) => {
     const { items, pagination } = await cacheAsideList({
-        idsKey: IDS_KEY,
-        itemKey: EMPLOYEE_KEY,
+        idsKey: IDS_KEY(year),
+        itemKey: REGISTRY_EMPLOYEE_KEY,
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const rows = await findAllForList();
+            const rows = await findAllForList(buildYearWhere(year));
             return { ids: rows.map((e) => e.id), rows };
         },
-        fetchMissing: findByIds,
+        fetchMissing: findRegistryByIds,
         shape: shapeListEmployee,
     });
     // Presence changes independently of the cached directory fields.
@@ -487,7 +497,6 @@ export const searchEmployees = async (
     page: SearchQuery['page'] = 1,
     status: SearchQuery['status'] = 'active',
     order: SearchQuery['order'] = 'NEWEST',
-    year: number | null = null,
 ): Promise<EmployeeListResult> => {
     const search = parseEmployeeSearch(q);
     if (!q.trim()) return { employees: [], pagination: EMPTY_PAGE };
@@ -495,13 +504,13 @@ export const searchEmployees = async (
     const { presence, ...staticSearch } = search;
     const cacheTerm = JSON.stringify(staticSearch);
     const { items, pagination } = await cacheAsideList({
-        idsKey: SEARCH_IDS_KEY(cacheTerm, status, order, year),
+        idsKey: SEARCH_IDS_KEY(cacheTerm, status, order),
         itemKey: EMPLOYEE_KEY,
         page: presence.length ? 1 : page,
         pageSize: presence.length ? Number.MAX_SAFE_INTEGER : PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const where: Prisma.EmployeeWhereInput = { ...buildYearWhere(year) };
+            const where: Prisma.EmployeeWhereInput = {};
             if (status === 'active') where.deleted_at = null;
             else if (status === 'deleted') where.deleted_at = { not: null };
             const all = await findForSearch(where, order);

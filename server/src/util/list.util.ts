@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { redisRecord } from 'config/redisRecord.config';
 import { jitter, singleFlight, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { paginate } from './search.util';
@@ -17,6 +18,11 @@ export interface CacheAsideListResult<Shaped> {
     items: Shaped[];
     pagination: { current_page: number; total_pages: number; has_next: boolean };
 }
+
+export const optionalListYear = z
+    .union([z.literal('Throughout'), z.coerce.number().int().min(1000).max(9998)])
+    .optional()
+    .transform((year) => (typeof year === 'number' ? year : undefined));
 
 export const parsePage = (raw: unknown): number => Math.max(1, parseInt(String(raw ?? ''), 10) || 1);
 

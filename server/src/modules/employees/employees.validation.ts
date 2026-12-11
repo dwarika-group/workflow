@@ -1,3 +1,4 @@
+import { optionalListYear } from 'util/list.util';
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 import { MODULES } from 'util/types.util';
@@ -364,7 +365,6 @@ const searchSchema = z.object({
     page: z.coerce.number().int().min(1).default(1),
     status: z.enum(['active', 'deleted', 'all']).default('active'),
     order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
 });
 export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' };
 
@@ -379,3 +379,10 @@ export type AttachmentType = AttachmentParam['type'];
 export type RecordParam = z.infer<typeof recordParamSchema>;
 export type RecordFileParam = z.infer<typeof recordFileParamSchema>;
 export type SearchQuery = z.infer<typeof searchSchema>;
+
+const listSchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    year: optionalListYear,
+});
+export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
+export type ListQuery = z.infer<typeof listSchema>;

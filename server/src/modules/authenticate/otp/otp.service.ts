@@ -6,7 +6,6 @@ import type { RequestOtpResult, VerifyOtpResult } from './otp.types';
 import { formatOtpMessage, issueCode, verify } from './otp.store';
 import { cachePermissions, cacheUser, generateTokens, revokeRefreshToken } from 'util/token.util';
 import { findEmployeeByPhone, findEmployeeWithPermissionsByPhone } from './otp.model';
-import { shapeAuthEmployee } from './otp.view';
 
 const phoneFieldError = (message: string, code: number) => err(message, code, { error: { phone: [message] } });
 
@@ -45,7 +44,7 @@ export const signinWithOtp = async (phone: string, otp: string, device: string):
     return {
         auth: tokens,
         data: {
-            employee: shapeAuthEmployee(user),
+            employee_id: user.id,
             permissions,
         },
     };

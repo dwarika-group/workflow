@@ -66,7 +66,7 @@ export const isSameFormSetting = (a: ChainlistFormSetting, b: ChainlistFormSetti
     a.setting_external_form_enabled === b.setting_external_form_enabled &&
     (a.setting_password_protect_form ?? null) === (b.setting_password_protect_form ?? null) &&
     (a.serial_number_limit ?? null) === (b.serial_number_limit ?? null) &&
-    (a.response_deadline ?? null) === (b.response_deadline ?? null);
+    (a.date_limit ?? null) === (b.date_limit ?? null);
 
 export const isFormSettingPending = (blueprintId: string | null, pendingBlueprintIds: Set<string>): boolean =>
     !!blueprintId && pendingBlueprintIds.has(blueprintId);

@@ -11,7 +11,6 @@ import {
     cacheTimetableItem,
     removeCachedTimetableItem,
     reconcileCachedTimetable,
-    cacheTimetableItems,
 } from './CalendarProvider.cache';
 import { expandClosedWeekdays, scrapeAll } from './CalendarProvider.model';
 import type { ClosureCreatedHandler, LeaveCreatedHandler, CalendarContextValue } from './CalendarProvider.types';
@@ -20,13 +19,10 @@ export function useCalendarViewModel(): CalendarContextValue {
     const { user } = useAuthContext();
     const employeeId = user?.id ?? null;
     const today = dayjs();
-    const year = today.year();
     const { minDate } = getPlanningDateRange(today);
     const maxDate = today.add(2, 'month').endOf('month');
-    const rangeEnd = maxDate.format('YYYY-MM-DD');
     const minYear = Math.min(2026, minDate.year());
     const maxYear = maxDate.year();
-    const rangeStart = `${minYear}-01-01`;
 
     const [weeks, setWeeks] = useState<WeekItem[]>([]);
     const [holidays, setHolidays] = useState<HolidayItem[]>([]);
@@ -39,6 +35,9 @@ export function useCalendarViewModel(): CalendarContextValue {
     const leavesRef = useRef(leaves);
     const employeeIdRef = useRef(employeeId);
     const hasFreshDataRef = useRef(false);
+    const calendarRevision = useRef(0);
+    const [loadedOwner, setLoadedOwner] = useState<string | null>(null);
+    const ready = employeeId !== null && loadedOwner === employeeId;
     const pendingTempClosureIdsRef = useRef<string[]>([]);
     const pendingTempLeaveIdsRef = useRef<string[]>([]);
     const closureHandlersRef = useRef<Set<ClosureCreatedHandler>>(new Set());
@@ -102,86 +101,88 @@ export function useCalendarViewModel(): CalendarContextValue {
 
     const reconnectTick = useSocketReconnectTick();
     useEffect(() => {
-        if (!user) {
+        if (!employeeId) {
             hasFreshDataRef.current = false;
-            setWeeks([]);
-            setHolidays([]);
-            setClosures([]);
-            setLeaves([]);
+            startTransition(() => {
+                setLoadedOwner(null);
+                setWeeks([]);
+                setHolidays([]);
+                setClosures([]);
+                setLeaves([]);
+            });
             return;
         }
         let stale = false;
-        const loadDated = <T extends HolidayItem | ClosureItem | LeaveItem>(
-            kind: 'holiday' | 'closure' | 'leave',
-            fetch: (page: number, selectedYear: number) => Promise<{ items: T[]; hasNext: boolean }>,
-        ) =>
-            Promise.all(
-                Array.from({ length: maxYear - minYear + 1 }, (_, index) => minYear + index).map(
-                    async (selectedYear) => {
-                        const items = await scrapeAll((page) => fetch(page, selectedYear));
-                        if (selectedYear === year) {
-                            if (!stale) void reconcileCachedTimetable(user.id, kind, items, year);
-                            return items;
-                        }
-                        const inRange = items.filter(({ date }) => date >= rangeStart && date <= rangeEnd);
-                        if (!stale) void cacheTimetableItems(user.id, kind, inRange);
-                        return inRange;
-                    },
-                ),
-            ).then((lists) => lists.flat());
-
-        void Promise.all([
-            scrapeAll((p) =>
-                TimetableService.getWeeks(p).then((r) => ({
-                    items: r.weeks,
-                    hasNext: r.pagination.has_next,
-                })),
-            ).then((data) => {
+        let retryTimer: ReturnType<typeof setTimeout>;
+        const sync = async () => {
+            const revision = calendarRevision.current;
+            try {
+                const [weeks, holidays, closures, leaves] = await Promise.all([
+                    scrapeAll((page) =>
+                        TimetableService.getWeeks(page).then((r) => ({
+                            items: r.weeks,
+                            hasNext: r.pagination.has_next,
+                        })),
+                    ),
+                    scrapeAll((page) =>
+                        TimetableService.getHolidays({ page }).then((r) => ({
+                            items: r.holidays,
+                            hasNext: r.pagination.has_next,
+                        })),
+                    ),
+                    scrapeAll((page) =>
+                        TimetableService.getClosures({ page }).then((r) => ({
+                            items: r.closures,
+                            hasNext: r.pagination.has_next,
+                        })),
+                    ),
+                    scrapeAll((page) =>
+                        TimetableService.getLeaves({ page }).then((r) => ({
+                            items: r.leaves,
+                            hasNext: r.pagination.has_next,
+                        })),
+                    ),
+                ]);
                 if (stale) return;
+                if (revision !== calendarRevision.current) {
+                    retryTimer = setTimeout(sync, 1000);
+                    return;
+                }
                 hasFreshDataRef.current = true;
-                startTransition(() => setWeeks((prev) => replaceByIdStable(prev, data, jsonEqual)));
-                void reconcileCachedTimetable(user.id, 'week', data);
-            }),
-            loadDated('holiday', (page, selectedYear) =>
-                TimetableService.getHolidays({ page, year: selectedYear }).then((r) => ({
-                    items: r.holidays,
-                    hasNext: r.pagination.has_next,
-                })),
-            ).then((data) => {
-                if (stale) return;
-                hasFreshDataRef.current = true;
-                startTransition(() => setHolidays((prev) => replaceByIdStable(prev, data, jsonEqual)));
-            }),
-            loadDated('closure', (page, selectedYear) =>
-                TimetableService.getClosures({ page, year: selectedYear }).then((r) => ({
-                    items: r.closures,
-                    hasNext: r.pagination.has_next,
-                })),
-            ).then((data) => {
-                if (stale) return;
-                hasFreshDataRef.current = true;
-                startTransition(() => setClosures((prev) => replaceByIdStable(prev, data, jsonEqual)));
-            }),
-            loadDated('leave', (page, selectedYear) =>
-                TimetableService.getLeaves({ page, year: selectedYear }).then((r) => ({
-                    items: r.leaves,
-                    hasNext: r.pagination.has_next,
-                })),
-            ).then((data) => {
-                if (stale) return;
-                hasFreshDataRef.current = true;
-                startTransition(() => setLeaves((prev) => replaceByIdStable(prev, data, jsonEqual)));
-            }),
-        ]);
+                setWeeks((prev) => replaceByIdStable(prev, weeks, jsonEqual));
+                setHolidays((prev) => replaceByIdStable(prev, holidays, jsonEqual));
+                setClosures((prev) =>
+                    replaceByIdStable(
+                        prev,
+                        [...prev.filter(({ id }) => id.startsWith('temp_')), ...closures],
+                        jsonEqual,
+                    ),
+                );
+                setLeaves((prev) =>
+                    replaceByIdStable(prev, [...prev.filter(({ id }) => id.startsWith('temp_')), ...leaves], jsonEqual),
+                );
+                setLoadedOwner(employeeId);
+                void Promise.all([
+                    reconcileCachedTimetable(employeeId, 'week', weeks),
+                    reconcileCachedTimetable(employeeId, 'holiday', holidays),
+                    reconcileCachedTimetable(employeeId, 'closure', closures),
+                    reconcileCachedTimetable(employeeId, 'leave', leaves),
+                ]);
+            } catch {
+                if (!stale) retryTimer = setTimeout(sync, 3000);
+            }
+        };
+        void sync();
         return () => {
             stale = true;
+            clearTimeout(retryTimer);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user?.id, reconnectTick, year, minYear, maxYear, rangeStart, rangeEnd]);
+    }, [employeeId, reconnectTick]);
 
     useSocketEvents(
         {
             'timetables:closure:create': ({ closure }) => {
+                calendarRevision.current++;
                 const tempId =
                     pendingTempClosureIdsRef.current.find((id) =>
                         closuresRef.current.some(
@@ -204,14 +205,17 @@ export function useCalendarViewModel(): CalendarContextValue {
                 if (employeeIdRef.current) void cacheTimetableItem(employeeIdRef.current, 'closure', closure);
             },
             'timetables:closure:modify': ({ closure }) => {
+                calendarRevision.current++;
                 setClosures((prev) => prev.map((c) => (c.id === closure.id ? closure : c)));
                 if (employeeIdRef.current) void cacheTimetableItem(employeeIdRef.current, 'closure', closure);
             },
             'timetables:closure:withdraw': ({ id }) => {
+                calendarRevision.current++;
                 setClosures((prev) => prev.filter((c) => c.id !== id));
                 if (employeeIdRef.current) void removeCachedTimetableItem(employeeIdRef.current, 'closure', id);
             },
             'timetables:leave:create': ({ leave }) => {
+                calendarRevision.current++;
                 const tempId =
                     pendingTempLeaveIdsRef.current.find((id) =>
                         leavesRef.current.some(
@@ -235,20 +239,24 @@ export function useCalendarViewModel(): CalendarContextValue {
                 if (employeeIdRef.current) void cacheTimetableItem(employeeIdRef.current, 'leave', leave as LeaveItem);
             },
             'timetables:leave:modify': ({ leave }) => {
+                calendarRevision.current++;
                 setLeaves((prev) => prev.map((l) => (l.id === leave.id ? (leave as LeaveItem) : l)));
                 if (employeeIdRef.current) void cacheTimetableItem(employeeIdRef.current, 'leave', leave as LeaveItem);
             },
             'timetables:leave:withdraw': ({ id }) => {
+                calendarRevision.current++;
                 setLeaves((prev) => prev.filter((l) => l.id !== id));
                 if (employeeIdRef.current) void removeCachedTimetableItem(employeeIdRef.current, 'leave', id);
             },
             'timetables:week:modify': ({ week }) => {
+                calendarRevision.current++;
                 const existing = weeksRef.current.find((w) => w.day === week.day);
                 const updated = existing ? { ...existing, status: week.status } : null;
                 setWeeks((prev) => prev.map((w) => (w.day === week.day ? { ...w, status: week.status } : w)));
                 if (updated && employeeIdRef.current) void cacheTimetableItem(employeeIdRef.current, 'week', updated);
             },
             'timetables:holiday:modify': ({ holiday }) => {
+                calendarRevision.current++;
                 const existing = holidaysRef.current.find((h) => h.id === holiday.id);
                 const updated = existing ? { ...existing, status: holiday.status } : null;
                 setHolidays((prev) => prev.map((h) => (h.id === holiday.id ? { ...h, status: holiday.status } : h)));
@@ -296,6 +304,7 @@ export function useCalendarViewModel(): CalendarContextValue {
 
     return useMemo(
         () => ({
+            ready,
             weeks,
             setWeeks,
             holidays,
@@ -314,6 +323,7 @@ export function useCalendarViewModel(): CalendarContextValue {
             subscribeLeaveCreated,
         }),
         [
+            ready,
             weeks,
             setWeeks,
             holidays,

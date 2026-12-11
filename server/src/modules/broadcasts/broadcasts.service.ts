@@ -110,7 +110,7 @@ const matchesBroadcastRaw = (b: BroadcastSearchRow, term: readonly string[]): bo
         b.employee.department ?? '',
         b.employee.phone ?? '',
         b.employee.email ?? '',
-        b.recipients.map((r) => r.employee.name),
+        b.recipients.flatMap(({ employee }) => [employee.name, employee.designation, employee.department]),
         dateVal ? getDateTokens(dateVal) : null,
     );
 };
@@ -126,7 +126,7 @@ export const searchBroadcasts = async (
     if (!term.length) return { broadcasts: [], pagination: EMPTY_PAGE };
 
     const { items, pagination } = await cacheAsideList({
-        idsKey: SEARCH_IDS_KEY(term.join(' '), tab, order, year),
+        idsKey: SEARCH_IDS_KEY(JSON.stringify(term), tab, order, year),
         itemKey: BROADCAST_KEY,
         page,
         pageSize: PAGE_SIZE,

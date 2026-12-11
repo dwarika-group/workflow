@@ -6,7 +6,7 @@ import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'util/checklistSearch';
-import { chainlistDateTokens } from 'util/chainlistSearch';
+import { chainlistDateSearchFields } from 'util/chainlistSearch';
 import { TIMEZONE } from 'util/timezone.util';
 import { PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
 import { paginateRows } from 'util/list.util';
@@ -367,11 +367,11 @@ const matchesRowTerm = (
     matchesChecklistSearch(terms, [
         row.serial_number,
         ...((row.form_data ?? []) as FormDataEntry[]).map((field) => field?.data),
-        chainlistDateTokens(row.created_at, TIMEZONE),
+        ...chainlistDateSearchFields(row.created_at, TIMEZONE),
         ...row.tasks.flatMap((task) => [
-            chainlistDateTokens(task.planned_at, TIMEZONE),
-            chainlistDateTokens(task.completed_at, TIMEZONE),
-            chainlistDateTokens(task.cancelled_at, TIMEZONE),
+            ...chainlistDateSearchFields(task.planned_at, TIMEZONE),
+            ...chainlistDateSearchFields(task.completed_at, TIMEZONE),
+            ...chainlistDateSearchFields(task.cancelled_at, TIMEZONE),
             task.remarks,
             ...(task.doer_id ? [task.doer_id] : (stepDoers.get(task.step_id) ?? [])).flatMap(
                 (id) => people.get(id) ?? [],

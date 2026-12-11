@@ -42,25 +42,30 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
             />
         );
     };
+    const gap = APP_SPACING.sm * 8;
+    const fourColumnWidth = 4 * EMPLOYEE_ITEM_GRID_MIN + 5 * gap;
+    const threeColumnWidth = 3 * EMPLOYEE_ITEM_GRID_MIN + 4 * gap;
     const podium = showPodium ? (
-        <Box
-            sx={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                alignItems: 'end',
-                width: '100%',
-                maxWidth: (theme) => `calc(${3 * EMPLOYEE_ITEM_GRID_MIN}px + ${theme.spacing(4 * APP_SPACING.sm)})`,
-                boxSizing: 'border-box',
-                mx: 'auto',
-                gap: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
-                px: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
-                pt: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
-            }}
-        >
-            {[1, 0, 2].map((index) => {
-                const entry = entries[index];
-                return entry ? renderCard(entry, index, true) : <Box key={index} />;
-            })}
+        <Box sx={{ containerType: 'inline-size', containerName: 'leaderboard', width: '100%' }}>
+            <Box
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                    alignItems: 'end',
+                    width: '100%',
+                    [`@container leaderboard (min-width: ${fourColumnWidth}px)`]: { maxWidth: threeColumnWidth },
+                    boxSizing: 'border-box',
+                    mx: 'auto',
+                    gap: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
+                    px: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
+                    pt: { xs: APP_SPACING.xs, sm: APP_SPACING.sm },
+                }}
+            >
+                {[1, 0, 2].map((index) => {
+                    const entry = entries[index];
+                    return entry ? renderCard(entry, index, true) : <Box key={index} />;
+                })}
+            </Box>
         </Box>
     ) : undefined;
     if (showPodium && entries.length <= 3) return podium;

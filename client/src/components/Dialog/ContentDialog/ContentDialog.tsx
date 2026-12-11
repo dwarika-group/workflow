@@ -9,6 +9,7 @@ export function ContentDialog({
     title,
     children,
     onCancel,
+    onExited,
     onConfirm,
     type = 'create',
     confirmLabel = 'Save',
@@ -40,6 +41,7 @@ export function ContentDialog({
                 maxWidth={maxWidth}
                 sx={[dialogZIndexSx, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
                 slotProps={{
+                    transition: { onExited },
                     paper: {
                         sx: [
                             {

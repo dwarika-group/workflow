@@ -770,7 +770,7 @@ model PipelineProjectSetting {
   serial_number_limit Int?
   name                PipelineProjectSettingType
   status              Boolean                    @default(false)
-  response_deadline   DateTime?                  @db.Date
+  date_limit   DateTime?                  @db.Date
   created_at          DateTime                   @default(now())
   updated_at          DateTime                   @default(now()) @updatedAt()
 

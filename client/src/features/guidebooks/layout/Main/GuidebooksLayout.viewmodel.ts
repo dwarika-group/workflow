@@ -75,10 +75,16 @@ export function useGuidebooksViewModel() {
                 ready,
             ]);
             if (requestId !== previewRequest.current) return;
-            const separator =
-                key === 'CHECKLISTS' || key === 'CHAINLISTS' || key === 'PERFORMANCE' || key === 'PIPELINES'
-                    ? '/'
-                    : ' · ';
+            const separator = [
+                'CHECKLISTS',
+                'CHAINLISTS',
+                'PERFORMANCE',
+                'PIPELINES',
+                'EMPLOYEES',
+                'TIMETABLES',
+            ].includes(key)
+                ? '/'
+                : ' · ';
             const sectionLabel = key === 'PIPELINES' && section?.id === 'BLUEPRINTS' ? 'Blueprint' : section?.label;
             setPreview({
                 ...meta,

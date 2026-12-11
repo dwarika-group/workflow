@@ -5,7 +5,17 @@ export const checklistSearchKeywords = (query: string): string[] => {
     return [...new Set(terms)].sort();
 };
 
+const exactMatch = Symbol('search exact match');
+
+export const exactSearchField = (value: string) => ({ [exactMatch]: value.toLowerCase() });
+
 export const matchesChecklistSearch = (terms: readonly string[], fields: readonly unknown[]) => {
-    const searchFields = fields.flat().flatMap((field) => (field == null ? [] : [String(field).toLowerCase()]));
-    return terms.every((term) => searchFields.some((field) => field.includes(term)));
+    const searchable = fields.flat().filter((field) => field != null);
+    return terms.every((term) =>
+        searchable.some((field) =>
+            typeof field === 'object' && field !== null && exactMatch in field
+                ? field[exactMatch] === term
+                : String(field).toLowerCase().includes(term),
+        ),
+    );
 };

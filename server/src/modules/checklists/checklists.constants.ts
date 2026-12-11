@@ -23,7 +23,7 @@ export const SEARCH_IDS_KEY = (
     revision: string,
     taskId?: string,
 ): string =>
-    `checklists:search:${employeeId}:v7:${type}:${order}:${revision}:${taskId ?? 'all'}:${encodeSearchCacheTerm(JSON.stringify(term))}`;
+    `checklists:search:${employeeId}:v8:${type}:${order}:${revision}:${taskId ?? 'all'}:${encodeSearchCacheTerm(JSON.stringify(term))}`;
 export const CHECKLIST_TASK_SEARCH_REVISION = (employeeId: string) => `checklists:search:${employeeId}:revision`;
 
 export const SEARCH_TASK_SELECT = {

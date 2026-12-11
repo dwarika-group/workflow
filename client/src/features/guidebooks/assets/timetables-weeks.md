@@ -38,7 +38,7 @@ Also good to know:
 - Leaves and closures on past dates are always kept.
 - See 6.2 for exactly what is removed or converted.
 - Use the search bar to find a day by name, number or status.
-- The **Order** filter is not available on this tab.
+- Use the sort arrow to reverse the weekday order.
 
 # Chapter 6 — How It All Fits Together
 

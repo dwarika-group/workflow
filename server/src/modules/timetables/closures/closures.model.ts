@@ -1,3 +1,4 @@
+import { buildYearWhere } from 'util/search.util';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { err } from 'util/errors.util';
@@ -6,11 +7,11 @@ import { CLOSURE_LIST_SELECT } from './closures.constants';
 
 export type ClosureRow = Prisma.TimetableClosureGetPayload<{ select: typeof CLOSURE_LIST_SELECT }>;
 
-export const findClosuresInYear = (start: Date, end: Date, order: string): Promise<ClosureRow[]> =>
+export const findClosuresForList = (order: string, year?: number): Promise<ClosureRow[]> =>
     prisma.timetableClosure.findMany({
-        where: { date: { gte: start, lt: end } },
         select: CLOSURE_LIST_SELECT,
-        orderBy: { date: order === 'OLDEST' ? 'asc' : 'desc' },
+        where: buildYearWhere(year, 'date'),
+        orderBy: [{ date: order === 'OLDEST' ? 'asc' : 'desc' }, { id: 'asc' }],
     });
 
 export const findClosuresByIds = (ids: string[]): Promise<ClosureRow[]> =>

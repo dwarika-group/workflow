@@ -1,7 +1,7 @@
-import type { AuthUser, Permission } from 'util/types.util';
+import type { Permission } from 'util/types.util';
 
 export interface RefreshTokenResult {
     auth: { access_token: string };
-    employee: AuthUser;
+    employee_id: string;
     permissions: Permission[];
 }

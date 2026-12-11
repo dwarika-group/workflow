@@ -470,7 +470,7 @@ export function useChainlistsLayoutViewModel() {
                 setting_external_form_enabled,
                 setting_password_protect_form,
                 serial_number_limit,
-                response_deadline,
+                date_limit,
             }) => {
                 setProjects((prev) =>
                     prev.map((p) => {
@@ -488,7 +488,7 @@ export function useChainlistsLayoutViewModel() {
                                     setting_external_form_enabled,
                                     setting_password_protect_form: setting_password_protect_form ?? null,
                                     serial_number_limit: serial_number_limit ?? null,
-                                    response_deadline: response_deadline ?? null,
+                                    date_limit: date_limit ?? null,
                                 },
                             },
                         };

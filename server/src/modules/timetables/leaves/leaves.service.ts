@@ -5,7 +5,6 @@ import { cacheAsideList } from 'util/list.util';
 import { invalidateLeave, createCalendar } from 'util/office.util';
 import {
     fromZonedWallClock,
-    getZonedYear,
     toUTCDateOnly,
     isInPlanningDateRange,
     PLANNING_DATE_RANGE_MESSAGE,
@@ -32,7 +31,7 @@ import {
     findLeaveIdsByWeekdayAndStatusRaw,
     findLeavesByDateAndStatus,
     findLeavesByIds,
-    findLeavesInYear,
+    findLeavesForList,
     lockLeaveWrites,
     runTransaction,
     updateLeaveRow,
@@ -49,18 +48,16 @@ const dropLeavesIdsCache = async (): Promise<void> => {
 export const fetchLeaves = async (
     page: number = 1,
     order: ListQuery['order'] = 'NEWEST',
-    year: number = getZonedYear(),
+    year?: number,
 ): Promise<LeaveListResult> => {
     const { items, pagination } = await cacheAsideList({
-        idsKey: LEAVES_IDS_KEY(year, order),
+        idsKey: LEAVES_IDS_KEY(order, year),
         itemKey: LEAVE_KEY,
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const start = new Date(`${year}-01-01T00:00:00.000Z`);
-            const end = new Date(`${year + 1}-01-01T00:00:00.000Z`);
-            const rows = await findLeavesInYear(start, end, order);
+            const rows = await findLeavesForList(order, year);
 
             return {
                 ids: rows.map((l) => l.id),

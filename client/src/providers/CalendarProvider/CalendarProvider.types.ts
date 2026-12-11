@@ -5,6 +5,7 @@ export type ClosureCreatedHandler = (closure: ClosureItem, tempId: string | null
 export type LeaveCreatedHandler = (leave: LeaveItem, tempId: string | null) => void;
 
 export interface CalendarContextValue {
+    ready: boolean;
     weeks: WeekItem[];
     setWeeks: Dispatch<SetStateAction<WeekItem[]>>;
     holidays: HolidayItem[];

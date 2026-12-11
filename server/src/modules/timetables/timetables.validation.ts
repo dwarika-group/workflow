@@ -1,3 +1,4 @@
+import { optionalListYear } from 'util/list.util';
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 
@@ -11,7 +12,7 @@ export const timetableDateSchema = z
 const listSchema = z.object({
     page: z.coerce.number().int().min(1).default(1),
     order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-    year: z.coerce.number().int().min(2026).max(2100).optional(),
+    year: optionalListYear,
 });
 
 export const iList: ValidationSchema = {

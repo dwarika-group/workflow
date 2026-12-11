@@ -3,13 +3,13 @@ import { useSearchContext } from './LayoutProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { ModuleId } from 'routes/NavigationContext';
 import type { SearchHistoryModule } from 'hooks/useSearchHistory';
-import type { SearchFilters, ModuleSearchConfig } from './LayoutProvider.types';
+import type { SearchFilters, ModuleSearchConfig, OrderToggleVisibility } from './LayoutProvider.types';
 import { busySignal } from 'services/apiClient';
 import { startFakeAppBarBusy } from './LayoutProvider.model';
 import { subscribeQuery, getStoreQuery } from './queryStore';
 
 type FilterOpts = { persistent?: boolean; year?: boolean; order?: boolean; scope?: SearchHistoryModule };
-type EnabledConfig = { search?: boolean; filter?: boolean | FilterOpts };
+type EnabledConfig = { search?: boolean; filter?: boolean | FilterOpts; orderToggle?: OrderToggleVisibility };
 
 function parseEnabled(cfg?: boolean | EnabledConfig) {
     const opts = typeof cfg === 'object' ? cfg : undefined;
@@ -61,6 +61,7 @@ export function useAppBar(moduleId: ModuleId) {
             ctx.setYearDisabled(p.yearDisabled);
             ctx.setOrderDisabled(p.orderDisabled);
             ctx.setFilterScope(p.filterScope);
+            if (typeof cfg === 'object' && cfg.orderToggle !== undefined) ctx.setOrderToggle(cfg.orderToggle);
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [
@@ -70,6 +71,7 @@ export function useAppBar(moduleId: ModuleId) {
             ctx.setYearDisabled,
             ctx.setOrderDisabled,
             ctx.setFilterScope,
+            ctx.setOrderToggle,
         ],
     );
 

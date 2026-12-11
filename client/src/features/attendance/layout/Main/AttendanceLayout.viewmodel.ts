@@ -1,4 +1,6 @@
 import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
+import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
+import { filterTimetableLeaves } from 'features/timetables/shared/utility/timetableSearch';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import dayjs from 'utils/dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -41,8 +43,9 @@ export function useAttendanceLayoutViewModel() {
     const { page, params } = useNavigationContext();
     const { enqueue } = useToastContext();
     const appBar = useAppBar('ATTENDANCE');
-    const { query, filters, register, setEnabled, setHintText, setHistorySource } = appBar.search;
+    const { query: draftQuery, onSearch, filters, register, setEnabled, setHintText, setHistorySource } = appBar.search;
     const { setBusyMode, setFakeBusy } = appBar;
+    const query = useSubmittedSearch(draftQuery, onSearch, setFakeBusy);
     const { canRead: hasAttendance, canWrite: hasWriteAccess } = useModulePermission('ATTENDANCE');
     const { canWrite, writeLocked } = useModuleMode('ATTENDANCE');
 
@@ -76,8 +79,7 @@ export function useAttendanceLayoutViewModel() {
     if (page === 'ATTENDANCE')
         register({
             searchEnabled: tab === 'LEAVES' || tab === 'DEVICES',
-            filtersEnabled: tab === 'LEAVES',
-            yearDisabled: true,
+            orderToggle: tab === 'LEAVES',
             hint: `Search ${tab === 'DEVICES' ? 'devices' : 'leaves'}…`,
         });
 
@@ -88,7 +90,7 @@ export function useAttendanceLayoutViewModel() {
             return;
         }
         if (tab === 'LEAVES' || tab === 'DEVICES') setFakeBusy();
-    }, [query, tab, setFakeBusy]);
+    }, [tab, setFakeBusy]);
     const [filterOpen, setFilterOpen] = useState(false);
     const [employee, setEmployee] = useState<Employee | null>(null);
     const [device, setDevice] = useState<AttendanceDeviceOption | null>(null);
@@ -161,9 +163,7 @@ export function useAttendanceLayoutViewModel() {
 
     useEffect(() => {
         if (page !== 'ATTENDANCE') return;
-        if (tab === 'RECORDS') setEnabled(false);
-        else if (tab === 'LEAVES') setEnabled({ filter: { year: false } });
-        else setEnabled({ filter: false });
+        setEnabled({ search: tab !== 'RECORDS', filter: false, orderToggle: tab === 'LEAVES' });
         if (tab === 'LEAVES') setHintText('Search leaves…');
         if (tab === 'DEVICES') setHintText('Search devices…');
         setHistorySource(tab === 'LEAVES' ? 'LEAVES' : tab === 'DEVICES' ? 'DEVICES' : null);
@@ -327,27 +327,17 @@ export function useAttendanceLayoutViewModel() {
         doFetch(emp, dev, m, y);
     };
 
-    const filteredLeaves = useMemo(() => {
-        const targetId = hasWriteAccess ? employee?.id : user?.id;
-        const base = targetId ? leaves.filter((l) => l.employee_id === targetId) : [];
-        const keywords = searchKeywords(query);
-        const filtered = keywords.length
-            ? base.filter((l) => {
-                  const emp = getEmployeeById(l.employee_id);
-                  return matchesSearch(
-                      keywords,
-                      l.note,
-                      emp?.name,
-                      emp?.designation,
-                      emp?.department,
-                      dayjs(l.date).format('MMMM YYYY'),
-                  );
-              })
-            : [...base];
-        return filtered.sort((a, b) =>
-            filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
-        );
-    }, [leaves, hasWriteAccess, employee?.id, user?.id, query, getEmployeeById, filters.order]);
+    const filteredLeaves = useMemo(
+        () =>
+            filterTimetableLeaves(
+                leaves.filter(({ employee_id }) => employee_id === user?.id),
+                query,
+                filters.year,
+                filters.order,
+                getEmployeeById,
+            ),
+        [leaves, user?.id, query, getEmployeeById, filters.order, filters.year],
+    );
 
     const {
         leaves: reportLeaves,
@@ -376,7 +366,7 @@ export function useAttendanceLayoutViewModel() {
 
     const attendanceSummary = useMemo(() => summarizeAttendance(displayRows), [displayRows]);
 
-    const leaveDialogEmployees = canWrite && !writeLocked ? activeEmployees : selfEmployee ? [selfEmployee] : [];
+    const leaveDialogEmployees = selfEmployee ? [selfEmployee] : [];
 
     const filterEmployee = hasWriteAccess ? (employee ?? preferredEmployee) : selfEmployee;
     const filterDevice = device ?? preferredDevice;

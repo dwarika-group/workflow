@@ -191,14 +191,14 @@ export const upsertProjectFormSetting = async (
         const password = settings.setting_password_protect_form;
         const key = { project_id: projectId, blueprint_id: blueprintId };
         const passwordKey = { ...key, name: PROJECT_SETTING_TYPE.PASSWORD_PROTECT_FORM };
-        const deadline = settings.response_deadline;
-        if (deadline && deadline <= toZonedDateKey(new Date())) {
+        const dateLimit = settings.date_limit;
+        if (dateLimit && dateLimit <= toZonedDateKey(new Date())) {
             const current = await findProjectFormSetting(projectId, blueprintId, tx);
-            if (current?.response_deadline !== deadline) throw err('Choose a future response deadline.', 422);
+            if (current?.date_limit !== dateLimit) throw err('Choose a future date limit.', 422);
         }
         const limits = {
             serial_number_limit: settings.serial_number_limit,
-            response_deadline: deadline ? new Date(deadline + 'T00:00:00Z') : deadline,
+            date_limit: dateLimit ? new Date(dateLimit + 'T00:00:00Z') : dateLimit,
         };
         for (const { name, status } of projectSettingRows(settings)) {
             const data = name === PROJECT_SETTING_TYPE.INTERNAL_FORM_ENABLED ? { status, ...limits } : { status };

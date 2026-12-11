@@ -1,6 +1,6 @@
 import { getCacheRevision } from 'config/cache.config';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'util/checklistSearch';
-import { chainlistDateTokens } from 'util/chainlistSearch';
+import { chainlistDateSearchFields } from 'util/chainlistSearch';
 import { TIMEZONE } from 'util/timezone.util';
 import type { Prisma } from '@prisma/client';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
@@ -96,8 +96,8 @@ const matchesWorkspaceTerm = (t: WorkspaceTaskRow, term: readonly string[], doer
     return matchesChecklistSearch(term, [
         t.row.serial_number,
         ...((t.row.form_data ?? []) as { data: string | string[] }[]).map((field) => field?.data),
-        chainlistDateTokens(t.planned_at, TIMEZONE),
-        chainlistDateTokens(t.row.created_at, TIMEZONE),
+        ...chainlistDateSearchFields(t.planned_at, TIMEZONE),
+        ...chainlistDateSearchFields(t.row.created_at, TIMEZONE),
         t.remarks,
         formatDurationTerm(t.step.duration),
         availableResolutions,

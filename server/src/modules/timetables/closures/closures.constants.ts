@@ -1,4 +1,5 @@
-export const CLOSURES_IDS_KEY = (year: number, order: string): string => `timetables:closures:list:${year}:${order}`;
+export const CLOSURES_IDS_KEY = (order: string, year?: number): string =>
+    `timetables:closures:list:${year ?? 'throughout'}:${order}`;
 
 export const CLOSURES_IDS_ALL_PATTERN = 'timetables:closures:list:*';
 

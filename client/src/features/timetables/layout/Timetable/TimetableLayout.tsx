@@ -29,6 +29,7 @@ export default function TimetableLayout() {
         pendingClosureAddIds,
         pendingLeaveAddIds,
         pendingWeekIds,
+        weekDescending,
         pendingHolidayIds,
         customDialogOpen,
         setCustomDialogOpen,
@@ -178,6 +179,7 @@ export default function TimetableLayout() {
             {tab === 'WEEKS' && weekSchedule && (
                 <WeeksItemRecord
                     schedule={weekSchedule}
+                    descending={weekDescending}
                     query={query}
                     canWrite={canWrite}
                     onModify={handleModifyWeek}

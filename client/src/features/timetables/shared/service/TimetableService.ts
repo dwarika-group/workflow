@@ -42,11 +42,11 @@ interface CreateLeavePayload {
 interface GetListParams {
     page?: number;
     order?: 'NEWEST' | 'OLDEST';
-    year?: number;
+    year?: number | 'Throughout';
 }
 
-const buildListParams = ({ page = 1, order = 'NEWEST', year = new Date().getFullYear() }: GetListParams) =>
-    new URLSearchParams({ page: String(page), order, year: String(year) });
+const buildListParams = ({ page = 1, order = 'NEWEST', year }: GetListParams) =>
+    new URLSearchParams({ page: String(page), order, ...(year === undefined ? {} : { year: String(year) }) });
 
 export const TimetableService = {
     async getWeeks(page = 1): Promise<WeeksPage> {

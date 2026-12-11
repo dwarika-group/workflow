@@ -35,6 +35,7 @@ export function useFormSettingsDialogViewModel({
     'isOpen' | 'canEdit' | 'projectId' | 'blueprintId' | 'form' | 'formSetting' | 'onSaveSettings'
 >) {
     const [formSettingDraft, setFormSettingDraft] = useState(formSetting);
+    const [keepLimitsOpen, setKeepLimitsOpen] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const initialFormSettingRef = useRef(formSetting);
     const { enqueue } = useToastContext();
@@ -53,6 +54,7 @@ export function useFormSettingsDialogViewModel({
         if (isOpen) {
             setFormSettingDraft(formSetting);
             setShowPassword(false);
+            setKeepLimitsOpen(false);
             initialFormSettingRef.current = formSetting;
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,32 +98,38 @@ export function useFormSettingsDialogViewModel({
         }));
     };
 
-    const limitsEnabled = formSettingDraft.serial_number_limit != null || !!formSettingDraft.response_deadline;
+    const limitsEnabled =
+        keepLimitsOpen || formSettingDraft.serial_number_limit != null || !!formSettingDraft.date_limit;
     const handleLimitsToggle = (checked: boolean) => {
         if (!canEdit) return;
+        setKeepLimitsOpen(checked);
         setFormSettingDraft((prev) => ({
             ...prev,
             serial_number_limit: checked ? 1000 : null,
-            response_deadline: null,
+            date_limit: null,
         }));
     };
     const handleSerialLimitChange = (text: string) => {
         if (!canEdit) return;
+        setKeepLimitsOpen(true);
         const digits = text.replace(/\D/g, '').slice(0, 6);
         setFormSettingDraft((prev) => ({ ...prev, serial_number_limit: digits ? Number(digits) : null }));
     };
-    const handleDeadlineChange = (date: Dayjs | null) => {
+    const handleDateLimitChange = (date: Dayjs | null) => {
         if (!canEdit) return;
+        setKeepLimitsOpen(true);
         setFormSettingDraft((prev) => ({
             ...prev,
-            response_deadline: date?.isValid() ? date.format('YYYY-MM-DD') : null,
+            date_limit: date?.isValid() ? date.format('YYYY-MM-DD') : null,
         }));
     };
-    const deadline = formSettingDraft.response_deadline;
+    const dateLimit = formSettingDraft.date_limit;
     const today = zonedDayjs().format('YYYY-MM-DD');
-    const earliestDeadline = zonedDayjs().add(1, 'day').startOf('day');
-    const deadlineInvalid =
-        !!deadline && deadline !== initialFormSettingRef.current.response_deadline && deadline <= today;
+    const earliestDateLimit = zonedDayjs().add(1, 'day').startOf('day');
+    const dateLimitInvalid =
+        !!dateLimit && dateLimit !== initialFormSettingRef.current.date_limit && dateLimit <= today;
+
+    const limitsMissing = limitsEnabled && formSettingDraft.serial_number_limit == null && !dateLimit;
 
     const password = formPasswordOf(formSettingDraft);
     const passwordProtected = password !== null;
@@ -152,12 +160,13 @@ export function useFormSettingsDialogViewModel({
         initialFormSettingRef,
         handleToggle,
         limitsEnabled,
+        limitsMissing,
         handleLimitsToggle,
         handleSerialLimitChange,
-        handleDeadlineChange,
-        earliestDeadline,
-        deadlineDate: deadline ? zonedDayjs(deadline) : null,
-        deadlineInvalid,
+        handleDateLimitChange,
+        earliestDateLimit,
+        dateLimitDate: dateLimit ? zonedDayjs(dateLimit) : null,
+        dateLimitInvalid,
         handlePasswordProtectToggle,
         handlePasswordChange,
         shownPassword,

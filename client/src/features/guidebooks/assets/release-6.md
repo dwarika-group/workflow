@@ -1,6 +1,6 @@
 ### Added
 
-- Timeline forms can stop accepting internal and external responses at a serial number or after a deadline. Open forms and settings update after changes are saved.
+- Timeline forms can stop accepting internal and external responses at a serial number or after a date limit. Open forms and settings update after changes are saved.
 - Blueprint forms can capture location. Choose which of latitude and longitude, city, and area appear in Timeline.
 
 - Every Checklist task has a **Remarks** option. The assigner and doer can add or edit a remark of up to 300 characters after creation. The standalone dialog requires a remark, and saved remarks sync across devices.
@@ -15,6 +15,9 @@
 - Pipelines search supports quoted phrases, doer names, designations and departments, and date keywords including years. Repeating schedules can also be searched by frequency.
 
 ### Changed
+
+- Employees, Timetables and Attendance Leaves search the local registries when you press Enter. The sort arrow applies to the list and search results. Throughout shows all years while saved year selections are retained.
+- Timeline form limits appear together on desktop. Turning on Limit Responses requires either a serial number or a **Date Limit**.
 
 - Blueprint options fields support up to 100 choices.
 - Leaderboard uses standard rows on phones and a centred, width-limited podium on desktop.
@@ -43,6 +46,9 @@
 - Chainlist task uploads and remark edits now have an Undo window.
 
 ### Fixed
+
+- Timetables refreshes all years before clearing withdrawn entries from browser storage.
+- Repeating tasks only show a temporary preview when their start date is today.
 
 - Blueprint and Workspace cards can be expanded during Undo. Pending actions stay disabled.
 

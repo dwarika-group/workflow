@@ -1,3 +1,4 @@
+import { buildYearWhere } from 'util/search.util';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { err } from 'util/errors.util';
@@ -34,11 +35,11 @@ export async function ensureLeaveDateAvailable(client: Client, data: UpdateLeave
     if (existing) throw err('A leave record already exists for this employee on this date.', 409);
 }
 
-export const findLeavesInYear = (start: Date, end: Date, order: string): Promise<LeaveRow[]> =>
+export const findLeavesForList = (order: string, year?: number): Promise<LeaveRow[]> =>
     prisma.timetableLeave.findMany({
-        where: { date: { gte: start, lt: end } },
         select: LEAVE_LIST_SELECT,
-        orderBy: { date: order === 'OLDEST' ? 'asc' : 'desc' },
+        where: buildYearWhere(year, 'date'),
+        orderBy: [{ date: order === 'OLDEST' ? 'asc' : 'desc' }, { id: 'asc' }],
     });
 
 export const findLeavesByIds = (ids: string[]): Promise<LeaveRow[]> =>

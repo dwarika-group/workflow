@@ -1,4 +1,4 @@
-import { chainlistDateTokens } from './chainlistSearch';
+import { chainlistDateSearchFields, chainlistDateTokens } from './chainlistSearch';
 
 type PipelineDate = string | Date | null | undefined;
 type BlueprintRef = { name: string };
@@ -26,7 +26,7 @@ const dateFields = (timeZone: string, ...values: PipelineDate[]) => {
         const [weekday, month, day, year] = dateTokens.split(' ');
         const calendarDate = formatter.format(date);
         return [
-            dateTokens,
+            ...chainlistDateSearchFields(date, timeZone),
             `${weekday?.slice(0, 3)} ${month?.slice(0, 3)} ${day}, ${year}`,
             calendarDate,
             calendarDate.split('/').reverse().join('-'),

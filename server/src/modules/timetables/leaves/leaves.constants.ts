@@ -1,4 +1,5 @@
-export const LEAVES_IDS_KEY = (year: number, order: string): string => `timetables:leaves:list:${year}:${order}`;
+export const LEAVES_IDS_KEY = (order: string, year?: number): string =>
+    `timetables:leaves:list:${year ?? 'throughout'}:${order}`;
 
 export const LEAVES_IDS_ALL_PATTERN = 'timetables:leaves:list:*';
 

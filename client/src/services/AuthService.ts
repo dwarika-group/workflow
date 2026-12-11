@@ -54,6 +54,26 @@ function mapUser(data: {
     };
 }
 
+async function loadSessionEmployee(employeeId: string): Promise<AuthUser | null> {
+    const response = await fetch(apiUrl('/api/v1/employees/me/show'), {
+        credentials: 'include',
+        headers: {
+            certificate: import.meta.env.VITE_APP_KEY,
+            'X-Client-Time': String(Date.now()),
+            'X-CSRF-Token': getCsrfToken(),
+            'X-Activity': 'passive',
+        },
+    });
+    if (reportServerUnavailable(response.status)) return null;
+    const payload = await response.json().catch(() => null);
+    if (isCertificateMismatch(response.status, payload?.message)) {
+        apiInterceptor.reportAvailability('app_updating');
+        return null;
+    }
+    const employee = payload?.data?.employee;
+    return response.ok && payload?.success && employee?.id === employeeId ? mapUser(employee) : null;
+}
+
 type RefreshResult = { success: false; networkError?: boolean } | { success: true; session: AuthSession };
 type RefreshListener = (request: Promise<RefreshResult>) => void;
 const refreshListeners = new Set<RefreshListener>();
@@ -80,12 +100,14 @@ async function refreshSession(): Promise<RefreshResult> {
         }
         apiInterceptor.reportClockSkew(json.data?.clock_skew ? (json.message ?? '') : null);
         if (json.data?.clock_skew) return { success: false, networkError: true };
-        if (!res.ok || !json.success || !json.data?.employee) return { success: false };
+        if (!res.ok || !json.success || !json.data?.employee_id) return { success: false };
+        const employee = await loadSessionEmployee(json.data.employee_id);
+        if (!employee) return { success: false, networkError: true };
         apiInterceptor.reportAvailability(null);
         return {
             success: true,
             session: {
-                employee: mapUser(json.data.employee),
+                employee,
                 permissions: mapPermissions(json.data.permissions ?? []),
             },
         };
@@ -109,18 +131,7 @@ export const AuthService = {
 
     async verifyOTP(payload: { phone: string; otp: string }): Promise<VerifyOTPResponse> {
         const res = await apiCall<{
-            employee: {
-                id: string;
-                name: string;
-                phone: string;
-                phone_code?: string;
-                designation: string;
-                avatar_url?: string;
-                activity?: EmployeeActivity;
-                note: string;
-                is_owner: boolean;
-                locked_at?: string;
-            };
+            employee_id: string;
             permissions: Array<{ module: string; status: 'READ' | 'WRITE' }>;
         }>(ApiEndpoint.auth.verifyOtp, {
             body: payload,
@@ -132,11 +143,14 @@ export const AuthService = {
             return { success: false, message: res.message ?? '', expired: errorData?.expired };
         }
 
+        const employee = await loadSessionEmployee(res.data.employee_id).catch(() => null);
+        if (!employee) return { success: false, message: 'Failed to load the employee profile.' };
+
         return {
             success: true,
             message: res.message ?? '',
             session: {
-                employee: mapUser(res.data.employee),
+                employee,
                 permissions: mapPermissions(res.data.permissions),
             },
         };

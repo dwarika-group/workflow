@@ -1,14 +1,15 @@
+import { buildYearWhere } from 'util/search.util';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { HOLIDAY_LIST_SELECT } from './holidays.constants';
 
 export type HolidayRow = Prisma.TimetableHolidayGetPayload<{ select: typeof HOLIDAY_LIST_SELECT }>;
 
-export const findHolidaysInYear = (start: Date, end: Date, order: string): Promise<HolidayRow[]> =>
+export const findHolidaysForList = (order: string, year?: number): Promise<HolidayRow[]> =>
     prisma.timetableHoliday.findMany({
-        where: { date: { gte: start, lt: end } },
         select: HOLIDAY_LIST_SELECT,
-        orderBy: { date: order === 'OLDEST' ? 'asc' : 'desc' },
+        where: buildYearWhere(year, 'date'),
+        orderBy: [{ date: order === 'OLDEST' ? 'asc' : 'desc' }, { id: 'asc' }],
     });
 
 export const findHolidaysByIds = (ids: string[]): Promise<HolidayRow[]> =>

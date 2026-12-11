@@ -1,3 +1,4 @@
+import dayjs from 'utils/dayjs';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
 import { repeatingPipelineSearchFields } from '@shared/pipeline-search';
 import { isTempId } from 'features/pipelines/blueprints/series/BlueprintItem.model';
@@ -165,7 +166,9 @@ export function usePipelinesRepeating({
                         (r) =>
                             pendingTempIds.includes(r.id) &&
                             r.name === created.name &&
-                            r.project.id === created.project.id,
+                            r.project.id === created.project.id &&
+                            r.frequency === created.frequency &&
+                            dayjs(r.starts_at).isSame(created.starts_at),
                     );
                     if (!temp) return [created, ...prev];
                     if (ownerIdRef.current) void removeCachedRepeating(ownerIdRef.current, temp.id);
@@ -226,11 +229,12 @@ export function usePipelinesRepeating({
             created_at: new Date().toISOString(),
         };
 
-        setRepeating((prev) => [optimistic, ...prev]);
-        markPending(tempId);
-        pendingRepeatingTempIdsRef.current.push(tempId);
+        if (dayjs(payload.starts_at).isSame(dayjs(), 'day')) {
+            setRepeating((prev) => [optimistic, ...prev]);
+            markPending(tempId);
+            pendingRepeatingTempIdsRef.current.push(tempId);
+        }
         setRepeatingDialogOpen(false);
-        if (ownerIdRef.current) void cacheRepeatingItem(ownerIdRef.current, optimistic);
 
         enqueue({
             message: 'chaintask will be created',

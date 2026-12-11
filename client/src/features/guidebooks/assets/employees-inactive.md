@@ -16,3 +16,5 @@ Inactive employees keep their history and contact details. They cannot sign in a
 5. A **30-second undo window** opens (*Employee will be reactivated*).
 
 They can sign in again with their previous permissions. Their old sessions ended at deactivation. Performance includes their earlier Leaderboard points once they return.
+
+Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. Choose **Throughout** to browse every year, or select a year. The sort arrow applies to both the list and search results.

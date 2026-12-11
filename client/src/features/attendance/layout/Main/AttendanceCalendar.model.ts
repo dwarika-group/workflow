@@ -1,5 +1,4 @@
-import { scrapeAll } from 'providers/CalendarProvider/CalendarProvider.model';
-import type { ClosureItem, HolidayItem, LeaveItem, TimetableService } from 'features/timetables/shared';
+import type { ClosureItem, HolidayItem, LeaveItem } from 'features/timetables/shared';
 
 export interface YearCalendar {
     holidays: HolidayItem[];
@@ -7,19 +6,11 @@ export interface YearCalendar {
     leaves: LeaveItem[];
 }
 
-type YearCalendarSource = Pick<typeof TimetableService, 'getHolidays' | 'getClosures' | 'getLeaves'>;
-
-export async function loadYearCalendar(year: number, source: YearCalendarSource): Promise<YearCalendar> {
-    const [holidays, closures, leaves] = await Promise.all([
-        scrapeAll((page) =>
-            source.getHolidays({ page, year }).then((r) => ({ items: r.holidays, hasNext: r.pagination.has_next })),
-        ),
-        scrapeAll((page) =>
-            source.getClosures({ page, year }).then((r) => ({ items: r.closures, hasNext: r.pagination.has_next })),
-        ),
-        scrapeAll((page) =>
-            source.getLeaves({ page, year }).then((r) => ({ items: r.leaves, hasNext: r.pagination.has_next })),
-        ),
-    ]);
-    return { holidays, closures, leaves };
+export function selectYearCalendar(year: number, { holidays, closures, leaves }: YearCalendar): YearCalendar {
+    const isInYear = ({ date }: { date: string }) => date.startsWith(`${year}-`);
+    return {
+        holidays: holidays.filter(isInYear),
+        closures: closures.filter(isInYear),
+        leaves: leaves.filter(isInYear),
+    };
 }

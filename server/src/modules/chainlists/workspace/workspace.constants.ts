@@ -8,7 +8,7 @@ export const WORKSPACE_DOER_SEARCH_REVISION_KEY = 'chainlists:search-people:revi
 export const WORKSPACE_LIST_IDS_KEY = (employeeId: string, order: string, revision: string): string =>
     `chainlists:workspace:list:${employeeId}:${order}:${revision}`;
 export const WORKSPACE_SEARCH_IDS_KEY = (listKey: string, terms: readonly string[], revision: string): string =>
-    `${listKey}:search:${encodeSearchCacheTerm(JSON.stringify(terms))}:${revision}`;
+    `${listKey}:search:v2:${encodeSearchCacheTerm(JSON.stringify(terms))}:${revision}`;
 
 export { REDIS_TTL, PAGE_SIZE };
 

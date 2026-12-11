@@ -61,6 +61,7 @@ export interface RecordEntry {
 export interface Employee {
     id: string;
     is_owner?: boolean;
+    registered_on?: string;
     is_deleted?: boolean;
     is_detailed?: boolean;
     is_pending?: boolean;

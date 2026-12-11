@@ -1,6 +1,5 @@
 import type { Request } from 'express';
 import { emitToAll } from 'core/emitter';
-import { getZonedYear } from 'util/timezone.util';
 import type { ListQuery } from './timetables.validation';
 
 export const resolveListQuery = (
@@ -8,14 +7,14 @@ export const resolveListQuery = (
 ): {
     page: number;
     order: ListQuery['order'];
-    year: number;
+    year?: number;
 } => {
-    const { page, order, year: rawYear } = req.query as unknown as ListQuery;
+    const { page, order, year } = req.query as unknown as ListQuery;
 
     return {
         page,
         order,
-        year: rawYear ?? getZonedYear(),
+        year,
     };
 };
 

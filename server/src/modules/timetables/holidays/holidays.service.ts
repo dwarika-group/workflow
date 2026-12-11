@@ -3,7 +3,7 @@ import { jitter, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateOffice } from 'util/office.util';
-import { getZonedYear, toZonedUTCDay } from 'util/timezone.util';
+import { toZonedUTCDay } from 'util/timezone.util';
 import { HOLIDAYS_IDS_KEY, HOLIDAY_KEY } from './holidays.constants';
 import { purgeLeavesByDate, EMPTY_PURGE } from 'modules/timetables/leaves/leaves.service';
 import { purgeClosuresByDate } from 'modules/timetables/closures/closures.service';
@@ -13,7 +13,7 @@ import {
     findFutureHolidayDates,
     findHolidayForUpdate,
     findHolidaysByIds,
-    findHolidaysInYear,
+    findHolidaysForList,
     updateManyHolidayDatesStatus,
 } from './holidays.model';
 import { shapeHoliday } from './holidays.view';
@@ -21,18 +21,16 @@ import { shapeHoliday } from './holidays.view';
 export const fetchHolidays = async (
     page: number = 1,
     order: ListQuery['order'] = 'NEWEST',
-    year: number = getZonedYear(),
+    year?: number,
 ): Promise<HolidayListResult> => {
     const { items, pagination } = await cacheAsideList({
-        idsKey: HOLIDAYS_IDS_KEY(year, order),
+        idsKey: HOLIDAYS_IDS_KEY(order, year),
         itemKey: HOLIDAY_KEY,
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const start = new Date(`${year}-01-01T00:00:00.000Z`);
-            const end = new Date(`${year + 1}-01-01T00:00:00.000Z`);
-            const rows = await findHolidaysInYear(start, end, order);
+            const rows = await findHolidaysForList(order, year);
 
             return {
                 ids: rows.map((h) => h.id),

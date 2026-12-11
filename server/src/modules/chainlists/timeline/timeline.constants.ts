@@ -14,7 +14,7 @@ export const FORM_PASSWORD_PATTERN = /^[\x21-\x7E]+$/;
 
 export const BLUEPRINTS_LIST_KEY = 'chainlists:list:v5';
 
-export const PROJECTS_ALL_KEY = 'chainlists:projects:all';
+export const PROJECTS_ALL_KEY = 'chainlists:projects:all:v2';
 
 export const TIMELINE_BLUEPRINT_REVISION_KEY = 'chainlists:timeline:blueprints:revision';
 export const TIMELINE_PROJECT_REVISION_KEY = (projectId: string): string => `chainlists:timeline:${projectId}:revision`;
@@ -30,10 +30,10 @@ export const TIMELINE_LIST_KEY = (
     `chainlists:timeline:${projectId}:list:${blueprintId ?? 'all'}:${order}:${visibleBlueprintIds.join(',')}:${page}:${blueprintRevision}:${projectRevision}`;
 
 export const TIMELINE_SEARCH_KEY = (listKey: string, terms: readonly string[], peopleRevision: string): string =>
-    `${listKey}:search:${peopleRevision}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+    `${listKey}:search:v2:${peopleRevision}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
 export const TIMELINE_LIST_TTL = 60;
 
-export const PUBLIC_FORM_PROJECTS_REVISION_KEY = 'chainlists:form:projects:revision';
+export const PUBLIC_FORM_PROJECTS_REVISION_KEY = 'chainlists:form:projects:revision:v2';
 export const PUBLIC_FORM_METADATA_KEY = (
     projectId: string,
     blueprintId: string | null,
@@ -87,7 +87,7 @@ export const PROJECT_SELECT = {
             status: true,
             password: true,
             serial_number_limit: true,
-            response_deadline: true,
+            date_limit: true,
         },
     },
     created_at: true,

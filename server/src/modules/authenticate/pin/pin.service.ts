@@ -4,7 +4,12 @@ import { invalidateUser } from 'util/token.util';
 import { shapePinMetadata } from 'util/pin.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
-import { DETAIL_KEY, EMPLOYEE_KEY, SEARCH_ALL_PATTERN } from 'modules/employees/employees.constants';
+import {
+    DETAIL_KEY,
+    EMPLOYEE_KEY,
+    REGISTRY_EMPLOYEE_KEY,
+    SEARCH_ALL_PATTERN,
+} from 'modules/employees/employees.constants';
 import { formatOtpMessage, issueCode, verify } from '../otp/otp.store';
 import { findPinEmployee, updatePinEmployee } from './pin.model';
 import { clearPinAttempts, consumeProof, issueProof, otpScope, pinAttemptsError, reservePinAttempt } from './pin.store';
@@ -39,7 +44,7 @@ const savePin = async (employee: Awaited<ReturnType<typeof readEmployee>>, pinHa
     if (result.count !== 1) throw err('Your PIN changed. Please try again.', 409);
     await Promise.all([
         invalidateUser(employee.id),
-        redis.del(EMPLOYEE_KEY(employee.id), DETAIL_KEY(employee.id)),
+        redis.del(EMPLOYEE_KEY(employee.id), DETAIL_KEY(employee.id), REGISTRY_EMPLOYEE_KEY(employee.id)),
         dropByPattern(SEARCH_ALL_PATTERN),
         clearPinAttempts(employee.id),
     ]);

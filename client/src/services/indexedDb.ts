@@ -97,7 +97,13 @@ function openDatabase(employeeId: string): Promise<IDBDatabase> {
     return opened;
 }
 
+const cacheableRecord = (store: IndexedDbStore, id: unknown): boolean =>
+    typeof id !== 'string' ||
+    !id.startsWith('temp_') ||
+    !/^Data(?:Checklist|Chainlist|Performance|Pipeline)/.test(store);
+
 export async function getRecord<T>(employeeId: string, store: IndexedDbStore, id: string): Promise<T | undefined> {
+    if (!cacheableRecord(store, id)) return undefined;
     try {
         const request = (await openDatabase(employeeId)).transaction(store, 'readonly').objectStore(store).get(id);
         return await new Promise<T | undefined>((resolve) => {
@@ -116,7 +122,9 @@ export async function getAllRecords<T>(employeeId: string, store: IndexedDbStore
         const request = (await openDatabase(employeeId)).transaction(store, 'readonly').objectStore(store).getAll();
         return await new Promise<T[]>((resolve) => {
             request.onsuccess = () => {
-                const records = (request.result as T[] | undefined) ?? [];
+                const records = ((request.result as Array<T & { id?: string }> | undefined) ?? []).filter(({ id }) =>
+                    cacheableRecord(store, id),
+                );
                 resolve(FREQUENCY_STORES.has(store) ? records.map(normalizeStoredFrequencyRecord) : records);
             };
             request.onerror = () => resolve([]);
@@ -131,6 +139,7 @@ export async function putRecord<T extends { id: string; created_at: number; upda
     store: IndexedDbStore,
     record: Omit<T, 'created_at' | 'updated_at'>,
 ): Promise<void> {
+    if (!cacheableRecord(store, record.id)) return;
     try {
         const existing = await getRecord<T>(employeeId, store, record.id);
         const now = Date.now();
@@ -195,20 +204,22 @@ export async function mergeRecords<T extends { id: string; created_at: number; u
         const tx = db.transaction(store, 'readwrite');
         const objectStore = tx.objectStore(store);
         const now = Date.now();
-        records.forEach((record) => {
-            const getRequest = objectStore.get(record.id);
-            getRequest.onsuccess = () => {
-                const existing = getRequest.result as T | undefined;
-                if (existing && insertOnly) return;
-                const merged = {
-                    ...existing,
-                    ...record,
-                    created_at: existing?.created_at ?? now,
-                    updated_at: now,
-                } as T;
-                objectStore.put(merged);
-            };
-        });
+        records
+            .filter(({ id }) => cacheableRecord(store, id))
+            .forEach((record) => {
+                const getRequest = objectStore.get(record.id);
+                getRequest.onsuccess = () => {
+                    const existing = getRequest.result as T | undefined;
+                    if (existing && insertOnly) return;
+                    const merged = {
+                        ...existing,
+                        ...record,
+                        created_at: existing?.created_at ?? now,
+                        updated_at: now,
+                    } as T;
+                    objectStore.put(merged);
+                };
+            });
         await new Promise<void>((resolve) => {
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
@@ -256,16 +267,17 @@ export async function reconcileRecords<T extends { id: string; created_at: numbe
         const tx = db.transaction(store, 'readwrite');
         const objectStore = tx.objectStore(store);
         const now = Date.now();
-        const incoming = new Set(records.map((record) => record.id));
+        const confirmed = records.filter(({ id }) => cacheableRecord(store, id));
+        const incoming = new Set(confirmed.map((record) => record.id));
 
         const existingRequest = objectStore.getAll();
         existingRequest.onsuccess = () => {
             for (const existing of existingRequest.result as T[]) {
                 if (incoming.has(existing.id)) continue;
-                if (!isInScope(existing)) continue;
+                if (cacheableRecord(store, existing.id) && !isInScope(existing)) continue;
                 objectStore.delete(existing.id);
             }
-            records.forEach((record) => {
+            confirmed.forEach((record) => {
                 const getRequest = objectStore.get(record.id);
                 getRequest.onsuccess = () => {
                     const existing = getRequest.result as T | undefined;

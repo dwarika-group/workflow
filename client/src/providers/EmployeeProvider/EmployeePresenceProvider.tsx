@@ -12,6 +12,10 @@ interface EmployeePresenceDetails {
 const OFFLINE_PRESENCE: EmployeePresenceDetails = { status: 'offline', label: 'Offline' };
 const PresenceContext = createContext<ReadonlyMap<string, EmployeePresenceDetails>>(new Map());
 
+export function useEmployeePresenceRegistry() {
+    return useContext(PresenceContext);
+}
+
 export function useEmployeePresenceDetails(employeeId: string | undefined): EmployeePresenceDetails {
     const presence = useContext(PresenceContext);
     return (employeeId && presence.get(employeeId)) || OFFLINE_PRESENCE;

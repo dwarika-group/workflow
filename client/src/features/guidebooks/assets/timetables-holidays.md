@@ -4,7 +4,7 @@ With Read access to Timetables, you can browse and search this tab. Write access
 
 # Chapter 3 — Holidays
 
-The Holidays tab lists public holidays for the current year. Each card shows the holiday's name, its date and its status.
+The Holidays tab lists public holidays across all available years. Each card shows the holiday's name, its date and its status.
 
 - Holidays are loaded into the system in advance.
 - Every one starts out **Closed**.
@@ -38,7 +38,6 @@ A **30-second undo window** opens, exactly as on the Weeks tab.
 
 - A holiday can still be changed on the day itself.
 - Once its date has passed, it cannot be changed. Its card's options menu is disabled.
-- The Holidays tab lists only the current year. Next year's dates can be changed once that year begins.
 
 **Other effects**
 
@@ -48,7 +47,7 @@ A **30-second undo window** opens, exactly as on the Weeks tab.
 
 ## 3.1 Sorting
 
-Use the **Order** filter to sort holidays by date.
+Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. Choose **Throughout** to browse every year, or select a year. The sort arrow applies to both the list and search results. Holidays can be found by their name, status or date, including month number and year.
 
 | Choice | Result |
 | --- | --- |

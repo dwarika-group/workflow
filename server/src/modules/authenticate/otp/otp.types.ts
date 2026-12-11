@@ -1,4 +1,4 @@
-import type { AuthUser, Permission } from 'util/types.util';
+import type { Permission } from 'util/types.util';
 
 export type { RequestOtpBody, VerifyOtpBody } from './otp.validation';
 
@@ -9,7 +9,7 @@ export interface RequestOtpResult {
 export interface VerifyOtpResult {
     auth: { access_token: string; refresh_token: string };
     data: {
-        employee: Omit<AuthUser, 'deleted_at'>;
+        employee_id: string;
         permissions: Permission[];
     };
 }

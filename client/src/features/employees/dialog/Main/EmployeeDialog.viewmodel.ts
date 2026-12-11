@@ -80,9 +80,12 @@ export function useEmployeeDialogViewModel({
     const [form, setForm] = useState<EmployeeFormData>(EMPTY_FORM);
     const [selectedTab, setActiveTab] = useState<TabId>('general');
     const [idCardForm, setIdCardForm] = useState<EmployeeFormData | null>(null);
-    const idCard = useEmployeeIdCard(isOpen ? idCardForm : null, ownerId);
+    const idCard = useEmployeeIdCard(idCardForm, ownerId);
     const showIdCard = isView && canShowIdCard(form);
-    const activeTab = selectedTab === 'id-card' && !showIdCard ? 'general' : selectedTab;
+    const activeTab = useFrozenWhileOpen(selectedTab === 'id-card' && !showIdCard ? 'general' : selectedTab, isOpen);
+    const clearIdCard = () => {
+        if (!isOpen) setIdCardForm(null);
+    };
     const [errors, setErrors] = useState({
         name: false,
         phone: false,
@@ -259,7 +262,6 @@ export function useEmployeeDialogViewModel({
         if (!isOpen) {
             initializedRef.current = false;
             scrollPositionRef.current = 0;
-            setIdCardForm(null);
             setAvatarCropFile(null);
             if (previewUrlRef.current) {
                 URL.revokeObjectURL(previewUrlRef.current);
@@ -811,6 +813,7 @@ export function useEmployeeDialogViewModel({
         isNestedDialogOpen,
         form,
         idCard,
+        clearIdCard,
         set,
         activeTab,
         setActiveTab,

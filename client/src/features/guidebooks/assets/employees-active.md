@@ -22,7 +22,8 @@ Each employee appears as a card. It shows their photo, name, designation, depart
 
 **Search**
 
-- Search both tabs by name, job details, contact information, or the fields in the **General** tab. You can also search by **Online**, **Idle**, or **Offline**, by enabled permission name, or by a phrase such as **3 permissions**.
+- Search both tabs by name, job details, contact information, or the fields in the **General** tab. You can also search by **Online**, **Idle**, or **Offline**, by enabled permission name, or by a phrase such as **3 permissions**. The search also matches the duration shown on the presence tooltip, such as **"5 days"**.
+- Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. Choose **Throughout** to browse every year, or select a year. The sort arrow applies to both the list and search results. Employees stay grouped by department name.
 - Press **Enter** to run the search. You can combine terms, such as **Engineering online**. Capital letters do not matter.
 - Phone numbers match with or without the country code.
 - If nothing matches, or a tab is empty, the page reads *Nothing here yet*.

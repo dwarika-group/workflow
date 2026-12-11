@@ -12,7 +12,7 @@ import {
     modifyClosure,
 } from 'modules/timetables/closures/closures.service';
 import { CLOSURE_KEY } from 'modules/timetables/closures/closures.constants';
-import { timetableDateSchema, timetableNoteSchema } from 'modules/timetables/timetables.validation';
+import { iList, timetableDateSchema, timetableNoteSchema } from 'modules/timetables/timetables.validation';
 import { findAllWeeks, updateWeekRow } from 'modules/timetables/weeks/weeks.model';
 import { iCreate } from 'modules/checklists/checklists.validation';
 import { createTasks, postponeTask } from 'modules/checklists/checklists.service';
@@ -401,12 +401,18 @@ it('preserves closure authorship and rejects occupied or out-of-range dates on e
     const leaves = await createLeaves(['2026-12-16', '2026-12-17'].map((day) => ({ ...leave, date: date(day) })));
     createdLeaveIds.push(...leaves.map(({ id }) => id));
     const { closures } = await createClosures(
-        ['2026-12-18', '2026-12-21'].map((day) => ({ ...closure, date: date(day) })),
+        ['2026-12-18', '2026-12-21', '2027-01-05'].map((day) => ({ ...closure, date: date(day) })),
         employee_id,
     );
     createdClosureIds.push(...closures.map(({ id }) => id));
     expect(closures[0]?.employee_id).toBe(employee_id);
-    expect((await fetchClosures(1, 'NEWEST', 2026)).closures).toContainEqual(closures[0]);
+    const { closures: listed } = await fetchClosures(1, 'NEWEST');
+    expect(listed).toEqual(expect.arrayContaining(closures));
+    expect(iList.schema.parse({ year: 'Throughout' })).toEqual({ page: 1, order: 'NEWEST', year: undefined });
+    expect((await fetchClosures(1, 'NEWEST', 2026)).closures.map(({ id }) => id)).not.toContain(closures[2]!.id);
+    expect(listed.findIndex(({ id }) => id === closures[2]!.id)).toBeLessThan(
+        listed.findIndex(({ id }) => id === closures[0]!.id),
+    );
 
     for (const [day, code] of [
         ['2026-12-14', 409],

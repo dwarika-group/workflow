@@ -59,7 +59,7 @@ const projectFormSettingUpdateSchema = z.object({
         .nullable()
         .optional(),
     serial_number_limit: z.number().int().min(1).max(999999).nullable().optional(),
-    response_deadline: z.iso.date().nullable().optional(),
+    date_limit: z.iso.date().nullable().optional(),
     blueprint_id: z.string().cuid().optional(),
 });
 export const iProjectFormSettingUpdate: ValidationSchema = { schema: projectFormSettingUpdateSchema, type: 'body' };

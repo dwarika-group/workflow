@@ -62,12 +62,13 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
         initialFormSettingRef,
         handleToggle,
         limitsEnabled,
+        limitsMissing,
         handleLimitsToggle,
         handleSerialLimitChange,
-        handleDeadlineChange,
-        earliestDeadline,
-        deadlineDate,
-        deadlineInvalid,
+        handleDateLimitChange,
+        earliestDateLimit,
+        dateLimitDate,
+        dateLimitInvalid,
         handlePasswordProtectToggle,
         handlePasswordChange,
         shownPassword,
@@ -108,7 +109,9 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
             onConfirm={handleSave}
         >
             <ContentDialogState
-                valid={passwordValid && !deadlineInvalid && formSettingDraft.serial_number_limit !== 0}
+                valid={
+                    passwordValid && !limitsMissing && !dateLimitInvalid && formSettingDraft.serial_number_limit !== 0
+                }
                 current={formSettingDraft}
                 initialRef={initialFormSettingRef}
             />
@@ -155,7 +158,13 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                         />
                     </Collapse>
                     <Collapse in={limitsEnabled} unmountOnExit>
-                        <Stack spacing={APP_SPACING}>
+                        <Box
+                            sx={{
+                                display: 'grid',
+                                gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                                gap: APP_SPACING,
+                            }}
+                        >
                             <TextField
                                 fullWidth
                                 label="Serial Number Limit"
@@ -163,29 +172,37 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                                 value={formSettingDraft.serial_number_limit ?? ''}
                                 onChange={(event) => handleSerialLimitChange(event.target.value)}
                                 disabled={!canEdit}
-                                error={formSettingDraft.serial_number_limit === 0}
+                                required={formSettingDraft.serial_number_limit != null && !dateLimitDate}
+                                error={limitsMissing || formSettingDraft.serial_number_limit === 0}
+                                helperText={limitsMissing ? 'Enter a serial number limit or a date limit.' : undefined}
                                 slotProps={{
                                     htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6 },
                                     input: {
                                         startAdornment: (
                                             <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                                                 #
-                                                <AdornmentDivider />
+                                                <AdornmentDivider symmetric />
                                             </Box>
                                         ),
                                     },
                                 }}
                             />
                             <DatePicker
-                                label="Response Deadline"
-                                minDate={earliestDeadline}
-                                value={deadlineDate}
-                                onChange={handleDeadlineChange}
-                                onDelete={deadlineDate ? () => handleDeadlineChange(null) : undefined}
+                                label="Date Limit"
+                                minDate={earliestDateLimit}
+                                value={dateLimitDate}
+                                onChange={handleDateLimitChange}
+                                onDelete={dateLimitDate ? () => handleDateLimitChange(null) : undefined}
                                 disabled={!canEdit}
-                                slotProps={{ textField: { fullWidth: true, error: deadlineInvalid } }}
+                                slotProps={{
+                                    textField: {
+                                        fullWidth: true,
+                                        required: !!dateLimitDate && formSettingDraft.serial_number_limit == null,
+                                        error: limitsMissing || dateLimitInvalid,
+                                    },
+                                }}
                             />
-                        </Stack>
+                        </Box>
                     </Collapse>
                     <CopyField label="Form Link" value={link} onCopy={() => copyToClipboard(link, 'Link')} />
                     {canViewIntegrationDetails && (

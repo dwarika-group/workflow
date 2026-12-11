@@ -1,3 +1,6 @@
+import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
+import { useEmployeePresenceRegistry } from 'providers/EmployeeProvider/EmployeePresenceProvider';
+import dayjs from 'utils/dayjs';
 import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { compareEmployeesByDepartmentAndName } from 'utils/employeeOrder';
 import { useState, useMemo, useRef, useEffect, startTransition } from 'react';
@@ -22,22 +25,9 @@ import { failureMessage } from 'services/apiClient';
 export function useEmployeeLayoutViewModel() {
     const { enqueue } = useToastContext();
     const appBar = useAppBar('EMPLOYEES');
-    const { query: draftQuery, onSearch, register } = appBar.search;
+    const { query: draftQuery, onSearch, filters, register } = appBar.search;
     const { setFakeBusy } = appBar;
-    const [submittedSearch, setSubmittedSearch] = useState<{ term: string } | null>(null);
-    const [searchResult, setSearchResult] = useState<{
-        search: NonNullable<typeof submittedSearch>;
-        tab: string;
-        employees: Employee[];
-    } | null>(null);
-    const search = draftQuery.trim() ? submittedSearch : null;
-    onSearch((value) => {
-        const term = value.trim();
-        setSubmittedSearch(term ? { term } : null);
-    });
-    useEffect(() => {
-        if (!draftQuery.trim()) setSubmittedSearch(null);
-    }, [draftQuery]);
+    const query = useSubmittedSearch(draftQuery, onSearch, setFakeBusy);
     const { navigate, page } = useNavigationContext();
     const {
         employees: items,
@@ -76,52 +66,70 @@ export function useEmployeeLayoutViewModel() {
     const pendingReactivate = useIdSet();
     const fetchSeqRef = useRef(0);
 
-    if (page === 'EMPLOYEES') register({ searchEnabled: true, hint: 'Search employees…' });
+    if (page === 'EMPLOYEES') register({ searchEnabled: true, orderToggle: true, hint: 'Search employees…' });
 
     useEffect(() => {
         if (page === 'EMPLOYEES') setFakeBusy(MIN_BUSY_MS);
     }, [page, setFakeBusy]);
 
-    useEffect(() => {
-        if (!search || page !== 'EMPLOYEES') return;
-
-        let stale = false;
-        const load = async () => {
-            const employees: Employee[] = [];
-            const status = tab === 'ACTIVE' ? 'active' : 'deleted';
-            for (let resultPage = 1; !stale; resultPage += 1) {
-                const result = await EmployeeService.searchEmployees({ q: search.term, page: resultPage, status });
-                employees.push(...result.employees);
-                if (!result.pagination.has_next) break;
-            }
-            if (!stale) setSearchResult({ search, tab, employees });
-        };
-        void load().catch((error: unknown) => {
-            if (!stale) enqueue({ message: failureMessage(error, 'Failed to search employees'), immediate: true });
-        });
-        return () => {
-            stale = true;
-        };
-    }, [search, tab, page, enqueue]);
-
+    const presence = useEmployeePresenceRegistry();
     const displayItems = useMemo(() => {
-        const isInTab = (employee: Employee) => !!employee.is_deleted === (tab === 'INACTIVE');
-        const pool = items.filter(isInTab);
-        if (!search) return pool.sort(compareEmployeesByDepartmentAndName);
-
-        if (searchResult?.search === search && searchResult.tab === tab) {
-            const currentEmployees = new Map(items.map((employee) => [employee.id, employee]));
-            const employees = new Map(
-                searchResult.employees.map((employee) => [employee.id, currentEmployees.get(employee.id) ?? employee]),
+        const normalized = query.trim().toLowerCase();
+        const duration =
+            normalized.match(
+                /\bsince\s+(\d+\s+(?:seconds?|minutes?|hours?|days?|weeks?|fortnights?|months?|years?|decades?))\b/,
+            ) ??
+            normalized.match(
+                /^"?(\d+\s+(?:seconds?|minutes?|hours?|days?|weeks?|fortnights?|months?|years?|decades?))"?$/,
             );
-            return [...employees.values()].filter(isInTab).sort(compareEmployeesByDepartmentAndName);
-        }
-
-        const keywords = searchKeywords(search.term);
-        return pool
-            .filter((e) => matchesSearch(keywords, e.name, e.email, e.phone, e.designation, e.department))
-            .sort(compareEmployeesByDepartmentAndName);
-    }, [items, tab, search, searchResult]);
+        const durationLabel = duration?.[1]?.replace(/\s+/g, ' ');
+        const withoutDuration = duration ? normalized.replace(duration[0], '') : normalized;
+        const count = withoutDuration.match(
+            /\b(?:permission count|permissions?)\s*[:=]?\s*(\d+)\b|\b(\d+)\s+permissions?\b/,
+        );
+        const terms = searchKeywords(count ? withoutDuration.replace(count[0], '') : withoutDuration);
+        const genderTerms = terms.filter((term) => term === 'male' || term === 'female');
+        const keywords = terms.filter((term) => !genderTerms.some((gender) => gender === term));
+        const compare = (a: Employee, b: Employee) =>
+            compareEmployeesByDepartmentAndName(a, b) * (filters.order === 'OLDEST' ? -1 : 1);
+        return items
+            .filter((employee) => !!employee.is_deleted === (tab === 'INACTIVE'))
+            .filter((employee) => !filters.year || employee.registered_on?.slice(0, 4) === String(filters.year))
+            .filter((employee) => {
+                const birth = employee.birth_date ? dayjs(employee.birth_date) : null;
+                if (count && employee.permissions.length !== Number(count[1] ?? count[2])) return false;
+                if (genderTerms.some((term) => employee.gender?.toLowerCase() !== term)) return false;
+                const presenceLabel = presence.get(employee.id)?.label ?? 'Offline';
+                if (durationLabel && presenceLabel.toLowerCase() !== `offline: since ${durationLabel}`) return false;
+                return matchesSearch(
+                    keywords,
+                    employee.name,
+                    employee.email,
+                    employee.phone,
+                    employee.designation,
+                    employee.department,
+                    employee.gender,
+                    employee.qualification,
+                    employee.nationality?.replaceAll('_', ' '),
+                    employee.religion?.replaceAll('_', ' '),
+                    employee.marital_status,
+                    employee.blood_group?.replace('_POS', '+').replace('_NEG', '-'),
+                    employee.birth_date,
+                    birth?.format('dddd MMMM D YYYY'),
+                    birth?.format('M'),
+                    birth?.format('DD/MM/YYYY'),
+                    employee.registered_on?.slice(0, 4),
+                    employee.start_time,
+                    `working hours ${employee.working_hours} hours`,
+                    `break duration ${employee.break_duration} minutes`,
+                    `${employee.permissions.length} permissions`,
+                    `permission count ${employee.permissions.length}`,
+                    employee.permissions.map(({ module, type }) => `${module} ${type}`),
+                    presenceLabel,
+                );
+            })
+            .sort(compare);
+    }, [items, tab, query, filters.order, filters.year, presence]);
 
     const fetchAndOpen = (id: string, mode: 'view' | 'edit', ready: Promise<void>): Promise<void> => {
         const seq = ++fetchSeqRef.current;

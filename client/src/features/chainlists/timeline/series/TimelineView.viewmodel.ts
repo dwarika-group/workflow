@@ -1,6 +1,6 @@
 import { locationResponseColumns } from '@shared/form-location';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
-import { chainlistDateTokens } from '@shared/chainlist-search';
+import { chainlistDateSearchFields } from '@shared/chainlist-search';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
@@ -120,10 +120,10 @@ const applySearchRowUpsert = (
     const matches = matchesChecklistSearch(checklistSearchKeywords(query), [
         row.serial_number,
         ...row.form_data.map(({ data }) => data),
-        chainlistDateTokens(row.created_at, import.meta.env.VITE_TIMEZONE),
+        ...chainlistDateSearchFields(row.created_at, import.meta.env.VITE_TIMEZONE),
         ...row.points.flatMap((point) => [
-            chainlistDateTokens(point.planned_at, import.meta.env.VITE_TIMEZONE),
-            chainlistDateTokens(point.resolved_at, import.meta.env.VITE_TIMEZONE),
+            ...chainlistDateSearchFields(point.planned_at, import.meta.env.VITE_TIMEZONE),
+            ...chainlistDateSearchFields(point.resolved_at, import.meta.env.VITE_TIMEZONE),
             point.remarks,
         ]),
         peopleFields,

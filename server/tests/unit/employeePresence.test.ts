@@ -51,7 +51,11 @@ vi.mock('config/cache.config', () => ({
 }));
 vi.mock('core/emitter', () => ({ emitToAll: mocks.emitToAll, emitToUser: mocks.emitToUser }));
 vi.mock('util/logger.util', () => ({ default: { error: mocks.logError } }));
-vi.mock('util/list.util', () => ({ cacheAsideList: mocks.cacheAsideList, EMPTY_PAGE: {} }));
+vi.mock('util/list.util', async (original) => ({
+    ...(await original<typeof import('util/list.util')>()),
+    cacheAsideList: mocks.cacheAsideList,
+    EMPTY_PAGE: {},
+}));
 vi.mock('util/token.util', () => ({
     rotateAccessToken: () => 'access-token',
     getCachedPermissions: async () => [{ module: 'EMPLOYEES', status: 'WRITE' }],
@@ -81,8 +85,8 @@ import { findLatestEmployeeActivities } from 'modules/attendance/activity/activi
 import { withLatestEmployeeActivity } from 'modules/employees/employees.activity';
 import { shapeEmployee, shapeListEmployee, shapeSocketEmployee } from 'modules/employees/employees.view';
 import { LIST_SELECT, DETAIL_SELECT, SEARCH_LIST_SELECT } from 'modules/employees/employees.constants';
-import { listEmployees, read, searchEmployees } from 'modules/employees/employees.service';
-import { shapeAuthEmployee } from 'modules/authenticate/otp/otp.view';
+import { listEmployees, read, readSessionEmployee, searchEmployees } from 'modules/employees/employees.service';
+import { buildUserShape } from 'util/user.util';
 import { refreshAccessToken } from 'modules/authenticate/token/token.service';
 import { trackActivity } from 'middleware/activity.middleware';
 import employeesRoutes from 'modules/employees/employees.routes';
@@ -206,7 +210,7 @@ describe('employee presence data', () => {
         expect(mocks.findMany).not.toHaveBeenCalled();
     });
 
-    it('includes presence in sign-in and refresh employee JSON, refreshing cached auth activity', async () => {
+    it('keeps profile data on the employee API while returning only the employee ID on refresh', async () => {
         const user = {
             id: 'recent',
             name: 'Employee',
@@ -219,12 +223,12 @@ describe('employee presence data', () => {
             deleted_at: null,
             activities: [{ created_at: at }],
         };
-        expect(shapeAuthEmployee(user)).toMatchObject({ ...expected[0], phone_code: '+44' });
-        expect(shapeAuthEmployee({ ...user, note: richTextNote }).note).toBe(JSON.stringify(richTextNote));
-        expect(shapeAuthEmployee({ ...user, activities: [] })).toMatchObject({
+        expect(buildUserShape(user)).toMatchObject({ ...expected[0], phone_code: '+44' });
+        expect(buildUserShape({ ...user, note: richTextNote }).note).toBe(JSON.stringify(richTextNote));
+        expect(buildUserShape({ ...user, activities: [] })).toMatchObject({
             activity: { status: 'OFFLINE', expires_at: null },
         });
-        const result = await refreshAccessToken('device', {
+        const account = {
             id: 'recent',
             name: 'Employee',
             phone: '1234567890',
@@ -232,9 +236,12 @@ describe('employee presence data', () => {
             designation: 'Tester',
             note: '',
             is_owner: false,
-            activity: { status: 'OFFLINE', expires_at: null },
-        });
-        expect(result.employee).toMatchObject({ ...expected[0], phone_code: '+44' });
+            activity: { status: 'OFFLINE' as const, expires_at: null },
+        };
+        const result = await refreshAccessToken('device', account);
+        expect(result).toMatchObject({ employee_id: 'recent' });
+        expect(result).not.toHaveProperty('employee');
+        await expect(readSessionEmployee(account)).resolves.toMatchObject({ ...expected[0], phone_code: '+44' });
     });
 
     it.each([

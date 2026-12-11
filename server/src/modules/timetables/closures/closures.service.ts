@@ -5,7 +5,6 @@ import { cacheAsideList } from 'util/list.util';
 import { invalidateOffice, isHolidayOrWeekClosed } from 'util/office.util';
 import {
     toUTCDateOnly,
-    getZonedYear,
     toZonedDateKey,
     toZonedUTCDay,
     isInPlanningDateRange,
@@ -31,7 +30,7 @@ import {
     findClosureIdsByWeekdayRaw,
     findClosuresByDateAndStatus,
     findClosuresByIds,
-    findClosuresInYear,
+    findClosuresForList,
     updateClosureRow,
 } from './closures.model';
 import type { ClosureRow } from './closures.model';
@@ -44,18 +43,16 @@ export const dropClosuresIdsCache = async (): Promise<void> => {
 export const fetchClosures = async (
     page: number = 1,
     order: ListQuery['order'] = 'NEWEST',
-    year: number = getZonedYear(),
+    year?: number,
 ): Promise<ClosureListResult> => {
     const { items, pagination } = await cacheAsideList({
-        idsKey: CLOSURES_IDS_KEY(year, order),
+        idsKey: CLOSURES_IDS_KEY(order, year),
         itemKey: CLOSURE_KEY,
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const start = new Date(`${year}-01-01T00:00:00.000Z`);
-            const end = new Date(`${year + 1}-01-01T00:00:00.000Z`);
-            const rows = await findClosuresInYear(start, end, order);
+            const rows = await findClosuresForList(order, year);
 
             return {
                 ids: rows.map((c) => c.id),

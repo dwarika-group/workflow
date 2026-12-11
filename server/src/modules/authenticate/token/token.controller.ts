@@ -10,7 +10,7 @@ export const refreshToken = async (req: Request, res: Response) => {
     setAccessCookie(res, result.auth.access_token);
     return sendSuccess(res)
         .message('Token refreshed successfully.')
-        .data({ employee: result.employee, permissions: result.permissions })
+        .data({ employee_id: result.employee_id, permissions: result.permissions })
         .send();
 };
 

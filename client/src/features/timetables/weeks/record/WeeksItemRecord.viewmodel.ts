@@ -4,10 +4,11 @@ import type { WeeksItemRecordProps } from './WeeksItemRecord.types';
 
 export function useWeeksItemRecordViewModel({
     query,
+    descending,
     schedule,
     canWrite,
     pendingIds,
-}: Pick<WeeksItemRecordProps, 'query' | 'schedule' | 'canWrite' | 'pendingIds'>) {
+}: Pick<WeeksItemRecordProps, 'query' | 'descending' | 'schedule' | 'canWrite' | 'pendingIds'>) {
     const { menu, openMenu, setAnchor, runModify } = useTimetableMenu();
 
     const menuItems = !canWrite
@@ -16,7 +17,8 @@ export function useWeeksItemRecordViewModel({
           ? MODIFY_ACTIONS_MENU.map((m) => ({ ...m, disabled: true }))
           : MODIFY_ACTIONS_MENU;
 
-    const visibleDays = getVisibleWeekDays(schedule, query);
+    const days = getVisibleWeekDays(schedule, query);
+    const visibleDays = descending ? days.reverse() : days;
 
     return { menu, openMenu, setAnchor, runModify, menuItems, visibleDays };
 }

@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { LIST_SELECT, DETAIL_SELECT, SEARCH_LIST_SELECT } from './employees.constants';
+import { LIST_SELECT, REGISTRY_SELECT, DETAIL_SELECT, SEARCH_LIST_SELECT } from './employees.constants';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 
 const AVATAR_SELECT = {
@@ -16,8 +16,11 @@ export type DetailEmployeeRowWithDeleted = Prisma.EmployeeGetPayload<{ select: t
 export type AvatarEmployeeRow = Prisma.EmployeeGetPayload<{ select: typeof AVATAR_SELECT }>;
 export type SearchEmployeeRow = Prisma.EmployeeGetPayload<{ select: typeof SEARCH_LIST_SELECT }>;
 
-export const findAllForList = (): Promise<ListEmployeeRow[]> =>
-    prisma.employee.findMany({ select: LIST_SELECT, orderBy: { created_at: 'asc' } });
+export const findAllForList = (where: Prisma.EmployeeWhereInput) =>
+    prisma.employee.findMany({ where, select: REGISTRY_SELECT, orderBy: [{ created_at: 'asc' }, { id: 'asc' }] });
+
+export const findRegistryByIds = (ids: string[]) =>
+    prisma.employee.findMany({ where: { id: { in: ids } }, select: REGISTRY_SELECT });
 
 export const findByIds = (ids: string[]): Promise<ListEmployeeRow[]> =>
     prisma.employee.findMany({ where: { id: { in: ids } }, select: LIST_SELECT });

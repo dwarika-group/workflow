@@ -29,11 +29,11 @@ export interface ProjectSettingRow {
     status: boolean;
     password?: string | null;
     serial_number_limit?: number | null;
-    response_deadline?: Date | null;
+    date_limit?: Date | null;
 }
 
 export const PROJECT_SETTING_ROWS_SELECT = {
-    select: { name: true, status: true, password: true, serial_number_limit: true, response_deadline: true },
+    select: { name: true, status: true, password: true, serial_number_limit: true, date_limit: true },
 } as const;
 
 type StepValueName = 'FILE_UPLOAD' | 'YES_ACTION' | 'NO_ACTION' | 'SKIP_ACTION';
@@ -92,7 +92,7 @@ export type ProjectFlags = { [N in keyof typeof PROJECT_SETTING_KEYS as (typeof 
 export type ProjectFormSettings = ProjectFlags & {
     setting_password_protect_form: string | null;
     serial_number_limit?: number | null;
-    response_deadline?: string | null;
+    date_limit?: string | null;
 };
 
 const findRow = (rows: readonly SettingRow[], name: string): SettingRow | undefined =>
@@ -305,8 +305,8 @@ export const readProjectFormSettings = (rows: readonly ProjectSettingRow[]): Pro
     return {
         ...readProjectFlags(rows),
         ...(settings?.serial_number_limit != null && { serial_number_limit: settings.serial_number_limit }),
-        ...(settings?.response_deadline && {
-            response_deadline: settings.response_deadline.toISOString().slice(0, 10),
+        ...(settings?.date_limit && {
+            date_limit: settings.date_limit.toISOString().slice(0, 10),
         }),
         setting_password_protect_form:
             rows.find((row) => row.name === PipelineProjectSettingType.PASSWORD_PROTECT_FORM)?.password ?? null,

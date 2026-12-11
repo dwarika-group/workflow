@@ -1,6 +1,7 @@
+import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useState, useCallback, useRef, useEffect, useMemo, startTransition } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { useAuthContext } from 'providers/AuthProvider';
+import { useAuthContext, useModulePermission } from 'providers/AuthProvider';
 import { clearLeaderboardCache } from 'features/performance/leaderboard/service/Leaderboard.cache';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { jsonEqual, replaceByIdStable } from 'utils/pagination';
@@ -22,7 +23,9 @@ import type {
 
 export function useEmployeeViewModel(): EmployeeContextValue {
     const { user, updateUser } = useAuthContext();
+    const { canRead: canReadEmployees } = useModulePermission('EMPLOYEES');
     const employeeId = user?.id ?? null;
+    const reconnectTick = useSocketReconnectTick();
     const [employees, setEmployeeState] = useState<Employee[]>([]);
     const setEmployees = useCallback<Dispatch<SetStateAction<Employee[]>>>((action) => {
         setEmployeeState((previous) =>
@@ -34,6 +37,7 @@ export function useEmployeeViewModel(): EmployeeContextValue {
     const hasFreshDataRef = useRef(false);
     const updateHandlersRef = useRef<Set<EmployeeUpdateHandler>>(new Set());
     const sessionHandlersRef = useRef<Set<SessionInvalidatedHandler>>(new Set());
+    const profileRequests = useRef(new Map<string, symbol>());
     const latestAvatarUrlsRef = useRef<Map<string, string>>(new Map());
 
     useEffect(() => {
@@ -106,7 +110,15 @@ export function useEmployeeViewModel(): EmployeeContextValue {
                 .then((list) => {
                     if (cancelled) return;
                     hasFreshDataRef.current = true;
-                    startTransition(() => setEmployees((prev) => replaceByIdStable(prev, list, jsonEqual)));
+                    startTransition(() =>
+                        setEmployees((prev) =>
+                            replaceByIdStable(
+                                prev,
+                                [...list, ...prev.filter(({ is_pending }) => is_pending)],
+                                jsonEqual,
+                            ),
+                        ),
+                    );
                     void reconcileCachedEmployees(employeeId, list);
                     list.forEach((e) => {
                         if (e.avatar_url) void fetchProtectedBlob(e.avatar_url, employeeId);
@@ -122,7 +134,7 @@ export function useEmployeeViewModel(): EmployeeContextValue {
             cancelled = true;
             clearTimeout(retryTimer);
         };
-    }, [employeeId, setEmployees]);
+    }, [employeeId, setEmployees, reconnectTick]);
 
     const applyCreatedEmployee = useCallback(
         (mapped: Employee) => {
@@ -190,10 +202,36 @@ export function useEmployeeViewModel(): EmployeeContextValue {
         [updateUser, setEmployees],
     );
 
+    const refreshSearchProfile = useCallback(
+        (id: string) => {
+            if (!canReadEmployees) return;
+            const owner = employeeIdRef.current;
+            const request = Symbol();
+            profileRequests.current.set(id, request);
+            void EmployeeService.getEmployee(id, true)
+                .then((employee) => {
+                    if (employeeIdRef.current !== owner || profileRequests.current.get(id) !== request) return;
+                    const { birth_date, nationality, religion, marital_status } = employee;
+                    patchEmployee(id, { birth_date, nationality, religion, marital_status });
+                })
+                .catch(() => {})
+                .finally(() => {
+                    if (profileRequests.current.get(id) === request) profileRequests.current.delete(id);
+                });
+        },
+        [canReadEmployees, patchEmployee],
+    );
+
     useSocketEvents(
         {
-            'employees:create': ({ employee }) => applyCreatedEmployee(fromSocketEmployee(employee)),
-            'employees:modify': ({ employee }) => applyUpdatedEmployee(fromSocketEmployee(employee)),
+            'employees:create': ({ employee, profile_changed }) => {
+                applyCreatedEmployee(fromSocketEmployee(employee));
+                if (profile_changed) refreshSearchProfile(employee.id);
+            },
+            'employees:modify': ({ employee, profile_changed }) => {
+                applyUpdatedEmployee(fromSocketEmployee(employee));
+                if (profile_changed) refreshSearchProfile(employee.id);
+            },
             'employees:activity': ({ employees: updates }) => {
                 if (!employeeIdRef.current) return;
                 setEmployees((prev) => applyEmployeeActivities(prev, updates));
@@ -215,7 +253,7 @@ export function useEmployeeViewModel(): EmployeeContextValue {
                 sessionHandlersRef.current.forEach((h) => h());
             },
         },
-        [applyCreatedEmployee, applyUpdatedEmployee, setEmployees],
+        [applyCreatedEmployee, applyUpdatedEmployee, refreshSearchProfile, setEmployees],
     );
 
     const employeesById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);

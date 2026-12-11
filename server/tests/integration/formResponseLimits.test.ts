@@ -31,7 +31,7 @@ const setup = async () => {
     return {
         projectId: project.id,
         blueprintId: blueprint.id,
-        setLimits: (patch: { serial_number_limit?: number | null; response_deadline?: string | null }) =>
+        setLimits: (patch: { serial_number_limit?: number | null; date_limit?: string | null }) =>
             upsertProjectFormSetting(project.id, blueprint.id, {
                 setting_internal_form_enabled: true,
                 setting_external_form_enabled: true,
@@ -76,24 +76,22 @@ describe('Timeline form response limits', () => {
         );
     });
 
-    it('rejects a past deadline when saving and closes both forms once a stored deadline has passed', async () => {
+    it('rejects a past date limit when saving and closes both forms once a stored date limit has passed', async () => {
         const { projectId, blueprintId, setLimits } = await setup();
-        await expect(setLimits({ response_deadline: '2000-01-01' })).rejects.toThrow(
-            'Choose a future response deadline.',
-        );
-        await setLimits({ response_deadline: '2099-12-31', serial_number_limit: 1000 });
+        await expect(setLimits({ date_limit: '2000-01-01' })).rejects.toThrow('Choose a future date limit.');
+        await setLimits({ date_limit: '2099-12-31', serial_number_limit: 1000 });
         await prisma.pipelineProjectSetting.updateMany({
             where: { project_id: projectId, blueprint_id: blueprintId, name: 'INTERNAL_FORM_ENABLED' },
-            data: { response_deadline: new Date('2000-01-01T00:00:00Z') },
+            data: { date_limit: new Date('2000-01-01T00:00:00Z') },
         });
 
         expect(await fetchPublicForm(projectId, blueprintId)).toMatchObject({
-            response_limit_message: 'Form response deadline has passed.',
+            response_limit_message: 'Form date limit has passed.',
         });
         await expect(requireAuthenticatedFormEntry(projectId, blueprintId, null)).rejects.toThrow(
-            'deadline has passed',
+            'date limit has passed',
         );
-        await setLimits({ response_deadline: null });
+        await setLimits({ date_limit: null });
         expect(await fetchPublicForm(projectId, blueprintId)).toMatchObject({ form: expect.any(Array) });
     });
 

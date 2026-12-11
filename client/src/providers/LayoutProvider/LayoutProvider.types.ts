@@ -41,6 +41,7 @@ export interface AppBarContextValue {
     setFiltersPersistent: (persistent: boolean) => void;
     setYearDisabled: (disabled: boolean) => void;
     setFilterScope: (scope?: SearchHistoryModule) => void;
+    setOrderToggle: (value: OrderToggleVisibility) => void;
     setOrderDisabled: (disabled: boolean) => void;
     setFilters: (filters: SearchFilters) => void;
     registerModuleSearch: (pageId: ModuleId, config: ModuleSearchConfig) => void;

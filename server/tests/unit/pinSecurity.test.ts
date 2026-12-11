@@ -761,17 +761,29 @@ describe('authenticated self PIN HTTP routes', () => {
         expect(fake.values.get('pin:attempts:self')).toBe('1');
     });
 
-    it('returns current PIN metadata on session refresh even when cached auth metadata is stale', async () => {
+    it('returns only the employee ID on session refresh and reads current PIN metadata from the employee API', async () => {
+        const { readSessionEmployee } = await import('modules/employees/employees.service');
         const refresh = await request('/token/refresh', {});
         expect(refresh.response.status).toBe(200);
-        expect(refresh.body.data.employee).toMatchObject({
+        expect(refresh.body.data).toMatchObject({ employee_id: 'self' });
+        expect(refresh.body.data).not.toHaveProperty('employee');
+        const account = {
+            id: 'self',
+            name: 'Employee',
+            phone: '1234567890',
+            phone_code: '+91',
+            designation: '',
+            is_owner: false,
+            note: '',
+            activity: { status: 'OFFLINE' as const, expires_at: null },
+        };
+        await expect(readSessionEmployee(account)).resolves.toMatchObject({
             locked_at: initialVersion.toISOString(),
         });
         fake.employee!.pin_hash = null;
-        const afterRemoval = await request('/token/refresh', {});
-        expect(afterRemoval.response.status).toBe(200);
-        expect(afterRemoval.body.data.employee).not.toHaveProperty('locked_at');
-        expect(afterRemoval.body.data.employee).not.toHaveProperty('pin_enabled');
+        const afterRemoval = await readSessionEmployee(account);
+        expect(afterRemoval).not.toHaveProperty('locked_at');
+        expect(afterRemoval).not.toHaveProperty('pin_enabled');
         const encoded = JSON.stringify(refresh.body);
         expect(encoded).not.toContain('pin_hash');
         expect(encoded).not.toContain(initialHash);

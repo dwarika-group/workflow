@@ -20,7 +20,11 @@ const GENERAL_SETTINGS = [
 ] as const;
 
 export function parseEmployeeSearch(query: string) {
-    let remaining = query.toLowerCase();
+    const quoted: string[] = [];
+    let remaining = query.toLowerCase().replace(/"[^"]*(?:"|$)/g, (phrase) => {
+        quoted.push(phrase);
+        return ' ';
+    });
     const count = remaining.match(
         /\b(?:permission\s+count|permissions?)\s*[:=]?\s*(\d+)\b|\b(?:has\s+)?(\d+)\s+permissions?\b/,
     );
@@ -37,7 +41,7 @@ export function parseEmployeeSearch(query: string) {
     const enabledSettings = GENERAL_SETTINGS.filter(({ term }) => new RegExp(`\\b${term}\\b`).test(remaining));
     for (const { term } of enabledSettings) remaining = remaining.replace(term, ' ');
 
-    const keywords = searchKeywords(remaining);
+    const keywords = searchKeywords([remaining, ...quoted].join(' '));
     const presence = keywords
         .map((word) => word.toUpperCase())
         .filter((word): word is ActivityStatus => PRESENCE_TERMS.has(word));

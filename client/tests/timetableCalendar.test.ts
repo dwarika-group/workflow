@@ -6,7 +6,7 @@ import {
     getAvailableRangeDates,
     MAX_TIMETABLE_DATES,
 } from 'features/timetables/shared/dialog/DateStatusRows/DateStatusRows.model';
-import { matchesTimetableDate } from 'features/timetables/shared/utility/timetableSearch';
+import { filterTimetableLeaves, matchesTimetableDate } from 'features/timetables/shared/utility/timetableSearch';
 import { getVisibleWeekDays } from 'features/timetables/weeks/record/WeeksItemRecord.model';
 import type { WeekSchedule } from 'features/timetables/shared/utility/types';
 
@@ -84,4 +84,18 @@ describe('timetable search', () => {
         expect(getVisibleWeekDays(schedule, 'day 1 close').map(({ key }) => key)).toEqual([0]);
         expect(getVisibleWeekDays(schedule, 'saturday half day').map(({ key }) => key)).toEqual([6]);
     });
+});
+
+it('uses the same quoted, date and people search for both leave views', () => {
+    const leaves = [
+        { id: '1', employee_id: 'a', note: 'Night shift', date: '2026-02-04', status: 'ON_DUTY' as const },
+        { id: '2', employee_id: 'a', note: 'Night duty shift', date: '2026-02-04', status: 'ON_DUTY' as const },
+        { id: '3', employee_id: 'a', note: 'Night shift', date: '2027-02-04', status: 'ON_DUTY' as const },
+    ];
+    const findEmployee = () => ({ name: 'John Doe', designation: 'Supervisor', department: 'Operations' });
+    expect(
+        filterTimetableLeaves(leaves, '"night shift" operations wednesday 02 2026', 0, 'NEWEST', findEmployee),
+    ).toEqual([leaves[0]]);
+    expect(filterTimetableLeaves(leaves, 'john "night shift', 2027, 'NEWEST', findEmployee)).toEqual([leaves[2]]);
+    expect(filterTimetableLeaves(leaves, '"" night shift', 0, 'OLDEST', findEmployee)).toEqual(leaves);
 });

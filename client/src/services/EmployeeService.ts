@@ -62,6 +62,11 @@ export interface RestoreEmployeePayload {
 }
 
 export interface ServerListItem {
+    created_at?: string;
+    birth_date?: string | null;
+    nationality?: Nationality | null;
+    religion?: Religion | null;
+    marital_status?: MaritalStatus | null;
     id: string;
     is_owner: boolean;
     is_deleted: boolean;
@@ -173,6 +178,7 @@ function mapAccount(a: ServerAccount): NonNullable<Employee['accounts']>[number]
 export function fromSocketEmployee(emp: SocketEmployee): Employee {
     return {
         id: emp.id,
+        ...(emp.created_at ? { registered_on: emp.created_at } : {}),
         is_owner: emp.is_owner ?? false,
         is_deleted: emp.is_deleted ?? false,
         name: emp.name ?? '',
@@ -196,7 +202,7 @@ export function fromSocketEmployee(emp: SocketEmployee): Employee {
 function fromServer(row: ServerDetailItem): Employee & { is_detailed: true };
 function fromServer(row: ServerListItem): Employee;
 function fromServer(row: ServerListItem | ServerDetailItem): Employee {
-    const isDetail = 'birth_date' in row;
+    const isDetail = 'records' in row;
     const detail = row as ServerDetailItem;
 
     return {
@@ -211,6 +217,11 @@ function fromServer(row: ServerListItem | ServerDetailItem): Employee {
         department: row.department || undefined,
         avatar_url: row.avatar_url ?? undefined,
         activity: row.activity,
+        ...(row.created_at ? { registered_on: row.created_at } : {}),
+        birth_date: row.birth_date ?? undefined,
+        nationality: row.nationality ?? undefined,
+        religion: row.religion ?? undefined,
+        marital_status: row.marital_status ?? undefined,
         start_time: row.start_time ?? '',
         working_hours: row.working_hours ?? 9,
         break_duration: row.break_duration ?? 60,
@@ -220,14 +231,10 @@ function fromServer(row: ServerListItem | ServerDetailItem): Employee {
         permissions: mapPermissions(row.permissions ?? []),
         ...(isDetail && {
             is_detailed: true as const,
-            birth_date: detail.birth_date ?? undefined,
-            marital_status: detail.marital_status ?? undefined,
             members: detail.members.map(mapMember),
             addresses: detail.addresses.map(mapAddress),
             accounts: detail.accounts.map(mapAccount),
             records: detail.records.map(mapRecord),
-            nationality: detail.nationality ?? undefined,
-            religion: detail.religion ?? undefined,
             setting_birthday_wish: detail.setting_birthday_wish,
             setting_generate_attendance: detail.setting_generate_attendance,
             setting_task_reminders: detail.setting_task_reminders ?? true,
@@ -294,16 +301,13 @@ export const EmployeeService = {
         page = 1,
         status = 'active',
         order = 'NEWEST',
-        year,
     }: {
         q: string;
         page?: number;
         status?: 'active' | 'deleted' | 'all';
         order?: 'NEWEST' | 'OLDEST';
-        year?: number;
     }): Promise<{ employees: Employee[]; pagination: SearchPage['pagination'] }> {
         const params = new URLSearchParams({ q, page: String(page), status, order });
-        if (year) params.set('year', String(year));
         const res = await api.get<SearchPage>(`${endpointPath(ApiEndpoint.employee.search)}?${params}`);
         if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
         return {
@@ -312,12 +316,16 @@ export const EmployeeService = {
         };
     },
 
-    async getList(): Promise<Employee[]> {
+    async getList(year?: number | 'Throughout'): Promise<Employee[]> {
         let page = 1;
         const all: Employee[] = [];
         while (true) {
-            const res = await api.get<ListPage>(`${endpointPath(ApiEndpoint.employee.getList)}?page=${page}`);
-            if (!res.success || !res.data) break;
+            const params = new URLSearchParams({
+                page: String(page),
+                ...(year === undefined ? {} : { year: String(year) }),
+            });
+            const res = await api.get<ListPage>(`${endpointPath(ApiEndpoint.employee.getList)}?${params}`);
+            if (!res.success || !res.data) throwOnFailure(res, 'Failed to load employees');
             for (const e of res.data.employees) all.push(fromServer(e as ServerListItem));
             if (!res.data.pagination.has_next) break;
             page++;
@@ -325,8 +333,12 @@ export const EmployeeService = {
         return all;
     },
 
-    async getEmployee(id: string): Promise<Employee> {
-        const res = await apiCall<ServerDetailItem>(ApiEndpoint.employee.getEmployee, { params: { id } });
+    async getEmployee(id: string, passive = false): Promise<Employee> {
+        const res = passive
+            ? await api.get<ServerDetailItem>(endpointPath(ApiEndpoint.employee.getEmployee, { id }), true, {
+                  'X-Activity': 'passive',
+              })
+            : await apiCall<ServerDetailItem>(ApiEndpoint.employee.getEmployee, { params: { id } });
         if (!res.success || !res.data) throwOnFailure(res, 'Employee not found');
         return fromServer(res.data);
     },

@@ -1,7 +1,7 @@
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { withoutRemovedAttachments, withoutRemovedFormFiles } from 'features/chainlists/shared/utility/removedFiles';
-import { chainlistDateTokens } from '@shared/chainlist-search';
+import { chainlistDateSearchFields } from '@shared/chainlist-search';
 import { getDisabledResolutions } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import type { WorkspaceTask } from './WorkspaceView.types';
 
@@ -35,8 +35,8 @@ export function matchesWorkspaceSearch(
         task.step_name,
         task.project_name,
         task.blueprint_name,
-        chainlistDateTokens(planned_at, import.meta.env.VITE_TIMEZONE),
-        chainlistDateTokens(task.row_created_at, import.meta.env.VITE_TIMEZONE),
+        ...chainlistDateSearchFields(planned_at, import.meta.env.VITE_TIMEZONE),
+        ...chainlistDateSearchFields(task.row_created_at, import.meta.env.VITE_TIMEZONE),
         task.remarks,
         people,
         `${count} ${unit.name}${count === 1 ? '' : 's'}`,

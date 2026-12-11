@@ -26,7 +26,11 @@ import type { SocketWeek } from 'services/socketClient';
 import type { WeekDay, DayStatus, ClosureItem, CustomTimetable } from 'features/timetables/shared/utility/types';
 import { readTabId } from 'utils/tabs';
 import { getVisibleWeekDays } from 'features/timetables/weeks/record/WeeksItemRecord.model';
-import { matchesTimetableDate, UNKNOWN_TIMETABLE_EMPLOYEE } from 'features/timetables/shared/utility/timetableSearch';
+import {
+    filterTimetableLeaves,
+    matchesTimetableDate,
+    UNKNOWN_TIMETABLE_EMPLOYEE,
+} from 'features/timetables/shared/utility/timetableSearch';
 import { TABS, toClosureDialogData } from './TimetableLayout.model';
 import type { ClosureDialogView, LeaveDialogView } from './TimetableLayout.types';
 import { failureMessage } from 'services/apiClient';
@@ -70,8 +74,7 @@ export function useTimetableLayoutViewModel() {
     if (page === 'TIMETABLES')
         register({
             searchEnabled: true,
-            filtersEnabled: tab !== 'WEEKS',
-            yearDisabled: true,
+            orderToggle: true,
             hint: activeTabConfig.hint,
         });
     const [customDialogOpen, setCustomDialogOpen] = useState(false);
@@ -109,7 +112,7 @@ export function useTimetableLayoutViewModel() {
 
     useEffect(() => {
         if (page !== 'TIMETABLES') return;
-        setEnabled(tab !== 'WEEKS' ? { filter: { year: false } } : { filter: false });
+        setEnabled({ filter: false });
         setHintText(activeTabConfig.hint);
         setHistorySource(tab);
         return () => setHistorySource(null);
@@ -131,18 +134,18 @@ export function useTimetableLayoutViewModel() {
 
     const filteredHolidays = useMemo(() => {
         const keywords = searchKeywords(query);
-        const filtered = keywords.length
-            ? holidays.filter((h) => matchesTimetableDate(keywords, h, h.name))
-            : [...holidays];
+        const base = holidays.filter((item) => !filters.year || item.date.startsWith(`${filters.year}-`));
+        const filtered = keywords.length ? base.filter((h) => matchesTimetableDate(keywords, h, h.name)) : base;
         return filtered.sort((a, b) =>
             filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
         );
-    }, [holidays, query, filters.order]);
+    }, [holidays, query, filters.order, filters.year]);
 
     const filteredClosures = useMemo(() => {
         const keywords = searchKeywords(query);
+        const base = closures.filter((item) => !filters.year || item.date.startsWith(`${filters.year}-`));
         const filtered = keywords.length
-            ? closures.filter((closure) => {
+            ? base.filter((closure) => {
                   const employee = closure.employee_id ? getEmployeeById(closure.employee_id) : undefined;
                   return matchesTimetableDate(
                       keywords,
@@ -151,34 +154,19 @@ export function useTimetableLayoutViewModel() {
                       closure.employee_id ?? UNKNOWN_TIMETABLE_EMPLOYEE,
                       employee?.name,
                       employee?.designation,
-                  );
-              })
-            : [...closures];
-        return filtered.sort((a, b) =>
-            filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
-        );
-    }, [closures, query, filters.order, getEmployeeById]);
-
-    const filteredLeaves = useMemo(() => {
-        const keywords = searchKeywords(query);
-        const filtered = keywords.length
-            ? leaves.filter((l) => {
-                  const employee = getEmployeeById(l.employee_id);
-                  return matchesTimetableDate(
-                      keywords,
-                      l,
-                      l.note,
-                      l.employee_id,
-                      employee?.name,
-                      employee?.designation,
                       employee?.department,
                   );
               })
-            : [...leaves];
+            : base;
         return filtered.sort((a, b) =>
             filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
         );
-    }, [leaves, query, filters.order, getEmployeeById]);
+    }, [closures, query, filters.order, filters.year, getEmployeeById]);
+
+    const filteredLeaves = useMemo(
+        () => filterTimetableLeaves(leaves, query, filters.year, filters.order, getEmployeeById),
+        [leaves, query, filters.year, filters.order, getEmployeeById],
+    );
 
     const handleModifyHoliday = useCallback(
         (id: string) => {
@@ -597,6 +585,7 @@ export function useTimetableLayoutViewModel() {
         weekSchedule,
         pendingClosureAddIds: pendingClosureAdd.ids,
         pendingWeekIds: pendingWeek.ids,
+        weekDescending: filters.order === 'NEWEST',
         pendingHolidayIds: pendingHoliday.ids,
         customDialogOpen,
         setCustomDialogOpen,

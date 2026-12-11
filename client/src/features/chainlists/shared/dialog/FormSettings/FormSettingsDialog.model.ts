@@ -45,7 +45,7 @@ export const isFormSettingEdited = (draft: ChainlistFormSetting, baseline: Chain
     draft.setting_external_form_enabled !== baseline.setting_external_form_enabled ||
     formPasswordOf(draft) !== formPasswordOf(baseline) ||
     (draft.serial_number_limit ?? null) !== (baseline.serial_number_limit ?? null) ||
-    (draft.response_deadline ?? null) !== (baseline.response_deadline ?? null);
+    (draft.date_limit ?? null) !== (baseline.date_limit ?? null);
 
 export const rebaseFormSetting = (
     draft: ChainlistFormSetting,
@@ -57,8 +57,8 @@ export const rebaseFormSetting = (
     ...(incoming.serial_number_limit !== undefined || draft.serial_number_limit !== undefined
         ? { serial_number_limit: keepEditOrTake('serial_number_limit', draft, previous, incoming) }
         : {}),
-    ...(incoming.response_deadline !== undefined || draft.response_deadline !== undefined
-        ? { response_deadline: keepEditOrTake('response_deadline', draft, previous, incoming) }
+    ...(incoming.date_limit !== undefined || draft.date_limit !== undefined
+        ? { date_limit: keepEditOrTake('date_limit', draft, previous, incoming) }
         : {}),
     setting_password_protect_form:
         formPasswordOf(draft) === formPasswordOf(previous) ? formPasswordOf(incoming) : formPasswordOf(draft),

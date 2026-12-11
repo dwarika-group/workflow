@@ -78,10 +78,10 @@ export function useTimelineFormSettings({
                 (formSetting.serial_number_limit ?? null) === (previous.serial_number_limit ?? null)
                     ? undefined
                     : (formSetting.serial_number_limit ?? null),
-            response_deadline:
-                (formSetting.response_deadline ?? null) === (previous.response_deadline ?? null)
+            date_limit:
+                (formSetting.date_limit ?? null) === (previous.date_limit ?? null)
                     ? undefined
-                    : (formSetting.response_deadline ?? null),
+                    : (formSetting.date_limit ?? null),
         };
         const clearPreview = pipelinePreviewStore.stage(user?.id, {
             kind: 'formSetting',

@@ -9,6 +9,7 @@ import type { PinRemoval } from './PinService';
 
 export interface SocketEmployee {
     id: string;
+    created_at?: string;
     is_owner: boolean;
     is_deleted?: boolean;
     name: string;
@@ -255,8 +256,8 @@ export interface ServerToClientEvents {
     'attendance:device:modify': (data: { id: string }) => void;
     'attendance:device:remove': (data: { id: string }) => void;
     'employees:note:modify': (data: { content: string }) => void;
-    'employees:create': (data: { employee: SocketEmployee }) => void;
-    'employees:modify': (data: { employee: SocketEmployee }) => void;
+    'employees:create': (data: { employee: SocketEmployee; profile_changed?: boolean }) => void;
+    'employees:modify': (data: { employee: SocketEmployee; profile_changed?: boolean }) => void;
     'employees:activity': (data: { employees: EmployeeActivityUpdate[] }) => void;
     'employees:deactivate': (data: { id: string }) => void;
     'employees:reactivate': (data: { id: string }) => void;
@@ -306,7 +307,7 @@ export interface ServerToClientEvents {
         setting_external_form_enabled: boolean;
         setting_password_protect_form?: string | null;
         serial_number_limit?: number | null;
-        response_deadline?: string | null;
+        date_limit?: string | null;
     }) => void;
     'chainlists:timeline:row:create': (data: {
         project_id: string;

@@ -23,7 +23,7 @@ export async function getCachedBaseDiscredits(
         DISCREDITS_STORE,
         baseDiscreditKey(deducteeId, order),
     );
-    return record?.rows.filter((item) => !!item.deductor_id && !!item.deductee_id);
+    return record?.rows.filter((item) => !!item.deductor_id && !!item.deductee_id && !item.id.startsWith('temp_'));
 }
 
 export async function cacheBaseDiscredits(
@@ -34,6 +34,6 @@ export async function cacheBaseDiscredits(
 ): Promise<void> {
     await putRecord<DiscreditBucketRecord>(ownerId, DISCREDITS_STORE, {
         id: baseDiscreditKey(deducteeId, order),
-        rows,
+        rows: rows.filter(({ id }) => !id.startsWith('temp_')),
     });
 }

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import {
     listEmployees,
+    readSessionEmployee,
     searchEmployees,
     read,
     createEmployee,
@@ -18,7 +19,8 @@ import { resolveAttachmentFile, resolveEmployeeRecordFile } from './employees.st
 import type { ReadAttachmentType } from './employees.storage';
 import { sendSuccess } from 'util/response.util';
 import { sendStoredFile } from 'util/file.util';
-import { parsePage } from 'util/list.util';
+import { resolvePermissions } from 'util/user.util';
+import type { ListQuery } from './employees.validation';
 import { emitToAll, emitToUser } from 'core/emitter';
 import type {
     EmployeeParam,
@@ -32,15 +34,28 @@ import type {
     RecordFileParam,
 } from './employees.types';
 
+export const showSessionEmployee = async (req: Request, res: Response) => {
+    return sendSuccess(res)
+        .data({ employee: await readSessionEmployee(req.user!) })
+        .send();
+};
+
 export const list = async (req: Request, res: Response) => {
-    const page = parsePage(req.query.page);
-    const result = await listEmployees(page);
-    return sendSuccess(res).data(result).send();
+    const { page, year } = req.query as unknown as ListQuery;
+    const result = await listEmployees(page, year);
+    const permissions = await resolvePermissions(req.user!.id);
+    if (permissions.some(({ module }) => module === 'EMPLOYEES')) return sendSuccess(res).data(result).send();
+    const employees = result.employees.map(
+        ({ birth_date, nationality, religion, marital_status, ...employee }) => employee,
+    );
+    return sendSuccess(res)
+        .data({ ...result, employees })
+        .send();
 };
 
 export const search = async (req: Request, res: Response) => {
-    const { q, page, status, order, year } = req.query as unknown as SearchQuery;
-    const result = await searchEmployees(q, page, status, order, year ?? null);
+    const { q, page, status, order } = req.query as unknown as SearchQuery;
+    const result = await searchEmployees(q, page, status, order);
     return sendSuccess(res).data(result).send();
 };
 
@@ -52,14 +67,14 @@ export const show = async (req: Request, res: Response) => {
 
 export const create = async (req: Request, res: Response) => {
     const { employee, socketEmployee } = await createEmployee(req.body as CreateBody, req.user!.is_owner);
-    emitToAll('employees:create', { employee: socketEmployee });
+    emitToAll('employees:create', { employee: socketEmployee, profile_changed: true });
     return sendSuccess(res).message('Employee created.').data(employee).code(201).send();
 };
 
 export const update = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;
     const { employee, socketEmployee } = await updateEmployee(id, req.body as UpdateBody, req.user!.is_owner);
-    emitToAll('employees:modify', { employee: socketEmployee });
+    emitToAll('employees:modify', { employee: socketEmployee, profile_changed: true });
     return sendSuccess(res).message('Employee updated.').data(employee).send();
 };
 

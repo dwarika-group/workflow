@@ -6,7 +6,7 @@ import { emitPerformanceEvent } from 'modules/performance/performance.socket';
 import { err } from 'util/errors.util';
 import { toZonedUTCDay, fromZonedWallClock } from 'util/timezone.util';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'util/checklistSearch';
-import { chainlistDateTokens } from 'util/chainlistSearch';
+import { chainlistDateSearchFields } from 'util/chainlistSearch';
 import { PERFORMANCE_TIME_ZONE } from 'modules/performance/performance.constants';
 import { isChainlistTaskLate, isChecklistTaskLate } from 'modules/performance/performance.model';
 import { invalidatePerformanceList, loadPerformanceList } from 'modules/performance/performance.list';
@@ -88,7 +88,7 @@ export const listDisputes = async (
                     row.status,
                     row.serial_number,
                     row.step_number,
-                    chainlistDateTokens(row.planned_at, PERFORMANCE_TIME_ZONE),
+                    ...chainlistDateSearchFields(row.planned_at, PERFORMANCE_TIME_ZONE),
                     shortDate.format(row.planned_at).replace(',', ''),
                     byId.get(row.doer_id),
                     byId.get(employeeId),

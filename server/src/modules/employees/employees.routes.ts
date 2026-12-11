@@ -9,6 +9,7 @@ import {
     list,
     search,
     show,
+    showSessionEmployee,
     create,
     update,
     deactivate,
@@ -33,6 +34,7 @@ import {
     iRecordParam,
     iRecordFileParam,
     iSearch,
+    iList,
 } from './employees.validation';
 import { attachmentUpload } from 'middleware/upload.middleware';
 
@@ -42,7 +44,9 @@ const ownOrRead = (req: Request, res: Response, next: NextFunction) =>
 
 router.use([csrf, access]);
 
-router.get('/list', list);
+router.get('/list', list, [validate(iList)]);
+
+router.get('/me/show', showSessionEmployee);
 
 router.get('/:employee_id/show', show, [validate(iEmployeeParam), ownOrRead]);
 

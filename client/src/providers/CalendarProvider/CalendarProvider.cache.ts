@@ -50,17 +50,10 @@ export async function reconcileCachedTimetable<T extends TimetableEntity & { id:
     employeeId: string,
     kind: TimetableKind,
     items: T[],
-    year?: number,
 ): Promise<void> {
-    const inScope =
-        year === undefined
-            ? undefined
-            : (existing: TimetableRecord<T>) =>
-                  'date' in existing && String((existing as { date?: string }).date).startsWith(`${year}-`);
     await reconcileRecords<TimetableRecord<T>>(
         employeeId,
         TIMETABLE_STORE[kind],
         items as unknown as Array<Partial<TimetableRecord<T>> & { id: string }>,
-        inScope,
     );
 }

@@ -1,7 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
-import { getAllRecords, mergeRecords, reconcileRecords } from 'services/indexedDb';
+import { getAllRecords, mergeRecords, putRecord, reconcileRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
+import {
+    cacheTimetableItem,
+    getCachedTimetable,
+    reconcileCachedTimetable,
+} from 'providers/CalendarProvider/CalendarProvider.cache';
 
 const STORE: IndexedDbStore = 'DataEmployees';
 const OWNER = 'owner-1';
@@ -47,17 +52,27 @@ describe('mergeRecords', () => {
 
 describe('reconcileRecords', () => {
     it('drops cached records the response no longer contains', async () => {
-        await seed([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]);
+        await seed([
+            { id: 'a', name: 'A' },
+            { id: 'b', name: 'B' },
+            { id: 'c', name: 'C' },
+        ]);
         expect(await idsIn()).toEqual(['a', 'b', 'c']);
 
-        await reconcileRecords<Row>(OWNER, STORE, [{ id: 'a', name: 'A' }, { id: 'c', name: 'C' }]);
+        await reconcileRecords<Row>(OWNER, STORE, [
+            { id: 'a', name: 'A' },
+            { id: 'c', name: 'C' },
+        ]);
 
         expect(await idsIn()).toEqual(['a', 'c']);
     });
 
     it('inserts records the cache did not have', async () => {
         await seed([{ id: 'a', name: 'A' }]);
-        await reconcileRecords<Row>(OWNER, STORE, [{ id: 'a', name: 'A' }, { id: 'z', name: 'Z' }]);
+        await reconcileRecords<Row>(OWNER, STORE, [
+            { id: 'a', name: 'A' },
+            { id: 'z', name: 'Z' },
+        ]);
         expect(await idsIn()).toEqual(['a', 'z']);
     });
 
@@ -133,4 +148,37 @@ describe('replaceByIdStable', () => {
         const out = replaceByIdStable([kept], [{ id: 'a', n: 1 }], eq);
         expect(out[0]).toBe(kept);
     });
+});
+
+it('reconciles the timetable registry across years, including a missed withdrawal', async () => {
+    const closure = {
+        id: 'closure-current',
+        date: '2026-12-10',
+        employee_id: 'employee',
+        status: 'CLOSED' as const,
+        note: 'Office closed',
+    };
+    const withdrawn = { ...closure, id: 'closure-withdrawn', date: '2027-01-15' };
+    const future = { ...closure, id: 'closure-future', date: '2028-01-10' };
+    await cacheTimetableItem(OWNER, 'closure', closure);
+    await cacheTimetableItem(OWNER, 'closure', withdrawn);
+    await reconcileCachedTimetable(OWNER, 'closure', [closure, future]);
+    const cached = await getCachedTimetable(OWNER, 'closure');
+    expect(cached).toHaveLength(2);
+    expect(cached).toEqual(expect.arrayContaining([closure, future]));
+});
+
+it('never restores undo previews from the entity stores', async () => {
+    const stores = [
+        'DataChecklistRepeating',
+        'DataChainlistTimeline',
+        'DataPerformanceDiscredits',
+        'DataPipelineRepeating',
+    ] as const;
+    for (const store of stores) {
+        await putRecord<Row>(OWNER, store, { id: 'temp_put' });
+        await mergeRecords<Row>(OWNER, store, [{ id: 'temp_merge' }]);
+        await reconcileRecords<Row>(OWNER, store, [{ id: 'confirmed' }, { id: 'temp_snapshot' }]);
+        expect((await getAllRecords<Row>(OWNER, store)).map(({ id }) => id)).toEqual(['confirmed']);
+    }
 });

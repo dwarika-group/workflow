@@ -127,7 +127,7 @@ const guides: GuideDefinition[] = [
             'Add remarks to Checklist tasks, search for phrases, sort tasks from the search bar, and get clearer assignment alerts.',
         date: null,
         file: 'release-6.md',
-        changes: 45,
+        changes: 49,
         type: 'changelog',
     },
     {

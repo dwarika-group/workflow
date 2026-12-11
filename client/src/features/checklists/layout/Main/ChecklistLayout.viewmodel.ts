@@ -738,7 +738,9 @@ export function useChecklistLayoutViewModel() {
                 return;
             }
         }
-        const tempIds = occurrences.map(() => `temp_${Date.now()}_${Math.random()}`);
+        const tempIds = (tabKind !== 'repeating' || plannedAt === today ? occurrences : []).map(
+            () => `temp_${Date.now()}_${Math.random()}`,
+        );
 
         if (tabKind === 'unplanned' || tabKind === 'repeating') {
             if (tabKind === 'unplanned') {
@@ -757,7 +759,7 @@ export function useChecklistLayoutViewModel() {
                 pendingTempUnplannedRef.current.push(...tempIds);
                 if (employeeIdRef.current)
                     void cacheChecklistItems(employeeIdRef.current, 'unplanned', optimisticItems);
-            } else {
+            } else if (tempIds.length > 0) {
                 const ruleIds = requests.map(() => `temp_recurring_${Date.now()}_${Math.random()}`);
                 const optimisticItems: RepeatingTaskData[] = occurrences.map((occurrence, i) => ({
                     kind: 'repeating',
@@ -811,7 +813,7 @@ export function useChecklistLayoutViewModel() {
             onCommit: () => {
                 return ChecklistService.create(requests)
                     .then(() => {
-                        if (reportedPastDate) removeTemps();
+                        if (reportedPastDate || tabKind === 'repeating') removeTemps();
                         if (tabKind === 'repeating') void loadRepeating(1, false);
                     })
                     .catch((err) => {
@@ -977,7 +979,8 @@ export function useChecklistLayoutViewModel() {
             snapshot.searched.unplanned ??
             snapshot.searched.delegated ??
             snapshot.searched.repeating;
-        if (task) setRemarksDraft({ key: ++remarksDialogKey.current, task, type: payload.type });
+        if (task && !task.id.startsWith('temp_'))
+            setRemarksDraft({ key: ++remarksDialogKey.current, task, type: payload.type });
     };
 
     const saveRemarks = (draft: ChecklistRemarksDraft, values: NonNullable<ChecklistRemarksDraft['values']>) => {
@@ -985,7 +988,7 @@ export function useChecklistLayoutViewModel() {
             type,
             task: { id },
         } = draft;
-        if (type === 'postpone' && !values.date) return;
+        if (id.startsWith('temp_') || (type === 'postpone' && !values.date)) return;
         const snapshot = snapshotTask(id);
         const remarks = values.remarks.trim();
         const changedRemarks = remarks !== (draft.task.remarks ?? '');

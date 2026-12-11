@@ -201,7 +201,7 @@ export default function AttendanceLayout() {
                         initialData={leaveDialogInitialData}
                         singleRow={leaveModifyId !== null}
                         forceEnable={leaveForceEnable}
-                        lockEmployee={!canWrite || writeLocked}
+                        lockEmployee
                         defaultEmployeeId={selfEmployee?.id}
                         closedWeekdays={closedWeekdays}
                         closedDates={closedDates}

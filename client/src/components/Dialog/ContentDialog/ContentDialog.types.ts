@@ -9,6 +9,7 @@ export interface ContentDialogProps {
     title: string;
     children: ReactNode;
     onCancel: () => void;
+    onExited?: () => void;
     onConfirm?: () => void;
     type?: ContentDialogType;
     confirmLabel?: string;

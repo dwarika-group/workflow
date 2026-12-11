@@ -1,47 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { loadYearCalendar } from 'features/attendance/layout/Main/AttendanceCalendar.model';
+import { selectYearCalendar } from 'features/attendance/layout/Main/AttendanceCalendar.model';
 import { buildDisplayRows } from 'features/attendance/layout/Main/AttendanceLayout.model';
 
-type Source = Parameters<typeof loadYearCalendar>[1];
-type ListName = 'holidays' | 'closures' | 'leaves';
+describe('selectYearCalendar', () => {
+    const holidays = [
+        { id: 'h1', name: 'Holiday', status: 'CLOSED' as const, date: '2025-12-25' },
+        { id: 'h2', name: 'Holiday', status: 'CLOSED' as const, date: '2026-12-25' },
+    ];
+    const closures = [
+        { id: 'c1', employee_id: 'emp', note: 'Office closed', status: 'CLOSED' as const, date: '2026-01-01' },
+    ];
+    const leaves = [
+        { id: 'l1', employee_id: 'emp', note: 'On leave', status: 'LEAVE' as const, date: '2025-01-01' },
+        { id: 'l2', employee_id: 'emp', note: 'On leave', status: 'LEAVE' as const, date: '2026-01-01' },
+    ];
+    const registry = { holidays, closures, leaves };
 
-function fakeSource(pages: Record<ListName, string[][]>) {
-    const calls: { list: ListName; page: number; year: number }[] = [];
-    const respond =
-        (list: ListName) =>
-        async ({ page, year }: { page: number; year: number }) => {
-            calls.push({ list, page, year });
-            const items = (pages[list][page - 1] ?? []).map((id) => ({ id }));
-            return { [list]: items, pagination: { has_next: page < pages[list].length } };
-        };
-    const source = {
-        getHolidays: respond('holidays'),
-        getClosures: respond('closures'),
-        getLeaves: respond('leaves'),
-    } as unknown as Source;
-    return { source, calls };
-}
-
-describe('loadYearCalendar', () => {
-    it('loads every page of holidays, closures and leaves for the requested year', async () => {
-        const { source, calls } = fakeSource({
-            holidays: [['h1', 'h2'], ['h3']],
-            closures: [['c1']],
-            leaves: [['l1'], ['l2'], ['l3']],
+    it('uses only the requested year from the shared calendar for current and historic reports', () => {
+        expect(selectYearCalendar(2025, registry)).toEqual({
+            holidays: [holidays[0]],
+            closures: [],
+            leaves: [leaves[0]],
         });
-        const calendar = await loadYearCalendar(2025, source);
-
-        expect(calendar.holidays.map((h) => h.id)).toEqual(['h1', 'h2', 'h3']);
-        expect(calendar.closures.map((c) => c.id)).toEqual(['c1']);
-        expect(calendar.leaves.map((l) => l.id)).toEqual(['l1', 'l2', 'l3']);
-        expect(calls.every((c) => c.year === 2025)).toBe(true);
-        expect(calls.filter((c) => c.list === 'holidays')).toHaveLength(2);
-        expect(calls.filter((c) => c.list === 'leaves')).toHaveLength(3);
+        expect(selectYearCalendar(2026, registry)).toEqual({ holidays: [holidays[1]], closures, leaves: [leaves[1]] });
     });
 
-    it('returns empty lists for a year with nothing in it', async () => {
-        const { source } = fakeSource({ holidays: [[]], closures: [[]], leaves: [[]] });
-        expect(await loadYearCalendar(2020, source)).toEqual({ holidays: [], closures: [], leaves: [] });
+    it('returns empty lists for a year with nothing in it', () => {
+        expect(selectYearCalendar(2020, registry)).toEqual({ holidays: [], closures: [], leaves: [] });
     });
 });
 

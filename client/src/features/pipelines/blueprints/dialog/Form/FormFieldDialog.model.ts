@@ -63,3 +63,5 @@ export const parseOptionalNumericSetting = (value: string): number | undefined =
 
 export const isOptionalNumericSettingValid = (value: string, decimal: boolean): boolean =>
     value.trim() === '' || (decimal ? isDecimalNumber(value.trim()) : Number.isInteger(Number(value)));
+
+export const normalizedOptions = (rows: string[]): string[] => rows.map((row) => row.trim()).filter(Boolean);

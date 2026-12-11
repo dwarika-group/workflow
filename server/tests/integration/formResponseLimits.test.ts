@@ -63,7 +63,7 @@ describe('Timeline form response limits', () => {
         expect(rows[0]).toMatchObject({
             serial_number: 1,
             form_data: [
-                { type: 'text', label: 'Location / Lat/Long', data: '22.5726, 88.3639' },
+                { type: 'text', label: 'Location / Coordinates', data: '22.5726, 88.3639' },
                 { type: 'text', label: 'Location / Area', data: 'Park Street' },
             ],
         });

@@ -1,7 +1,7 @@
 export const FORM_OPTIONS_MAX = 100;
 
 export const LOCATION_PARTS = [
-    { key: 'coordinates', label: 'Lat/Long' },
+    { key: 'coordinates', label: 'Coordinates' },
     { key: 'city', label: 'City' },
     { key: 'area', label: 'Area' },
 ] as const;

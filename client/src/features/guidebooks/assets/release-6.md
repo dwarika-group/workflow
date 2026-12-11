@@ -29,6 +29,9 @@
 
 ### Changed
 
+- Pipelines → Blueprints uses two rows for the Form Designer toolbar on phones.
+- Pipelines → Blueprints labels the location setting **Coordinates**.
+
 - Notes select all within the current divider section.
 - New pasted lines use the saved note alignment.
 - The Note drawer opens with the main layout.
@@ -111,6 +114,9 @@
 - Chainlist task uploads and remark edits now have an Undo window.
 
 ### Fixed
+
+- Form Designer validation errors clear as soon as the input is corrected.
+- Form Designer Save detects when field settings are restored to their original values.
 
 - Timeline keeps one project picker tab when there is room for another project.
 - Closing a Timeline tab preserves the relative order of the remaining projects.

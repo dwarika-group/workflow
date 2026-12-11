@@ -2,7 +2,7 @@ import { LOCATION_PARTS } from '@shared/form-location';
 import type { KeyboardEvent } from 'react';
 import { Box, Divider, Stack, TextField, InputAdornment } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import { ContentDialog, ContentDialogState, ContentDialogRowList, isFieldsValid, OptionPicker } from 'components';
+import { ContentDialog, ContentDialogState, ContentDialogRowList, OptionPicker } from 'components';
 import { SectionLabel, SettingToggleRow, TooltipButton } from 'components';
 import { UNIT_OPTIONS, VALUE_OPTIONS } from 'components/FormEngine/duration';
 import { FORM_TEXT_MAX_CHARS } from 'components/FormEngine/FormEngine.model';
@@ -79,8 +79,7 @@ function OptionInputRow({
 export default function FormFieldDialog({ isOpen, field, existingLabels, onSave, onCancel }: FormFieldDialogProps) {
     const {
         label,
-        handleLabelChange,
-        labelError,
+        setLabel,
         labelErrorMessage,
         initialRef,
         hint,
@@ -103,7 +102,8 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
         invalidMax,
         maxTextLengthExceeded,
         invalidDefault,
-        invalidNumericSettings,
+        valid,
+        comparableSettings,
         regex,
         setRegex,
         errorMessage,
@@ -113,8 +113,8 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
         numberDefault,
         setNumberDefault,
         optionsRowsApi,
-        handleRemoveOption,
-        optionsDefault,
+        options,
+        defaultOption,
         setOptionsDefault,
         durationUnit,
         handleDurationUnitChange,
@@ -165,24 +165,8 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
             onConfirm={handleSave}
         >
             <ContentDialogState
-                valid={isFieldsValid([
-                    label.trim().length > 0,
-                    !existingLabels.includes(label.trim()),
-                    !invalidNumericSettings,
-                    field.type !== 'location' || Object.values(locationParts).some(Boolean),
-                    ...(field.type === 'text' ? [min.trim() !== '', max.trim() !== ''] : []),
-                    ...(field.type === 'number' ? [minLength, maxLength] : []),
-                    ...(['text', 'number', 'photos', 'documents'].includes(field.type)
-                        ? [!min.trim() || !max.trim() || Number(min) <= Number(max)]
-                        : []),
-                    ...(field.type === 'number'
-                        ? [
-                              Number.isInteger(minLength),
-                              Number.isInteger(maxLength),
-                              minLength === null || maxLength === null || minLength <= maxLength,
-                          ]
-                        : []),
-                ])}
+                valid={valid}
+                select={comparableSettings}
                 current={{
                     label,
                     hint,
@@ -198,7 +182,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                     textDefault,
                     numberDefault,
                     options: optionsRowsApi.rows,
-                    optionsDefault,
+                    optionsDefault: defaultOption,
                     durationUnit,
                     durationValue,
                 }}
@@ -211,9 +195,9 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                         fullWidth
                         label="Label"
                         value={label}
-                        onChange={(e) => handleLabelChange(e.target.value)}
-                        error={labelError}
-                        helperText={labelError ? labelErrorMessage : ''}
+                        onChange={(e) => setLabel(e.target.value)}
+                        error={!!labelErrorMessage}
+                        helperText={labelErrorMessage}
                         placeholder={LABEL_HINT[field.type]}
                         slotProps={{ htmlInput: { maxLength: LABEL_MAX_CHARS } }}
                     />
@@ -323,31 +307,31 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                             rows={optionsRowsApi.rows}
                             scrollRef={optionsRowsApi.scrollRef}
                             innerRef={optionsRowsApi.innerRef}
-                            renderRow={(option, index) => (
-                                <OptionInputRow
-                                    index={index}
-                                    value={option}
-                                    actionEnabled={optionsRowsApi.rows.length > 1}
-                                    error={optionsRowsApi.rowErrors[index]}
-                                    helperText={optionsRowsApi.rowErrors[index] ? 'Please enter an option.' : ''}
-                                    onChange={(i, value) => optionsRowsApi.setRowAt(i, value)}
-                                    onKeyDown={optionsRowsApi.handleRowKeyDown}
-                                    onAction={handleRemoveOption}
-                                    setInputRef={(i, el) => {
-                                        optionsRowsApi.inputRefs.current[i] = el;
-                                    }}
-                                />
-                            )}
+                            renderRow={(option, index) => {
+                                const error = optionsRowsApi.rowErrors[index] && !option.trim();
+                                return (
+                                    <OptionInputRow
+                                        index={index}
+                                        value={option}
+                                        actionEnabled={optionsRowsApi.rows.length > 1}
+                                        error={error}
+                                        helperText={error ? 'Please enter an option.' : ''}
+                                        onChange={optionsRowsApi.setRowAt}
+                                        onKeyDown={optionsRowsApi.handleRowKeyDown}
+                                        onAction={optionsRowsApi.removeRow}
+                                        setInputRef={(i, el) => {
+                                            optionsRowsApi.inputRefs.current[i] = el;
+                                        }}
+                                    />
+                                );
+                            }}
                         />
                     )}
                     {field.type === 'options' && (
                         <OptionPicker
                             fullWidth
-                            options={optionsRowsApi.rows
-                                .map((o) => o.trim())
-                                .filter((o) => o.length > 0)
-                                .map((o) => ({ label: o, value: o }))}
-                            value={optionsDefault || null}
+                            options={options.map((option) => ({ label: option, value: option }))}
+                            value={defaultOption || null}
                             onChange={(v) => setOptionsDefault(v ?? '')}
                             label="Default Option"
                         />

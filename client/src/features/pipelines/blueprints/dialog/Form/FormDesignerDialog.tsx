@@ -17,7 +17,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicatorTwoTone';
 import SwapIcon from '@mui/icons-material/SwapVertTwoTone';
 import ReorderIcon from '@mui/icons-material/MoveUpTwoTone';
-import { ContentDialog, ContentDialogState, isFieldsValid } from 'components';
+import { ContentDialog, ContentDialogState } from 'components';
 import { TooltipButton, OptionMenu } from 'components';
 import { FormField, useFormEnginePreviewState } from 'components/FormEngine';
 import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
@@ -26,6 +26,7 @@ import { isDraggableField, countedFieldCount, MAX_FORM_FIELDS, MAX_FIELDS_PER_RO
 import type { FormDesignerDialogProps, AppendableFieldType } from './FormDesignerDialog.types';
 import { useFormDesignerDialogViewModel } from './FormDesignerDialog.viewmodel';
 import FormFieldDialog from './FormFieldDialog';
+import { stableStringify } from 'utils/stableStringify';
 import { APP_SPACING } from 'config/theme';
 
 const TOOLBAR_BUTTONS: { key: AppendableFieldType; label: string; icon: React.ReactNode }[] = [
@@ -545,11 +546,18 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
                 onCancel={onCancel}
                 onConfirm={handleSave}
             >
-                <ContentDialogState valid={isFieldsValid([!error])} current={fields} initialRef={initialRef} />
+                <ContentDialogState valid={!error} current={fields} initialRef={initialRef} select={stableStringify} />
                 <Stack spacing={APP_SPACING}>
+                    {error && (
+                        <Typography role="alert" variant="body2" color="error">
+                            {error}
+                        </Typography>
+                    )}
                     <Box
                         sx={{
                             display: 'flex',
+                            flexDirection: { xs: 'column', sm: 'row' },
+                            rowGap: { xs: 0.5, sm: 0 },
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             px: 0.5,

@@ -681,7 +681,7 @@ Use the five icon buttons at the left of the toolbar to append a new field.
 
 A new `options` field starts with Apple, Banana and Cherry and can hold up to **100 choices**.
 
-A **Location** field takes one slot in a designer row. People can use their device’s current location to fill it. It records the area by default. In field settings, turn **Lat/Long**, **City** and **Area** on or off. Each enabled value appears in its own Timeline response column. The browser sends coordinates to the location lookup provider when it needs a city or area name.
+A **Location** field takes one slot in a designer row. People can use their device’s current location to fill it. It records the area by default. In field settings, turn **Coordinates**, **City** and **Area** on or off. Each enabled value appears in its own Timeline response column. The browser sends coordinates to the location lookup provider when it needs a city or area name.
 
 Limits:
 

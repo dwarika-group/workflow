@@ -63,7 +63,7 @@ export function useFormDesignerDialogViewModel({
     const { enqueue } = useToastContext();
     const [mode, setMode] = useState<'edit' | 'preview'>('edit');
     const [fields, setFields] = useState<FormFieldConfig[]>([]);
-    const [error, setError] = useState('');
+    const error = validateForm(fields, requiresDuration, requiresSerial, reservedLabels).error;
     const importFileInputRef = useRef<HTMLInputElement>(null);
     const [importing, setImporting] = useState(false);
     const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
@@ -90,7 +90,6 @@ export function useFormDesignerDialogViewModel({
         if (!isOpen) return;
         setMode('preview');
         setReorderMode(false);
-        setError('');
     }, [isOpen]);
 
     useEffect(() => {
@@ -121,7 +120,6 @@ export function useFormDesignerDialogViewModel({
             const label = uniqueFieldLabel(APPEND_LABEL[type], prev);
             return [...prev, { label, type, required: false, row: nextRow(prev), ...FIELD_DEFAULTS[type] }];
         });
-        setError('');
     };
 
     const handleFieldDragStart = (index: number) => {
@@ -230,7 +228,6 @@ export function useFormDesignerDialogViewModel({
         if (settingsIndex === null) return;
         setFields((prev) => prev.map((f, i) => (i === settingsIndex ? ({ ...f, ...patch } as FormFieldConfig) : f)));
         setSettingsIndex(null);
-        setError('');
     };
 
     const isFixedField = (field: FormFieldConfig) => field.type === 'duration' || field.type === 'serial';
@@ -243,7 +240,6 @@ export function useFormDesignerDialogViewModel({
             if (removableCount <= 1) return prev;
             return prev.filter((_, i) => i !== index);
         });
-        setError('');
     };
 
     const menuItems = useMemo((): OptionMenuItem[] => {
@@ -271,11 +267,7 @@ export function useFormDesignerDialogViewModel({
     };
 
     const handleSave = () => {
-        const result = validateForm(fields, requiresDuration, requiresSerial, reservedLabels);
-        if (result.error) {
-            setError(result.error);
-            return;
-        }
+        if (error) return;
         onSave(fields);
     };
 
@@ -298,7 +290,6 @@ export function useFormDesignerDialogViewModel({
                 return;
             }
             setFields(merged);
-            setError('');
         } catch (error) {
             enqueue({ message: failureMessage(error, 'Failed to import form'), immediate: true });
         } finally {

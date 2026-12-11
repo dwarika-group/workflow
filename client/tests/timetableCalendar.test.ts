@@ -93,9 +93,9 @@ it('uses the same quoted, date and people search for both leave views', () => {
         { id: '3', employee_id: 'a', note: 'Night shift', date: '2027-02-04', status: 'ON_DUTY' as const },
     ];
     const findEmployee = () => ({ name: 'John Doe', designation: 'Supervisor', department: 'Operations' });
-    expect(
-        filterTimetableLeaves(leaves, '"night shift" operations wednesday 02 2026', 0, 'NEWEST', findEmployee),
-    ).toEqual([leaves[0]]);
-    expect(filterTimetableLeaves(leaves, 'john "night shift', 2027, 'NEWEST', findEmployee)).toEqual([leaves[2]]);
-    expect(filterTimetableLeaves(leaves, '"" night shift', 0, 'OLDEST', findEmployee)).toEqual(leaves);
+    expect(filterTimetableLeaves(leaves, '"night shift" operations wednesday 02 2026', 'NEWEST', findEmployee)).toEqual(
+        [leaves[0]],
+    );
+    expect(filterTimetableLeaves(leaves, 'john 2027 "night shift', 'NEWEST', findEmployee)).toEqual([leaves[2]]);
+    expect(filterTimetableLeaves(leaves, '"" night shift', 'OLDEST', findEmployee)).toEqual(leaves);
 });

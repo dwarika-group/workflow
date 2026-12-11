@@ -47,7 +47,7 @@ A **30-second undo window** opens, exactly as on the Weeks tab.
 
 ## 3.1 Sorting
 
-Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. Choose **Throughout** to browse every year, or select a year. The sort arrow applies to both the list and search results. Holidays can be found by their name, status or date, including month number and year.
+Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. The sort arrow applies to both the list and search results. Holidays can be found by their name, status or date, including month number and year.
 
 | Choice | Result |
 | --- | --- |

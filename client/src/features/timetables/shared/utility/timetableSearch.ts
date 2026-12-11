@@ -30,13 +30,11 @@ export const matchesTimetableDate = (
 export function filterTimetableLeaves(
     leaves: LeaveItem[],
     query: string,
-    year: number,
     order: 'NEWEST' | 'OLDEST',
     findEmployee: (id: string) => { name: string; designation?: string; department?: string } | undefined,
 ): LeaveItem[] {
     const keywords = searchKeywords(query);
     return leaves
-        .filter((leave) => !year || leave.date.startsWith(`${year}-`))
         .filter((leave) => {
             if (!keywords.length) return true;
             const employee = findEmployee(leave.employee_id);

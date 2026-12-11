@@ -94,7 +94,6 @@ export function useEmployeeLayoutViewModel() {
             compareEmployeesByDepartmentAndName(a, b) * (filters.order === 'OLDEST' ? -1 : 1);
         return items
             .filter((employee) => !!employee.is_deleted === (tab === 'INACTIVE'))
-            .filter((employee) => !filters.year || employee.registered_on?.slice(0, 4) === String(filters.year))
             .filter((employee) => {
                 const birth = employee.birth_date ? dayjs(employee.birth_date) : null;
                 if (count && employee.permissions.length !== Number(count[1] ?? count[2])) return false;
@@ -129,7 +128,7 @@ export function useEmployeeLayoutViewModel() {
                 );
             })
             .sort(compare);
-    }, [items, tab, query, filters.order, filters.year, presence]);
+    }, [items, tab, query, filters.order, presence]);
 
     const fetchAndOpen = (id: string, mode: 'view' | 'edit', ready: Promise<void>): Promise<void> => {
         const seq = ++fetchSeqRef.current;

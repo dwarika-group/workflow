@@ -16,7 +16,7 @@
 
 ### Changed
 
-- Employees, Timetables and Attendance Leaves search the local registries when you press Enter. The sort arrow applies to the list and search results. Throughout shows all years while saved year selections are retained.
+- Employees, Timetables and Attendance Leaves search the local registries when you press Enter. The sort arrow applies to the list and search results. Search includes dates from all years.
 - Timeline form limits appear together on desktop. Turning on Limit Responses requires either a serial number or a **Date Limit**.
 
 - Blueprint options fields support up to 100 choices.

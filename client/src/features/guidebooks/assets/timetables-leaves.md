@@ -87,7 +87,7 @@ Then:
 
 ## 5.4 Sorting
 
-Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. Choose **Throughout** to browse every year, or select a year. The sort arrow applies to both the list and search results. Search by note, status, weekday, date, month name or number, year, or the employee’s name, designation or department.
+Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. The sort arrow applies to both the list and search results. Search by note, status, weekday, date, month name or number, year, or the employee’s name, designation or department.
 
 You can also search by:
 

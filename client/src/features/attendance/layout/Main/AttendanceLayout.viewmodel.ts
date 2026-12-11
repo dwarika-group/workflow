@@ -332,11 +332,10 @@ export function useAttendanceLayoutViewModel() {
             filterTimetableLeaves(
                 leaves.filter(({ employee_id }) => employee_id === user?.id),
                 query,
-                filters.year,
                 filters.order,
                 getEmployeeById,
             ),
-        [leaves, user?.id, query, getEmployeeById, filters.order, filters.year],
+        [leaves, user?.id, query, getEmployeeById, filters.order],
     );
 
     const {

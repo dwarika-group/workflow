@@ -1,4 +1,3 @@
-import { safeGet, safeSet, STORAGE_KEY_PREFIX } from 'hooks/useLocalStorage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsDesktop } from 'hooks/useResponsive';
 import { useAuthContext } from 'providers/AuthProvider';
@@ -30,8 +29,6 @@ import type {
     SearchFilters,
 } from './LayoutProvider.types';
 
-const REGISTRY_DEFAULT_FILTERS: SearchFilters = { ...DEFAULT_FILTERS, year: 0 };
-
 export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const [hint, setHint] = useState('Search…');
     const [searchEnabled, setSearchEnabledState] = useState(false);
@@ -47,36 +44,28 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const [filterScope, setFilterScopeState] = useState<SearchHistoryModule | undefined>();
     const filterModule = filterScope ?? page;
     const filterKey = `${employeeId ?? ''}:${filterModule}`;
-    const registryYear = filterModule === 'EMPLOYEES' || filterModule === 'TIMETABLES' || filterModule === 'ATTENDANCE';
-    const localYearKey = `${STORAGE_KEY_PREFIX}:${filterKey}:year`;
-    const defaults = registryYear ? REGISTRY_DEFAULT_FILTERS : DEFAULT_FILTERS;
     const [storedFilters, setFiltersState] = useState<{ key: string; filters: SearchFilters } | null>(null);
     const filterRevision = useRef(0);
-    const filters = storedFilters?.key === filterKey ? storedFilters.filters : defaults;
+    const filters = storedFilters?.key === filterKey ? storedFilters.filters : DEFAULT_FILTERS;
     useEffect(() => {
         if (!employeeId) return;
         let cancelled = false;
         const revision = filterRevision.current;
         getSearchFilters(employeeId, filterModule).then((stored) => {
-            if (cancelled || revision !== filterRevision.current) return;
-            const savedYear = registryYear ? safeGet(localYearKey, '') : '';
-            const year = savedYear === '' ? (stored?.year ?? defaults.year) : Number(savedYear);
-            setFiltersState({ key: filterKey, filters: { ...DEFAULT_FILTERS, ...stored, year } });
+            if (!cancelled && revision === filterRevision.current)
+                setFiltersState({ key: filterKey, filters: stored ?? DEFAULT_FILTERS });
         });
         return () => {
             cancelled = true;
         };
-    }, [employeeId, filterModule, filterKey, registryYear, localYearKey, defaults]);
+    }, [employeeId, filterModule, filterKey]);
     const setFilters = useCallback(
         (f: SearchFilters) => {
             filterRevision.current++;
             setFiltersState({ key: filterKey, filters: f });
-            if (employeeId) {
-                if (registryYear) safeSet(localYearKey, String(f.year));
-                void setSearchFilters(employeeId, filterModule, f);
-            }
+            if (employeeId) void setSearchFilters(employeeId, filterModule, f);
         },
-        [employeeId, filterKey, filterModule, registryYear, localYearKey],
+        [employeeId, filterKey, filterModule],
     );
 
     const [searchTrigger, setSearchTrigger] = useState(0);

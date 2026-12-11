@@ -18,7 +18,7 @@ The options menu is disabled for past leaves. With Write access, you can still c
 
 Each card shows the employee, the note, the date and the status: **Leave**, **Half Day** or **On Duty**.
 
-- This tab shows your own entries. Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. Choose **Throughout** to browse every year, or select a year. The sort arrow applies to both the list and search results. Search by note, status, date, month name or number, or year.
+- This tab shows your own entries. Press **Enter** to search. Every word must match, and words can match different fields. Use double quotes for a phrase such as **"night shift"**. The sort arrow applies to both the list and search results. Search by note, status, date, month name or number, or year.
 - When there is nothing to show, the tab reads *Nothing here yet*.
 
 ## 3.2 Creating a Leave

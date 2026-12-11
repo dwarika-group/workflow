@@ -134,18 +134,18 @@ export function useTimetableLayoutViewModel() {
 
     const filteredHolidays = useMemo(() => {
         const keywords = searchKeywords(query);
-        const base = holidays.filter((item) => !filters.year || item.date.startsWith(`${filters.year}-`));
-        const filtered = keywords.length ? base.filter((h) => matchesTimetableDate(keywords, h, h.name)) : base;
+        const filtered = keywords.length
+            ? holidays.filter((h) => matchesTimetableDate(keywords, h, h.name))
+            : [...holidays];
         return filtered.sort((a, b) =>
             filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
         );
-    }, [holidays, query, filters.order, filters.year]);
+    }, [holidays, query, filters.order]);
 
     const filteredClosures = useMemo(() => {
         const keywords = searchKeywords(query);
-        const base = closures.filter((item) => !filters.year || item.date.startsWith(`${filters.year}-`));
         const filtered = keywords.length
-            ? base.filter((closure) => {
+            ? closures.filter((closure) => {
                   const employee = closure.employee_id ? getEmployeeById(closure.employee_id) : undefined;
                   return matchesTimetableDate(
                       keywords,
@@ -157,15 +157,15 @@ export function useTimetableLayoutViewModel() {
                       employee?.department,
                   );
               })
-            : base;
+            : [...closures];
         return filtered.sort((a, b) =>
             filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
         );
-    }, [closures, query, filters.order, filters.year, getEmployeeById]);
+    }, [closures, query, filters.order, getEmployeeById]);
 
     const filteredLeaves = useMemo(
-        () => filterTimetableLeaves(leaves, query, filters.year, filters.order, getEmployeeById),
-        [leaves, query, filters.year, filters.order, getEmployeeById],
+        () => filterTimetableLeaves(leaves, query, filters.order, getEmployeeById),
+        [leaves, query, filters.order, getEmployeeById],
     );
 
     const handleModifyHoliday = useCallback(

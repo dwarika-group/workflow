@@ -25,6 +25,7 @@ export type IndexedDbStore =
     | 'DataPerformanceDisputes'
     | 'DataPerformanceDiscredits'
     | 'DataChainlistWorkspace'
+    | 'DataChainlistForms'
     | 'DataChainlistBlueprints'
     | 'DataChainlistProjects'
     | 'SystemFileBlobs';
@@ -53,6 +54,7 @@ const STORES: IndexedDbStore[] = [
     'DataPerformanceDisputes',
     'DataPerformanceDiscredits',
     'DataChainlistWorkspace',
+    'DataChainlistForms',
     'DataChainlistBlueprints',
     'DataChainlistProjects',
     'SystemFileBlobs',
@@ -115,7 +117,7 @@ export async function getRecord<T>(employeeId: string, store: IndexedDbStore, id
     }
 }
 
-const FREQUENCY_STORES = new Set<IndexedDbStore>(['DataBroadcasts', 'DataChecklistRepeating', 'DataPipelineRepeating']);
+const FREQUENCY_STORES = new Set<IndexedDbStore>(['DataBroadcasts', 'DataPipelineRepeating']);
 
 export async function getAllRecords<T>(employeeId: string, store: IndexedDbStore): Promise<T[]> {
     try {

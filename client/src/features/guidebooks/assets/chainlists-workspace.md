@@ -1,4 +1,4 @@
-Use **Workspace** to find your current Chainlist steps and any steps waiting for you to choose a doer. For project selection and public forms, open the **Timeline** guide.
+Use **Workspace** to find your current Chainlist steps and any steps waiting for you to choose a doer. On a phone, choose **Forms** to find and submit a project form. For desktop project selection and public forms, open the **Timeline** guide.
 
 # Chapter 4 — Resolving a Step
 
@@ -83,11 +83,10 @@ Most actions in Chainlists do not reach the server straight away. The app shows 
 | Submitting with **Form submit**           | "Form will be submitted"                                                    |
 | Removing an entry                         | "Entry will be deleted"                                                     |
 | Removing a photo or document              | "Photo will be removed" / "Document will be removed"                        |
-| Saving **Form settings**                  | "Form will be updated"                                                      |
 
 You have a **30-second undo window**.
 
-- Tap **Undo** and the change is reverted. For **Form submit** and **Form settings**, the dialog reopens with what you entered, so nothing is lost.
+- Tap **Undo** and the change is reverted. For **Form submit**, the dialog reopens with what you entered, so nothing is lost.
 - If you have moved to another module by then, the app brings you back to Chainlists first.
 - Or do nothing. The change is sent when the window closes.
 - Other people see the change only after it is sent.
@@ -183,7 +182,7 @@ Resolving a task here works exactly like resolving it in the Timeline grid.
 - You must be its doer.
 - Once resolved, the card disappears from the list.
 - The 30-second undo window applies (4.1). **Undo** brings the card back.
-- Workspace shows only pending work. It never shows a history of what is already done.
+- The Workspace list shows pending work. Search also finds your completed steps.
 
 Workspace has its own search and sort control. More tasks load as you scroll. Select text in a form answer and use **Ctrl+A** or **Cmd+A** to select that whole answer.
 

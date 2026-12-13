@@ -1,10 +1,10 @@
+import { chainlistFilenameFromUrl } from 'utils/chainlistFilename';
 import { api, apiCall, apiUpload, endpointPath, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import { formPasswordHeaders } from 'features/chainlists/shared/utility/formPassword';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { cacheProtectedBlob, evictProtectedBlob } from 'hooks/useProtectedFile';
 import type { TaskRow, NewRowEvent } from 'features/chainlists/timeline/series/TimelineView.types';
 import type { TaskAttachment, PointResolution, DoerChoice } from 'features/chainlists/shared/series/Task.types';
-import type { ChainlistFormSetting, ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 
 type AttachmentType = 'photo' | 'document';
 
@@ -16,10 +16,6 @@ interface TaskResolveResponse {
 
 interface TaskFilesResponse {
     task: TaskRow['points'][number];
-}
-
-interface RowModifyResponse {
-    row: TaskRow;
 }
 
 interface FormUploadResponse {
@@ -46,22 +42,6 @@ export const ChainlistService = {
         );
     },
 
-    async updateProjectFormSetting(
-        projectId: string,
-        formSetting: Omit<ChainlistFormSetting, 'setting_password_protect_form'> & {
-            setting_password_protect_form?: string | null;
-        },
-        blueprintId?: string,
-    ): Promise<ChainlistProjectData> {
-        const res = await apiCall<ChainlistProjectData>(ApiEndpoint.chainlist.formSetting, {
-            body: { ...formSetting, blueprint_id: blueprintId },
-            params: { projectId },
-            queueOnOffline: true,
-        });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to update form setting');
-        return res.data;
-    },
-
     async uploadFormFiles(
         projectId: string,
         blueprintId: string,
@@ -84,21 +64,21 @@ export const ChainlistService = {
         return res.data.urls;
     },
 
-    async removeRowAttachment(
+    async removeFormAttachment(
         projectId: string,
-        rowId: string,
+        blueprintId: string,
         type: AttachmentType,
         url: string,
         ownerId?: string | null,
-    ): Promise<TaskRow> {
-        const res = await apiCall<RowModifyResponse>(ApiEndpoint.chainlist.rowFileRemove, {
-            params: { projectId, rowId, type },
-            query: { url },
+    ): Promise<void> {
+        const filename = chainlistFilenameFromUrl(url);
+        if (!filename) throw new Error('Invalid attachment URL.');
+        const res = await apiCall(ApiEndpoint.chainlist.formFileRemove, {
+            params: { projectId, blueprintId, type, filename },
             queueOnOffline: true,
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to remove file');
+        if (!res.success) throwOnFailure(res, 'Failed to remove file');
         evictProtectedBlob(url, ownerId);
-        return res.data.row;
     },
 
     async resolveTask(
@@ -181,9 +161,10 @@ export const ChainlistService = {
         url: string,
         ownerId?: string | null,
     ): Promise<TaskRow['points'][number]> {
+        const filename = chainlistFilenameFromUrl(url);
+        if (!filename) throw new Error('Invalid attachment URL.');
         const res = await apiCall<TaskFilesResponse>(ApiEndpoint.chainlist.taskFileRemove, {
-            params: { projectId, taskId, type },
-            query: { url },
+            params: { projectId, taskId, type, filename },
             queueOnOffline: true,
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to remove file');

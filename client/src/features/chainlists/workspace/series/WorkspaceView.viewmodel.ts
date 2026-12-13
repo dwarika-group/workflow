@@ -1,8 +1,10 @@
+import { usePipelineRepeatPreviews } from 'features/chainlists/shared/utility/pendingPipelineChanges';
+import { nextPreviewSerial, previewRepeatingRow } from 'features/chainlists/shared/utility/repeatPreview';
+import { projectExcludesEmployee } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import { mergeById, jsonEqual, replaceByIdStable } from 'utils/pagination';
 import type { PaginationMeta } from 'utils/pagination';
-import { safeRemove, STORAGE_KEY_PREFIX } from 'hooks/useLocalStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useAuthContext } from 'providers/AuthProvider';
@@ -109,7 +111,6 @@ export function useWorkspaceViewModel({
 
     useEffect(() => {
         if (!employeeId) return;
-        safeRemove(`${STORAGE_KEY_PREFIX}:${employeeId}:dialog:blueprint`);
         let cancelled = false;
         void getCachedWorkspaceTasks(employeeId).then((tasks) => {
             if (!cancelled && tasks.length) setList((previous) => previous ?? { tasks, page: 1, hasNext: false });
@@ -276,13 +277,19 @@ export function useWorkspaceViewModel({
             });
     };
 
-    const searchPeopleFields = (task: WorkspaceTask, configuredDoers: string[] = []) =>
-        (task.chosen_doer_id ? [task.chosen_doer_id] : configuredDoers).flatMap((id) => {
-            const employee = getEmployeeById(id);
-            return employee ? [employee.name, employee.designation, employee.department] : [];
-        });
+    const searchPeopleFields = useCallback(
+        (task: WorkspaceTask, configuredDoers: string[] = []) =>
+            (task.chosen_doer_id ? [task.chosen_doer_id] : configuredDoers).flatMap((id) => {
+                const employee = getEmployeeById(id);
+                return employee ? [employee.name, employee.designation, employee.department] : [];
+            }),
+        [getEmployeeById],
+    );
 
     const invalidateWorkspace = () => {
+        listRequest.current = null;
+        searchRequest.current = null;
+        pageRequest.current = null;
         workspaceRevisionRef.current += 1;
         setWorkspaceRevision(workspaceRevisionRef.current);
     };
@@ -387,9 +394,13 @@ export function useWorkspaceViewModel({
             'chainlists:timeline:row:remove': ({ id }) => {
                 dropTasks((task) => task.row_id === id);
             },
-            'chainlists:project:access:revoked': ({ id }) => dropTasks((task) => task.project_id === id),
+            'chainlists:project:access:revoked': ({ id }) => {
+                invalidateWorkspace();
+                dropTasks((task) => task.project_id === id);
+            },
             'chainlists:project:access:granted': invalidateWorkspace,
             'pipelines:project:remove': ({ id }) => {
+                invalidateWorkspace();
                 dropTasks((task) => task.project_id === id);
             },
             'pipelines:step:create': invalidateWorkspace,
@@ -399,10 +410,8 @@ export function useWorkspaceViewModel({
                 invalidateWorkspace();
             },
             'pipelines:project:modify': ({ project }) => {
-                const previous = projects.find((item) => item.id === project.id);
-                if (previous?.doer_mode !== project.doer_mode || !jsonEqual(previous?.doer_list, project.doer_list)) {
-                    invalidateWorkspace();
-                }
+                if (projectExcludesEmployee(project, employeeId)) dropTasks((task) => task.project_id === project.id);
+                invalidateWorkspace();
             },
         },
         [blueprints, projects, employeeId, getEmployeeById, list, searchResults],
@@ -410,10 +419,57 @@ export function useWorkspaceViewModel({
 
     const removedFiles = useRemovedFiles();
     const removedRows = useRemovedRows();
+    const repeatPreviews = usePipelineRepeatPreviews(employeeId);
     const tasks = useMemo(() => {
         const blueprintById = new Map(blueprints.map((blueprint) => [blueprint.id, blueprint]));
         const projectById = new Map(projects.map((project) => [project.id, project]));
-        const listed = activeBucket?.tasks ?? EMPTY_TASKS;
+        const temporary = repeatPreviews.flatMap((repeat): WorkspaceTask[] => {
+            const project = projectById.get(repeat.project.id);
+            const blueprint = project && blueprintById.get(project.blueprint.id);
+            const step = blueprint?.steps[0];
+            if (
+                !project ||
+                !blueprint ||
+                !step ||
+                step.type !== 'STEP' ||
+                step.setting_utility_mode ||
+                !employeeId ||
+                !step.doer_ids?.includes(employeeId) ||
+                projectExcludesEmployee(project, employeeId)
+            )
+                return [];
+            const row = previewRepeatingRow(
+                repeat,
+                blueprint,
+                nextPreviewSerial(
+                    project,
+                    (list?.tasks ?? EMPTY_TASKS).filter(({ project_id }) => project_id === project.id),
+                ),
+            );
+            const task = {
+                id: row.points[0].id,
+                step_id: step.id,
+                step_name: step.name,
+                planned_at: new Date(new Date(repeat.starts_at).getTime() + step.duration * 60000).toISOString(),
+                duration: step.duration,
+                setting_file_upload: step.setting_file_upload,
+                setting_remarks: step.setting_remarks,
+                setting_record_location: step.setting_record_location,
+                attachments: [],
+                remarks: null,
+                row_id: row.id,
+                serial_number: row.serial_number,
+                form_data: row.form_data,
+                row_created_at: row.created_at,
+                project_id: project.id,
+                project_name: project.name,
+                blueprint_id: blueprint.id,
+                blueprint_name: blueprint.name,
+            };
+            const people = searchPeopleFields(task, step.doer_ids);
+            return !searchQuery || matchesWorkspaceSearch(task, searchQuery, people) ? [task] : [];
+        });
+        const listed = [...(activeBucket?.tasks ?? EMPTY_TASKS), ...temporary];
         const shown = listed.flatMap((task) => {
             if (
                 removedRows.has(task.row_id) ||
@@ -425,8 +481,7 @@ export function useWorkspaceViewModel({
 
             const blueprint = blueprintById.get(task.blueprint_id);
             const project = projectById.get(task.project_id);
-            if (project?.doer_mode === 'WHITELIST' && !project.doer_list?.includes(employeeId ?? '')) return [];
-            if (project?.doer_mode === 'BLACKLIST' && project.doer_list?.includes(employeeId ?? '')) return [];
+            if (project && projectExcludesEmployee(project, employeeId)) return [];
             const step = blueprint?.steps.find((item) => item.id === task.step_id);
             if (
                 (!step && (pendingIds.has(task.step_id) || (hasFreshBlueprints && blueprint))) ||
@@ -451,21 +506,16 @@ export function useWorkspaceViewModel({
                 preview.setting_file_upload !== task.setting_file_upload;
             return !searchQuery ||
                 !searchFieldsChanged ||
-                matchesWorkspaceSearch(
-                    preview,
-                    searchQuery,
-                    (task.chosen_doer_id ? [task.chosen_doer_id] : (step?.doer_ids ?? [])).flatMap((id) => {
-                        const employee = getEmployeeById(id);
-                        return employee ? [employee.name, employee.designation, employee.department] : [];
-                    }),
-                )
+                matchesWorkspaceSearch(preview, searchQuery, searchPeopleFields(task, step?.doer_ids))
                 ? [preview]
                 : [];
         });
         return withoutRemovedTaskFiles(sortWorkspaceTasks(shown, filters.order), removedFiles);
     }, [
         activeBucket,
-        getEmployeeById,
+        list,
+        repeatPreviews,
+        searchPeopleFields,
         blueprints,
         projects,
         pendingIds,
@@ -693,7 +743,13 @@ export function useWorkspaceViewModel({
                 url,
                 type,
                 remove: () =>
-                    ChainlistService.removeRowAttachment(task.project_id, rowId, type, url, ownerIdRef.current),
+                    ChainlistService.removeFormAttachment(
+                        task.project_id,
+                        task.blueprint_id,
+                        type,
+                        url,
+                        ownerIdRef.current,
+                    ),
                 enqueue,
             });
         },

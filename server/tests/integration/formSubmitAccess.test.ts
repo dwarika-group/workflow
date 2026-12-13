@@ -7,7 +7,10 @@ import { prisma } from 'config/database.config';
 import { generateTokens } from 'util/token.util';
 import { errorHandler } from 'middleware/error.middleware';
 import chainlists from 'modules/chainlists/chainlists.routes';
-import { upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
+import pipelines from 'modules/pipelines/pipelines.routes';
+import { addBlueprintStep, invalidateBlueprint } from 'modules/pipelines/blueprints/blueprints.service';
+import { invalidateProject, updateProject } from 'modules/pipelines/projects/projects.service';
+import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
 
 let scope = createScope();
@@ -24,10 +27,11 @@ beforeAll(async () => {
     });
     app.use(express.json());
     app.use('/chainlists', chainlists);
+    app.use('/pipelines', pipelines);
     app.use(errorHandler);
     server = http.createServer(app);
     await new Promise<void>((resolve) => server.listen(0, resolve));
-    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/chainlists`;
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 
 afterAll(async () => {
@@ -49,7 +53,7 @@ const signin = async (label: string, status?: 'READ' | 'WRITE') => {
     const { access_token } = await generateTokens('form-submit-access-test', { id: employee.id });
     const csrf = 'form-submit-access-csrf';
     const call = (method: string, path: string, body?: unknown, password?: string) =>
-        fetch(`${baseUrl}${path}`, {
+        fetch(`${baseUrl}${path.startsWith('/pipelines/') ? path : `/chainlists${path}`}`, {
             method,
             headers: {
                 cookie: `access=${access_token}; csrf=${csrf}`,
@@ -85,9 +89,8 @@ const submitForm = (
 ) =>
     user.call(
         'POST',
-        `/timeline/project/${projectId}/row/create`,
+        `/project/${projectId}/blueprint/${blueprintId}/timeline/form/create`,
         {
-            blueprint_id: blueprintId,
             items: [{ label: 'Name', data: 'one' }],
         },
         password,
@@ -127,6 +130,170 @@ describe('form response settings', () => {
     });
 });
 
+it('edits form settings in Pipelines and syncs both submission paths', async () => {
+    const writer = await signin('form settings writer', 'WRITE');
+    const { projectId, blueprintId } = await projectFor('form settings route', writer.employee.id);
+    await Promise.all([invalidateBlueprint(), invalidateProject()]);
+    const settings = { setting_internal_form_enabled: false, setting_external_form_enabled: true };
+    const chainlistPath = `/project/${projectId}/blueprint/${blueprintId}/form`;
+    const projectPath = `/pipelines/projects/${projectId}`;
+    const target = `${projectPath}/blueprint/${blueprintId}/form/setting`;
+
+    expect((await writer.call('PUT', `${chainlistPath}/setting`, settings)).status).toBe(404);
+    expect((await writer.call('GET', `${projectPath}/form/settings`)).status).toBe(403);
+    expect((await writer.call('PUT', target, settings)).status).toBe(403);
+    const reader = await signin('pipelines read-only doer', 'READ');
+    await prisma.employeePermission.create({
+        data: { name: 'PIPELINES', status: 'READ', employee_id: reader.employee.id },
+    });
+    const step = await prisma.pipelineBlueprintStep.findFirstOrThrow({ where: { blueprint_id: blueprintId } });
+    await prisma.pipelineBlueprintStepDoer.create({ data: { step_id: step.id, doer_id: reader.employee.id } });
+    expect((await reader.call('GET', `${projectPath}/form/settings`)).status).toBe(403);
+    expect((await reader.call('PUT', `${projectPath}/modify`, { name: 'Renamed project' })).status).toBe(403);
+    expect((await reader.call('PUT', target, settings)).status).toBe(403);
+
+    const manager = await signin('pipelines form manager');
+    await prisma.employeePermission.create({
+        data: { name: 'PIPELINES', status: 'WRITE', employee_id: manager.employee.id },
+    });
+    expect(await (await manager.call('GET', `${projectPath}/form/settings`)).json()).toMatchObject({
+        data: [{ blueprint_id: blueprintId, setting: { setting_internal_form_enabled: true } }],
+    });
+    expect((await manager.call('PUT', target, settings)).status).toBe(200);
+    expect(await (await writer.call('GET', `${chainlistPath}/show`)).json()).toMatchObject({
+        data: { setting_external_form_enabled: true },
+    });
+    expect((await submitForm(writer, projectId, blueprintId)).status).toBe(403);
+});
+
+it('lists and searches mobile forms for writers and for readers assigned to the project family', async () => {
+    const readerDoer = await signin('mobile reader doer', 'READ');
+    const reader = await signin('mobile reader', 'READ');
+    const writerDoer = await signin('mobile writer doer', 'WRITE');
+    const writer = await signin('mobile writer', 'WRITE');
+    const { projectId, blueprintId } = await projectFor('Mobile Dockyard', readerDoer.employee.id);
+    const step = await prisma.pipelineBlueprintStep.findFirstOrThrow({ where: { blueprint_id: blueprintId } });
+    await prisma.pipelineBlueprintStepDoer.create({
+        data: { step_id: step.id, doer_id: writerDoer.employee.id },
+    });
+    await Promise.all([invalidateBlueprint(), invalidateProject()]);
+    const card = expect.objectContaining({
+        project_id: projectId,
+        blueprint: expect.objectContaining({ id: blueprintId }),
+    });
+    for (const user of [readerDoer, writerDoer, writer]) {
+        const list = await user.call('GET', '/forms/list');
+        expect(list.status).toBe(200);
+        expect(await list.json()).toMatchObject({ data: { items: expect.arrayContaining([card]) } });
+        const query = new URLSearchParams({ q: '"mobile dockyard" engineering' });
+        const search = await user.call('GET', `/forms/search?${query}`);
+        expect(await search.json()).toMatchObject({ data: { items: expect.arrayContaining([card]) } });
+        expect((await submitForm(user, projectId, blueprintId)).status).toBe(201);
+    }
+    expect(await (await reader.call('GET', '/forms/list')).json()).not.toMatchObject({
+        data: { items: expect.arrayContaining([card]) },
+    });
+    const phrase = new URLSearchParams({ q: '"dockyard mobile"' });
+    expect(await (await writer.call('GET', `/forms/search?${phrase}`)).json()).toMatchObject({ data: { items: [] } });
+    const workspaceTask = expect.objectContaining({ project_id: projectId });
+    const timelineProject = expect.objectContaining({ id: projectId });
+    const warmSearch = new URLSearchParams({ q: 'mobile dockyard' });
+    const result = async (user: typeof writer, path: string) => (await user.call('GET', path)).json();
+    const formResults = { data: { items: expect.arrayContaining([card]) } };
+    const workspaceResults = { data: { tasks: expect.arrayContaining([workspaceTask]) } };
+    const timelineResults = { data: { projects: expect.arrayContaining([timelineProject]) } };
+    expect(await result(readerDoer, '/workspace/list')).toMatchObject(workspaceResults);
+    expect(await result(writer, `/forms/search?${warmSearch}`)).toMatchObject(formResults);
+    expect(await result(writer, '/timeline/options')).toMatchObject(timelineResults);
+    expect((await writer.call('GET', `/timeline/project/${projectId}/list`)).status).toBe(200);
+
+    await updateProject(projectId, {
+        name: 'Mobile Dockyard',
+        doer_mode: 'BLACKLIST',
+        doer_ids: [readerDoer.employee.id, writer.employee.id],
+    });
+    for (const user of [readerDoer, writer]) {
+        expect(await result(user, '/forms/list')).not.toMatchObject(formResults);
+        expect(await result(user, `/forms/search?${warmSearch}`)).not.toMatchObject(formResults);
+        expect(await result(user, '/timeline/options')).not.toMatchObject(timelineResults);
+        expect((await user.call('GET', `/timeline/project/${projectId}/list`)).status).toBe(403);
+    }
+    expect(await result(readerDoer, '/workspace/list')).not.toMatchObject(workspaceResults);
+    expect(await result(writerDoer, `/forms/search?${warmSearch}`)).toMatchObject(formResults);
+
+    await updateProject(projectId, {
+        name: 'Mobile Dockyard',
+        doer_mode: 'WHITELIST',
+        doer_ids: [readerDoer.employee.id, writer.employee.id],
+    });
+    expect(await result(readerDoer, '/workspace/list')).toMatchObject(workspaceResults);
+    expect(await result(readerDoer, '/timeline/options')).toMatchObject(timelineResults);
+    expect(await result(writer, `/forms/search?${warmSearch}`)).toMatchObject(formResults);
+    expect(await result(writerDoer, `/forms/search?${warmSearch}`)).not.toMatchObject(formResults);
+});
+
+it('shows independent linked forms under their project in the mobile list and settings', async () => {
+    const doer = await signin('linked forms doer', 'READ');
+    const manager = await signin('linked forms manager');
+    await prisma.employeePermission.create({
+        data: { employee_id: manager.employee.id, name: 'PIPELINES', status: 'WRITE' },
+    });
+    const { projectId, blueprintId } = await projectFor('catalog root', doer.employee.id);
+    const linked = await createBlueprint(scope, 'catalog linked', [{}], doer.employee.id);
+    await addBlueprintStep(blueprintId, {
+        type: 'LINK',
+        name: 'Independent form',
+        link_blueprint_id: linked.id,
+        setting_independent_form: true,
+        setting_async_mode: false,
+        color: null,
+        formula_data: null,
+    } as never);
+    await Promise.all([invalidateBlueprint(), invalidateProject()]);
+    expect(await (await doer.call('GET', '/forms/list')).json()).toMatchObject({
+        data: {
+            items: expect.arrayContaining([
+                expect.objectContaining({
+                    project_id: projectId,
+                    blueprint: expect.objectContaining({ id: linked.id }),
+                }),
+            ]),
+        },
+    });
+    expect(await (await manager.call('GET', `/pipelines/projects/${projectId}/form/settings`)).json()).toMatchObject({
+        data: [
+            expect.objectContaining({ blueprint_id: blueprintId }),
+            expect.objectContaining({ blueprint_id: linked.id }),
+        ],
+    });
+});
+
+it('removes a form attachment through the blueprint URL and requires write access', async () => {
+    const writer = await signin('form attachment writer', 'WRITE');
+    const reader = await signin('form attachment reader', 'READ');
+    const { projectId, blueprintId } = await projectFor('form attachment route', writer.employee.id);
+    const filename = `${'9'.repeat(26)}.webp`;
+    const path = `/project/${projectId}/blueprint/${blueprintId}/form/upload/photo/${filename}`;
+    const row = await prisma.chainlistRow.create({
+        data: {
+            project_id: projectId,
+            blueprint_id: blueprintId,
+            serial_number: 1,
+            form_data: [{ label: 'Photos', type: 'photos', data: [`/api/v1/chainlists${path}/show`] }],
+        },
+    });
+
+    expect((await reader.call('DELETE', `${path}/remove`)).status).toBe(403);
+    expect(
+        (await writer.call('DELETE', `/project/${projectId}/row/${row.id}/upload/photo/${filename}/remove`)).status,
+    ).toBe(404);
+    const response = await writer.call('DELETE', `${path}/remove`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+        data: { rows: [{ id: row.id, form_data: [{ label: 'Photos', type: 'photos', data: [] }] }] },
+    });
+});
+
 it('applies decimal settings to Timeline and public form submissions', async () => {
     const writer = await signin('decimal form writer', 'WRITE');
     const { blueprintId, projectId } = await projectFor('decimal form', writer.employee.id);
@@ -140,12 +307,11 @@ it('applies decimal settings to Timeline and public form submissions', async () 
         setting_external_form_enabled: true,
     });
     const timeline = (data: string) =>
-        writer.call('POST', `/timeline/project/${projectId}/row/create`, {
-            blueprint_id: blueprintId,
+        writer.call('POST', `/project/${projectId}/blueprint/${blueprintId}/timeline/form/create`, {
             items: [{ label: field.label, data }],
         });
     const publicForm = (data: string) =>
-        fetch(`${baseUrl}/project/${projectId}/blueprint/${blueprintId}/form/create`, {
+        fetch(`${baseUrl}/chainlists/project/${projectId}/blueprint/${blueprintId}/form/create`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify([{ label: field.label, data }]),
@@ -172,12 +338,11 @@ it('enforces the configured text length up to 100 in Timeline and public form su
         setting_external_form_enabled: true,
     });
     const timeline = (length: number) =>
-        writer.call('POST', `/timeline/project/${projectId}/row/create`, {
-            blueprint_id: blueprintId,
+        writer.call('POST', `/project/${projectId}/blueprint/${blueprintId}/timeline/form/create`, {
             items: [{ label: 'Name', data: 'x'.repeat(length) }],
         });
     const publicForm = (length: number) =>
-        fetch(`${baseUrl}/project/${projectId}/blueprint/${blueprintId}/form/create`, {
+        fetch(`${baseUrl}/chainlists/project/${projectId}/blueprint/${blueprintId}/form/create`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify([{ label: 'Name', data: 'x'.repeat(length) }]),
@@ -225,17 +390,16 @@ it('accepts URL query fields for public and Timeline submissions and gives expli
         setting_external_form_enabled: true,
     });
     const params = new URLSearchParams({ Name: 'Site A & B + Lot #2' });
-    const publicEndpoint = `${baseUrl}/project/${projectId}/blueprint/${blueprintId}/form/create`;
+    const publicEndpoint = `${baseUrl}/chainlists/project/${projectId}/blueprint/${blueprintId}/form/create`;
     const publicResponse = await fetch(`${publicEndpoint}?${params}`, { method: 'POST' });
     expect(publicResponse.status).toBe(201);
     expect(await publicResponse.json()).toMatchObject({
         data: { row: { form_data: [{ label: 'Name', data: 'Site A & B + Lot #2' }] } },
     });
-    const timelineEndpoint = `/timeline/project/${projectId}/row/create?${params}`;
-    const timelineResponse = await user.call('POST', timelineEndpoint, { blueprint_id: blueprintId });
+    const timelineEndpoint = `/project/${projectId}/blueprint/${blueprintId}/timeline/form/create?${params}`;
+    const timelineResponse = await user.call('POST', timelineEndpoint);
     expect(timelineResponse.status).toBe(201);
     const bodyResponse = await user.call('POST', timelineEndpoint, {
-        blueprint_id: blueprintId,
         items: [{ label: 'Name', data: 'From body' }],
     });
     expect(bodyResponse.status).toBe(201);

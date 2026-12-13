@@ -1,6 +1,6 @@
 import { getCacheRevision } from 'config/cache.config';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'util/checklistSearch';
-import { chainlistDateSearchFields } from 'util/chainlistSearch';
+import { workspaceSearchFields } from 'util/chainlistSearch';
 import { TIMEZONE } from 'util/timezone.util';
 import type { Prisma } from '@prisma/client';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
@@ -21,7 +21,7 @@ import type { WorkspaceTaskRow } from './workspace.model';
 import type { WorkspaceTasksResult } from './workspace.types';
 import {
     findChooseDoerCandidates,
-    findPendingTasksForEmployee,
+    findWorkspaceTasksForEmployee,
     findWorkspaceTasksByIds,
     findWorkspaceSearchDoers,
 } from './workspace.model';
@@ -74,43 +74,43 @@ const findChooseDoerTaskIds = async (
         .map((entry) => entry.candidate.id);
 };
 
-const formatDurationTerm = (minutes: number): string => {
-    if (minutes % 1440 === 0 && minutes / 1440 <= 30) {
-        const days = minutes / 1440;
-        return `${days} day${days === 1 ? '' : 's'}`;
-    }
-    if (minutes % 60 === 0 && minutes / 60 <= 23) {
-        const hours = minutes / 60;
-        return `${hours} hour${hours === 1 ? '' : 's'}`;
-    }
-    return `${minutes} minute${minutes === 1 ? '' : 's'}`;
-};
-
-const matchesWorkspaceTerm = (t: WorkspaceTaskRow, term: readonly string[], doers?: string[]): boolean => {
+const matchesWorkspaceTerm = (
+    t: WorkspaceTaskRow & { can_choose_doer: boolean },
+    term: readonly string[],
+    doers?: string[],
+): boolean => {
     const hasAttachments = ((t.attachments as TaskAttachment[] | null) ?? []).length > 0;
     const { setting_file_upload } = readStepSettings(t.step.settings);
     const availableResolutions = [
         ...(isResolutionBlocked(setting_file_upload, 'COMPLETED', hasAttachments) ? [] : ['Yes']),
         ...(isResolutionBlocked(setting_file_upload, 'CANCELLED', hasAttachments) ? [] : ['No']),
     ];
-    return matchesChecklistSearch(term, [
-        t.row.serial_number,
-        ...((t.row.form_data ?? []) as { data: string | string[] }[]).map((field) => field?.data),
-        ...chainlistDateSearchFields(t.planned_at, TIMEZONE),
-        ...chainlistDateSearchFields(t.row.created_at, TIMEZONE),
-        t.remarks,
-        formatDurationTerm(t.step.duration),
-        availableResolutions,
-        t.step.name,
-        t.project.name,
-        t.blueprint.name,
-        doers,
-    ]);
+    return matchesChecklistSearch(
+        term,
+        workspaceSearchFields(
+            {
+                serial_number: t.row.serial_number,
+                form_data: t.row.form_data as Parameters<typeof workspaceSearchFields>[0]['form_data'],
+                step_name: t.step.name,
+                project_name: t.project.name,
+                blueprint_name: t.blueprint.name,
+                row_created_at: t.row.created_at,
+                planned_at: t.planned_at,
+                completed_at: t.completed_at,
+                remarks: t.remarks,
+                duration: t.step.duration,
+                chooseDoer: t.can_choose_doer,
+            },
+            TIMEZONE,
+            availableResolutions,
+            doers ?? [],
+        ),
+    );
 };
 
-const findPendingWorkspaceRows = async (employeeId: string, order: string) => {
+const findWorkspaceRows = async (employeeId: string, order: string, includeCompleted: boolean) => {
     const [rows, chooseDoerIds] = await Promise.all([
-        findPendingTasksForEmployee(employeeId, order),
+        findWorkspaceTasksForEmployee(employeeId, includeCompleted),
         findChooseDoerTaskIds(employeeId),
     ]);
     const present = new Set(rows.map(({ id }) => id));
@@ -132,7 +132,7 @@ const findPendingWorkspaceRows = async (employeeId: string, order: string) => {
 const fetchScopedWorkspaceTasks = async (employeeId: string, ids: string[]) => {
     const rows = await findWorkspaceTasksByIds(ids);
     const choiceIds = rows
-        .filter((row) => readStepSettings(row.step.settings).setting_choose_doer)
+        .filter((row) => !row.completed_at && readStepSettings(row.step.settings).setting_choose_doer)
         .map((row) => row.id);
     const allowed = new Set(choiceIds.length ? await findChooseDoerTaskIds(employeeId, { id: { in: choiceIds } }) : []);
     return rows.map((row) => ({ ...row, can_choose_doer: allowed.has(row.id) }));
@@ -152,7 +152,7 @@ export const fetchWorkspaceTasks = async (
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const allRows = await findPendingWorkspaceRows(employeeId, order);
+            const allRows = await findWorkspaceRows(employeeId, order, false);
             return { ids: allRows.map((r) => r.id), rows: allRows };
         },
         fetchMissing: (ids) => fetchScopedWorkspaceTasks(employeeId, ids),
@@ -180,7 +180,7 @@ export const queryWorkspaceTasks = async (
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const rows = await findPendingWorkspaceRows(employeeId, order);
+            const rows = await findWorkspaceRows(employeeId, order, true);
             if (!rows.length) return { ids: [], rows };
             const doerTerms = await findWorkspaceSearchDoers(rows.map(({ id }) => id));
             const matched = rows.filter((row) => matchesWorkspaceTerm(row, term, doerTerms.get(row.id)));

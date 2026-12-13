@@ -7,6 +7,14 @@ const origin = 'https://app.example';
 const link = `${origin}/form/cproject123/cblueprint456`;
 
 describe('prefilling application forms', () => {
+    it('requires the project and blueprint in the form address', () => {
+        expect(parseFormTarget(`${link}/?Name=Example`, origin)).toEqual({
+            projectId: 'cproject123',
+            blueprintId: 'cblueprint456',
+        });
+        expect(parseFormTarget(`${origin}/project/cproject123/form`, origin)).toBeNull();
+    });
+
     it('resolves HEAD and STEP using the row and encodes each result separately', () => {
         const query = new URLSearchParams({
             'Item Name': 'HEAD("Item")',

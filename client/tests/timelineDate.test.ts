@@ -31,10 +31,8 @@ describe('formatTimelineDate', () => {
         expect(formatTimelineDate(date)).toBe(dayjs(date).format(TIMELINE_DATE_FORMAT));
     });
 
-    it('falls back to dayjs for a timestamp without an offset', () => {
-        expect(formatTimelineDate('2026-10-01T09:05:00')).toBe(
-            dayjs('2026-10-01T09:05:00').format(TIMELINE_DATE_FORMAT),
-        );
+    it('treats timestamps without an offset as unassigned', () => {
+        expect(formatTimelineDate('2026-10-01T09:05:00')).toBe('Unassigned');
     });
 
     it('shows a dash for no date', () => {

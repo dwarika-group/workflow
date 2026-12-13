@@ -59,6 +59,14 @@ export const projectDoerListWhere = async (employeeId: string): Promise<Prisma.P
     };
 };
 
+export const projectOptionsWhere = async (
+    isWrite: boolean,
+    employeeId: string | null,
+): Promise<Prisma.PipelineProjectWhereInput> => {
+    if (!employeeId) return isWrite ? {} : { id: { in: [] } };
+    return isWrite ? projectDoerAuthorizedWhere(employeeId) : projectDoerListWhere(employeeId);
+};
+
 export const stepTaskAssigneeWhere = (employeeId: string): Prisma.ChainlistRowTaskWhereInput => ({
     OR: [{ doer_id: employeeId }, { doer_id: null, step: { doers: { some: { doer_id: employeeId } } } }],
 });

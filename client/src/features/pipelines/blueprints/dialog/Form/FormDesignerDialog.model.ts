@@ -397,26 +397,6 @@ export function validateForm(
     return {};
 }
 
-const LEGACY_TEXT_MIN = 1;
-const LEGACY_NUMBER_MIN_LENGTH = 1;
-const LEGACY_NUMBER_MAX_LENGTH = 25;
-
-export function backfillLegacyFieldBounds(fields: FormFieldConfig[]): FormFieldConfig[] {
-    return fields.map((f) => {
-        if (f.type === 'text') {
-            return { ...f, min: f.min ?? LEGACY_TEXT_MIN, max: f.max ?? FORM_TEXT_MAX_CHARS };
-        }
-        if (f.type === 'number') {
-            return {
-                ...f,
-                minLength: f.minLength ?? LEGACY_NUMBER_MIN_LENGTH,
-                maxLength: f.maxLength ?? LEGACY_NUMBER_MAX_LENGTH,
-            };
-        }
-        return f;
-    });
-}
-
 export const FORM_EXPORT_VERSION = 1;
 export const FORM_IMPORT_EXTENSION = '.form.json';
 
@@ -426,7 +406,7 @@ export interface FormExportFile {
 }
 
 export function buildFormExport(fields: FormFieldConfig[]): FormExportFile {
-    return { version: FORM_EXPORT_VERSION, fields: backfillLegacyFieldBounds(fields) };
+    return { version: FORM_EXPORT_VERSION, fields };
 }
 
 export function downloadFormExport(file: FormExportFile): void {
@@ -443,7 +423,14 @@ export function isFormFieldList(fields: unknown): fields is FormFieldConfig[] {
     return (
         Array.isArray(fields) &&
         fields.length > 0 &&
-        fields.every((field) => typeof field?.label === 'string' && ALLOWED_TYPES.includes(field.type))
+        fields.every(
+            (field) =>
+                typeof field?.label === 'string' &&
+                ALLOWED_TYPES.includes(field.type) &&
+                (field.type !== 'text' || (typeof field.min === 'number' && typeof field.max === 'number')) &&
+                (field.type !== 'number' ||
+                    (typeof field.minLength === 'number' && typeof field.maxLength === 'number')),
+        )
     );
 }
 
@@ -458,7 +445,7 @@ export async function parseFormImportFile(file: File): Promise<FormExportFile> {
         throw new Error('File is not valid JSON.');
     }
     const fields = (parsed as Partial<FormExportFile> | null)?.fields;
-    if (!isFormFieldList(fields)) {
+    if ((parsed as Partial<FormExportFile> | null)?.version !== FORM_EXPORT_VERSION || !isFormFieldList(fields)) {
         throw new Error('Not a valid form export.');
     }
     return parsed as FormExportFile;
@@ -503,10 +490,9 @@ export function applyImportedForm(
     requiresDuration: boolean,
     requiresSerial: boolean,
 ): FormFieldConfig[] {
-    const normalized = backfillLegacyFieldBounds(imported);
-    const importedDuration = normalized.find((f) => f.type === 'duration');
-    const importedSerial = normalized.find((f) => f.type === 'serial');
-    const editable = normalized.filter((f) => f.type !== 'duration' && f.type !== 'serial');
+    const importedDuration = imported.find((f) => f.type === 'duration');
+    const importedSerial = imported.find((f) => f.type === 'serial');
+    const editable = imported.filter((f) => f.type !== 'duration' && f.type !== 'serial');
 
     const sanitized = sanitizeImportedFields(editable);
 

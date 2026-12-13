@@ -11,13 +11,13 @@ import timeline from './timeline/timeline.routes';
 import { createTimelineRow } from './timeline/timeline.controller';
 import { iRowCreate } from './timeline/timeline.validation';
 import workspace from './workspace/workspace.routes';
+import forms from './forms/forms.routes';
 import {
     getPublicForm,
     getInternalForm,
     submitPublicForm,
     uploadPublicFormFilesController,
-    updateProjectFormSetting,
-    removeRowAttachmentController,
+    removeFormAttachmentController,
     resolveTask,
     chooseTaskDoer,
     updateTaskRemarksController,
@@ -27,17 +27,13 @@ import {
     showTaskAttachment,
 } from './chainlists.controller';
 import {
-    iProjectParam,
     iProjectBlueprintParam,
     iFormUploadBlueprintParam,
     iFormAttachmentBlueprintFileParam,
     iPublicRowCreate,
-    iProjectFormSettingUpdate,
-    iRowAttachmentParam,
     iTaskParam,
     iTaskAttachmentParam,
     iTaskAttachmentFileParam,
-    iAttachmentRemove,
     iTaskResolve,
     iTaskChooseDoer,
     iTaskRemarks,
@@ -70,8 +66,8 @@ router.post(
     [validate(iFormUploadBlueprintParam), authorizeFormEntry, chainlistUpload],
 );
 
-router.post('/timeline/project/:project_id/row/create', createTimelineRow, [
-    validate(iProjectParam),
+router.post('/project/:project_id/blueprint/:blueprint_id/timeline/form/create', createTimelineRow, [
+    validate(iProjectBlueprintParam),
     mergeFormQuery(true),
     validate(iRowCreate),
     authorizeFormEntry,
@@ -79,10 +75,6 @@ router.post('/timeline/project/:project_id/row/create', createTimelineRow, [
 
 router.use(
     group(permit('CHAINLISTS', 'READ'), (r) => {
-        r.put('/project/:project_id/form/setting', updateProjectFormSetting, [
-            validate(iProjectParam),
-            validate(iProjectFormSettingUpdate),
-        ]);
         r.get('/project/:project_id/blueprint/:blueprint_id/form/upload/:type/:filename/show', showFormAttachment, [
             validate(iFormAttachmentBlueprintFileParam),
         ]);
@@ -109,18 +101,18 @@ router.use(
     }),
 );
 
-router.delete('/project/:project_id/row/:row_id/upload/:type/remove', removeRowAttachmentController, [
+router.delete(
+    '/project/:project_id/blueprint/:blueprint_id/form/upload/:type/:filename/remove',
+    removeFormAttachmentController,
+    [permit('CHAINLISTS', 'WRITE'), validate(iFormAttachmentBlueprintFileParam)],
+);
+router.delete('/project/:project_id/task/:task_id/upload/:type/:filename/remove', removeTaskAttachmentController, [
     permit('CHAINLISTS', 'WRITE'),
-    validate(iRowAttachmentParam),
-    validate(iAttachmentRemove),
-]);
-router.delete('/project/:project_id/task/:task_id/upload/:type/remove', removeTaskAttachmentController, [
-    permit('CHAINLISTS', 'WRITE'),
-    validate(iTaskAttachmentParam),
-    validate(iAttachmentRemove),
+    validate(iTaskAttachmentFileParam),
 ]);
 
-router.use('/', timeline);
-router.use('/', workspace);
+router.use('/timeline', timeline);
+router.use('/workspace', workspace);
+router.use('/forms', forms);
 
 export = router;

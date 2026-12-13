@@ -43,7 +43,7 @@ describe('guidebooks submodules', () => {
                 'engineering',
             ]);
             expect(guides.filter(({ type }) => type === 'others')).toEqual([]);
-            expect(guides.filter(({ type }) => type === 'changelog')).toHaveLength(6);
+            expect(guides.filter(({ type }) => type === 'changelog')).toHaveLength(7);
         }
     });
 

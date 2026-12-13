@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { prisma } from 'config/database.config';
+import { updateProject } from 'modules/pipelines/projects/projects.service';
 import { syncProjectAccessOnDoerListChange } from 'modules/chainlists/chainlists.service';
-import { upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
+import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { createScope, createBlueprint, createEmployee, createProject } from '../fixtures';
 
 interface Emission {
@@ -24,6 +26,7 @@ vi.mock('core/emitter', async (importOriginal) => {
 let scope = createScope();
 afterEach(async () => {
     emissions.length = 0;
+    await prisma.employeePermission.deleteMany({ where: { employee_id: { in: scope.employeeIds } } });
     await scope.cleanup();
     scope = createScope();
 });
@@ -40,7 +43,7 @@ describe('project access granted', () => {
 
         await syncProjectAccessOnDoerListChange(project.id, blueprint.id, 'WHITELIST', [], 'EVERYONE', []);
 
-        const granted = emissions.filter((e) => e.event === 'chainlists:project:access:granted');
+        const granted = emissions.filter((e) => e.event === 'chainlists:project:access:granted' && e.userId === doerId);
         expect(granted.map((e) => e.userId)).toEqual([doerId]);
         expect(granted[0]!.data.project).toMatchObject({
             id: project.id,
@@ -57,7 +60,31 @@ describe('project access granted', () => {
 
         await syncProjectAccessOnDoerListChange(project.id, blueprint.id, 'WHITELIST', [], 'EVERYONE', []);
 
-        const granted = emissions.find((e) => e.event === 'chainlists:project:access:granted');
+        const granted = emissions.find((e) => e.event === 'chainlists:project:access:granted' && e.userId === doerId);
         expect(granted?.data.project?.form_settings).toEqual({});
+    });
+    it('revokes project access from readers and writers after saving a blacklist', async () => {
+        const reader = await createEmployee(scope, 'blacklisted reader');
+        const writer = await createEmployee(scope, 'blacklisted writer');
+        await prisma.employeePermission.createMany({
+            data: [
+                { employee_id: reader.id, name: 'CHAINLISTS', status: 'READ' },
+                { employee_id: writer.id, name: 'CHAINLISTS', status: 'WRITE' },
+            ],
+        });
+        const blueprint = await createBlueprint(scope, 'blacklist events', [{}], reader.id);
+        const project = await createProject(scope, blueprint.id, 'blacklist events');
+        await updateProject(project.id, {
+            name: 'blacklist events',
+            doer_mode: 'BLACKLIST',
+            doer_ids: [reader.id, writer.id],
+        });
+        expect(emissions.filter(({ event }) => event === 'chainlists:project:access:revoked')).toEqual(
+            [reader.id, writer.id].map((userId) => ({
+                userId,
+                event: 'chainlists:project:access:revoked',
+                data: { id: project.id },
+            })),
+        );
     });
 });

@@ -19,7 +19,7 @@ import SwapIcon from '@mui/icons-material/SwapVertTwoTone';
 import ReorderIcon from '@mui/icons-material/MoveUpTwoTone';
 import { ContentDialog, ContentDialogState } from 'components';
 import { TooltipButton, OptionMenu } from 'components';
-import { FormField, useFormEnginePreviewState } from 'components/FormEngine';
+import { FormEngineRows, useFormEnginePreviewState } from 'components/FormEngine';
 import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { groupIndicesByRow } from 'components/FormEngine';
 import { isDraggableField, canAppendFormField, MAX_FIELDS_PER_ROW } from './FormDesignerDialog.model';
@@ -52,20 +52,8 @@ const TYPE_LABEL: Record<FormFieldType, string> = {
 };
 
 function FormPreview({ fields }: { fields: FormFieldConfig[] }) {
-    const { getFormFieldProps } = useFormEnginePreviewState(fields);
-    return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: APP_SPACING, width: '100%' }}>
-            {groupIndicesByRow(fields).map((group) => (
-                <Stack key={group.join('-')} direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
-                    {group.map((index) => (
-                        <Box key={index} sx={{ flex: 1, minWidth: 0 }}>
-                            <FormField field={fields[index]!} {...getFormFieldProps(index, fields[index]!)} />
-                        </Box>
-                    ))}
-                </Stack>
-            ))}
-        </Box>
-    );
+    const { getFormFieldProps } = useFormEnginePreviewState();
+    return <FormEngineRows form={fields} getFormFieldProps={getFormFieldProps} />;
 }
 
 function FieldTile({

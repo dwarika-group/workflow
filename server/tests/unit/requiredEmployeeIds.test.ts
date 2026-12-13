@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { iCreate as checklistRequest } from 'modules/checklists/checklists.validation';
+import { iCreate as checklistRequest, iPostpone } from 'modules/checklists/checklists.validation';
 import { iCreate as discreditRequest } from 'modules/performance/discredits/discredits.validation';
 import { iCreateClosure } from 'modules/timetables/closures/closures.validation';
 import { iCreateLeave, iUpdateLeave } from 'modules/timetables/leaves/leaves.validation';
@@ -27,4 +27,12 @@ it.each([
 it('requires an employee ID when modifying a leave', () => {
     expect(iUpdateLeave.schema.safeParse(leave).success).toBe(false);
     expect(iUpdateLeave.schema.safeParse({ ...leave, employee_id: id }).success).toBe(true);
+});
+
+it('requires calendar dates when creating or postponing checklist tasks', () => {
+    const timestamp = '2026-12-11T00:00:00.000Z';
+    expect(checklistRequest.schema.safeParse([{ ...task, doer_id: id, planned_at: date }]).success).toBe(true);
+    expect(checklistRequest.schema.safeParse([{ ...task, doer_id: id, planned_at: timestamp }]).success).toBe(false);
+    expect(iPostpone.schema.safeParse({ planned_at: date }).success).toBe(true);
+    expect(iPostpone.schema.safeParse({ planned_at: timestamp }).success).toBe(false);
 });

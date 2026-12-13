@@ -760,6 +760,7 @@ model PipelineProject {
 
   @@index([created_at, id])
   @@index([blueprint_id, created_at])
+  @@index([doer_mode, created_at, id])
 }
 
 model PipelineProjectSetting {

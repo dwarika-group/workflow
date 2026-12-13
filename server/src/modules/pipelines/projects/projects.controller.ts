@@ -1,5 +1,6 @@
 import type { PipelineListQuery, PipelineSearchQuery } from 'modules/pipelines/pipelines.validation';
 import type { Request, Response } from 'express';
+import type { ProjectBlueprintParam } from 'modules/chainlists/chainlists.validation';
 import {
     fetchProjects,
     queryProjects,
@@ -8,6 +9,7 @@ import {
     updateProjectFormSetting,
     deleteProject,
 } from './projects.service';
+import { listProjectFormSettings } from './formSettings.service';
 import { sendSuccess } from 'util/response.util';
 import { emitToAll } from 'core/emitter';
 import type {
@@ -47,10 +49,22 @@ export const modifyProject = async (req: Request, res: Response) => {
     return sendSuccess(res).message('Project updated.').data({ project, affectedRepeating }).send();
 };
 
+export const showProjectFormSettings = async (req: Request, res: Response) => {
+    const { project_id } = req.params as unknown as ProjectParam;
+    return sendSuccess(res)
+        .data(await listProjectFormSettings(project_id))
+        .send();
+};
+
 export const modifyProjectFormSetting = async (req: Request, res: Response) => {
-    const { project_id: id } = req.params as unknown as ProjectParam;
-    const project = await updateProjectFormSetting(id, req.body as ProjectFormSettingUpdateBody);
-    return sendSuccess(res).message('Form settings updated.').data(project).send();
+    const { project_id, blueprint_id } = req.params as unknown as ProjectBlueprintParam;
+    const result = await updateProjectFormSetting(
+        project_id,
+        blueprint_id,
+        req.body as ProjectFormSettingUpdateBody,
+        req.user!.id,
+    );
+    return sendSuccess(res).message('Form settings updated.').data(result).send();
 };
 
 export const removeProject = async (req: Request, res: Response) => {

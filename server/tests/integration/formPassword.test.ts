@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { formPassword } from 'middleware/formPassword.middleware';
-import { upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
+import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { createScope, createBlueprint, createProject, pickEmployees } from '../fixtures';
 
 let scope = createScope();

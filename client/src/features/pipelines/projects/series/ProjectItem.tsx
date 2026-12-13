@@ -8,7 +8,7 @@ export default memo(function ProjectItem({
     isMenuOpen,
     menuDisabled,
     index,
-    canWrite = true,
+    menuEnabled = true,
     onMenuOpen,
 }: ProjectItemProps) {
     return (
@@ -20,7 +20,7 @@ export default memo(function ProjectItem({
             secondaryText={record.blueprint.name}
             isMenuOpen={isMenuOpen}
             onMenuOpen={onMenuOpen}
-            menuDisabled={!canWrite || menuDisabled}
+            menuDisabled={!menuEnabled || menuDisabled}
         />
     );
 });

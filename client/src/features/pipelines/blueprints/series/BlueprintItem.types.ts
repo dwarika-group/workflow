@@ -54,6 +54,7 @@ export interface PipelineBlueprintData {
     id: string;
     name: string;
     description: string;
+    project_names?: string[];
     form: FormFieldConfig[];
     steps: PipelineStep[];
     has_projects: boolean;

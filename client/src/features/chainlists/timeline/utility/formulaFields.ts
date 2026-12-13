@@ -7,11 +7,13 @@ import type { RowFormField } from 'features/chainlists/shared/series/Task.types'
 const isBlank = (data: string | string[]): boolean =>
     Array.isArray(data) ? data.length === 0 || data.every((d) => d.trim() === '') : data.trim() === '';
 
+const numberFromFormData = (value: RowFormField['data']): number =>
+    typeof value === 'string' ? Number(value) : Number.NaN;
+
 const toFormulaValue = (field: RowFormField): FormulaFieldValue | undefined => {
     if (isBlank(field.data)) return undefined;
     if (field.type === 'number') {
-        const raw = Array.isArray(field.data) ? field.data[0]! : field.data;
-        const n = Number(raw);
+        const n = numberFromFormData(field.data);
         return Number.isFinite(n) ? { type: 'number', value: n } : undefined;
     }
     return { type: 'text', value: Array.isArray(field.data) ? field.data.join(', ') : field.data };
@@ -32,11 +34,10 @@ export const mergeLinkFormData = (base: RowFormField[], delta: RowFormField[]): 
         const current = byLabel.get(item.label);
 
         if (item.type === 'number') {
-            const addendRaw = Array.isArray(item.data) ? item.data[0] : item.data;
-            const addend = Number(addendRaw);
+            const addend = numberFromFormData(item.data);
             const validAddend = Number.isFinite(addend) ? addend : 0;
             const baseRaw = current && current.type === 'number' ? current.data : '0';
-            const baseNum = Number(Array.isArray(baseRaw) ? baseRaw[0] : baseRaw);
+            const baseNum = numberFromFormData(baseRaw);
             const validBase = Number.isFinite(baseNum) ? baseNum : 0;
             if (!current || current.type === 'number') {
                 byLabel.set(item.label, { ...item, data: String(validBase + validAddend) });
@@ -53,8 +54,7 @@ export const mergeLinkFormData = (base: RowFormField[], delta: RowFormField[]): 
 export const negateFormFields = (items: RowFormField[]): RowFormField[] =>
     items.map((item) => {
         if (item.type !== 'number') return item;
-        const raw = Array.isArray(item.data) ? item.data[0] : item.data;
-        const n = Number(raw);
+        const n = numberFromFormData(item.data);
         return { ...item, data: String(-(Number.isFinite(n) ? n : 0)) };
     });
 

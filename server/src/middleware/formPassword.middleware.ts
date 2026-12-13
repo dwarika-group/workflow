@@ -3,11 +3,8 @@ import type { Request, Response, NextFunction } from 'express';
 import logger from 'util/logger.util';
 import { sendError } from 'util/response.util';
 import { isFormPasswordAccepted } from 'util/settings.util';
-import {
-    findProjectBase,
-    findProjectFormSetting,
-    findPublicFormNames,
-} from 'modules/chainlists/timeline/timeline.model';
+import { findProjectBase, findPublicFormNames } from 'modules/chainlists/timeline/timeline.model';
+import { findProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { FORM_PASSWORD_HEADER } from 'modules/chainlists/timeline/timeline.constants';
 
 export const formPassword = async (req: Request, res: Response, next: NextFunction) => {

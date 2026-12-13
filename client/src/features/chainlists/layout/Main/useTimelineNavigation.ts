@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { useMenuContext } from 'providers/MenuProvider';
 import { useNoteContext } from 'providers/NoteProvider';
 import type { TimelineSlotHandle } from 'features/chainlists/timeline/series/TimelineView.types';
-import { timelinePositionFromTabId, WORKSPACE_TAB_ID } from './ChainlistsLayout.model';
+import { timelinePositionFromTabId, isTimelineTabId } from './ChainlistsLayout.model';
 import { createTimelineDrawerFocus } from './timelineDrawerFocus';
 import { queueSignal } from 'services/apiClient';
 
@@ -58,7 +58,7 @@ export function useTimelineNavigation({
 
     const handleSelectTab = useCallback(
         (next: string) => {
-            if (next !== WORKSPACE_TAB_ID) {
+            if (isTimelineTabId(next)) {
                 const slotIndex = slotOrder[timelinePositionFromTabId(next)];
                 if (slotIndex !== undefined && slotStates[slotIndex]?.selectedProject) focus.enter(drawers.current);
                 else focus.leave(drawers.current);

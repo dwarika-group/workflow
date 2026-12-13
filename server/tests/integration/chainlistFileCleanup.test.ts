@@ -4,12 +4,13 @@ import sharp from 'sharp';
 import { prisma } from 'config/database.config';
 import {
     addTaskAttachments,
-    addTimelineRow,
+    createRowForForm,
+    requireAuthenticatedFormEntry,
     resolveTaskSubmission,
     uploadPublicFormFiles,
 } from 'modules/chainlists/chainlists.service';
 import { removeRow } from 'modules/chainlists/timeline/timeline.service';
-import { upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
+import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { updateForm } from 'modules/pipelines/blueprints/blueprints.service';
 import { deleteProject } from 'modules/pipelines/projects/projects.service';
 import { createBlueprint, createProject, createScope, pickEmployees } from '../fixtures';
@@ -103,17 +104,12 @@ const setUpProject = async (label: string) => {
 const addEntryWithFiles = async ({ employee, blueprint, project }: Awaited<ReturnType<typeof setUpProject>>) => {
     const photos = await uploadPublicFormFiles(project.id, [await photo(), await photo()], 'photo', blueprint.id);
     const documents = await uploadPublicFormFiles(project.id, [pdf()], 'document', blueprint.id);
-    const { row } = await addTimelineRow(
-        project.id,
-        [
-            { label: 'Name', data: 'Entry with files' },
-            { label: 'Photos', data: photos.urls },
-            { label: 'Documents', data: documents.urls },
-        ],
-        blueprint.id,
-        employee.id,
-        true,
-    );
+    const form = await requireAuthenticatedFormEntry(project.id, blueprint.id, null);
+    const { row } = await createRowForForm(form, [
+        { label: 'Name', data: 'Entry with files' },
+        { label: 'Photos', data: photos.urls },
+        { label: 'Documents', data: documents.urls },
+    ]);
     const taskId = row.points[0]!.id;
     await addTaskAttachments(taskId, [await photo()], 'photo', employee.id);
     await addTaskAttachments(taskId, [pdf()], 'document', employee.id);

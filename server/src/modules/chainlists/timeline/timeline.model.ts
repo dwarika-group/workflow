@@ -1,7 +1,7 @@
+import { findProjectFormSetting, lockFormTarget } from 'modules/pipelines/projects/formSettings.model';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { err } from 'util/errors.util';
-import { toZonedDateKey } from 'util/timezone.util';
 import { formResponseLimitMessage } from 'modules/chainlists/formResponseLimits';
 import logger from 'util/logger.util';
 import { deleteAllChainlistFiles } from 'util/storage.util';
@@ -11,31 +11,23 @@ import {
     activateStep,
     applyStepAction,
     chooseTaskDoer,
+    computeNextPlannedAt,
     reconcileCascadeRows,
 } from './timeline.cascade';
 import type { CascadeRow, CascadeContext, CascadeState, CascadeStep } from './timeline.cascade';
 import { propagateStartCardToParents, reverseStartCardFromParents } from './timeline.propagate';
 import {
     INDEPENDENT_FORM_ROWS_SELECT,
-    PROJECT_SETTING_ROWS_SELECT,
-    PROJECT_SETTING_TYPE,
     SETTING_ROWS_SELECT,
     STEP_SETTING_TYPE,
-    projectSettingRows,
-    readProjectFormSettings,
     stepFlagIs,
     stepJumpsTo,
+    readStepSettings,
     withBlueprintStepSettings,
     withTaskStepSettings,
 } from 'util/settings.util';
 import type { PropagatedTask } from './timeline.propagate';
-import type {
-    TaskAttachment,
-    ProjectFormSettings,
-    ProjectFormSettingInput,
-    PublicFormNames,
-    DoerChoice,
-} from './timeline.types';
+import type { TaskAttachment, PublicFormNames, DoerChoice } from './timeline.types';
 
 export type BlueprintRow = Prisma.PipelineBlueprintGetPayload<{ select: typeof BLUEPRINT_SELECT }>;
 export type ProjectRow = Prisma.PipelineProjectGetPayload<{ select: typeof PROJECT_SELECT }>;
@@ -97,6 +89,17 @@ export const findStepDoerIds = (stepIds: string[]) =>
         where: { id: { in: stepIds } },
         select: { id: true, doers: { select: { doer_id: true } } },
     });
+
+export const findTimelineSearchSteps = (ids: string[]) =>
+    prisma.pipelineBlueprintStep
+        .findMany({ where: { id: { in: ids } }, select: { ...CHAIN_STEP_SELECT, setting_form_submit: true } })
+        .then((steps) =>
+            steps.map((step) => ({
+                ...step,
+                ...readStepSettings(step.settings),
+                doer_ids: step.doers.map(({ doer_id }) => doer_id),
+            })),
+        );
 
 export const isEmployeeStepDoer = (stepId: string, employeeId: string): Promise<boolean> =>
     prisma.pipelineBlueprintStepDoer
@@ -164,59 +167,6 @@ export const findProjectBase = (id: string) =>
             doer_mode: true,
             doer_list: { select: { doer_id: true } },
         },
-    });
-
-const lockFormTarget = (tx: Prisma.TransactionClient, projectId: string, blueprintId: string) =>
-    tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${projectId + ':' + blueprintId}, 0))`;
-
-export const findProjectFormSetting = (
-    projectId: string,
-    blueprintId: string,
-    client: Prisma.TransactionClient = prisma,
-): Promise<ProjectFormSettings | null> =>
-    client.pipelineProjectSetting
-        .findMany({
-            where: { project_id: projectId, blueprint_id: blueprintId },
-            select: PROJECT_SETTING_ROWS_SELECT.select,
-        })
-        .then((rows) => (rows.length === 0 ? null : readProjectFormSettings(rows)));
-
-export const upsertProjectFormSetting = async (
-    projectId: string,
-    blueprintId: string,
-    settings: ProjectFormSettingInput,
-): Promise<ProjectFormSettings> =>
-    prisma.$transaction(async (tx) => {
-        await lockFormTarget(tx, projectId, blueprintId);
-        const password = settings.setting_password_protect_form;
-        const key = { project_id: projectId, blueprint_id: blueprintId };
-        const passwordKey = { ...key, name: PROJECT_SETTING_TYPE.PASSWORD_PROTECT_FORM };
-        const dateLimit = settings.date_limit;
-        if (dateLimit && dateLimit <= toZonedDateKey(new Date())) {
-            const current = await findProjectFormSetting(projectId, blueprintId, tx);
-            if (current?.date_limit !== dateLimit) throw err('Choose a future date limit.', 422);
-        }
-        const limits = {
-            serial_number_limit: settings.serial_number_limit,
-            date_limit: dateLimit ? new Date(dateLimit + 'T00:00:00Z') : dateLimit,
-        };
-        for (const { name, status } of projectSettingRows(settings)) {
-            const data = name === PROJECT_SETTING_TYPE.INTERNAL_FORM_ENABLED ? { status, ...limits } : { status };
-            await tx.pipelineProjectSetting.upsert({
-                where: { project_id_blueprint_id_name: { ...key, name } },
-                create: { ...key, name, ...data },
-                update: data,
-            });
-        }
-        if (password === null) await tx.pipelineProjectSetting.deleteMany({ where: passwordKey });
-        if (typeof password === 'string') {
-            await tx.pipelineProjectSetting.upsert({
-                where: { project_id_blueprint_id_name: passwordKey },
-                create: { ...passwordKey, password },
-                update: { password },
-            });
-        }
-        return (await findProjectFormSetting(projectId, blueprintId, tx))!;
     });
 
 export const isProjectAccessible = (id: string, where: Prisma.PipelineProjectWhereInput): Promise<boolean> =>
@@ -341,7 +291,7 @@ interface CreateRowWithCascadeInput {
     blueprint_id: string;
     blueprint_name: string;
     steps: CascadeStep[];
-    plannedAt: Date;
+    baseTime: Date;
     formData: Prisma.JsonValue;
     serialNumberOverride?: number | null;
     submissionMode?: 'internal' | 'external';
@@ -353,7 +303,7 @@ export const createTimelineRowWithCascade = ({
     blueprint_id,
     blueprint_name,
     steps,
-    plannedAt,
+    baseTime,
     formData,
     serialNumberOverride = null,
     submissionMode,
@@ -399,6 +349,8 @@ export const createTimelineRowWithCascade = ({
             startNumberPopped = popped.count > 0;
         }
 
+        const firstStep = steps[0]!;
+        const plannedAt = await computeNextPlannedAt(tx, project_id, firstStep, baseTime, baseTime, formData);
         const row = await tx.chainlistRow.create({
             data: {
                 project_id,
@@ -417,7 +369,6 @@ export const createTimelineRowWithCascade = ({
             select: ROW_SELECT,
         });
 
-        const firstStep = steps[0]!;
         state.updated.push(row.tasks[0]!);
         state.updated.push(...(await propagateStartCardToParents(tx, row)));
 
@@ -453,9 +404,6 @@ export const createTimelineRowWithCascade = ({
         };
     });
 
-const lockRow = (tx: Prisma.TransactionClient, id: string) =>
-    tx.$queryRaw`SELECT 1 FROM "ChainlistRow" WHERE id = ${id} FOR UPDATE`;
-
 const lockTask = (tx: Prisma.TransactionClient, id: string) =>
     tx.$queryRaw`SELECT 1 FROM "ChainlistRowTask" WHERE id = ${id} FOR UPDATE`;
 
@@ -470,24 +418,34 @@ const readLockedTask = async (tx: Prisma.TransactionClient, id: string) => {
 const attachmentsOf = (task: { attachments: Prisma.JsonValue }): TaskAttachment[] =>
     (task.attachments as TaskAttachment[] | null) ?? [];
 
-export const changeRowFormData = (
-    id: string,
+export const changeFormAttachmentRows = (
+    projectId: string,
+    blueprintId: string,
+    filename: string,
     change: (formData: Prisma.JsonValue) => Prisma.JsonValue | undefined,
-): Promise<{ row: RowRow; changed: boolean }> =>
+): Promise<RowRow[]> =>
     prisma.$transaction(async (tx) => {
-        await lockRow(tx, id);
-        const locked = await tx.chainlistRow.findUnique({ where: { id }, select: { form_data: true } });
-        if (!locked) throw err('Row could not be found.', 404);
-        const next = change(locked.form_data);
-        const row =
-            next !== undefined
-                ? await tx.chainlistRow.update({
-                      where: { id },
-                      data: { form_data: next as Prisma.InputJsonValue },
-                      select: ROW_SELECT,
-                  })
-                : await tx.chainlistRow.findUniqueOrThrow({ where: { id }, select: ROW_SELECT });
-        return { row, changed: next !== undefined };
+        const matches = await tx.$queryRaw<{ id: string; form_data: Prisma.JsonValue }[]>`
+            SELECT id, form_data
+            FROM "ChainlistRow"
+            WHERE project_id = ${projectId} AND blueprint_id = ${blueprintId}
+              AND strpos(form_data::text, ${filename}) > 0
+            ORDER BY id
+            FOR UPDATE
+        `;
+        const rows: RowRow[] = [];
+        for (const { id, form_data } of matches) {
+            const next = change(form_data);
+            if (next === undefined) continue;
+            rows.push(
+                await tx.chainlistRow.update({
+                    where: { id },
+                    data: { form_data: next as Prisma.InputJsonValue },
+                    select: ROW_SELECT,
+                }),
+            );
+        }
+        return rows;
     });
 
 export const findTaskForResolve = (id: string) =>

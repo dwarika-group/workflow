@@ -78,3 +78,49 @@ it.each(['offline', 'gateway'])('keeps the queue head through repeated %s failur
     await vi.waitFor(async () => expect(await getAllRecords(employee, 'SystemQueue')).toEqual([]));
     expect(fetch.mock.calls.map(([, options]) => JSON.parse(options.body).content)).toEqual(['first', 'second']);
 });
+
+it('replays a queued internal form submission at its project and blueprint path', async () => {
+    const employee = 'queued-form';
+    const items = [{ label: 'Name', data: 'Example' }];
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 201 }));
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('document', { cookie: '' });
+    apiInterceptor.resetSession();
+
+    operationQueue.setEmployeeId(employee);
+    await operationQueue.add({
+        endpoint: ApiEndpoint.chainlist.timelineRowCreate,
+        params: { projectId: 'project', blueprintId: 'blueprint' },
+        body: { items },
+    });
+    await vi.waitFor(() =>
+        expect(fetch).toHaveBeenCalledWith(
+            expect.stringContaining('/chainlists/project/project/blueprint/blueprint/timeline/form/create'),
+            expect.objectContaining({ method: 'POST', body: JSON.stringify({ items }) }),
+        ),
+    );
+    await vi.waitFor(async () => expect(await getAllRecords(employee, 'SystemQueue')).toEqual([]));
+});
+
+it.each([
+    [ApiEndpoint.chainlist.formFileRemove, { blueprintId: 'blueprint' }, 'blueprint/blueprint/form'],
+    [ApiEndpoint.chainlist.taskFileRemove, { taskId: 'task' }, 'task/task'],
+] as const)('replays a queued %s using the filename path', async (endpoint, record, path) => {
+    const employee = `queued-attachment-${path.split('/')[0]}`;
+    const filename = `${'0'.repeat(26)}.webp`;
+    const request = vi.fn(async () => new Response(JSON.stringify({ success: true })));
+    vi.stubGlobal('fetch', request);
+    vi.stubGlobal('document', { cookie: '' });
+    apiInterceptor.resetSession();
+    operationQueue.setEmployeeId(employee);
+
+    await operationQueue.add({
+        endpoint,
+        params: { ...record, projectId: 'project', type: 'photo', filename },
+    });
+    await vi.waitFor(async () => expect(await getAllRecords(employee, 'SystemQueue')).toEqual([]));
+    expect(request).toHaveBeenCalledWith(
+        expect.stringMatching(new RegExp(`/chainlists/project/project/${path}/upload/photo/${filename}/remove$`)),
+        expect.objectContaining({ method: 'DELETE' }),
+    );
+});

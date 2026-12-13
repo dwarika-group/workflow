@@ -1,4 +1,4 @@
-import { getIo, getPublicNamespace, parsePublicFormRoom, publicFormRoom } from './socket';
+import { FORM_CHANGE_EVENT, getIo, getPublicNamespace, parsePublicFormRoom, publicFormRoom } from './socket';
 import type { PublicFormMessage, PublicFormTarget } from './socket';
 
 export const emitToUser = (userId: string, event: string, data: unknown): void => {
@@ -21,10 +21,10 @@ export const emitToAll = (event: string, data: unknown): void => {
     io.emit(event, data);
 };
 
-export const emitToPublicProject = (projectId: string, blueprintId: string, event: string, data: unknown): void => {
+export const emitToPublicProject = (projectId: string, blueprintId: string, message: PublicFormMessage): void => {
     const ns = getPublicNamespace();
     if (!ns) return;
-    ns.to(publicFormRoom(projectId, blueprintId)).emit(event, data);
+    ns.to(publicFormRoom(projectId, blueprintId)).emit(FORM_CHANGE_EVENT, message);
 };
 
 export const emitToPublicProjectSockets = async (
@@ -36,8 +36,7 @@ export const emitToPublicProjectSockets = async (
     if (!ns) return;
     const sockets = await ns.in(publicFormRoom(projectId, blueprintId)).fetchSockets();
     sockets.forEach((socket) => {
-        const { event, data } = messageFor((socket.data as { formPassword?: string | null }).formPassword ?? null);
-        socket.emit(event, data);
+        socket.emit(FORM_CHANGE_EVENT, messageFor(socket.data.formPassword ?? null));
     });
 };
 
@@ -45,7 +44,9 @@ export const hasPublicFormListeners = (projectId: string, blueprintId: string): 
     getPublicNamespace()?.adapter.rooms.has(publicFormRoom(projectId, blueprintId)) ?? false;
 
 export const emitFormInvalidation = (projectId: string, blueprintId: string): void => {
-    getIo()?.to(publicFormRoom(projectId, blueprintId)).emit('chainlists:form:invalidate', { projectId, blueprintId });
+    getIo()
+        ?.to(publicFormRoom(projectId, blueprintId))
+        .emit(FORM_CHANGE_EVENT, { kind: 'invalidate', projectId, blueprintId });
 };
 
 export const listFormTargets = (): PublicFormTarget[] => {

@@ -3,13 +3,13 @@ import { SETTING_ROWS_SELECT } from 'util/settings.util';
 
 export { PAGE_SIZE };
 
-export const REPEATING_LIST_KEY = 'pipelines:repeating:list:v6';
+export const REPEATING_LIST_KEY = 'pipelines:repeating:list:v7';
 export const REPEATING_LIST_REVISION_KEY = 'pipelines:repeating:list:revision';
 
 export const REPEATING_SELECT = {
     id: true,
     blueprint_id: true,
-    blueprint: { select: { id: true, name: true } },
+    blueprint: { select: { id: true, name: true, steps: { select: { doers: { select: { doer_id: true } } } } } },
     project_id: true,
     project: { select: { id: true, name: true } },
     name: true,

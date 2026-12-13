@@ -15,6 +15,7 @@ import {
     UNPLANNED_LIST_REVISION_KEY,
     DELEGATED_LIST_REVISION_KEY,
     REPEATING_LIST_REVISION_KEY,
+    CHECKLIST_TASK_SEARCH_REVISION,
 } from './checklists.constants';
 import { REMINDER_CHECKLIST_TASKS_REVISION } from './reminder.constants';
 import { BLUEPRINT_IDS_KEY, BLUEPRINT_RULE_KEY } from './repeating/repeating.constants';
@@ -329,6 +330,8 @@ const dropAssignedTaskCaches = (
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
+const invalidateTaskSearch = (employeeId: string) => redis.del(CHECKLIST_TASK_SEARCH_REVISION(employeeId));
+
 export const updateTaskRemarks = async (id: string, employeeId: string, remarks: string) => {
     const { task, blueprint } = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, employeeId);
@@ -347,8 +350,11 @@ export const updateTaskRemarks = async (id: string, employeeId: string, remarks:
         return { task, blueprint: null };
     });
 
-    if (blueprint) await redis.del(BLUEPRINT_RULE_KEY(blueprint.id));
-    else await refreshTaskCache(id);
+    await Promise.all([
+        blueprint ? redis.del(BLUEPRINT_RULE_KEY(blueprint.id)) : refreshTaskCache(id),
+        invalidateTaskSearch(task.assigner_id),
+        ...(task.doer_id !== task.assigner_id ? [invalidateTaskSearch(task.doer_id)] : []),
+    ]);
     return {
         assigner_id: task.assigner_id,
         doer_id: task.doer_id,

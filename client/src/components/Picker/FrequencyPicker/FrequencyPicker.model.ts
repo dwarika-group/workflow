@@ -1,15 +1,10 @@
-export const FREQUENCY_OPTIONS = [
-    { value: 'DAILY', label: 'Daily' },
-    { value: 'WEEKLY', label: 'Weekly' },
-    { value: 'FORTNIGHTLY', label: 'Fortnightly' },
-    { value: 'MONTHLY', label: 'Monthly' },
-    { value: 'QUARTERLY', label: 'Quarterly' },
-    { value: 'SEMIANNUALLY', label: 'Semiannually' },
-    { value: 'ANNUALLY', label: 'Annually' },
-] as const;
+import { FREQUENCY_LABEL as sharedLabels, type Frequency } from '@shared/repeat-day';
+
+export const FREQUENCY_OPTIONS = Object.entries(sharedLabels).map(([value, label]) => ({
+    value: value as Frequency,
+    label,
+}));
 
 export const ONCE_DISPLAY = [{ value: 'ONCE', label: 'Once' }] as const;
 
-export const FREQUENCY_LABEL: Record<string, string> = Object.fromEntries(
-    FREQUENCY_OPTIONS.map((o) => [o.value, o.label]),
-);
+export const FREQUENCY_LABEL: Record<string, string> = sharedLabels;

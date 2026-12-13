@@ -1,4 +1,5 @@
 import { iPipelineList, iPipelineSearch } from 'modules/pipelines/pipelines.validation';
+import { iProjectBlueprintParam } from 'modules/chainlists/chainlists.validation';
 import { validate } from 'middleware/validation.middleware';
 import { safeRouter } from 'middleware/error.middleware';
 import { group } from 'middleware/group.middleware';
@@ -11,6 +12,7 @@ import {
     createProject,
     modifyProject,
     modifyProjectFormSetting,
+    showProjectFormSettings,
     removeProject,
 } from './projects.controller';
 import { iProjectParam, iProjectCreate, iProjectUpdate, iProjectFormSettingUpdate } from './projects.validation';
@@ -30,8 +32,9 @@ router.use(
     group('/projects', permit('PIPELINES', 'WRITE'), (r) => {
         r.post('/create', createProject, [validate(iProjectCreate)]);
         r.put('/:project_id/modify', modifyProject, [validate(iProjectParam), validate(iProjectUpdate)]);
-        r.put('/:project_id/form/setting', modifyProjectFormSetting, [
-            validate(iProjectParam),
+        r.get('/:project_id/form/settings', showProjectFormSettings, [validate(iProjectParam)]);
+        r.put('/:project_id/blueprint/:blueprint_id/form/setting', modifyProjectFormSetting, [
+            validate(iProjectBlueprintParam),
             validate(iProjectFormSettingUpdate),
         ]);
         r.delete('/:project_id/remove', removeProject, [validate(iProjectParam)]);

@@ -10,7 +10,7 @@ import {
 } from 'modules/pipelines/blueprints/blueprints.service';
 import { iStepCreate } from 'modules/pipelines/blueprints/blueprints.validation';
 import { findLinkedBySteps, setStepContinuationJump } from 'modules/pipelines/blueprints/blueprints.model';
-import { findProjectFormSetting, upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
+import { findProjectFormSetting, upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { createScope, createBlueprint, createProject, pickEmployees } from '../fixtures';
 
 type ModuleLoader = (request: string, ...rest: unknown[]) => unknown;

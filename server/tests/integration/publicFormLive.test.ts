@@ -1,7 +1,16 @@
+import { emitFormSettingChange, setProjectFormSetting } from 'modules/pipelines/projects/formSettings.service';
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import http from 'http';
 import Module from 'node:module';
-import { getIo, getPublicNamespace, publicFormRoom, setPublicFormResolver, setup } from 'core/socket';
+import type { PublicFormMessage } from 'core/socket';
+import {
+    FORM_CHANGE_EVENT,
+    getIo,
+    getPublicNamespace,
+    publicFormRoom,
+    setPublicFormResolver,
+    setup,
+} from 'core/socket';
 import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
 import {
@@ -12,15 +21,15 @@ import {
 } from 'modules/chainlists/timeline/timeline.constants';
 import {
     addTimelineRow,
+    createRowForForm,
+    requireAuthenticatedFormEntry,
     broadcastPublicFormUpdate,
-    emitFormSettingChange,
     fetchPublicForm,
     refreshPublicForms,
     resolvePublicFormMessage,
-    setProjectFormSetting,
 } from 'modules/chainlists/chainlists.service';
 import { removeTimelineRow } from 'modules/chainlists/timeline/timeline.controller';
-import { upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
+import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import {
     addBlueprintStep,
     removeBlueprintStep,
@@ -31,9 +40,6 @@ import { deleteProject, updateProject } from 'modules/pipelines/projects/project
 import { scheduleRepeating } from 'modules/pipelines/repeating/repeating.service';
 import { createScope, createBlueprint, createEmployee, createProject, pickEmployees } from '../fixtures';
 
-const UPDATE = 'chainlists:public-form:update';
-const UNAVAILABLE = 'chainlists:public-form:unavailable';
-const LOCKED = 'chainlists:public-form:locked';
 const PASSWORD = 'Open#25';
 const LOCKED_NAMES = {
     project_name: expect.stringMatching(/^Test public form live project /),
@@ -44,8 +50,7 @@ const SOCKET_ID = 'public-form-test-listener';
 
 interface Broadcast {
     room: string;
-    event: string;
-    data: Record<string, unknown> & { form?: { label: string; type: string }[] };
+    message: PublicFormMessage;
 }
 
 type ModuleLoader = (request: string, ...rest: unknown[]) => unknown;
@@ -64,8 +69,14 @@ const listenTo = (projectId: string, blueprintId: string) => {
     return room;
 };
 
-const lastTo = (room: string, event?: string) =>
-    [...broadcasts].reverse().find((b) => b.room === room && (!event || b.event === event));
+const lastTo = (room: string) => [...broadcasts].reverse().find((b) => b.room === room)?.message;
+
+const lastForm = (room: string) => {
+    const message = [...broadcasts].reverse().find((b) => b.room === room && b.message.kind === 'form')?.message;
+    return message?.kind === 'form'
+        ? (message.form as typeof message.form & { form: { label: string; type: string }[] })
+        : undefined;
+};
 
 const connectSocket = () => {
     const handlers = new Map<string, (payload: unknown) => Promise<void>>();
@@ -75,6 +86,7 @@ const connectSocket = () => {
         data: {} as Record<string, unknown>,
         on: vi.fn((event: string, handler: (payload: unknown) => Promise<void>) => handlers.set(event, handler)),
         join: vi.fn(),
+        leave: vi.fn(),
         emit: vi.fn(),
     };
     (namespace().listeners('connection')[0] as (s: unknown) => void)(socket);
@@ -142,7 +154,7 @@ it('invalidates an authenticated form watch when there is no public form listene
     try {
         await refreshPublicForms({ projectIds: [projectId] });
         expect(broadcast).toHaveBeenCalledWith(
-            expect.objectContaining({ data: ['chainlists:form:invalidate', { projectId, blueprintId }] }),
+            expect.objectContaining({ data: [FORM_CHANGE_EVENT, { kind: 'invalidate', projectId, blueprintId }] }),
             expect.objectContaining({ rooms: new Set([room]) }),
         );
         expect(lastTo(room)).toBeUndefined();
@@ -159,10 +171,10 @@ beforeAll(() => {
         packet: { data: unknown[] },
         opts: { rooms: Set<string> },
     ) => {
+        expect(packet.data[0]).toBe(FORM_CHANGE_EVENT);
         broadcasts.push({
             room: [...opts.rooms][0]!,
-            event: packet.data[0] as string,
-            data: packet.data[1] as Broadcast['data'],
+            message: packet.data[1] as PublicFormMessage,
         });
     }) as never);
     moduleInternals._load = function (this: unknown, request: string, ...rest: unknown[]) {
@@ -192,8 +204,7 @@ describe('public form room routing', () => {
 
         await broadcastPublicFormUpdate(projectId, blueprintId);
 
-        const sent = lastTo(room, UPDATE);
-        expect(sent?.data).toMatchObject({ blueprint_id: blueprintId, setting_external_form_enabled: true });
+        expect(lastForm(room)).toMatchObject({ blueprint_id: blueprintId, setting_external_form_enabled: true });
         expect(room).toBe(`project:${projectId}:${blueprintId}`);
     });
 
@@ -227,10 +238,10 @@ describe('joining a public form', () => {
         await join({ projectId, blueprintId });
 
         expect(socket.join).toHaveBeenCalledWith(publicFormRoom(projectId, blueprintId));
-        expect(socket.emit).toHaveBeenCalledWith(
-            UPDATE,
-            expect.objectContaining({ blueprint_id: blueprintId, setting_external_form_enabled: true }),
-        );
+        expect(socket.emit).toHaveBeenCalledWith(FORM_CHANGE_EVENT, {
+            kind: 'form',
+            form: expect.objectContaining({ blueprint_id: blueprintId, setting_external_form_enabled: true }),
+        });
     });
 
     it('is told when the form is unavailable instead of getting stale data', async () => {
@@ -240,7 +251,7 @@ describe('joining a public form', () => {
 
         await join({ projectId, blueprintId });
 
-        expect(socket.emit).toHaveBeenCalledWith(UNAVAILABLE, {});
+        expect(socket.emit).toHaveBeenCalledWith(FORM_CHANGE_EVENT, { kind: 'gone' });
     });
 
     it('ignores joins without proper project and blueprint ids', async () => {
@@ -259,46 +270,40 @@ describe('joining a public form', () => {
 
 describe('what live forms are told', () => {
     it('reports external responses switched off and on', async () => {
-        const { projectId, room } = await setupProject();
+        const { projectId, blueprintId, room } = await setupProject();
 
-        await setProjectFormSetting(projectId, settings(true, false));
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ setting_external_form_enabled: false });
+        await setProjectFormSetting(projectId, blueprintId, settings(true, false));
+        expect(lastForm(room)).toMatchObject({ setting_external_form_enabled: false });
 
-        await setProjectFormSetting(projectId, settings(true, true));
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ setting_external_form_enabled: true });
+        await setProjectFormSetting(projectId, blueprintId, settings(true, true));
+        expect(lastForm(room)).toMatchObject({ setting_external_form_enabled: true });
     });
 
     it('updates an open form as its serial limit is reached, changed, and removed', async () => {
         const { projectId, blueprintId, room } = await setupProject();
         const setSerialLimit = (limit: number | null) =>
-            setProjectFormSetting(
-                projectId,
-                { ...settings(true, true), serial_number_limit: limit },
-                true,
-                null,
-                blueprintId,
-            );
+            setProjectFormSetting(projectId, blueprintId, { ...settings(true, true), serial_number_limit: limit });
 
         await setSerialLimit(1);
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 1, form: [textField('Name')] });
+        expect(lastForm(room)).toMatchObject({ next_serial_number: 1, form: [textField('Name')] });
 
         await addTimelineRow(projectId, [{ label: 'Name', data: 'First response' }], blueprintId);
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({
+        expect(lastForm(room)).toMatchObject({
             next_serial_number: 2,
             form: [],
             response_limit_message: 'Form has reached its serial number limit.',
         });
 
         await setSerialLimit(2);
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 2, form: [textField('Name')] });
-        expect(lastTo(room, UPDATE)?.data.response_limit_message).toBeUndefined();
+        expect(lastForm(room)).toMatchObject({ next_serial_number: 2, form: [textField('Name')] });
+        expect(lastForm(room)?.response_limit_message).toBeUndefined();
 
         await addTimelineRow(projectId, [{ label: 'Name', data: 'Second response' }], blueprintId);
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 3, form: [] });
+        expect(lastForm(room)).toMatchObject({ next_serial_number: 3, form: [] });
 
         await setSerialLimit(null);
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 3, form: [textField('Name')] });
-        expect(lastTo(room, UPDATE)?.data.response_limit_message).toBeUndefined();
+        expect(lastForm(room)).toMatchObject({ next_serial_number: 3, form: [textField('Name')] });
+        expect(lastForm(room)?.response_limit_message).toBeUndefined();
     });
 
     it('reports form edits, blueprint renames and project renames', async () => {
@@ -322,19 +327,40 @@ describe('what live forms are told', () => {
             isRoot: true,
         });
 
-        await updateForm(blueprintId, { form: [textField('Name'), textField('Email')] });
+        const authenticatedBroadcast = vi.spyOn(getIo()!.sockets.adapter, 'broadcast');
+        try {
+            await updateForm(blueprintId, { form: [textField('Name'), textField('Email')] });
+            expect(authenticatedBroadcast).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: [
+                        FORM_CHANGE_EVENT,
+                        {
+                            kind: 'schema',
+                            blueprint: expect.objectContaining({
+                                id: blueprintId,
+                                form: [textField('Name'), textField('Email')],
+                            }),
+                        },
+                    ],
+                }),
+                expect.anything(),
+            );
+            expect(authenticatedBroadcast).toHaveBeenCalledTimes(1);
+        } finally {
+            authenticatedBroadcast.mockRestore();
+        }
         expect(await redis.get(TIMELINE_BLUEPRINT_REVISION_KEY)).not.toBe(revision);
-        expect(lastTo(room, UPDATE)?.data.form?.map((f) => f.label)).toEqual(['Name', 'Email']);
+        expect(lastForm(room)?.form?.map((f) => f.label)).toEqual(['Name', 'Email']);
 
         await updateBlueprint(blueprintId, {
             name: 'Test live blueprint renamed',
             description: 'renamed for the test',
         });
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ blueprint_name: 'Test live blueprint renamed' });
+        expect(lastForm(room)).toMatchObject({ blueprint_name: 'Test live blueprint renamed' });
 
         await updateProject(projectId, { name: 'Test live project renamed', doer_mode: 'EVERYONE', doer_ids: [] });
         expect(await redis.get(PUBLIC_FORM_PROJECTS_REVISION_KEY)).not.toBe(projectRevision);
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ project_name: 'Test live project renamed' });
+        expect(lastForm(room)).toMatchObject({ project_name: 'Test live project renamed' });
         expect(await fetchPublicForm(projectId, blueprintId)).toMatchObject({
             project_name: 'Test live project renamed',
             blueprint_name: 'Test live blueprint renamed',
@@ -342,21 +368,23 @@ describe('what live forms are told', () => {
     });
 
     it('reports the serial number moving as rows are submitted, removed and repeated', async () => {
-        const { doerId, projectId, blueprintId, room } = await setupProject();
+        const { projectId, blueprintId, room } = await setupProject();
         await updateForm(blueprintId, { form: [textField('Name')] });
         await prisma.pipelineProject.update({ where: { id: projectId }, data: { start_number: 1 } });
 
-        const first = await addTimelineRow(projectId, [{ label: 'Name', data: 'one' }], blueprintId, doerId);
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 2 });
+        const first = await createRowForForm(await requireAuthenticatedFormEntry(projectId, blueprintId, null), [
+            { label: 'Name', data: 'one' },
+        ]);
+        expect(lastForm(room)).toMatchObject({ next_serial_number: 2 });
 
         const second = await addTimelineRow(projectId, [{ label: 'Name', data: 'two' }], blueprintId);
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 3 });
+        expect(lastForm(room)).toMatchObject({ next_serial_number: 3 });
 
         await removeTimelineRow(
             { params: { row_id: second.row.id } } as never,
             { status: () => ({ json: vi.fn() }) } as never,
         );
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ next_serial_number: 2 });
+        expect(lastForm(room)).toMatchObject({ next_serial_number: 2 });
         expect(first.row.serial_number).toBe(1);
 
         await scheduleRepeating({
@@ -365,23 +393,23 @@ describe('what live forms are told', () => {
             frequency: 'DAILY',
             starts_at: new Date(Date.now() - 60000),
         });
-        expect(lastTo(room, UPDATE)?.data.next_serial_number).toBeGreaterThan(2);
+        expect(lastForm(room)?.next_serial_number).toBeGreaterThan(2);
     });
 
     it('reports fields added and removed by step settings, then the form disappearing and returning', async () => {
         const { doerId, blueprintId, stepId, room } = await setupProject();
 
         const added = await addBlueprintStep(blueprintId, stepPayload(doerId, { setting_additional_duration: true }));
-        expect(lastTo(room, UPDATE)?.data.form?.some((f) => f.type === 'duration')).toBe(true);
+        expect(lastForm(room)?.form?.some((f) => f.type === 'duration')).toBe(true);
 
         await removeBlueprintStep(added.step.id);
-        expect(lastTo(room, UPDATE)?.data.form?.some((f) => f.type === 'duration')).toBe(false);
+        expect(lastForm(room)?.form?.some((f) => f.type === 'duration')).toBe(false);
 
         await removeBlueprintStep(stepId);
-        expect(lastTo(room)?.event).toBe(UNAVAILABLE);
+        expect(lastTo(room)?.kind).toBe('gone');
 
         await addBlueprintStep(blueprintId, stepPayload(doerId));
-        expect(lastTo(room)?.event).toBe(UPDATE);
+        expect(lastTo(room)?.kind).toBe('form');
     });
 
     it('reports a deleted project as unavailable', async () => {
@@ -389,7 +417,7 @@ describe('what live forms are told', () => {
 
         await deleteProject(projectId);
 
-        expect(lastTo(room)?.event).toBe(UNAVAILABLE);
+        expect(lastTo(room)?.kind).toBe('gone');
     });
 
     it('follows the form of a linked blueprint as its link is added, switched and removed', async () => {
@@ -401,37 +429,43 @@ describe('what live forms are told', () => {
         broadcasts.length = 0;
 
         const link = await addBlueprintStep(parent.id, linkPayload(child.id, true));
-        expect(lastTo(room, UPDATE)?.data).toMatchObject({ setting_external_form_enabled: false, form: [] });
-        await setProjectFormSetting(project.id, settings(true, true), true, null, child.id);
-        expect(lastTo(room, UPDATE)?.data.form?.some((f) => f.type === 'serial')).toBe(true);
+        expect(lastForm(room)).toMatchObject({ setting_external_form_enabled: false, form: [] });
+        await setProjectFormSetting(project.id, child.id, settings(true, true));
+        expect(lastForm(room)?.form?.some((f) => f.type === 'serial')).toBe(true);
 
         await updateForm(child.id, {
             form: [textField('Item'), { label: 'Serial Number', type: 'serial', required: true }] as never,
         });
-        expect(lastTo(room, UPDATE)?.data.form?.map((f) => f.label)).toContain('Item');
+        expect(lastForm(room)?.form?.map((f) => f.label)).toContain('Item');
 
         await removeBlueprintStep(link.step.id);
-        expect(lastTo(room)?.event).toBe(UNAVAILABLE);
+        expect(lastTo(room)?.kind).toBe('gone');
     });
 });
 
 describe('password protected forms', () => {
-    const protect = (projectId: string, password: string | null) =>
-        setProjectFormSetting(projectId, { ...settings(true, true), setting_password_protect_form: password });
+    const protect = (projectId: string, blueprintId: string, password: string | null) =>
+        setProjectFormSetting(projectId, blueprintId, {
+            ...settings(true, true),
+            setting_password_protect_form: password,
+        });
 
     it('sends the closed status before the password prompt on a join or live update', async () => {
         const { projectId, blueprintId, room } = await setupProject();
-        await setProjectFormSetting(projectId, {
+        await setProjectFormSetting(projectId, blueprintId, {
             ...settings(true, false),
             setting_password_protect_form: PASSWORD,
         });
         const closed = { setting_external_form_enabled: false, form: [] };
-        expect(lastTo(room, UPDATE)?.data).toMatchObject(closed);
+        expect(lastForm(room)).toMatchObject(closed);
 
         const { socket, join } = connectSocket();
         await join({ projectId, blueprintId });
-        expect(socket.emit).toHaveBeenCalledWith(UPDATE, expect.objectContaining(closed));
-        expect(socket.emit).not.toHaveBeenCalledWith(LOCKED, expect.anything());
+        expect(socket.emit).toHaveBeenCalledWith(FORM_CHANGE_EVENT, {
+            kind: 'form',
+            form: expect.objectContaining(closed),
+        });
+        expect(socket.emit).not.toHaveBeenCalledWith(FORM_CHANGE_EVENT, expect.objectContaining({ kind: 'locked' }));
     });
 
     it('sends the form only to a join that brings the right password', async () => {
@@ -449,14 +483,20 @@ describe('password protected forms', () => {
         await right.join({ projectId, blueprintId, password: PASSWORD });
 
         for (const locked of [missing, wrong]) {
-            expect(locked.socket.emit).toHaveBeenCalledWith(LOCKED, LOCKED_NAMES);
-            expect(Object.keys(locked.socket.emit.mock.calls[0]![1] as object).sort()).toEqual([
+            expect(locked.socket.emit).toHaveBeenCalledWith(FORM_CHANGE_EVENT, { kind: 'locked', names: LOCKED_NAMES });
+            expect(Object.keys((locked.socket.emit.mock.calls[0]![1] as { names: object }).names).sort()).toEqual([
                 'blueprint_name',
                 'project_name',
             ]);
-            expect(locked.socket.emit).not.toHaveBeenCalledWith(UPDATE, expect.anything());
+            expect(locked.socket.emit).not.toHaveBeenCalledWith(
+                FORM_CHANGE_EVENT,
+                expect.objectContaining({ kind: 'form' }),
+            );
         }
-        expect(right.socket.emit).toHaveBeenCalledWith(UPDATE, expect.objectContaining({ blueprint_id: blueprintId }));
+        expect(right.socket.emit).toHaveBeenCalledWith(FORM_CHANGE_EVENT, {
+            kind: 'form',
+            form: expect.objectContaining({ blueprint_id: blueprintId }),
+        });
         expect(right.socket.data.formPassword).toBe(PASSWORD);
     });
 
@@ -468,15 +508,21 @@ describe('password protected forms', () => {
             .spyOn(namespace(), 'in')
             .mockReturnValue({ fetchSockets: async () => [holder, stranger] } as never);
         try {
-            await protect(projectId, PASSWORD);
+            await protect(projectId, blueprintId, PASSWORD);
 
-            expect(holder.emit).toHaveBeenCalledWith(UPDATE, expect.objectContaining({ blueprint_id: blueprintId }));
-            expect(stranger.emit).toHaveBeenCalledWith(LOCKED, LOCKED_NAMES);
-            expect(stranger.emit).not.toHaveBeenCalledWith(UPDATE, expect.anything());
-            expect(lastTo(room, UPDATE)).toBeUndefined();
+            expect(holder.emit).toHaveBeenCalledWith(FORM_CHANGE_EVENT, {
+                kind: 'form',
+                form: expect.objectContaining({ blueprint_id: blueprintId }),
+            });
+            expect(stranger.emit).toHaveBeenCalledWith(FORM_CHANGE_EVENT, { kind: 'locked', names: LOCKED_NAMES });
+            expect(stranger.emit).not.toHaveBeenCalledWith(
+                FORM_CHANGE_EVENT,
+                expect.objectContaining({ kind: 'form' }),
+            );
+            expect(lastForm(room)).toBeUndefined();
 
-            await protect(projectId, null);
-            expect(lastTo(room, UPDATE)?.data).toMatchObject({ blueprint_id: blueprintId });
+            await protect(projectId, blueprintId, null);
+            expect(lastForm(room)).toMatchObject({ blueprint_id: blueprintId });
         } finally {
             inSpy.mockRestore();
         }
@@ -484,10 +530,10 @@ describe('password protected forms', () => {
 
     it('never puts the password in the public form payload', async () => {
         const { projectId, blueprintId, room } = await setupProject();
-        await protect(projectId, null);
+        await protect(projectId, blueprintId, null);
 
-        expect(JSON.stringify(lastTo(room, UPDATE)?.data)).not.toContain('password');
-        expect(Object.keys((await resolvePublicFormMessage({ projectId, blueprintId }))!.data as object)).not.toContain(
+        expect(JSON.stringify(lastForm(room))).not.toContain('password');
+        expect(JSON.stringify(await resolvePublicFormMessage({ projectId, blueprintId }))).not.toContain(
             'setting_password_protect_form',
         );
     });

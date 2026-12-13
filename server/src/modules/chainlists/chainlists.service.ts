@@ -23,14 +23,9 @@ import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { broadcastNewWorkspaceTasks } from './workspace/workspace.service';
 import { FORM_TEXT_MAX_CHARS } from 'modules/pipelines/blueprints/blueprints.constants';
 import { FORM_NON_TEXT_MAX_CHARS } from './chainlists.validation';
-import {
-    findBlueprintDoerIds,
-    findChainlistsWriteEmployeeIds,
-    findFamilyDoerIds,
-    computeEffectiveDoerIds,
-} from './chainlists.model';
+import { findBlueprintDoerIds, findChainlistsWriteEmployeeIds, computeEffectiveDoerIds } from './chainlists.model';
 import type { DoerMode } from './chainlists.model';
-import { shapeRow, shapeProject, shapeTask, shapeFormSettings } from './timeline/timeline.view';
+import { shapeRow, shapeTask, shapeFormSettings } from './timeline/timeline.view';
 import { buildFamilyGraph, buildLinkGraph, findReachableIds, isReachable } from './timeline/timeline.reachability';
 import { findProjectsByIds } from 'modules/pipelines/projects/projects.model';
 import { shapeProject as shapePipelineProject } from 'modules/pipelines/projects/projects.view';
@@ -51,11 +46,7 @@ import {
 } from './timeline/timeline.service';
 import type { PreviousStepState } from './timeline/timeline.service';
 import {
-    findProjectForUpdateCheck,
     findProjectBase,
-    findProjectById,
-    findProjectFormSetting,
-    upsertProjectFormSetting,
     findPublicFormData,
     findProjectStartNumber,
     findBlueprintPublicFormData,
@@ -75,29 +66,26 @@ import {
     changeTaskAttachments,
     findTaskForRemarks,
     saveTaskRemarks,
-    changeRowFormData,
+    changeFormAttachmentRows,
 } from './timeline/timeline.model';
+import { findProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import type { TaskRow } from './timeline/timeline.model';
 import {
     WORKSPACE_TASK_KEY,
     MAX_STEP_FILES,
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
-    PROJECTS_ALL_KEY,
     TIMELINE_BLUEPRINT_REVISION_KEY,
     PUBLIC_FORM_DEFINITION_KEY,
     PUBLIC_FORM_METADATA_KEY,
     PUBLIC_FORM_PROJECTS_REVISION_KEY,
 } from './timeline/timeline.constants';
 import type {
-    ShapedProject,
-    ProjectFormSettingInput,
     ProjectFormSettings,
     CreateTimelineRowResult,
     PublicFormResult,
     PublicFormNames,
     CascadeFinalizeResult,
     TaskFileResult,
-    RowAttachmentResult,
     FormField,
     FormDataEntry,
     ResolvedProject,
@@ -110,16 +98,12 @@ import {
     deleteChainlistFile,
     deleteAllChainlistFiles,
     parseChainlistFilename,
+    chainlistFilenameOrNull,
 } from 'util/storage.util';
 
 type AttachmentType = 'photo' | 'document';
 
-const PUBLIC_FORM_UPDATE_EVENT = 'chainlists:public-form:update';
-const PUBLIC_FORM_UNAVAILABLE_EVENT = 'chainlists:public-form:unavailable';
-const lockedPublicFormMessage = (names: PublicFormNames | null): PublicFormMessage => ({
-    event: 'chainlists:public-form:locked',
-    data: names ?? {},
-});
+const lockedPublicFormMessage = (names: PublicFormNames | null): PublicFormMessage => ({ kind: 'locked', names });
 
 const requireStepDoer = async (
     stepId: string,
@@ -142,23 +126,15 @@ const requireChooseDoerAccess = async (lastExecuted: PreviousStepState, employee
     if (!allowed) throw err('Cannot assign this step.', 403);
 };
 
-const requireFamilyDoer = async (blueprintId: string, employeeId: string): Promise<void> => {
-    const doerIds = await findFamilyDoerIds(blueprintId);
-    if (!doerIds.includes(employeeId)) {
-        throw err('Not part of this family.', 403);
-    }
-};
-
 const isBlueprintReachable = async (fromId: string, toId: string): Promise<boolean> => {
     if (fromId === toId) return true;
     const edges = await findLinkEdges();
     return isReachable(buildLinkGraph(edges), fromId, toId);
 };
 
-const resolveProjectForBlueprint = async (projectId: string, requestedBlueprintId: string | null) => {
+const resolveProjectForBlueprint = async (projectId: string, blueprintId: string) => {
     const project = await findProjectBase(projectId);
     if (!project) return null;
-    const blueprintId = requestedBlueprintId ?? project.blueprint_id;
     const isRoot = project.blueprint_id === blueprintId;
     if (!isRoot && !(await isBlueprintReachable(project.blueprint_id, blueprintId))) {
         return null;
@@ -261,7 +237,7 @@ const loadPublicFormDefinition = async (blueprintId: string): Promise<PublicForm
 
 type PublicFormMetadata = PublicFormNames & { blueprint_id: string; isRoot: boolean };
 
-const loadPublicFormMetadata = async (projectId: string, blueprintId: string | null): Promise<PublicFormMetadata> => {
+const loadPublicFormMetadata = async (projectId: string, blueprintId: string): Promise<PublicFormMetadata> => {
     const [projectRevision, blueprintRevision] = await Promise.all([
         getCacheRevision(PUBLIC_FORM_PROJECTS_REVISION_KEY),
         getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY),
@@ -274,7 +250,7 @@ const loadPublicFormMetadata = async (projectId: string, blueprintId: string | n
         const project = await findPublicFormData(projectId);
         if (!project) throw formNotFound();
 
-        const isRoot = !blueprintId || blueprintId === project.blueprint_id;
+        const isRoot = blueprintId === project.blueprint_id;
         let targetName = project.blueprint.name;
         if (isRoot) {
             if (project.blueprint.steps.length === 0) throw formNotFound();
@@ -287,7 +263,7 @@ const loadPublicFormMetadata = async (projectId: string, blueprintId: string | n
 
         const metadata = {
             project_name: project.name,
-            blueprint_id: blueprintId ?? project.blueprint_id,
+            blueprint_id: blueprintId,
             blueprint_name: targetName,
             isRoot,
         };
@@ -298,7 +274,7 @@ const loadPublicFormMetadata = async (projectId: string, blueprintId: string | n
 
 const loadPublicForm = async (
     projectId: string,
-    blueprintId: string | null,
+    blueprintId: string,
 ): Promise<{ form: PublicFormResult; password: string | null }> => {
     const { isRoot, ...metadata } = await loadPublicFormMetadata(projectId, blueprintId);
     const targetBlueprintId = metadata.blueprint_id;
@@ -332,7 +308,7 @@ const loadPublicForm = async (
 
 export const fetchPublicForm = async (
     projectId: string,
-    blueprintId: string | null = null,
+    blueprintId: string,
     givenPassword: string | null = null,
 ): Promise<PublicFormResult> => {
     const { form, password } = await loadPublicForm(projectId, blueprintId);
@@ -350,7 +326,7 @@ export const fetchPublicForm = async (
 
 export const requireAuthenticatedFormEntry = async (
     projectId: string,
-    blueprintId: string | null,
+    blueprintId: string,
     password: string | null,
 ) => {
     const project = await resolveProjectForBlueprint(projectId, blueprintId);
@@ -382,13 +358,13 @@ const resolvePublicForm = async ({
     try {
         const { form, password } = await loadPublicForm(projectId, blueprintId);
         return {
-            message: { event: PUBLIC_FORM_UPDATE_EVENT, data: form },
+            message: { kind: 'form', form },
             password,
             names: { project_name: form.project_name, blueprint_name: form.blueprint_name },
         };
     } catch (e) {
         if ((e as HttpError).code === 404) {
-            return { message: { event: PUBLIC_FORM_UNAVAILABLE_EVENT, data: {} }, password: null, names: null };
+            return { message: { kind: 'gone' }, password: null, names: null };
         }
         logger.warn(`[PublicForm] Could not resolve ${projectId}/${blueprintId}: ${(e as Error).message}`);
         return null;
@@ -406,62 +382,56 @@ export const resolvePublicFormMessage = async (
         : lockedPublicFormMessage(resolved.names);
 };
 
-export const broadcastPublicFormUpdate = async (projectId: string, blueprintId: string): Promise<void> => {
-    emitFormInvalidation(projectId, blueprintId);
+export const broadcastPublicFormUpdate = async (
+    projectId: string,
+    blueprintId: string,
+    notifyAuthenticated = true,
+): Promise<void> => {
+    if (notifyAuthenticated) emitFormInvalidation(projectId, blueprintId);
     if (!hasPublicFormListeners(projectId, blueprintId)) return;
     const resolved = await resolvePublicForm({ projectId, blueprintId });
     if (!resolved) return;
     const { message, password, names } = resolved;
-    if (password === null) return emitToPublicProject(projectId, blueprintId, message.event, message.data);
+    if (password === null) return emitToPublicProject(projectId, blueprintId, message);
     await emitToPublicProjectSockets(projectId, blueprintId, (given) =>
         isFormPasswordAccepted(password, given) ? message : lockedPublicFormMessage(names),
     );
 };
 
-export const emitFormSettingChange = async (
-    projectId: string,
-    blueprintId: string,
-    actorId: string | null = null,
-): Promise<void> => {
-    const [[project], writerIds] = await Promise.all([
-        findProjectsByIds([projectId]),
-        findChainlistsWriteEmployeeIds(),
-    ]);
-    const settings = project ? shapeFormSettings(project.form_settings)[blueprintId] : undefined;
-    if (!project || !settings) return;
-    const doerIds = computeEffectiveDoerIds(
-        project.doer_mode,
-        project.doer_list.map((d) => d.doer_id),
-        await findBlueprintDoerIds(project.blueprint.id),
-    );
-    emitToUsers([...writerIds, ...doerIds, ...(actorId ? [actorId] : [])], 'chainlists:project:form-setting:modify', {
-        project_id: projectId,
-        blueprint_id: blueprintId,
-        ...settings,
-    });
-};
-
 export const refreshPublicForms = async ({
     projectIds,
     blueprintIds,
+    schemaBlueprintIds = [],
 }: {
     projectIds?: string[];
     blueprintIds?: string[];
+    schemaBlueprintIds?: string[];
 }): Promise<void> => {
     const targets = listFormTargets().filter(
         (target) =>
             (!projectIds || projectIds.includes(target.projectId)) &&
             (!blueprintIds || blueprintIds.includes(target.blueprintId)),
     );
-    await Promise.all(targets.map((target) => broadcastPublicFormUpdate(target.projectId, target.blueprintId)));
+    await Promise.all(
+        targets.map((target) =>
+            broadcastPublicFormUpdate(
+                target.projectId,
+                target.blueprintId,
+                !schemaBlueprintIds.includes(target.blueprintId),
+            ),
+        ),
+    );
 };
 
-export const refreshPublicFormsForBlueprints = async (blueprintIds: string[]): Promise<void> => {
+export const refreshPublicFormsForBlueprints = async (
+    blueprintIds: string[],
+    schemaBlueprintIds: string[] = [],
+): Promise<void> => {
     if (listFormTargets().length === 0) return;
     try {
         const familyGraph = buildFamilyGraph(await findLinkEdges());
         const familyIds = [...new Set(blueprintIds.flatMap((id) => findReachableIds(familyGraph, id)))];
-        await refreshPublicForms({ blueprintIds: familyIds });
+        await refreshPublicForms({ blueprintIds: familyIds, schemaBlueprintIds });
     } catch (e) {
         logger.warn(`[PublicForm] Could not refresh forms for blueprints: ${(e as Error).message}`);
     }
@@ -484,7 +454,6 @@ export const syncProjectAccessOnDoerListChange = async (
         findBlueprintDoerIds(blueprintId),
         findChainlistsWriteEmployeeIds(),
     ]);
-    const writeSet = new Set(writeEmployeeIds);
 
     const effectiveOld = computeEffectiveDoerIds(oldMode, oldList, blueprintDoerIds);
     const effectiveNew = computeEffectiveDoerIds(newMode, newList, blueprintDoerIds);
@@ -495,8 +464,10 @@ export const syncProjectAccessOnDoerListChange = async (
     ];
     await Promise.all(scoringChanged.map(invalidateAnalyze));
 
-    const lost = [...effectiveOld].filter((id) => !effectiveNew.has(id) && !writeSet.has(id));
-    const gained = [...effectiveNew].filter((id) => !effectiveOld.has(id) && !writeSet.has(id));
+    const oldAccess = new Set([...effectiveOld, ...computeEffectiveDoerIds(oldMode, oldList, writeEmployeeIds)]);
+    const newAccess = new Set([...effectiveNew, ...computeEffectiveDoerIds(newMode, newList, writeEmployeeIds)]);
+    const lost = [...oldAccess].filter((id) => !newAccess.has(id));
+    const gained = [...newAccess].filter((id) => !oldAccess.has(id));
 
     if (lost.length === 0 && gained.length === 0) return;
 
@@ -634,25 +605,13 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
 export const addTimelineRow = async (
     projectId: string,
     formData: FormDataEntry[],
-    blueprintId: string | null = null,
-    employeeId: string | null = null,
-    isWrite: boolean = false,
+    blueprintId: string,
 ): Promise<CreateTimelineRowResult> => {
-    let targetBlueprintId = blueprintId;
-    if (!targetBlueprintId) {
-        const base = await findProjectForUpdateCheck(projectId);
-        if (!base) throw err('Project could not be found.', 404);
-        targetBlueprintId = base.blueprint_id;
-    }
-
-    if (employeeId && !isWrite) await requireFamilyDoer(targetBlueprintId, employeeId);
-
-    const project = await resolveProjectForBlueprint(projectId, targetBlueprintId);
+    const project = await resolveProjectForBlueprint(projectId, blueprintId);
     if (!project) throw err('Project could not be found.', 404);
-    const formEnabled = employeeId ? project.setting_internal_form_enabled : project.setting_external_form_enabled;
-    if (!formEnabled) throw err('Form not accepting responses.', 403);
+    if (!project.setting_external_form_enabled) throw err('Form not accepting responses.', 403);
     if (project.blueprint.steps.length === 0) throw err('Blueprint has no steps.', 409);
-    return createRowForForm(project, formData, employeeId ? 'internal' : 'external');
+    return createRowForForm(project, formData, 'external');
 };
 
 export const checkFormResponseLimit = async (
@@ -729,36 +688,6 @@ const buildTaskAttachmentShowUrl = (
     type: AttachmentType,
     filename: string,
 ): string => `/api/v1/chainlists/project/${projectId}/task/${taskId}/upload/${type}/${filename}/show`;
-
-export const setProjectFormSetting = async (
-    id: string,
-    settings: ProjectFormSettingInput,
-    isWrite: boolean = true,
-    employeeId: string | null = null,
-    blueprintId: string | null = null,
-): Promise<{ project: ShapedProject; blueprint_id: string }> => {
-    const existing = await findProjectForUpdateCheck(id);
-    if (!existing) throw err('Project could not be found.', 404);
-
-    let targetBlueprintId = blueprintId;
-    if (targetBlueprintId && targetBlueprintId !== existing.blueprint_id) {
-        if (!(await isBlueprintReachable(existing.blueprint_id, targetBlueprintId)))
-            throw err('Project could not be found.', 404);
-    } else {
-        targetBlueprintId = existing.blueprint_id;
-    }
-
-    if (!isWrite) await requireFamilyDoer(targetBlueprintId, employeeId!);
-
-    await upsertProjectFormSetting(id, targetBlueprintId, settings);
-    const project = await findProjectById(id);
-    if (!project) throw err('Project could not be found.', 404);
-
-    const { invalidateProject } = await import('modules/pipelines/projects/projects.service');
-    await Promise.all([redis.del(PROJECTS_ALL_KEY), invalidateProject()]);
-    await broadcastPublicFormUpdate(id, targetBlueprintId);
-    return { project: shapeProject(project), blueprint_id: targetBlueprintId };
-};
 
 export const resolveTaskSubmission = async (
     taskId: string,
@@ -941,23 +870,24 @@ export const addTaskAttachments = async (
 };
 
 export const removeTaskAttachment = async (
+    projectId: string,
     taskId: string,
     type: AttachmentType,
-    url: string,
+    filename: string,
 ): Promise<TaskFileResult> => {
     const existing = await findTaskForFileUpload(taskId);
-    if (!existing) throw err('Task could not be found.', 404);
+    if (!existing || existing.project_id !== projectId) throw err('Task could not be found.', 404);
 
     const { task, changed } = await changeTaskAttachments(taskId, (attachments) => {
-        const target = attachments.find((a) => a.type !== 'location' && a.url === url);
+        const target = attachments.find((a) => a.type !== 'location' && chainlistFilenameOrNull(a.url) === filename);
         if (!target) return undefined;
         if (target.type !== type) throw err('File type does not match.', 400);
-        return attachments.filter((a) => a.type === 'location' || a.url !== url);
+        return attachments.filter((a) => a.type !== type || chainlistFilenameOrNull(a.url) !== filename);
     });
     await Promise.all([
         redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
         changed && invalidateTimeline(existing.project_id),
-        changed && deleteChainlistFile('task', type, parseChainlistFilename(url)),
+        changed && deleteChainlistFile('task', type, filename),
     ]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
@@ -965,29 +895,32 @@ export const removeTaskAttachment = async (
 const attachmentFieldType = (type: AttachmentType): 'photos' | 'documents' =>
     type === 'photo' ? 'photos' : 'documents';
 
-export const removeRowAttachment = async (
-    rowId: string,
+export const removeFormAttachment = async (
+    projectId: string,
+    blueprintId: string,
     type: AttachmentType,
-    url: string,
-): Promise<RowAttachmentResult> => {
+    filename: string,
+) => {
     const fieldType = attachmentFieldType(type);
-    const { row, changed } = await changeRowFormData(rowId, (stored) => {
+    const rows = await changeFormAttachmentRows(projectId, blueprintId, filename, (stored) => {
         const formData = (stored as (FormDataEntry & Pick<FormField, 'type'>)[] | null) ?? [];
         let removed = false;
         const next = formData.map((field) => {
-            if (field.type !== fieldType) return field;
-            const urls = Array.isArray(field.data) ? field.data : [field.data];
-            if (!urls.includes(url)) return field;
+            if (field.type !== fieldType || !Array.isArray(field.data)) return field;
+            const urls = field.data;
+            const remaining = urls.filter((url) => chainlistFilenameOrNull(url) !== filename);
+            if (remaining.length === urls.length) return field;
             removed = true;
-            return { ...field, data: urls.filter((u) => u !== url) };
+            return { ...field, data: remaining };
         });
         return removed ? next : undefined;
     });
+    if (rows.length === 0) return [];
+    const taskKeys = rows.flatMap(({ tasks }) => tasks.map(({ id }) => WORKSPACE_TASK_KEY(id)));
     await Promise.all([
-        row.tasks.length > 0 && redis.del(...row.tasks.map((t) => WORKSPACE_TASK_KEY(t.id))),
-        changed && invalidateTimeline(row.project_id),
-        changed && redis.del(WORKSPACE_REVISION_KEY),
-        changed && deleteAllChainlistFiles('form', [url]),
+        redis.del(WORKSPACE_REVISION_KEY, ...taskKeys),
+        invalidateTimeline(projectId),
+        deleteAllChainlistFiles('form', [filename]),
     ]);
-    return { project_id: row.project_id, blueprint_id: row.blueprint_id, row: shapeRow(row) };
+    return rows.map(shapeRow);
 };

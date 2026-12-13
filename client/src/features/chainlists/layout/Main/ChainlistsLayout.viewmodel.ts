@@ -1,5 +1,6 @@
+import type { SocketChainlistBlueprint } from 'services/socketClient';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
-import { useIsDesktop } from 'hooks/useResponsive';
+import { useIsCompactScreen, useIsDesktop } from 'hooks/useResponsive';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import {
@@ -15,6 +16,7 @@ import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useHasWriteAccess, useModuleMode, useAuthContext } from 'providers/AuthProvider';
 import { useAppBar } from 'providers/LayoutProvider';
+import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import { jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
@@ -39,9 +41,12 @@ import { readTabId } from 'utils/tabs';
 import {
     buildTabs,
     canSeeProject,
+    projectExcludesEmployee,
     MAX_TIMELINE_TABS,
     WORKSPACE_TAB,
     WORKSPACE_TAB_ID,
+    FORMS_TAB_ID,
+    isTimelineTabId,
     ALL_TAB_IDS,
     timelineTabId,
     timelinePositionFromTabId,
@@ -49,6 +54,8 @@ import {
     timelineSlotsWithPicker,
 } from './ChainlistsLayout.model';
 import { failureMessage } from 'services/apiClient';
+import { previewFormCards } from 'features/chainlists/forms/series/FormsView.model';
+import { useFormsViewModel } from 'features/chainlists/forms/series/FormsView.viewmodel';
 import { useTimelineNavigation } from './useTimelineNavigation';
 
 export function useChainlistsLayoutViewModel() {
@@ -59,8 +66,10 @@ export function useChainlistsLayoutViewModel() {
     const { canWrite, writeLocked } = useModuleMode('CHAINLISTS');
     const hasWriteAccess = useHasWriteAccess('CHAINLISTS');
     const { user } = useAuthContext();
+    const { getEmployeeById } = useEmployeeContext();
     const currentEmployeeId = user?.id ?? null;
     const isDesktop = useIsDesktop();
+    const isPhone = useIsCompactScreen();
 
     const scoped = useScopedStorage();
     const [tab, setTabState] = useState(() =>
@@ -91,14 +100,18 @@ export function useChainlistsLayoutViewModel() {
     const getInitialProjectId = (slotIndex: number): string | null =>
         consumedInitialSlotsRef.current.has(slotIndex) ? null : (initialProjectIdsRef.current[slotIndex] ?? null);
 
-    const isTimelineTab = tab !== WORKSPACE_TAB_ID;
+    const isTimelineTab = isTimelineTabId(tab);
+    const formsShowing = tab === FORMS_TAB_ID && isPhone;
+    const forms = useFormsViewModel(formsShowing && page === 'CHAINLISTS', filters.order);
+    const { resetSearch: resetFormsSearch } = forms;
 
     useEffect(() => {
-        if (isTimelineTab && (!isDesktop || slotOrder.length === 0)) setTab(WORKSPACE_TAB_ID);
+        if (tab === FORMS_TAB_ID && !isPhone) setTab(WORKSPACE_TAB_ID);
+        else if (isTimelineTab && (!isDesktop || slotOrder.length === 0)) setTab(WORKSPACE_TAB_ID);
         else if (isTimelineTab && timelinePositionFromTabId(tab) >= slotOrder.length) {
             setTab(timelineTabId(slotOrder.length - 1));
         }
-    }, [isDesktop, isTimelineTab, tab, slotOrder.length, setTab]);
+    }, [isDesktop, isPhone, isTimelineTab, tab, slotOrder.length, setTab]);
 
     const [confirmedBlueprints, setBlueprints] = useState<ChainlistBlueprintData[]>([]);
     const [hasFreshBlueprints, setHasFreshBlueprints] = useState(false);
@@ -157,8 +170,35 @@ export function useChainlistsLayoutViewModel() {
         setWorkspaceState(state);
     }, []);
 
-    const timelinePosition = Math.min(isTimelineTab ? timelinePositionFromTabId(tab) : -1, slotOrder.length - 1);
-    const currentTimelineSlotIndex = isTimelineTab ? slotOrder[timelinePosition] : undefined;
+    const storedTimelinePosition = Math.min(isTimelineTab ? timelinePositionFromTabId(tab) : -1, slotOrder.length - 1);
+    const availableProjects = useMemo(
+        () =>
+            projects.filter((project) => {
+                if (projectExcludesEmployee(project, currentEmployeeId)) return false;
+                if (!pendingIds.has(project.id)) return true;
+                return canSeeProject(project, blueprints, currentEmployeeId, hasWriteAccess);
+            }),
+        [projects, currentEmployeeId, pendingIds, blueprints, hasWriteAccess],
+    );
+    const availableProjectIds = useMemo(() => new Set(availableProjects.map(({ id }) => id)), [availableProjects]);
+    const hiddenSlots = new Set(
+        slotOrder.filter((index) => {
+            const id = slotStates[index]?.selectedProjectId;
+            return !!id && pendingIds.has(id) && !availableProjectIds.has(id);
+        }),
+    );
+    const { slotOrder: visibleSlots, position: timelinePosition } = removeTimelineSlots(
+        slotOrder,
+        hiddenSlots,
+        storedTimelinePosition,
+    );
+    const visibleTab =
+        isTimelineTab && timelinePosition < 0
+            ? WORKSPACE_TAB_ID
+            : isTimelineTab
+              ? timelineTabId(timelinePosition)
+              : tab;
+    const currentTimelineSlotIndex = visibleSlots[timelinePosition];
     const currentTimelineState =
         currentTimelineSlotIndex !== undefined ? slotStates[currentTimelineSlotIndex] : undefined;
 
@@ -166,8 +206,8 @@ export function useChainlistsLayoutViewModel() {
     slotOrderRef.current = slotOrder;
     const slotStatesRef = useRef(slotStates);
     slotStatesRef.current = slotStates;
-    const timelinePositionRef = useRef(timelinePosition);
-    timelinePositionRef.current = timelinePosition;
+    const timelinePositionRef = useRef(storedTimelinePosition);
+    timelinePositionRef.current = storedTimelinePosition;
 
     const timelineDialogProjects = useMemo(() => {
         const otherProjectIds = new Set(
@@ -175,8 +215,8 @@ export function useChainlistsLayoutViewModel() {
                 .filter((index) => index !== currentTimelineSlotIndex)
                 .map((index) => slotStates[index]?.selectedProjectId),
         );
-        return projects.filter(({ id }) => !otherProjectIds.has(id));
-    }, [slotOrder, slotStates, currentTimelineSlotIndex, projects]);
+        return availableProjects.filter(({ id }) => !otherProjectIds.has(id));
+    }, [slotOrder, slotStates, currentTimelineSlotIndex, availableProjects]);
 
     const closeSlots = useCallback(
         (indexes: number[]) => {
@@ -261,27 +301,31 @@ export function useChainlistsLayoutViewModel() {
         }
     }, [isDesktop, slotOrder, slotStates, scoped]);
 
-    const tabs = useMemo(() => buildTabs(slotOrder.length, isDesktop), [slotOrder.length, isDesktop]);
+    const tabs = useMemo(
+        () => buildTabs(visibleSlots.length, isDesktop, isPhone),
+        [visibleSlots.length, isDesktop, isPhone],
+    );
 
     const tabsWithBadges = useMemo(
         () =>
             tabs.map((t) => {
                 if (t.id === WORKSPACE_TAB_ID) return { ...t, badge: workspaceState?.tasks.length ?? 0 };
+                if (t.id === FORMS_TAB_ID || ('disabled' in t && t.disabled)) return t;
                 const position = timelinePositionFromTabId(t.id);
-                const slotIndex = slotOrder[position];
+                const slotIndex = visibleSlots[position];
                 const slotState = slotIndex !== undefined ? slotStates[slotIndex] : undefined;
                 const badge = slotState?.selectedProject
                     ? countActionablePoints(slotState.rows, slotState.steps, currentEmployeeId)
                     : 0;
                 return { ...t, badge };
             }),
-        [tabs, slotOrder, slotStates, currentEmployeeId, workspaceState],
+        [tabs, visibleSlots, slotStates, currentEmployeeId, workspaceState],
     );
 
     const timelineShowing = isTimelineTab && !!currentTimelineState?.selectedProject;
     const workspaceShowing = tab === WORKSPACE_TAB_ID;
-    const activeShowing = isTimelineTab ? timelineShowing : workspaceShowing;
-    const hintForTab = tabs.find((t) => t.id === tab)?.hint ?? WORKSPACE_TAB.hint;
+    const activeShowing = visibleTab === WORKSPACE_TAB_ID || timelineShowing || workspaceShowing || formsShowing;
+    const hintForTab = tabs.find((t) => t.id === visibleTab)?.hint ?? WORKSPACE_TAB.hint;
     const searchEnabledForTab = activeShowing;
 
     if (page === 'CHAINLISTS') {
@@ -299,10 +343,12 @@ export function useChainlistsLayoutViewModel() {
     }, [searchEnabledForTab, hintForTab, tab, page, setEnabled, setHintText]);
 
     onSearch((q, f) => {
-        if (isTimelineTab) {
+        if (isTimelineTabId(visibleTab)) {
             if (currentTimelineSlotIndex !== undefined) {
                 timelineHandleRefs.current[currentTimelineSlotIndex]?.searchRows(q.trim(), f.order);
             }
+        } else if (formsShowing) {
+            forms.search(q);
         } else {
             workspaceHandleRef.current?.searchTasks(q.trim(), f.order);
         }
@@ -312,12 +358,13 @@ export function useChainlistsLayoutViewModel() {
         if (query.trim()) return;
         timelineHandleRefs.current.forEach((handle) => handle?.searchRows('', filters.order));
         workspaceHandleRef.current?.searchTasks('', filters.order);
-    }, [query, filters.order]);
+        resetFormsSearch();
+    }, [query, filters.order, resetFormsSearch]);
 
     const reconnectTick = useSocketReconnectTick();
     useEffect(() => {
         fetchedRef.current = false;
-    }, [reconnectTick]);
+    }, [reconnectTick, currentEmployeeId, hasWriteAccess]);
 
     useEffect(() => {
         if (page !== 'CHAINLISTS' || fetchedRef.current) return;
@@ -346,7 +393,7 @@ export function useChainlistsLayoutViewModel() {
                 fetchedRef.current = false;
                 enqueue({ message: failureMessage(error, 'Failed to load timeline options') });
             });
-    }, [page, enqueue, reconnectTick]);
+    }, [page, enqueue, reconnectTick, currentEmployeeId, hasWriteAccess]);
 
     const removeProjectAndSlot = (id: string, slotIndex?: number) => {
         setProjects((prev) => prev.filter((p) => p.id !== id));
@@ -366,6 +413,12 @@ export function useChainlistsLayoutViewModel() {
 
     const handleTimelineUnavailable = (slotIndex: number, id: string) => removeProjectAndSlot(id, slotIndex);
 
+    const applyBlueprintUpdate = (blueprint: SocketChainlistBlueprint) => {
+        optionsRevision.current++;
+        setBlueprints((prev) => prev.map((b) => (b.id === blueprint.id ? blueprint : b)));
+        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, blueprint);
+    };
+
     useSocketEvents(
         {
             'pipelines:blueprint:create': ({ blueprint }) => {
@@ -375,10 +428,9 @@ export function useChainlistsLayoutViewModel() {
                 if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, blueprint);
             },
 
-            'pipelines:blueprint:modify': ({ blueprint }) => {
-                optionsRevision.current++;
-                setBlueprints((prev) => prev.map((b) => (b.id === blueprint.id ? blueprint : b)));
-                if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, blueprint);
+            'pipelines:blueprint:modify': ({ blueprint }) => applyBlueprintUpdate(blueprint),
+            'forms:change': (change) => {
+                if (change.kind === 'schema') applyBlueprintUpdate(change.blueprint);
             },
 
             'pipelines:blueprint:remove': ({ id }) => {
@@ -452,6 +504,10 @@ export function useChainlistsLayoutViewModel() {
 
             'pipelines:project:modify': ({ project }) => {
                 optionsRevision.current++;
+                if (projectExcludesEmployee(project, ownerIdRef.current)) {
+                    removeProjectAndSlot(project.id);
+                    return;
+                }
                 let updatedProject: ChainlistProjectData | undefined;
                 setProjects((prev) =>
                     prev.map((p) => {
@@ -504,12 +560,13 @@ export function useChainlistsLayoutViewModel() {
             },
 
             'chainlists:project:access:granted': ({ project }) => {
-                if (!fetchedRef.current) return;
+                optionsRevision.current++;
                 setProjects((prev) => (prev.some((p) => p.id === project.id) ? prev : [project, ...prev]));
                 if (ownerIdRef.current) void cacheProject(ownerIdRef.current, project);
             },
 
             'chainlists:project:access:revoked': ({ id }) => {
+                optionsRevision.current++;
                 removeProjectAndSlot(id);
             },
         },
@@ -520,9 +577,18 @@ export function useChainlistsLayoutViewModel() {
         if (currentTimelineSlotIndex !== undefined) timelineHandleRefs.current[currentTimelineSlotIndex]?.openDialog();
     };
 
+    const setVisibleTab = useCallback(
+        (next: string) => {
+            if (!isTimelineTabId(next)) return setTab(next);
+            const slot = visibleSlots[timelinePositionFromTabId(next)];
+            if (slot !== undefined) setTab(timelineTabId(slotOrder.indexOf(slot)));
+        },
+        [setTab, slotOrder, visibleSlots],
+    );
+
     const { handleSelectTab, handleSelectTimeline } = useTimelineNavigation({
-        setTab,
-        slotOrder,
+        setTab: setVisibleTab,
+        slotOrder: visibleSlots,
         slotStates,
         currentTimelineSlotIndex,
         timelineHandleRefs,
@@ -538,7 +604,23 @@ export function useChainlistsLayoutViewModel() {
         canWrite,
         writeLocked,
         currentEmployeeId,
-        tab,
+        forms: {
+            ...forms,
+            items: previewFormCards(
+                forms.items,
+                availableProjects,
+                confirmedProjects,
+                blueprints,
+                pendingIds,
+                currentEmployeeId,
+                hasWriteAccess,
+                filters.order,
+                forms.query,
+                getEmployeeById,
+            ),
+        },
+        formsShowing,
+        tab: visibleTab,
         setTab: handleSelectTab,
         handleSelectTimeline,
         handleCloseTimeline,
@@ -546,10 +628,9 @@ export function useChainlistsLayoutViewModel() {
         tabsWithBadges,
         handleFabClick,
         noBlueprints: blueprints.length === 0,
-        visibleProjects: projects,
+        visibleProjects: availableProjects,
         timelineDialogProjects,
         projects,
-        setProjects,
         blueprints,
         hasFreshBlueprints,
         filters,
@@ -557,7 +638,7 @@ export function useChainlistsLayoutViewModel() {
         slotOrder,
         getInitialProjectId,
         consumedInitialSlotsRef,
-        timelinePosition,
+        hiddenSlots,
         currentTimelineSlotIndex,
         currentTimelineState,
         timelineHandleRefs,

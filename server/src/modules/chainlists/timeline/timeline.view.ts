@@ -26,6 +26,8 @@ export const shapeProject = (p: ProjectRow) => {
         name: p.name,
         blueprint: p.blueprint,
         start_number: p.start_number,
+        doer_mode: p.doer_mode,
+        doer_list: p.doer_list.map(({ doer_id }) => doer_id),
         setting_internal_form_enabled: rootFlags.setting_internal_form_enabled,
         setting_external_form_enabled: rootFlags.setting_external_form_enabled,
         form_settings: shapeFormSettings(p.form_settings),

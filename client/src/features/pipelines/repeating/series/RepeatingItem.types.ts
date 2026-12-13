@@ -7,6 +7,7 @@ export interface PipelineRepeatingData {
     project: { id: string; name: string };
     name: string;
     frequency: RepeatingFrequency;
+    doer_ids?: string[];
     starts_at: string;
     created_at: string;
 }

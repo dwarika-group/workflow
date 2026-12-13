@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 import { FORM_TEXT_MAX_CHARS } from 'modules/pipelines/blueprints/blueprints.constants';
-import { FORM_PASSWORD_MAX_CHARS, FORM_PASSWORD_MIN_CHARS, FORM_PASSWORD_PATTERN } from './timeline/timeline.constants';
 
 const attachmentFilename = z.string().regex(/^\d{26}\.(webp|pdf)$/);
 
@@ -17,12 +16,6 @@ const formUploadBlueprintParamSchema = z.object({
     type: z.enum(['photo', 'document']),
 });
 export const iFormUploadBlueprintParam: ValidationSchema = { schema: formUploadBlueprintParamSchema, type: 'params' };
-
-const formAttachmentFileParamSchema = z.object({
-    project_id: z.string().cuid(),
-    type: z.enum(['photo', 'document']),
-    filename: attachmentFilename,
-});
 
 const formAttachmentBlueprintFileParamSchema = z.object({
     project_id: z.string().cuid(),
@@ -48,31 +41,8 @@ export const formDataSchema = z
     .max(20);
 export const iPublicRowCreate: ValidationSchema = { schema: formDataSchema, type: 'body' };
 
-const projectFormSettingUpdateSchema = z.object({
-    setting_internal_form_enabled: z.boolean(),
-    setting_external_form_enabled: z.boolean(),
-    setting_password_protect_form: z
-        .string()
-        .min(FORM_PASSWORD_MIN_CHARS)
-        .max(FORM_PASSWORD_MAX_CHARS)
-        .regex(FORM_PASSWORD_PATTERN, 'Password has invalid characters.')
-        .nullable()
-        .optional(),
-    serial_number_limit: z.number().int().min(1).max(999999).nullable().optional(),
-    date_limit: z.iso.date().nullable().optional(),
-    blueprint_id: z.string().cuid().optional(),
-});
-export const iProjectFormSettingUpdate: ValidationSchema = { schema: projectFormSettingUpdateSchema, type: 'body' };
-
 const rowParamSchema = z.object({ project_id: z.string().cuid(), row_id: z.string().cuid() });
 export const iRowParam: ValidationSchema = { schema: rowParamSchema, type: 'params' };
-
-const rowAttachmentParamSchema = z.object({
-    project_id: z.string().cuid(),
-    row_id: z.string().cuid(),
-    type: z.enum(['photo', 'document']),
-});
-export const iRowAttachmentParam: ValidationSchema = { schema: rowAttachmentParamSchema, type: 'params' };
 
 const taskParamSchema = z.object({ project_id: z.string().cuid(), task_id: z.string().cuid() });
 export const iTaskParam: ValidationSchema = { schema: taskParamSchema, type: 'params' };
@@ -84,16 +54,10 @@ const taskAttachmentParamSchema = z.object({
 });
 export const iTaskAttachmentParam: ValidationSchema = { schema: taskAttachmentParamSchema, type: 'params' };
 
-const taskAttachmentFileParamSchema = z.object({
-    project_id: z.string().cuid(),
-    task_id: z.string().cuid(),
-    type: z.enum(['photo', 'document']),
+const taskAttachmentFileParamSchema = taskAttachmentParamSchema.extend({
     filename: attachmentFilename,
 });
 export const iTaskAttachmentFileParam: ValidationSchema = { schema: taskAttachmentFileParamSchema, type: 'params' };
-
-const attachmentRemoveSchema = z.object({ url: z.string().min(1) });
-export const iAttachmentRemove: ValidationSchema = { schema: attachmentRemoveSchema, type: 'query' };
 
 const taskResolveSchema = z.object({
     resolution: z.enum(['COMPLETED', 'CANCELLED']),
@@ -115,16 +79,13 @@ export const iTaskRemarks: ValidationSchema = { schema: taskRemarksSchema, type:
 export type ProjectParam = z.infer<typeof projectParamSchema>;
 export type ProjectBlueprintParam = z.infer<typeof projectBlueprintParamSchema>;
 export type FormUploadBlueprintParam = z.infer<typeof formUploadBlueprintParamSchema>;
-export type FormAttachmentFileParam = z.infer<typeof formAttachmentFileParamSchema>;
+export type FormAttachmentFileParam = z.infer<typeof formAttachmentBlueprintFileParamSchema>;
 export type FormDataEntry = z.infer<typeof formDataSchema>[number];
 export type PublicRowCreateBody = z.infer<typeof formDataSchema>;
-export type ProjectFormSettingUpdateBody = z.infer<typeof projectFormSettingUpdateSchema>;
 export type RowParam = z.infer<typeof rowParamSchema>;
-export type RowAttachmentParam = z.infer<typeof rowAttachmentParamSchema>;
 export type TaskParam = z.infer<typeof taskParamSchema>;
 export type TaskAttachmentParam = z.infer<typeof taskAttachmentParamSchema>;
 export type TaskAttachmentFileParam = z.infer<typeof taskAttachmentFileParamSchema>;
-export type AttachmentRemoveQuery = z.infer<typeof attachmentRemoveSchema>;
 export type TaskResolveBody = z.infer<typeof taskResolveSchema>;
 export type TaskChooseDoerBody = z.infer<typeof taskChooseDoerSchema>;
 export type TaskRemarksBody = z.infer<typeof taskRemarksSchema>;

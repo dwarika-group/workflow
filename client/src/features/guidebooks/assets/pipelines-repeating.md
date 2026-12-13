@@ -41,7 +41,7 @@ More facts:
 
 **When entries are created**
 
-- If you start a rule today, its first entry is created immediately when you save it. It does not wait for the nightly run.
+- If you start a rule today, Chainlists previews the first entry during Undo. The entry is created when the change saves.
 - After that, a background job creates entries. It runs just after midnight (in the app's time zone), and once whenever the system starts.
 - It creates an entry for every occurrence whose date has arrived and has not been created yet. So a missed run is caught up on the next one.
 - An entry's first step is timed from the date and time the rule specifies, not from when the job ran.

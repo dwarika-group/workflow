@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
 import {
     addTaskAttachments,
-    removeRowAttachment,
+    removeFormAttachment,
     removeTaskAttachment,
     resolveTaskSubmission,
 } from 'modules/chainlists/chainlists.service';
@@ -150,7 +150,7 @@ describe('Forward Uploads on a Link step', () => {
                 expect(await fs.readFile(resolveChainlistFile('form', type, filename).path, 'utf8')).toBe(contents);
             }
 
-            await removeTaskAttachment(first.id, 'photo', photoUrl);
+            await removeTaskAttachment(project.id, first.id, 'photo', parseChainlistFilename(photoUrl));
             await prisma.pipelineBlueprintStepSetting.update({
                 where: { step_id_name: { step_id: first.step_id, name: 'FILE_UPLOAD' } },
                 data: { status_enum: 'OPTIONAL' },
@@ -185,8 +185,13 @@ describe('Forward Uploads on a Link step', () => {
             const copiedDocument = resolveChainlistFile('form', 'document', parseChainlistFilename(childDocumentUrl!));
             expect(await fs.readFile(copiedPhoto.path, 'utf8')).toBe('step photo');
             expect(await fs.readFile(copiedDocument.path, 'utf8')).toBe('step document');
-            const { row: updated } = await removeRowAttachment(child.id, 'photo', childPhotoUrl!);
-            expect(formAttachmentUrls(updated.form_data)).toEqual([inheritedUrl, childDocumentUrl]);
+            const [updated] = await removeFormAttachment(
+                project.id,
+                target.id,
+                'photo',
+                parseChainlistFilename(childPhotoUrl!),
+            );
+            expect(formAttachmentUrls(updated!.form_data)).toEqual([inheritedUrl, childDocumentUrl]);
             await expect(fs.access(copiedPhoto.path)).rejects.toMatchObject({ code: 'ENOENT' });
             expect(await fs.readFile(inherited.file, 'utf8')).toBe('start form photo');
         },
@@ -242,7 +247,7 @@ describe('Forward Uploads on a Link step', () => {
         );
     });
 
-    it.each([true, undefined])('imports a backup with Forward Uploads set to %s', async (enabled) => {
+    it.each([true, false])('imports a backup with Forward Uploads set to %s', async (enabled) => {
         const [employee] = await pickEmployees(1);
         const { phone } = await prisma.employee.findUniqueOrThrow({ where: { id: employee!.id } });
         const blueprint = { description: 'A blueprint imported from backup', form: importForm };
@@ -251,21 +256,34 @@ describe('Forward Uploads on a Link step', () => {
             {
                 ...blueprint,
                 name: parentName,
-                steps: [{ ...linkSettings, link_index: 1, ...(enabled && { setting_forward_uploads: enabled }) }],
+                steps: [{ ...linkSettings, link_index: 1, setting_forward_uploads: enabled }],
             },
             {
                 ...blueprint,
                 name: `${parentName} target`,
-                steps: [{ type: 'STEP', name: 'Imported regular step', duration: 30, doer_phones: [phone] }],
+                steps: [
+                    {
+                        type: 'STEP',
+                        name: 'Imported regular step',
+                        duration: 30,
+                        doer_phones: [phone],
+                        setting_form_submit: null,
+                        setting_utility_mode: false,
+                        setting_skip_action: 'CONTINUE_NEXT',
+                        setting_yes_jump_step_position: null,
+                        setting_no_jump_step_position: null,
+                        setting_skip_jump_step_position: null,
+                    },
+                ],
             },
         ];
         const imported = await importBlueprintFamily(iImport.schema.parse(payload) as ImportBody);
         for (const item of imported) scope.track({ blueprintId: item.id });
         const [link] = imported.find((item) => item.name === parentName)!.steps;
-        expect(link?.setting_forward_uploads).toBe(enabled ?? false);
+        expect(link?.setting_forward_uploads).toBe(enabled);
         const setting = await prisma.pipelineBlueprintStepSetting.findUniqueOrThrow({
             where: { step_id_name: { step_id: link!.id, name: 'FORWARD_UPLOADS' } },
         });
-        expect(setting.status_bool).toBe(enabled ?? false);
+        expect(setting.status_bool).toBe(enabled);
     });
 });

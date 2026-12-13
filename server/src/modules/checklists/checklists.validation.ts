@@ -24,10 +24,7 @@ export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' }
 const frequencyEnum = z.enum(['DAILY', 'WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'QUARTERLY', 'SEMIANNUALLY', 'ANNUALLY']);
 const priorityEnum = z.enum(['HIGH', 'MEDIUM', 'LOW']);
 
-const plannedDateSchema = z.union([
-    z.iso.date().transform((date) => fromZonedWallClock(new Date(date))),
-    z.iso.datetime({ offset: true }).transform((date) => new Date(date)),
-]);
+const plannedDateSchema = z.iso.date().transform((date) => fromZonedWallClock(new Date(date)));
 
 const createItemSchema = z.object({
     name: z.string().max(MAX_TASK_CHARS).trim().min(MIN_TASK_CHARS),

@@ -549,30 +549,37 @@ const apiRegistry = {
         listRecords: { method: 'GET', path: '/attendance/records/:employeeId/list' },
     },
     chainlist: {
+        formsList: { method: 'GET', path: '/chainlists/forms/list' },
+        formsSearch: { method: 'GET', path: '/chainlists/forms/search' },
         internalFormShow: {
             method: 'GET',
             path: '/chainlists/project/:projectId/blueprint/:blueprintId/timeline/form/show',
         },
-        formSetting: { method: 'PUT', path: '/chainlists/project/:projectId/form/setting' },
         formUpload: {
             method: 'POST',
             path: '/chainlists/project/:projectId/blueprint/:blueprintId/timeline/form/upload/:type/create',
         },
-        rowFileRemove: { method: 'DELETE', path: '/chainlists/project/:projectId/row/:rowId/upload/:type/remove' },
+        formFileRemove: {
+            method: 'DELETE',
+            path: '/chainlists/project/:projectId/blueprint/:blueprintId/form/upload/:type/:filename/remove',
+        },
         taskAction: { method: 'PATCH', path: '/chainlists/project/:projectId/task/:taskId/action' },
         taskDoer: { method: 'PATCH', path: '/chainlists/project/:projectId/task/:taskId/doer' },
         taskRemarks: { method: 'PATCH', path: '/chainlists/project/:projectId/task/:taskId/remarks' },
         taskUpload: { method: 'POST', path: '/chainlists/project/:projectId/task/:taskId/upload/:type/create' },
         taskFileRemove: {
             method: 'DELETE',
-            path: '/chainlists/project/:projectId/task/:taskId/upload/:type/remove',
+            path: '/chainlists/project/:projectId/task/:taskId/upload/:type/:filename/remove',
         },
         timelineOptions: { method: 'GET', path: '/chainlists/timeline/options' },
         timelineListRows: { method: 'GET', path: '/chainlists/timeline/project/:projectId/list' },
         timelineListMoreRows: { method: 'GET', path: '/chainlists/timeline/project/:projectId/list' },
         timelineSearchRows: { method: 'GET', path: '/chainlists/timeline/project/:projectId/search' },
         timelineSearchMoreRows: { method: 'GET', path: '/chainlists/timeline/project/:projectId/search' },
-        timelineRowCreate: { method: 'POST', path: '/chainlists/timeline/project/:projectId/row/create' },
+        timelineRowCreate: {
+            method: 'POST',
+            path: '/chainlists/project/:projectId/blueprint/:blueprintId/timeline/form/create',
+        },
         timelineRowRemove: { method: 'DELETE', path: '/chainlists/timeline/project/:projectId/row/:rowId/remove' },
         workspaceListTasks: { method: 'GET', path: '/chainlists/workspace/list' },
         workspaceListMoreTasks: { method: 'GET', path: '/chainlists/workspace/list' },
@@ -603,6 +610,11 @@ const apiRegistry = {
         },
     },
     pipeline: {
+        projectFormSettings: { method: 'GET', path: '/pipelines/projects/:projectId/form/settings' },
+        projectFormSetting: {
+            method: 'PUT',
+            path: '/pipelines/projects/:projectId/blueprint/:blueprintId/form/setting',
+        },
         blueprintOptions: { method: 'GET', path: '/pipelines/blueprints/options' },
         listBlueprints: { method: 'GET', path: '/pipelines/blueprints/list' },
         searchBlueprints: { method: 'GET', path: '/pipelines/blueprints/search' },
@@ -896,12 +908,7 @@ class OperationQueueManager {
         op: Pick<StoredOp, 'endpoint' | 'body' | 'params' | 'query' | 'includeAuth'>,
     ): Promise<ApiResponse> {
         let body = op.body;
-        if (op.endpoint === ApiEndpoint.checklist.create && Array.isArray(body)) {
-            body = body.map(normalizeStoredFrequencyRecord);
-        } else if (
-            op.endpoint === ApiEndpoint.broadcast.create ||
-            op.endpoint === ApiEndpoint.pipeline.createRepeating
-        ) {
+        if (op.endpoint === ApiEndpoint.broadcast.create || op.endpoint === ApiEndpoint.pipeline.createRepeating) {
             body = normalizeStoredFrequencyRecord(body);
         }
         return apiCall(op.endpoint, {

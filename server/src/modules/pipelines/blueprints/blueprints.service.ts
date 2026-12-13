@@ -27,11 +27,12 @@ import type { ShapedProject } from 'modules/pipelines/projects/projects.types';
 import { findByPhones } from 'modules/employees/employees.model';
 import {
     BLUEPRINTS_LIST_KEY as CHAINLISTS_BLUEPRINTS_LIST_KEY,
-    PROJECTS_ALL_KEY,
     TIMELINE_BLUEPRINT_REVISION_KEY,
     WORKSPACE_TASK_KEY,
 } from 'modules/chainlists/timeline/timeline.constants';
-import { refreshPublicFormsForBlueprints } from 'modules/chainlists/chainlists.service';
+import { emitToAll } from 'core/emitter';
+import { FORM_CHANGE_EVENT } from 'core/socket';
+import { refreshPublicForms, refreshPublicFormsForBlueprints } from 'modules/chainlists/chainlists.service';
 import { err } from 'util/errors.util';
 import { isIndependentFormStep } from 'util/settings.util';
 import type { StepPayload, BlueprintRow } from './blueprints.model';
@@ -66,6 +67,7 @@ import {
     deleteStep,
     findBlueprintById,
     findBlueprints,
+    findBlueprintProjectNames,
     findBlueprintsByIds,
     findFullStepsByIds,
     findLastStepPosition,
@@ -162,7 +164,7 @@ export const invalidateBlueprint = () =>
 
 const IMPORT_TRANSACTION_OPTIONS = { timeout: 120_000, maxWait: 10_000 };
 
-const invalidateProjectCaches = () => redis.del(PROJECT_LIST_REVISION_KEY, PROJECTS_ALL_KEY);
+const invalidateProjectCaches = () => redis.del(PROJECT_LIST_REVISION_KEY);
 
 const invalidateWorkspaceCaches = async (): Promise<void> => {
     await redis.del(WORKSPACE_REVISION_KEY);
@@ -340,13 +342,23 @@ export const searchBlueprints = async (
     employeeId: string | null,
 ): Promise<BlueprintSearchResult> => {
     const { items, pagination } = await searchPipelineRows({
-        revisionKeys: [BLUEPRINTS_LIST_REVISION_KEY],
+        revisionKeys: [BLUEPRINTS_LIST_REVISION_KEY, PROJECT_LIST_REVISION_KEY],
         isWrite,
         employeeId,
         q,
         order,
         page,
-        load: () => visibleBlueprints(isWrite, employeeId),
+        load: async () => {
+            const blueprints = await visibleBlueprints(isWrite, employeeId);
+            if (!blueprints.length) return [];
+            const names = new Map<string, string[]>();
+            for (const project of await findBlueprintProjectNames(blueprints.map(({ id }) => id))) {
+                const existing = names.get(project.blueprint_id);
+                if (existing) existing.push(project.name);
+                else names.set(project.blueprint_id, [project.name]);
+            }
+            return blueprints.map((blueprint) => ({ ...blueprint, project_names: names.get(blueprint.id) ?? [] }));
+        },
         ids: (blueprint) => blueprint.steps.flatMap((step) => step.doer_ids),
         fields: (row, findPerson) => blueprintSearchFields(row, TIMEZONE, findPerson),
     });
@@ -722,10 +734,11 @@ export const updateForm = async (id: string, { form }: FormUpdateBody): Promise<
         throw err(`Label "${collidingField.label}" already exists.`, 422);
     }
 
-    const blueprint = await updateBlueprint(id, { form });
+    const blueprint = shapeBlueprint(await updateBlueprint(id, { form }));
     await invalidateBlueprint();
-    await refreshPublicFormsForBlueprints([id]);
-    return shapeBlueprint(blueprint);
+    emitToAll(FORM_CHANGE_EVENT, { kind: 'schema', blueprint });
+    await refreshPublicForms({ blueprintIds: [id], schemaBlueprintIds: [id] });
+    return blueprint;
 };
 
 const validateLinkTarget = async (
@@ -903,14 +916,15 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
         invalidateProjectCaches(),
         invalidateAnalyzeForDoers(step.doers),
     ]);
-    await refreshPublicFormsForBlueprints([
-        blueprintId,
-        ...(type === 'LINK' && link_blueprint_id ? [link_blueprint_id] : []),
-    ]);
+
     const affectedBlueprints = await shapeAffectedBlueprints([
         type === 'LINK' ? link_blueprint_id : null,
         nextForm ? blueprintId : null,
     ]);
+    await refreshPublicFormsForBlueprints(
+        [blueprintId, ...(type === 'LINK' && link_blueprint_id ? [link_blueprint_id] : [])],
+        affectedBlueprints.map((blueprint) => blueprint.id),
+    );
     const affectedProjects = await shapeAffectedProjects(blueprintId);
     return {
         step: shapeStep(step),
@@ -1044,12 +1058,16 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
         invalidateWorkspaceCaches(),
         invalidateAnalyzeForDoers(existing.doers, step.doers),
     ]);
-    await refreshPublicFormsForBlueprints([existing.blueprint_id, ...linkTargetsToSync]);
+
     const affectedBlueprints = await shapeAffectedBlueprints([
         existing.link_blueprint_id,
         type === 'LINK' ? link_blueprint_id : null,
         formChanged ? existing.blueprint_id : null,
     ]);
+    await refreshPublicFormsForBlueprints(
+        [existing.blueprint_id, ...linkTargetsToSync],
+        affectedBlueprints.map((blueprint) => blueprint.id),
+    );
     const affectedProjects = await shapeAffectedProjects(existing.blueprint_id);
     return { blueprint_id: existing.blueprint_id, step: shapeStep(step), affectedBlueprints, affectedProjects };
 };
@@ -1097,14 +1115,15 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
         existing.link_blueprint_id ? invalidateWorkspaceCaches() : Promise.resolve(),
         invalidateAnalyzeForDoers(existing.doers),
     ]);
-    await refreshPublicFormsForBlueprints([
-        existing.blueprint_id,
-        ...(existing.link_blueprint_id ? [existing.link_blueprint_id] : []),
-    ]);
+
     const affectedBlueprints = await shapeAffectedBlueprints([
         existing.link_blueprint_id,
         nextForm || fixedUpIds.length > 0 ? existing.blueprint_id : null,
     ]);
+    await refreshPublicFormsForBlueprints(
+        [existing.blueprint_id, ...(existing.link_blueprint_id ? [existing.link_blueprint_id] : [])],
+        affectedBlueprints.map((blueprint) => blueprint.id),
+    );
     const affectedProjects = await shapeAffectedProjects(existing.blueprint_id);
     const removedRows = descendantRows.map((row) => ({
         id: row.id,

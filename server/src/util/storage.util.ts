@@ -129,7 +129,7 @@ export const chainlistFileTypeFromUrl = (url: string): ChainlistFileType =>
 export const deleteChainlistFileByUrl = (category: ChainlistCategory, url: string): Promise<void> =>
     deleteChainlistFile(category, chainlistFileTypeFromUrl(url), parseChainlistFilename(url));
 
-const filenameOf = (url: string): string | null => {
+export const chainlistFilenameOrNull = (url: string): string | null => {
     try {
         return parseChainlistFilename(url);
     } catch {
@@ -151,10 +151,12 @@ export const deleteAllChainlistFiles = async (category: ChainlistCategory, urls:
     if (requested.length === 0) return;
     const stillUsed =
         category === 'form'
-            ? await formFilenamesStillUsed(requested.map(filenameOf).filter((n): n is string => n !== null))
+            ? await formFilenamesStillUsed(
+                  requested.map(chainlistFilenameOrNull).filter((n): n is string => n !== null),
+              )
             : new Set<string>();
     const unique = requested.filter((url) => {
-        const name = filenameOf(url);
+        const name = chainlistFilenameOrNull(url);
         return !name || !stillUsed.has(name);
     });
     if (stillUsed.size > 0) {
@@ -186,4 +188,4 @@ export const copyChainlistFileByUrl = async (category: ChainlistCategory, url: s
 export const formAttachmentUrls = (formData: unknown): string[] =>
     ((formData as { type: string; data: string | string[] }[] | null) ?? [])
         .filter((f) => f.type === 'photos' || f.type === 'documents')
-        .flatMap((f) => (Array.isArray(f.data) ? f.data : f.data ? [f.data] : []));
+        .flatMap((f) => (Array.isArray(f.data) ? f.data : []));

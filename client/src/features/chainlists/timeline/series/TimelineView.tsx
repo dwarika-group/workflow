@@ -15,7 +15,6 @@ import { SPACING_UNIT_PX } from 'layouts/grid.model';
 import type { OptionMenuItem } from 'components';
 import { ConfirmDialog } from 'components';
 import { FormSubmitDialog } from 'components/Dialog/FormSubmitDialog';
-import { FormSettingsDialog } from 'features/chainlists/shared/dialog/FormSettings';
 import { DRAWER_WIDTH } from 'layouts/MainDrawerLayout/MainDrawerLayout.model';
 import ProjectTaskRow, { FutureCard } from './ProjectTaskRow';
 import type { StepFormDialogTarget } from './ProjectTaskRow.types';
@@ -33,7 +32,7 @@ import {
     getRowStartCardWidth,
     getRowsStartCardFieldsWidth,
 } from './ProjectTaskRow.model';
-import { getFormMenuItems, isFormSettingPending } from './TimelineView.model';
+import { getFormMenuItems } from './TimelineView.model';
 import { useTimelineViewModel } from './TimelineView.viewmodel';
 import type { TimelineSlotHandle, TimelineViewOwnProps, TaskRow } from './TimelineView.types';
 import { APP_SPACING } from 'config/theme';
@@ -45,12 +44,12 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         initialProjectId,
         slotIndex,
         position,
+        projectHidden,
         canWrite,
         writeLocked: moduleWriteLocked,
         currentEmployeeId,
         pendingIds,
         projects,
-        setProjects,
         blueprints,
         filters,
         onCloseProject,
@@ -64,7 +63,6 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         initialProjectId,
         pendingIds,
         projects,
-        setProjects,
         blueprints,
         filters,
         currentEmployeeId,
@@ -102,20 +100,11 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         getLinkProgress,
         getLinkNodeCount,
         getLinkFormData,
+        hasWriteAccess,
         formSubmitDialogOpen,
         formSubmitInitialData,
         openFormSubmitDialog,
         closeFormSubmitDialog,
-        formSettingsDialogOpen,
-        formSettingsDialogBlueprintId,
-        formSettingsDialogForm,
-        formSettingsNextSerial,
-        formSettingsDialogValue,
-        formSettingForceEnable,
-        pendingFormSettingBlueprintIds,
-        openFormSettingsDialog,
-        closeFormSettingsDialog,
-        updateFormSetting,
     } = vm;
 
     const pipelineWriteLocked =
@@ -321,22 +310,19 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
     };
 
     const isPrimaryTimeline = selectedBlueprintId === selectedProject.blueprint.id;
+    const isFamilyDoer = connectedBlueprints.some(({ steps }) =>
+        steps.some(({ doer_ids }) => doer_ids?.includes(currentEmployeeId ?? '')),
+    );
     const canUseFormMenu =
-        isPrimaryTimeline ||
-        connectedBlueprints.some((b) =>
-            b.steps.some(
-                (s) => s.type === 'LINK' && s.link_blueprint?.id === selectedBlueprintId && s.setting_independent_form,
-            ),
-        );
-    const isFamilyDoer =
-        !!currentEmployeeId &&
-        connectedBlueprints.some((b) => b.steps.some((s) => (s.doer_ids ?? []).includes(currentEmployeeId)));
-    const formMenuItems = getFormMenuItems({
-        canUseFormMenu,
-        canWrite,
-        isFamilyDoer,
-        pending: pipelineWriteLocked || isFormSettingPending(selectedBlueprintId, pendingFormSettingBlueprintIds),
-    });
+        (hasWriteAccess || isFamilyDoer) &&
+        (isPrimaryTimeline ||
+            connectedBlueprints.some((b) =>
+                b.steps.some(
+                    (s) =>
+                        s.type === 'LINK' && s.link_blueprint?.id === selectedBlueprintId && s.setting_independent_form,
+                ),
+            ));
+    const formMenuItems = getFormMenuItems({ canUseFormMenu, pending: pipelineWriteLocked });
 
     const handleFormMenuClick = (item: OptionMenuItem) => {
         if (formMenuItems.length === 0) return;
@@ -345,8 +331,6 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
             openDialog();
         } else if (item.id === 'form-submit' && !pipelineWriteLocked) {
             openFormSubmitDialog();
-        } else if (item.id === 'form-settings' && !pipelineWriteLocked) {
-            openFormSettingsDialog();
         } else if (item.id === 'close-project') {
             onCloseProject();
         }
@@ -525,7 +509,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
             </Box>
             <FormSubmitDialog
                 key={formSubmitRevision}
-                isOpen={formSubmitDialogOpen}
+                isOpen={formSubmitDialogOpen && !projectHidden}
                 projectId={selectedProject.id}
                 blueprintId={selectedBlueprintId ?? selectedProject.blueprint.id}
                 initialData={formSubmitInitialData}
@@ -535,18 +519,6 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                     restoreFormSubmit(selectedProject.id, selectedBlueprintId ?? selectedProject.blueprint.id, data)
                 }
                 onCancel={closeFormSubmitDialog}
-            />
-            <FormSettingsDialog
-                isOpen={formSettingsDialogOpen}
-                canEdit={!pipelineWriteLocked && ((canWrite && !writeLocked) || isFamilyDoer)}
-                projectId={selectedProject.id}
-                blueprintId={formSettingsDialogBlueprintId ?? selectedProject.blueprint.id}
-                form={formSettingsDialogForm}
-                nextSerialNumber={formSettingsNextSerial}
-                formSetting={formSettingsDialogValue}
-                forceEnable={formSettingForceEnable}
-                onSaveSettings={updateFormSetting}
-                onCancel={closeFormSettingsDialog}
             />
             <ConfirmDialog
                 isOpen={removeRowTarget !== null}

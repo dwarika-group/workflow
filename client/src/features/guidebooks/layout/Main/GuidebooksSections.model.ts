@@ -1,6 +1,6 @@
 import { TABS as attendanceTabs } from 'features/attendance/layout/Main/AttendanceLayout.model';
 import { TABS as broadcastTabs } from 'features/broadcasts/layout/Main/BroadcastLayout.model';
-import { TIMELINE_TAB, WORKSPACE_TAB } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
+import { FORMS_TAB, TIMELINE_TAB, WORKSPACE_TAB } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
 import { TABS as checklistTabs } from 'features/checklists/layout/Main/ChecklistLayout.model';
 import { TABS as employeeTabs } from 'features/employees/layout/Main/EmployeeLayout.model';
 import { TABS as performanceTabs } from 'features/performance/layout/Analyze/AnalyzeLayout.model';
@@ -13,7 +13,7 @@ import { hasModuleAccess } from 'providers/AuthProvider/AuthProvider.model';
 const moduleTabs = {
     ATTENDANCE: attendanceTabs,
     BROADCASTS: broadcastTabs,
-    CHAINLISTS: [WORKSPACE_TAB, TIMELINE_TAB],
+    CHAINLISTS: [WORKSPACE_TAB, FORMS_TAB, TIMELINE_TAB],
     CHECKLISTS: checklistTabs,
     EMPLOYEES: employeeTabs,
     PERFORMANCE: performanceTabs,

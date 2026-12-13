@@ -201,6 +201,18 @@ describe('blueprint export', () => {
         ).toEqual(['Blueprint 1: invalid form.']);
     });
 
+    it('requires saved bounds and the current blueprint step settings on import', async () => {
+        const missingBounds = buildFormExport([{ label: 'Name', type: 'text' }]);
+        const form = new File([JSON.stringify(missingBounds)], 'old.form.json');
+        await expect(parseFormImportFile(form)).rejects.toThrow('Not a valid form export.');
+
+        const current = buildBlueprintExport('main', [main, target], [DOER]);
+        const old = JSON.parse(JSON.stringify(current));
+        delete old.blueprints[0].steps[0].setting_form_submit;
+        const blueprint = new File([JSON.stringify(old)], 'old.blueprint.json');
+        await expect(parseBlueprintImportFile(blueprint)).rejects.toThrow('Not a valid blueprint export.');
+    });
+
     it('rejects malformed rows when opening either backup file', async () => {
         const formFile = new File([JSON.stringify({ fields: [null] })], 'invalid.form.json');
         await expect(parseFormImportFile(formFile)).rejects.toThrow('Not a valid form export.');

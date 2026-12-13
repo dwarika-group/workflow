@@ -18,6 +18,7 @@ export interface StepSummaryProps {
         setting_utility_mode: boolean;
     };
     action?: ReactNode;
+    isDoerDisabled?: (id: string) => boolean;
 }
 
 function StepChip({ label }: { label: string }) {
@@ -32,7 +33,7 @@ function StepChip({ label }: { label: string }) {
     );
 }
 
-export function StepSummary({ number, step, action }: StepSummaryProps) {
+export function StepSummary({ number, step, action, isDoerDisabled }: StepSummaryProps) {
     const { getEmployeeById } = useEmployeeContext();
     const doers = (step.doer_ids ?? []).map((id) => getEmployeeById(id)).filter((e): e is NonNullable<typeof e> => !!e);
 
@@ -63,7 +64,7 @@ export function StepSummary({ number, step, action }: StepSummaryProps) {
                     ) : doers.length === 0 ? (
                         <StepChip label="Unassigned" />
                     ) : (
-                        <DoersChip doers={doers} />
+                        <DoersChip doers={doers} isEmployeeDisabled={isDoerDisabled} />
                     )}
                 </Box>
             </Box>

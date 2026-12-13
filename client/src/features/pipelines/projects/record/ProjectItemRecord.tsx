@@ -11,12 +11,13 @@ export default function ProjectItemRecord({
     canWrite = true,
     onModify,
     onRemove,
+    onFormSettings,
     hasNextPage,
     onReachedEnd,
     pendingIds,
 }: ProjectItemRecordProps) {
     const { menu, setAnchor, menuItems, handleMenuOpen, handleMenuClick, removeTarget, setRemoveTarget } =
-        useProjectItemRecordViewModel(canWrite, pendingIds, onModify);
+        useProjectItemRecordViewModel(canWrite, pendingIds, onModify, onFormSettings);
 
     return (
         <>
@@ -49,7 +50,7 @@ export default function ProjectItemRecord({
                         isMenuOpen={menu?.id === m.id && !pendingIds?.has(m.id)}
                         menuDisabled={pendingIds?.has(m.id)}
                         index={index}
-                        canWrite={canWrite}
+                        menuEnabled={canWrite}
                         onMenuOpen={handleMenuOpen}
                     />
                 )}

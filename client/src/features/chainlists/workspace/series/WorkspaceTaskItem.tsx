@@ -100,7 +100,7 @@ export default memo(function WorkspaceTaskItem({
                 </AccordionSummary>
                 <WorkspaceTaskDetails
                     task={task}
-                    canWrite={canWrite}
+                    canWrite={canWrite && !task.completed_at}
                     writeDisabled={writeDisabled || pending}
                     actionsPending={pending}
                     pendingDoerChoice={pendingDoerChoice}

@@ -11,6 +11,7 @@ export interface WorkspaceTask {
     step_id: string;
     step_name: string;
     planned_at: string | null;
+    completed_at?: string;
     chosen_doer_id?: string | null;
     can_choose_doer?: boolean;
     duration: number;

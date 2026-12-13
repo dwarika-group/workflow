@@ -14,8 +14,6 @@ export const FORM_PASSWORD_PATTERN = /^[\x21-\x7E]+$/;
 
 export const BLUEPRINTS_LIST_KEY = 'chainlists:list:v5';
 
-export const PROJECTS_ALL_KEY = 'chainlists:projects:all:v2';
-
 export const TIMELINE_BLUEPRINT_REVISION_KEY = 'chainlists:timeline:blueprints:revision';
 export const TIMELINE_PROJECT_REVISION_KEY = (projectId: string): string => `chainlists:timeline:${projectId}:revision`;
 export const TIMELINE_LIST_KEY = (
@@ -30,22 +28,21 @@ export const TIMELINE_LIST_KEY = (
     `chainlists:timeline:${projectId}:list:${blueprintId ?? 'all'}:${order}:${visibleBlueprintIds.join(',')}:${page}:${blueprintRevision}:${projectRevision}`;
 
 export const TIMELINE_SEARCH_KEY = (listKey: string, terms: readonly string[], peopleRevision: string): string =>
-    `${listKey}:search:v2:${peopleRevision}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+    `${listKey}:search:v3:${peopleRevision}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
 export const TIMELINE_LIST_TTL = 60;
 
 export const PUBLIC_FORM_PROJECTS_REVISION_KEY = 'chainlists:form:projects:revision:v2';
 export const PUBLIC_FORM_METADATA_KEY = (
     projectId: string,
-    blueprintId: string | null,
+    blueprintId: string,
     projectRevision: string,
     blueprintRevision: string,
-): string =>
-    `chainlists:form:project:${projectId}:metadata:${blueprintId ?? 'root'}:${projectRevision}:${blueprintRevision}`;
+): string => `chainlists:form:project:${projectId}:metadata:${blueprintId}:${projectRevision}:${blueprintRevision}`;
 
 export const PUBLIC_FORM_DEFINITION_KEY = (blueprintId: string, revision: string): string =>
     `chainlists:form:${blueprintId}:definition:${revision}`;
 
-export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}:v5`;
+export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}:v6`;
 
 export { REDIS_TTL, PAGE_SIZE };
 
@@ -80,6 +77,8 @@ export const PROJECT_SELECT = {
     blueprint: { select: { id: true, name: true } },
     name: true,
     start_number: true,
+    doer_mode: true,
+    doer_list: { select: { doer_id: true } },
     form_settings: {
         select: {
             blueprint_id: true,
@@ -109,6 +108,8 @@ export const TASK_SELECT = {
 };
 
 export const ROW_SELECT = {
+    project: { select: { name: true, blueprint: { select: { name: true } } } },
+    blueprint: { select: { name: true } },
     id: true,
     project_id: true,
     blueprint_id: true,

@@ -71,8 +71,10 @@ export default function WorkspaceTaskDetails({
             ? pendingDoerChoice.employee_id
             : null
         : task.chosen_doer_id;
-    const canChooseDoer = task.can_choose_doer ?? task.planned_at === null;
+    const completed = !!task.completed_at;
+    const canChooseDoer = !completed && (task.can_choose_doer ?? task.planned_at === null);
     const canResolve =
+        !completed &&
         !!user &&
         task.planned_at !== null &&
         (task.chosen_doer_id ? task.chosen_doer_id === user.id : (step?.doer_ids?.includes(user.id) ?? !canChooseDoer));
@@ -298,7 +300,7 @@ export default function WorkspaceTaskDetails({
                             <Divider sx={{ mx: -1.5 }} />
                         </>
                     )}
-                    {(canResolve || canChooseDoer) && (
+                    {(canResolve || canChooseDoer || completed) && (
                         <Box sx={spaceBetween}>
                             <Box sx={{ width: TIMESTAMP_COLUMN_WIDTH, flexShrink: 0, minWidth: 0 }}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -307,6 +309,16 @@ export default function WorkspaceTaskDetails({
                                         {formatTimelineDate(task.planned_at)}
                                     </Typography>
                                 </Box>
+                                {task.completed_at && (
+                                    <Typography
+                                        variant="caption"
+                                        component="p"
+                                        sx={{ m: 0, color: 'success.main' }}
+                                        noWrap
+                                    >
+                                        {formatTimelineDate(task.completed_at)}
+                                    </Typography>
+                                )}
                             </Box>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                                 {stepHasAttachmentsBlock && (
@@ -360,7 +372,7 @@ export default function WorkspaceTaskDetails({
                                         options={compactStatus ? SHORT_RESOLUTION_OPTIONS : RESOLUTION_OPTIONS}
                                         getOptionDisabled={(o) => disabledResolutions.includes(o.value)}
                                         disabled={writeDisabled || !canResolve || doerChoicePending}
-                                        value={null}
+                                        value={completed ? 'COMPLETED' : null}
                                         onChange={(resolution) => onResolve(task.id, resolution)}
                                         label="Status"
                                         shrinkLabel={compactStatus || undefined}

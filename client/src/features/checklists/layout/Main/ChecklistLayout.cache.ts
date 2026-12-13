@@ -1,3 +1,4 @@
+import { FREQUENCY_LABEL } from 'components/Picker/FrequencyPicker/FrequencyPicker.model';
 import { getAllRecords, deleteRecords, mergeRecords, patchMatchingRecords, reconcileRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
 import type {
@@ -23,10 +24,12 @@ export async function getCachedChecklist<T extends ChecklistEntity>(
     employeeId: string,
     kind: ChecklistKind,
 ): Promise<T[]> {
-    const records = await getAllRecords<ChecklistRecord<T>>(employeeId, CHECKLIST_STORE[kind]);
-    return records.flatMap(({ created_at: _created_at, updated_at: _updated_at, ...item }) => {
-        const doerId = item.doer_id || (kind === 'delegated' ? null : employeeId);
-        return doerId ? [{ ...item, doer_id: doerId } as unknown as T] : [];
+    const records = await getAllRecords<ChecklistRecord<ChecklistEntity>>(employeeId, CHECKLIST_STORE[kind]);
+    return records.flatMap((record) => {
+        if (!record.doer_id) return [];
+        if (record.kind === 'repeating' && !Object.hasOwn(FREQUENCY_LABEL, record.frequency)) return [];
+        const { created_at: _created_at, updated_at: _updated_at, ...item } = record;
+        return [item as T];
     });
 }
 

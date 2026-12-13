@@ -33,11 +33,6 @@ export const countProjectsByBlueprint = (blueprintId: string): Promise<number> =
         where: { blueprint_id: blueprintId },
     });
 
-export const findTaskIdsByProject = (projectId: string): Promise<string[]> =>
-    prisma.chainlistRowTask
-        .findMany({ where: { project_id: projectId }, select: { id: true } })
-        .then((rows) => rows.map((r) => r.id));
-
 export const findBlueprintsLinkStatus = (ids: string[]) =>
     prisma.pipelineBlueprint.findMany({
         where: { id: { in: ids } },

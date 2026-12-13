@@ -1,6 +1,6 @@
 # Chapter 1 — Overview
 
-Chainlists has a tab bar along the bottom with two tabs: **Workspace** and **Timeline**.
+The Chainlists bottom navigation shows **Workspace** and **Timeline** on desktop. On a phone, **Forms** is available and Timeline is disabled.
 
 - The app remembers the tab you opened last.
 - The first time, you land on Workspace.
@@ -22,7 +22,7 @@ About Timeline tabs:
 
 - On a desktop-width screen, you can keep up to three projects open at once, each in its own tab.
 - Selected projects stay in order. When there is room, the final Timeline tab is empty so you can choose another project.
-- On a narrow (mobile) screen, the Timeline tabs are not available. Only **Workspace** is shown.
+- On a phone, use **Workspace** for tasks and **Forms** for submissions.
 
 # Chapter 2 — Selecting a Project
 
@@ -40,16 +40,16 @@ Good to know:
 - Opening a populated Timeline closes the main menu and Note drawer. Returning to Workspace or an empty Timeline restores them if you did not manually change either drawer.
 - If a project is deleted or you lose access, its tab closes when the app receives the update. The remaining projects keep their relative order.
 - It also remembers which linked-blueprint tab you had open. When you reopen the project, you return to the same tab, at the same horizontal scroll position. It does not reset to the main blueprint tab.
-- Timelines work only on a desktop-width screen. On a narrow (mobile) screen you see only Workspace (the **Workspace** guide).
+- Timelines work on desktop-width screens. On a phone, open **Forms** to submit a response.
 
 Which projects you can pick depends on your access:
 
 | Your access                | Projects you see                                    |
 | -------------------------- | --------------------------------------------------- |
-| Write access to Chainlists | Every project                                       |
+| Write access to Chainlists | Projects whose Doer Access allows you               |
 | No write access            | Only projects that include you (see the next table) |
 
-Without write access, it depends on the project's **Doer Access**:
+For readers, the project’s **Doer Access** determines eligibility:
 
 | Project's Doer Access | You see it if                                                                                         |
 | --------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -61,6 +61,8 @@ Doer Access is set when the project is modified in Pipelines. If it changes whil
 
 - the project appears in your list, or drops out of it, straight away;
 - a project that drops out is closed if it was open.
+
+Your own Pipelines changes preview during Undo. Undo restores any Timeline tabs hidden by that preview.
 
 # Chapter 3 — Reading the Timeline
 
@@ -273,11 +275,10 @@ Most actions in Chainlists do not reach the server straight away. The app shows 
 | Submitting with **Form submit**           | "Form will be submitted"                                                    |
 | Removing an entry                         | "Entry will be deleted"                                                     |
 | Removing a photo or document              | "Photo will be removed" / "Document will be removed"                        |
-| Saving **Form settings**                  | "Form will be updated"                                                      |
 
 You have a **30-second undo window**.
 
-- Tap **Undo** and the change is reverted. For **Form submit** and **Form settings**, the dialog reopens with what you entered, so nothing is lost.
+- Tap **Undo** and the change is reverted. For **Form submit**, the dialog reopens with what you entered, so nothing is lost.
 - If you have moved to another module by then, the app brings you back to Chainlists first.
 - Or do nothing. The change is sent when the window closes.
 - Other people see the change only after it is sent.
@@ -339,17 +340,16 @@ Which tabs you see:
 | Write access    | A tab for every blueprint in the chain                                                                                                                                         |
 | No write access | Every tab, if you are a doer on at least one step anywhere in the chain. This is true even for blueprints you are not a doer on. If you are not a doer anywhere, you see none. |
 
-A linked blueprint whose Link step has **Independent Form** on has its own submission form. So **Form submit** and **Form settings** are also available on its tab (Chapter 7).
+A linked blueprint whose Link step has **Independent Form** on has its own submission form. **Form submit** is also available on that tab (Chapter 7).
 
 # Chapter 7 — Starting a New Submission
 
 Open the options menu on the project card. What you see depends on your access and on the blueprint tab you are on.
 
 - **Select project** — always available. It switches to a different project (Chapter 2).
-- **Form submit** — lets you fill in the blueprint's form yourself to start a new timeline row.
+- **Form submit** — starts a new timeline row. You can open it if you are a step doer in the project’s blueprint family or have Chainlists write access. Project access and the form’s response settings also apply.
     - It is available only on the project's main blueprint tab. The exception is a linked blueprint's tab whose Link step has **Independent Form** on. That blueprint then has its own form.
     - **Accept Internal Responses** controls whether the dialog displays the form and accepts a submission. When responses are off, the dialog shows “Form is not accepting responses.” The same rule applies from Timeline, Feedbacks and step links.
-- **Form settings** — switches the internal and external submission paths on or off, and manages the project's public form (Chapter 8).
     - It is available on the same tabs as **Form submit**.
     - You need write access to Chainlists, or you must be a doer on at least one step anywhere in the project's chain.
     - It is greyed out while a change you just saved is still in its undo window (4.1).
@@ -399,64 +399,9 @@ What you see depends on where it happens:
 | **Resolving a step** that would add an entry to a full blueprint | This covers a Link step's linked entry and a Restart (Duplicate). The step is not resolved. It keeps its previous state, and a toast gives the reason. In Workspace, the card returns with the same toast. Remove entries from the full blueprint (3.4) and try again. |
 | **Repeating schedules**                                          | A schedule cannot add entries to a full blueprint. Its daily check skips it until there is room.                                                                                                                                                                       |
 
-# Chapter 8 — Form Settings, the Public Form & Connecting External Tools
+# Chapter 8 — Public Forms
 
-Open **Form settings** from the project card's options menu. It controls how the project's blueprint form can be submitted, from inside the app or from outside it.
-
-The dialog opens for the blueprint tab you are on. Each blueprint that has a form of its own (Chapter 7) has its own toggles, link and endpoint.
-
-| Toggle                         | What it does                                                                                                                                                             |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Accept Internal Responses**  | Off by default. Allows signed-in users to open and submit the form in the app, including from **Feedbacks** (Chapter 7).                                                 |
-| **Accept External Responses**  | Off by default. Allows opening the public form in a browser and sending responses through the public link or its API.                                                    |
-| **Password Protect Responses** | Off by default. Its text reads "Require users to enter a password to open and submit the form". When it is on, anyone opening or submitting the form needs its password. |
-
-The response switches are independent. A form checks whether it accepts responses for the way you opened it, then checks its limits, then asks for its password if one is set.
-
-Turn on **Limit Responses** to close the form at a serial number, after a future date, or whichever comes first. The defaults are the highest serial number in the loaded Timeline rows plus one and tomorrow’s date. The serial number limit includes that submission. A **Date Limit** includes the selected day in the app’s time zone. Clear one field to use the other limit on its own. An open public form updates when another response arrives or when form settings change. Removing a limit reopens the form if it accepts responses and any password requirement is satisfied.
-
-About **Password Protect Responses**:
-
-- Turning it on fills in a random 10-character password with small letters, capital letters and numbers. Keep it or type your own.
-- Clearing the password shows "Password is required." under the box, and **Save** stays off until you enter a valid password.
-- Turning it off removes the password.
-- Switching external responses off or on does not change it.
-
-When you save a change:
-
-- You see the undo toast "Form will be updated".
-- You see the settings update in Timeline during the undo window. Once saved, open settings and submission forms refresh for other users.
-
-At the top of the dialog, above the toggles, you find what you need to share the form or connect it to another system.
-
-- Everyone who can open **Form settings** sees the **Password** (while the form is protected) and the **Form Link**, and can flip the toggles.
-- The rest is shown only to people with write access to Chainlists.
-
-| Item                                                                 | What it is                                                                                                                                                                                                                                                                                    |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Password**                                                         | Shown while **Password Protect Responses** is on. It starts as a random 10-character password with small letters, capital letters and numbers. You can type your own: 5 to 300 letters, numbers or symbols, with no spaces. Tap the eye icon to show or hide it, or the copy icon to copy it. |
-| **Form Link**                                                        | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in, unless it is password protected. It is ideal for sharing with people outside the app.                                                            |
-| **Submission Endpoint POST**                                         | A read-only URL for the same submission, offered as a plain `POST` endpoint with no sign-in. Use it to connect the form to an external tool, script or app that should submit entries by itself.                                                                                              |
-| **Photo Upload Endpoint POST** and **Document Upload Endpoint POST** | Read-only URLs for sending files to a `photos` or `documents` field.                                                                                                                                                                                                                          |
-| **Header**                                                           | Shown while the form is password protected. The header every request must carry, in the form `X-Form-Password: <password>`, with a copy button. The eye icon on **Password** hides or shows the password here too. Copying always copies the real password.                                   |
-| **Body JSON**                                                        | A read-only example of the data the endpoint expects. It is generated from the blueprint's current form. Copy it as a starting template for an integration.                                                                                                                                   |
-
-**Using the Submission Endpoint**
-
-- Send the body as JSON. It is an array with one item per field.
-- Each item's `label` must match the field's label exactly.
-- The same **Required**, length and pattern rules apply.
-- A rejected submission comes back with a message that lists what is wrong.
-- If the form is password protected, send the password in the `X-Form-Password` header. The upload endpoints need it too.
-- Without it, the request is refused with "Password is required.". With a wrong one, it is refused with "Password is incorrect.".
-
-**Using the upload endpoints**
-
-- Post the files as multipart form data, under the name `files`. You can send up to 10 per request.
-- The response lists the URLs of the stored files.
-- Put those URLs in that field's `data` when you submit.
-
-**Body JSON** shows one item per field, each with its `label` and `data`.
+To manage response access, limits, passwords or integration details, open **Pipelines/Projects → Form settings**. On a phone, use **Chainlists/Forms** to submit in the app.
 
 **The public form page** shows the blueprint's form. Visitors do not sign in.
 

@@ -151,14 +151,17 @@ describe('Pipelines lists in read mode', () => {
         const date = new Date('2026-12-11T09:00:00.000Z');
         await Promise.all([
             prisma.pipelineBlueprint.update({ where: { id: matching.blueprint.id }, data: { created_at: date } }),
-            prisma.pipelineProject.update({ where: { id: matching.project.id }, data: { created_at: date } }),
+            prisma.pipelineProject.update({
+                where: { id: matching.project.id },
+                data: { created_at: date, name: 'Test west depot distribution hub' },
+            }),
             prisma.pipelineRepeating.update({ where: { id: matching.repeating.id }, data: { starts_at: date } }),
         ]);
 
         for (const [collection, id, query] of [
-            ['blueprints', matching.blueprint.id, '"west depot" "night supervisor" friday'],
+            ['blueprints', matching.blueprint.id, '"distribution hub" "night supervisor" friday'],
             ['projects', matching.project.id, '"west depot" fulfilment december 2026'],
-            ['repeating', matching.repeating.id, '"" weekly 2026 "west depot'],
+            ['repeating', matching.repeating.id, '"" weekly fulfilment 12 2026 "west depot'],
         ] as const) {
             const path = `/${collection}/search?${new URLSearchParams({ q: query })}`;
             expect(ids(await listed(await reader.call('GET', path), collection))).toEqual([id]);
@@ -224,7 +227,7 @@ describe('Pipelines lists in read mode', () => {
 
         await writer.call('GET', '/repeating/list');
         const repeatingRevision = await redis.get(REPEATING_LIST_REVISION_KEY);
-        expect(await redis.exists(`${REPEATING_LIST_KEY}:${repeatingRevision}`)).toBe(1);
+        expect(await redis.exists(`${REPEATING_LIST_KEY}:${repeatingRevision}:${blueprintRevision}`)).toBe(1);
         const schedules = await listed(await reader.call('GET', '/repeating/search?q=schedule'), 'repeating');
         expect(ids(schedules)).toEqual([repeating.id]);
         expect(ids(schedules)).not.toContain(hidden.repeating.id);

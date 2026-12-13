@@ -2,7 +2,6 @@ import zonedDayjs from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { useDialogSourceSync } from 'components';
-import { useModuleMode } from 'providers/AuthProvider';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useToastContext } from 'providers/ToastProvider';
 import { API_ORIGIN } from 'services/apiOrigin';
@@ -30,33 +29,41 @@ export function useFormSettingsDialogViewModel({
     form,
     nextSerialNumber,
     formSetting,
+    baseline = formSetting,
     onSaveSettings,
 }: Pick<
     FormSettingsDialogProps,
-    'isOpen' | 'canEdit' | 'projectId' | 'blueprintId' | 'form' | 'nextSerialNumber' | 'formSetting' | 'onSaveSettings'
+    | 'isOpen'
+    | 'canEdit'
+    | 'projectId'
+    | 'blueprintId'
+    | 'form'
+    | 'nextSerialNumber'
+    | 'formSetting'
+    | 'baseline'
+    | 'onSaveSettings'
 >) {
     const [formSettingDraft, setFormSettingDraft] = useState(formSetting);
     const [keepLimitsOpen, setKeepLimitsOpen] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-    const initialFormSettingRef = useRef(formSetting);
+    const initialFormSettingRef = useRef(baseline);
     const { enqueue } = useToastContext();
     useDialogSourceSync({
         isOpen,
-        source: formSetting,
+        source: baseline,
         isDirty: () => isFormSettingEdited(formSettingDraft, initialFormSettingRef.current),
         onChange: (incoming, previous) => {
             setFormSettingDraft((draft) => rebaseFormSetting(draft, previous, incoming));
             initialFormSettingRef.current = incoming;
         },
     });
-    const canViewIntegrationDetails = useModuleMode('CHAINLISTS').canWrite;
 
     useEffect(() => {
         if (isOpen) {
             setFormSettingDraft(formSetting);
             setShowPassword(false);
             setKeepLimitsOpen(false);
-            initialFormSettingRef.current = formSetting;
+            initialFormSettingRef.current = baseline;
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
@@ -179,6 +186,5 @@ export function useFormSettingsDialogViewModel({
         showPassword,
         setShowPassword,
         handleSave,
-        canViewIntegrationDetails,
     };
 }

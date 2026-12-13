@@ -6,7 +6,7 @@ import type { FormFieldConfig } from 'features/chainlists/shared/series/Blueprin
 import type { FormSubmitFieldsProps } from './FormSubmitDialog.types';
 import { failureMessage } from 'services/apiClient';
 import { getPrefilledValue } from 'features/chainlists/shared/utility/formPrefill';
-import { carriedFieldIndexes, isCarriedValueValid } from 'features/chainlists/public/PublicFormPage.model';
+import { carriedFieldIndexes, isCarriedValueValid } from 'components/FormEngine/formSchema';
 
 export function useFormSubmitDialogViewModel({
     uploadFiles,

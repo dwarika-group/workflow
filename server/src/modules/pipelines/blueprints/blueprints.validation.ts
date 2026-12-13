@@ -417,12 +417,17 @@ const importDoerStepSchema = normalStepFieldsSchema
             .array(z.string().regex(PHONE_REGEX))
             .min(1, 'At least one doer required.')
             .max(10, 'Max 10 doers per step.'),
-        setting_yes_jump_step_position: z.number().int().min(0).nullable().default(null),
-        setting_no_jump_step_position: z.number().int().min(0).nullable().default(null),
-        setting_skip_jump_step_position: z.number().int().min(0).nullable().default(null),
+        type: normalStepFieldsSchema.shape.type.removeDefault(),
+        setting_form_submit: normalStepFieldsSchema.shape.setting_form_submit.removeDefault(),
+        setting_utility_mode: normalStepFieldsSchema.shape.setting_utility_mode.removeDefault(),
+        setting_skip_action: normalStepFieldsSchema.shape.setting_skip_action.removeDefault(),
+        setting_yes_jump_step_position: z.number().int().min(0).nullable(),
+        setting_no_jump_step_position: z.number().int().min(0).nullable(),
+        setting_skip_jump_step_position: z.number().int().min(0).nullable(),
     });
 
 const importLinkStepSchema = linkStepFieldsSchema.omit({ link_blueprint_id: true }).extend({
+    setting_forward_uploads: linkStepFieldsSchema.shape.setting_forward_uploads.removeDefault(),
     link_index: z.number().int().min(0),
 });
 

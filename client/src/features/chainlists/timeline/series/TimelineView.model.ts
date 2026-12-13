@@ -1,12 +1,10 @@
-import AssignmentIcon from '@mui/icons-material/DescriptionTwoTone';
-import SettingsIcon from '@mui/icons-material/SettingsTwoTone';
+import { FORM_SUBMIT_ITEM } from 'features/chainlists/shared/utility/formMenu';
 import AddIcon from '@mui/icons-material/AddTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import type { OptionMenuItem } from 'components';
 import { DRAWER_WIDTH } from 'layouts/MainDrawerLayout/MainDrawerLayout.model';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { RowFormField } from 'features/chainlists/shared/series/Task.types';
-import type { ChainlistFormSetting } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { OfficeCalendarInput } from 'utils/officeCalendar';
 import {
     getZonedMinutesSinceMidnight,
@@ -18,8 +16,6 @@ import {
 import { withoutRemovedAttachments, withoutRemovedFormFiles } from 'features/chainlists/shared/utility/removedFiles';
 import type { TaskPoint, TaskRow } from './TimelineView.types';
 
-export const FORM_SUBMIT_ITEM: OptionMenuItem = { id: 'form-submit', label: 'Form submit', icon: AssignmentIcon };
-export const FORM_SETTINGS_ITEM: OptionMenuItem = { id: 'form-settings', label: 'Form settings', icon: SettingsIcon };
 export const CHANGE_PROJECT_ITEM: OptionMenuItem = {
     id: 'select-project',
     label: 'Select project',
@@ -41,60 +37,18 @@ export const canSafelyExpand = (el: HTMLElement): boolean => {
     return el.scrollWidth <= el.clientWidth - DRAWER_WIDTH / 2 + SCROLL_THRESHOLD;
 };
 
-export const DEFAULT_FORM_SETTING: ChainlistFormSetting = {
-    setting_internal_form_enabled: false,
-    setting_external_form_enabled: false,
-    setting_password_protect_form: null,
-};
-
-export const getFormSettingsDialogValue = (
-    dialogBlueprintId: string | null,
-    restoreValues: Record<string, ChainlistFormSetting>,
-    formSettings: Record<string, ChainlistFormSetting> | undefined,
-): ChainlistFormSetting => {
-    if (!dialogBlueprintId) return DEFAULT_FORM_SETTING;
-    return restoreValues[dialogBlueprintId] ?? formSettings?.[dialogBlueprintId] ?? DEFAULT_FORM_SETTING;
-};
-
-export const getFormSettingForceEnable = (
-    dialogBlueprintId: string | null,
-    restoreValues: Record<string, ChainlistFormSetting>,
-): boolean => (dialogBlueprintId ? dialogBlueprintId in restoreValues : false);
-
-export const isSameFormSetting = (a: ChainlistFormSetting, b: ChainlistFormSetting): boolean =>
-    a.setting_internal_form_enabled === b.setting_internal_form_enabled &&
-    a.setting_external_form_enabled === b.setting_external_form_enabled &&
-    (a.setting_password_protect_form ?? null) === (b.setting_password_protect_form ?? null) &&
-    (a.serial_number_limit ?? null) === (b.serial_number_limit ?? null) &&
-    (a.date_limit ?? null) === (b.date_limit ?? null);
-
-export const isFormSettingPending = (blueprintId: string | null, pendingBlueprintIds: Set<string>): boolean =>
-    !!blueprintId && pendingBlueprintIds.has(blueprintId);
-
 export const getFormMenuItems = ({
     canUseFormMenu,
-    canWrite,
-    isFamilyDoer,
     pending = false,
 }: {
     canUseFormMenu: boolean;
-    canWrite: boolean;
-    isFamilyDoer: boolean;
     pending?: boolean;
 }): OptionMenuItem[] =>
-    pending
-        ? []
-        : [
-              CHANGE_PROJECT_ITEM,
-              ...(canUseFormMenu ? [FORM_SUBMIT_ITEM] : []),
-              ...(canUseFormMenu && (canWrite || isFamilyDoer) ? [FORM_SETTINGS_ITEM] : []),
-              CLOSE_PROJECT_ITEM,
-          ];
+    pending ? [] : [CHANGE_PROJECT_ITEM, ...(canUseFormMenu ? [FORM_SUBMIT_ITEM] : []), CLOSE_PROJECT_ITEM];
 
 const extractDurationValue = (formData: RowFormField[]): number => {
     const entry = formData.find((f) => f.type === 'duration');
-    const raw = entry ? (Array.isArray(entry.data) ? entry.data[0] : entry.data) : undefined;
-    const value = Number(raw);
+    const value = typeof entry?.data === 'string' ? Number(entry.data) : 0;
     return Number.isFinite(value) ? value : 0;
 };
 

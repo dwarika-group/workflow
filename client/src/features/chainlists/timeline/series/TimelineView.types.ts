@@ -1,4 +1,3 @@
-import type { Dispatch, SetStateAction } from 'react';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { PaginationMeta } from 'utils/pagination';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
@@ -44,7 +43,6 @@ export interface TimelineViewModelInput {
     pendingIds?: Set<string>;
     initialProjectId: string | null;
     projects: ChainlistProjectData[];
-    setProjects: Dispatch<SetStateAction<ChainlistProjectData[]>>;
     blueprints: ChainlistBlueprintData[];
     filters: SearchFilters;
     currentEmployeeId: string | null;
@@ -71,12 +69,12 @@ export interface TimelineViewOwnProps {
     initialProjectId: string | null;
     slotIndex: number;
     position: number;
+    projectHidden: boolean;
     canWrite: boolean;
     writeLocked: boolean;
     currentEmployeeId: string | null;
     pendingIds?: Set<string>;
     projects: ChainlistProjectData[];
-    setProjects: Dispatch<SetStateAction<ChainlistProjectData[]>>;
     blueprints: ChainlistBlueprintData[];
     filters: SearchFilters;
     onCloseProject: () => void;

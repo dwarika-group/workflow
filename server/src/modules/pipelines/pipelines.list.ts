@@ -33,8 +33,12 @@ export async function searchPipelineRows<T extends Row>({
     load,
     ids,
     fields,
+    cacheNamespace = 'pipelines',
+    scopeByEmployee = false,
 }: {
     revisionKeys: string[];
+    cacheNamespace?: string;
+    scopeByEmployee?: boolean;
     isWrite: boolean;
     employeeId: string | null;
     q: string;
@@ -50,8 +54,9 @@ export async function searchPipelineRows<T extends Row>({
     const revisions = await Promise.all(
         (ids ? [...revisionKeys, CHECKLIST_PEOPLE_SEARCH_REVISION] : revisionKeys).map((key) => getCacheRevision(key)),
     );
-    const scope = isWrite ? 'write' : `read:${employeeId}`;
-    const key = `pipelines:search:v2:${revisionKeys[0]}:${scope}:${revisions.join(':')}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+    const role = isWrite ? 'write' : 'read';
+    const scope = !isWrite || scopeByEmployee ? `${role}:${employeeId}` : role;
+    const key = `${cacheNamespace}:search:v3:${revisionKeys[0]}:${scope}:${revisions.join(':')}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
     const cached = await redisRecord.get(key);
     const rows = cached
         ? (JSON.parse(cached) as T[])

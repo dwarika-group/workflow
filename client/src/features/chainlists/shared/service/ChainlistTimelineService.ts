@@ -156,18 +156,19 @@ export const ChainlistTimelineService = {
         formData: RowFormFieldInput[],
         { password = null, queueOnOffline = true }: { password?: string | null; queueOnOffline?: boolean } = {},
     ): Promise<RowCreateResponse> {
-        const body = { blueprint_id: blueprintId, items: formData };
+        const body = { items: formData };
+        const params = { projectId, blueprintId };
         const res =
             password || !queueOnOffline
                 ? await api.post<RowCreateResponse>(
-                      endpointPath(ApiEndpoint.chainlist.timelineRowCreate, { projectId }),
+                      endpointPath(ApiEndpoint.chainlist.timelineRowCreate, params),
                       body,
                       true,
                       formPasswordHeaders(password),
                   )
                 : await apiCall<RowCreateResponse>(ApiEndpoint.chainlist.timelineRowCreate, {
                       body,
-                      params: { projectId },
+                      params,
                       queueOnOffline: true,
                   });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to create row');

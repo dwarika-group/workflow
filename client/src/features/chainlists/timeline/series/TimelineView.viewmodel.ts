@@ -1,6 +1,14 @@
+import { usePipelineRepeatPreviews } from 'features/chainlists/shared/utility/pendingPipelineChanges';
+import { nextPreviewSerial, previewRepeatingRow } from 'features/chainlists/shared/utility/repeatPreview';
 import { locationResponseColumns } from '@shared/form-location';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
-import { chainlistDateSearchFields } from '@shared/chainlist-search';
+import {
+    chainlistTimestampSearchFields,
+    formResponseSearchFields,
+    formLinkLabelSearchFields,
+    serialSearchFields,
+    stepSummarySearchFields,
+} from '@shared/chainlist-search';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
@@ -39,7 +47,6 @@ import { collectRowFileUrls } from 'features/chainlists/timeline/utility/rowAtta
 import { mergeLinkFormData, negateFormFields } from 'features/chainlists/timeline/utility/formulaFields';
 import { getCurrentCoordinates } from 'utils/geolocation';
 import { insertTimelineRow, sortTimelineRows } from 'features/chainlists/timeline/utility/rowOrder';
-import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { BlueprintRows, NewRowEvent, TaskPoint, TaskRow, TimelineViewModelInput } from './TimelineView.types';
 import type {
     DoerChoice,
@@ -49,7 +56,6 @@ import type {
     TaskAttachment,
 } from 'features/chainlists/shared/series/Task.types';
 import { useTimelineSelection } from './useTimelineSelection';
-import { useTimelineFormSettings } from './useTimelineFormSettings';
 import {
     effectiveStepDuration,
     estimateChosenDoerPlannedAt,
@@ -69,7 +75,6 @@ interface RowsBucket {
 type BucketsByProject = Record<string, Record<string, RowsBucket>>;
 
 const EMPTY_ROWS: TaskRow[] = [];
-const EMPTY_FORM: FormFieldConfig[] = [];
 
 const toBucketMap = (blueprints: BlueprintRows[]): Record<string, RowsBucket> =>
     Object.fromEntries(
@@ -113,20 +118,28 @@ const applySearchRowUpsert = (
     row: TaskRow,
     query: string,
     order: TimelineViewModelInput['filters']['order'],
-    peopleFields: (string | undefined | null)[],
+    contextFields: readonly unknown[],
 ): Record<string, RowsBucket> => {
     const bucket = prev[blueprintId];
     if (!bucket || !query) return prev;
     const matches = matchesChecklistSearch(checklistSearchKeywords(query), [
-        row.serial_number,
-        ...row.form_data.map(({ data }) => data),
-        ...chainlistDateSearchFields(row.created_at, import.meta.env.VITE_TIMEZONE),
+        ...serialSearchFields(row.serial_number),
+        ...formResponseSearchFields(row.form_data),
+        ...chainlistTimestampSearchFields(row.created_at, import.meta.env.VITE_TIMEZONE || 'UTC'),
         ...row.points.flatMap((point) => [
-            ...chainlistDateSearchFields(point.planned_at, import.meta.env.VITE_TIMEZONE),
-            ...chainlistDateSearchFields(point.resolved_at, import.meta.env.VITE_TIMEZONE),
+            ...chainlistTimestampSearchFields(point.planned_at, import.meta.env.VITE_TIMEZONE || 'UTC'),
+            ...chainlistTimestampSearchFields(point.resolved_at, import.meta.env.VITE_TIMEZONE || 'UTC'),
+            ...formResponseSearchFields(point.link_form_data),
+            ...(point.link_serial_number == null ? [] : serialSearchFields(point.link_serial_number)),
             point.remarks,
+            point.resolution === 'COMPLETED'
+                ? ['Yes', 'Completed']
+                : point.resolution === 'CANCELLED'
+                  ? ['No', 'Cancelled']
+                  : [],
+            point.resolution === 'CANCELLED' && !point.planned_at ? 'Skipped' : undefined,
         ]),
-        peopleFields,
+        contextFields,
     ]);
     const exists = bucket.rows.some((r) => r.id === row.id);
     if (!matches) {
@@ -144,7 +157,6 @@ export function useTimelineViewModel({
     initialProjectId,
     pendingIds,
     projects,
-    setProjects,
     blueprints,
     filters,
     currentEmployeeId,
@@ -165,20 +177,29 @@ export function useTimelineViewModel({
     const removedFiles = useRemovedFiles();
     const { closedWeekdays, closedDates, leaveDates } = useCalendarContext();
     const { getEmployeeById } = useEmployeeContext();
-    const searchPeopleFields = useCallback(
-        (row: TaskRow, blueprintId: string) => {
-            const steps = blueprints.find(({ id }) => id === blueprintId)?.steps ?? [];
-            return row.points.flatMap((point) =>
-                (point.chosen_doer_id
-                    ? [point.chosen_doer_id]
-                    : (steps.find(({ id }) => id === point.step_id)?.doer_ids ?? [])
-                ).flatMap((id) => {
-                    const employee = getEmployeeById(id);
-                    return employee ? [employee.name, employee.designation, employee.department] : [];
+    const searchContextFields = useCallback(
+        (row: TaskRow, blueprintId: string, projectId: string) => {
+            const blueprint = blueprints.find(({ id }) => id === blueprintId);
+            const project = projects.find(({ id }) => id === projectId);
+            return [
+                blueprint?.name,
+                project?.name,
+                project?.blueprint.name,
+                ...row.points.flatMap((point) => {
+                    const step = blueprint?.steps.find(({ id }) => id === point.step_id);
+                    const people = point.chosen_doer_id ? [point.chosen_doer_id] : (step?.doer_ids ?? []);
+                    return [
+                        ...(step ? stepSummarySearchFields(step) : []),
+                        ...formLinkLabelSearchFields(step?.setting_form_submit),
+                        ...people.flatMap((id) => {
+                            const employee = getEmployeeById(id);
+                            return employee ? [employee.name, employee.designation, employee.department] : [];
+                        }),
+                    ];
                 }),
-            );
+            ];
         },
-        [blueprints, getEmployeeById],
+        [blueprints, getEmployeeById, projects],
     );
     const officeCalendar = useMemo<OfficeCalendarInput>(
         () => ({ closedWeekdays, closedDates, leaveDates }),
@@ -208,14 +229,14 @@ export function useTimelineViewModel({
         currentEmployeeId,
     });
 
-    const formSettings = useTimelineFormSettings({
-        selectedProjectId,
-        selectedProject,
-        selectedBlueprintId,
-        setProjects,
-        enqueue,
-    });
-    const { setFormSubmitDialogOpen, setFormSubmitInitialData, formSettingsDialogBlueprintId } = formSettings;
+    const [formSubmitDialogOpen, setFormSubmitDialogOpen] = useState(false);
+    const [formSubmitInitialData, setFormSubmitInitialData] = useState<RowFormFieldInput[] | null>(null);
+
+    const openFormSubmitDialog = () => {
+        setFormSubmitInitialData(null);
+        setFormSubmitDialogOpen(true);
+    };
+    const closeFormSubmitDialog = () => setFormSubmitDialogOpen(false);
 
     const [storedRowsByProject, setRowsByProject] = useState<BucketsByProject>({});
     const removedRows = useRemovedRows();
@@ -435,7 +456,7 @@ export function useTimelineViewModel({
                                   row,
                                   searchQuery,
                                   filtersRef.current.order,
-                                  searchPeopleFields(row, blueprint_id),
+                                  searchContextFields(row, blueprint_id, project_id),
                               )
                             : prev,
                     );
@@ -597,7 +618,7 @@ export function useTimelineViewModel({
                                   row,
                                   searchQuery,
                                   filtersRef.current.order,
-                                  searchPeopleFields(row, blueprint_id),
+                                  searchContextFields(row, blueprint_id, project_id),
                               )
                             : prev,
                     );
@@ -642,24 +663,8 @@ export function useTimelineViewModel({
                 }
             },
         },
-        [searchQuery, searchPeopleFields],
+        [searchQuery, searchContextFields],
     );
-
-    const formSettingsDialogForm: FormFieldConfig[] = useMemo(
-        () =>
-            formSettingsDialogBlueprintId
-                ? (blueprints.find((b) => b.id === formSettingsDialogBlueprintId)?.form ?? EMPTY_FORM)
-                : EMPTY_FORM,
-        [formSettingsDialogBlueprintId, blueprints],
-    );
-
-    const formSettingsBlueprintId = formSettingsDialogBlueprintId ?? selectedBlueprintId;
-    const formSettingsRows =
-        selectedProjectId && formSettingsBlueprintId
-            ? rowsByProject[selectedProjectId]?.[formSettingsBlueprintId]?.rows
-            : undefined;
-    const formSettingsNextSerial =
-        (formSettingsRows ?? EMPTY_ROWS).reduce((max, row) => Math.max(max, row.serial_number), 0) + 1;
 
     const activeBucket = selectedBlueprintId
         ? searchQuery
@@ -668,11 +673,45 @@ export function useTimelineViewModel({
               ? rowsByProject[selectedProjectId]?.[selectedBlueprintId]
               : undefined
         : undefined;
+    const repeatPreviews = usePipelineRepeatPreviews(currentEmployeeId);
+    const selectedBlueprint = connectedBlueprints.find(({ id }) => id === selectedBlueprintId);
     const rows = useMemo(() => {
         const listed = activeBucket?.rows ?? EMPTY_ROWS;
         const shown = listed.filter((row) => !removedRows.has(row.id));
+        if (selectedProject && selectedBlueprint && selectedBlueprint.id === selectedProject.blueprint.id) {
+            const confirmed = rowsByProject[selectedProject.id]?.[selectedBlueprint.id]?.rows ?? EMPTY_ROWS;
+            let serial = nextPreviewSerial(selectedProject, confirmed);
+            for (const repeat of repeatPreviews) {
+                if (repeat.project.id !== selectedProject.id) continue;
+                const row = previewRepeatingRow(repeat, selectedBlueprint, serial++);
+                if (!searchQuery) shown.push(row);
+                else {
+                    const scope = { [selectedBlueprint.id]: { rows: [], page: 1, hasNext: false } };
+                    const matched = applySearchRowUpsert(
+                        scope,
+                        selectedBlueprint.id,
+                        row,
+                        searchQuery,
+                        filters.order,
+                        searchContextFields(row, selectedBlueprint.id, selectedProject.id),
+                    );
+                    shown.push(...matched[selectedBlueprint.id].rows);
+                }
+            }
+        }
         return withoutRemovedRowFiles(sortTimelineRows(shown, filters.order), removedFiles);
-    }, [activeBucket, filters.order, removedRows, removedFiles]);
+    }, [
+        activeBucket,
+        filters.order,
+        removedRows,
+        removedFiles,
+        repeatPreviews,
+        selectedProject,
+        selectedBlueprint,
+        rowsByProject,
+        searchQuery,
+        searchContextFields,
+    ]);
     const rowsLoaded = activeBucket !== undefined;
     const rowsHasNextPage = activeBucket?.hasNext ?? false;
 
@@ -805,7 +844,7 @@ export function useTimelineViewModel({
                                       row,
                                       searchQueryRef.current,
                                       filtersRef.current.order,
-                                      searchPeopleFields(row, blueprintId),
+                                      searchContextFields(row, blueprintId, projectId),
                                   )
                                 : prev,
                         );
@@ -827,7 +866,7 @@ export function useTimelineViewModel({
             form,
             rowsByProject,
             blueprints,
-            searchPeopleFields,
+            searchContextFields,
             selectedProject?.name,
             markRowPending,
             clearRowPending,
@@ -1260,23 +1299,23 @@ export function useTimelineViewModel({
 
     const deleteFormPhoto = useCallback(
         (rowId: string, type: 'photo' | 'document', url: string) => {
-            if (!selectedProjectId) return;
+            if (!selectedProjectId || !selectedBlueprintId) return;
             const projectId = selectedProjectId;
+            const blueprintId = selectedBlueprintId;
             const formFieldType = type === 'document' ? 'documents' : 'photos';
             const hasFile = rows
                 .find((row) => row.id === rowId)
-                ?.form_data.some(
-                    (f) => f.type === formFieldType && (Array.isArray(f.data) ? f.data.includes(url) : f.data === url),
-                );
+                ?.form_data.some((f) => f.type === formFieldType && Array.isArray(f.data) && f.data.includes(url));
             if (!hasFile) return;
             queueFileRemoval({
                 url,
                 type,
-                remove: () => ChainlistService.removeRowAttachment(projectId, rowId, type, url, ownerIdRef.current),
+                remove: () =>
+                    ChainlistService.removeFormAttachment(projectId, blueprintId, type, url, ownerIdRef.current),
                 enqueue,
             });
         },
-        [selectedProjectId, rows, enqueue],
+        [selectedProjectId, selectedBlueprintId, rows, enqueue],
     );
 
     const getLinkProgress = useCallback(
@@ -1316,7 +1355,11 @@ export function useTimelineViewModel({
     );
 
     return {
-        ...formSettings,
+        hasWriteAccess,
+        formSubmitDialogOpen,
+        formSubmitInitialData,
+        openFormSubmitDialog,
+        closeFormSubmitDialog,
         dialogOpen,
         openDialog,
         closeDialog,
@@ -1349,7 +1392,5 @@ export function useTimelineViewModel({
         getLinkProgress,
         getLinkNodeCount,
         getLinkFormData,
-        formSettingsDialogForm,
-        formSettingsNextSerial,
     };
 }

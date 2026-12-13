@@ -4,15 +4,13 @@ import Module from 'node:module';
 import { prisma } from 'config/database.config';
 import {
     addTaskAttachments,
-    addTimelineRow,
+    createRowForForm,
+    requireAuthenticatedFormEntry,
     resolveTaskSubmission,
     updateTaskRemarks,
 } from 'modules/chainlists/chainlists.service';
-import {
-    findLastExecutedStepState,
-    findPreviousStepState,
-    upsertProjectFormSetting,
-} from 'modules/chainlists/timeline/timeline.model';
+import { findLastExecutedStepState, findPreviousStepState } from 'modules/chainlists/timeline/timeline.model';
+import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { fetchWorkspaceTasks } from 'modules/chainlists/workspace/workspace.service';
 import { findChainlistRowTasksInRange } from 'modules/performance/analyze/analyze.model';
 import { findPendingChainlistTasks } from 'modules/performance/disputes/disputes.model';
@@ -159,7 +157,7 @@ describe('utility step in the chain', () => {
             setting_external_form_enabled: false,
         });
 
-        await addTimelineRow(project.id, [], blueprint.id, doer!.id);
+        await createRowForForm(await requireAuthenticatedFormEntry(project.id, blueprint.id, null), []);
 
         const row = await prisma.chainlistRow.findFirstOrThrow({
             where: { project_id: project.id },

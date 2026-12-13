@@ -1,3 +1,4 @@
+import type { SocketChainlistBlueprint } from 'services/socketClient';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
 import { blueprintSearchFields, projectSearchFields } from '@shared/pipeline-search';
 import { usePipelineSearch } from './usePipelineSearch';
@@ -589,6 +590,38 @@ export function usePipelinesLayoutViewModel() {
         });
     };
 
+    const applyBlueprintUpdate = (blueprint: SocketChainlistBlueprint) => {
+        const owner = ownerIdRef.current;
+        if (!hasWriteAccessRef.current && !blueprint.steps.some((step) => step.doer_ids.includes(owner ?? ''))) {
+            setBlueprints((prev) => prev.filter((b) => b.id !== blueprint.id));
+            blueprintSearch.updateItems((items) => items.filter((b) => b.id !== blueprint.id));
+            if (owner) void removeCachedBlueprint(owner, blueprint.id);
+            return;
+        }
+        const withPendingSteps = (existing: PipelineBlueprintData): PipelineBlueprintData => {
+            const pendingSteps = existing.steps.filter((s) => s.id.startsWith('temp_step_'));
+            return pendingSteps.length > 0 ? { ...blueprint, steps: [...blueprint.steps, ...pendingSteps] } : blueprint;
+        };
+        setBlueprints((prev) =>
+            prev.map((b) => {
+                if (b.id !== blueprint.id) return b;
+                const next = withPendingSteps(b);
+                if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
+                return next;
+            }),
+        );
+        blueprintSearch.updateItems((items) => items.map((b) => (b.id === blueprint.id ? withPendingSteps(b) : b)));
+        if (
+            !hasWriteAccessRef.current &&
+            fetchedRef.current &&
+            !blueprintsRef.current.some((b) => b.id === blueprint.id)
+        ) {
+            setLiveBlueprintIds((prev) => new Set([...prev, blueprint.id]));
+            setBlueprints((prev) => (prev.some((b) => b.id === blueprint.id) ? prev : [...prev, blueprint]));
+            if (owner) void cacheBlueprint(owner, blueprint);
+        }
+    };
+
     useSocketEvents(
         {
             'pipelines:blueprint:create': ({ blueprint }) => {
@@ -611,43 +644,9 @@ export function usePipelinesLayoutViewModel() {
                 if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, blueprint);
             },
 
-            'pipelines:blueprint:modify': ({ blueprint }) => {
-                const owner = ownerIdRef.current;
-                if (
-                    !hasWriteAccessRef.current &&
-                    !blueprint.steps.some((step) => step.doer_ids.includes(owner ?? ''))
-                ) {
-                    setBlueprints((prev) => prev.filter((b) => b.id !== blueprint.id));
-                    blueprintSearch.updateItems((items) => items.filter((b) => b.id !== blueprint.id));
-                    if (owner) void removeCachedBlueprint(owner, blueprint.id);
-                    return;
-                }
-                const withPendingSteps = (existing: PipelineBlueprintData): PipelineBlueprintData => {
-                    const pendingSteps = existing.steps.filter((s) => s.id.startsWith('temp_step_'));
-                    return pendingSteps.length > 0
-                        ? { ...blueprint, steps: [...blueprint.steps, ...pendingSteps] }
-                        : blueprint;
-                };
-                setBlueprints((prev) =>
-                    prev.map((b) => {
-                        if (b.id !== blueprint.id) return b;
-                        const next = withPendingSteps(b);
-                        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
-                        return next;
-                    }),
-                );
-                blueprintSearch.updateItems((items) =>
-                    items.map((b) => (b.id === blueprint.id ? withPendingSteps(b) : b)),
-                );
-                if (
-                    !hasWriteAccessRef.current &&
-                    fetchedRef.current &&
-                    !blueprintsRef.current.some((b) => b.id === blueprint.id)
-                ) {
-                    setLiveBlueprintIds((prev) => new Set([...prev, blueprint.id]));
-                    setBlueprints((prev) => (prev.some((b) => b.id === blueprint.id) ? prev : [...prev, blueprint]));
-                    if (owner) void cacheBlueprint(owner, blueprint);
-                }
+            'pipelines:blueprint:modify': ({ blueprint }) => applyBlueprintUpdate(blueprint),
+            'forms:change': (change) => {
+                if (change.kind === 'schema') applyBlueprintUpdate(change.blueprint);
             },
 
             'pipelines:blueprint:remove': ({ id }) => {
@@ -1049,7 +1048,7 @@ export function usePipelinesLayoutViewModel() {
             onCommit: () =>
                 PipelineService.updateForm(id, form).then(
                     (blueprint) => {
-                        socket.emitLocal('pipelines:blueprint:modify', { blueprint });
+                        socket.emitLocal('forms:change', { kind: 'schema', blueprint });
                         finishPreview();
                         clearFormPending(id);
                     },
@@ -1100,6 +1099,7 @@ export function usePipelinesLayoutViewModel() {
             kind: 'project',
             id,
             patch: { name: merged.name, doer_mode: merged.doer_mode, doer_list: merged.doer_list },
+            source: { ...previous, form_settings: {} },
         });
         setModifyProjectDialogOpen(false);
         setModifyingProjectId(null);
@@ -2213,7 +2213,22 @@ export function usePipelinesLayoutViewModel() {
                   blueprints,
                   (blueprint) =>
                       keywords.length > 0 &&
-                      matchesChecklistSearch(keywords, blueprintSearchFields(blueprint, timeZone, findPerson)),
+                      matchesChecklistSearch(
+                          keywords,
+                          blueprintSearchFields(
+                              {
+                                  ...blueprint,
+                                  project_names: [
+                                      ...(blueprint.project_names ?? []),
+                                      ...projects
+                                          .filter(({ blueprint: base }) => base.id === blueprint.id)
+                                          .map(({ name }) => name),
+                                  ],
+                              },
+                              timeZone,
+                              findPerson,
+                          ),
+                      ),
                   pendingIds,
               )
             : availableBlueprints;
@@ -2221,6 +2236,7 @@ export function usePipelinesLayoutViewModel() {
     }, [
         availableBlueprints,
         blueprints,
+        projects,
         blueprintSearch.query,
         matchingBlueprints,
         filters.order,

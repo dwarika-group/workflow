@@ -90,8 +90,14 @@ function FormSubmitSession({
 
     useSocketEvents(
         {
-            'chainlists:form:invalidate': (target) => {
-                if (target.projectId === projectId && target.blueprintId === blueprintId) void load(true);
+            'forms:change': (change) => {
+                if (
+                    change.kind === 'schema'
+                        ? change.blueprint.id === blueprintId
+                        : change.projectId === projectId && change.blueprintId === blueprintId
+                ) {
+                    void load(true);
+                }
             },
         },
         [load],

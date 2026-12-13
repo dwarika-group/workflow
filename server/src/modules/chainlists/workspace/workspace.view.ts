@@ -8,6 +8,7 @@ export const shapeWorkspaceTask = (t: WorkspaceTaskRow) => {
         step_id: t.step_id,
         step_name: t.step.name,
         planned_at: t.planned_at,
+        ...(t.completed_at && { completed_at: t.completed_at }),
         chosen_doer_id: t.doer_id ?? null,
         setting_choose_doer: settings.setting_choose_doer,
         duration: t.step.duration,

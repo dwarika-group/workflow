@@ -4,15 +4,7 @@ import { advanceRepeatDay } from './repeatDay';
 import type { Frequency } from './repeatDay';
 export type { Frequency } from './repeatDay';
 
-export const FREQUENCY_LABEL: Record<Frequency, string> = {
-    DAILY: 'Daily',
-    WEEKLY: 'Weekly',
-    FORTNIGHTLY: 'Fortnightly',
-    MONTHLY: 'Monthly',
-    QUARTERLY: 'Quarterly',
-    SEMIANNUALLY: 'Semiannually',
-    ANNUALLY: 'Annually',
-};
+export { FREQUENCY_LABEL } from './repeatDay';
 
 export const MAX_REPEAT_START_DAY = 28;
 

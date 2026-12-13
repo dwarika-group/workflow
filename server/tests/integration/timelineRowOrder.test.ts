@@ -49,7 +49,7 @@ async function seedReceivings() {
                     project_id: project.id,
                     blueprint_id: receiving.id,
                     serial_number,
-                    form_data: [],
+                    form_data: [{ type: 'text', label: 'Delivery note', data: 'North warehouse' }],
                     created_at: new Date(created_at),
                 },
                 select: { id: true },
@@ -90,7 +90,7 @@ describe('timeline row order', () => {
     it('refreshes cached pages after row removal even if an older read fills its cache late', async () => {
         const s = await seedReceivings();
         const initial = await fetchTimelineRows(s.projectId, s.receivingId, 1, true, null, 'NEWEST');
-        const initialSearch = await queryTimelineRows(s.projectId, ' 1 ', s.receivingId);
+        const initialSearch = await queryTimelineRows(s.projectId, ' #1 ', s.receivingId);
         const keys = await scanKeys(`chainlists:timeline:${s.projectId}:list:*`);
         const listKey = keys.find((key) => !key.includes(':search:'))!;
         const searchKey = keys.find((key) => key.includes(':search:'))!;
@@ -102,7 +102,7 @@ describe('timeline row order', () => {
         });
 
         await expect(
-            queryTimelineRows(s.projectId, '1', s.receivingId, 1, 'NEWEST', false, outsider.id),
+            queryTimelineRows(s.projectId, '#1', s.receivingId, 1, 'NEWEST', false, outsider.id),
         ).rejects.toMatchObject({ code: 403 });
 
         await removeRow(s.latest);
@@ -111,8 +111,20 @@ describe('timeline row order', () => {
 
         const refreshed = await fetchTimelineRows(s.projectId, s.receivingId, 1, true, null, 'NEWEST');
         expect(refreshed.blueprints[0]!.rows.map((row) => row.id)).toEqual([s.orderTwo, s.middle, s.earliest]);
-        const refreshedSearch = await queryTimelineRows(s.projectId, '1', s.receivingId, 1, 'NEWEST');
+        const refreshedSearch = await queryTimelineRows(s.projectId, '#1', s.receivingId, 1, 'NEWEST');
         expect(refreshedSearch.blueprints[0]!.rows.map((row) => row.id)).toEqual([s.middle, s.earliest]);
+    });
+
+    it('matches project and blueprint names, form labels and answers, date terms, and serial chips together', async () => {
+        const s = await seedReceivings();
+        for (const query of [
+            '"test project" "test receiving" #2',
+            '"delivery note" "north warehouse" #2',
+            'wednesday 04 november 11 2026 #2',
+        ]) {
+            const result = await queryTimelineRows(s.projectId, query, s.receivingId);
+            expect(result.blueprints[0]?.rows.map(({ id }) => id)).toEqual([s.orderTwo]);
+        }
     });
 
     it('lists the latest entry first among entries that share a number, for Newest', async () => {

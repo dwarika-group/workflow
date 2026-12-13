@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import ModifyIcon from '@mui/icons-material/EditTwoTone';
+import SettingsIcon from '@mui/icons-material/SettingsTwoTone';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import { useRowMenu } from 'components';
 import { lockWriteActions, useModuleMode } from 'providers/AuthProvider';
@@ -8,6 +9,7 @@ export function useProjectItemRecordViewModel(
     canWrite: boolean,
     pendingIds: Set<string> | undefined,
     onModify: (id: string) => void,
+    onFormSettings: (id: string) => void,
 ) {
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingIds);
     const { writeLocked } = useModuleMode('PIPELINES');
@@ -22,6 +24,7 @@ export function useProjectItemRecordViewModel(
                     label: 'Modify',
                     icon: ModifyIcon,
                 },
+                { id: 'form-settings', label: 'Form settings', icon: SettingsIcon },
                 { id: 'remove', label: 'Remove', icon: DeleteIcon, color: 'error' as const },
             ],
             writeLocked,
@@ -29,7 +32,7 @@ export function useProjectItemRecordViewModel(
     }, [canWrite, writeLocked]);
 
     const handleMenuClick = (itemId: string) => {
-        if (!menu || pendingIds?.has(menu.id)) return;
+        if (!canWrite || writeLocked || !menu || pendingIds?.has(menu.id)) return;
         const id = menu.id;
         if (itemId === 'modify') {
             setMenu(null);
@@ -37,6 +40,7 @@ export function useProjectItemRecordViewModel(
             return;
         }
         setMenu(null);
+        if (itemId === 'form-settings') onFormSettings(id);
         if (itemId === 'remove') setRemoveTarget(id);
     };
 

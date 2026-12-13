@@ -7,10 +7,26 @@ import { avatarSx } from 'providers/LayoutProvider/LayoutProvider.model';
 
 export type EmployeeTooltipPerson = Pick<Employee, 'id' | 'name' | 'designation' | 'avatar_url'>;
 
-function EmployeeTooltipEntry({ person }: { person: EmployeeTooltipPerson }) {
+function EmployeeTooltipEntry({
+    person,
+    isEmployeeDisabled,
+}: {
+    person: EmployeeTooltipPerson;
+    isEmployeeDisabled?: (id: string) => boolean;
+}) {
     const avatar = useProtectedFile(person.avatar_url);
+    const disabled = isEmployeeDisabled?.(person.id) ?? false;
     return (
-        <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Box
+            component="li"
+            aria-disabled={disabled || undefined}
+            sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+                opacity: (theme) => (disabled ? theme.palette.action.disabledOpacity : 1),
+            }}
+        >
             <EmployeeAvatar
                 employeeId={person.id}
                 src={avatar}
@@ -29,16 +45,17 @@ function EmployeeTooltipEntry({ person }: { person: EmployeeTooltipPerson }) {
 
 interface EmployeeTooltipProps extends Pick<TooltipProps, 'children' | 'placement' | 'enterDelay'> {
     employees: EmployeeTooltipPerson[];
+    isEmployeeDisabled?: (id: string) => boolean;
 }
 
-export function EmployeeTooltip({ employees, children, ...props }: EmployeeTooltipProps) {
+export function EmployeeTooltip({ employees, isEmployeeDisabled, children, ...props }: EmployeeTooltipProps) {
     return (
         <Tooltip
             {...props}
             title={
                 <Box component="ul" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, m: 0, p: 1.5 }}>
                     {employees.map((person) => (
-                        <EmployeeTooltipEntry key={person.id} person={person} />
+                        <EmployeeTooltipEntry key={person.id} person={person} isEmployeeDisabled={isEmployeeDisabled} />
                     ))}
                 </Box>
             }

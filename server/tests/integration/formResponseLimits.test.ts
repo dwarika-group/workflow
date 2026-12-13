@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
 import { addTimelineRow, fetchPublicForm, requireAuthenticatedFormEntry } from 'modules/chainlists/chainlists.service';
-import { upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
+import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { iCreate, iFormUpdate, iImport } from 'modules/pipelines/blueprints/blueprints.validation';
 import { createScope, createBlueprint, createProject, pickEmployees } from '../fixtures';
 

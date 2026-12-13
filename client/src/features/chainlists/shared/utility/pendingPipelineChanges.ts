@@ -2,13 +2,16 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type { ChainlistBlueprintData, ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistFormSetting, ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 
+import type { PipelineRepeatingData } from 'features/pipelines/repeating/series/RepeatingItem.types';
+
 export type PipelinePreview =
     | { kind: 'step'; blueprintId: string; id: string; step: ChainlistStep | null }
     | { kind: 'newBlueprint'; id: string; blueprint: ChainlistBlueprintData }
     | { kind: 'blueprint'; id: string; patch: Partial<ChainlistBlueprintData> | null }
-    | { kind: 'project'; id: string; patch: Partial<ChainlistProjectData> | null }
+    | { kind: 'project'; id: string; patch: Partial<ChainlistProjectData> | null; source?: ChainlistProjectData }
     | { kind: 'formSetting'; id: string; blueprintId: string; setting: ChainlistFormSetting }
-    | { kind: 'newProject'; id: string; project: ChainlistProjectData };
+    | { kind: 'newProject'; id: string; project: ChainlistProjectData }
+    | { kind: 'newRepeat'; id: string; repeat: PipelineRepeatingData };
 
 class PipelinePreviewStore {
     private changes: { employeeId: string; previews: PipelinePreview[] }[] = [];
@@ -82,10 +85,11 @@ export function applyPipelinePreviews(
                 break;
             }
             case 'project': {
-                const { id, patch } = preview;
-                projects = patch
-                    ? projects.map((project) => (project.id === id ? { ...project, ...patch } : project))
-                    : projects.filter((project) => project.id !== id);
+                const { id, patch, source } = preview;
+                if (!patch) projects = projects.filter((project) => project.id !== id);
+                else if (projects.some((project) => project.id === id))
+                    projects = projects.map((project) => (project.id === id ? { ...project, ...patch } : project));
+                else if (source) projects = [...projects, { ...source, ...patch }];
                 break;
             }
             case 'formSetting': {
@@ -165,7 +169,11 @@ export function usePipelinePreviews(
     );
 }
 
-export function useFormPipelinePreview(employeeId: string | undefined, projectId: string, blueprintId: string) {
+export function useFormPipelinePreview(
+    employeeId: string | undefined,
+    projectId: string,
+    blueprintId: string | undefined,
+) {
     const pending = useSyncExternalStore(pipelinePreviewStore.subscribe, pipelinePreviewStore.snapshot);
     return useMemo(() => {
         const previews = pending.filter((entry) => entry.employeeId === employeeId).flatMap((entry) => entry.previews);
@@ -182,4 +190,17 @@ export function useFormPipelinePreview(employeeId: string | undefined, projectId
             previews.some((item) => item.kind === 'project' && item.id === projectId && item.patch === null);
         return { form: blueprintEdit?.patch?.form, setting: settingEdit?.setting, removed };
     }, [pending, employeeId, projectId, blueprintId]);
+}
+
+export function usePipelineRepeatPreviews(employeeId: string | null) {
+    const changes = useSyncExternalStore(pipelinePreviewStore.subscribe, pipelinePreviewStore.snapshot);
+    return useMemo(
+        () =>
+            changes.flatMap(({ employeeId: owner, previews }) =>
+                owner === employeeId
+                    ? previews.flatMap((entry) => (entry.kind === 'newRepeat' ? [entry.repeat] : []))
+                    : [],
+            ),
+        [changes, employeeId],
+    );
 }

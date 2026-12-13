@@ -6,7 +6,8 @@ import { TimelineView } from 'features/chainlists/timeline/series';
 import { useSelectableText } from 'hooks/useSelectableText';
 import { WorkspaceView } from 'features/chainlists/workspace/series';
 import { useChainlistsLayoutViewModel } from './ChainlistsLayout.viewmodel';
-import { WORKSPACE_TAB_ID } from './ChainlistsLayout.model';
+import FormsView from 'features/chainlists/forms/series/FormsView';
+import { isTimelineTabId } from './ChainlistsLayout.model';
 
 const chainlistSlotSx = (visible: boolean) => ({
     display: visible ? 'flex' : 'none',
@@ -32,7 +33,8 @@ export default function ChainlistsLayout() {
         visibleProjects,
         timelineDialogProjects,
         projects,
-        setProjects,
+        forms,
+        formsShowing,
         blueprints,
         hasFreshBlueprints,
         filters,
@@ -40,7 +42,7 @@ export default function ChainlistsLayout() {
         slotOrder,
         getInitialProjectId,
         consumedInitialSlotsRef,
-        timelinePosition,
+        hiddenSlots,
         currentTimelineSlotIndex,
         currentTimelineState,
         timelineHandleRefs,
@@ -50,15 +52,21 @@ export default function ChainlistsLayout() {
         handleWorkspaceStateChange,
     } = useChainlistsLayoutViewModel();
 
-    const isTimelineTab = tab !== WORKSPACE_TAB_ID;
+    const isTimelineTab = isTimelineTabId(tab);
     useSelectableText(true);
     const noProjectSelected =
         isTimelineTab && !noBlueprints && visibleProjects.length > 0 && !currentTimelineState?.selectedProject;
     const workspaceTaskCount = workspaceState?.tasks.length ?? 0;
     const showPlaceholder = isTimelineTab
         ? noBlueprints || visibleProjects.length === 0 || noProjectSelected
-        : workspaceTaskCount === 0;
-    const emptyDescription = isTimelineTab ? 'Tap + to select a project' : 'Pending tasks will appear here';
+        : formsShowing
+          ? forms.items.length === 0
+          : workspaceTaskCount === 0;
+    const emptyDescription = isTimelineTab
+        ? 'Tap + to select a project'
+        : formsShowing
+          ? 'Forms will appear here'
+          : 'Pending tasks will appear here';
 
     return (
         <PageLayout
@@ -94,7 +102,7 @@ export default function ChainlistsLayout() {
             }
         >
             {slotOrder.map((slotIndex, i) => (
-                <Box key={slotIndex} sx={chainlistSlotSx(isTimelineTab && i === timelinePosition)}>
+                <Box key={slotIndex} sx={chainlistSlotSx(isTimelineTab && slotIndex === currentTimelineSlotIndex)}>
                     <TimelineView
                         ref={(handle) => {
                             timelineHandleRefs.current[slotIndex] = handle;
@@ -103,12 +111,12 @@ export default function ChainlistsLayout() {
                         initialProjectId={getInitialProjectId(slotIndex)}
                         slotIndex={slotIndex}
                         position={i}
+                        projectHidden={hiddenSlots.has(slotIndex)}
                         canWrite={canWrite}
                         writeLocked={writeLocked}
                         currentEmployeeId={currentEmployeeId}
                         pendingIds={pendingIds}
                         projects={projects}
-                        setProjects={setProjects}
                         blueprints={blueprints}
                         filters={filters}
                         onCloseProject={handleCloseTimeline}
@@ -117,7 +125,12 @@ export default function ChainlistsLayout() {
                     />
                 </Box>
             ))}
-            <Box sx={chainlistSlotSx(!isTimelineTab)}>
+            {formsShowing && (
+                <Box sx={chainlistSlotSx(true)}>
+                    <FormsView vm={forms} pendingIds={pendingIds} />
+                </Box>
+            )}
+            <Box sx={chainlistSlotSx(!isTimelineTab && !formsShowing)}>
                 <WorkspaceView
                     ref={workspaceHandleRef}
                     canWrite={canWrite}

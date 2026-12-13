@@ -106,3 +106,9 @@ export const buildExamplePayload = (form: FormFieldConfig[], uploadBaseUrl: stri
     const items = form.map((field) => ({ label: field.label, data: exampleFieldValue(field, uploadBaseUrl) }));
     return JSON.stringify(items, null, 2);
 };
+
+export const DEFAULT_FORM_SETTING: ChainlistFormSetting = {
+    setting_internal_form_enabled: false,
+    setting_external_form_enabled: false,
+    setting_password_protect_form: null,
+};

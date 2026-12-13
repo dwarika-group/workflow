@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
+import { removeFormAttachment } from 'modules/chainlists/chainlists.service';
 import { deleteAllChainlistFiles } from 'util/storage.util';
 import { removeRow } from 'modules/chainlists/timeline/timeline.service';
 import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
@@ -48,6 +49,30 @@ describe('form files shared by linked entries', () => {
         expect(deleted).not.toContain(key);
 
         await removeRow(parent.id);
+        expect(deleted).toContain(key);
+    });
+
+    it('removes matching references within the form and keeps files used by another project', async () => {
+        const { blueprint, project, name, entry, key } = await setup('scoped form files');
+        const first = await entry(1);
+        const second = await entry(2);
+        const other = await createProject(scope, blueprint.id, 'other form references');
+        const form = [{ label: 'Photos', type: 'photos', data: [photoUrl(project.id, blueprint.id, name)] }];
+        const reference = await prisma.chainlistRow.create({
+            data: { project_id: other.id, blueprint_id: blueprint.id, serial_number: 1, form_data: form },
+        });
+
+        const updated = await removeFormAttachment(project.id, blueprint.id, 'photo', name);
+        expect(updated.map(({ id }) => id).sort()).toEqual([first.id, second.id].sort());
+        expect(updated.map(({ form_data }) => form_data)).toEqual([
+            [{ label: 'Photos', type: 'photos', data: [] }],
+            [{ label: 'Photos', type: 'photos', data: [] }],
+        ]);
+        expect((await prisma.chainlistRow.findUniqueOrThrow({ where: { id: reference.id } })).form_data).toEqual(form);
+        expect(deleted).not.toContain(key);
+
+        await expect(removeFormAttachment(project.id, blueprint.id, 'photo', name)).resolves.toEqual([]);
+        await removeFormAttachment(other.id, blueprint.id, 'photo', name);
         expect(deleted).toContain(key);
     });
 

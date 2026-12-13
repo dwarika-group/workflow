@@ -67,7 +67,7 @@ export const RepeatingService = {
             socket.emitLocal('chainlists:timeline:row:create', {
                 project_id,
                 blueprint_id,
-                row: { ...row, repeating: null } as unknown as SocketChainlistTimelineRow,
+                row: row as unknown as SocketChainlistTimelineRow,
             }),
         );
         return res.data.repeating;

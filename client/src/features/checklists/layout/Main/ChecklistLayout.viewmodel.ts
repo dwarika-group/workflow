@@ -1,7 +1,10 @@
+import { chainlistDateSearchFields } from '@shared/chainlist-search';
+import { processTime } from 'features/checklists/utility/functions';
+import { FREQUENCY_LABEL } from 'components/Picker/FrequencyPicker/FrequencyPicker.model';
 import { matchesChecklistSearch, checklistSearchKeywords } from 'utils/searchKeywords';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { RefObject } from 'react';
-import dayjs from 'utils/dayjs';
+import dayjs, { TIMEZONE } from 'utils/dayjs';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
@@ -601,12 +604,14 @@ export function useChecklistLayoutViewModel() {
 
             'checklists:postpone': ({ id, planned_at, remarks }) => {
                 applyTaskChanges(id, { planned_at, ...(remarks !== undefined && { remarks }) });
+                refreshActiveSearch();
             },
             'checklists:remarks': ({ id, remarks, repeating_id }) => {
                 if (repeating_id) {
                     applyRepeatingRemarks(repeating_id, remarks);
                     setRemarksDraft((draft) => syncRemarksDraft(draft, id, remarks, repeating_id));
                 } else applyTaskChanges(id, { remarks });
+                refreshActiveSearch();
             },
 
             'checklists:withdraw': ({ id }) => {
@@ -1079,12 +1084,27 @@ export function useChecklistLayoutViewModel() {
                   if (!task.id.startsWith('temp_')) return false;
                   const assigner = getEmployeeById(task.kind === 'unplanned' ? task.assigner_id : (employeeId ?? ''));
                   const doer = getEmployeeById(task.doer_id);
+                  const finished = task.kind === 'delegated' ? task.verified_at : task.completed_at;
                   return matchesChecklistSearch(keywords, [
                       task.name,
+                      task.remarks,
                       task.priority,
-                      dayjs(task.planned_at.slice(0, 10)).format('dddd MMMM D YYYY'),
-                      task.completed_at && dayjs(task.completed_at).format('dddd MMMM D YYYY'),
-                      task.verified_at && dayjs(task.verified_at).format('dddd MMMM D YYYY'),
+                      task.priority !== 'LOW' ? `${task.priority} priority` : undefined,
+                      task.kind === 'repeating' ? FREQUENCY_LABEL[task.frequency] : 'Once',
+                      task.kind === 'delegated' || (task.kind === 'unplanned' && task.assigner_id !== task.doer_id)
+                          ? undefined
+                          : 'Self assigned',
+                      ...chainlistDateSearchFields(dayjs(task.planned_at.slice(0, 10)).toISOString(), TIMEZONE),
+                      ...chainlistDateSearchFields(task.completed_at, TIMEZONE),
+                      ...chainlistDateSearchFields(task.verified_at, TIMEZONE),
+                      finished ? 'Completed' : processTime(task.planned_at),
+                      !finished
+                          ? task.completed_at
+                              ? task.kind === 'delegated'
+                                  ? 'Verify'
+                                  : 'Verifying'
+                              : 'Complete'
+                          : undefined,
                       assigner?.name,
                       assigner?.designation,
                       assigner?.department,

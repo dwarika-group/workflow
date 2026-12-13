@@ -15,10 +15,10 @@ export interface PipelineProjectData {
 }
 
 export interface ProjectItemProps {
-    record: PipelineProjectData;
+    record: Pick<PipelineProjectData, 'id' | 'name' | 'blueprint'>;
     isMenuOpen?: boolean;
     menuDisabled?: boolean;
     index?: number;
-    canWrite?: boolean;
+    menuEnabled?: boolean;
     onMenuOpen?: (id: string, anchor: HTMLElement) => void;
 }

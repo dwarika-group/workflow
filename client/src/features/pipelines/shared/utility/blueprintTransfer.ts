@@ -10,11 +10,7 @@ import type {
     FormulaField,
 } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import { getReachableBlueprints } from './blueprintReachability';
-import {
-    validateForm,
-    isFormFieldList,
-    backfillLegacyFieldBounds,
-} from 'features/pipelines/blueprints/dialog/Form/FormDesignerDialog.model';
+import { validateForm, isFormFieldList } from 'features/pipelines/blueprints/dialog/Form/FormDesignerDialog.model';
 import {
     NAME_MIN_CHARS,
     NAME_MAX_CHARS,
@@ -38,17 +34,17 @@ export interface BlueprintExportNormalStep {
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
     setting_remarks: boolean;
-    setting_form_submit?: StepFormLink[] | null;
+    setting_form_submit: StepFormLink[] | null;
     setting_file_upload: PipelineFileUpload;
     setting_record_location: boolean;
     setting_additional_duration: boolean;
-    setting_utility_mode?: boolean;
+    setting_utility_mode: boolean;
     setting_yes_action: PipelineStepAction;
     setting_yes_jump_step_position: number | null;
     setting_no_action: PipelineStepAction;
     setting_no_jump_step_position: number | null;
-    setting_skip_action?: PipelineStepAction;
-    setting_skip_jump_step_position?: number | null;
+    setting_skip_action: PipelineStepAction;
+    setting_skip_jump_step_position: number | null;
 }
 
 export interface BlueprintExportLinkStep {
@@ -58,7 +54,7 @@ export interface BlueprintExportLinkStep {
     link_index: number;
     setting_async_mode: boolean;
     setting_independent_form: boolean;
-    setting_forward_uploads?: boolean;
+    setting_forward_uploads: boolean;
     formula_data: FormulaField[] | null;
 }
 
@@ -109,7 +105,7 @@ export function buildBlueprintExport(
             return {
                 name: b.name,
                 description: b.description,
-                form: backfillLegacyFieldBounds(b.form),
+                form: b.form,
                 steps: b.steps.map((s): BlueprintExportStep =>
                     s.type === 'LINK'
                         ? {
@@ -119,7 +115,7 @@ export function buildBlueprintExport(
                               link_index: s.link_blueprint ? (indexById.get(s.link_blueprint.id) ?? -1) : -1,
                               setting_async_mode: s.setting_async_mode,
                               setting_independent_form: s.setting_independent_form,
-                              setting_forward_uploads: s.setting_forward_uploads ?? false,
+                              setting_forward_uploads: s.setting_forward_uploads,
                               formula_data: s.formula_data,
                           }
                         : {
@@ -127,16 +123,14 @@ export function buildBlueprintExport(
                               name: s.name,
                               color: s.color,
                               duration: s.duration,
-                              doer_phones: (s.doer_ids ?? [])
-                                  .map((id) => phoneById.get(id))
-                                  .filter((p): p is string => !!p),
+                              doer_phones: s.doer_ids.map((id) => phoneById.get(id)).filter((p): p is string => !!p),
                               setting_async_mode: s.setting_async_mode,
                               setting_inherit_time: s.setting_inherit_time,
                               setting_examine_timetable: s.setting_examine_timetable,
                               setting_notify_doers: s.setting_notify_doers,
                               setting_choose_doer: s.setting_choose_doer,
                               setting_remarks: s.setting_remarks,
-                              setting_form_submit: s.setting_form_submit ?? null,
+                              setting_form_submit: s.setting_form_submit,
                               setting_file_upload: s.setting_file_upload,
                               setting_record_location: s.setting_record_location,
                               setting_additional_duration: s.setting_additional_duration,
@@ -185,13 +179,22 @@ export async function parseBlueprintImportFile(file: File): Promise<BlueprintExp
     }
     const blueprints = (parsed as Partial<BlueprintExportFile> | null)?.blueprints;
     if (
+        (parsed as Partial<BlueprintExportFile> | null)?.version !== BLUEPRINT_EXPORT_VERSION ||
         !Array.isArray(blueprints) ||
         blueprints.length === 0 ||
         !blueprints.every(
             (blueprint) =>
                 isFormFieldList(blueprint?.form) &&
                 Array.isArray(blueprint.steps) &&
-                blueprint.steps.every((step) => step?.type === 'STEP' || step?.type === 'LINK'),
+                blueprint.steps.every((step) =>
+                    step?.type === 'STEP'
+                        ? typeof step.setting_utility_mode === 'boolean' &&
+                          typeof step.setting_skip_action === 'string' &&
+                          (step.setting_skip_jump_step_position === null ||
+                              Number.isInteger(step.setting_skip_jump_step_position)) &&
+                          (step.setting_form_submit === null || Array.isArray(step.setting_form_submit))
+                        : step?.type === 'LINK' && typeof step.setting_forward_uploads === 'boolean',
+                ),
         )
     ) {
         throw new Error('Not a valid blueprint export.');
@@ -393,7 +396,7 @@ export function buildOptimisticSteps(
                 setting_additional_duration: false,
                 setting_utility_mode: false,
                 setting_independent_form: step.setting_independent_form,
-                setting_forward_uploads: !step.setting_independent_form && (step.setting_forward_uploads ?? false),
+                setting_forward_uploads: !step.setting_independent_form && step.setting_forward_uploads,
                 formula_data: step.formula_data,
                 setting_yes_action: 'CONTINUE_NEXT',
                 setting_yes_jump_step_id: null,
@@ -416,7 +419,7 @@ export function buildOptimisticSteps(
             step.setting_yes_action === 'CONTINUE_JUMP' ? jumpTargetId(step.setting_yes_jump_step_position) : null;
         const noJumpStepId =
             step.setting_no_action === 'CONTINUE_JUMP' ? jumpTargetId(step.setting_no_jump_step_position) : null;
-        const skipAction = step.setting_choose_doer ? (step.setting_skip_action ?? 'CONTINUE_NEXT') : 'CONTINUE_NEXT';
+        const skipAction = step.setting_choose_doer ? step.setting_skip_action : 'CONTINUE_NEXT';
         const skipJumpStepId =
             skipAction === 'CONTINUE_JUMP' ? jumpTargetId(step.setting_skip_jump_step_position) : null;
 
@@ -433,11 +436,11 @@ export function buildOptimisticSteps(
             setting_notify_doers: step.setting_notify_doers,
             setting_choose_doer: step.setting_choose_doer,
             setting_remarks: step.setting_remarks,
-            setting_form_submit: step.setting_form_submit ?? null,
+            setting_form_submit: step.setting_form_submit,
             setting_file_upload: step.setting_file_upload,
             setting_record_location: step.setting_record_location,
             setting_additional_duration: step.setting_additional_duration,
-            setting_utility_mode: step.setting_utility_mode ?? false,
+            setting_utility_mode: step.setting_utility_mode,
             setting_independent_form: false,
             setting_forward_uploads: false,
             formula_data: null,

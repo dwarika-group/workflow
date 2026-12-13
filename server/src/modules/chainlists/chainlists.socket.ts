@@ -3,7 +3,7 @@ import { getIo } from 'core/socket';
 import logger from 'util/logger.util';
 import { singleFlight } from 'config/cache.config';
 import { prisma } from 'config/database.config';
-import { findBlueprintDoerIds } from './chainlists.model';
+import { computeEffectiveDoerIds, findBlueprintDoerIds } from './chainlists.model';
 import { findProjectBase } from 'modules/chainlists/timeline/timeline.model';
 
 const projectRecipients = (projectId: string) =>
@@ -11,15 +11,20 @@ const projectRecipients = (projectId: string) =>
         const project = await findProjectBase(projectId);
         if (!project) return [];
         const doerIds = await findBlueprintDoerIds(project.blueprint_id);
-        const listed = new Set(project.doer_list.map(({ doer_id }) => doer_id));
-        const readers = doerIds.filter((id) =>
-            project.doer_mode === 'WHITELIST' ? listed.has(id) : project.doer_mode !== 'BLACKLIST' || !listed.has(id),
-        );
+        const list = project.doer_list.map(({ doer_id }) => doer_id);
+        const readers = [...computeEffectiveDoerIds(project.doer_mode, list, doerIds)];
         const permissions = await prisma.employeePermission.findMany({
             where: {
                 name: 'CHAINLISTS',
                 employee: { deleted_at: null },
-                OR: [{ status: 'WRITE' }, { employee_id: { in: readers } }],
+                OR: [
+                    { employee_id: { in: readers } },
+                    {
+                        status: 'WRITE',
+                        ...(project.doer_mode === 'WHITELIST' && { employee_id: { in: list } }),
+                        ...(project.doer_mode === 'BLACKLIST' && { employee_id: { notIn: list } }),
+                    },
+                ],
             },
             select: { employee_id: true },
         });
@@ -53,11 +58,13 @@ export async function emitWorkspaceTaskEvent(
         },
         select: { employee_id: true },
     });
-    const listed = new Set(project.doer_list.map(({ doer_id }) => doer_id));
-    const eligible = permissions
-        .map(({ employee_id }) => employee_id)
-        .filter((id) =>
-            project.doer_mode === 'WHITELIST' ? listed.has(id) : project.doer_mode !== 'BLACKLIST' || !listed.has(id),
-        );
+    const permitted = permissions.map(({ employee_id }) => employee_id);
+    const eligible = [
+        ...computeEffectiveDoerIds(
+            project.doer_mode,
+            project.doer_list.map(({ doer_id }) => doer_id).filter((id) => permitted.includes(id)),
+            permitted,
+        ),
+    ];
     emitToUsers(eligible, event, payload);
 }

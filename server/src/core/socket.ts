@@ -4,6 +4,7 @@ import { cookieValues, isCurrentSession, verifyAccess, verifyFirst } from 'util/
 import logger from 'util/logger.util';
 import { recordInteraction } from 'modules/attendance/activity/activity.service';
 import { clientOrigin } from 'util/origin.util';
+import type { PublicFormNames, PublicFormResult } from 'modules/chainlists/timeline/timeline.types';
 
 declare module 'socket.io' {
     interface Socket {
@@ -21,10 +22,10 @@ export interface PublicFormTarget {
     blueprintId: string;
 }
 
-export interface PublicFormMessage {
-    event: string;
-    data: unknown;
-}
+export const FORM_CHANGE_EVENT = 'forms:change';
+
+export type PublicFormMessage =
+    { kind: 'form'; form: PublicFormResult } | { kind: 'locked'; names: PublicFormNames | null } | { kind: 'gone' };
 
 type PublicFormResolver = (target: PublicFormTarget, password: string | null) => Promise<PublicFormMessage | null>;
 
@@ -115,15 +116,21 @@ export const setup = (httpServer: HttpServer): Server => {
     });
 
     io.of(PUBLIC_NAMESPACE).on('connection', (socket) => {
+        let joinRevision = 0;
+        let watchedForm: string | undefined;
         socket.on('join', async (payload: unknown) => {
             const target = parsePublicFormTarget(payload);
             if (!target) return;
             const password = parsePublicFormPassword(payload);
             socket.data.formPassword = password;
-            socket.join(publicFormRoom(target.projectId, target.blueprintId));
+            const revision = ++joinRevision;
+            const room = publicFormRoom(target.projectId, target.blueprintId);
+            if (watchedForm && watchedForm !== room) socket.leave(watchedForm);
+            watchedForm = room;
+            socket.join(room);
             try {
                 const message = await resolvePublicForm?.(target, password);
-                if (message && socket.connected) socket.emit(message.event, message.data);
+                if (message && socket.connected && revision === joinRevision) socket.emit(FORM_CHANGE_EVENT, message);
             } catch (error) {
                 logger.warn(`[Socket] ${socket.id} public form sync failed: ${(error as Error).message}`);
             }

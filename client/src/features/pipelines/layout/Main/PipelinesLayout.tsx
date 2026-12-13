@@ -8,6 +8,8 @@ import { BlueprintParentsDialog } from 'features/pipelines/blueprints/dialog/Blu
 import { BlueprintItemRecord } from 'features/pipelines/blueprints/record';
 import { ProjectDialog } from 'features/pipelines/projects/dialog/Project';
 import { ModifyProjectDialog } from 'features/pipelines/projects/dialog/ModifyProject';
+import ProjectFormSettings from 'features/pipelines/projects/dialog/FormSettings/ProjectFormSettings';
+import { useProjectFormSettings } from 'features/pipelines/projects/dialog/FormSettings/ProjectFormSettings.viewmodel';
 import { ProjectItemRecord } from 'features/pipelines/projects/record';
 import { RepeatingDialog } from 'features/pipelines/repeating/dialog/Repeating';
 import { RepeatingItemRecord } from 'features/pipelines/repeating/record';
@@ -119,6 +121,7 @@ export default function PipelinesLayout() {
         openPreviewParents,
     } = usePipelinesLayoutViewModel();
 
+    const formSettings = useProjectFormSettings(canWrite, writeLocked);
     const activeTabConfig = TABS.find((t) => t.id === tab)!;
     const showPlaceholder =
         tab === 'BLUEPRINTS'
@@ -210,6 +213,7 @@ export default function PipelinesLayout() {
                         onSave={handleSaveLinkStep}
                         onCancel={() => setLinkStepDialogOpen(false)}
                     />
+                    <ProjectFormSettings vm={formSettings} canEdit={canWrite && !writeLocked} />
                     <ProjectDialog
                         isOpen={projectDialogOpen}
                         blueprintOptions={projectBlueprintOptions}
@@ -273,10 +277,11 @@ export default function PipelinesLayout() {
                     items={currentProjects}
                     canWrite={canWrite}
                     onModify={openModifyProject}
+                    onFormSettings={formSettings.start}
                     onRemove={handleRemoveProject}
                     hasNextPage={currentProjectsHasNext}
                     onReachedEnd={currentLoadMoreProjects}
-                    pendingIds={pendingIds}
+                    pendingIds={new Set([...pendingIds, ...formSettings.pendingProjects])}
                 />
             )}
             {tab === 'REPEATING' && (

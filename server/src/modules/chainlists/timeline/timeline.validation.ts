@@ -21,7 +21,6 @@ const rowSearchQuerySchema = z.object({
 export const iRowSearchQuery: ValidationSchema = { schema: rowSearchQuerySchema, type: 'query' };
 
 const rowCreateBodySchema = z.object({
-    blueprint_id: z.string().cuid().optional(),
     items: formDataSchema,
 });
 export const iRowCreate: ValidationSchema = { schema: rowCreateBodySchema, type: 'body' };

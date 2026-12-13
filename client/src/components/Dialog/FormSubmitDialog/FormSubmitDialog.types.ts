@@ -14,12 +14,12 @@ export interface FormSubmitTarget {
     title?: string;
     initialData?: RowFormFieldInput[] | null;
     prefill?: FormPrefill;
+    queueOnOffline?: boolean;
 }
 
 export interface FormSubmitDialogProps extends FormSubmitTarget {
     isOpen: boolean;
     preparePreview?: (data: RowFormFieldInput[]) => FormSubmissionPreview | undefined;
-    queueOnOffline?: boolean;
     onRestore: (data: RowFormFieldInput[]) => void;
     onCancel: () => void;
 }

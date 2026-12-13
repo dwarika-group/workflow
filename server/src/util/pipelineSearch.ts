@@ -1,4 +1,9 @@
-import { chainlistDateSearchFields, chainlistDateTokens } from './chainlistSearch';
+import { chainlistDateSearchFields, stepSummarySearchFields } from './chainlistSearch';
+
+import { FREQUENCY_LABEL } from './repeatDay';
+
+const dateFields = (timeZone: string, ...values: PipelineDate[]) =>
+    values.flatMap((value) => chainlistDateSearchFields(value, timeZone));
 
 type PipelineDate = string | Date | null | undefined;
 type BlueprintRef = { name: string };
@@ -11,37 +16,19 @@ const peopleFields = (ids: readonly string[], findPerson: FindPerson) =>
         return employee ? [employee.name, employee.designation, employee.department] : [];
     });
 
-const dateFormatters = new Map<string, Intl.DateTimeFormat>();
-
-const dateFields = (timeZone: string, ...values: PipelineDate[]) => {
-    const formatter =
-        dateFormatters.get(timeZone) ??
-        new Intl.DateTimeFormat('en-GB', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric' });
-    dateFormatters.set(timeZone, formatter);
-    return values.flatMap((value) => {
-        if (!value) return [];
-        const date = new Date(value);
-        if (!Number.isFinite(date.getTime())) return [];
-        const dateTokens = chainlistDateTokens(date, timeZone);
-        const [weekday, month, day, year] = dateTokens.split(' ');
-        const calendarDate = formatter.format(date);
-        return [
-            ...chainlistDateSearchFields(date, timeZone),
-            `${weekday?.slice(0, 3)} ${month?.slice(0, 3)} ${day}, ${year}`,
-            calendarDate,
-            calendarDate.split('/').reverse().join('-'),
-        ];
-    });
-};
-
 export const blueprintSearchFields = (
     blueprint: BlueprintRef & {
         description: string;
+        project_names?: string[];
         created_at: PipelineDate;
         updated_at: PipelineDate;
         parents: BlueprintRef[];
         steps: (BlueprintRef & {
             position: number;
+            type: string;
+            duration: number;
+            setting_async_mode: boolean;
+            setting_utility_mode: boolean;
             doer_ids: string[];
             link_blueprint?: BlueprintRef | null;
         })[];
@@ -51,14 +38,14 @@ export const blueprintSearchFields = (
 ) => [
     blueprint.name,
     blueprint.description,
+    ...(blueprint.project_names ?? []),
     ...dateFields(timeZone, blueprint.created_at, blueprint.updated_at),
     ...(blueprint.parents.length
         ? [`${blueprint.parents.length} parent${blueprint.parents.length === 1 ? '' : 's'}`]
         : []),
     ...blueprint.parents.map(({ name }) => name),
     ...blueprint.steps.flatMap((step) => [
-        step.name,
-        step.position,
+        ...stepSummarySearchFields(step),
         step.link_blueprint?.name,
         ...peopleFields(step.doer_ids, findPerson),
     ]),
@@ -84,20 +71,43 @@ export const projectSearchFields = (
     ...dateFields(timeZone, project.created_at, project.updated_at),
 ];
 
+export const projectFormSearchFields = (
+    card: Omit<Parameters<typeof projectSearchFields>[0], 'start_number' | 'doer_list'> & {
+        setting_internal_form_enabled: boolean;
+    },
+    blueprint:
+        | {
+              steps: readonly BlueprintRef[];
+              form: readonly { label: string; hint?: string; options?: unknown }[];
+          }
+        | undefined,
+    timeZone: string,
+    findPerson: FindPerson,
+) => [
+    ...projectSearchFields({ ...card, start_number: null, doer_list: [] }, timeZone, findPerson),
+    ...(blueprint?.steps.map(({ name }) => name) ?? []),
+    ...(blueprint?.form.flatMap(({ label, hint, options }) => [label, hint, options]) ?? []),
+    card.setting_internal_form_enabled ? 'Accepting responses' : 'Closed',
+];
+
 export const repeatingPipelineSearchFields = (
     repeating: {
         name: string;
         blueprint: BlueprintRef;
         project: BlueprintRef;
         frequency: string;
+        doer_ids?: string[];
         starts_at: PipelineDate;
         created_at: PipelineDate;
     },
     timeZone: string,
+    findPerson: FindPerson,
 ) => [
     repeating.name,
     repeating.blueprint.name,
     repeating.project.name,
     repeating.frequency,
+    FREQUENCY_LABEL[repeating.frequency as keyof typeof FREQUENCY_LABEL],
+    ...peopleFields(repeating.doer_ids ?? [], findPerson),
     ...dateFields(timeZone, repeating.starts_at, repeating.created_at),
 ];

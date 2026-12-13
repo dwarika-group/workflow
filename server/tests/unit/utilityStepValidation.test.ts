@@ -78,6 +78,12 @@ describe('import validation with utility mode', () => {
         name: 'An imported step name',
         color: null,
         duration: 30,
+        setting_utility_mode: false,
+        setting_form_submit: null,
+        setting_skip_action: 'CONTINUE_NEXT',
+        setting_yes_jump_step_position: null,
+        setting_no_jump_step_position: null,
+        setting_skip_jump_step_position: null,
         ...extra,
     });
 

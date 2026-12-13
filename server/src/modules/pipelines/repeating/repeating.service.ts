@@ -34,7 +34,8 @@ import { REPEATING_LIST_KEY, REPEATING_LIST_REVISION_KEY } from './repeating.con
 
 const loadRepeating = async (): Promise<ShapedRepeating[]> => {
     const revision = await getCacheRevision(REPEATING_LIST_REVISION_KEY);
-    const key = `${REPEATING_LIST_KEY}:${revision}`;
+    const blueprintRevision = await getCacheRevision(BLUEPRINTS_LIST_REVISION_KEY);
+    const key = `${REPEATING_LIST_KEY}:${revision}:${blueprintRevision}`;
     const cached = await redisRecord.get(key);
     if (cached) return JSON.parse(cached) as ShapedRepeating[];
 
@@ -87,7 +88,8 @@ export const queryRepeating = async (
         order,
         page,
         load: () => visibleRepeating(isWrite, employeeId),
-        fields: (row) => repeatingPipelineSearchFields(row, TIMEZONE),
+        ids: (row) => row.doer_ids,
+        fields: (row, person) => repeatingPipelineSearchFields(row, TIMEZONE, person),
     });
     return { repeating: items, pagination };
 };

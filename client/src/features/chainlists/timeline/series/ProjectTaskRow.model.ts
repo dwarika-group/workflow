@@ -1,7 +1,7 @@
 import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
 import { alpha } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
-import dayjs, { TIMEZONE } from 'utils/dayjs';
+import { TIMEZONE } from 'utils/dayjs';
 import { APP_SPACING } from 'config/theme';
 import { SPACING_UNIT_PX } from 'layouts/grid.model';
 import { formatDuration } from 'components/FormEngine/duration';
@@ -44,13 +44,14 @@ const timelineDateFormatter = new Intl.DateTimeFormat('en-GB', {
 
 export function formatTimelineDate(value: string | Date | null): string {
     if (value === null) return 'Unassigned';
-    if (typeof value === 'string' && !OFFSET_SUFFIX.test(value)) return dayjs(value).format(TIMELINE_DATE_FORMAT);
-    const parts = timelineDateFormatter.formatToParts(new Date(value));
+    const instant = typeof value === 'string' ? toInstant(value) : value.getTime();
+    if (!Number.isFinite(instant)) return 'Unassigned';
+    const parts = timelineDateFormatter.formatToParts(instant);
     const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)!.value;
     return `${get('day')}/${get('month')} ${get('hour')}:${get('minute')}`;
 }
 
-const toInstant = (value: string): number => (OFFSET_SUFFIX.test(value) ? Date.parse(value) : dayjs(value).valueOf());
+const toInstant = (value: string): number => (OFFSET_SUFFIX.test(value) ? Date.parse(value) : Number.NaN);
 
 export const isAfterInstant = (value: string, other: string): boolean => toInstant(value) > toInstant(other);
 
@@ -312,7 +313,11 @@ export const countActionablePoints = (
 export const deriveTextFields = (fields: RowFormField[]): RowFormField[] =>
     fields
         .filter((f) => f.type !== 'photos' && f.type !== 'documents')
-        .map((f) => (f.type === 'duration' && f.data ? { ...f, data: formatDuration(Number(f.data)) } : f));
+        .map((f) =>
+            f.type === 'duration'
+                ? { ...f, data: typeof f.data === 'string' && f.data ? formatDuration(Number(f.data)) : '' }
+                : f,
+        );
 
 export const REMARKS_FIELD_WIDTH = 56;
 

@@ -89,11 +89,23 @@ describe('checklist order after a live assignment', () => {
 });
 
 describe('Checklist list cache', () => {
+    it('only loads entries with a doer and a supported repeating frequency', async () => {
+        const owner = 'checklist-current-shape';
+        const repeating = { ...task('current'), kind: 'repeating', frequency: 'SEMIANNUALLY' } as TaskItemData;
+        const unsupported = { ...repeating, id: 'unsupported', frequency: 'HALF_YEARLY' } as unknown as TaskItemData;
+        await cacheChecklistItems(owner, 'repeating', [repeating, unsupported]);
+        await cacheChecklistItems(owner, 'unplanned', [
+            { ...task('missing-doer'), kind: 'unplanned', assigner_id: owner, doer_id: '' },
+        ]);
+        expect((await getCachedChecklist(owner, 'repeating')).map(({ id }) => id)).toEqual(['current']);
+        expect(await getCachedChecklist(owner, 'unplanned')).toEqual([]);
+    });
+
     it.each(['unplanned', 'repeating', 'delegated'] as const)(
         'clears an omitted remark when a fresh %s page arrives',
         async (kind) => {
             const owner = 'checklist-cache-test';
-            const row = { ...task('a'), kind } as TaskItemData;
+            const row = { ...task('a'), kind, ...(kind === 'repeating' && { frequency: 'DAILY' }) } as TaskItemData;
 
             await cacheChecklistItems(owner, kind, [{ ...row, remarks: 'old remark' }]);
             await cacheChecklistItems(owner, kind, [row]);

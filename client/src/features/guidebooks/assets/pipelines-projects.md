@@ -61,16 +61,61 @@ Once a project is full, nothing more can be added for that blueprint. These are 
 
 The message reads: "Blueprint entry limit reached."
 
-**Accepting submissions**
+## Form Settings
 
-A new project does not accept submissions yet. Switch these on from the project's **Form settings** in Chainlists (see the Chainlists guide):
+**Form settings** requires **Pipelines write** access, the same permission as **Modify Project**. Open it from the project card’s options menu. It controls how the project's blueprint form can be submitted, from inside the app or from outside it.
 
-| Switch | What it allows |
-| --- | --- |
-| **Accept Internal Responses** | The in-app form dialog, including from Timeline, step links or Feedbacks |
-| **Accept External Responses** | The public form link and the API endpoint |
+Use the Blueprint picker in **General** when a project has several independent forms. Each form has its own settings. Share links use `/form/:project_id/:blueprint_id`.
 
-Repeating rules and Link steps do not need either switch.
+| Toggle                         | What it does                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Accept Internal Responses**  | Off by default. Allows signed-in users to open and submit the form in the app, including from **Feedbacks**.                                                 |
+| **Accept External Responses**  | Off by default. Allows opening the public form in a browser and sending responses through the public link or its API.                                                    |
+| **Password Protect Responses** | Off by default. Its text reads "Require users to enter a password to open and submit the form". When it is on, anyone opening or submitting the form needs its password. |
+
+The response switches are independent. A form checks whether it accepts responses for the way you opened it, then checks its limits, then asks for its password if one is set.
+
+Turn on **Limit Responses** to close the form at a serial number, after a future date, or whichever comes first. The defaults are the highest serial number available from the cached Timeline rows plus one or the project starting number when it is higher, and tomorrow’s date. The serial number limit includes that submission. A **Date Limit** includes the selected day in the app’s time zone. Clear one field to use the other limit on its own. An open public form updates when another response arrives or when form settings change. Removing a limit reopens the form if it accepts responses and any password requirement is satisfied.
+
+About **Password Protect Responses**:
+
+- Turning it on fills in a random 10-character password with small letters, capital letters and numbers. Keep it or type your own.
+- Clearing the password shows "Password is required." under the box, and **Save** stays off until you enter a valid password.
+- Turning it off removes the password.
+- Switching external responses off or on does not change it.
+
+When you save a change:
+
+- You see the undo toast "Form will be updated".
+- **Undo** reopens the dialog with your draft. After saving, open settings and internal and public forms update live.
+
+**General** contains the switches, limits and password. **Web hook** contains the read-only link, API URLs, password header and JSON example.
+
+| Item                                                                 | What it is                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Password**                                                         | Shown while **Password Protect Responses** is on. It starts as a random 10-character password with small letters, capital letters and numbers. You can type your own: 5 to 300 letters, numbers or symbols, with no spaces. Tap the eye icon to show or hide it, or the copy icon to copy it. |
+| **Form Link**                                                        | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in, unless it is password protected. It is ideal for sharing with people outside the app.                                                            |
+| **Submission Endpoint POST**                                         | A read-only URL for the same submission, offered as a plain `POST` endpoint with no sign-in. Use it to connect the form to an external tool, script or app that should submit entries by itself.                                                                                              |
+| **Photo Upload Endpoint POST** and **Document Upload Endpoint POST** | Read-only URLs for sending files to a `photos` or `documents` field.                                                                                                                                                                                                                          |
+| **Header**                                                           | Shown while the form is password protected. The header every request must carry, in the form `X-Form-Password: <password>`, with a copy button. The eye icon on **Password** hides or shows the password here too. Copying always copies the real password.                                   |
+| **Body JSON**                                                        | A read-only example of the data the endpoint expects. It is generated from the blueprint's current form. Copy it as a starting template for an integration.                                                                                                                                   |
+
+**Using the Submission Endpoint**
+
+- Send the body as JSON. It is an array with one item per field.
+- Each item's `label` must match the field's label exactly.
+- The same **Required**, length and pattern rules apply.
+- A rejected submission comes back with a message that lists what is wrong.
+- If the form is password protected, send the password in the `X-Form-Password` header. The upload endpoints need it too.
+- Without it, the request is refused with "Password is required.". With a wrong one, it is refused with "Password is incorrect.".
+
+**Using the upload endpoints**
+
+- Post the files as multipart form data, under the name `files`. You can send up to 10 per request.
+- The response lists the URLs of the stored files.
+- Put those URLs in that field's `data` when you submit.
+
+**Body JSON** shows one item per field, each with its `label` and `data`.
 
 ## Find an entry
 
@@ -79,3 +124,5 @@ Search by project or blueprint name, starting number, doer name, designation, de
 Use the arrow in the search bar to switch between **Newest** and **Oldest** by creation date in the list and search. Scroll down to load more cards.
 
 Write access is required to make changes. If you choose **Undo** after modifying a project, the dialog reopens with your submitted name, access mode, and doer selection. You can save those choices again or edit them first.
+
+Whitelist and blacklist changes preview in Chainlists while Undo is available. Once saved, employees who lose access no longer see the project’s tasks, Timeline, or Forms.

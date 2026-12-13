@@ -8,6 +8,7 @@ export type DoersChipDoer = EmployeeTooltipPerson;
 
 export interface DoersChipProps {
     doers: DoersChipDoer[];
+    isEmployeeDisabled?: (id: string) => boolean;
 }
 
 const SINGLE_DOER_NAME_LIMIT = 10;
@@ -15,7 +16,7 @@ const MULTIPLE_DOER_NAME_LIMIT = 5;
 
 const shortenName = (name: string, limit: number): string => (name.length > limit ? `${name.slice(0, limit)}…` : name);
 
-export const DoersChip = memo(function DoersChip({ doers }: DoersChipProps) {
+export const DoersChip = memo(function DoersChip({ doers, isEmployeeDisabled }: DoersChipProps) {
     const { user } = useAuthContext();
     if (doers.length === 0) return null;
 
@@ -37,5 +38,9 @@ export const DoersChip = memo(function DoersChip({ doers }: DoersChipProps) {
         />
     );
 
-    return <EmployeeTooltip employees={doers}>{chip}</EmployeeTooltip>;
+    return (
+        <EmployeeTooltip employees={doers} isEmployeeDisabled={isEmployeeDisabled}>
+            {chip}
+        </EmployeeTooltip>
+    );
 });

@@ -4,6 +4,7 @@ export interface ProjectItemRecordProps {
     items: PipelineProjectData[];
     canWrite?: boolean;
     onModify: (id: string) => void;
+    onFormSettings: (id: string) => void;
     onRemove: (id: string) => void;
     hasNextPage?: boolean;
     onReachedEnd?: () => Promise<void> | void;

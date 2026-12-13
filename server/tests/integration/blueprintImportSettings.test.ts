@@ -14,6 +14,14 @@ afterEach(async () => {
 
 const rnd = () => Math.random().toString(36).slice(2, 10);
 
+const normalSettings = {
+    setting_utility_mode: false,
+    setting_form_submit: null,
+    setting_skip_action: 'CONTINUE_NEXT',
+    setting_yes_jump_step_position: null,
+    setting_no_jump_step_position: null,
+    setting_skip_jump_step_position: null,
+};
 const importFile = (phone: string, tag: string) => [
     {
         name: `Import settings ${tag}`,
@@ -24,6 +32,7 @@ const importFile = (phone: string, tag: string) => [
         ],
         steps: [
             {
+                ...normalSettings,
                 type: 'STEP',
                 name: 'Import settings step one',
                 color: '#1E88E5',
@@ -40,6 +49,7 @@ const importFile = (phone: string, tag: string) => [
                 setting_no_action: 'RESTART_DUPLICATE',
             },
             {
+                ...normalSettings,
                 type: 'STEP',
                 name: 'Import settings step two',
                 color: null,
@@ -54,6 +64,7 @@ const importFile = (phone: string, tag: string) => [
                 setting_skip_jump_step_position: 3,
             },
             {
+                ...normalSettings,
                 type: 'STEP',
                 name: 'Import settings step three',
                 color: null,
@@ -65,6 +76,7 @@ const importFile = (phone: string, tag: string) => [
                 setting_file_upload: 'OPTIONAL',
             },
             {
+                ...normalSettings,
                 type: 'STEP',
                 name: 'Import settings step four',
                 color: null,
@@ -81,6 +93,7 @@ const importFile = (phone: string, tag: string) => [
                 link_index: 1,
                 setting_async_mode: true,
                 setting_independent_form: true,
+                setting_forward_uploads: false,
                 formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
             },
         ],
@@ -94,6 +107,7 @@ const importFile = (phone: string, tag: string) => [
         ],
         steps: [
             {
+                ...normalSettings,
                 type: 'STEP',
                 name: 'Import settings target step',
                 color: null,
@@ -133,6 +147,7 @@ describe('blueprint import', () => {
             name: 'Link blueprint',
             color: null,
             link_index,
+            setting_forward_uploads: false,
         });
         const drafts = [[link(1), link(2)], [link(3)], [link(3)], []].map((steps, index) => ({
             name: `Branch ${index}`,

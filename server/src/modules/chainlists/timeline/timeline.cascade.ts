@@ -31,9 +31,7 @@ const duplicateFormDataFiles = async (formData: Prisma.JsonValue | undefined): P
     const copied = await Promise.all(
         entries.map(async (entry): Promise<FormDataField> => {
             if (entry.type !== 'photos' && entry.type !== 'documents') return entry;
-            const data = Array.isArray(entry.data)
-                ? await Promise.all(entry.data.map(copyUrl))
-                : await copyUrl(entry.data);
+            const data = Array.isArray(entry.data) ? await Promise.all(entry.data.map(copyUrl)) : [];
             return { ...entry, data };
         }),
     );
@@ -106,7 +104,7 @@ const parseMinutesSinceMidnight = (time: string): number => {
 const extractDurationValue = (formData: Prisma.JsonValue | undefined): number => {
     const entries = Array.isArray(formData) ? (formData as { type?: string; data?: unknown }[]) : [];
     const entry = entries.find((e) => e?.type === 'duration');
-    const value = entry ? Number(entry.data) : 0;
+    const value = typeof entry?.data === 'string' ? Number(entry.data) : 0;
     return Number.isFinite(value) ? value : 0;
 };
 
@@ -115,13 +113,29 @@ export const effectiveStepDuration = (
     formData: Prisma.JsonValue | undefined,
 ): number => (step.setting_additional_duration ? step.duration + extractDurationValue(formData) : step.duration);
 
-const applyTimetableAdjust = async (nextStep: CascadeStep, naive: Date): Promise<Date> => {
-    const doerIds = nextStep.doers.map((d) => d.doer_id);
-    if (doerIds.length === 0) return naive;
-
-    const cal = await createCalendar();
+const applyTimetableAdjust = async (
+    tx: Client,
+    projectId: string,
+    nextStep: CascadeStep,
+    naive: Date,
+    chosenDoerId?: string | null,
+): Promise<Date> => {
+    const [cal, project] = await Promise.all([
+        createCalendar(),
+        tx.pipelineProject.findUniqueOrThrow({
+            where: { id: projectId },
+            select: { doer_mode: true, doer_list: { select: { doer_id: true } } },
+        }),
+    ]);
+    const listed = new Set(project.doer_list.map(({ doer_id }) => doer_id));
+    const assigned = chosenDoerId ? [chosenDoerId] : nextStep.doers.map(({ doer_id }) => doer_id);
+    const doerIds = assigned.filter((id) => {
+        if (project.doer_mode === 'WHITELIST') return listed.has(id);
+        if (project.doer_mode === 'BLACKLIST') return !listed.has(id);
+        return true;
+    });
     const doerOnLeave = await Promise.all(doerIds.map((id) => cal.isOnLeave(id, naive)));
-    const isBlocked = cal.isOfficeClosed(naive) || doerOnLeave.every(Boolean);
+    const isBlocked = cal.isOfficeClosed(naive) || (doerIds.length > 0 && doerOnLeave.every(Boolean));
     if (!isBlocked) return naive;
 
     const availableFrom = await cal.nextAvailableForAll(naive, doerIds);
@@ -141,18 +155,23 @@ const applyTimetableAdjust = async (nextStep: CascadeStep, naive: Date): Promise
     return zonedDateAtMinutes(availableFrom, avgMinutes);
 };
 
-const computeNextPlannedAt = async (
+export const computeNextPlannedAt = async (
+    tx: Client,
+    projectId: string,
     nextStep: CascadeStep,
     previousPlannedAt: Date,
     resolvedAt: Date,
     formData: Prisma.JsonValue | undefined,
+    chosenDoerId?: string | null,
 ): Promise<Date> => {
     const nextDuration = effectiveStepDuration(nextStep, formData);
     const naive = nextStep.setting_inherit_time
         ? new Date(previousPlannedAt.getTime() + nextDuration * 60000)
         : new Date(resolvedAt.getTime() + nextDuration * 60000);
 
-    return nextStep.setting_examine_timetable ? applyTimetableAdjust(nextStep, naive) : naive;
+    return nextStep.setting_examine_timetable
+        ? applyTimetableAdjust(tx, projectId, nextStep, naive, chosenDoerId)
+        : naive;
 };
 
 const buildNotification = ({
@@ -268,7 +287,15 @@ export async function chooseTaskDoer(
         const firstAssignment = ctx.plannedAt === undefined;
         const scheduledAt =
             ctx.plannedAt ??
-            (await computeNextPlannedAt(ctx.step!, ctx.previousPlannedAt!, ctx.previousResolvedAt!, ctx.formData));
+            (await computeNextPlannedAt(
+                tx,
+                ctx.projectId!,
+                ctx.step!,
+                ctx.previousPlannedAt!,
+                ctx.previousResolvedAt!,
+                ctx.formData,
+                doerId,
+            ));
         const result = await tx.chainlistRowTask.updateMany({
             where: pending,
             data: { planned_at: scheduledAt, doer_id: doerId, returned_at: null },
@@ -440,7 +467,14 @@ async function spawnLinkedRow(tx: Client, ctx: CascadeContext, state: CascadeSta
     }
 
     const firstStep = target.steps[0]!;
-    const firstPlannedAt = await computeNextPlannedAt(firstStep, ctx.plannedAt!, ctx.plannedAt!, ctx.formData);
+    const firstPlannedAt = await computeNextPlannedAt(
+        tx,
+        ctx.projectId!,
+        firstStep,
+        ctx.plannedAt!,
+        ctx.plannedAt!,
+        ctx.formData,
+    );
 
     const row = await tx.chainlistRow.create({
         data: {
@@ -546,7 +580,14 @@ async function activateNextTask(
     if (next.planned_at !== null) return;
     if (next.step.setting_choose_doer) return;
 
-    const plannedAt = await computeNextPlannedAt(next.step, ctx.currentPlannedAt!, ctx.resolvedAt!, ctx.formData);
+    const plannedAt = await computeNextPlannedAt(
+        tx,
+        ctx.projectId!,
+        next.step,
+        ctx.currentPlannedAt!,
+        ctx.resolvedAt!,
+        ctx.formData,
+    );
     const updatedNext = await tx.chainlistRowTask.update({
         where: { id: next.id },
         data: { planned_at: plannedAt },
@@ -645,7 +686,7 @@ export async function returnToPreviousStep(tx: Client, ctx: CascadeContext, stat
 
     const plannedAt = previous.step.setting_choose_doer
         ? null
-        : await computeNextPlannedAt(previous.step, ctx.resolvedAt!, ctx.resolvedAt!, ctx.formData);
+        : await computeNextPlannedAt(tx, ctx.projectId!, previous.step, ctx.resolvedAt!, ctx.resolvedAt!, ctx.formData);
     await tx.chainlistRowTask.updateMany({
         where: { id: { in: resetIds } },
         data: {
@@ -723,7 +764,14 @@ export async function restartRow(
     if (!blueprint || blueprint.steps.length === 0) return;
 
     const firstStep = blueprint.steps[0]!;
-    const firstPlannedAt = await computeNextPlannedAt(firstStep, ctx.resolvedAt!, ctx.resolvedAt!, ctx.formData);
+    const firstPlannedAt = await computeNextPlannedAt(
+        tx,
+        ctx.projectId!,
+        firstStep,
+        ctx.resolvedAt!,
+        ctx.resolvedAt!,
+        ctx.formData,
+    );
 
     let row: CascadeRow;
     if (mode === 'PURGE') {

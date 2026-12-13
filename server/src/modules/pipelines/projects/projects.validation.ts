@@ -1,3 +1,8 @@
+import {
+    FORM_PASSWORD_MAX_CHARS,
+    FORM_PASSWORD_MIN_CHARS,
+    FORM_PASSWORD_PATTERN,
+} from 'modules/chainlists/timeline/timeline.constants';
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 
@@ -23,6 +28,15 @@ export const iProjectUpdate: ValidationSchema = { schema: projectUpdateSchema, t
 const projectFormSettingUpdateSchema = z.object({
     setting_internal_form_enabled: z.boolean(),
     setting_external_form_enabled: z.boolean(),
+    setting_password_protect_form: z
+        .string()
+        .min(FORM_PASSWORD_MIN_CHARS)
+        .max(FORM_PASSWORD_MAX_CHARS)
+        .regex(FORM_PASSWORD_PATTERN, 'Password has invalid characters.')
+        .nullable()
+        .optional(),
+    serial_number_limit: z.number().int().min(1).max(999999).nullable().optional(),
+    date_limit: z.iso.date().nullable().optional(),
 });
 export const iProjectFormSettingUpdate: ValidationSchema = { schema: projectFormSettingUpdateSchema, type: 'body' };
 

@@ -1,13 +1,13 @@
 import type { Request, Response, NextFunction } from 'express';
 import { requireAuthenticatedFormEntry } from './chainlists.service';
 import { FORM_PASSWORD_HEADER } from './timeline/timeline.constants';
+import type { ProjectBlueprintParam } from './chainlists.validation';
 
 export const authorizeFormEntry = async (req: Request, res: Response, next: NextFunction) => {
-    const projectId = req.params.project_id as string;
-    const blueprintId = req.params.blueprint_id ?? req.body?.blueprint_id ?? null;
+    const { project_id, blueprint_id } = req.params as unknown as ProjectBlueprintParam;
     res.locals.formProject = await requireAuthenticatedFormEntry(
-        projectId,
-        blueprintId,
+        project_id,
+        blueprint_id,
         req.get(FORM_PASSWORD_HEADER) || null,
     );
     next();

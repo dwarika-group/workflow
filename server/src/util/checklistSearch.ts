@@ -10,7 +10,7 @@ const exactMatch = Symbol('search exact match');
 export const exactSearchField = (value: string) => ({ [exactMatch]: value.toLowerCase() });
 
 export const matchesChecklistSearch = (terms: readonly string[], fields: readonly unknown[]) => {
-    const searchable = fields.flat().filter((field) => field != null);
+    const searchable = fields.flat(Infinity).filter((field) => field != null);
     return terms.every((term) =>
         searchable.some((field) =>
             typeof field === 'object' && field !== null && exactMatch in field

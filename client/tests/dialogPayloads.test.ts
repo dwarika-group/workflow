@@ -82,6 +82,7 @@ describe('pipelines dialog payloads', () => {
             link_blueprint: { id: 'b2' },
             setting_async_mode: false,
             setting_independent_form: true,
+            setting_forward_uploads: false,
             formula_data: [{ label: 'Total', formula: 'a+b' }],
         } as never);
         expect(payload).toEqual({

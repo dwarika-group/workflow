@@ -1,3 +1,5 @@
+import { useEmployeeContext } from 'providers/EmployeeProvider';
+import { pipelinePreviewStore } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import dayjs from 'utils/dayjs';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
 import { repeatingPipelineSearchFields } from '@shared/pipeline-search';
@@ -58,6 +60,7 @@ export function usePipelinesRepeating({
     clearPending: (id: string) => void;
     enqueue: (options: EnqueueOptions) => () => void;
 }) {
+    const { getEmployeeById } = useEmployeeContext();
     const [repeating, setRepeating] = useState<PipelineRepeatingData[]>([]);
     const [repeatingPage, setRepeatingPage] = useState(1);
     const [repeatingHasNext, setRepeatingHasNext] = useState(false);
@@ -225,11 +228,16 @@ export function usePipelinesRepeating({
             project: { id: project.id, name: project.name },
             name: payload.name,
             frequency: payload.frequency,
+            doer_ids: project.doer_ids,
             starts_at: payload.starts_at,
             created_at: new Date().toISOString(),
         };
 
-        if (dayjs(payload.starts_at).isSame(dayjs(), 'day')) {
+        const startsToday = dayjs(payload.starts_at).isSame(dayjs(), 'day');
+        const finishPreview = startsToday
+            ? pipelinePreviewStore.stage(ownerId, { kind: 'newRepeat', id: tempId, repeat: optimistic })
+            : () => {};
+        if (startsToday) {
             setRepeating((prev) => [optimistic, ...prev]);
             markPending(tempId);
             pendingRepeatingTempIdsRef.current.push(tempId);
@@ -247,6 +255,7 @@ export function usePipelinesRepeating({
                     starts_at: payload.starts_at,
                 }).then(
                     (created) => {
+                        finishPreview();
                         pendingRepeatingTempIdsRef.current = pendingRepeatingTempIdsRef.current.filter(
                             (t) => t !== tempId,
                         );
@@ -262,6 +271,7 @@ export function usePipelinesRepeating({
                         }
                     },
                     (err) => {
+                        finishPreview();
                         pendingRepeatingTempIdsRef.current = pendingRepeatingTempIdsRef.current.filter(
                             (t) => t !== tempId,
                         );
@@ -277,6 +287,7 @@ export function usePipelinesRepeating({
                     },
                 ),
             onUndo: () => {
+                finishPreview();
                 pendingRepeatingTempIdsRef.current = pendingRepeatingTempIdsRef.current.filter((t) => t !== tempId);
                 setRepeating((prev) => prev.filter((r) => r.id !== tempId));
                 clearPending(tempId);
@@ -352,14 +363,18 @@ export function usePipelinesRepeating({
                       keywords.length > 0 &&
                       matchesChecklistSearch(
                           keywords,
-                          repeatingPipelineSearchFields(withProjectName(item), import.meta.env.VITE_TIMEZONE),
+                          repeatingPipelineSearchFields(
+                              withProjectName(item),
+                              import.meta.env.VITE_TIMEZONE || 'UTC',
+                              getEmployeeById,
+                          ),
                       ),
                   new Set(pendingRepeatingTempIdsRef.current),
               )
             : repeating;
         const visible = matching.filter((item) => !projectIdsBeingRemoved.has(item.project.id)).map(withProjectName);
         return sortNewestFirst(visible, filters.order);
-    }, [search.query, matchingRepeating, repeating, projectIdsBeingRemoved, projects, filters.order]);
+    }, [search.query, matchingRepeating, repeating, projectIdsBeingRemoved, projects, filters.order, getEmployeeById]);
 
     const submitSearch = search.searchNow;
     const searchRepeating = useCallback((term: string) => submitSearch(term, repeating), [submitSearch, repeating]);

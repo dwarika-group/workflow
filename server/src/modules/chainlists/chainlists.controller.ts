@@ -7,19 +7,15 @@ import { emitChainlistProjectEvent } from 'modules/chainlists/chainlists.socket'
 import { resolveChainlistFile } from 'util/storage.util';
 import { sendStoredFile } from 'util/file.util';
 import type {
-    ProjectParam,
     ProjectBlueprintParam,
     FormUploadBlueprintParam,
-    RowAttachmentParam,
     TaskParam,
     TaskAttachmentParam,
     FormAttachmentFileParam,
     TaskAttachmentFileParam,
-    AttachmentRemoveQuery,
     TaskResolveBody,
     TaskChooseDoerBody,
     TaskRemarksBody,
-    ProjectFormSettingUpdateBody,
     PublicRowCreateBody,
 } from './chainlists.validation';
 import {
@@ -27,9 +23,7 @@ import {
     checkFormEntryLimit,
     addTimelineRow,
     uploadPublicFormFiles,
-    setProjectFormSetting,
-    emitFormSettingChange,
-    removeRowAttachment,
+    removeFormAttachment,
     resolveTaskSubmission,
     assignTaskDoer,
     updateTaskRemarks,
@@ -84,30 +78,13 @@ export const uploadPublicFormFilesController = async (req: Request, res: Respons
         .send();
 };
 
-export const updateProjectFormSetting = async (req: Request, res: Response) => {
-    const { project_id } = req.params as unknown as ProjectParam;
-    const { blueprint_id, ...settings } = req.body as ProjectFormSettingUpdateBody;
-    const { project, blueprint_id: targetBlueprintId } = await setProjectFormSetting(
-        project_id,
-        settings,
-        req.isWrite,
-        req.user!.id,
-        blueprint_id ?? null,
-    );
-    await emitFormSettingChange(project_id, targetBlueprintId, req.user!.id);
-    if (targetBlueprintId === project.blueprint.id) {
-        const { broadcastProjectUpdate } = await import('modules/pipelines/projects/projects.service');
-        await broadcastProjectUpdate(project_id);
+export const removeFormAttachmentController = async (req: Request, res: Response) => {
+    const { project_id, blueprint_id, type, filename } = req.params as unknown as FormAttachmentFileParam;
+    const rows = await removeFormAttachment(project_id, blueprint_id, type, filename);
+    for (const row of rows) {
+        void emitChainlistProjectEvent(project_id, 'chainlists:timeline:row:modify', { project_id, blueprint_id, row });
     }
-    return sendSuccess(res).message('Form setting updated.').data(project).send();
-};
-
-export const removeRowAttachmentController = async (req: Request, res: Response) => {
-    const { row_id, type } = req.params as unknown as RowAttachmentParam;
-    const { url } = req.query as unknown as AttachmentRemoveQuery;
-    const { project_id, blueprint_id, row } = await removeRowAttachment(row_id, type, url);
-    void emitChainlistProjectEvent(project_id, 'chainlists:timeline:row:modify', { project_id, blueprint_id, row });
-    return sendSuccess(res).message('File removed.').data({ row }).send();
+    return sendSuccess(res).message('File removed.').data({ rows }).send();
 };
 
 export const resolveTask = async (req: Request, res: Response) => {
@@ -164,9 +141,8 @@ export const addTaskAttachmentsController = async (req: Request, res: Response) 
 };
 
 export const removeTaskAttachmentController = async (req: Request, res: Response) => {
-    const { task_id, type } = req.params as unknown as TaskAttachmentParam;
-    const { url } = req.query as unknown as AttachmentRemoveQuery;
-    const { project_id, task } = await removeTaskAttachment(task_id, type, url);
+    const { project_id, task_id, type, filename } = req.params as unknown as TaskAttachmentFileParam;
+    const { task } = await removeTaskAttachment(project_id, task_id, type, filename);
     void emitChainlistProjectEvent(project_id, 'chainlists:timeline:task:resolve', { project_id, tasks: [task] });
     return sendSuccess(res).message('File removed.').data({ task }).send();
 };

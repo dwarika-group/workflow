@@ -23,6 +23,9 @@ export interface StartCardSnapshot {
 const asFormDataItems = (value: Prisma.JsonValue | null | undefined): FormDataItem[] =>
     Array.isArray(value) ? (value as unknown as FormDataItem[]) : [];
 
+const numberFromFormData = (value: FormDataItem['data']): number =>
+    typeof value === 'string' ? Number(value) : Number.NaN;
+
 const mergeStartCardFormData = (
     existing: Prisma.JsonValue | null,
     incoming: Prisma.JsonValue | null,
@@ -33,9 +36,9 @@ const mergeStartCardFormData = (
         const current = byLabel.get(item.label);
 
         if (item.type === 'number') {
-            const addend = Number(item.data);
+            const addend = numberFromFormData(item.data);
             const validAddend = Number.isFinite(addend) ? addend : 0;
-            const base = current && current.type === 'number' ? Number(current.data) : 0;
+            const base = current && current.type === 'number' ? numberFromFormData(current.data) : 0;
             const validBase = Number.isFinite(base) ? base : 0;
             if (!current || current.type === 'number') {
                 byLabel.set(item.label, { ...item, data: String(validBase + validAddend) });
@@ -50,7 +53,9 @@ const mergeStartCardFormData = (
 };
 
 const negateNumberFields = (items: FormDataItem[]): FormDataItem[] =>
-    items.map((item) => (item.type === 'number' ? { ...item, data: String(-(Number(item.data) || 0)) } : item));
+    items.map((item) =>
+        item.type === 'number' ? { ...item, data: String(-(numberFromFormData(item.data) || 0)) } : item,
+    );
 
 const PARENT_TASK_SELECT = { id: true, step_id: true, link: { select: { form_data: true } } };
 type ParentTask = Prisma.ChainlistRowTaskGetPayload<{ select: typeof PARENT_TASK_SELECT }>;

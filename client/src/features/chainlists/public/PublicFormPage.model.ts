@@ -57,15 +57,3 @@ export const presentPublicForm = (result: PublicFormResult): PublicFormPresentat
     if (result.form.max_entries_reached) return { state: 'message', message: MAX_ENTRIES_MESSAGE };
     return { state: 'ready', message: null };
 };
-
-export const carriedFieldIndexes = (previous: FormFieldConfig[], next: FormFieldConfig[]): number[] =>
-    next.map((field) => previous.findIndex((prior) => prior.label === field.label && prior.type === field.type));
-
-export const isFormReshaped = (previous: FormFieldConfig[], carried: number[]): boolean =>
-    carried.length !== previous.length || carried.some((from, to) => from !== to);
-
-export const isCarriedValueValid = (field: FormFieldConfig, value: string | string[]): boolean =>
-    field.type !== 'options' ||
-    typeof value !== 'string' ||
-    value === '' ||
-    (field.options ?? []).map(String).includes(value);

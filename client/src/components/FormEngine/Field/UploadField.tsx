@@ -76,6 +76,7 @@ export function UploadField({
                         {uploading ? <CircularProgress size={20} /> : icon}
                         <Typography variant="caption" sx={{ textAlign: 'center', color: 'text.secondary' }}>
                             {field.label}
+                            {field.required && ' *'}
                         </Typography>
                     </Box>
                 )}

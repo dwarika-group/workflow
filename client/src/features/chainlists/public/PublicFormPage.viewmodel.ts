@@ -11,16 +11,9 @@ import {
     formPasswordHeaders,
     isValidFormPassword,
 } from 'features/chainlists/shared/utility/formPassword';
-import {
-    INCORRECT_PASSWORD,
-    carriedFieldIndexes,
-    isCarriedValueValid,
-    isFormReshaped,
-    isPasswordRejection,
-    presentPublicForm,
-    publicFormNamesOf,
-} from './PublicFormPage.model';
+import { INCORRECT_PASSWORD, isPasswordRejection, presentPublicForm, publicFormNamesOf } from './PublicFormPage.model';
 import type { PublicFormData, PublicFormNames, PublicFormResult, StateMessage } from './PublicFormPage.model';
+import { carriedFieldIndexes, hasFormSchemaChanged, isCarriedValueValid } from 'components/FormEngine/formSchema';
 
 type FieldValue = string | string[];
 type LoadState = 'ready' | 'message' | 'password';
@@ -64,10 +57,10 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         (next: PublicFormData) => {
             const previousForm = formRef.current?.form ?? [];
             const nextForm = next.form;
-            const carried = carriedFieldIndexes(previousForm, nextForm);
             formRef.current = next;
 
-            if (isFormReshaped(previousForm, carried)) {
+            if (hasFormSchemaChanged(previousForm, nextForm)) {
+                const carried = carriedFieldIndexes(previousForm, nextForm);
                 const keptLabels = new Set(nextForm.filter((_, i) => carried[i] !== -1).map((field) => field.label));
                 Object.keys(pendingFilesRef.current).forEach((label) => {
                     if (!keptLabels.has(label)) revokePendingFor(label);
@@ -145,13 +138,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         publicSocket.on('connect', () =>
             publicSocket.emit('join', { projectId, blueprintId, password: passwordRef.current }),
         );
-        publicSocket.on('chainlists:public-form:update', (payload: PublicFormData) =>
-            receive({ kind: 'form', form: payload }),
-        );
-        publicSocket.on('chainlists:public-form:unavailable', () => receive({ kind: 'gone' }));
-        publicSocket.on('chainlists:public-form:locked', (payload: unknown) =>
-            receive({ kind: 'locked', names: publicFormNamesOf(payload) }),
-        );
+        publicSocket.on('forms:change', receive);
         publicSocket.connect();
         return () => {
             socketRef.current = null;

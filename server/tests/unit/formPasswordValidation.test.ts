@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { iProjectFormSettingUpdate } from 'modules/chainlists/chainlists.validation';
+import { iProjectFormSettingUpdate } from 'modules/pipelines/projects/projects.validation';
 
 const body = (password?: unknown) => ({
     setting_internal_form_enabled: true,

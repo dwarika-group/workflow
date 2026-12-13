@@ -55,6 +55,12 @@ export const findBlueprints = (where: Prisma.PipelineBlueprintWhereInput, order:
         orderBy: [{ created_at: order === 'OLDEST' ? 'asc' : 'desc' }, { id: order === 'OLDEST' ? 'asc' : 'desc' }],
     });
 
+export const findBlueprintProjectNames = (blueprintIds: string[]) =>
+    prisma.pipelineProject.findMany({
+        where: { blueprint_id: { in: blueprintIds } },
+        select: { blueprint_id: true, name: true },
+    });
+
 export const findBlueprintById = (id: string): Promise<BlueprintRow | null> =>
     prisma.pipelineBlueprint.findUnique({
         where: { id },

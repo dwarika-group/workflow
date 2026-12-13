@@ -1,7 +1,13 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
-import { addTimelineRow, fetchPublicForm } from 'modules/chainlists/chainlists.service';
-import { findProjectById, upsertProjectFormSetting } from 'modules/chainlists/timeline/timeline.model';
+import {
+    addTimelineRow,
+    createRowForForm,
+    fetchPublicForm,
+    requireAuthenticatedFormEntry,
+} from 'modules/chainlists/chainlists.service';
+import { findProjectById } from 'modules/chainlists/timeline/timeline.model';
+import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { shapeProject } from 'modules/chainlists/timeline/timeline.view';
 import { createScope, createBlueprint, createProject, pickEmployees } from '../fixtures';
 
@@ -36,12 +42,14 @@ describe('form setting gates', () => {
     ])(
         'internal=$internal external=$external: each form follows only its own setting',
         async ({ internal, external }) => {
-            const { doerId, blueprintId, projectId } = await setupProject();
+            const { blueprintId, projectId } = await setupProject();
             await setFormSetting(projectId, blueprintId, internal, external);
 
-            const doerSubmission = addTimelineRow(projectId, [], blueprintId, doerId);
-            if (internal) await expect(doerSubmission).resolves.toMatchObject({ project_id: projectId });
-            else await expect(doerSubmission).rejects.toThrow(NOT_ACCEPTING);
+            const internalSubmission = requireAuthenticatedFormEntry(projectId, blueprintId, null).then((form) =>
+                createRowForForm(form, []),
+            );
+            if (internal) await expect(internalSubmission).resolves.toMatchObject({ project_id: projectId });
+            else await expect(internalSubmission).rejects.toThrow('Form is not accepting responses.');
 
             const publicSubmission = addTimelineRow(projectId, [], blueprintId);
             if (external) await expect(publicSubmission).resolves.toMatchObject({ project_id: projectId });
@@ -88,8 +96,12 @@ describe('form password setting', () => {
         expect(await withPassword(projectId, blueprintId, true, 'Open#25')).toMatchObject({
             setting_password_protect_form: 'Open#25',
         });
-        expect(await withPassword(projectId, blueprintId, true)).toMatchObject({ setting_password_protect_form: 'Open#25' });
-        expect(await withPassword(projectId, blueprintId, true, null)).toMatchObject({ setting_password_protect_form: null });
+        expect(await withPassword(projectId, blueprintId, true)).toMatchObject({
+            setting_password_protect_form: 'Open#25',
+        });
+        expect(await withPassword(projectId, blueprintId, true, null)).toMatchObject({
+            setting_password_protect_form: null,
+        });
     });
 
     it('keeps the password on its own, whether external responses are on or off', async () => {

@@ -121,6 +121,15 @@ const guides: GuideDefinition[] = [
         permission: 'TIMETABLES',
     },
     {
+        key: 'release-7',
+        title: 'Release 7',
+        description: 'Submit project forms on phones and manage response access from Pipelines.',
+        date: null,
+        file: 'release-7.md',
+        changes: 34,
+        type: 'changelog',
+    },
+    {
         key: 'release-6',
         title: 'Release 6',
         description:

@@ -42,10 +42,6 @@ export interface SpawnRowProject {
 
 export type { ProjectFormSettings };
 
-export type ProjectFormSettingInput = Omit<ProjectFormSettings, 'setting_password_protect_form'> & {
-    setting_password_protect_form?: string | null;
-};
-
 export interface ResolvedProject extends ProjectFormSettings {
     id: string;
     name: string;
@@ -66,9 +62,6 @@ interface Pagination {
 
 export interface BlueprintListResult {
     blueprints: ShapedBlueprint[];
-}
-export interface ProjectListResult {
-    projects: ShapedProject[];
 }
 export interface TimelineOptionsResult {
     blueprints: ShapedBlueprint[];
@@ -117,11 +110,6 @@ export interface CascadeFinalizeResult {
 export interface TaskFileResult {
     project_id: string;
     task: ShapedTask;
-}
-export interface RowAttachmentResult {
-    project_id: string;
-    blueprint_id: string;
-    row: ShapedRow;
 }
 export type TaskAttachment =
     { type: 'photo'; url: string } | { type: 'document'; url: string } | { type: 'location'; lat: number; lng: number };

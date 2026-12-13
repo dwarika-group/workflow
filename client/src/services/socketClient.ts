@@ -299,7 +299,11 @@ export interface ServerToClientEvents {
     'pipelines:project:remove': (data: { id: string; blueprint_id: string; has_projects: boolean }) => void;
     'chainlists:project:access:granted': (data: { project: SocketGrantedChainlistProject }) => void;
     'chainlists:project:access:revoked': (data: { id: string }) => void;
-    'chainlists:form:invalidate': (target: { projectId: string; blueprintId: string }) => void;
+    'forms:change': (
+        change:
+            | { kind: 'invalidate'; projectId: string; blueprintId: string }
+            | { kind: 'schema'; blueprint: SocketChainlistBlueprint },
+    ) => void;
     'chainlists:project:form-setting:modify': (data: {
         project_id: string;
         blueprint_id: string;

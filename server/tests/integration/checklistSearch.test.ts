@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
+import { updateTaskRemarks } from 'modules/checklists/checklists.service';
 import { PAGE_SIZE } from 'config/cache.config';
 import { fetchUnplanned, searchUnplanned } from 'modules/checklists/unplanned/unplanned.service';
 import { fetchDelegated, searchDelegated } from 'modules/checklists/delegated/delegated.service';
@@ -25,7 +26,13 @@ it('matches quoted phrases, all unquoted words, people and dates in the three Ch
         data: { doer_id: assigner.id, name: 'night shift patrol', starts_at: day, frequency: 'DAILY' },
     });
     const delegated = await prisma.checklistTask.create({
-        data: { assigner_id: assigner.id, doer_id: doer.id, planned_at: day, name: 'night shift 100% audit' },
+        data: {
+            assigner_id: assigner.id,
+            doer_id: doer.id,
+            planned_at: day,
+            name: 'night shift 100% audit',
+            priority: 'HIGH',
+        },
     });
     const other = await prisma.checklistTask.create({
         data: { assigner_id: assigner.id, doer_id: doer.id, planned_at: day, name: 'night gate shift audit' },
@@ -55,6 +62,14 @@ it('matches quoted phrases, all unquoted words, people and dates in the three Ch
     expect(ids(await searchRepeating(assigner.id, '"john doe" wednesday 2099'))).toEqual([occurrence.id]);
     expect((await searchUnplanned(doer.id, '100%')).tasks[0]).toMatchObject({ assigner_id: assigner.id });
     expect((await searchUnplanned(doer.id, '100%')).tasks[0]).not.toHaveProperty('assigner');
+
+    expect(ids(await searchDelegated(assigner.id, 'once "high priority" november 11'))).toEqual([delegated.id]);
+    expect(ids(await searchRepeating(assigner.id, 'daily november 11'))).toEqual([occurrence.id]);
+    expect(ids(await searchRepeating(assigner.id, '"check the gate"'))).toEqual([]);
+    await updateTaskRemarks(occurrence.id, assigner.id, 'Check the gate');
+    expect(ids(await searchRepeating(assigner.id, '"check the gate" daily'))).toEqual([occurrence.id]);
+    await updateTaskRemarks(occurrence.id, assigner.id, 'Gate checked');
+    expect(ids(await searchRepeating(assigner.id, '"check the gate" daily'))).toEqual([]);
 
     await expect(endRepeating(occurrence.id, assigner.id)).rejects.toMatchObject({ code: 404 });
     await expect(endRepeating(rule.id, doer.id)).rejects.toMatchObject({ code: 403 });

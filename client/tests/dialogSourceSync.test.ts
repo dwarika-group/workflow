@@ -4,7 +4,7 @@ import { stableStringify } from 'utils/stableStringify';
 import {
     isFormSettingEdited,
     rebaseFormSetting,
-} from 'features/chainlists/shared/dialog/FormSettings/FormSettingsDialog.model';
+} from 'features/pipelines/projects/dialog/FormSettings/FormSettingsDialog.model';
 
 const clean = () => false;
 const dirty = () => true;

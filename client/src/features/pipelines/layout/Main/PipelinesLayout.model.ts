@@ -80,7 +80,7 @@ export const toStepDialogPayload = (step: PipelineStep, employees: Employee[]): 
     setting_notify_doers: step.setting_notify_doers,
     setting_choose_doer: step.setting_choose_doer,
     setting_remarks: step.setting_remarks,
-    setting_form_submit: step.setting_form_submit ?? null,
+    setting_form_submit: step.setting_form_submit,
     setting_file_upload: step.setting_file_upload,
     setting_record_location: step.setting_record_location,
     setting_additional_duration: step.setting_additional_duration,
@@ -99,7 +99,7 @@ export const toLinkStepDialogPayload = (step: PipelineStep): LinkStepDialogPaylo
     linkBlueprintId: step.link_blueprint?.id ?? '',
     setting_async_mode: step.setting_async_mode,
     setting_independent_form: step.setting_independent_form,
-    setting_forward_uploads: step.setting_forward_uploads ?? false,
+    setting_forward_uploads: step.setting_forward_uploads,
     formula_data: step.formula_data,
 });
 

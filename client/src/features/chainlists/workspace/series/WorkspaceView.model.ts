@@ -1,11 +1,16 @@
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { withoutRemovedAttachments, withoutRemovedFormFiles } from 'features/chainlists/shared/utility/removedFiles';
-import { chainlistDateSearchFields } from '@shared/chainlist-search';
+import { workspaceSearchFields } from '@shared/chainlist-search';
 import { getDisabledResolutions } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import type { WorkspaceTask } from './WorkspaceView.types';
 
 export const WORKSPACE_TASK_GRID_MIN = 560;
+
+const RESOLUTION_TEXT = [
+    ['Yes', 'COMPLETED'],
+    ['No', 'CANCELLED'],
+] as const;
 
 export function sortWorkspaceTasks(tasks: WorkspaceTask[], order: 'NEWEST' | 'OLDEST'): WorkspaceTask[] {
     return [...tasks].sort((a, b) => {
@@ -20,29 +25,19 @@ export function matchesWorkspaceSearch(
     term: string,
     people: (string | null | undefined)[] = [],
 ): boolean {
-    const { duration, planned_at, setting_file_upload, attachments } = task;
-    const unit =
-        duration % 1440 === 0 && duration / 1440 <= 30
-            ? { name: 'day', minutes: 1440 }
-            : duration % 60 === 0 && duration / 60 <= 23
-              ? { name: 'hour', minutes: 60 }
-              : { name: 'minute', minutes: 1 };
-    const count = duration / unit.minutes;
-    const disabledResolutions = getDisabledResolutions(setting_file_upload, attachments.length > 0);
-    return matchesChecklistSearch(checklistSearchKeywords(term), [
-        task.serial_number,
-        ...task.form_data.flatMap(({ data }) => (Array.isArray(data) ? data : [data])),
-        task.step_name,
-        task.project_name,
-        task.blueprint_name,
-        ...chainlistDateSearchFields(planned_at, import.meta.env.VITE_TIMEZONE),
-        ...chainlistDateSearchFields(task.row_created_at, import.meta.env.VITE_TIMEZONE),
-        task.remarks,
-        people,
-        `${count} ${unit.name}${count === 1 ? '' : 's'}`,
-        disabledResolutions.includes('COMPLETED') ? null : 'Yes',
-        disabledResolutions.includes('CANCELLED') ? null : 'No',
-    ]);
+    const disabled = getDisabledResolutions(task.setting_file_upload, task.attachments.length > 0);
+    const resolutions = RESOLUTION_TEXT.filter(([, resolution]) => !disabled.includes(resolution)).map(
+        ([label]) => label,
+    );
+    return matchesChecklistSearch(
+        checklistSearchKeywords(term),
+        workspaceSearchFields(
+            { ...task, chooseDoer: task.can_choose_doer },
+            import.meta.env.VITE_TIMEZONE || 'UTC',
+            resolutions,
+            people,
+        ),
+    );
 }
 
 export const collectDescendantIds = (blueprints: ChainlistBlueprintData[], rootId: string): Set<string> => {

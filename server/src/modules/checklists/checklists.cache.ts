@@ -1,3 +1,4 @@
+import { toZonedDateKey } from 'util/timezone.util';
 import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, scanKeys, singleFlight, getCacheRevision } from 'config/cache.config';
 import { paginate } from 'util/search.util';
@@ -140,11 +141,12 @@ export const searchChecklistTasks = async <Shaped>(
         getCacheRevision(CHECKLIST_PEOPLE_SEARCH_REVISION),
         getCacheRevision(CHECKLIST_TASK_SEARCH_REVISION(employeeId)),
     ]);
-    const idsKey = SEARCH_IDS_KEY(employeeId, kind, terms, order, peopleRevision + ':' + taskRevision, taskId);
+    const today = toZonedDateKey(new Date());
+    const idsKey = SEARCH_IDS_KEY(employeeId, kind, terms, order, `${peopleRevision}:${taskRevision}:${today}`, taskId);
     return fetchCachedTaskList(
         idsKey,
         page,
-        () => findChecklistSearchIds(employeeId, kind, terms, order, taskId),
+        () => findChecklistSearchIds(employeeId, kind, terms, order, taskId, today),
         shape,
     );
 };

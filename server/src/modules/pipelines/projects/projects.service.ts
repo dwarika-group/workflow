@@ -12,18 +12,12 @@ import { REDIS_TTL, PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from './projec
 import { invalidateBlueprint } from 'modules/pipelines/blueprints/blueprints.service';
 import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
 import {
-    PROJECTS_ALL_KEY,
     PUBLIC_FORM_PROJECTS_REVISION_KEY,
     TIMELINE_PROJECT_REVISION_KEY,
-    WORKSPACE_TASK_KEY,
 } from 'modules/chainlists/timeline/timeline.constants';
-import {
-    refreshPublicForms,
-    setProjectFormSetting,
-    emitFormSettingChange,
-    syncProjectAccessOnDoerListChange,
-} from 'modules/chainlists/chainlists.service';
+import { refreshPublicForms, syncProjectAccessOnDoerListChange } from 'modules/chainlists/chainlists.service';
 import { emitToAll } from 'core/emitter';
+import { setProjectFormSetting, emitFormSettingChange } from './formSettings.service';
 import { err } from 'util/errors.util';
 import type {
     ShapedProject,
@@ -46,17 +40,14 @@ import {
     findProjectForUpdateCheck,
     findProjects,
     findProjectsByIds,
-    findTaskIdsByProject,
     updateProjectRow,
 } from './projects.model';
 import { shapeProject } from './projects.view';
 import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
 import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 
-const invalidateWorkspaceCaches = () => redis.del(WORKSPACE_REVISION_KEY);
-
 export const invalidateProject = () =>
-    redis.del(PROJECT_LIST_REVISION_KEY, PROJECTS_ALL_KEY, REMINDER_CHAINLIST_REVISION, WORKSPACE_REVISION_KEY);
+    redis.del(PROJECT_LIST_REVISION_KEY, REMINDER_CHAINLIST_REVISION, WORKSPACE_REVISION_KEY);
 
 export const broadcastProjectUpdate = async (id: string): Promise<void> => {
     await invalidateProject();
@@ -66,15 +57,17 @@ export const broadcastProjectUpdate = async (id: string): Promise<void> => {
 
 export const updateProjectFormSetting = async (
     id: string,
+    blueprintId: string,
     settings: ProjectFormSettingUpdateBody,
-): Promise<ShapedProject> => {
-    const { blueprint_id } = await setProjectFormSetting(id, settings);
+    actorId: string,
+) => {
+    const setting = await setProjectFormSetting(id, blueprintId, settings);
     const [project] = await findProjectsByIds([id]);
     if (!project) throw err('Project could not be found.', 404);
     const shaped = shapeProject(project);
     emitToAll('pipelines:project:modify', { project: shaped });
-    await emitFormSettingChange(id, blueprint_id);
-    return shaped;
+    await emitFormSettingChange(id, blueprintId, actorId);
+    return { project: shaped, setting };
 };
 
 const loadProjects = async (): Promise<ShapedProject[]> => {
@@ -161,11 +154,9 @@ export const updateProject = async (
         doer_mode,
         doer_list: { deleteMany: {}, create: doer_ids.map((doer_id) => ({ doer_id })) },
     });
-    await Promise.all([redis.del(REPEATING_LIST_REVISION_KEY, PUBLIC_FORM_PROJECTS_REVISION_KEY), invalidateProject()]);
-    const taskIds = await findTaskIdsByProject(id);
     await Promise.all([
-        invalidateWorkspaceCaches(),
-        taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
+        redis.del(REPEATING_LIST_REVISION_KEY, PUBLIC_FORM_PROJECTS_REVISION_KEY, TIMELINE_PROJECT_REVISION_KEY(id)),
+        invalidateProject(),
     ]);
     await refreshPublicForms({ projectIds: [id] });
     await syncProjectAccessOnDoerListChange(id, existing.blueprint_id, previousMode, previousList, doer_mode, doer_ids);
@@ -195,8 +186,6 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult> =>
         .map((a) => a.url);
     const formFileUrls = rows.flatMap((row) => formAttachmentUrls(row.form_data));
 
-    const taskIds = rows.flatMap((row) => row.tasks.map((t) => t.id));
-
     const affectedEmployees = await collectAnalyzeEmployeeIds(
         rows.flatMap(({ tasks }) => tasks.map((task) => ({ ...task, chosen_doer_id: task.doer_id }))),
     );
@@ -207,11 +196,7 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult> =>
     ]);
 
     const remaining = await countProjectsByBlueprint(existing.blueprint_id);
-    await Promise.all([
-        invalidateBlueprint(),
-        invalidateWorkspaceCaches(),
-        taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
-    ]);
+    await invalidateBlueprint();
     await refreshPublicForms({ projectIds: [id] });
     return {
         blueprint_id: existing.blueprint_id,

@@ -167,3 +167,30 @@ it('loads all assigned blueprints and paginates shared phrase and date searches'
     expect(timeline.blueprints[0]?.rows).toHaveLength(1);
     expect(timeline.blueprints[0]?.rows[0]?.points[0]).toMatchObject({ chosen_doer_id: employee.id });
 });
+
+it('searches completed assignments by form answers, completion date and employee details', async () => {
+    const employee = await createEmployee(scope, 'Workspace cartographer');
+    const unrelated = await createEmployee(scope, 'Workspace outsider');
+    await updateEmployee(employee.id, { designation: 'Site Planner' }, false);
+    const { id: blueprintId, steps } = await createBlueprint(scope, 'Finishing workspace', [{}], employee.id);
+    const { id: projectId } = await createProject(scope, blueprintId, 'Dockyard project');
+    const row = await createRow(projectId, blueprintId, [steps[0]!.id], () => ({
+        planned: new Date('2031-05-02T08:00:00Z'),
+        completed: new Date('2031-11-05T08:00:00Z'),
+    }));
+    await prisma.chainlistRow.update({
+        where: { id: row.id },
+        data: {
+            created_at: new Date('2031-05-02T08:00:00Z'),
+            form_data: [{ label: 'Route', type: 'text', data: 'north depot' }],
+        },
+    });
+
+    const query =
+        '"north depot" november wednesday 5 11 2031 finishing dockyard cartographer "site planner" engineering';
+    expect((await fetchWorkspaceTasks(employee.id)).tasks).toEqual([]);
+    expect((await queryWorkspaceTasks(query, employee.id)).tasks).toEqual([
+        expect.objectContaining({ row_id: row.id, completed_at: '2031-11-05T08:00:00.000Z' }),
+    ]);
+    expect((await queryWorkspaceTasks(query, unrelated.id)).tasks).toEqual([]);
+});

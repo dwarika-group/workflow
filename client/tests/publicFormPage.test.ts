@@ -1,11 +1,9 @@
+import { carriedFieldIndexes, hasFormSchemaChanged, isCarriedValueValid } from 'components/FormEngine/formSchema';
 import { describe, it, expect } from 'vitest';
 import {
     MAX_ENTRIES_MESSAGE,
     NOT_ACCEPTING_MESSAGE,
     NOT_FOUND_MESSAGE,
-    carriedFieldIndexes,
-    isCarriedValueValid,
-    isFormReshaped,
     isPasswordRejection,
     presentPublicForm,
     publicFormNamesOf,
@@ -67,30 +65,30 @@ describe('presentPublicForm', () => {
     });
 });
 
-describe('carriedFieldIndexes and isFormReshaped', () => {
+describe('carriedFieldIndexes and hasFormSchemaChanged', () => {
     const previous = [field('Name'), field('Age', 'number'), field('Notes')];
 
     it('carries every field in place when the form is unchanged', () => {
         const carried = carriedFieldIndexes(previous, [...previous]);
         expect(carried).toEqual([0, 1, 2]);
-        expect(isFormReshaped(previous, carried)).toBe(false);
+        expect(hasFormSchemaChanged(previous, [...previous])).toBe(false);
     });
 
     it('treats a new field as not carried and the form as reshaped', () => {
         const next = [...previous, field('Email')];
         const carried = carriedFieldIndexes(previous, next);
         expect(carried).toEqual([0, 1, 2, -1]);
-        expect(isFormReshaped(previous, carried)).toBe(true);
+        expect(hasFormSchemaChanged(previous, next)).toBe(true);
     });
 
     it('moves values with their fields when a field is removed or reordered', () => {
         const removed = carriedFieldIndexes(previous, [previous[0]!, previous[2]!]);
         expect(removed).toEqual([0, 2]);
-        expect(isFormReshaped(previous, removed)).toBe(true);
+        expect(hasFormSchemaChanged(previous, [previous[0]!, previous[2]!])).toBe(true);
 
         const reordered = carriedFieldIndexes(previous, [previous[2]!, previous[0]!, previous[1]!]);
         expect(reordered).toEqual([2, 0, 1]);
-        expect(isFormReshaped(previous, reordered)).toBe(true);
+        expect(hasFormSchemaChanged(previous, [previous[2]!, previous[0]!, previous[1]!])).toBe(true);
     });
 
     it('does not carry a field whose label was renamed or whose type changed', () => {
@@ -99,18 +97,26 @@ describe('carriedFieldIndexes and isFormReshaped', () => {
 
         const retyped = carriedFieldIndexes(previous, [previous[0]!, field('Age', 'text'), previous[2]!]);
         expect(retyped).toEqual([0, -1, 2]);
-        expect(isFormReshaped(previous, retyped)).toBe(true);
+        expect(hasFormSchemaChanged(previous, [previous[0]!, field('Age', 'text'), previous[2]!])).toBe(true);
     });
 
     it('carries nothing on the first load and counts a non-empty form as reshaped', () => {
         const carried = carriedFieldIndexes([], previous);
         expect(carried).toEqual([-1, -1, -1]);
-        expect(isFormReshaped([], carried)).toBe(true);
+        expect(hasFormSchemaChanged([], previous)).toBe(true);
     });
 
     it('keeps an empty form unchanged', () => {
-        expect(isFormReshaped([], carriedFieldIndexes([], []))).toBe(false);
+        expect(hasFormSchemaChanged([], [])).toBe(false);
     });
+});
+
+it('detects changed options or validation on an existing field', () => {
+    const previous: FormFieldConfig[] = [{ ...field('Colour', 'options'), options: ['Red'] }];
+    const next: FormFieldConfig[] = [{ ...previous[0]!, options: ['Blue'], required: true }];
+    expect(carriedFieldIndexes(previous, next)).toEqual([0]);
+    expect(hasFormSchemaChanged(previous, next)).toBe(true);
+    expect(isCarriedValueValid(next[0]!, 'Red')).toBe(false);
 });
 
 describe('isCarriedValueValid', () => {

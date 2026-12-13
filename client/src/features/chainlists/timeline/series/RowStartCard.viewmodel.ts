@@ -17,7 +17,7 @@ const previewFilesOf = (fields: RowFormField[]): PreviewFile[] =>
     fields
         .filter((f) => f.type === 'photos' || f.type === 'documents')
         .flatMap((field) =>
-            (Array.isArray(field.data) ? field.data : field.data ? [field.data] : []).map((url) => ({
+            (Array.isArray(field.data) ? field.data : []).map((url) => ({
                 url,
                 label: field.label,
                 type: field.type === 'documents' ? ('document' as const) : ('photo' as const),

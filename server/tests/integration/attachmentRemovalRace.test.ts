@@ -2,8 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { prisma } from 'config/database.config';
-import { removeRowAttachment, removeTaskAttachment } from 'modules/chainlists/chainlists.service';
-import { resolveChainlistFile } from 'util/storage.util';
+import { removeFormAttachment, removeTaskAttachment } from 'modules/chainlists/chainlists.service';
+import { parseChainlistFilename, resolveChainlistFile } from 'util/storage.util';
 import { createScope, pickEmployees, createBlueprint, createProject, createRow } from '../fixtures';
 
 const FILE_COUNT = 5;
@@ -52,7 +52,12 @@ describe('removing several files at once', () => {
             data: { attachments: urls.map((url) => ({ url, type: 'photo' })) },
         });
 
-        const results = await Promise.allSettled(urls.map((url) => removeTaskAttachment(taskId, 'photo', url)));
+        await expect(removeTaskAttachment(row.id, taskId, 'photo', stored[0]!.filename)).rejects.toMatchObject({
+            code: 404,
+        });
+        const results = await Promise.allSettled(
+            stored.map(({ filename }) => removeTaskAttachment(project.id, taskId, 'photo', filename)),
+        );
 
         expect(results.map((r) => r.status)).toEqual(urls.map(() => 'fulfilled'));
         const task = await prisma.chainlistRowTask.findUniqueOrThrow({ where: { id: taskId } });
@@ -76,7 +81,11 @@ describe('removing several files at once', () => {
             data: { form_data: [{ type: 'photos', label: 'Photos', data: urls }] },
         });
 
-        const results = await Promise.allSettled(urls.map((url) => removeRowAttachment(row.id, 'photo', url)));
+        await expect(removeFormAttachment(bp.id, bp.id, 'photo', stored[0]!.filename)).resolves.toEqual([]);
+        await expect(removeFormAttachment(project.id, project.id, 'photo', stored[0]!.filename)).resolves.toEqual([]);
+        const results = await Promise.allSettled(
+            stored.map(({ filename }) => removeFormAttachment(project.id, bp.id, 'photo', filename)),
+        );
 
         expect(results.map((r) => r.status)).toEqual(urls.map(() => 'fulfilled'));
         const saved = await prisma.chainlistRow.findUniqueOrThrow({ where: { id: row.id } });
@@ -100,8 +109,8 @@ describe('removing several files at once', () => {
             },
         });
 
-        await removeTaskAttachment(taskId, 'photo', removed!);
-        const again = await removeTaskAttachment(taskId, 'photo', removed!);
+        await removeTaskAttachment(project.id, taskId, 'photo', parseChainlistFilename(removed!));
+        const again = await removeTaskAttachment(project.id, taskId, 'photo', parseChainlistFilename(removed!));
 
         expect(again.task.attachments).toEqual([{ url: kept, type: 'photo' }]);
     });

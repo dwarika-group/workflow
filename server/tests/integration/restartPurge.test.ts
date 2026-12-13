@@ -1,10 +1,20 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'node:crypto';
 import { prisma } from 'config/database.config';
+import { invalidateLeave } from 'util/office.util';
+import { toZonedDateKey } from 'util/timezone.util';
 import { resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
-import { createScope, pickEmployees, createBlueprint, createProject, createRow, taskStates } from '../fixtures';
+import {
+    createScope,
+    createEmployee,
+    pickEmployees,
+    createBlueprint,
+    createProject,
+    createRow,
+    taskStates,
+} from '../fixtures';
 
 const CHAINLISTS_DIR = path.join(__dirname, '../../uploads/chainlists');
 
@@ -14,6 +24,53 @@ afterEach(async () => {
     for (const file of createdFiles.splice(0)) fs.rmSync(file, { force: true });
     await scope.cleanup();
     scope = createScope();
+});
+
+it.each(['PREVIOUS_PURGE', 'RESTART_PURGE'])('reschedules %s past leave for eligible project doers', async (action) => {
+    const employee = await createEmployee(scope, 'purge eligible');
+    const excluded = await createEmployee(scope, 'purge excluded');
+    const blueprint = await createBlueprint(
+        scope,
+        action,
+        [{ doerIds: [employee.id, excluded.id] }, { yes: action }],
+        employee.id,
+    );
+    await prisma.pipelineBlueprintStep.update({
+        where: { id: blueprint.steps[0]!.id },
+        data: {
+            settings: { updateMany: { where: { name: 'EXAMINE_TIMETABLE' }, data: { status_bool: true } } },
+        },
+    });
+    const project = await createProject(scope, blueprint.id, action);
+    await prisma.pipelineProject.update({
+        where: { id: project.id },
+        data: { doer_mode: 'BLACKLIST', doer_list: { create: { doer_id: excluded.id } } },
+    });
+    const day = new Date('2099-11-17T00:00:00Z');
+    const leave = await prisma.timetableLeave.create({
+        data: { employee_id: employee.id, date: day, status: 'LEAVE', note: 'Purge test' },
+    });
+    try {
+        await invalidateLeave(employee.id);
+        const row = await createRow(
+            project.id,
+            blueprint.id,
+            blueprint.steps.map(({ id }) => id),
+            (i) => ({
+                planned: day,
+                completed: i === 0 ? day : null,
+            }),
+        );
+        vi.setSystemTime(new Date('2099-11-17T09:00:00Z'));
+        await resolveTaskSubmission(row.tasks[1]!.id, 'COMPLETED', employee.id);
+        const [reassigned] = await taskStates(row.id);
+        expect(reassigned?.planned_at).toBeInstanceOf(Date);
+        expect(toZonedDateKey(reassigned!.planned_at!)).toBe('2099-11-18');
+    } finally {
+        vi.useRealTimers();
+        await prisma.timetableLeave.delete({ where: { id: leave.id } });
+        await invalidateLeave(employee.id);
+    }
 });
 
 describe('RESTART_PURGE', () => {

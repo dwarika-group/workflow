@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { queueFormSubmission } from 'components/Dialog/FormSubmitDialog/FormSubmitDialog.model';
+import { queueFormSubmission, uploadStagedFormFiles } from 'components/Dialog/FormSubmitDialog/FormSubmitDialog.model';
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 
 const draft = [
@@ -44,4 +44,37 @@ describe('in-app form submission undo', () => {
         expect(rollback).toHaveBeenCalledOnce();
         expect(enqueue).toHaveBeenLastCalledWith({ message: error.message, immediate: true });
     });
+});
+
+it('uploads a staged attachment only on commit and substitutes the server URL', async () => {
+    const enqueue = vi.fn((_options: EnqueueOptions) => () => {});
+    const attachment = new File(['pdf'], 'receipt.pdf');
+    const values = [{ label: 'Attachments', data: ['blob:receipt', 'https://files.example.test/other.pdf'] }];
+    const files = new Map([['blob:receipt', attachment]]);
+    const submit = vi.fn();
+    const upload = vi.fn(async () => ['https://files.example.test/receipt.pdf']);
+    const restore = vi.fn();
+    const fields = [{ type: 'documents' as const, label: 'Attachments' }];
+    queueFormSubmission(
+        enqueue,
+        values,
+        {
+            commit: async () => submit(await uploadStagedFormFiles(fields, values, files, upload)),
+        },
+        restore,
+    );
+    expect(upload).not.toHaveBeenCalled();
+    const action = enqueue.mock.calls[0]![0];
+    action.onUndo?.();
+    action.restore?.();
+    expect(restore).toHaveBeenCalledWith(values);
+    expect(upload).not.toHaveBeenCalled();
+    await action.onCommit?.();
+    expect(upload).toHaveBeenCalledWith([attachment], 'document');
+    expect(submit).toHaveBeenCalledWith([
+        {
+            label: 'Attachments',
+            data: ['https://files.example.test/receipt.pdf', 'https://files.example.test/other.pdf'],
+        },
+    ]);
 });

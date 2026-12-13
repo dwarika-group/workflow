@@ -17,6 +17,7 @@ import {
     buildExamplePayload,
     formPasswordOf,
     isFormSettingEdited,
+    isFormPasswordProtected,
     rebaseFormSetting,
 } from './FormSettingsDialog.model';
 import type { FormSettingsDialogProps } from './FormSettingsDialog.types';
@@ -95,7 +96,11 @@ export function useFormSettingsDialogViewModel({
     const handlePasswordProtectToggle = (checked: boolean) => {
         if (!canEdit) return;
         const password = checked ? generateFormPassword() : null;
-        setFormSettingDraft((prev) => ({ ...prev, setting_password_protect_form: password }));
+        setFormSettingDraft((prev) => ({
+            ...prev,
+            password_required: checked,
+            setting_password_protect_form: password,
+        }));
     };
 
     const handlePasswordChange = (value: string) => {
@@ -140,7 +145,7 @@ export function useFormSettingsDialogViewModel({
     const limitsMissing = limitsEnabled && formSettingDraft.serial_number_limit == null && !dateLimit;
 
     const password = formPasswordOf(formSettingDraft);
-    const passwordProtected = password !== null;
+    const passwordProtected = isFormPasswordProtected(formSettingDraft);
     let passwordError = '';
     if (password !== null && password !== formPasswordOf(initialFormSettingRef.current)) {
         if (!password) passwordError = FORM_PASSWORD_REQUIRED;
@@ -150,10 +155,11 @@ export function useFormSettingsDialogViewModel({
     }
     const passwordValid = !passwordError;
     const shownPassword = useFrozenWhileOpen(password ?? '', passwordProtected);
-    const passwordHeader = `${FORM_PASSWORD_HEADER}: ${shownPassword}`;
-    const displayedPasswordHeader = showPassword
-        ? passwordHeader
-        : `${FORM_PASSWORD_HEADER}: ${'•'.repeat(shownPassword.length)}`;
+    const passwordHeader = `${FORM_PASSWORD_HEADER}: ${shownPassword || '<password>'}`;
+    const displayedPasswordHeader =
+        showPassword || !shownPassword
+            ? passwordHeader
+            : `${FORM_PASSWORD_HEADER}: ${'•'.repeat(shownPassword.length)}`;
 
     const handleSave = () => onSaveSettings(formSettingDraft);
 

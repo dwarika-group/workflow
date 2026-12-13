@@ -3,6 +3,7 @@ import { toMinutes } from 'components/FormEngine/duration';
 import type { DurationUnit } from 'components/FormEngine/duration';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistFormSetting } from 'features/chainlists/shared/series/ProjectItem.types';
+import type { FormSettingDraft } from './FormSettingsDialog.types';
 import type { SettingDef } from 'components';
 
 export const FORM_SETTINGS = [
@@ -30,8 +31,10 @@ export const FORM_SETTINGS = [
 
 export type FormSettingKey = (typeof FORM_SETTINGS)[number]['key'];
 
-export const formPasswordOf = (setting: ChainlistFormSetting): string | null =>
+export const formPasswordOf = (setting: FormSettingDraft): string | null =>
     setting.setting_password_protect_form ?? null;
+
+export const isFormPasswordProtected = (setting: ChainlistFormSetting) => setting.password_required;
 
 const keepEditOrTake = <K extends keyof ChainlistFormSetting>(
     key: K,
@@ -40,29 +43,39 @@ const keepEditOrTake = <K extends keyof ChainlistFormSetting>(
     incoming: ChainlistFormSetting,
 ): ChainlistFormSetting[K] => ((draft[key] ?? null) === (previous[key] ?? null) ? incoming[key] : draft[key]);
 
-export const isFormSettingEdited = (draft: ChainlistFormSetting, baseline: ChainlistFormSetting): boolean =>
+export const isFormSettingEdited = (draft: FormSettingDraft, baseline: FormSettingDraft): boolean =>
     draft.setting_internal_form_enabled !== baseline.setting_internal_form_enabled ||
     draft.setting_external_form_enabled !== baseline.setting_external_form_enabled ||
     formPasswordOf(draft) !== formPasswordOf(baseline) ||
+    isFormPasswordProtected(draft) !== isFormPasswordProtected(baseline) ||
     (draft.serial_number_limit ?? null) !== (baseline.serial_number_limit ?? null) ||
     (draft.date_limit ?? null) !== (baseline.date_limit ?? null);
 
 export const rebaseFormSetting = (
-    draft: ChainlistFormSetting,
-    previous: ChainlistFormSetting,
-    incoming: ChainlistFormSetting,
-): ChainlistFormSetting => ({
-    setting_internal_form_enabled: keepEditOrTake('setting_internal_form_enabled', draft, previous, incoming),
-    setting_external_form_enabled: keepEditOrTake('setting_external_form_enabled', draft, previous, incoming),
-    ...(incoming.serial_number_limit !== undefined || draft.serial_number_limit !== undefined
-        ? { serial_number_limit: keepEditOrTake('serial_number_limit', draft, previous, incoming) }
-        : {}),
-    ...(incoming.date_limit !== undefined || draft.date_limit !== undefined
-        ? { date_limit: keepEditOrTake('date_limit', draft, previous, incoming) }
-        : {}),
-    setting_password_protect_form:
-        formPasswordOf(draft) === formPasswordOf(previous) ? formPasswordOf(incoming) : formPasswordOf(draft),
-});
+    draft: FormSettingDraft,
+    previous: FormSettingDraft,
+    incoming: FormSettingDraft,
+): FormSettingDraft => {
+    const password =
+        formPasswordOf(draft) !== formPasswordOf(previous) ||
+        isFormPasswordProtected(draft) !== isFormPasswordProtected(previous)
+            ? draft
+            : incoming;
+    return {
+        setting_internal_form_enabled: keepEditOrTake('setting_internal_form_enabled', draft, previous, incoming),
+        setting_external_form_enabled: keepEditOrTake('setting_external_form_enabled', draft, previous, incoming),
+        ...(incoming.serial_number_limit !== undefined || draft.serial_number_limit !== undefined
+            ? { serial_number_limit: keepEditOrTake('serial_number_limit', draft, previous, incoming) }
+            : {}),
+        ...(incoming.date_limit !== undefined || draft.date_limit !== undefined
+            ? { date_limit: keepEditOrTake('date_limit', draft, previous, incoming) }
+            : {}),
+        password_required: password.password_required,
+        ...(password.setting_password_protect_form !== undefined
+            ? { setting_password_protect_form: password.setting_password_protect_form }
+            : {}),
+    };
+};
 
 const exampleUploadFilename = (ext: string): string => {
     const random = Math.floor(Math.random() * 10 ** 13)
@@ -110,5 +123,5 @@ export const buildExamplePayload = (form: FormFieldConfig[], uploadBaseUrl: stri
 export const DEFAULT_FORM_SETTING: ChainlistFormSetting = {
     setting_internal_form_enabled: false,
     setting_external_form_enabled: false,
-    setting_password_protect_form: null,
+    password_required: false,
 };

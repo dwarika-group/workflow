@@ -15,7 +15,7 @@ Each occurrence of a repeating task has its own card and can become overdue. Com
 
 Type in the search bar at the top and press **Enter**.
 
-- The search runs on the server across all your matching tasks, not only the ones already loaded.
+- Search covers all matching tasks on the server. An open search refreshes when you reconnect.
 - It covers all tabs you have access to. Switch tabs to see the matches in each. While a search is active, the badges count the open matches.
 - Search terms can be up to 50 characters.
 - To go back to your normal lists, clear the bar with the **×** button or **Esc**.
@@ -194,7 +194,7 @@ Working with rows:
 Tap **Save**.
 
 1. A rule starting today shows a pending card. For a past start date, the app uses its saved Timetables data to preview eligible occurrences. The preview checks closed weekdays, holidays, full-day office closures and the doer’s full-day leave. Occurrences dated before today are already checked. A future start date shows no temporary card.
-2. A **30-second undo window** opens, with a countdown and an **Undo** button.
+2. A **30-second undo window** opens, with a countdown and an **Undo** button. Pending cards have disabled controls until the change saves. Undo removes temporary cards and restores existing cards.
 3. If you tap **Undo**, any previewed cards are removed from the list. The form reopens with your data filled in, so you can change it or discard it. If you have moved to another module by then, the app brings you back to Checklists first.
 4. If you dismiss the notification with its **×** button, the task is sent straight away.
 
@@ -321,7 +321,7 @@ If someone assigns you a Checklist task, you receive a separate **Task Assigned*
 
 # Chapter 8 — Real-Time Updates
 
-The Checklists section updates in real time. An incoming assignment appears in the open search if it matches the submitted term. New and restored cards follow the selected order.
+Your permitted assignments update live. An incoming assignment appears in an open search if it matches the submitted term. New and restored cards follow the selected order.
 
 | When this happens                       | What you see                                                                                                                        |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |

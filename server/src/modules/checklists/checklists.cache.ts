@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { toZonedDateKey } from 'util/timezone.util';
 import { redisRecord } from 'config/redisRecord.config';
-import { redis, jitter, scanKeys, singleFlight, getCacheRevision } from 'config/cache.config';
+import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { paginate } from 'util/search.util';
 import { checklistSearchKeywords } from 'util/checklistSearch';
 import { findChecklistSearchIds, type ChecklistSearchKind } from './checklists.search';
@@ -10,9 +11,7 @@ import {
     REDIS_TTL,
     PAGE_SIZE,
     TASK_CACHE_KEY,
-    TASK_REF_KEY,
-    TASK_BY_ASSIGNER_PATTERN,
-    TASK_BY_DOER_PATTERN,
+    TASK_REVISION_KEY,
     CHECKLIST_TASK_SEARCH_REVISION,
     CHECKLIST_PEOPLE_SEARCH_REVISION,
     SEARCH_IDS_KEY,
@@ -21,49 +20,35 @@ import { findTaskById, findTasksByIds } from './checklists.model';
 import type { TaskRow } from './checklists.model';
 import type { TaskListResult } from './checklists.types';
 
-export const cacheTask = (t: TaskRow) =>
-    Promise.all([
-        redisRecord.set(TASK_CACHE_KEY(t.assigner_id, t.doer_id, t.id), t, jitter(REDIS_TTL)),
-        redis.set(TASK_REF_KEY(t.id), `${t.assigner_id}:${t.doer_id}`, 'EX', jitter(REDIS_TTL)),
-    ]);
+const cacheTask = (task: TaskRow, revision: string | null) =>
+    redisRecord.set(TASK_CACHE_KEY(task.id, revision), task, jitter(REDIS_TTL));
 
 export const refreshTaskCache = async (id: string): Promise<TaskRow | null> => {
+    const revision = await redis.get(TASK_REVISION_KEY(id));
     const task = await findTaskById(id);
-    if (task) await cacheTask(task);
+    if (task) await cacheTask(task, revision);
     return task;
 };
 
 export const getPageTasks = async (pageIds: string[]): Promise<(TaskRow | null)[]> => {
     if (pageIds.length === 0) return [];
 
-    const refVals = await redis.mget(...pageIds.map((id) => TASK_REF_KEY(id)));
-
-    const validPairs = pageIds
-        .map((id, i) => {
-            const ref = refVals[i];
-            if (!ref) return null;
-            const [a, d] = ref.split(':') as [string, string];
-            return { idx: i, id, key: TASK_CACHE_KEY(a, d, id) };
-        })
-        .filter((p): p is { idx: number; id: string; key: string } => p !== null);
-
-    const taskVals = validPairs.length > 0 ? await redisRecord.mget(...validPairs.map((p) => p.key)) : [];
-
-    const hitMap = new Map<string, TaskRow>();
-    validPairs.forEach((p, j) => {
-        const val = taskVals[j];
-        if (val) hitMap.set(p.id, JSON.parse(val) as TaskRow);
+    const revisions = await redis.mget(...pageIds.map(TASK_REVISION_KEY));
+    const revisionById = new Map(pageIds.map((id, index) => [id, revisions[index]!]));
+    const cached = await redisRecord.mget(...pageIds.map((id) => TASK_CACHE_KEY(id, revisionById.get(id) ?? null)));
+    const tasksById = new Map<string, TaskRow>();
+    cached.forEach((value, index) => {
+        if (value) tasksById.set(pageIds[index]!, JSON.parse(value) as TaskRow);
     });
 
-    const missIds = pageIds.filter((id) => !hitMap.has(id));
-    const missMap = new Map<string, TaskRow>();
-    if (missIds.length > 0) {
-        const rows = await findTasksByIds(missIds);
-        await Promise.all(rows.map((t) => cacheTask(t)));
-        for (const t of rows) missMap.set(t.id, t);
+    const missingIds = pageIds.filter((id) => !tasksById.has(id));
+    if (missingIds.length) {
+        const rows = await findTasksByIds(missingIds);
+        await Promise.all(rows.map((row) => cacheTask(row, revisionById.get(row.id) ?? null)));
+        for (const row of rows) tasksById.set(row.id, row);
     }
 
-    const tasks = pageIds.map((id) => hitMap.get(id) ?? missMap.get(id) ?? null);
+    const tasks = pageIds.map((id) => tasksById.get(id) ?? null);
     const blueprintIds = [...new Set(tasks.flatMap((task) => (task?.repeating_id ? [task.repeating_id] : [])))];
     const blueprints = new Map((await getCachedBlueprints(blueprintIds)).map((rule) => [rule.id, rule]));
     return tasks.map((task) =>
@@ -71,20 +56,19 @@ export const getPageTasks = async (pageIds: string[]): Promise<(TaskRow | null)[
     );
 };
 
-export const dropTaskCache = (assignerId: string, doerId: string, taskId: string) =>
-    Promise.all([redis.del(TASK_CACHE_KEY(assignerId, doerId, taskId)), redis.del(TASK_REF_KEY(taskId))]);
+export async function invalidateChecklistTasks(ids: readonly string[]): Promise<void> {
+    if (!ids.length) return;
+    const revision = randomUUID();
+    const pipeline = redis.pipeline();
+    // The revision must outlive the entity cache so an expired revision cannot reveal an older value.
+    for (const id of ids) pipeline.set(TASK_REVISION_KEY(id), revision, 'EX', REDIS_TTL + 120);
+    const results = await pipeline.exec();
+    const failure = results?.find(([error]) => error)?.[0];
+    if (failure) throw failure;
+}
 
-export const dropEmployeeCache = async (employeeId: string): Promise<void> => {
-    const [, assignerKeys, doerKeys] = await Promise.all([
-        redis.del(CHECKLIST_TASK_SEARCH_REVISION(employeeId)),
-        scanKeys(TASK_BY_ASSIGNER_PATTERN(employeeId)),
-        scanKeys(TASK_BY_DOER_PATTERN(employeeId)),
-    ]);
-    const taskKeys = [...new Set([...assignerKeys, ...doerKeys])];
-    const refKeys = taskKeys.map((k) => TASK_REF_KEY(k.split(':').pop()!));
-    const all = [...taskKeys, ...refKeys];
-    if (all.length > 0) await redis.del(...all);
-};
+export const invalidateEmployeeChecklistSearch = (employeeId: string) =>
+    redis.del(CHECKLIST_TASK_SEARCH_REVISION(employeeId));
 
 const shapePage = <Shaped>(rawTasks: (TaskRow | null)[], shape: (t: TaskRow) => Shaped): Shaped[] =>
     rawTasks.map((t) => (t ? shape(t) : null)).filter((t): t is Shaped => t !== null);

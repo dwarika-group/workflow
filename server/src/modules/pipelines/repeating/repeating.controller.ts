@@ -2,7 +2,8 @@ import type { PipelineListQuery, PipelineSearchQuery } from 'modules/pipelines/p
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';
 import { emitNewRows } from 'modules/chainlists/timeline/timeline.emit';
-import { emitToAll } from 'core/emitter';
+import { emitToUsers } from 'core/emitter';
+import { emitRepeatingChange, pipelineRecipients } from '../pipelines.socket';
 import type { RepeatingParam, RepeatingCreateBody, RepeatingLimitCheckQuery } from './repeating.types';
 import {
     endRepeating,
@@ -32,7 +33,7 @@ export const searchRepeating = async (req: Request, res: Response) => {
 
 export const createRepeating = async (req: Request, res: Response) => {
     const { repeating, rowEvents, newRowEvents } = await scheduleRepeating(req.body as RepeatingCreateBody);
-    emitToAll('pipelines:repeating:create', { repeating });
+    await emitRepeatingChange('create', repeating);
     emitNewRows(rowEvents);
     emitNewRows(newRowEvents);
     return sendSuccess(res)
@@ -44,7 +45,7 @@ export const createRepeating = async (req: Request, res: Response) => {
 
 export const discontinueRepeating = async (req: Request, res: Response) => {
     const { repeating_id: id } = req.params as unknown as RepeatingParam;
-    await endRepeating(id);
-    emitToAll('pipelines:repeating:discontinue', { id });
+    const repeating = await endRepeating(id);
+    emitToUsers(await pipelineRecipients(repeating.doer_ids), 'pipelines:repeating:discontinue', { id });
     return sendSuccess(res).message('Repeating chaintask discontinued.').send();
 };

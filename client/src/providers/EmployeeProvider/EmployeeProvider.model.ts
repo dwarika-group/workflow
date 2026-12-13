@@ -1,5 +1,6 @@
 import dayjs, { isToday } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
+import { isOfficeClosed, isOnLeave, type OfficeCalendarInput } from 'utils/officeCalendar';
 
 export const isEmployeeOffDuty = (
     date: Dayjs | null,
@@ -39,3 +40,16 @@ export const RELIGIONS = {
     NONE: 'Unaffiliated',
     OTHER: 'Other',
 } as const;
+
+export function getEmployeeAvailability(
+    calendar: OfficeCalendarInput,
+    date: Dayjs,
+    employee: { id: string; start_time?: string | null; working_hours?: number | null },
+    allowOffDuty = false,
+) {
+    const day = date.toDate();
+    const officeClosed = isOfficeClosed(calendar, day);
+    const onLeave = isOnLeave(calendar, employee.id, day);
+    const offDuty = !allowOffDuty && isEmployeeOffDuty(date, employee.start_time, employee.working_hours);
+    return { officeClosed, onLeave, offDuty, unavailable: officeClosed || onLeave || offDuty };
+}

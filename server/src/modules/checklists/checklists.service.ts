@@ -15,7 +15,6 @@ import {
     UNPLANNED_LIST_REVISION_KEY,
     DELEGATED_LIST_REVISION_KEY,
     REPEATING_LIST_REVISION_KEY,
-    CHECKLIST_TASK_SEARCH_REVISION,
 } from './checklists.constants';
 import { REMINDER_CHECKLIST_TASKS_REVISION } from './reminder.constants';
 import { BLUEPRINT_IDS_KEY, BLUEPRINT_RULE_KEY } from './repeating/repeating.constants';
@@ -31,7 +30,7 @@ import {
     deleteTask,
     createSingleTask,
 } from './checklists.model';
-import { dropTaskCache, dropEmployeeCache, refreshTaskCache } from './checklists.cache';
+import { invalidateChecklistTasks, invalidateEmployeeChecklistSearch, refreshTaskCache } from './checklists.cache';
 import { updateBlueprintRemarks } from './repeating/repeating.model';
 import { shapeCreatedTask } from './checklists.view';
 import {
@@ -263,7 +262,7 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
         ...[...blueprintKeys.values()].map(({ doer, frequency }) => redis.del(BLUEPRINT_IDS_KEY(doer, frequency))),
         ...[...unplannedIds].map((id) => redis.del(UNPLANNED_LIST_REVISION_KEY(id))),
         ...[...delegatedIds].map((id) => redis.del(DELEGATED_LIST_REVISION_KEY(id))),
-        ...[...employeeIds].map((id) => dropEmployeeCache(id)),
+        ...[...employeeIds].map((id) => invalidateEmployeeChecklistSearch(id)),
         ...[...analyzeEmployeeIds].map((id) => invalidateAnalyze(id)),
         reminderDoerIds.size > 0
             ? redis.del(...[...reminderDoerIds].map(REMINDER_CHECKLIST_TASKS_REVISION))
@@ -301,9 +300,9 @@ export const completeTask = async (id: string, employeeId: string): Promise<Comp
     await Promise.all([
         redis.del(UNPLANNED_LIST_REVISION_KEY(employeeId)),
         ...(task.repeating_id ? [redis.del(REPEATING_LIST_REVISION_KEY(employeeId))] : []),
-        dropTaskCache(task.assigner_id, employeeId, id),
-        dropEmployeeCache(employeeId),
-        ...(task.assigner_id !== employeeId ? [dropEmployeeCache(task.assigner_id)] : []),
+        invalidateChecklistTasks([id]),
+        invalidateEmployeeChecklistSearch(employeeId),
+        ...(task.assigner_id !== employeeId ? [invalidateEmployeeChecklistSearch(task.assigner_id)] : []),
         invalidateAnalyze(employeeId),
         redis.del(REMINDER_CHECKLIST_TASKS_REVISION(employeeId)),
         ...(!isSelf ? [invalidateAnalyze(task.assigner_id)] : []),
@@ -322,15 +321,13 @@ const dropAssignedTaskCaches = (
         redis.del(UNPLANNED_LIST_REVISION_KEY(task.doer_id)),
         redis.del(DELEGATED_LIST_REVISION_KEY(employeeId)),
         ...(task.repeating_id ? [redis.del(REPEATING_LIST_REVISION_KEY(task.doer_id))] : []),
-        dropTaskCache(task.assigner_id, task.doer_id, id),
-        dropEmployeeCache(task.doer_id),
-        dropEmployeeCache(employeeId),
+        invalidateChecklistTasks([id]),
+        invalidateEmployeeChecklistSearch(task.doer_id),
+        invalidateEmployeeChecklistSearch(employeeId),
         invalidateAnalyze(task.doer_id),
         redis.del(REMINDER_CHECKLIST_TASKS_REVISION(task.doer_id)),
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
-
-const invalidateTaskSearch = (employeeId: string) => redis.del(CHECKLIST_TASK_SEARCH_REVISION(employeeId));
 
 export const updateTaskRemarks = async (id: string, employeeId: string, remarks: string) => {
     const { task, blueprint } = await runTransaction(async (tx) => {
@@ -350,10 +347,11 @@ export const updateTaskRemarks = async (id: string, employeeId: string, remarks:
         return { task, blueprint: null };
     });
 
+    if (!blueprint) await invalidateChecklistTasks([id]);
     await Promise.all([
         blueprint ? redis.del(BLUEPRINT_RULE_KEY(blueprint.id)) : refreshTaskCache(id),
-        invalidateTaskSearch(task.assigner_id),
-        ...(task.doer_id !== task.assigner_id ? [invalidateTaskSearch(task.doer_id)] : []),
+        invalidateEmployeeChecklistSearch(task.assigner_id),
+        ...(task.doer_id !== task.assigner_id ? [invalidateEmployeeChecklistSearch(task.doer_id)] : []),
     ]);
     return {
         assigner_id: task.assigner_id,

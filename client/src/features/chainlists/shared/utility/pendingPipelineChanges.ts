@@ -1,7 +1,12 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { ChainlistBlueprintData, ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type {
+    ChainlistBlueprintData,
+    ChainlistStep,
+    FormFieldConfig,
+} from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistFormSetting, ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 
+import type { RowFormFieldInput } from 'features/chainlists/shared/series/Task.types';
 import type { PipelineRepeatingData } from 'features/pipelines/repeating/series/RepeatingItem.types';
 
 export type PipelinePreview =
@@ -11,7 +16,17 @@ export type PipelinePreview =
     | { kind: 'project'; id: string; patch: Partial<ChainlistProjectData> | null; source?: ChainlistProjectData }
     | { kind: 'formSetting'; id: string; blueprintId: string; setting: ChainlistFormSetting }
     | { kind: 'newProject'; id: string; project: ChainlistProjectData }
-    | { kind: 'newRepeat'; id: string; repeat: PipelineRepeatingData };
+    | { kind: 'newRepeat'; id: string; repeat: PipelineRepeatingData }
+    | { kind: 'taskAction'; id: string }
+    | {
+          kind: 'formSubmission';
+          id: string;
+          projectId: string;
+          blueprintId: string;
+          createdAt: string;
+          items: RowFormFieldInput[];
+          form: FormFieldConfig[];
+      };
 
 class PipelinePreviewStore {
     private changes: { employeeId: string; previews: PipelinePreview[] }[] = [];
@@ -42,6 +57,13 @@ class PipelinePreviewStore {
 }
 
 export const pipelinePreviewStore = new PipelinePreviewStore();
+
+export function beginChainlistAction(employeeId: string | null | undefined, id: string) {
+    const inProgress = pipelinePreviewStore
+        .snapshot()
+        .some((entry) => entry.employeeId === employeeId && entry.previews.some((item) => item.id === id));
+    return inProgress ? null : pipelinePreviewStore.stage(employeeId, { kind: 'taskAction', id });
+}
 
 export function applyPipelinePreviews(
     confirmedBlueprints: ChainlistBlueprintData[],
@@ -188,7 +210,10 @@ export function useFormPipelinePreview(
         const removed =
             blueprintEdit?.patch === null ||
             previews.some((item) => item.kind === 'project' && item.id === projectId && item.patch === null);
-        return { form: blueprintEdit?.patch?.form, setting: settingEdit?.setting, removed };
+        const pendingSubmission = previews.some(
+            (item) => item.kind === 'taskAction' && item.id === `${projectId}:${blueprintId}`,
+        );
+        return { form: blueprintEdit?.patch?.form, setting: settingEdit?.setting, removed, pendingSubmission };
     }, [pending, employeeId, projectId, blueprintId]);
 }
 
@@ -200,6 +225,17 @@ export function usePipelineRepeatPreviews(employeeId: string | null) {
                 owner === employeeId
                     ? previews.flatMap((entry) => (entry.kind === 'newRepeat' ? [entry.repeat] : []))
                     : [],
+            ),
+        [changes, employeeId],
+    );
+}
+
+export function useFormSubmissionPreviews(employeeId: string | null) {
+    const changes = useSyncExternalStore(pipelinePreviewStore.subscribe, pipelinePreviewStore.snapshot);
+    return useMemo(
+        () =>
+            changes.flatMap(({ employeeId: owner, previews }) =>
+                owner === employeeId ? previews.filter((entry) => entry.kind === 'formSubmission') : [],
             ),
         [changes, employeeId],
     );

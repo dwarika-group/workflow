@@ -29,7 +29,7 @@ import {
     touchRepeating,
 } from './repeating.model';
 import { shapeRepeating } from './repeating.view';
-import { listBlueprintOptions } from 'modules/pipelines/blueprints/blueprints.service';
+import { canReadPipelineRecord } from '../pipelines.access';
 import { REPEATING_LIST_KEY, REPEATING_LIST_REVISION_KEY } from './repeating.constants';
 
 const loadRepeating = async (): Promise<ShapedRepeating[]> => {
@@ -47,11 +47,8 @@ const loadRepeating = async (): Promise<ShapedRepeating[]> => {
 };
 
 const visibleRepeating = async (isWrite: boolean, employeeId: string | null): Promise<ShapedRepeating[]> => {
-    if (isWrite) return loadRepeating();
-    const { blueprints } = await listBlueprintOptions(false, employeeId!);
-    const allowedIds = new Set(blueprints.map(({ id }) => id));
-    if (allowedIds.size === 0) return [];
-    return (await loadRepeating()).filter(({ blueprint }) => allowedIds.has(blueprint.id));
+    const rows = await loadRepeating();
+    return rows.filter((row) => canReadPipelineRecord(isWrite, employeeId, row.doer_ids));
 };
 
 export const fetchRepeating = async (
@@ -142,11 +139,12 @@ export const scheduleRepeating = async ({
     return { repeating: shapeRepeating(repeating), rowEvents, newRowEvents };
 };
 
-export const endRepeating = async (id: string): Promise<void> => {
+export const endRepeating = async (id: string): Promise<ShapedRepeating> => {
     const repeating = await findRepeatingForDiscontinue(id);
     if (!repeating) throw err('Repeating chaintask not found.', 404);
     await deleteRepeating(id);
     await redis.del(REPEATING_LIST_REVISION_KEY);
+    return shapeRepeating(repeating);
 };
 
 export const spawnDueRepeating = async () => {

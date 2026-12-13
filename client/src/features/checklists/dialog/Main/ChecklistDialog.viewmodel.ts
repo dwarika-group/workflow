@@ -2,11 +2,12 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import dayjs, { getNextAvailableDate, getPlanningDateRange } from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { useAuthContext } from 'providers/AuthProvider';
-import { useEmployeeContext, isEmployeeOffDuty } from 'providers/EmployeeProvider';
+import { useEmployeeContext, getEmployeeAvailability } from 'providers/EmployeeProvider';
 import type { Employee } from 'providers/EmployeeProvider';
 import { useContentDialogRows } from 'components';
 import type { Frequency } from 'components';
 import { useCalendarContext } from 'providers/CalendarProvider';
+import { isOfficeClosed } from 'utils/officeCalendar';
 import { flattenFieldErrors } from 'utils/fieldErrors';
 import { MAX_TASK_ASSIGNMENTS, MAX_TASK_CHARS, MIN_TASK_CHARS } from './ChecklistDialog.model';
 import type { TaskProps, TaskData, TaskInput, InitialForm } from './ChecklistDialog.types';
@@ -51,7 +52,7 @@ export function useChecklistDialogViewModel({
     const isDelegated = typeId === 3;
     const defaultDoer = !isDelegated && lockedDoer ? [lockedDoer] : [];
 
-    const { closedDates, leaveDates } = useCalendarContext();
+    const calendar = useCalendarContext();
 
     const [doer, setDoer] = useState<Employee[]>(defaultDoer);
     const [doerError, setDoerError] = useState(false);
@@ -73,50 +74,44 @@ export function useChecklistDialogViewModel({
 
     const isUnavailableDate = (day: Dayjs, doers = effectiveDoers) => {
         if (isRepeating && day.isBefore(dayjs(), 'day')) return false;
-        const dateStr = day.format('YYYY-MM-DD');
-        return closedDates.has(dateStr) || doers.some((d) => leaveDates.get(dateStr)?.has(d.id));
+        return (
+            isOfficeClosed(calendar, day.toDate()) ||
+            doers.some((doer) => getEmployeeAvailability(calendar, day, doer, doer.id === user?.id).unavailable)
+        );
     };
     const today = dayjs();
     const planningRange = getPlanningDateRange(today);
     const defaultDate = (doers: Employee[]) =>
-        getNextAvailableDate(
-            today,
-            planningRange.maxDate,
-            (day) =>
-                isUnavailableDate(day, doers) ||
-                doers.some((d) => d.id !== user?.id && isEmployeeOffDuty(day, d.start_time, d.working_hours)),
-        );
+        getNextAvailableDate(today, planningRange.maxDate, (day) => isUnavailableDate(day, doers));
     const date = selectedDate === undefined ? defaultDate(effectiveDoers) : selectedDate;
 
     const onLeaveIds = useMemo(() => {
         if (!date || (isRepeating && date.isBefore(dayjs(), 'day'))) return [];
-        const dateStr = date.format('YYYY-MM-DD');
-        return effectiveDoers.filter((d) => leaveDates.get(dateStr)?.has(d.id)).map((d) => d.id);
-    }, [date, leaveDates, effectiveDoers, isRepeating]);
+        return effectiveDoers
+            .filter((doer) => getEmployeeAvailability(calendar, date, doer).onLeave)
+            .map((doer) => doer.id);
+    }, [date, calendar, effectiveDoers, isRepeating]);
 
     const offDutyIds = useMemo(() => {
         if (!date) return [];
         return effectiveDoers
-            .filter((d) => d.id !== user?.id && isEmployeeOffDuty(date, d.start_time, d.working_hours))
-            .map((d) => d.id);
-    }, [date, effectiveDoers, user?.id]);
+            .filter((doer) => getEmployeeAvailability(calendar, date, doer, doer.id === user?.id).offDuty)
+            .map((doer) => doer.id);
+    }, [date, calendar, effectiveDoers, user?.id]);
 
     const filterIds = useMemo(() => {
         if (!date) return [];
-        const dateStr = date.format('YYYY-MM-DD');
         return employees
             .filter(
-                (e) =>
-                    leaveDates.get(dateStr)?.has(e.id) ||
-                    (e.id !== user?.id && isEmployeeOffDuty(date, e.start_time, e.working_hours)),
+                (employee) => getEmployeeAvailability(calendar, date, employee, employee.id === user?.id).unavailable,
             )
-            .map((e) => e.id);
-    }, [date, employees, leaveDates, user?.id]);
+            .map((employee) => employee.id);
+    }, [date, calendar, employees, user?.id]);
 
     const isDateClosed = useMemo(() => {
         if (!date || (isRepeating && date.isBefore(dayjs(), 'day'))) return false;
-        return closedDates.has(date.format('YYYY-MM-DD'));
-    }, [date, closedDates, isRepeating]);
+        return isOfficeClosed(calendar, date.toDate());
+    }, [date, calendar, isRepeating]);
 
     const dateInRange =
         !!date?.isValid() &&

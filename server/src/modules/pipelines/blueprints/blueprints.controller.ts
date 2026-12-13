@@ -1,4 +1,4 @@
-import { FORM_CHANGE_EVENT } from 'core/socket';
+import { emitProjectChange } from 'modules/pipelines/projects/projects.service';
 import type { PipelineListQuery, PipelineSearchQuery } from 'modules/pipelines/pipelines.validation';
 import type { Request, Response } from 'express';
 import {
@@ -9,6 +9,7 @@ import {
     update,
     removeBlueprint,
     updateForm,
+    shapeAffectedProjects,
     addBlueprintStep,
     modifyBlueprintStep,
     removeBlueprintStep,
@@ -17,7 +18,16 @@ import {
     importBlueprintFamily,
 } from './blueprints.service';
 import { sendSuccess } from 'util/response.util';
-import { emitToAll } from 'core/emitter';
+import { emitChainlistProjectEvent } from 'modules/chainlists/chainlists.socket';
+import { findStepById } from './blueprints.model';
+import {
+    blueprintAudience,
+    emitBlueprintEvent,
+    emitBlueprintRemoval,
+    emitBlueprintSchema,
+    emitBlueprintStepChange,
+    emitRepeatingChange,
+} from '../pipelines.socket';
 import type {
     BlueprintParam,
     StepParam,
@@ -32,17 +42,23 @@ import type {
 } from './blueprints.types';
 import type { ShapedProject } from 'modules/pipelines/projects/projects.types';
 
-const emitAffectedBlueprints = (affectedBlueprints: ShapedBlueprint[] | undefined) => {
-    (affectedBlueprints ?? []).forEach((blueprint) => emitToAll('pipelines:blueprint:modify', { blueprint }));
+const emitAffectedBlueprints = (affectedBlueprints: ShapedBlueprint[]) =>
+    Promise.all(
+        affectedBlueprints.map((blueprint) =>
+            emitBlueprintEvent(blueprint.id, 'pipelines:blueprint:modify', { blueprint }),
+        ),
+    );
+
+const emitAffectedForms = (affectedBlueprints: ShapedBlueprint[]) =>
+    Promise.all(affectedBlueprints.map(emitBlueprintSchema));
+
+const getStepAudience = async (id: string) => {
+    const step = await findStepById(id);
+    return step && blueprintAudience(step.blueprint_id);
 };
 
-const emitAffectedForms = (affectedBlueprints: ShapedBlueprint[]) => {
-    affectedBlueprints.forEach((blueprint) => emitToAll(FORM_CHANGE_EVENT, { kind: 'schema', blueprint }));
-};
-
-const emitAffectedProjects = (affectedProjects: ShapedProject[] | undefined) => {
-    (affectedProjects ?? []).forEach((project) => emitToAll('pipelines:project:modify', { project }));
-};
+const emitAffectedProjects = (affectedProjects: ShapedProject[] | undefined) =>
+    Promise.all((affectedProjects ?? []).map((project) => emitProjectChange('modify', project)));
 
 export const list = async (req: Request, res: Response) => {
     const { page, order } = req.query as unknown as PipelineListQuery;
@@ -63,22 +79,24 @@ export const search = async (req: Request, res: Response) => {
 
 export const create = async (req: Request, res: Response) => {
     const blueprint = await createBlueprint(req.body as CreateBody);
-    emitToAll('pipelines:blueprint:create', { blueprint });
+    await emitBlueprintEvent(blueprint.id, 'pipelines:blueprint:create', { blueprint });
     return sendSuccess(res).message('Blueprint created.').data(blueprint).code(201).send();
 };
 
 export const importBlueprints = async (req: Request, res: Response) => {
     const blueprints = await importBlueprintFamily(req.body as ImportBody);
-    blueprints.forEach((blueprint) => emitToAll('pipelines:blueprint:create', { blueprint }));
+    await Promise.all(
+        blueprints.map((blueprint) => emitBlueprintEvent(blueprint.id, 'pipelines:blueprint:create', { blueprint })),
+    );
     return sendSuccess(res).message('Blueprints imported.').data({ blueprints }).code(201).send();
 };
 
 export const modify = async (req: Request, res: Response) => {
     const { blueprint_id: id } = req.params as unknown as BlueprintParam;
     const { blueprint, affectedProjects, affectedRepeating } = await update(id, req.body as UpdateBody);
-    emitToAll('pipelines:blueprint:modify', { blueprint });
-    emitAffectedProjects(affectedProjects);
-    affectedRepeating.forEach((repeating) => emitToAll('pipelines:repeating:modify', { repeating }));
+    await emitBlueprintEvent(blueprint.id, 'pipelines:blueprint:modify', { blueprint });
+    await emitAffectedProjects(affectedProjects);
+    await Promise.all(affectedRepeating.map((repeating) => emitRepeatingChange('modify', repeating)));
     return sendSuccess(res)
         .message('Blueprint updated.')
         .data({ blueprint, affectedProjects, affectedRepeating })
@@ -87,27 +105,30 @@ export const modify = async (req: Request, res: Response) => {
 
 export const remove = async (req: Request, res: Response) => {
     const { blueprint_id: id } = req.params as unknown as BlueprintParam;
+    const audience = await blueprintAudience(id);
     const { affectedBlueprints } = await removeBlueprint(id);
-    emitToAll('pipelines:blueprint:remove', { id });
-    emitAffectedBlueprints(affectedBlueprints);
+    emitBlueprintRemoval(id, audience);
+    await emitAffectedBlueprints(affectedBlueprints);
     return sendSuccess(res).message('Blueprint removed.').data({ affectedBlueprints }).send();
 };
 
 export const modifyForm = async (req: Request, res: Response) => {
     const { blueprint_id: id } = req.params as unknown as BlueprintParam;
     const blueprint = await updateForm(id, req.body as FormUpdateBody);
+    await emitAffectedProjects(await shapeAffectedProjects(id));
     return sendSuccess(res).message('Form updated.').data(blueprint).send();
 };
 
 export const addStep = async (req: Request, res: Response) => {
     const { blueprint_id: id } = req.params as unknown as BlueprintParam;
+    const previous = await blueprintAudience(id);
     const { step, tasks, affectedBlueprints, affectedProjects } = await addBlueprintStep(
         id,
         req.body as StepCreateBody,
     );
-    emitToAll('pipelines:step:create', { blueprint_id: id, step, tasks });
-    emitAffectedForms(affectedBlueprints);
-    emitAffectedProjects(affectedProjects);
+    await emitBlueprintStepChange(id, 'pipelines:step:create', { blueprint_id: id, step }, previous, tasks);
+    await emitAffectedForms(affectedBlueprints);
+    await emitAffectedProjects(affectedProjects);
     return sendSuccess(res)
         .message('Step added.')
         .data({ step, tasks, affectedBlueprints, affectedProjects })
@@ -117,23 +138,32 @@ export const addStep = async (req: Request, res: Response) => {
 
 export const modifyStep = async (req: Request, res: Response) => {
     const { step_id } = req.params as unknown as StepParam;
+    const previous = await getStepAudience(step_id);
     const { blueprint_id, step, affectedBlueprints, affectedProjects } = await modifyBlueprintStep(
         step_id,
         req.body as StepCreateBody,
     );
-    emitToAll('pipelines:step:modify', { blueprint_id, step });
-    emitAffectedForms(affectedBlueprints);
-    emitAffectedProjects(affectedProjects);
+    await emitBlueprintStepChange(blueprint_id, 'pipelines:step:modify', { blueprint_id, step }, previous ?? undefined);
+    await emitAffectedForms(affectedBlueprints);
+    await emitAffectedProjects(affectedProjects);
     return sendSuccess(res).message('Step updated.').data({ step, affectedBlueprints, affectedProjects }).send();
 };
 
 export const removeStep = async (req: Request, res: Response) => {
     const { step_id } = req.params as unknown as StepParam;
+    const previous = await getStepAudience(step_id);
     const { blueprint_id, affectedBlueprints, affectedProjects, removedRows } = await removeBlueprintStep(step_id);
-    emitToAll('pipelines:step:remove', { blueprint_id, id: step_id });
-    for (const row of removedRows) emitToAll('chainlists:timeline:row:remove', row);
-    emitAffectedForms(affectedBlueprints);
-    emitAffectedProjects(affectedProjects);
+    await emitBlueprintStepChange(
+        blueprint_id,
+        'pipelines:step:remove',
+        { blueprint_id, id: step_id },
+        previous ?? undefined,
+    );
+    await Promise.all(
+        removedRows.map((row) => emitChainlistProjectEvent(row.project_id, 'chainlists:timeline:row:remove', row)),
+    );
+    await emitAffectedForms(affectedBlueprints);
+    await emitAffectedProjects(affectedProjects);
     return sendSuccess(res).message('Step removed.').data({ affectedBlueprints, affectedProjects, removedRows }).send();
 };
 
@@ -141,7 +171,7 @@ export const swapSteps = async (req: Request, res: Response) => {
     const { blueprint_id: id } = req.params as unknown as BlueprintParam;
     const { step_a_id, step_b_id } = req.body as StepSwapBody;
     const { blueprint_id, steps } = await swapBlueprintSteps(id, step_a_id, step_b_id);
-    emitToAll('pipelines:step:swap', { blueprint_id, steps });
+    await emitBlueprintEvent(blueprint_id, 'pipelines:step:swap', { blueprint_id, steps });
     return sendSuccess(res).message('Steps swapped.').data({ steps }).send();
 };
 
@@ -149,6 +179,6 @@ export const moveStep = async (req: Request, res: Response) => {
     const { blueprint_id: id } = req.params as unknown as BlueprintParam;
     const { step_a_id, step_b_id } = req.body as StepMoveBody;
     const { blueprint_id, steps } = await moveBlueprintStep(id, step_a_id, step_b_id);
-    if (steps.length > 0) emitToAll('pipelines:step:swap', { blueprint_id, steps });
+    if (steps.length > 0) await emitBlueprintEvent(blueprint_id, 'pipelines:step:swap', { blueprint_id, steps });
     return sendSuccess(res).message('Step moved.').data({ steps }).send();
 };

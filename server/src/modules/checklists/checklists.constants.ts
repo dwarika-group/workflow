@@ -8,11 +8,9 @@ export const DELEGATED_LIST_REVISION_KEY = (employeeId: string): string =>
 export const REPEATING_LIST_REVISION_KEY = (employeeId: string): string =>
     `checklists:list:repeating:${employeeId}:revision`;
 
-export const TASK_CACHE_KEY = (assignerId: string, doerId: string, taskId: string): string =>
-    `checklists:tasks:v8:${assignerId}:${doerId}:${taskId}`;
-export const TASK_REF_KEY = (taskId: string): string => `checklists:tasks:v8:ref:${taskId}`;
-export const TASK_BY_ASSIGNER_PATTERN = (assignerId: string): string => `checklists:tasks:v8:${assignerId}:*`;
-export const TASK_BY_DOER_PATTERN = (doerId: string): string => `checklists:tasks:v8:*:${doerId}:*`;
+export const TASK_CACHE_KEY = (taskId: string, revision: string | null) =>
+    `checklists:tasks:v9:${taskId}:${revision ?? 'initial'}`;
+export const TASK_REVISION_KEY = (taskId: string) => `checklists:tasks:v9:revision:${taskId}`;
 
 export const CHECKLIST_PEOPLE_SEARCH_REVISION = 'checklists:search-people:revision';
 export const SEARCH_IDS_KEY = (

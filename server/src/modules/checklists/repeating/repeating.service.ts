@@ -7,7 +7,12 @@ import {
     UNPLANNED_LIST_REVISION_KEY,
 } from 'modules/checklists/checklists.constants';
 import { BLUEPRINT_IDS_KEY, BLUEPRINT_RULE_KEY } from './repeating.constants';
-import { fetchFilteredTaskList, searchChecklistTasks, dropEmployeeCache } from 'modules/checklists/checklists.cache';
+import {
+    fetchFilteredTaskList,
+    searchChecklistTasks,
+    invalidateEmployeeChecklistSearch,
+    invalidateChecklistTasks,
+} from 'modules/checklists/checklists.cache';
 import {
     findRepeatingTaskIds,
     findBlueprintForDiscontinue,
@@ -51,20 +56,21 @@ export const searchRepeating = (
     searchChecklistTasks(employeeId, 'repeating', q, page, order, shapeRepeatingTask, taskId);
 
 export const endRepeating = async (id: string, employeeId: string): Promise<DiscontinueResult> => {
-    const rule = await runTransaction(async (tx) => {
+    const { rule, taskIds } = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, employeeId);
         const rule = await findBlueprintForDiscontinue(id, tx);
         if (!rule) throw err('Recurring task not found.', 404);
         if (rule.doer_id !== employeeId) throw err('Only the doer can discontinue.', 403);
-        await deleteBlueprintWithTasks(rule.id, rule.remarks, tx);
-        return rule;
+        const taskIds = await deleteBlueprintWithTasks(rule.id, rule.remarks, tx);
+        return { rule, taskIds };
     });
 
+    await invalidateChecklistTasks(taskIds);
     await Promise.all([
         redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id), UNPLANNED_LIST_REVISION_KEY(rule.doer_id)),
         redis.del(BLUEPRINT_IDS_KEY(rule.doer_id, rule.frequency)),
         redis.del(BLUEPRINT_RULE_KEY(rule.id)),
-        dropEmployeeCache(rule.doer_id),
+        invalidateEmployeeChecklistSearch(rule.doer_id),
         invalidateAnalyze(rule.doer_id),
         redis.del(REMINDER_CHECKLIST_TASKS_REVISION(rule.doer_id)),
     ]);

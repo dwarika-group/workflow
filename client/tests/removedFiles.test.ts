@@ -76,7 +76,14 @@ describe('removing files one after another', () => {
     it('hides each file at once and keeps every earlier one hidden', () => {
         const { queued, enqueue } = toasts();
         ['p1', 'p2', 'p3'].forEach((url) =>
-            queueFileRemoval({ url, type: 'photo', remove: () => new Promise(() => {}), enqueue }),
+            queueFileRemoval({
+                ownerId: null,
+                targetId: 'task',
+                url,
+                type: 'photo',
+                remove: () => new Promise(() => {}),
+                enqueue,
+            }),
         );
         expect(queued).toHaveLength(3);
         expect(['p1', 'p2', 'p3'].every(isFileRemoved)).toBe(true);
@@ -84,15 +91,43 @@ describe('removing files one after another', () => {
 
     it('does not queue a second removal of the same file', () => {
         const { queued, enqueue } = toasts();
-        queueFileRemoval({ url: 'p1', type: 'photo', remove: () => Promise.resolve(), enqueue });
-        queueFileRemoval({ url: 'p1', type: 'photo', remove: () => Promise.resolve(), enqueue });
+        queueFileRemoval({
+            ownerId: null,
+            targetId: 'task',
+            url: 'p1',
+            type: 'photo',
+            remove: () => Promise.resolve(),
+            enqueue,
+        });
+        queueFileRemoval({
+            ownerId: null,
+            targetId: 'task',
+            url: 'p1',
+            type: 'photo',
+            remove: () => Promise.resolve(),
+            enqueue,
+        });
         expect(queued).toHaveLength(1);
     });
 
     it('brings back only the file whose removal is undone', () => {
         const { queued, enqueue } = toasts();
-        queueFileRemoval({ url: 'p1', type: 'photo', remove: () => Promise.resolve(), enqueue });
-        queueFileRemoval({ url: 'p2', type: 'photo', remove: () => Promise.resolve(), enqueue });
+        queueFileRemoval({
+            ownerId: null,
+            targetId: 'task',
+            url: 'p1',
+            type: 'photo',
+            remove: () => Promise.resolve(),
+            enqueue,
+        });
+        queueFileRemoval({
+            ownerId: null,
+            targetId: 'task',
+            url: 'p2',
+            type: 'photo',
+            remove: () => Promise.resolve(),
+            enqueue,
+        });
         queued[0]!.onUndo!();
         expect(isFileRemoved('p1')).toBe(false);
         expect(isFileRemoved('p2')).toBe(true);
@@ -100,7 +135,14 @@ describe('removing files one after another', () => {
 
     it('keeps a file hidden after the server removes it', async () => {
         const { queued, enqueue } = toasts();
-        queueFileRemoval({ url: 'p1', type: 'photo', remove: () => Promise.resolve(), enqueue });
+        queueFileRemoval({
+            ownerId: null,
+            targetId: 'task',
+            url: 'p1',
+            type: 'photo',
+            remove: () => Promise.resolve(),
+            enqueue,
+        });
         await queued[0]!.onCommit!();
         expect(isFileRemoved('p1')).toBe(true);
         expect(queued).toHaveLength(1);
@@ -108,8 +150,22 @@ describe('removing files one after another', () => {
 
     it('brings back only the file whose removal failed and says why', async () => {
         const { queued, enqueue } = toasts();
-        queueFileRemoval({ url: 'd1', type: 'document', remove: () => Promise.reject(new Error('Offline.')), enqueue });
-        queueFileRemoval({ url: 'd2', type: 'document', remove: () => Promise.resolve(), enqueue });
+        queueFileRemoval({
+            ownerId: null,
+            targetId: 'task',
+            url: 'd1',
+            type: 'document',
+            remove: () => Promise.reject(new Error('Offline.')),
+            enqueue,
+        });
+        queueFileRemoval({
+            ownerId: null,
+            targetId: 'task',
+            url: 'd2',
+            type: 'document',
+            remove: () => Promise.resolve(),
+            enqueue,
+        });
         await queued[0]!.onCommit!();
         await flush();
         expect(isFileRemoved('d1')).toBe(false);
@@ -121,7 +177,14 @@ describe('removing files one after another', () => {
         let calls = 0;
         const stop = subscribeRemovedFiles(() => (calls += 1));
         const { enqueue } = toasts();
-        queueFileRemoval({ url: 'p9', type: 'photo', remove: () => Promise.resolve(), enqueue });
+        queueFileRemoval({
+            ownerId: null,
+            targetId: 'task',
+            url: 'p9',
+            type: 'photo',
+            remove: () => Promise.resolve(),
+            enqueue,
+        });
         restoreRemovedFile('p9');
         stop();
         expect(calls).toBe(2);

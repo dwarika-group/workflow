@@ -24,7 +24,7 @@ export const shapeProject = (p: ProjectRow) => {
     return {
         id: p.id,
         name: p.name,
-        blueprint: p.blueprint,
+        blueprint: { id: p.blueprint.id, name: p.blueprint.name },
         start_number: p.start_number,
         doer_mode: p.doer_mode,
         doer_list: p.doer_list.map(({ doer_id }) => doer_id),

@@ -1,5 +1,13 @@
-import { usePipelineRepeatPreviews } from 'features/chainlists/shared/utility/pendingPipelineChanges';
-import { nextPreviewSerial, previewRepeatingRow } from 'features/chainlists/shared/utility/repeatPreview';
+import {
+    beginChainlistAction,
+    useFormSubmissionPreviews,
+    usePipelineRepeatPreviews,
+} from 'features/chainlists/shared/utility/pendingPipelineChanges';
+import {
+    nextPreviewSerial,
+    previewFormRow,
+    previewRepeatingRow,
+} from 'features/chainlists/shared/utility/repeatPreview';
 import { projectExcludesEmployee } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { SearchFilters } from 'providers/LayoutProvider';
@@ -399,7 +407,7 @@ export function useWorkspaceViewModel({
                 dropTasks((task) => task.project_id === id);
             },
             'chainlists:project:access:granted': invalidateWorkspace,
-            'pipelines:project:remove': ({ id }) => {
+            'chainlists:project:remove': ({ id }) => {
                 invalidateWorkspace();
                 dropTasks((task) => task.project_id === id);
             },
@@ -409,10 +417,7 @@ export function useWorkspaceViewModel({
                 dropTasks((task) => task.step_id === id);
                 invalidateWorkspace();
             },
-            'pipelines:project:modify': ({ project }) => {
-                if (projectExcludesEmployee(project, employeeId)) dropTasks((task) => task.project_id === project.id);
-                invalidateWorkspace();
-            },
+            'chainlists:project:modify': invalidateWorkspace,
         },
         [blueprints, projects, employeeId, getEmployeeById, list, searchResults],
     );
@@ -420,12 +425,30 @@ export function useWorkspaceViewModel({
     const removedFiles = useRemovedFiles();
     const removedRows = useRemovedRows();
     const repeatPreviews = usePipelineRepeatPreviews(employeeId);
+    const formPreviews = useFormSubmissionPreviews(employeeId);
     const tasks = useMemo(() => {
         const blueprintById = new Map(blueprints.map((blueprint) => [blueprint.id, blueprint]));
         const projectById = new Map(projects.map((project) => [project.id, project]));
-        const temporary = repeatPreviews.flatMap((repeat): WorkspaceTask[] => {
-            const project = projectById.get(repeat.project.id);
-            const blueprint = project && blueprintById.get(project.blueprint.id);
+        const previews = [
+            ...repeatPreviews.map((repeat) => ({
+                projectId: repeat.project.id,
+                blueprintId: repeat.blueprint.id,
+                plannedAt: repeat.starts_at,
+                build: (blueprint: ChainlistBlueprintData, serial: number) =>
+                    previewRepeatingRow(repeat, blueprint, serial),
+            })),
+            ...formPreviews.map((preview) => ({
+                projectId: preview.projectId,
+                blueprintId: preview.blueprintId,
+                plannedAt: preview.createdAt,
+                build: (blueprint: ChainlistBlueprintData, serial: number) =>
+                    previewFormRow(preview.id, preview.createdAt, preview.items, preview.form, blueprint, serial),
+            })),
+        ];
+        const nextSerials = new Map<string, number>();
+        const temporary = previews.flatMap(({ projectId, blueprintId, plannedAt, build }): WorkspaceTask[] => {
+            const project = projectById.get(projectId);
+            const blueprint = blueprintById.get(blueprintId);
             const step = blueprint?.steps[0];
             if (
                 !project ||
@@ -438,19 +461,23 @@ export function useWorkspaceViewModel({
                 projectExcludesEmployee(project, employeeId)
             )
                 return [];
-            const row = previewRepeatingRow(
-                repeat,
-                blueprint,
+            const key = `${project.id}:${blueprint.id}`;
+            const serial =
+                nextSerials.get(key) ??
                 nextPreviewSerial(
                     project,
-                    (list?.tasks ?? EMPTY_TASKS).filter(({ project_id }) => project_id === project.id),
-                ),
-            );
+                    (list?.tasks ?? EMPTY_TASKS).filter(
+                        (item) => item.project_id === project.id && item.blueprint_id === blueprint.id,
+                    ),
+                    blueprint.id,
+                );
+            const row = build(blueprint, serial);
+            nextSerials.set(key, serial + 1);
             const task = {
                 id: row.points[0].id,
                 step_id: step.id,
                 step_name: step.name,
-                planned_at: new Date(new Date(repeat.starts_at).getTime() + step.duration * 60000).toISOString(),
+                planned_at: new Date(new Date(plannedAt).getTime() + step.duration * 60000).toISOString(),
                 duration: step.duration,
                 setting_file_upload: step.setting_file_upload,
                 setting_remarks: step.setting_remarks,
@@ -515,6 +542,7 @@ export function useWorkspaceViewModel({
         activeBucket,
         list,
         repeatPreviews,
+        formPreviews,
         searchPeopleFields,
         blueprints,
         projects,
@@ -552,6 +580,8 @@ export function useWorkspaceViewModel({
 
     const removeTaskWithUndo = useCallback(
         (task: WorkspaceTask, commit: () => Promise<unknown>, fallback: string) => {
+            const release = beginChainlistAction(ownerIdRef.current, task.id);
+            if (!release) return;
             const removeTask = (b: TasksBucket) => ({ ...b, tasks: b.tasks.filter((t) => t.id !== task.id) });
             const restoreTask = (b: TasksBucket) =>
                 b.tasks.some((t) => t.id === task.id) ? b : { ...b, tasks: [task, ...b.tasks] };
@@ -567,14 +597,19 @@ export function useWorkspaceViewModel({
                 message: 'Step will be updated',
                 undo: true,
                 onCommit: () =>
-                    commit().then(
-                        () => {},
-                        (error: unknown) => {
-                            restore();
-                            enqueue({ message: failureMessage(error, fallback), immediate: true });
-                        },
-                    ),
-                onUndo: restore,
+                    commit()
+                        .then(
+                            () => {},
+                            (error: unknown) => {
+                                restore();
+                                enqueue({ message: failureMessage(error, fallback), immediate: true });
+                            },
+                        )
+                        .finally(release),
+                onUndo: () => {
+                    restore();
+                    release();
+                },
             });
         },
         [searchQuery, enqueue, updateBucket],
@@ -624,11 +659,16 @@ export function useWorkspaceViewModel({
                 return;
             }
 
+            const release = beginChainlistAction(ownerIdRef.current, task.id);
+            if (!release) return;
             setPendingDoerChoices((previous) => new Map(previous).set(taskId, doerChoice));
             enqueue({
                 message: doerChoice.choice === 'EVERYONE' ? 'Doers will be assigned' : 'Doer will be assigned',
                 undo: true,
-                onUndo: () => finishDoerChoice(taskId),
+                onUndo: () => {
+                    finishDoerChoice(taskId);
+                    release();
+                },
                 onCommit: async () => {
                     try {
                         const { tasks } = await commit();
@@ -644,6 +684,7 @@ export function useWorkspaceViewModel({
                         enqueue({ message: failureMessage(error, 'Failed to assign doer'), immediate: true });
                     } finally {
                         finishDoerChoice(taskId);
+                        release();
                     }
                 },
             });
@@ -658,6 +699,8 @@ export function useWorkspaceViewModel({
             const ownerId = ownerIdRef.current;
             await enqueueStepEdit(
                 enqueue,
+                ownerId,
+                taskId,
                 'Files will be uploaded',
                 async () => {
                     const task = await ChainlistService.uploadTaskFilesGrouped(
@@ -679,9 +722,10 @@ export function useWorkspaceViewModel({
             const existing = activeBucket?.tasks.find((task) => task.id === taskId);
             const next = remarks.trim() || null;
             if (!existing || next === existing.remarks) return;
-            patchActiveTask(taskId, { remarks: next }, false);
-            enqueueStepEdit(
+            void enqueueStepEdit(
                 enqueue,
+                ownerIdRef.current,
+                taskId,
                 'Remarks will be updated',
                 async () => {
                     const task = await ChainlistService.updateTaskRemarks(existing.project_id, taskId, remarks);
@@ -689,6 +733,7 @@ export function useWorkspaceViewModel({
                 },
                 'Failed to save remarks',
                 () => patchActiveTask(taskId, { remarks: existing.remarks }, false, next),
+                () => patchActiveTask(taskId, { remarks: next }, false),
             );
         },
         [activeBucket, enqueue, patchActiveTask],
@@ -717,6 +762,8 @@ export function useWorkspaceViewModel({
             );
             if (!task || !target) return;
             queueFileRemoval({
+                ownerId: ownerIdRef.current,
+                targetId: taskId,
                 url,
                 type: target.type,
                 remove: () =>
@@ -740,6 +787,8 @@ export function useWorkspaceViewModel({
             const field = task?.form_data.find((f) => f.type === formFieldType);
             if (!task || !Array.isArray(field?.data) || !field.data.includes(url)) return;
             queueFileRemoval({
+                ownerId: ownerIdRef.current,
+                targetId: rowId,
                 url,
                 type,
                 remove: () =>

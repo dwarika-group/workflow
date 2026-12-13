@@ -57,9 +57,11 @@ export const findBlueprintForDiscontinue = (id: string, client: Client = prisma)
     });
 
 export const deleteBlueprintWithTasks = async (id: string, remarks: string | null, tx: Client) => {
+    const tasks = await tx.checklistTask.findMany({ where: { repeating_id: id }, select: { id: true } });
     await tx.checklistTask.deleteMany({ where: { repeating_id: id, completed_at: null, verified_at: null } });
     if (remarks) await tx.checklistTask.updateMany({ where: { repeating_id: id }, data: { remarks } });
     await tx.checklistTaskRepeating.delete({ where: { id } });
+    return tasks.map(({ id }) => id);
 };
 
 export const findActiveBlueprints = (

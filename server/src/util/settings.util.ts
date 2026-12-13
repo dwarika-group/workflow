@@ -318,13 +318,18 @@ const passwordDigest = (value: string): Buffer => crypto.createHash('sha256').up
 export const isFormPasswordAccepted = (expected: string | null, given: string | null): boolean =>
     expected === null || (given !== null && crypto.timingSafeEqual(passwordDigest(expected), passwordDigest(given)));
 
+export const publicFormSettings = ({ setting_password_protect_form: password, ...settings }: ProjectFormSettings) => ({
+    ...settings,
+    password_required: password !== null,
+});
+
 export const shapeFormSettings = (
     rows: readonly (ProjectSettingRow & { blueprint_id: string })[],
-): Record<string, ProjectFormSettings> => {
+): Record<string, ReturnType<typeof publicFormSettings>> => {
     const byBlueprint = new Map<string, ProjectSettingRow[]>();
     for (const row of rows) byBlueprint.set(row.blueprint_id, [...(byBlueprint.get(row.blueprint_id) ?? []), row]);
     return Object.fromEntries(
-        [...byBlueprint].map(([blueprintId, list]) => [blueprintId, readProjectFormSettings(list)]),
+        [...byBlueprint].map(([blueprintId, list]) => [blueprintId, publicFormSettings(readProjectFormSettings(list))]),
     );
 };
 

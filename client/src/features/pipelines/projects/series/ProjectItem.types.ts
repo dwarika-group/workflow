@@ -1,3 +1,14 @@
+import type { FormFieldConfig } from 'components/FormEngine';
+import type { ChainlistFormSetting } from 'features/chainlists/shared/series/ProjectItem.types';
+
+export interface ProjectFormEntry {
+    blueprint_id: string;
+    name: string;
+    form: FormFieldConfig[];
+    start_number: number | null;
+    setting: ChainlistFormSetting | null;
+}
+
 export type PipelineProjectDoerMode = 'EVERYONE' | 'WHITELIST' | 'BLACKLIST';
 
 export interface PipelineProjectData {
@@ -5,6 +16,7 @@ export interface PipelineProjectData {
     name: string;
     blueprint: { id: string; name: string };
     start_number: number | null;
+    forms?: ProjectFormEntry[];
     doer_ids: string[];
     doer_mode: PipelineProjectDoerMode;
     doer_list: string[];

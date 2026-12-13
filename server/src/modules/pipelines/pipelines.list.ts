@@ -2,9 +2,10 @@ import { getCacheRevision, jitter, REDIS_TTL, singleFlight } from 'config/cache.
 import { prisma } from 'config/database.config';
 import { redisRecord } from 'config/redisRecord.config';
 import { CHECKLIST_PEOPLE_SEARCH_REVISION } from 'modules/checklists/checklists.constants';
-import { checklistSearchKeywords, matchesChecklistSearch } from 'util/checklistSearch';
+import { checklistSearchKeywords } from 'util/checklistSearch';
 import { paginateRows } from 'util/list.util';
 import type { PipelineSearchPerson } from 'util/pipelineSearch';
+import { searchProjectedRecords } from 'util/searchProjection';
 import { encodeSearchCacheTerm } from 'util/search.util';
 
 export type PipelineOrder = 'NEWEST' | 'OLDEST';
@@ -61,20 +62,22 @@ export async function searchPipelineRows<T extends Row>({
     const rows = cached
         ? (JSON.parse(cached) as T[])
         : await singleFlight(key, async () => {
-              const rows = await load();
-              const employeeIds = ids ? [...new Set(rows.flatMap(ids))] : [];
-              const people = employeeIds.length
-                  ? await prisma.employee.findMany({
-                        where: { id: { in: employeeIds } },
-                        select: { id: true, name: true, designation: true, department: true },
-                    })
-                  : [];
-              const byId = new Map(people.map((person) => [person.id, person]));
-              const matched = rows.filter((row) =>
-                  matchesChecklistSearch(
-                      terms,
-                      fields(row, (id) => byId.get(id)),
-                  ),
+              const matched = await searchProjectedRecords(
+                  `${cacheNamespace}:${revisionKeys[0]}:${scope}`,
+                  revisions,
+                  terms,
+                  async () => {
+                      const rows = await load();
+                      const employeeIds = ids ? [...new Set(rows.flatMap(ids))] : [];
+                      const people = employeeIds.length
+                          ? await prisma.employee.findMany({
+                                where: { id: { in: employeeIds } },
+                                select: { id: true, name: true, designation: true, department: true },
+                            })
+                          : [];
+                      const byId = new Map(people.map((person) => [person.id, person]));
+                      return rows.map((record) => ({ record, fields: fields(record, (id) => byId.get(id)) }));
+                  },
               );
               await redisRecord.set(key, matched, jitter(REDIS_TTL));
               return matched;

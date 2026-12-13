@@ -1,3 +1,5 @@
+import { canReadPipelineRecord } from '../pipelines.access';
+import { shapeProjectsWithForms } from 'modules/pipelines/projects/formSettings.service';
 import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { Prisma } from '@prisma/client';
@@ -20,23 +22,21 @@ import { findRepeatingByBlueprintId } from 'modules/pipelines/repeating/repeatin
 import { shapeRepeating } from 'modules/pipelines/repeating/repeating.view';
 import type { ShapedRepeating } from 'modules/pipelines/repeating/repeating.types';
 import { REPEATING_LIST_REVISION_KEY } from 'modules/pipelines/repeating/repeating.constants';
-import { shapeProject } from 'modules/pipelines/projects/projects.view';
 import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import type { ShapedProject } from 'modules/pipelines/projects/projects.types';
 import { findByPhones } from 'modules/employees/employees.model';
-import {
-    BLUEPRINTS_LIST_KEY as CHAINLISTS_BLUEPRINTS_LIST_KEY,
-    TIMELINE_BLUEPRINT_REVISION_KEY,
-    WORKSPACE_TASK_KEY,
-} from 'modules/chainlists/timeline/timeline.constants';
-import { emitToAll } from 'core/emitter';
-import { FORM_CHANGE_EVENT } from 'core/socket';
+import { TIMELINE_BLUEPRINT_REVISION_KEY, WORKSPACE_TASK_KEY } from 'modules/chainlists/timeline/timeline.constants';
+import { emitBlueprintSchema } from '../pipelines.socket';
 import { refreshPublicForms, refreshPublicFormsForBlueprints } from 'modules/chainlists/chainlists.service';
 import { err } from 'util/errors.util';
 import { isIndependentFormStep } from 'util/settings.util';
 import type { StepPayload, BlueprintRow } from './blueprints.model';
-import { isReachable } from 'modules/chainlists/timeline/timeline.reachability';
+import {
+    buildReverseLinkGraph,
+    findReachableIds,
+    isReachable,
+} from 'modules/chainlists/timeline/timeline.reachability';
 import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
 import type {
     ShapedBlueprint,
@@ -156,7 +156,6 @@ export const invalidateBlueprint = () =>
     redis.del(
         BLUEPRINTS_LIST_KEY,
         BLUEPRINTS_LIST_REVISION_KEY,
-        CHAINLISTS_BLUEPRINTS_LIST_KEY,
         TIMELINE_BLUEPRINT_REVISION_KEY,
         WORKSPACE_REVISION_KEY,
         REMINDER_CHAINLIST_REVISION,
@@ -170,14 +169,18 @@ const invalidateWorkspaceCaches = async (): Promise<void> => {
     await redis.del(WORKSPACE_REVISION_KEY);
 };
 
-const isBlueprintDoer = (blueprint: ShapedBlueprint, employeeId: string): boolean =>
-    blueprint.steps.some((s) => s.doer_ids.includes(employeeId));
-
 const filterBlueprintsForAccess = (
     blueprints: ShapedBlueprint[],
     isWrite: boolean,
     employeeId: string | null,
-): ShapedBlueprint[] => (isWrite ? blueprints : blueprints.filter((b) => isBlueprintDoer(b, employeeId!)));
+): ShapedBlueprint[] =>
+    blueprints.filter((blueprint) =>
+        canReadPipelineRecord(
+            isWrite,
+            employeeId,
+            blueprint.steps.flatMap((step) => step.doer_ids),
+        ),
+    );
 
 const isFirstPosition = (position: number): boolean => position === 0;
 
@@ -372,11 +375,10 @@ const shapeAffectedBlueprints = async (ids: (string | null | undefined)[]): Prom
     return found.map(shapeBlueprint);
 };
 
-const shapeAffectedProjects = async (blueprintId: string): Promise<ShapedProject[]> => {
-    const projectIds = await findProjectIdsByBlueprint(blueprintId);
-    if (projectIds.length === 0) return [];
-    const rows = await findProjectsByIds(projectIds);
-    return rows.map(shapeProject);
+export const shapeAffectedProjects = async (blueprintId: string): Promise<ShapedProject[]> => {
+    const roots = findReachableIds(buildReverseLinkGraph(await findLinkEdges()), blueprintId);
+    const ids = (await Promise.all(roots.map(findProjectIdsByBlueprint))).flat();
+    return ids.length ? shapeProjectsWithForms(await findProjectsByIds([...new Set(ids)])) : [];
 };
 
 const nextRow = (form: FormField[]): number => {
@@ -735,8 +737,8 @@ export const updateForm = async (id: string, { form }: FormUpdateBody): Promise<
     }
 
     const blueprint = shapeBlueprint(await updateBlueprint(id, { form }));
-    await invalidateBlueprint();
-    emitToAll(FORM_CHANGE_EVENT, { kind: 'schema', blueprint });
+    await Promise.all([invalidateBlueprint(), invalidateProjectCaches()]);
+    await emitBlueprintSchema(blueprint);
     await refreshPublicForms({ blueprintIds: [id], schemaBlueprintIds: [id] });
     return blueprint;
 };
@@ -1048,13 +1050,13 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
         (requiresDuration) => resolveDurationFieldForm(existing.blueprint.form, requiresDuration),
     );
 
-    await invalidateProjectCaches();
     const newTargetId = type === 'LINK' ? link_blueprint_id : null;
     const linkTargetsToSync = [...new Set([existing.link_blueprint_id, newTargetId].filter((v): v is string => !!v))];
     await Promise.all(linkTargetsToSync.map((targetId) => syncLinkTargetSerialField(targetId)));
 
     await Promise.all([
         invalidateBlueprint(),
+        invalidateProjectCaches(),
         invalidateWorkspaceCaches(),
         invalidateAnalyzeForDoers(existing.doers, step.doers),
     ]);
@@ -1090,7 +1092,6 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
     const descendantFormUrls = descendantRows.flatMap((row) => formAttachmentUrls(row.form_data));
 
     await deleteStep(id);
-    await invalidateProjectCaches();
     if (descendantRows.length > 0) await deleteRowsByIds(descendantRows.map((row) => row.id));
     await Promise.all([
         deleteAllChainlistFiles(
@@ -1111,6 +1112,7 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
 
     await Promise.all([
         invalidateBlueprint(),
+        invalidateProjectCaches(),
         invalidateWorkspaceCaches(),
         existing.link_blueprint_id ? invalidateWorkspaceCaches() : Promise.resolve(),
         invalidateAnalyzeForDoers(existing.doers),

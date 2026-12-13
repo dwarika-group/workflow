@@ -1,14 +1,21 @@
 import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
+import { beginChainlistAction } from './pendingPipelineChanges';
 import { failureMessage } from 'services/apiClient';
 
 export const enqueueStepEdit = (
     enqueue: ToastContextValue['enqueue'],
+    ownerId: string | null | undefined,
+    taskId: string,
     message: string,
     commit: () => Promise<void>,
     fallback: string,
     restore?: () => void,
-) =>
-    new Promise<void>((resolve) => {
+    preview?: () => void,
+) => {
+    const release = beginChainlistAction(ownerId, taskId);
+    if (!release) return Promise.resolve();
+    preview?.();
+    return new Promise<void>((resolve) => {
         enqueue({
             message,
             undo: true,
@@ -16,6 +23,7 @@ export const enqueueStepEdit = (
                 try {
                     restore?.();
                 } finally {
+                    release();
                     resolve();
                 }
             },
@@ -26,8 +34,10 @@ export const enqueueStepEdit = (
                     restore?.();
                     enqueue({ message: failureMessage(error, fallback), immediate: true });
                 } finally {
+                    release();
                     resolve();
                 }
             },
         });
     });
+};

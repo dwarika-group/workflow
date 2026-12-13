@@ -33,7 +33,7 @@ describe('RESTART_DUPLICATE', () => {
                 project_id: project.id,
                 blueprint_id: bp.id,
                 serial_number: 1,
-                form_data: [{ type: 'photos', label: 'Photos', data: originalUrl }],
+                form_data: [{ type: 'photos', label: 'Photos', data: [originalUrl] }],
                 tasks: {
                     create: [
                         {
@@ -56,7 +56,7 @@ describe('RESTART_DUPLICATE', () => {
         });
         expect(rows).toHaveLength(2);
 
-        const urls = rows.map((r) => (r.form_data as { data: string }[])[0]!.data);
+        const urls = rows.map((r) => (r.form_data as { data: string[] }[])[0]!.data[0]!);
         expect(new Set(urls).size).toBe(2);
 
         const filenames = urls.map((u) => u.match(/([^/]+)\/show$/)![1]!);

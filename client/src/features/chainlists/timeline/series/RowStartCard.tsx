@@ -132,7 +132,7 @@ export default memo(function RowStartCard({
                         label="Preview"
                         aria-label="preview attachments"
                         onClick={openPreview}
-                        disabled={!hasAttachments || previewLoading}
+                        disabled={writeDisabled || !hasAttachments || previewLoading}
                     >
                         {previewLoading ? <CircularProgress size={18} /> : <PreviewIcon />}
                     </TooltipButton>

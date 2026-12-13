@@ -12,10 +12,10 @@ import { generateTokens } from 'util/token.util';
 import pipelines from 'modules/pipelines/pipelines.routes';
 import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
 
-const emitToAll = vi.hoisted(() => vi.fn());
+const emitToUsers = vi.hoisted(() => vi.fn());
 vi.mock('core/emitter', async (importOriginal) => ({
     ...(await importOriginal<typeof import('core/emitter')>()),
-    emitToAll,
+    emitToUsers,
 }));
 
 let scope = createScope();
@@ -243,15 +243,23 @@ describe('Pipelines lists in read mode', () => {
         expect(await redis.get(BLUEPRINTS_LIST_REVISION_KEY)).toBeNull();
         expect(await redis.get(REPEATING_LIST_REVISION_KEY)).toBeNull();
         expect(await redis.get(PROJECT_LIST_REVISION_KEY)).toBeNull();
-        expect(emitToAll).toHaveBeenCalledWith('pipelines:blueprint:modify', {
-            blueprint: expect.objectContaining({ id: blueprint.id, name: 'Updated blueprint name' }),
-        });
-        expect(emitToAll).toHaveBeenCalledWith('pipelines:repeating:modify', {
-            repeating: expect.objectContaining({
-                id: repeating.id,
-                blueprint: { id: blueprint.id, name: 'Updated blueprint name' },
-            }),
-        });
+        expect(emitToUsers).toHaveBeenCalledWith(
+            expect.arrayContaining([reader.employee.id, writer.employee.id]),
+            'pipelines:blueprint:modify',
+            {
+                blueprint: expect.objectContaining({ id: blueprint.id, name: 'Updated blueprint name' }),
+            },
+        );
+        expect(emitToUsers).toHaveBeenCalledWith(
+            expect.arrayContaining([reader.employee.id, writer.employee.id]),
+            'pipelines:repeating:modify',
+            {
+                repeating: expect.objectContaining({
+                    id: repeating.id,
+                    blueprint: { id: blueprint.id, name: 'Updated blueprint name' },
+                }),
+            },
+        );
         expect(ids(await listed(await reader.call('GET', '/blueprints/search?q=updated'), 'blueprints'))).toEqual([
             blueprint.id,
         ]);

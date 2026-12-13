@@ -1,4 +1,4 @@
-import DescriptionIcon from '@mui/icons-material/DescriptionTwoTone';
+import DynamicFormIcon from '@mui/icons-material/DynamicFormTwoTone';
 import TimelineTwoToneIcon from '@mui/icons-material/TimelineTwoTone';
 import WorkspacesTwoToneIcon from '@mui/icons-material/WorkspacesTwoTone';
 import type { SocketChainlistProject } from 'services/socketClient';
@@ -101,7 +101,7 @@ export const WORKSPACE_TAB = {
 export const FORMS_TAB = {
     id: FORMS_TAB_ID,
     label: 'Forms',
-    icon: DescriptionIcon,
+    icon: DynamicFormIcon,
     noun: 'form',
     hint: 'Search forms…',
 };
@@ -123,6 +123,6 @@ export function buildTabs(timelineTabCount: number, isDesktop: boolean, isPhone:
         hidden: position >= timelineTabCount || !isDesktop,
     }));
 
-    if (isPhone) return [WORKSPACE_TAB, FORMS_TAB, { ...TIMELINE_TAB, disabled: true }];
+    if (isPhone) return [WORKSPACE_TAB, FORMS_TAB];
     return [WORKSPACE_TAB, ...timelineTabs];
 }

@@ -1,3 +1,4 @@
+import type { ProjectFormEntry } from 'features/pipelines/projects/series/ProjectItem.types';
 import type { FormFieldConfig } from 'components/FormEngine';
 import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
 import { io, type Socket } from 'socket.io-client';
@@ -153,6 +154,7 @@ export interface SocketChainlistProject {
     name: string;
     blueprint: { id: string; name: string };
     start_number: number | null;
+    forms?: ProjectFormEntry[];
     doer_ids: string[];
     doer_mode: 'EVERYONE' | 'WHITELIST' | 'BLACKLIST';
     doer_list: string[];
@@ -165,10 +167,10 @@ export interface SocketChainlistProject {
 export interface SocketChainlistFormSetting {
     setting_internal_form_enabled: boolean;
     setting_external_form_enabled: boolean;
-    setting_password_protect_form: string | null;
+    password_required: boolean;
 }
 
-export interface SocketGrantedChainlistProject extends SocketChainlistProject {
+export interface SocketGrantedChainlistProject extends Omit<SocketChainlistProject, 'doer_ids' | 'forms'> {
     form_settings: Record<string, SocketChainlistFormSetting>;
 }
 
@@ -295,6 +297,9 @@ export interface ServerToClientEvents {
     'pipelines:step:remove': (data: { blueprint_id: string; id: string }) => void;
     'pipelines:step:swap': (data: { blueprint_id: string; steps: SocketChainlistStep[] }) => void;
     'pipelines:project:create': (data: { project: SocketChainlistProject }) => void;
+    'chainlists:project:create': (data: { project: SocketGrantedChainlistProject }) => void;
+    'chainlists:project:modify': (data: { project: SocketGrantedChainlistProject }) => void;
+    'chainlists:project:remove': (data: { id: string }) => void;
     'pipelines:project:modify': (data: { project: SocketChainlistProject }) => void;
     'pipelines:project:remove': (data: { id: string; blueprint_id: string; has_projects: boolean }) => void;
     'chainlists:project:access:granted': (data: { project: SocketGrantedChainlistProject }) => void;
@@ -309,7 +314,7 @@ export interface ServerToClientEvents {
         blueprint_id: string;
         setting_internal_form_enabled: boolean;
         setting_external_form_enabled: boolean;
-        setting_password_protect_form?: string | null;
+        password_required: boolean;
         serial_number_limit?: number | null;
         date_limit?: string | null;
     }) => void;

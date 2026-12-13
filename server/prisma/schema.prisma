@@ -940,3 +940,24 @@ model PerformanceLeaderboard {
   @@unique([employee_id, date])
   @@index([date, employee_id, points])
 }
+
+model SearchProjection {
+  id         String           @id
+  expires_at DateTime         @db.Timestamptz
+  documents  SearchDocument[]
+
+  @@index([expires_at])
+}
+
+model SearchDocument {
+  projection_id String
+  projection    SearchProjection @relation(fields: [projection_id], references: [id], onDelete: Cascade)
+  record_id     String
+  search_text   String
+  text_fields   String[]
+  exact_fields  String[]
+  record        Json
+
+  @@id([projection_id, record_id])
+  @@index([search_text(ops: raw("gin_trgm_ops"))], type: Gin)
+}

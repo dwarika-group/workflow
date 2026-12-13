@@ -8,7 +8,12 @@ import { generateTokens } from 'util/token.util';
 import { errorHandler } from 'middleware/error.middleware';
 import chainlists from 'modules/chainlists/chainlists.routes';
 import pipelines from 'modules/pipelines/pipelines.routes';
-import { addBlueprintStep, invalidateBlueprint } from 'modules/pipelines/blueprints/blueprints.service';
+import {
+    addBlueprintStep,
+    invalidateBlueprint,
+    modifyBlueprintStep,
+    removeBlueprintStep,
+} from 'modules/pipelines/blueprints/blueprints.service';
 import { invalidateProject, updateProject } from 'modules/pipelines/projects/projects.service';
 import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
@@ -156,8 +161,24 @@ it('edits form settings in Pipelines and syncs both submission paths', async () 
     await prisma.employeePermission.create({
         data: { name: 'PIPELINES', status: 'WRITE', employee_id: manager.employee.id },
     });
-    expect(await (await manager.call('GET', `${projectPath}/form/settings`)).json()).toMatchObject({
-        data: [{ blueprint_id: blueprintId, setting: { setting_internal_form_enabled: true } }],
+    expect((await manager.call('GET', `${projectPath}/form/settings`)).status).toBe(404);
+    expect(await (await manager.call('GET', '/pipelines/projects/list')).json()).toMatchObject({
+        data: {
+            projects: expect.arrayContaining([
+                expect.objectContaining({
+                    id: projectId,
+                    forms: [
+                        expect.objectContaining({
+                            blueprint_id: blueprintId,
+                            setting: expect.objectContaining({
+                                setting_internal_form_enabled: true,
+                                password_required: false,
+                            }),
+                        }),
+                    ],
+                }),
+            ]),
+        },
     });
     expect((await manager.call('PUT', target, settings)).status).toBe(200);
     expect(await (await writer.call('GET', `${chainlistPath}/show`)).json()).toMatchObject({
@@ -240,7 +261,7 @@ it('shows independent linked forms under their project in the mobile list and se
     });
     const { projectId, blueprintId } = await projectFor('catalog root', doer.employee.id);
     const linked = await createBlueprint(scope, 'catalog linked', [{}], doer.employee.id);
-    await addBlueprintStep(blueprintId, {
+    const link = {
         type: 'LINK',
         name: 'Independent form',
         link_blueprint_id: linked.id,
@@ -248,7 +269,9 @@ it('shows independent linked forms under their project in the mobile list and se
         setting_async_mode: false,
         color: null,
         formula_data: null,
-    } as never);
+    } as const;
+    const added = await addBlueprintStep(blueprintId, link as never);
+    expect(added.affectedProjects[0]?.forms.map(({ blueprint_id }) => blueprint_id)).toContain(linked.id);
     await Promise.all([invalidateBlueprint(), invalidateProject()]);
     expect(await (await doer.call('GET', '/forms/list')).json()).toMatchObject({
         data: {
@@ -260,11 +283,31 @@ it('shows independent linked forms under their project in the mobile list and se
             ]),
         },
     });
-    expect(await (await manager.call('GET', `/pipelines/projects/${projectId}/form/settings`)).json()).toMatchObject({
-        data: [
-            expect.objectContaining({ blueprint_id: blueprintId }),
-            expect.objectContaining({ blueprint_id: linked.id }),
-        ],
+    expect(await (await manager.call('GET', '/pipelines/projects/list')).json()).toMatchObject({
+        data: {
+            projects: expect.arrayContaining([
+                expect.objectContaining({
+                    id: projectId,
+                    forms: expect.arrayContaining([
+                        expect.objectContaining({ blueprint_id: blueprintId }),
+                        expect.objectContaining({ blueprint_id: linked.id }),
+                    ]),
+                }),
+            ]),
+        },
+    });
+    const shared = await modifyBlueprintStep(added.step.id, { ...link, setting_independent_form: false } as never);
+    expect(shared.affectedProjects[0]?.forms.map(({ blueprint_id }) => blueprint_id)).toEqual([blueprintId]);
+    const independent = await modifyBlueprintStep(added.step.id, link as never);
+    expect(independent.affectedProjects[0]?.forms.map(({ blueprint_id }) => blueprint_id)).toContain(linked.id);
+    const removed = await removeBlueprintStep(added.step.id);
+    expect(removed.affectedProjects[0]?.forms.map(({ blueprint_id }) => blueprint_id)).toEqual([blueprintId]);
+    expect(await (await doer.call('GET', '/forms/list')).json()).not.toMatchObject({
+        data: {
+            items: expect.arrayContaining([
+                expect.objectContaining({ blueprint: expect.objectContaining({ id: linked.id }) }),
+            ]),
+        },
     });
 });
 

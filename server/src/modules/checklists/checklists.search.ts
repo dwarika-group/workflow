@@ -7,6 +7,11 @@ export type ChecklistSearchKind = 'unplanned' | 'repeating' | 'delegated';
 
 const priorities = ['HIGH', 'MEDIUM', 'LOW'] as const;
 
+const searchDate = (column: Prisma.Sql) =>
+    TIMEZONE === 'Asia/Kolkata'
+        ? Prisma.sql`checklist_search_date((${column} AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date)`
+        : Prisma.sql`checklist_search_date((${column} AT TIME ZONE 'UTC' AT TIME ZONE ${TIMEZONE})::date)`;
+
 const matchesTerm = (term: string, today: string, kind: ChecklistSearchKind) => {
     const pattern = '%' + term.replace(/[\\%_]/g, (character) => '\\' + character) + '%';
     const matchingPriorities = priorities.filter((priority) => priority.toLowerCase().includes(term));
@@ -48,8 +53,8 @@ const matchesTerm = (term: string, today: string, kind: ChecklistSearchKind) => 
                   )})`
                 : Prisma.empty
         }
-        OR checklist_search_date((task.completed_at AT TIME ZONE 'UTC' AT TIME ZONE ${TIMEZONE})::date) LIKE ${pattern}
-        OR checklist_search_date((task.verified_at AT TIME ZONE 'UTC' AT TIME ZONE ${TIMEZONE})::date) LIKE ${pattern}
+        OR ${searchDate(Prisma.sql`task.completed_at`)} LIKE ${pattern}
+        OR ${searchDate(Prisma.sql`task.verified_at`)} LIKE ${pattern}
         ${
             matchingPriorities.length
                 ? Prisma.sql`OR task.priority IN (${Prisma.join(matchingPriorities.map((priority) => Prisma.sql`${priority}::"ChecklistPriority"`))})`

@@ -5,7 +5,8 @@ import {
 import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
-import { checklistSearchKeywords, matchesChecklistSearch } from 'util/checklistSearch';
+import { checklistSearchKeywords } from 'util/checklistSearch';
+import { searchProjectedRecords } from 'util/searchProjection';
 import {
     chainlistTimestampSearchFields,
     formResponseSearchFields,
@@ -72,13 +73,14 @@ import {
 import { shapeBlueprint, shapeProject, shapeRow, shapeTask } from './timeline.view';
 
 export const list = async (): Promise<BlueprintListResult> => {
-    const cached = await redisRecord.get(BLUEPRINTS_LIST_KEY);
+    const key = `${BLUEPRINTS_LIST_KEY}:${await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY)}`;
+    const cached = await redisRecord.get(key);
     if (cached) return { blueprints: JSON.parse(cached) as ShapedBlueprint[] };
 
-    const blueprints = await singleFlight(BLUEPRINTS_LIST_KEY, async () => {
+    const blueprints = await singleFlight(key, async () => {
         const rows = await findBlueprints({}, 'NEWEST');
         const shaped = rows.map(shapeBlueprint);
-        await redisRecord.set(BLUEPRINTS_LIST_KEY, shaped, jitter(REDIS_TTL));
+        await redisRecord.set(key, shaped, jitter(REDIS_TTL));
         return shaped;
     });
 
@@ -94,7 +96,7 @@ export const fetchTimelineOptions = async (
             getCacheRevision(PROJECT_LIST_REVISION_KEY),
             getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY),
         ]);
-        const key = `chainlists:timeline:options:access:${isWrite ? 'write' : 'read'}:${employeeId}:${projectRevision}:${blueprintRevision}`;
+        const key = `chainlists:timeline:options:access:v3:${isWrite ? 'write' : 'read'}:${employeeId}:${projectRevision}:${blueprintRevision}`;
         const cached = await redisRecord.get(key);
         if (cached) return JSON.parse(cached) as ShapedProject[];
         return singleFlight(key, async () => {
@@ -347,36 +349,34 @@ const buildTimelineRows = async (
     return { blueprints };
 };
 
-const matchesRowTerm = (
+const timelineSearchFields = (
     row: RowRow,
-    terms: readonly string[],
     steps: ReadonlyMap<string, Awaited<ReturnType<typeof findTimelineSearchSteps>>[number]>,
     people: ReadonlyMap<string, string[]>,
-): boolean =>
-    matchesChecklistSearch(terms, [
-        ...serialSearchFields(row.serial_number),
-        row.project.name,
-        row.project.blueprint.name,
-        row.blueprint.name,
-        ...formResponseSearchFields(row.form_data as FormDataEntry[] | null),
-        ...chainlistTimestampSearchFields(row.created_at, TIMEZONE),
-        ...row.tasks.flatMap((task) => {
-            const step = steps.get(task.step_id);
-            return [
-                ...chainlistTimestampSearchFields(task.planned_at, TIMEZONE),
-                ...chainlistTimestampSearchFields(task.completed_at, TIMEZONE),
-                ...chainlistTimestampSearchFields(task.cancelled_at, TIMEZONE),
-                ...formResponseSearchFields(task.link?.form_data as FormDataEntry[] | null),
-                ...(task.link?.serial_number != null ? serialSearchFields(task.link.serial_number) : []),
-                task.remarks,
-                ...(step ? stepSummarySearchFields(step) : []),
-                ...formLinkLabelSearchFields(step?.setting_form_submit),
-                task.completed_at ? ['Yes', 'Completed'] : task.cancelled_at ? ['No', 'Cancelled'] : [],
-                task.cancelled_at && !task.planned_at ? 'Skipped' : undefined,
-                ...(task.doer_id ? [task.doer_id] : (step?.doer_ids ?? [])).flatMap((id) => people.get(id) ?? []),
-            ];
-        }),
-    ]);
+) => [
+    ...serialSearchFields(row.serial_number),
+    row.project.name,
+    row.project.blueprint.name,
+    row.blueprint.name,
+    ...formResponseSearchFields(row.form_data as FormDataEntry[] | null),
+    ...chainlistTimestampSearchFields(row.created_at, TIMEZONE),
+    ...row.tasks.flatMap((task) => {
+        const step = steps.get(task.step_id);
+        return [
+            ...chainlistTimestampSearchFields(task.planned_at, TIMEZONE),
+            ...chainlistTimestampSearchFields(task.completed_at, TIMEZONE),
+            ...chainlistTimestampSearchFields(task.cancelled_at, TIMEZONE),
+            ...formResponseSearchFields(task.link?.form_data as FormDataEntry[] | null),
+            ...(task.link?.serial_number != null ? serialSearchFields(task.link.serial_number) : []),
+            task.remarks,
+            ...(step ? stepSummarySearchFields(step) : []),
+            ...formLinkLabelSearchFields(step?.setting_form_submit),
+            task.completed_at ? ['Yes', 'Completed'] : task.cancelled_at ? ['No', 'Cancelled'] : [],
+            task.cancelled_at && !task.planned_at ? 'Skipped' : undefined,
+            ...(task.doer_id ? [task.doer_id] : (step?.doer_ids ?? [])).flatMap((id) => people.get(id) ?? []),
+        ];
+    }),
+];
 
 export const queryTimelineRows = async (
     projectId: string,
@@ -407,29 +407,53 @@ export const queryTimelineRows = async (
     );
     const peopleRevision = await getCacheRevision(WORKSPACE_DOER_SEARCH_REVISION_KEY);
     return cacheTimelineRows(TIMELINE_SEARCH_KEY(listKey, term, peopleRevision), targetPage, async () => {
-        const allRows = await findTimelineRowsByProject(projectId, blueprintIds, {}, order);
-        const tasks = allRows.flatMap((row) => row.tasks);
-        const steps = await findTimelineSearchSteps([...new Set(tasks.map((task) => task.step_id))]);
-        const byStep = new Map(steps.map((step) => [step.id, step]));
-        const employeeIds = [
-            ...new Set([
-                ...tasks.flatMap((task) => (task.doer_id ? [task.doer_id] : [])),
-                ...steps.flatMap((step) => step.doer_ids),
-            ]),
-        ];
-        const employees = await findTimelineSearchEmployees(employeeIds);
-        const people = new Map(
-            employees.map(({ id, name, designation, department }) => [id, [name, designation, department]]),
+        const matching = await searchProjectedRecords(
+            `chainlists:timeline:${projectId}:${[...blueprintIds].sort().join(':')}`,
+            [blueprintRevision, projectRevision, peopleRevision],
+            term,
+            async () => {
+                const allRows = await findTimelineRowsByProject(projectId, blueprintIds);
+                const tasks = allRows.flatMap((row) => row.tasks);
+                const steps = await findTimelineSearchSteps([...new Set(tasks.map((task) => task.step_id))]);
+                const byStep = new Map(steps.map((step) => [step.id, step]));
+                const employeeIds = [
+                    ...new Set([
+                        ...tasks.flatMap((task) => (task.doer_id ? [task.doer_id] : [])),
+                        ...steps.flatMap((step) => step.doer_ids),
+                    ]),
+                ];
+                const employees = await findTimelineSearchEmployees(employeeIds);
+                const people = new Map(
+                    employees.map(({ id, name, designation, department }) => [id, [name, designation, department]]),
+                );
+                return allRows.map((row, newestIndex) => ({
+                    record: { id: row.id, blueprint_id: row.blueprint_id, newestIndex },
+                    fields: timelineSearchFields(row, byStep, people),
+                }));
+            },
         );
-        const rowsByBlueprint = new Map<string, RowRow[]>(blueprintIds.map((id) => [id, []]));
-        for (const row of allRows) {
-            if (matchesRowTerm(row, term, byStep, people)) rowsByBlueprint.get(row.blueprint_id)?.push(row);
-        }
-
-        const blueprints = blueprintIds.map((id) => {
-            const { items, pagination } = paginateRows(rowsByBlueprint.get(id) ?? [], targetPage, shapeRow);
-            return { blueprint_id: id, rows: items, pagination };
-        });
+        const direction = order === 'OLDEST' ? -1 : 1;
+        const rowsByBlueprint = new Map<string, typeof matching>(blueprintIds.map((id) => [id, []]));
+        for (const row of matching) rowsByBlueprint.get(row.blueprint_id)?.push(row);
+        const pages = blueprintIds.map((id) => ({
+            blueprint_id: id,
+            ...paginateRows(
+                (rowsByBlueprint.get(id) ?? []).sort((a, b) => direction * (a.newestIndex - b.newestIndex)),
+                targetPage,
+                (row) => row.id,
+            ),
+        }));
+        const ids = pages.flatMap(({ items }) => items);
+        const rows = ids.length ? await findTimelineRowsByProject(projectId, blueprintIds, { id: { in: ids } }) : [];
+        const byId = new Map(rows.map((row) => [row.id, shapeRow(row)]));
+        const blueprints = pages.map(({ blueprint_id, items, pagination }) => ({
+            blueprint_id,
+            rows: items.flatMap((id) => {
+                const row = byId.get(id);
+                return row ? [row] : [];
+            }),
+            pagination,
+        }));
         return { blueprints };
     });
 };

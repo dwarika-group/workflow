@@ -63,9 +63,9 @@ The message reads: "Blueprint entry limit reached."
 
 ## Form Settings
 
-**Form settings** requires **Pipelines write** access, the same permission as **Modify Project**. Open it from the project card’s options menu. It controls how the project's blueprint form can be submitted, from inside the app or from outside it.
+**Form settings** requires **Pipelines write** access, the same permission as **Modify Project**. Open the project card’s **Forms** submenu and select a blueprint. It controls how the project's blueprint form can be submitted, from inside the app or from outside it.
 
-Use the Blueprint picker in **General** when a project has several independent forms. Each form has its own settings. Share links use `/form/:project_id/:blueprint_id`.
+Select each independent form from the **Forms** submenu. Each form has its own settings. Share links use `/form/:project_id/:blueprint_id`. Changing independent form access on a Link step updates the Forms submenu on connected devices.
 
 | Toggle                         | What it does                                                                                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -82,22 +82,23 @@ About **Password Protect Responses**:
 - Turning it on fills in a random 10-character password with small letters, capital letters and numbers. Keep it or type your own.
 - Clearing the password shows "Password is required." under the box, and **Save** stays off until you enter a valid password.
 - Turning it off removes the password.
+- Save or replace a password while connected. The app does not retrieve a saved password.
 - Switching external responses off or on does not change it.
 
 When you save a change:
 
 - You see the undo toast "Form will be updated".
-- **Undo** reopens the dialog with your draft. After saving, open settings and internal and public forms update live.
+- **Undo** reopens the dialog with your draft. The project’s options menu stays disabled while its change is pending. After saving, open settings and internal and public forms update live.
 
 **General** contains the switches, limits and password. **Web hook** contains the read-only link, API URLs, password header and JSON example.
 
 | Item                                                                 | What it is                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Password**                                                         | Shown while **Password Protect Responses** is on. It starts as a random 10-character password with small letters, capital letters and numbers. You can type your own: 5 to 300 letters, numbers or symbols, with no spaces. Tap the eye icon to show or hide it, or the copy icon to copy it. |
+| **Password**                                                         | Shown while **Password Protect Responses** is on. It starts as a random 10-character password with small letters, capital letters and numbers. You can type your own: 5 to 300 letters, numbers or symbols, with no spaces. While setting a new password, use the eye icon to show or hide it, or copy it before saving. Reopen the settings to replace or disable an existing password. |
 | **Form Link**                                                        | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in, unless it is password protected. It is ideal for sharing with people outside the app.                                                            |
 | **Submission Endpoint POST**                                         | A read-only URL for the same submission, offered as a plain `POST` endpoint with no sign-in. Use it to connect the form to an external tool, script or app that should submit entries by itself.                                                                                              |
 | **Photo Upload Endpoint POST** and **Document Upload Endpoint POST** | Read-only URLs for sending files to a `photos` or `documents` field.                                                                                                                                                                                                                          |
-| **Header**                                                           | Shown while the form is password protected. The header every request must carry, in the form `X-Form-Password: <password>`, with a copy button. The eye icon on **Password** hides or shows the password here too. Copying always copies the real password.                                   |
+| **Header**                                                           | Shown while the form is password protected. The header every request must carry, in the form `X-Form-Password: <password>`, with a copy button. The header shows a placeholder for an existing password. Replace the placeholder with the password in your integration.                                   |
 | **Body JSON**                                                        | A read-only example of the data the endpoint expects. It is generated from the blueprint's current form. Copy it as a starting template for an integration.                                                                                                                                   |
 
 **Using the Submission Endpoint**
@@ -121,7 +122,7 @@ When you save a change:
 
 Search by project or blueprint name, starting number, doer name, designation, department, or date. Press **Enter** to run the search. Every term must match. Use quotes for a phrase or type a year such as `2026`.
 
-Use the arrow in the search bar to switch between **Newest** and **Oldest** by creation date in the list and search. Scroll down to load more cards.
+Use the arrow in the search bar to switch between **Newest** and **Oldest** by creation date in the list and search. Scroll down to load more cards. An open search refreshes when you reconnect.
 
 Write access is required to make changes. If you choose **Undo** after modifying a project, the dialog reopens with your submitted name, access mode, and doer selection. You can save those choices again or edit them first.
 

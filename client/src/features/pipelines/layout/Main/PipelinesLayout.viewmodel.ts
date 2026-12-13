@@ -167,6 +167,7 @@ export function usePipelinesLayoutViewModel() {
         filters.order,
         user?.id ?? null,
         page === 'PIPELINES' && tab === 'BLUEPRINTS',
+        blueprints,
         enqueue,
     );
     const blueprintSearchResults = blueprintSearch.result?.items;
@@ -223,6 +224,7 @@ export function usePipelinesLayoutViewModel() {
         filters.order,
         user?.id ?? null,
         page === 'PIPELINES' && tab === 'PROJECTS',
+        projects,
         enqueue,
     );
     const projectSearchResults = projectSearch.result?.items;
@@ -739,15 +741,8 @@ export function usePipelinesLayoutViewModel() {
             },
 
             'pipelines:project:modify': ({ project }) => {
-                const owner = ownerIdRef.current;
-                if (!hasWriteAccessRef.current && !project.doer_ids.includes(owner ?? '')) {
-                    setProjects((prev) => prev.filter((p) => p.id !== project.id));
-                    projectSearch.updateItems((items) => items.filter((p) => p.id !== project.id));
-                    if (owner) void removeCachedProject(owner, project.id);
-                    return;
-                }
-                setProjects((prev) => prev.map((p) => (p.id === project.id ? project : p)));
-                projectSearch.updateItems((items) => items.map((p) => (p.id === project.id ? project : p)));
+                setProjects((prev) => mergeById(prev, [project]));
+                projectSearch.updateItems((items) => mergeById(items, [project]));
                 if (ownerIdRef.current) void cacheProject(ownerIdRef.current, project);
             },
 

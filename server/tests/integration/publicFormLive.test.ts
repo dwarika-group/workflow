@@ -188,6 +188,7 @@ beforeAll(() => {
 afterEach(async () => {
     namespace().adapter.delAll(SOCKET_ID);
     broadcasts.length = 0;
+    await prisma.employeePermission.deleteMany({ where: { employee_id: { in: scope.employeeIds } } });
     await scope.cleanup();
     scope = createScope();
 });
@@ -539,7 +540,15 @@ describe('password protected forms', () => {
     });
 
     it('tells only the people who can see the project about a new password', async () => {
-        const { doerId, projectId, blueprintId } = await setupProject();
+        const doer = await createEmployee(scope, 'form password doer');
+        await prisma.employeePermission.create({
+            data: { employee_id: doer.id, name: 'CHAINLISTS', status: 'READ' },
+        });
+        const blueprint = await createBlueprint(scope, 'form password blueprint', [{}], doer.id);
+        const project = await createProject(scope, blueprint.id, 'form password project');
+        const { id: doerId } = doer;
+        const { id: blueprintId } = blueprint;
+        const { id: projectId } = project;
         const outsider = await createEmployee(scope, 'form password outsider');
         await upsertProjectFormSetting(projectId, blueprintId, {
             ...settings(true, true),
@@ -558,8 +567,13 @@ describe('password protected forms', () => {
         expect(sent).toHaveLength(1);
         expect(sent[0]).toMatchObject({
             event: 'chainlists:project:form-setting:modify',
-            data: { project_id: projectId, blueprint_id: blueprintId, setting_password_protect_form: PASSWORD },
+            data: {
+                project_id: projectId,
+                blueprint_id: blueprintId,
+                password_required: true,
+            },
         });
+        expect(sent[0]!.data).not.toHaveProperty('setting_password_protect_form');
         expect(sent[0]!.rooms).toContain(`user:${doerId}`);
         expect(sent[0]!.rooms).not.toContain(`user:${outsider.id}`);
     });

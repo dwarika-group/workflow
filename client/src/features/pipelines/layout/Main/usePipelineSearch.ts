@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { failureMessage } from 'services/apiClient';
 import { jsonEqual, mergeById, type PaginationMeta } from 'utils/pagination';
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
@@ -11,11 +12,18 @@ export function usePipelineSearch<T extends { id: string }>(
     order: Order,
     ownerId: string | null,
     active: boolean,
+    source: T[],
     enqueue: (options: EnqueueOptions) => void,
 ) {
+    const reconnectTick = useSocketReconnectTick();
     const [query, submit] = useState('');
     const [result, setResult] = useState<{ items: T[]; pagination: PaginationMeta } | null>(null);
     const baseline = useRef(new Map<string, T>());
+    const latestSource = useRef(source);
+    useEffect(() => {
+        latestSource.current = source;
+    }, [source]);
+    const lastReconnect = useRef(reconnectTick);
     const request = useRef<{ updates: ((items: T[]) => T[])[] } | null>(null);
 
     const load = useCallback(
@@ -54,12 +62,16 @@ export function usePipelineSearch<T extends { id: string }>(
     );
 
     useEffect(() => {
+        if (lastReconnect.current !== reconnectTick) {
+            lastReconnect.current = reconnectTick;
+            baseline.current = new Map(latestSource.current.map((item) => [item.id, item]));
+        }
         setResult(null);
         if (active && query && ownerId) void load(1, query);
         return () => {
             request.current = null;
         };
-    }, [active, load, ownerId, query]);
+    }, [active, load, ownerId, query, reconnectTick]);
 
     const seedSource = useCallback((items: T[]) => {
         for (const item of items) {

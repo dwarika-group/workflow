@@ -5,8 +5,8 @@ import { UNPLANNED_LIST_REVISION_KEY, DELEGATED_LIST_REVISION_KEY } from 'module
 import {
     fetchFilteredTaskList,
     searchChecklistTasks,
-    dropTaskCache,
-    dropEmployeeCache,
+    invalidateChecklistTasks,
+    invalidateEmployeeChecklistSearch,
     refreshTaskCache,
 } from 'modules/checklists/checklists.cache';
 import { findTaskById, findTaskBasic, updateTask } from 'modules/checklists/checklists.model';
@@ -65,9 +65,9 @@ export const verifyTask = async (id: string, employeeId: string): Promise<Verify
     await Promise.all([
         redis.del(DELEGATED_LIST_REVISION_KEY(employeeId)),
         redis.del(UNPLANNED_LIST_REVISION_KEY(task.doer_id)),
-        dropTaskCache(task.assigner_id, task.doer_id, id),
-        dropEmployeeCache(employeeId),
-        dropEmployeeCache(task.doer_id),
+        invalidateChecklistTasks([id]),
+        invalidateEmployeeChecklistSearch(employeeId),
+        invalidateEmployeeChecklistSearch(task.doer_id),
         invalidateAnalyze(task.doer_id),
         redis.del(REMINDER_CHECKLIST_TASKS_REVISION(task.doer_id)),
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
@@ -105,9 +105,9 @@ export const requestRevision = async (
 
     await Promise.all([
         redis.del(UNPLANNED_LIST_REVISION_KEY(task.doer_id)),
-        dropTaskCache(task.assigner_id, task.doer_id, id),
-        dropEmployeeCache(task.doer_id),
-        dropEmployeeCache(employeeId),
+        invalidateChecklistTasks([id]),
+        invalidateEmployeeChecklistSearch(task.doer_id),
+        invalidateEmployeeChecklistSearch(employeeId),
         invalidateAnalyze(task.doer_id),
         redis.del(REMINDER_CHECKLIST_TASKS_REVISION(task.doer_id)),
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),

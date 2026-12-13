@@ -1,24 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { useToastContext } from 'providers/ToastProvider';
 import { validateFillField, defaultValue } from 'components/FormEngine';
 import type { FieldValue } from 'components/FormEngine';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { FormSubmitFieldsProps } from './FormSubmitDialog.types';
-import { failureMessage } from 'services/apiClient';
 import { getPrefilledValue } from 'features/chainlists/shared/utility/formPrefill';
 import { carriedFieldIndexes, isCarriedValueValid } from 'components/FormEngine/formSchema';
 
 export function useFormSubmitDialogViewModel({
-    uploadFiles,
     form,
     initialData,
+    initialFiles,
     prefill,
     onSave,
-}: Pick<FormSubmitFieldsProps, 'uploadFiles' | 'form' | 'initialData' | 'prefill' | 'onSave'>) {
-    const { enqueue } = useToastContext();
+}: Pick<FormSubmitFieldsProps, 'form' | 'initialData' | 'initialFiles' | 'prefill' | 'onSave'>) {
     const [values, setValues] = useState<FieldValue[]>([]);
     const [errors, setErrors] = useState<string[]>([]);
-    const [saving, setSaving] = useState(false);
     const savingRef = useRef(false);
     const prevFormRef = useRef<FormFieldConfig[] | null>(null);
     const pendingFilesRef = useRef<Record<string, Map<string, File>>>({});
@@ -37,7 +33,16 @@ export function useFormSubmitDialogViewModel({
             setValues(
                 form.map((field) => {
                     const restored = initialData?.find((d) => d.label === field.label);
-                    return restored?.data ?? getPrefilledValue(field, prefill) ?? defaultValue(field);
+                    if (!Array.isArray(restored?.data) || !initialFiles?.size)
+                        return restored?.data ?? getPrefilledValue(field, prefill) ?? defaultValue(field);
+                    const pending = (pendingFilesRef.current[field.label] ??= new Map());
+                    return restored.data.map((url) => {
+                        const file = initialFiles.get(url);
+                        if (!file) return url;
+                        const freshUrl = URL.createObjectURL(file);
+                        pending.set(freshUrl, file);
+                        return freshUrl;
+                    });
                 }),
             );
             setErrors(form.map(() => ''));
@@ -66,6 +71,7 @@ export function useFormSubmitDialogViewModel({
     useEffect(
         () => () => {
             Object.keys(pendingFilesRef.current).forEach(revokePendingFor);
+            prevFormRef.current = null;
         },
         [],
     );
@@ -111,7 +117,7 @@ export function useFormSubmitDialogViewModel({
         setErrors((prev) => prev.map((e, i) => (i === index ? message : e)));
     };
 
-    const handleSave = async () => {
+    const handleSave = () => {
         if (savingRef.current || form.length === 0) return;
         const newErrors = form.map((field, i) => validateFillField(field, values[i]));
         if (newErrors.some((e) => e !== '')) {
@@ -120,45 +126,18 @@ export function useFormSubmitDialogViewModel({
         }
 
         savingRef.current = true;
-        setSaving(true);
-        let errorMessage = 'Failed to upload files';
+        const items = form.map((field, i) => ({ label: field.label, data: values[i] }));
+        const files = new Map(Object.values(pendingFilesRef.current).flatMap((entries) => [...entries]));
         try {
-            const resolvedValues = await Promise.all(
-                form.map(async (field, index) => {
-                    const current = values[index];
-                    if (!Array.isArray(current)) return current;
-                    const map = pendingFilesRef.current[field.label];
-                    if (!map || map.size === 0) return current;
-
-                    const isDocument = field.type === 'documents';
-                    const type = isDocument ? 'document' : 'photo';
-                    const pendingUrls = current.filter((u) => map.has(u));
-                    const files = pendingUrls.map((u) => map.get(u)!);
-                    const uploadedUrls = await uploadFiles(files, type);
-                    let cursor = 0;
-                    return current.map((u) => (map.has(u) ? uploadedUrls[cursor++]! : u));
-                }),
-            );
-            form.forEach((field) => revokePendingFor(field.label));
-            setValues(resolvedValues);
-            errorMessage = 'Failed to submit form';
-            await onSave(form.map((field, i) => ({ label: field.label, data: resolvedValues[i] })));
-        } catch (error) {
-            enqueue({
-                message: failureMessage(error, errorMessage),
-                immediate: true,
-            });
+            onSave(items, files);
         } finally {
             savingRef.current = false;
-            setSaving(false);
         }
     };
 
     return {
         values,
         errors,
-        uploading: form.map(() => saving),
-        saving,
         handleChange,
         handleFilesAdd,
         handleFileRemove,

@@ -1,4 +1,3 @@
-import { projectExcludesEmployee } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuthContext, useHasWriteAccess } from 'providers/AuthProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -7,8 +6,8 @@ import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { mergeById } from 'utils/pagination';
 import { failureMessage } from 'services/apiClient';
-import { invalidateFormsCache, readFormsCache, writeFormsCache } from './FormsView.cache';
-import { fetchForms } from './FormsView.service';
+import { readFormsCache, writeFormsCache } from './FormsView.cache';
+import { fetchForms, reloadFormsPages } from './FormsView.service';
 import type { FormsPage } from './FormsView.types';
 
 export function useFormsViewModel(active: boolean, order: SearchFilters['order']) {
@@ -22,6 +21,7 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
     const socketRevision = useSocketReconnectTick();
     const [snapshot, setSnapshot] = useState<{ key: string; result: FormsPage } | null>(null);
     const request = useRef<symbol | null>(null);
+    const latestSnapshot = useRef(snapshot);
     const key = `${ownerId ?? ''}:${cacheKey}:${query}`;
     const result = snapshot?.key === key ? snapshot.result : null;
 
@@ -32,76 +32,94 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
         else setQuery(q);
     };
 
-    const load = useCallback(
-        async (page: number, previous: FormsPage | null, token: symbol) => {
-            try {
-                const response = await fetchForms(order, page, query);
-                if (request.current !== token) return;
-                const next = {
-                    ...response,
-                    items: page === 1 ? response.items : mergeById(previous?.items ?? [], response.items),
-                };
-                setSnapshot({ key, result: next });
-                if (!query && ownerId) await writeFormsCache(ownerId, cacheKey, next);
-            } catch (error) {
-                if (request.current === token)
-                    enqueue({
-                        message: failureMessage(error, query ? 'Search request failed' : 'Failed to load forms'),
-                    });
-            } finally {
-                if (request.current === token) request.current = null;
-            }
+    const saveSnapshot = useCallback(
+        async (next: FormsPage, token: symbol) => {
+            if (request.current !== token) return;
+            const current = { key, result: next };
+            latestSnapshot.current = current;
+            setSnapshot(current);
+            if (!query && ownerId) await writeFormsCache(ownerId, cacheKey, next);
         },
-        [order, query, key, ownerId, cacheKey, enqueue],
+        [key, query, ownerId, cacheKey],
+    );
+
+    const requestFailed = useCallback(
+        (error: unknown, token: symbol) => {
+            if (request.current === token)
+                enqueue({ message: failureMessage(error, query ? 'Search request failed' : 'Failed to load forms') });
+        },
+        [enqueue, query],
     );
 
     useEffect(() => {
         if (!active || !ownerId) return;
         const token = Symbol();
         request.current = token;
-        if (!query) {
-            void readFormsCache(ownerId, cacheKey).then((cached) => {
-                if (cached && request.current === token)
-                    setSnapshot((current) => (current?.key === key ? current : { key, result: cached }));
-            });
-        }
-        void load(1, null, token);
-        return () => {
-            request.current = null;
+        const isCurrent = () => request.current === token;
+        const reload = async () => {
+            let current = latestSnapshot.current;
+            if (current?.key !== key && !query) {
+                const cached = await readFormsCache(ownerId, cacheKey);
+                if (!isCurrent()) return;
+                if (cached) {
+                    current = { key, result: cached };
+                    latestSnapshot.current = current;
+                    setSnapshot(current);
+                }
+            }
+            const throughPage = current?.key === key ? current.result.pagination.current_page : 1;
+            const next = await reloadFormsPages((page) => fetchForms(order, page, query), throughPage, isCurrent);
+            if (next) await saveSnapshot(next, token);
         };
-    }, [active, ownerId, cacheKey, key, load, query, revision, socketRevision]);
+        void reload()
+            .catch((error: unknown) => requestFailed(error, token))
+            .finally(() => {
+                if (isCurrent()) request.current = null;
+            });
+        return () => {
+            if (isCurrent()) request.current = null;
+        };
+    }, [active, ownerId, cacheKey, key, order, query, revision, socketRevision, saveSnapshot, requestFailed]);
 
     const loadMore = async () => {
         if (!active || request.current || !result?.pagination.has_next) return;
         const token = Symbol();
         request.current = token;
-        await load(result.pagination.current_page + 1, result, token);
+        try {
+            const next = await fetchForms(order, result.pagination.current_page + 1, query);
+            await saveSnapshot({ ...next, items: mergeById(result.items, next.items) }, token);
+        } catch (error) {
+            requestFailed(error, token);
+        } finally {
+            if (request.current === token) request.current = null;
+        }
     };
 
     const removeProject = (id: string) => {
         request.current = null;
-        setSnapshot(
-            (current) =>
-                current && {
-                    ...current,
-                    result: {
-                        ...current.result,
-                        items: current.result.items.filter(({ project_id }) => project_id !== id),
-                    },
+        const current = latestSnapshot.current;
+        if (current) {
+            const next = {
+                ...current,
+                result: {
+                    ...current.result,
+                    items: current.result.items.filter(({ project_id }) => project_id !== id),
                 },
-        );
-        if (ownerId) void invalidateFormsCache(ownerId);
+            };
+            latestSnapshot.current = next;
+            setSnapshot(next);
+            if (ownerId && current.key === `${ownerId}:${cacheKey}:`) {
+                void writeFormsCache(ownerId, cacheKey, next.result);
+            }
+        }
         refresh((value) => value + 1);
     };
 
     useSocketEvents(
         {
-            'pipelines:project:create': () => refresh((value) => value + 1),
-            'pipelines:project:modify': ({ project }) => {
-                if (projectExcludesEmployee(project, ownerId ?? null)) removeProject(project.id);
-                else refresh((value) => value + 1);
-            },
-            'pipelines:project:remove': ({ id }) => removeProject(id),
+            'chainlists:project:create': () => refresh((value) => value + 1),
+            'chainlists:project:modify': () => refresh((value) => value + 1),
+            'chainlists:project:remove': ({ id }) => removeProject(id),
             'chainlists:project:access:granted': () => refresh((value) => value + 1),
             'chainlists:project:access:revoked': ({ id }) => removeProject(id),
             'chainlists:project:form-setting:modify': () => refresh((value) => value + 1),
@@ -117,7 +135,7 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
                 if (change.kind === 'schema') refresh((value) => value + 1);
             },
         },
-        [ownerId, query],
+        [ownerId, query, cacheKey],
     );
 
     return {

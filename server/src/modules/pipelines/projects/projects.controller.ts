@@ -6,12 +6,16 @@ import {
     queryProjects,
     createProjects,
     updateProject,
+    emitProjectChange,
     updateProjectFormSetting,
     deleteProject,
 } from './projects.service';
-import { listProjectFormSettings } from './formSettings.service';
 import { sendSuccess } from 'util/response.util';
-import { emitToAll } from 'core/emitter';
+import { emitToUsers } from 'core/emitter';
+import { chainlistProjectRecipients } from 'modules/chainlists/chainlists.socket';
+import { emitRepeatingChange, pipelineRecipients } from '../pipelines.socket';
+import { findProjectsByIds } from './projects.model';
+import { shapeProject } from './projects.view';
 import type {
     ProjectParam,
     ProjectCreateBody,
@@ -33,7 +37,7 @@ export const searchProjects = async (req: Request, res: Response) => {
 
 export const createProject = async (req: Request, res: Response) => {
     const projects = await createProjects(req.body as ProjectCreateBody);
-    projects.forEach((project) => emitToAll('pipelines:project:create', { project }));
+    await Promise.all(projects.map((project) => emitProjectChange('create', project)));
     return sendSuccess(res)
         .message(projects.length === 1 ? 'Project created.' : 'Projects created.')
         .data({ projects })
@@ -44,35 +48,27 @@ export const createProject = async (req: Request, res: Response) => {
 export const modifyProject = async (req: Request, res: Response) => {
     const { project_id: id } = req.params as unknown as ProjectParam;
     const { project, affectedRepeating } = await updateProject(id, req.body as ProjectUpdateBody);
-    emitToAll('pipelines:project:modify', { project });
-    affectedRepeating.forEach((repeating) => emitToAll('pipelines:repeating:modify', { repeating }));
+    await emitProjectChange('modify', project);
+    await Promise.all(affectedRepeating.map((repeating) => emitRepeatingChange('modify', repeating)));
     return sendSuccess(res).message('Project updated.').data({ project, affectedRepeating }).send();
-};
-
-export const showProjectFormSettings = async (req: Request, res: Response) => {
-    const { project_id } = req.params as unknown as ProjectParam;
-    return sendSuccess(res)
-        .data(await listProjectFormSettings(project_id))
-        .send();
 };
 
 export const modifyProjectFormSetting = async (req: Request, res: Response) => {
     const { project_id, blueprint_id } = req.params as unknown as ProjectBlueprintParam;
-    const result = await updateProjectFormSetting(
-        project_id,
-        blueprint_id,
-        req.body as ProjectFormSettingUpdateBody,
-        req.user!.id,
-    );
+    const result = await updateProjectFormSetting(project_id, blueprint_id, req.body as ProjectFormSettingUpdateBody);
     return sendSuccess(res).message('Form settings updated.').data(result).send();
 };
 
 export const removeProject = async (req: Request, res: Response) => {
     const { project_id: id } = req.params as unknown as ProjectParam;
-    const { blueprint_id, has_projects, removed_repeating_ids, removed_rows } = await deleteProject(id);
-    emitToAll('pipelines:project:remove', { id, blueprint_id, has_projects });
-    removed_repeating_ids.forEach((repeatingId) => emitToAll('pipelines:repeating:discontinue', { id: repeatingId }));
-    removed_rows.forEach((row) => emitToAll('chainlists:timeline:row:remove', row));
+    const [[project], chainlists] = await Promise.all([findProjectsByIds([id]), chainlistProjectRecipients(id)]);
+    const pipeline = project ? await pipelineRecipients(shapeProject(project).doer_ids) : [];
+    const { blueprint_id, has_projects, removed_repeating_ids } = await deleteProject(id);
+    emitToUsers(pipeline, 'pipelines:project:remove', { id, blueprint_id, has_projects });
+    emitToUsers(chainlists, 'chainlists:project:remove', { id });
+    for (const repeatingId of removed_repeating_ids) {
+        emitToUsers(pipeline, 'pipelines:repeating:discontinue', { id: repeatingId });
+    }
     return sendSuccess(res)
         .message('Project removed.')
         .data({ blueprint_id, has_projects, removed_repeating_ids })

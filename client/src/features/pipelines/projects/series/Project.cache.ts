@@ -9,7 +9,7 @@ type ProjectRecord = Omit<PipelineProjectData, 'created_at' | 'updated_at'> & {
 };
 
 const projectCache = createEntityCache<PipelineProjectData, ProjectRecord>({
-    store: 'DataPipelineProjects',
+    store: 'DataPipelineProjectCatalog',
     toRecord: (project) => {
         const { created_at, updated_at, ...rest } = project;
         return { ...rest, project_created_at: created_at, project_updated_at: updated_at };

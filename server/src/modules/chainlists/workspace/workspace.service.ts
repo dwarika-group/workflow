@@ -1,5 +1,6 @@
 import { getCacheRevision } from 'config/cache.config';
-import { checklistSearchKeywords, matchesChecklistSearch } from 'util/checklistSearch';
+import { checklistSearchKeywords } from 'util/checklistSearch';
+import { searchProjectedRecords } from 'util/searchProjection';
 import { workspaceSearchFields } from 'util/chainlistSearch';
 import { TIMEZONE } from 'util/timezone.util';
 import type { Prisma } from '@prisma/client';
@@ -74,38 +75,41 @@ const findChooseDoerTaskIds = async (
         .map((entry) => entry.candidate.id);
 };
 
-const matchesWorkspaceTerm = (
-    t: WorkspaceTaskRow & { can_choose_doer: boolean },
-    term: readonly string[],
-    doers?: string[],
-): boolean => {
+const getWorkspaceSearchFields = (t: WorkspaceTaskRow & { can_choose_doer: boolean }, doers?: string[]) => {
     const hasAttachments = ((t.attachments as TaskAttachment[] | null) ?? []).length > 0;
     const { setting_file_upload } = readStepSettings(t.step.settings);
     const availableResolutions = [
         ...(isResolutionBlocked(setting_file_upload, 'COMPLETED', hasAttachments) ? [] : ['Yes']),
         ...(isResolutionBlocked(setting_file_upload, 'CANCELLED', hasAttachments) ? [] : ['No']),
     ];
-    return matchesChecklistSearch(
-        term,
-        workspaceSearchFields(
-            {
-                serial_number: t.row.serial_number,
-                form_data: t.row.form_data as Parameters<typeof workspaceSearchFields>[0]['form_data'],
-                step_name: t.step.name,
-                project_name: t.project.name,
-                blueprint_name: t.blueprint.name,
-                row_created_at: t.row.created_at,
-                planned_at: t.planned_at,
-                completed_at: t.completed_at,
-                remarks: t.remarks,
-                duration: t.step.duration,
-                chooseDoer: t.can_choose_doer,
-            },
-            TIMEZONE,
-            availableResolutions,
-            doers ?? [],
-        ),
+    return workspaceSearchFields(
+        {
+            serial_number: t.row.serial_number,
+            form_data: t.row.form_data as Parameters<typeof workspaceSearchFields>[0]['form_data'],
+            step_name: t.step.name,
+            project_name: t.project.name,
+            blueprint_name: t.blueprint.name,
+            row_created_at: t.row.created_at,
+            planned_at: t.planned_at,
+            completed_at: t.completed_at,
+            remarks: t.remarks,
+            duration: t.step.duration,
+            chooseDoer: t.can_choose_doer,
+        },
+        TIMEZONE,
+        availableResolutions,
+        doers ?? [],
     );
+};
+
+const compareWorkspaceOrder = (
+    a: { id: string; planned_at: number | null },
+    b: { id: string; planned_at: number | null },
+    order: string,
+) => {
+    if ((a.planned_at === null) !== (b.planned_at === null)) return a.planned_at === null ? -1 : 1;
+    const direction = order === 'OLDEST' ? 1 : -1;
+    return direction * ((a.planned_at ?? 0) - (b.planned_at ?? 0)) || a.id.localeCompare(b.id);
 };
 
 const findWorkspaceRows = async (employeeId: string, order: string, includeCompleted: boolean) => {
@@ -116,17 +120,16 @@ const findWorkspaceRows = async (employeeId: string, order: string, includeCompl
     const present = new Set(rows.map(({ id }) => id));
     const missingIds = chooseDoerIds.filter((id) => !present.has(id));
     const choiceRows = missingIds.length ? await findWorkspaceTasksByIds(missingIds) : [];
-    const direction = order === 'OLDEST' ? 1 : -1;
     const chooserIds = new Set(chooseDoerIds);
     return [...rows, ...choiceRows]
         .map((row) => ({ ...row, can_choose_doer: chooserIds.has(row.id) }))
-        .sort((a, b) => {
-            if ((a.planned_at === null) !== (b.planned_at === null)) return a.planned_at === null ? -1 : 1;
-            return (
-                direction * ((a.planned_at?.getTime() ?? 0) - (b.planned_at?.getTime() ?? 0)) ||
-                a.id.localeCompare(b.id)
-            );
-        });
+        .sort((a, b) =>
+            compareWorkspaceOrder(
+                { id: a.id, planned_at: a.planned_at?.getTime() ?? null },
+                { id: b.id, planned_at: b.planned_at?.getTime() ?? null },
+                order,
+            ),
+        );
 };
 
 const fetchScopedWorkspaceTasks = async (employeeId: string, ids: string[]) => {
@@ -180,11 +183,23 @@ export const queryWorkspaceTasks = async (
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const rows = await findWorkspaceRows(employeeId, order, true);
-            if (!rows.length) return { ids: [], rows };
-            const doerTerms = await findWorkspaceSearchDoers(rows.map(({ id }) => id));
-            const matched = rows.filter((row) => matchesWorkspaceTerm(row, term, doerTerms.get(row.id)));
-            return { ids: matched.map((r) => r.id), rows: matched };
+            const matched = await searchProjectedRecords(
+                `chainlists:workspace:${employeeId}`,
+                [workspaceRevision, revision],
+                term,
+                async () => {
+                    const rows = await findWorkspaceRows(employeeId, 'NEWEST', true);
+                    const doerTerms = rows.length
+                        ? await findWorkspaceSearchDoers(rows.map(({ id }) => id))
+                        : new Map();
+                    return rows.map((row) => ({
+                        record: { id: row.id, planned_at: row.planned_at?.getTime() ?? null },
+                        fields: getWorkspaceSearchFields(row, doerTerms.get(row.id)),
+                    }));
+                },
+            );
+            matched.sort((a, b) => compareWorkspaceOrder(a, b, order));
+            return { ids: matched.map(({ id }) => id), rows: [] };
         },
         fetchMissing: (ids) => fetchScopedWorkspaceTasks(employeeId, ids),
         shape: (row) => ({ ...shapeWorkspaceTask(row), ...(row.can_choose_doer && { can_choose_doer: true }) }),

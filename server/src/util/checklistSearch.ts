@@ -19,3 +19,14 @@ export const matchesChecklistSearch = (terms: readonly string[], fields: readonl
         ),
     );
 };
+
+export const indexSearchFields = (fields: readonly unknown[]) => {
+    const text_fields: string[] = [];
+    const exact_fields: string[] = [];
+    for (const field of fields.flat(Infinity)) {
+        if (field == null) continue;
+        if (typeof field === 'object' && exactMatch in field) exact_fields.push(String(field[exactMatch]));
+        else text_fields.push(String(field).toLowerCase());
+    }
+    return { text_fields, exact_fields, search_text: [...text_fields, ...exact_fields].join('\u001f') };
+};

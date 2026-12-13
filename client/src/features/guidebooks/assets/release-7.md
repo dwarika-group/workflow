@@ -1,47 +1,38 @@
 ### Added
 
-- Added a phone-only **Forms** tab in Chainlists.
-- Added searchable, paginated lists of project forms.
-- Added offline access to previously loaded Forms lists.
-- Added the **Chainlists/Forms** guidebook.
+- **Chainlists/Forms** lets you find and submit project forms on phones.
+- Previously loaded Forms pages are available offline.
 
 ### Changed
 
-- Moved **Form settings** to **Pipelines/Projects**.
-- **Form settings** requires Pipelines write access.
-- Added a **General** tab for form access, passwords and response limits.
-- Added a **Web hook** tab for the public link and integration details.
-- Set the Form Settings JSON body field to 12 visible lines.
-- Form APIs identify the blueprint in the URL.
-- Form attachment removal uses the project, blueprint and filename.
-- Internal forms, public forms and the Form Designer preview share the same renderer.
-- Open form views receive schema changes through a shared socket event.
-- Response settings update open submission forms without changing the Form Designer.
+- Manage each form from the **Forms** submenu in **Pipelines/Projects** with Pipelines Write access.
+- Form Settings separates response controls from integration details in **General** and **Web hook** tabs.
 - Workspace search includes completed assignments.
-- Timeline step tooltips dim doers who are on leave or whose office is closed.
+- Workspace search matches project and blueprint names.
+- Doer tooltips in Timeline and Workspace dim employees who are off duty, on full leave, or affected by a full office closure, holiday, or weekly day off.
 - Required photo and document fields show an asterisk.
-
-- Project access changes preview in Chainlists before saving.
-- New repeating chaintasks starting today preview in Chainlists before saving.
+- Notes use the same two-tone checkbox icons as Checklists for checked, unchecked, and mixed items.
+- A parent Note checkbox toggles all its nested items.
+- Form attachments upload when submission commits after Undo.
+- Internal form submission routes identify the project and blueprint in the URL.
+- Attachment removal routes identify the file by name.
 
 ### Fixed
 
+- Open form views update when the blueprint schema changes.
+- Form availability updates when Link steps change.
 - Previous and Restart purges check timetable availability when reassigning steps.
-- Linked form attachments remain in storage while another response still references them.
-- Concurrent form attachment removals preserve other updates to the same response.
-- Workspace search recognizes completion dates.
-- Timeline form submissions can replay from the offline queue with the blueprint in the route.
+- Linked form attachments remain available while another response references them.
+- Concurrent attachment removals preserve other changes to the same response.
+- Timeline and Pipelines refresh active searches after reconnecting.
+- Chainlists and Pipelines use indexed PostgreSQL search when Redis has no results cached.
+- Checklist search uses indexes for completion and verification dates.
+- Checklist mutations invalidate affected Redis entries directly.
+- Chainlist task controls stay disabled while an Undo action is pending.
 
-- Losing project access removes its cards from Workspace and Forms.
-- Losing project access closes its Timeline.
-- Project access changes invalidate the related Redis responses.
+### Security
 
-### Removed
-
-- Removed the form-settings action from the Chainlists Timeline menu.
-- Removed fallback form targets from request headers and bodies.
-- Removed compatibility handling for outdated Checklist recurrence values.
-- Checklist assignment dates now accept calendar dates only.
-- Cached Checklist records require a doer ID.
-- Removed compatibility handling for outdated Chainlists form and attachment field formats.
-- Removed compatibility handling for older Pipelines blueprint and form imports.
+- Form settings report whether a password is required while keeping the saved password on the server.
+- Checklist socket updates follow task ownership and module access.
+- Chainlist socket updates follow project access.
+- Pipelines socket updates follow module access and blueprint assignments.

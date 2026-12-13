@@ -17,7 +17,7 @@ export default function ProjectItemRecord({
     pendingIds,
 }: ProjectItemRecordProps) {
     const { menu, setAnchor, menuItems, handleMenuOpen, handleMenuClick, removeTarget, setRemoveTarget } =
-        useProjectItemRecordViewModel(canWrite, pendingIds, onModify, onFormSettings);
+        useProjectItemRecordViewModel(items, canWrite, pendingIds, onModify, onFormSettings);
 
     return (
         <>

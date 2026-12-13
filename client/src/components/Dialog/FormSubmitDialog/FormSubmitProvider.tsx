@@ -20,7 +20,9 @@ export function FormSubmitProvider({ children }: { children: ReactNode }) {
                         {...draft.target}
                         isOpen
                         onCancel={() => setDraft(null)}
-                        onRestore={(initialData) => openForm({ ...draft.target, initialData })}
+                        onRestore={(initialData, initialFiles) =>
+                            openForm({ ...draft.target, initialData, initialFiles })
+                        }
                     />
                 </Suspense>
             )}

@@ -126,10 +126,6 @@ export function useChainlistsLayoutViewModel() {
     const ownerIdRef = useRef(currentEmployeeId);
     const hasFreshBlueprintsRef = useRef(false);
     const hasFreshProjectsRef = useRef(false);
-    const blueprintsRef = useRef(blueprints);
-    blueprintsRef.current = blueprints;
-    const hasWriteAccessRef = useRef(hasWriteAccess);
-    hasWriteAccessRef.current = hasWriteAccess;
     useEffect(() => {
         ownerIdRef.current = currentEmployeeId;
     }, [currentEmployeeId]);
@@ -419,6 +415,12 @@ export function useChainlistsLayoutViewModel() {
         if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, blueprint);
     };
 
+    const upsertProjectFromSocket = (project: ChainlistProjectData) => {
+        optionsRevision.current++;
+        setProjects((previous) => mergeById(previous, [project]));
+        if (ownerIdRef.current) void cacheProject(ownerIdRef.current, project);
+    };
+
     useSocketEvents(
         {
             'pipelines:blueprint:create': ({ blueprint }) => {
@@ -492,39 +494,16 @@ export function useChainlistsLayoutViewModel() {
                 if (ownerIdRef.current && updatedBlueprint) void cacheBlueprint(ownerIdRef.current, updatedBlueprint);
             },
 
-            'pipelines:project:create': ({ project }) => {
-                optionsRevision.current++;
-                if (!fetchedRef.current) return;
-                if (!canSeeProject(project, blueprintsRef.current, ownerIdRef.current, hasWriteAccessRef.current))
-                    return;
-                const next = { ...project, form_settings: {} };
-                setProjects((prev) => (prev.some((p) => p.id === project.id) ? prev : [next, ...prev]));
-                if (ownerIdRef.current) void cacheProject(ownerIdRef.current, next);
-            },
+            'chainlists:project:create': ({ project }) => upsertProjectFromSocket(project),
 
-            'pipelines:project:modify': ({ project }) => {
-                optionsRevision.current++;
-                if (projectExcludesEmployee(project, ownerIdRef.current)) {
-                    removeProjectAndSlot(project.id);
-                    return;
-                }
-                let updatedProject: ChainlistProjectData | undefined;
-                setProjects((prev) =>
-                    prev.map((p) => {
-                        if (p.id !== project.id) return p;
-                        updatedProject = { ...p, ...project, form_settings: p.form_settings };
-                        return updatedProject;
-                    }),
-                );
-                if (ownerIdRef.current && updatedProject) void cacheProject(ownerIdRef.current, updatedProject);
-            },
+            'chainlists:project:modify': ({ project }) => upsertProjectFromSocket(project),
 
             'chainlists:project:form-setting:modify': ({
                 project_id,
                 blueprint_id,
                 setting_internal_form_enabled,
                 setting_external_form_enabled,
-                setting_password_protect_form,
+                password_required,
                 serial_number_limit,
                 date_limit,
             }) => {
@@ -542,7 +521,7 @@ export function useChainlistsLayoutViewModel() {
                                 [blueprint_id]: {
                                     setting_internal_form_enabled,
                                     setting_external_form_enabled,
-                                    setting_password_protect_form: setting_password_protect_form ?? null,
+                                    password_required,
                                     serial_number_limit: serial_number_limit ?? null,
                                     date_limit: date_limit ?? null,
                                 },
@@ -554,7 +533,7 @@ export function useChainlistsLayoutViewModel() {
                 );
             },
 
-            'pipelines:project:remove': ({ id }) => {
+            'chainlists:project:remove': ({ id }) => {
                 optionsRevision.current++;
                 removeProjectAndSlot(id);
             },

@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, CircularProgress, TextField, Typography } from '@mui/material';
 import { ContentDialog, FieldValidity } from 'components';
 import FormSubmitFields from './FormSubmitFields';
-import { queueFormSubmission } from './FormSubmitDialog.model';
+import { queueFormSubmission, uploadStagedFormFiles } from './FormSubmitDialog.model';
 import type { FormSubmitDialogProps } from './FormSubmitDialog.types';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { ChainlistTimelineService } from 'features/chainlists/shared/service/ChainlistTimelineService';
-import { useFormPipelinePreview } from 'features/chainlists/shared/utility/pendingPipelineChanges';
+import {
+    beginChainlistAction,
+    pipelinePreviewStore,
+    useFormPipelinePreview,
+} from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import { useToastContext } from 'providers/ToastProvider';
 import { useAuthContext } from 'providers/AuthProvider';
 import { FORM_PASSWORD_MAX_CHARS, isValidFormPassword } from 'features/chainlists/shared/utility/formPassword';
@@ -35,6 +39,7 @@ function FormSubmitSession({
     projectId,
     blueprintId,
     initialData,
+    initialFiles,
     prefill,
     title = 'Form submit',
     preparePreview,
@@ -136,31 +141,65 @@ function FormSubmitSession({
             <FormSubmitFields
                 title={title}
                 form={preview.form ?? state.form}
-                readOnly={!!(preview.form || preview.setting)}
+                readOnly={!!(preview.form || preview.setting || preview.pendingSubmission)}
                 initialData={initialData}
+                initialFiles={initialFiles}
                 prefill={prefill}
-                uploadFiles={(files, type) =>
-                    ChainlistService.uploadFormFiles(projectId, blueprintId, files, type, user?.id, state.password)
-                }
                 onCancel={onCancel}
-                onSave={(items) => {
+                onSave={(items, files) => {
+                    const release = beginChainlistAction(user?.id, `${projectId}:${blueprintId}`);
+                    if (!release) return;
                     const preview = preparePreview?.(items);
+                    const removeSharedPreview = preview
+                        ? undefined
+                        : pipelinePreviewStore.stage(user?.id, {
+                              kind: 'formSubmission',
+                              id: `temp_row_${crypto.randomUUID()}`,
+                              projectId,
+                              blueprintId,
+                              createdAt: new Date().toISOString(),
+                              items,
+                              form: state.form,
+                          });
                     queueFormSubmission(
                         enqueue,
                         items,
                         {
                             commit: async () => {
-                                const { row } = await ChainlistTimelineService.createRow(
-                                    projectId,
-                                    blueprintId,
-                                    items,
-                                    { password: state.password, queueOnOffline },
-                                );
-                                preview?.confirm(row);
+                                try {
+                                    const readyItems = await uploadStagedFormFiles(
+                                        state.form,
+                                        items,
+                                        files,
+                                        (staged, type) =>
+                                            ChainlistService.uploadFormFiles(
+                                                projectId,
+                                                blueprintId,
+                                                staged,
+                                                type,
+                                                user?.id,
+                                                state.password,
+                                            ),
+                                    );
+                                    const { row } = await ChainlistTimelineService.createRow(
+                                        projectId,
+                                        blueprintId,
+                                        readyItems,
+                                        { password: state.password, queueOnOffline },
+                                    );
+                                    preview?.confirm(row);
+                                    removeSharedPreview?.();
+                                } finally {
+                                    release();
+                                }
                             },
-                            rollback: preview?.remove,
+                            rollback: () => {
+                                preview?.remove();
+                                removeSharedPreview?.();
+                                release();
+                            },
                         },
-                        onRestore,
+                        (data) => onRestore(data, files),
                     );
                     onCancel();
                 }}

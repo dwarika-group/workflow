@@ -8,11 +8,14 @@ export interface FormSubmissionPreview {
     remove: () => void;
 }
 
+export type StagedFormFiles = ReadonlyMap<string, File>;
+
 export interface FormSubmitTarget {
     projectId: string;
     blueprintId: string;
     title?: string;
     initialData?: RowFormFieldInput[] | null;
+    initialFiles?: StagedFormFiles;
     prefill?: FormPrefill;
     queueOnOffline?: boolean;
 }
@@ -20,7 +23,7 @@ export interface FormSubmitTarget {
 export interface FormSubmitDialogProps extends FormSubmitTarget {
     isOpen: boolean;
     preparePreview?: (data: RowFormFieldInput[]) => FormSubmissionPreview | undefined;
-    onRestore: (data: RowFormFieldInput[]) => void;
+    onRestore: (data: RowFormFieldInput[], files: StagedFormFiles) => void;
     onCancel: () => void;
 }
 
@@ -29,8 +32,8 @@ export interface FormSubmitFieldsProps {
     readOnly?: boolean;
     title: string;
     initialData?: RowFormFieldInput[] | null;
+    initialFiles?: StagedFormFiles;
     prefill?: FormPrefill;
-    onSave: (data: RowFormFieldInput[]) => void | Promise<void>;
-    uploadFiles: (files: File[], type: 'photo' | 'document') => Promise<string[]>;
+    onSave: (data: RowFormFieldInput[], files: StagedFormFiles) => void;
     onCancel: () => void;
 }

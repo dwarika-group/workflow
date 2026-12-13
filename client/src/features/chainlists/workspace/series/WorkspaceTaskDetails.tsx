@@ -1,3 +1,4 @@
+import { useUnavailableDoer } from 'features/chainlists/shared/hooks/useUnavailableDoer';
 import { selectableTextSx } from 'hooks/useSelectableText';
 import { Fragment, useRef } from 'react';
 import type { ChangeEvent } from 'react';
@@ -65,6 +66,7 @@ export default function WorkspaceTaskDetails({
     onRemoveRow,
 }: WorkspaceTaskDetailsProps) {
     const { user } = useAuthContext();
+    const isDoerDisabled = useUnavailableDoer();
     const doerChoicePending = pendingDoerChoice !== undefined;
     const chooseDoerId = pendingDoerChoice
         ? pendingDoerChoice.choice === 'DOER'
@@ -138,7 +140,7 @@ export default function WorkspaceTaskDetails({
                             mb: APP_SPACING,
                         }}
                     >
-                        <StepSummary number={stepNumber} step={step} />
+                        <StepSummary number={stepNumber} step={step} isDoerDisabled={isDoerDisabled} />
                     </Box>
                 )}
                 <Box

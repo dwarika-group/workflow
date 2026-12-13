@@ -39,7 +39,7 @@ export const findRepeating = (): Promise<RepeatingRow[]> =>
 export const findRepeatingForDiscontinue = (id: string) =>
     prisma.pipelineRepeating.findUnique({
         where: { id },
-        select: { id: true },
+        select: REPEATING_SELECT,
     });
 
 export const findRepeatingByProjectId = (projectId: string): Promise<RepeatingRow[]> =>

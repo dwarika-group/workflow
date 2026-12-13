@@ -1,3 +1,4 @@
+import { prisma } from 'config/database.config';
 import { locationResponseColumns, validLocationResponse } from 'util/formLocation';
 import { formResponseLimitMessage } from './formResponseLimits';
 import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
@@ -13,7 +14,6 @@ import {
     emitToPublicProject,
     emitToPublicProjectSockets,
     emitToUser,
-    emitToUsers,
     emitFormInvalidation,
     listFormTargets,
     hasPublicFormListeners,
@@ -23,12 +23,11 @@ import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { broadcastNewWorkspaceTasks } from './workspace/workspace.service';
 import { FORM_TEXT_MAX_CHARS } from 'modules/pipelines/blueprints/blueprints.constants';
 import { FORM_NON_TEXT_MAX_CHARS } from './chainlists.validation';
-import { findBlueprintDoerIds, findChainlistsWriteEmployeeIds, computeEffectiveDoerIds } from './chainlists.model';
+import { findBlueprintDoerIds, projectAccessAllows, computeEffectiveDoerIds } from './chainlists.model';
 import type { DoerMode } from './chainlists.model';
-import { shapeRow, shapeTask, shapeFormSettings } from './timeline/timeline.view';
+import { shapeRow, shapeTask, shapeProject } from './timeline/timeline.view';
 import { buildFamilyGraph, buildLinkGraph, findReachableIds, isReachable } from './timeline/timeline.reachability';
 import { findProjectsByIds } from 'modules/pipelines/projects/projects.model';
-import { shapeProject as shapePipelineProject } from 'modules/pipelines/projects/projects.view';
 import {
     effectiveStepDuration,
     type CascadeContext,
@@ -450,9 +449,12 @@ export const syncProjectAccessOnDoerListChange = async (
     const listUnchanged = oldSet.size === newSet.size && [...oldSet].every((id) => newSet.has(id));
     if (oldMode === newMode && listUnchanged) return;
 
-    const [blueprintDoerIds, writeEmployeeIds] = await Promise.all([
+    const [blueprintDoerIds, permissions] = await Promise.all([
         findBlueprintDoerIds(blueprintId),
-        findChainlistsWriteEmployeeIds(),
+        prisma.employeePermission.findMany({
+            where: { name: 'CHAINLISTS', employee: { deleted_at: null } },
+            select: { employee_id: true, status: true },
+        }),
     ]);
 
     const effectiveOld = computeEffectiveDoerIds(oldMode, oldList, blueprintDoerIds);
@@ -464,8 +466,17 @@ export const syncProjectAccessOnDoerListChange = async (
     ];
     await Promise.all(scoringChanged.map(invalidateAnalyze));
 
-    const oldAccess = new Set([...effectiveOld, ...computeEffectiveDoerIds(oldMode, oldList, writeEmployeeIds)]);
-    const newAccess = new Set([...effectiveNew, ...computeEffectiveDoerIds(newMode, newList, writeEmployeeIds)]);
+    const family = new Set(blueprintDoerIds);
+    const access = (mode: DoerMode, list: Set<string>) =>
+        new Set(
+            permissions.flatMap(({ employee_id, status }) =>
+                projectAccessAllows(status === 'WRITE', mode, list.has(employee_id), family.has(employee_id))
+                    ? [employee_id]
+                    : [],
+            ),
+        );
+    const oldAccess = access(oldMode, oldSet);
+    const newAccess = access(newMode, newSet);
     const lost = [...oldAccess].filter((id) => !newAccess.has(id));
     const gained = [...newAccess].filter((id) => !oldAccess.has(id));
 
@@ -476,10 +487,7 @@ export const syncProjectAccessOnDoerListChange = async (
     if (gained.length > 0) {
         const rows = await findProjectsByIds([projectId]);
         if (rows[0]) {
-            const project = {
-                ...shapePipelineProject(rows[0]),
-                form_settings: shapeFormSettings(rows[0].form_settings),
-            };
+            const project = shapeProject(rows[0]);
             gained.forEach((employeeId) => emitToUser(employeeId, 'chainlists:project:access:granted', { project }));
         }
     }

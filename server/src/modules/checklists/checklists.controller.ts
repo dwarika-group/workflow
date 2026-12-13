@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { createTasks, completeTask, postponeTask, withdrawTask, updateTaskRemarks } from './checklists.service';
 import { sendSuccess } from 'util/response.util';
-import { emitToUser, emitToUsers } from 'core/emitter';
+import { emitChecklistEvent } from './checklists.socket';
 import type { RemarksBody } from './checklists.validation';
 import type { TaskParam, CreateBody, PostponeBody, ListQuery, SearchQuery } from './checklists.types';
 
@@ -34,18 +34,21 @@ export const searchHandler =
 export const create = async (req: Request, res: Response) => {
     const { results } = await createTasks(req.user!.id, req.body as CreateBody, !!req.isWrite);
 
-    for (const r of results) {
-        if (r.type === 'recurring') {
-            emitToUser(req.user!.id, 'checklists:blueprint:create', {
-                rule: { id: r.data.id, doer_id: r.data.doer_id, name: r.data.name, frequency: r.data.frequency },
-            });
-            for (const task of r.createdTasks) {
-                emitToUser(req.user!.id, 'checklists:create', { task });
+    await Promise.all(
+        results.map(async (r) => {
+            if (r.type === 'task') {
+                await emitChecklistEvent(r.data.assigner_id, r.data.doer_id, 'checklists:create', { task: r.data });
+                return;
             }
-        } else {
-            emitToUsers([r.data.doer_id, r.data.assigner_id], 'checklists:create', { task: r.data });
-        }
-    }
+            const { id, doer_id, name, frequency } = r.data;
+            await emitChecklistEvent(doer_id, doer_id, 'checklists:blueprint:create', {
+                rule: { id, doer_id, name, frequency },
+            });
+            await Promise.all(
+                r.createdTasks.map((task) => emitChecklistEvent(doer_id, doer_id, 'checklists:create', { task })),
+            );
+        }),
+    );
 
     const taskCount = results.reduce(
         (count, result) => count + (result.type === 'task' ? 1 : result.createdTasks.length),
@@ -67,7 +70,7 @@ export const create = async (req: Request, res: Response) => {
 export const complete = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
     const { assigner_id, doer_id, isSelf, completed_at } = await completeTask(id, req.user!.id);
-    emitToUsers([assigner_id, doer_id], 'checklists:complete', { id, isSelf, completed_at });
+    await emitChecklistEvent(assigner_id, doer_id, 'checklists:complete', { id, isSelf, completed_at });
     return sendSuccess(res).message('Task marked as complete.').send();
 };
 
@@ -75,7 +78,7 @@ export const postpone = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
     const { planned_at: bodyPlannedAt, remarks } = req.body as PostponeBody;
     const { assigner_id, doer_id, ...changes } = await postponeTask(id, req.user!.id, bodyPlannedAt, remarks);
-    emitToUsers([doer_id, assigner_id], 'checklists:postpone', { id, ...changes });
+    await emitChecklistEvent(assigner_id, doer_id, 'checklists:postpone', { id, ...changes });
     return sendSuccess(res)
         .message('Task postponed.')
         .data({ planned_at: changes.planned_at, ...(changes.remarks ? { remarks: changes.remarks } : {}) })
@@ -85,7 +88,7 @@ export const postpone = async (req: Request, res: Response) => {
 export const withdraw = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
     const { assigner_id, doer_id } = await withdrawTask(id, req.user!.id);
-    emitToUsers([doer_id, assigner_id], 'checklists:withdraw', { id });
+    await emitChecklistEvent(assigner_id, doer_id, 'checklists:withdraw', { id });
     return sendSuccess(res).message('Task withdrawn.').send();
 };
 
@@ -93,7 +96,11 @@ export const remarks = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
     const body = req.body as RemarksBody;
     const { assigner_id, doer_id, repeating_id, remarks } = await updateTaskRemarks(id, req.user!.id, body.remarks);
-    emitToUsers([doer_id, assigner_id], 'checklists:remarks', { id, remarks, ...(repeating_id && { repeating_id }) });
+    await emitChecklistEvent(assigner_id, doer_id, 'checklists:remarks', {
+        id,
+        remarks,
+        ...(repeating_id && { repeating_id }),
+    });
     return sendSuccess(res)
         .message('Remark updated.')
         .data(remarks ? { remarks } : {})

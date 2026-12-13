@@ -1,8 +1,7 @@
+import { useUnavailableDoer } from 'features/chainlists/shared/hooks/useUnavailableDoer';
 import { Fragment, memo } from 'react';
 import { Box } from '@mui/material';
 import { StepSummary } from 'components';
-import { useCalendarContext } from 'providers/CalendarProvider';
-import { isOfficeClosed, isOnLeave } from 'utils/officeCalendar';
 import { getCardWidth } from './ProjectTaskRow.model';
 import { Connector } from './ProjectTaskRow';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
@@ -34,11 +33,7 @@ function HeaderStepCard({
 }
 
 export default memo(function TimelineStepHeader({ steps }: { steps: ChainlistStep[] }) {
-    const calendar = useCalendarContext();
-    const isDoerDisabled = (id: string) => {
-        const today = new Date();
-        return isOfficeClosed(calendar, today) || isOnLeave(calendar, id, today);
-    };
+    const isDoerDisabled = useUnavailableDoer();
 
     return (
         <Box sx={{ display: 'flex', alignItems: 'stretch', pr: '1px' }}>

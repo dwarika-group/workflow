@@ -76,7 +76,7 @@ describe('form setting gates', () => {
         expect(project.form_settings[blueprintId]).toEqual({
             setting_internal_form_enabled: true,
             setting_external_form_enabled: false,
-            setting_password_protect_form: null,
+            password_required: false,
         });
         expect(project).toMatchObject({ setting_internal_form_enabled: true, setting_external_form_enabled: false });
     });
@@ -127,7 +127,10 @@ describe('form password setting', () => {
 
         const project = shapeProject((await findProjectById(projectId))!);
 
-        expect(project.form_settings[blueprintId]).toMatchObject({ setting_password_protect_form: 'RootOnly' });
-        expect(project.form_settings[child.id]).toMatchObject({ setting_password_protect_form: null });
+        expect(project.form_settings[blueprintId]).toMatchObject({
+            password_required: true,
+        });
+        expect(project.form_settings[blueprintId]).not.toHaveProperty('setting_password_protect_form');
+        expect(project.form_settings[child.id]).toMatchObject({ password_required: false });
     });
 });

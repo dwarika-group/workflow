@@ -79,6 +79,7 @@ describe('form setting rebase', () => {
         setting_internal_form_enabled: internal,
         setting_external_form_enabled: external,
         setting_password_protect_form: password,
+        password_required: password !== null,
     });
     const off = setting(false, false);
 

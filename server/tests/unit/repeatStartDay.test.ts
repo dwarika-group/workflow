@@ -53,7 +53,7 @@ describe('checklist repeat start day', () => {
     const item = (day: number, frequency?: string) => ({
         name: 'Submit the weekly report',
         doer_id: ID,
-        planned_at: at(day),
+        planned_at: at(day).slice(0, 10),
         ...(frequency ? { frequency } : {}),
     });
 

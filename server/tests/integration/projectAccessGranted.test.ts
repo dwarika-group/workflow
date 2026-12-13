@@ -34,6 +34,7 @@ afterEach(async () => {
 describe('project access granted', () => {
     it('sends the new doer the project together with its saved form settings', async () => {
         const { id: doerId } = await createEmployee(scope, 'access granted');
+        await prisma.employeePermission.create({ data: { employee_id: doerId, name: 'CHAINLISTS', status: 'READ' } });
         const blueprint = await createBlueprint(scope, 'access granted', [{}], doerId);
         const project = await createProject(scope, blueprint.id, 'access granted');
         await upsertProjectFormSetting(project.id, blueprint.id, {
@@ -55,6 +56,7 @@ describe('project access granted', () => {
 
     it('sends an empty settings map when the project has none saved yet', async () => {
         const { id: doerId } = await createEmployee(scope, 'access granted empty');
+        await prisma.employeePermission.create({ data: { employee_id: doerId, name: 'CHAINLISTS', status: 'READ' } });
         const blueprint = await createBlueprint(scope, 'access granted empty', [{}], doerId);
         const project = await createProject(scope, blueprint.id, 'access granted empty');
 

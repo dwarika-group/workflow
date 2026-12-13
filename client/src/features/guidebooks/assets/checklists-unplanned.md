@@ -15,7 +15,7 @@ Complete your own one-time tasks here. A self-assigned task leaves the list when
 
 Type in the search bar at the top and press **Enter**.
 
-- The search runs on the server across all your matching tasks, not only the ones already loaded.
+- Search covers all matching tasks on the server. An open search refreshes when you reconnect.
 - It covers all tabs you have access to. Switch tabs to see the matches in each. While a search is active, the badges count the open matches.
 - Search terms can be up to 50 characters.
 - To go back to your normal lists, clear the bar with the **×** button or **Esc**.
@@ -158,7 +158,7 @@ For **Repeating** tasks, the date you pick is the **start date**. It is the firs
 
 - You can start a repeating task on any available date. If a month is too short for the chosen day, the task is due on that month's last day. For example, a monthly task starting on January 31 is due on February 28 or 29, then on March 31.
 - If the start date is today, today's occurrence is created as soon as the rule is saved. It appears in your Repeating tab.
-- If the start date is later, no occurrence exists yet. The placeholder card shown during the undo window clears once the rule is saved. A scheduled job creates the first occurrence when the date arrives (see the **Repeating** guide).
+- If the start date is later, no occurrence exists yet. The app shows no temporary occurrence. A scheduled job creates the first occurrence when the date arrives (see the **Repeating** guide).
 - Either way, once the rule is saved, it is listed in the **Repeating blueprint** (see the **Repeating** guide).
 
 ## 3.4 Task Names and Priority
@@ -190,7 +190,7 @@ Working with rows:
 Tap **Save**.
 
 1. The task appears in your list at once in a **pending state**. Its checkbox and options button are disabled.
-2. A **30-second undo window** opens, with a countdown and an **Undo** button.
+2. A **30-second undo window** opens, with a countdown and an **Undo** button. Pending cards have disabled controls until the change saves. Undo removes temporary cards and restores existing cards.
 3. If you tap **Undo**, the pending task is removed from the list. The form reopens with your data filled in, so you can change it or discard it. If you have moved to another module by then, the app brings you back to Checklists first.
 4. If you dismiss the notification with its **×** button, the task is sent straight away.
 
@@ -245,7 +245,7 @@ If someone assigns you a Checklist task, you receive a separate **Task Assigned*
 
 # Chapter 8 — Real-Time Updates
 
-The Checklists section updates in real time. An incoming assignment appears in the open search if it matches the submitted term. New and restored cards follow the selected order.
+Your permitted assignments update live. An incoming assignment appears in an open search if it matches the submitted term. New and restored cards follow the selected order.
 
 | When this happens                       | What you see                                                                                                                        |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |

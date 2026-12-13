@@ -1,6 +1,6 @@
 # Chapter 1 — Overview
 
-The Chainlists bottom navigation shows **Workspace** and **Timeline** on desktop. On a phone, **Forms** is available and Timeline is disabled.
+The Chainlists bottom navigation shows **Workspace** and **Timeline** on desktop. On a phone, the navigation shows **Workspace** and **Forms**.
 
 - The app remembers the tab you opened last.
 - The first time, you land on Workspace.
@@ -82,7 +82,7 @@ Each row starts with its own **Start Card**. It shows:
 
 Next to the Start Card:
 
-- A **Preview** button is enabled whenever the row has uploaded photos or documents. It opens them for review.
+- **Preview** opens the row’s uploaded photos or documents. Pending entries unlock their controls after saving or Undo.
 - With write access to Chainlists, a **Remove** button deletes the entry (3.4).
 
 A row created by a repeating schedule has two answers of its own: **Frequency** (for example Daily) and **Name**.
@@ -170,7 +170,7 @@ You can select and copy the text in the Start card and in Link steps that have I
 - Select a project to enable **Search timeline…**. An empty Timeline tab shows **Search is unavailable…**.
 - All terms must match. Search by serial number, answers, remarks, date or year (such as `2026`), or a doer’s name, designation or department. Use double quotes to search for a phrase such as `"night shift"`.
 - It lists only the matching entries for the blueprint tab you are on. Clear the search to see everything again.
-- Search terms can be up to 50 characters.
+- Search terms can be up to 50 characters. An open search refreshes when you reconnect.
 
 **Sort order**
 
@@ -355,7 +355,7 @@ Open the options menu on the project card. What you see depends on your access a
     - It is greyed out while a change you just saved is still in its undo window (4.1).
 - **Close project** — closes the project on this Timeline tab. If you have several tabs open, the tab is removed. Otherwise it returns to the empty state, where the **+** button picks another project. Always available.
 
-The same fields appear in **Form submit**, on the public link and in the Pipelines preview. If your organization has set up **Feedbacks**, open it from the main menu below **Guidebooks**. It uses the same form dialog. An open form updates when its fields, password or access settings change.
+The same fields appear in **Form submit**, on the public link and in the Pipelines preview. In-app attachments upload after Undo ends. Undo reopens the draft with the selected files. If your organization has set up **Feedbacks**, open it from the main menu below **Guidebooks**. It uses the same form dialog. An open form updates when its fields, password or access settings change.
 
 - Number fields accept whole numbers by default. A Blueprint number field with **Decimal** on also accepts decimal values.
 - Text answers can be up to 100 characters. The Blueprint sets each field's minimum and maximum, and its **Required** and pattern rules still apply.
@@ -401,7 +401,7 @@ What you see depends on where it happens:
 
 # Chapter 8 — Public Forms
 
-To manage response access, limits, passwords or integration details, open **Pipelines/Projects → Form settings**. On a phone, use **Chainlists/Forms** to submit in the app.
+To manage response access, limits, passwords or integration details, open **Pipelines/Projects → Forms** and select a blueprint. On a phone, use **Chainlists/Forms** to submit in the app.
 
 **The public form page** shows the blueprint's form. Visitors do not sign in.
 
@@ -458,3 +458,5 @@ Also:
 | `documents` | PDF only, up to 100MB each                         |
 
 This is different from the doer upload in Chapter 4. The public page keeps the two kinds of attachment separate. It does not accept both in one field.
+
+Doer tooltips dim employees outside their duty hours, on full leave, or affected by a full office closure, holiday, or weekly day off.

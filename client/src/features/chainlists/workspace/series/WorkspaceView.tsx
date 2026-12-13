@@ -67,6 +67,8 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
                             persistExpansion={persistExpansion}
                             writeDisabled={writeLocked}
                             actionsPending={
+                                pendingIds.has(task.id) ||
+                                pendingIds.has(task.row_id) ||
                                 pendingIds.has(task.step_id) ||
                                 pendingIds.has(task.blueprint_id) ||
                                 pendingIds.has(task.project_id)

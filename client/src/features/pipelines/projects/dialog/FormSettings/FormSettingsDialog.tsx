@@ -7,7 +7,7 @@ import { DatePicker, TooltipButton, SectionLabel, SettingToggleRow } from 'compo
 import { AdornmentDivider } from 'components/Picker/AdornmentDivider';
 import { ContentDialog, ContentDialogState } from 'components';
 import { FORM_PASSWORD_MAX_CHARS } from 'features/chainlists/shared/utility/formPassword';
-import { FORM_SETTINGS, isFormSettingEdited } from './FormSettingsDialog.model';
+import { FORM_SETTINGS } from './FormSettingsDialog.model';
 import type { FormSettingKey } from './FormSettingsDialog.model';
 import type { FormSettingsDialogProps } from './FormSettingsDialog.types';
 import { useFormSettingsDialogViewModel } from './FormSettingsDialog.viewmodel';
@@ -50,7 +50,7 @@ function CopyField({ label, value, onCopy }: { label: string; value: string; onC
 }
 
 export default function FormSettingsDialog(props: FormSettingsDialogProps) {
-    const { isOpen, canEdit, forceEnable = false, renderBlueprintPicker, onCancel } = props;
+    const { isOpen, canEdit, forceEnable = false, onCancel } = props;
     const [tab, setTab] = useState<'general' | 'webhook'>('general');
     const {
         link,
@@ -117,11 +117,13 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                 initialRef={initialFormSettingRef}
             />
             <Paper
+                elevation={24}
                 square
                 sx={{
+                    flexShrink: 0,
                     position: 'sticky',
                     top: '-12px',
-                    zIndex: 1,
+                    zIndex: (theme) => theme.zIndex.modal + 1,
                     mx: -1.5,
                     px: 1.5,
                     mb: APP_SPACING,
@@ -130,7 +132,7 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                     boxShadow: 'none',
                 }}
             >
-                <Tabs value={tab} onChange={(_, value) => setTab(value)} centered>
+                <Tabs value={tab} onChange={(_, value) => setTab(value)} centered scrollButtons={false}>
                     <Tab value="general" label="General" />
                     <Tab value="webhook" label="Web hook" />
                 </Tabs>
@@ -138,15 +140,12 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
             {tab === 'general' ? (
                 <Stack sx={{ gap: APP_SPACING }} divider={<Divider />}>
                     <Stack spacing={APP_SPACING}>
-                        {renderBlueprintPicker?.(
-                            isFormSettingEdited(formSettingDraft, props.baseline ?? props.formSetting),
-                        )}
                         <Collapse in={passwordProtected} unmountOnExit>
                             <TextField
                                 fullWidth
-                                required
+                                required={!!shownPassword || !!passwordError}
                                 label="Password"
-                                placeholder="Enter form password"
+                                placeholder={shownPassword ? 'Enter form password' : 'Enter a new password'}
                                 type={showPassword ? 'text' : 'password'}
                                 autoComplete="new-password"
                                 value={shownPassword}
@@ -171,6 +170,7 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                                                 <TooltipButton
                                                     label="Copy"
                                                     aria-label="Copy Password"
+                                                    disabled={!shownPassword}
                                                     onClick={() => copyToClipboard(shownPassword, 'Password')}
                                                 >
                                                     <ContentCopyIcon fontSize="inherit" />
@@ -196,10 +196,14 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                                     value={formSettingDraft.serial_number_limit ?? ''}
                                     onChange={(event) => handleSerialLimitChange(event.target.value)}
                                     disabled={!canEdit}
-                                    required={formSettingDraft.serial_number_limit != null && !dateLimitDate}
+                                    required={!dateLimitDate}
                                     error={limitsMissing || formSettingDraft.serial_number_limit === 0}
                                     helperText={
-                                        limitsMissing ? 'Enter a serial number limit or a date limit.' : undefined
+                                        limitsMissing
+                                            ? 'Please enter a serial number limit.'
+                                            : formSettingDraft.serial_number_limit === 0
+                                              ? 'Must be at least 1.'
+                                              : undefined
                                     }
                                     slotProps={{
                                         htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6 },
@@ -223,8 +227,13 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                                     slotProps={{
                                         textField: {
                                             fullWidth: true,
-                                            required: !!dateLimitDate && formSettingDraft.serial_number_limit == null,
+                                            required: formSettingDraft.serial_number_limit == null,
                                             error: limitsMissing || dateLimitInvalid,
+                                            helperText: limitsMissing
+                                                ? 'Please select a date limit.'
+                                                : dateLimitInvalid
+                                                  ? 'Please select a future date.'
+                                                  : undefined,
                                         },
                                     }}
                                 />

@@ -38,7 +38,7 @@ const blueprintCache = createEntityCache<ChainlistBlueprintData, BlueprintRecord
 });
 
 const projectCache = createEntityCache<ChainlistProjectData, ProjectRecord>({
-    store: 'DataChainlistProjects',
+    store: 'DataChainlistProjectOptions',
     toRecord: (project) => {
         const { created_at, updated_at, ...rest } = project;
         return { ...rest, project_created_at: created_at, project_updated_at: updated_at };

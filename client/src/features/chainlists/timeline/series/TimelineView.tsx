@@ -103,6 +103,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         hasWriteAccess,
         formSubmitDialogOpen,
         formSubmitInitialData,
+        formSubmitInitialFiles,
         openFormSubmitDialog,
         closeFormSubmitDialog,
     } = vm;
@@ -194,13 +195,27 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                             created_at={row.created_at}
                             onDeleteFormPhoto={canWrite ? deleteFormPhoto : undefined}
                             onRemoveRow={canWrite ? handleRequestRemoveRow : undefined}
-                            writeDisabled={writeLocked || pendingRowIds.has(row.id) || isTemporaryRowId(row.id)}
+                            writeDisabled={
+                                writeLocked ||
+                                pendingRowIds.has(row.id) ||
+                                pendingIds?.has(row.id) ||
+                                isTemporaryRowId(row.id)
+                            }
                         />
                     </RowGate>
                 </ProgressiveRow>
             </Box>
         ),
-        [startCardFieldsWidth, canWrite, deleteFormPhoto, handleRequestRemoveRow, writeLocked, pendingRowIds, rowUnits],
+        [
+            startCardFieldsWidth,
+            canWrite,
+            deleteFormPhoto,
+            handleRequestRemoveRow,
+            writeLocked,
+            pendingRowIds,
+            pendingIds,
+            rowUnits,
+        ],
     );
 
     const rowsItemContent = useCallback(
@@ -211,7 +226,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                         row={row}
                         steps={steps}
                         canWrite={canWrite}
-                        writeDisabled={writeLocked}
+                        writeDisabled={writeLocked || isTemporaryRowId(row.id)}
                         currentEmployeeId={currentEmployeeId}
                         pendingIds={pendingIds}
                         pendingDoerChoiceIds={pendingDoerChoiceIds}
@@ -322,7 +337,16 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                         s.type === 'LINK' && s.link_blueprint?.id === selectedBlueprintId && s.setting_independent_form,
                 ),
             ));
-    const formMenuItems = getFormMenuItems({ canUseFormMenu, pending: pipelineWriteLocked });
+    const formMenuItems = getFormMenuItems({
+        canUseFormMenu,
+        pending:
+            pipelineWriteLocked ||
+            Boolean(
+                selectedProjectId &&
+                selectedBlueprintId &&
+                pendingIds?.has(`${selectedProjectId}:${selectedBlueprintId}`),
+            ),
+    });
 
     const handleFormMenuClick = (item: OptionMenuItem) => {
         if (formMenuItems.length === 0) return;
@@ -513,10 +537,16 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                 projectId={selectedProject.id}
                 blueprintId={selectedBlueprintId ?? selectedProject.blueprint.id}
                 initialData={formSubmitInitialData}
+                initialFiles={formSubmitInitialFiles}
                 preparePreview={prepareRowPreview}
                 queueOnOffline
-                onRestore={(data) =>
-                    restoreFormSubmit(selectedProject.id, selectedBlueprintId ?? selectedProject.blueprint.id, data)
+                onRestore={(data, files) =>
+                    restoreFormSubmit(
+                        selectedProject.id,
+                        selectedBlueprintId ?? selectedProject.blueprint.id,
+                        data,
+                        files,
+                    )
                 }
                 onCancel={closeFormSubmitDialog}
             />

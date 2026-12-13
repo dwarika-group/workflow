@@ -1,7 +1,7 @@
 export interface ChainlistFormSetting {
     setting_internal_form_enabled: boolean;
     setting_external_form_enabled: boolean;
-    setting_password_protect_form: string | null;
+    password_required: boolean;
     serial_number_limit?: number | null;
     date_limit?: string | null;
 }

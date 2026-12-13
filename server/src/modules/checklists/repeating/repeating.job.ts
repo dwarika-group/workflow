@@ -1,8 +1,8 @@
 import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
-import { emitToUser } from 'core/emitter';
+import { emitChecklistEvent } from 'modules/checklists/checklists.socket';
 import { REPEATING_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
-import { dropEmployeeCache, refreshTaskCache } from 'modules/checklists/checklists.cache';
+import { invalidateEmployeeChecklistSearch, refreshTaskCache } from 'modules/checklists/checklists.cache';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { REMINDER_CHECKLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import logger from 'util/logger.util';
@@ -86,12 +86,12 @@ export const run = async (): Promise<void> => {
             const { task, remarks } = result;
             await Promise.all([
                 redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id)),
-                dropEmployeeCache(rule.doer_id),
+                invalidateEmployeeChecklistSearch(rule.doer_id),
                 invalidateAnalyze(rule.doer_id),
                 redis.del(REMINDER_CHECKLIST_TASKS_REVISION(rule.doer_id)),
             ]);
             await refreshTaskCache(task.id);
-            emitToUser(rule.doer_id, 'checklists:create', {
+            await emitChecklistEvent(rule.doer_id, rule.doer_id, 'checklists:create', {
                 task: { ...task, repeating_id: rule.id, frequency: rule.frequency, ...(remarks && { remarks }) },
             });
             await notifyChecklistTasks([task]);

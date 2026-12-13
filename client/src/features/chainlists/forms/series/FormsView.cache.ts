@@ -1,4 +1,4 @@
-import { deleteRecords, getRecord, putRecord } from 'services/indexedDb';
+import { getRecord, mergeRecords } from 'services/indexedDb';
 import type { FormsPage } from './FormsView.types';
 
 interface FormsCacheRecord extends FormsPage {
@@ -10,7 +10,4 @@ interface FormsCacheRecord extends FormsPage {
 export const readFormsCache = (ownerId: string, id: string) =>
     getRecord<FormsCacheRecord>(ownerId, 'DataChainlistForms', id);
 export const writeFormsCache = (ownerId: string, id: string, result: FormsPage) =>
-    putRecord<FormsCacheRecord>(ownerId, 'DataChainlistForms', { id, ...result });
-
-export const invalidateFormsCache = (ownerId: string) =>
-    deleteRecords(ownerId, 'DataChainlistForms', ['read:NEWEST', 'read:OLDEST', 'write:NEWEST', 'write:OLDEST']);
+    mergeRecords<FormsCacheRecord>(ownerId, 'DataChainlistForms', [{ id, ...result }]);

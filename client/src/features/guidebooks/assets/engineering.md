@@ -41,7 +41,7 @@ The backend is also feature-based. For example, Checklists has separate Unplanne
 
 ## 2.3 When the Change Reaches Other People
 
-For actions that offer **Undo**, the app can show the change on your device before sending it. If you undo it during the countdown, the preview is reversed. If the change goes through, the server saves it and invalidates the cached data it affected. A database transaction lets related changes succeed or roll back together. **Socket.IO** carries live updates to connected clients, so a colleague can see the assignment without refreshing the page.
+For actions that offer **Undo**, the app can show the change on your device before sending it. If you undo it during the countdown, the preview is reversed. If the change goes through, the server saves it and invalidates the cached data it affected. A database transaction lets related changes succeed or roll back together. **Socket.IO** carries live updates to connected clients. For Checklists, Chainlists, and Pipelines, the server limits recipients using the same module access and record visibility rules as the API.
 
 Background jobs handle work that happens later. Examples include scheduled broadcasts, task reminders, and the nightly calculation of daily Leaderboard points. Outgoing messages go through a Redis-backed notification queue so delivery can happen separately from the original request.
 
@@ -61,7 +61,7 @@ An **index** gives PostgreSQL a faster way to find rows. The app uses several ki
 | **Compound indexes** | Look up records by several fields together. Attendance can find records for one employee and device across a date range. |
 | **Date and ordering indexes** | Narrow a report to a period or help return rows in order. Performance uses dates to find the task and attendance records for a report. |
 
-Many searches match individual words across several fields. For example, Workspace can match a word in a step name and another word in a doer’s designation. PostgreSQL indexes help narrow the records the server needs to consider. The keyword matching for that search happens on the server after it loads those records.
+Many searches match individual words across several fields. For example, Workspace can match a word in a step name and another word in a doer’s designation. Checklists matches terms in PostgreSQL and indexes task dates. Chainlists and Pipelines build searchable fields for the current access scope, then match terms in PostgreSQL using a trigram index. Redis stores recent search results. IndexedDB stores regular list pages for offline viewing.
 
 ---
 
@@ -71,7 +71,7 @@ After you verify a sign-in code, the server issues two signed **JSON Web Tokens 
 
 A valid session identifies the account. Permission checks then decide what that account can do. For example, managing Attendance Devices requires Write access. Requests that change data also use a **CSRF check**, which helps prevent another site from sending unwanted actions through your signed-in browser. The app’s PIN controls the lock screen as an additional step after sign-in.
 
-File uploads are checked by the API, stored in the bucket, and linked to the relevant database record. When someone opens a protected attachment, the server checks that they can access it.
+Internal forms keep selected files in the draft during Undo. After the submission commits, the API checks and stores the attachments and links them to the entry. When someone opens a protected attachment, the server checks that they can access it.
 
 ---
 

@@ -41,7 +41,7 @@ More facts:
 
 **When entries are created**
 
-- If you start a rule today, Chainlists previews the first entry during Undo. The entry is created when the change saves.
+- If you start a rule today, Chainlists previews the first entry during Undo. A future start appears in Repeating but creates no pending entry in Chainlists. The rule starts when the selected date arrives.
 - After that, a background job creates entries. It runs just after midnight (in the app's time zone), and once whenever the system starts.
 - It creates an entry for every occurrence whose date has arrived and has not been created yet. So a missed run is caught up on the next one.
 - An entry's first step is timed from the date and time the rule specifies, not from when the job ran.
@@ -53,4 +53,4 @@ Search by schedule name, project or blueprint name, repeat frequency, start date
 
 Use the arrow in the search bar to switch between **Newest** and **Oldest** by creation date in the list and search. Scroll down to load more cards.
 
-Write access is required to make changes. The undo message lets you reverse a change before it is saved.
+Write access is required to make changes. A pending rule’s options menu stays disabled until the change saves or you undo it. Undo after creating a rule reopens the schedule draft.

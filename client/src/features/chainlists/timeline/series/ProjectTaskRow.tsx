@@ -613,7 +613,9 @@ export default memo(function ProjectTaskRow({
         >
             {orderedPoints.map(({ step, point, pointIndex }, index) => {
                 const isStepSwapPending =
-                    pointIndex < 0 || isCardWriteLocked(step, point, pendingIds, pendingDoerChoiceIds);
+                    pointIndex < 0 ||
+                    !!pendingIds?.has(row.id) ||
+                    isCardWriteLocked(step, point, pendingIds, pendingDoerChoiceIds);
                 const cardTraits = getStepCardTraits(
                     orderedPoints,
                     index,
@@ -691,7 +693,7 @@ export default memo(function ProjectTaskRow({
                                         canManageDoer={cardTraits.canManageDoer}
                                         onChooseDoer={(choice) => onChooseDoer(row.id, pointIndex, choice)}
                                         canWrite={canWrite}
-                                        writeDisabled={writeDisabled}
+                                        writeDisabled={writeDisabled || isStepSwapPending}
                                         isStepSwapPending={isStepSwapPending}
                                         onResolve={(resolution) => onResolve(row.id, pointIndex, resolution)}
                                         onUploadFiles={onUploadFiles}

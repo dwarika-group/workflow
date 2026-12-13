@@ -73,6 +73,7 @@ export function usePipelinesRepeating({
         filters.order,
         ownerId,
         page === 'PIPELINES' && searchActive,
+        repeating,
         enqueue,
     );
     const repeatingSearchResults = search.result?.items;

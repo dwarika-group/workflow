@@ -45,6 +45,8 @@ If the step has **Doer Remarks** turned on, its card has a remarks box. It reads
 - The step's doer can click in and type, up to 300 characters of plain text.
 - The doer can do this even after the step is resolved.
 - Click outside the box to save. Use **Undo** to restore the previous remark.
+
+Doer tooltips use the same timetable as the Checklist employee picker. They dim employees outside duty hours, on full leave, or affected by a full office closure, holiday, or weekly day off.
 - Everyone else sees it read-only.
 
 **Location**
@@ -96,7 +98,7 @@ If the server refuses the change (for example because of the entry limit in 7.1)
 - The change is rolled back and a toast explains why.
 - This works the same way in Timeline and in Workspace.
 
-Uploads and remark edits also have an Undo window. Undo cancels a pending upload or restores the previous remark.
+Uploads and remark edits have an Undo window. The affected controls stay disabled while the change is pending. Undo cancels an upload before any files are sent or restores the previous remark.
 
 # Chapter 5 — Choosing a Doer
 
@@ -186,7 +188,7 @@ Resolving a task here works exactly like resolving it in the Timeline grid.
 
 Workspace has its own search and sort control. More tasks load as you scroll. Select text in a form answer and use **Ctrl+A** or **Cmd+A** to select that whole answer.
 
-Workspace search is available as soon as the tab opens. All terms must match. Use double quotes for an exact phrase within a field, such as `"night shift" john`.
+Workspace search is available as soon as the tab opens. An open search refreshes when you reconnect. All terms must match. Use double quotes for an exact phrase within a field, such as `"night shift" john`.
 
 - the entry's serial number or answers;
 - the step name;

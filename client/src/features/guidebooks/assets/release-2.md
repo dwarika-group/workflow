@@ -22,7 +22,6 @@
 - Newly available controls stay disabled until the change saves.
 - Toasts use the current theme.
 - Attachment previews group **Download** and **Remove** under each file's options.
-- PDF arrows sit at the side edges.
 
 ### Fixed
 
@@ -32,15 +31,13 @@
 - System attendance records appear when generated.
 - A Timeline tab closes if its project is deleted or becomes inaccessible.
 - Workspace forgets a blueprint you can no longer use.
-- Read-only start cards no longer leave a gap for **Remove**.
 - New steps show as skipped on entries that had already passed them.
 - Changing permissions while turning off **System Owner** saves both changes.
 - Permission changes reload the open module.
 - Tapping **Continue** twice sends one sign-in code.
 - Removing an entry while it is being added no longer interrupts the app.
 - File previews stay current during live edits.
-- Removing several files keeps each removal in place.
-- Undo restores only the selected file.
+- Undo restores the selected file when several removals are pending.
 - Open public forms ask again if their password changes.
 - Open public forms retain answers when their password changes.
 

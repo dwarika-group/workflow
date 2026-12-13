@@ -1,5 +1,6 @@
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 import type { RowFormField, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
+import { beginChainlistAction } from './pendingPipelineChanges';
 import { failureMessage } from 'services/apiClient';
 
 type Listener = () => void;
@@ -58,27 +59,39 @@ export const withoutRemovedFormFiles = (formData: RowFormField[], removed: Reado
 };
 
 interface FileRemoval {
+    ownerId: string | null | undefined;
+    targetId: string;
     url: string;
     type: 'photo' | 'document';
     remove: () => Promise<unknown>;
     enqueue: (options: EnqueueOptions) => () => void;
 }
 
-export const queueFileRemoval = ({ url, type, remove, enqueue }: FileRemoval): void => {
+export const queueFileRemoval = ({ ownerId, targetId, url, type, remove, enqueue }: FileRemoval): void => {
     if (isFileRemoved(url)) return;
+    const release = beginChainlistAction(ownerId, targetId);
+    if (!release) return;
     markFileRemoved(url);
     const isDocument = type === 'document';
     enqueue({
         message: isDocument ? 'Document will be removed' : 'Photo will be removed',
         undo: true,
         onCommit: () =>
-            remove().catch((error: unknown) => {
-                restoreRemovedFile(url);
-                enqueue({
-                    message: failureMessage(error, isDocument ? 'Failed to remove document' : 'Failed to remove photo'),
-                    immediate: true,
-                });
-            }),
-        onUndo: () => restoreRemovedFile(url),
+            remove()
+                .catch((error: unknown) => {
+                    restoreRemovedFile(url);
+                    enqueue({
+                        message: failureMessage(
+                            error,
+                            isDocument ? 'Failed to remove document' : 'Failed to remove photo',
+                        ),
+                        immediate: true,
+                    });
+                })
+                .finally(release),
+        onUndo: () => {
+            restoreRemovedFile(url);
+            release();
+        },
     });
 };

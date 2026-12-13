@@ -17,6 +17,6 @@ export type {
     RecordEntry,
 } from './EmployeeProvider.types';
 export type { EmployeeFormData, ServerFieldErrors } from './EmployeeProvider.types';
-export { RELIGIONS, isEmployeeOffDuty } from './EmployeeProvider.model';
+export { RELIGIONS, isEmployeeOffDuty, getEmployeeAvailability } from './EmployeeProvider.model';
 export { NATIONALITIES } from 'components/Picker/NationalityPicker';
 export { EmployeeService, DuplicateFieldError, ServerValidationError } from 'services/EmployeeService';

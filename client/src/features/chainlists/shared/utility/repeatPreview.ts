@@ -1,3 +1,6 @@
+import { locationResponseColumns } from '@shared/form-location';
+import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { RowFormField, RowFormFieldInput } from 'features/chainlists/shared/series/Task.types';
 import { FREQUENCY_LABEL } from 'components/Picker/FrequencyPicker/FrequencyPicker.model';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
@@ -9,15 +12,50 @@ export function previewRepeatingRow(
     blueprint: ChainlistBlueprintData,
     serialNumber: number,
 ): TaskRow {
-    const id = `temp_row_${repeat.id}`;
-    return {
-        id,
-        serial_number: serialNumber,
-        created_at: repeat.created_at,
-        form_data: [
+    return buildPreviewRow(
+        `temp_row_${repeat.id}`,
+        repeat.created_at,
+        [
             { type: 'text', label: 'Frequency', data: FREQUENCY_LABEL[repeat.frequency] },
             { type: 'text', label: 'Name', data: repeat.name },
         ],
+        blueprint,
+        serialNumber,
+    );
+}
+
+export function previewFormRow(
+    id: string,
+    createdAt: string,
+    items: RowFormFieldInput[],
+    form: FormFieldConfig[],
+    blueprint: Pick<ChainlistBlueprintData, 'id' | 'steps'>,
+    nextSerial: number,
+): TaskRow {
+    const fields = new Map(form.map((field) => [field.label, field]));
+    const serial = items.find((item) => fields.get(item.label)?.type === 'serial')?.data;
+    const formData = items.flatMap((item): RowFormField[] => {
+        const field = fields.get(item.label);
+        if (field?.type === 'serial') return [];
+        if (field?.type === 'location') return locationResponseColumns(field, item.data);
+        return [{ ...item, type: field?.type ?? 'text' }];
+    });
+    const serialNumber = typeof serial === 'string' && /^\d+$/.test(serial) ? Number(serial) : nextSerial;
+    return buildPreviewRow(id, createdAt, formData, blueprint, serialNumber);
+}
+
+function buildPreviewRow(
+    id: string,
+    createdAt: string,
+    formData: RowFormField[],
+    blueprint: Pick<ChainlistBlueprintData, 'id' | 'steps'>,
+    serialNumber: number,
+): TaskRow {
+    return {
+        id,
+        serial_number: serialNumber,
+        created_at: createdAt,
+        form_data: formData,
         points: blueprint.steps.map(({ id: stepId }) => ({
             id: `${id}_${stepId}`,
             step_id: stepId,
@@ -35,6 +73,11 @@ export function previewRepeatingRow(
     };
 }
 
-export function nextPreviewSerial(project: ChainlistProjectData, confirmed: readonly { serial_number: number }[]) {
-    return project.start_number ?? confirmed.reduce((max, row) => Math.max(max, row.serial_number), 0) + 1;
+export function nextPreviewSerial(
+    project: ChainlistProjectData,
+    confirmed: readonly { serial_number: number }[],
+    blueprintId = project.blueprint.id,
+) {
+    const start = blueprintId === project.blueprint.id ? (project.start_number ?? 1) : 1;
+    return Math.max(start, confirmed.reduce((max, row) => Math.max(max, row.serial_number), 0) + 1);
 }

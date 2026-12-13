@@ -18,7 +18,7 @@ export type IndexedDbStore =
     | 'DataAttendanceRecords'
     | 'DataAttendanceDevices'
     | 'DataPipelineBlueprints'
-    | 'DataPipelineProjects'
+    | 'DataPipelineProjectCatalog'
     | 'DataPipelineRepeating'
     | 'DataPerformanceAnalyze'
     | 'DataPerformanceLeaderboard'
@@ -27,7 +27,7 @@ export type IndexedDbStore =
     | 'DataChainlistWorkspace'
     | 'DataChainlistForms'
     | 'DataChainlistBlueprints'
-    | 'DataChainlistProjects'
+    | 'DataChainlistProjectOptions'
     | 'SystemFileBlobs';
 
 const STORES: IndexedDbStore[] = [
@@ -47,7 +47,7 @@ const STORES: IndexedDbStore[] = [
     'DataAttendanceRecords',
     'DataAttendanceDevices',
     'DataPipelineBlueprints',
-    'DataPipelineProjects',
+    'DataPipelineProjectCatalog',
     'DataPipelineRepeating',
     'DataPerformanceAnalyze',
     'DataPerformanceLeaderboard',
@@ -56,7 +56,7 @@ const STORES: IndexedDbStore[] = [
     'DataChainlistWorkspace',
     'DataChainlistForms',
     'DataChainlistBlueprints',
-    'DataChainlistProjects',
+    'DataChainlistProjectOptions',
     'SystemFileBlobs',
 ];
 
@@ -66,6 +66,10 @@ function openAtVersion(employeeId: string, version?: number): Promise<IDBDatabas
     return new Promise((resolve, reject) => {
         const request = indexedDB.open(`${STORAGE_KEY_PREFIX}:${employeeId}`, version);
         request.onupgradeneeded = () => {
+            // Discard project caches that could contain passwords during the schema upgrade.
+            for (const store of ['DataChainlistProjects', 'DataPipelineProjects']) {
+                if (request.result.objectStoreNames.contains(store)) request.result.deleteObjectStore(store);
+            }
             STORES.forEach((store) => {
                 if (!request.result.objectStoreNames.contains(store)) {
                     request.result.createObjectStore(store, { keyPath: 'id' });

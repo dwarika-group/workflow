@@ -56,6 +56,7 @@ export const projectSearchFields = (
         name: string;
         blueprint: BlueprintRef;
         start_number: number | null;
+        forms?: readonly BlueprintRef[];
         doer_ids: string[];
         doer_list: string[];
         created_at: PipelineDate;
@@ -66,6 +67,7 @@ export const projectSearchFields = (
 ) => [
     project.name,
     project.blueprint.name,
+    ...(project.forms?.map(({ name }) => name) ?? []),
     project.start_number,
     ...peopleFields([...project.doer_ids, ...project.doer_list], findPerson),
     ...dateFields(timeZone, project.created_at, project.updated_at),

@@ -1,3 +1,5 @@
+import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { StagedFormFiles } from './FormSubmitDialog.types';
 import type { RowFormFieldInput } from 'features/chainlists/shared/series/Task.types';
 import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
 import { failureMessage } from 'services/apiClient';
@@ -23,4 +25,29 @@ export function queueFormSubmission(
         },
         restore: () => restore(items),
     });
+}
+
+export async function uploadStagedFormFiles(
+    form: FormFieldConfig[],
+    items: RowFormFieldInput[],
+    files: StagedFormFiles,
+    upload: (files: File[], type: 'photo' | 'document') => Promise<string[]>,
+): Promise<RowFormFieldInput[]> {
+    if (!files.size) return items;
+    const fields = new Map(form.map((field) => [field.label, field.type]));
+    return Promise.all(
+        items.map(async (item) => {
+            const type = fields.get(item.label);
+            if (!Array.isArray(item.data) || (type !== 'photos' && type !== 'documents')) return item;
+            const urls = item.data.filter((url) => files.has(url));
+            if (!urls.length) return item;
+            const uploaded = await upload(
+                urls.map((url) => files.get(url)!),
+                type === 'documents' ? 'document' : 'photo',
+            );
+            if (uploaded.length !== urls.length) throw new Error('Files could not be uploaded.');
+            const byUrl = new Map(urls.map((url, index) => [url, uploaded[index]!]));
+            return { ...item, data: item.data.map((url) => byUrl.get(url) ?? url) };
+        }),
+    );
 }

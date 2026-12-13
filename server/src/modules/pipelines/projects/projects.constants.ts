@@ -1,7 +1,7 @@
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 
-export const PROJECT_LIST_REVISION_KEY = 'pipelines:projects:list:revision:v2';
-export const PROJECT_LIST_KEY = (revision: string): string => `pipelines:projects:list:${revision}`;
+export const PROJECT_LIST_REVISION_KEY = 'pipelines:projects:list:revision:v4';
+export const PROJECT_LIST_KEY = (revision: string): string => `pipelines:projects:list:forms:${revision}`;
 
 export { REDIS_TTL, PAGE_SIZE };
 

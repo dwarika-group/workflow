@@ -16,8 +16,12 @@ import {
     TIMELINE_PROJECT_REVISION_KEY,
 } from 'modules/chainlists/timeline/timeline.constants';
 import { refreshPublicForms, syncProjectAccessOnDoerListChange } from 'modules/chainlists/chainlists.service';
-import { emitToAll } from 'core/emitter';
-import { setProjectFormSetting, emitFormSettingChange } from './formSettings.service';
+import { emitToUsers } from 'core/emitter';
+import { chainlistProjectRecipients } from 'modules/chainlists/chainlists.socket';
+import { shapeProject as shapeTimelineProject } from 'modules/chainlists/timeline/timeline.view';
+import { canReadPipelineRecord } from '../pipelines.access';
+import { pipelineRecipients } from '../pipelines.socket';
+import { setProjectFormSetting, emitFormSettingChange, shapeProjectsWithForms } from './formSettings.service';
 import { err } from 'util/errors.util';
 import type {
     ShapedProject,
@@ -42,31 +46,39 @@ import {
     findProjectsByIds,
     updateProjectRow,
 } from './projects.model';
-import { shapeProject } from './projects.view';
 import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
 import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 
 export const invalidateProject = () =>
     redis.del(PROJECT_LIST_REVISION_KEY, REMINDER_CHAINLIST_REVISION, WORKSPACE_REVISION_KEY);
 
+export const emitProjectChange = async (action: 'create' | 'modify', project: ShapedProject) => {
+    const [pipeline, chainlists, [row]] = await Promise.all([
+        pipelineRecipients(project.doer_ids),
+        chainlistProjectRecipients(project.id),
+        findProjectsByIds([project.id]),
+    ]);
+    emitToUsers(pipeline, `pipelines:project:${action}`, { project });
+    if (row) emitToUsers(chainlists, `chainlists:project:${action}`, { project: shapeTimelineProject(row) });
+};
+
 export const broadcastProjectUpdate = async (id: string): Promise<void> => {
     await invalidateProject();
-    const [project] = await findProjectsByIds([id]);
-    if (project) emitToAll('pipelines:project:modify', { project: shapeProject(project) });
+    const [project] = await shapeProjectsWithForms(await findProjectsByIds([id]));
+    if (project) await emitProjectChange('modify', project);
 };
 
 export const updateProjectFormSetting = async (
     id: string,
     blueprintId: string,
     settings: ProjectFormSettingUpdateBody,
-    actorId: string,
 ) => {
     const setting = await setProjectFormSetting(id, blueprintId, settings);
-    const [project] = await findProjectsByIds([id]);
+    const [project] = await shapeProjectsWithForms(await findProjectsByIds([id]));
     if (!project) throw err('Project could not be found.', 404);
-    const shaped = shapeProject(project);
-    emitToAll('pipelines:project:modify', { project: shaped });
-    await emitFormSettingChange(id, blueprintId, actorId);
+    const shaped = project;
+    await emitProjectChange('modify', shaped);
+    await emitFormSettingChange(id, blueprintId);
     return { project: shaped, setting };
 };
 
@@ -77,7 +89,7 @@ const loadProjects = async (): Promise<ShapedProject[]> => {
     if (cached) return JSON.parse(cached) as ShapedProject[];
 
     return singleFlight(key, async () => {
-        const projects = (await findProjects({}, 'NEWEST')).map(shapeProject);
+        const projects = await shapeProjectsWithForms(await findProjects({}, 'NEWEST'));
         await redisRecord.set(key, projects, jitter(REDIS_TTL));
         return projects;
     });
@@ -85,7 +97,7 @@ const loadProjects = async (): Promise<ShapedProject[]> => {
 
 const visibleProjects = async (isWrite: boolean, employeeId: string | null): Promise<ShapedProject[]> => {
     const projects = await loadProjects();
-    return isWrite ? projects : projects.filter((project) => project.doer_ids.includes(employeeId!));
+    return projects.filter((project) => canReadPipelineRecord(isWrite, employeeId, project.doer_ids));
 };
 
 export const fetchProjects = async (
@@ -136,7 +148,7 @@ export const createProjects = async (items: ProjectCreateItem[]): Promise<Shaped
     );
 
     await Promise.all([invalidateProject(), ...blueprintIds.map(() => invalidateBlueprint())]);
-    return projects.map(shapeProject);
+    return shapeProjectsWithForms(projects);
 };
 
 export const updateProject = async (
@@ -161,7 +173,8 @@ export const updateProject = async (
     await refreshPublicForms({ projectIds: [id] });
     await syncProjectAccessOnDoerListChange(id, existing.blueprint_id, previousMode, previousList, doer_mode, doer_ids);
     const affectedRepeating = (await findRepeatingByProjectId(id)).map(shapeRepeating);
-    return { project: shapeProject(project), affectedRepeating };
+    const [shaped] = await shapeProjectsWithForms([project]);
+    return { project: shaped!, affectedRepeating };
 };
 
 export const deleteProject = async (id: string): Promise<RemoveProjectResult> => {

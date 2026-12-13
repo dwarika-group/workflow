@@ -3,38 +3,39 @@ import { getIo } from 'core/socket';
 import logger from 'util/logger.util';
 import { singleFlight } from 'config/cache.config';
 import { prisma } from 'config/database.config';
-import { computeEffectiveDoerIds, findBlueprintDoerIds } from './chainlists.model';
+import { findBlueprintDoerIds, projectAccessAllows } from './chainlists.model';
 import { findProjectBase } from 'modules/chainlists/timeline/timeline.model';
 
-const projectRecipients = (projectId: string) =>
-    singleFlight(`chainlists:socket-audience:${projectId}`, async () => {
+export const chainlistProjectRecipients = (projectId: string, requireFamilyDoer = false) =>
+    singleFlight(`chainlists:socket-audience:${projectId}:${requireFamilyDoer}`, async () => {
         const project = await findProjectBase(projectId);
         if (!project) return [];
         const doerIds = await findBlueprintDoerIds(project.blueprint_id);
-        const list = project.doer_list.map(({ doer_id }) => doer_id);
-        const readers = [...computeEffectiveDoerIds(project.doer_mode, list, doerIds)];
+        const list = new Set(project.doer_list.map(({ doer_id }) => doer_id));
+        const family = new Set(doerIds);
         const permissions = await prisma.employeePermission.findMany({
             where: {
                 name: 'CHAINLISTS',
                 employee: { deleted_at: null },
-                OR: [
-                    { employee_id: { in: readers } },
-                    {
-                        status: 'WRITE',
-                        ...(project.doer_mode === 'WHITELIST' && { employee_id: { in: list } }),
-                        ...(project.doer_mode === 'BLACKLIST' && { employee_id: { notIn: list } }),
-                    },
-                ],
+                ...(project.doer_mode === 'WHITELIST'
+                    ? { employee_id: { in: [...list] } }
+                    : { OR: [{ status: 'WRITE' }, { employee_id: { in: doerIds } }] }),
             },
-            select: { employee_id: true },
+            select: { employee_id: true, status: true },
         });
-        return permissions.map(({ employee_id }) => employee_id);
+        return permissions.flatMap(({ employee_id, status }) => {
+            const isFamilyDoer = family.has(employee_id);
+            if (requireFamilyDoer && status === 'READ' && !isFamilyDoer) return [];
+            return projectAccessAllows(status === 'WRITE', project.doer_mode, list.has(employee_id), isFamilyDoer)
+                ? [employee_id]
+                : [];
+        });
     });
 
 export async function emitChainlistProjectEvent(projectId: string, event: string, payload: unknown): Promise<void> {
     if (!getIo()) return;
     try {
-        emitToUsers(await projectRecipients(projectId), event, payload);
+        emitToUsers(await chainlistProjectRecipients(projectId), event, payload);
     } catch (error) {
         logger.warn(`[Chainlists] Could not broadcast ${event}: ${(error as Error).message}`);
     }
@@ -58,13 +59,9 @@ export async function emitWorkspaceTaskEvent(
         },
         select: { employee_id: true },
     });
-    const permitted = permissions.map(({ employee_id }) => employee_id);
-    const eligible = [
-        ...computeEffectiveDoerIds(
-            project.doer_mode,
-            project.doer_list.map(({ doer_id }) => doer_id).filter((id) => permitted.includes(id)),
-            permitted,
-        ),
-    ];
+    const list = new Set(project.doer_list.map(({ doer_id }) => doer_id));
+    const eligible = permissions
+        .map(({ employee_id }) => employee_id)
+        .filter((id) => projectAccessAllows(true, project.doer_mode, list.has(id), true));
     emitToUsers(eligible, event, payload);
 }

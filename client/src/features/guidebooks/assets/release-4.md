@@ -24,9 +24,7 @@
 - System bar colors follow the selected theme and lock state where the browser supports it.
 - The organization name appears in the app bar and sign-in screen.
 - The app name appears in the browser tab, installed app and email.
-- App bar names are shortened to fit.
 - Timeline opens with more space by closing the drawers.
-- Form answer tables scroll sideways when their content overflows.
 - Doer tooltips show photos, names, designations and live status.
 - Checklist cards show employee details, the task text and priority badges.
 - Postponing starts after the current due date.
@@ -43,25 +41,21 @@
 - Birthday greetings use the employee's first name.
 - Birthday greetings vary for people with the same birthday.
 - Notes are stored as JSON.
-- Browser and Redis caches use fresh `v5` keys.
-- Valid sessions and server-saved notes carry over.
 - Reused cached Timeline searches, Pipelines lists, form definitions and attendance details.
 - Web, API and Redis builds run in parallel.
 
 ### Fixed
 
 - Search no longer takes focus at startup.
-- Search no longer selects its hint text.
 - Tall phone screens keep drawer and navigation spacing consistent.
 - Note drafts survive screen locking and temporary connection loss.
 - The empty hint follows the first line's alignment.
 - Changing alignment keeps table columns in place.
 - PIN and sign-in codes fill all four boxes when autofilled.
-- Each action has a separate limit.
-- Reloading preserves restriction timers.
+- Reloading preserves verification restriction timers.
 - The app keeps its content hidden while locked or signing in.
 - PIN management dialogs inside the app keep the workspace visible.
-- Past leave, closure and holiday records can no longer be changed.
+- Past leave and closure records can no longer be changed.
 - Performance reports also stay open when you edit a Note.
 - Removed extra opening animations when fresh data replaces cached results.
 - Loading dialogs use consistent hint colors.

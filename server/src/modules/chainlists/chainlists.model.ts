@@ -36,28 +36,31 @@ export const computeEffectiveDoerIds = (mode: DoerMode, list: string[], blueprin
     return new Set(blueprintDoerIds.filter((id) => !excluded.has(id)));
 };
 
-export const projectDoerAuthorizedWhere = (employeeId: string): Prisma.PipelineProjectWhereInput => ({
-    OR: [
-        { doer_mode: 'EVERYONE' },
-        { doer_mode: 'WHITELIST', doer_list: { some: { doer_id: employeeId } } },
-        { doer_mode: 'BLACKLIST', doer_list: { none: { doer_id: employeeId } } },
-    ],
+const PROJECT_DOER_MODES = ['EVERYONE', 'WHITELIST', 'BLACKLIST'] as const;
+
+export const projectAccessNeedsFamilyDoer = (isWrite: boolean, mode: DoerMode) => !isWrite && mode !== 'WHITELIST';
+
+export const projectAccessAllows = (isWrite: boolean, mode: DoerMode, inDoerList: boolean, isFamilyDoer: boolean) => {
+    if (projectAccessNeedsFamilyDoer(isWrite, mode) && !isFamilyDoer) return false;
+    if (mode === 'WHITELIST') return inDoerList;
+    if (mode === 'BLACKLIST') return !inDoerList;
+    return true;
+};
+
+const projectAccessFilter = (isWrite: boolean, employeeId: string, visibleRootBlueprintIds: string[]) => ({
+    OR: PROJECT_DOER_MODES.map((mode): Prisma.PipelineProjectWhereInput => ({
+        doer_mode: mode,
+        ...(mode === 'WHITELIST' && { doer_list: { some: { doer_id: employeeId } } }),
+        ...(mode === 'BLACKLIST' && { doer_list: { none: { doer_id: employeeId } } }),
+        ...(projectAccessNeedsFamilyDoer(isWrite, mode) && { blueprint_id: { in: visibleRootBlueprintIds } }),
+    })),
 });
 
-export const projectDoerListWhere = async (employeeId: string): Promise<Prisma.PipelineProjectWhereInput> => {
-    const visibleRootBlueprintIds = await findVisibleRootBlueprintIds(employeeId);
-    return {
-        OR: [
-            { doer_mode: 'EVERYONE', blueprint_id: { in: visibleRootBlueprintIds } },
-            { doer_mode: 'WHITELIST', doer_list: { some: { doer_id: employeeId } } },
-            {
-                doer_mode: 'BLACKLIST',
-                doer_list: { none: { doer_id: employeeId } },
-                blueprint_id: { in: visibleRootBlueprintIds },
-            },
-        ],
-    };
-};
+export const projectDoerAuthorizedWhere = (employeeId: string): Prisma.PipelineProjectWhereInput =>
+    projectAccessFilter(true, employeeId, []);
+
+export const projectDoerListWhere = async (employeeId: string): Promise<Prisma.PipelineProjectWhereInput> =>
+    projectAccessFilter(false, employeeId, await findVisibleRootBlueprintIds(employeeId));
 
 export const projectOptionsWhere = async (
     isWrite: boolean,
@@ -98,11 +101,3 @@ export const findBlueprintDoerIds = async (rootBlueprintId: string): Promise<str
 
 export const findFamilyDoerIds = async (blueprintId: string): Promise<string[]> =>
     findDoerIdsInBlueprints(findReachableIds(buildFamilyGraph(await findLinkEdges()), blueprintId));
-
-export const findChainlistsWriteEmployeeIds = (): Promise<string[]> =>
-    prisma.employeePermission
-        .findMany({
-            where: { name: 'CHAINLISTS', status: 'WRITE' },
-            select: { employee_id: true },
-        })
-        .then((rows) => rows.map((r) => r.employee_id));

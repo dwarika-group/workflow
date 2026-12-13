@@ -651,7 +651,7 @@ To design it:
 1. Open a blueprint's options menu.
 2. Select **Form**. The **Form designer** opens.
 
-Saving goes through the usual undo toast. Text answers can be up to 100 characters in preview and on submission. Each text field uses the minimum and maximum set in the designer.
+Saving previews the changed form in open views during Undo. Pending controls unlock after the change saves or you undo it. Text answers can be up to 100 characters in preview and on submission. Each text field uses the minimum and maximum set in the designer.
 
 The designer has two modes. You switch between them with the button at the top right.
 
@@ -796,4 +796,4 @@ To keep the result valid, an import:
 - spreads any row of more than 3 fields over new rows;
 - leaves this blueprint's automatic **Additional Duration** and **Serial Number** fields in place. It takes only a label or default from the file for them.
 
-If the result still breaks a rule, a message explains why and nothing changes. An example is using a label a computed column already owns.
+Imports must use the current export format and field settings. If the result breaks a rule, the designer explains why and keeps the existing draft. An example is using a label a computed column already owns.

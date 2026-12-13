@@ -26,7 +26,7 @@ const guides: GuideDefinition[] = [
         title: 'Note',
         description:
             'Write and format a private note with links, checklists and tables. Your note syncs across devices when you finish editing.',
-        date: '04-12-2026',
+        date: '14-12-2026',
         file: 'note.md',
         type: 'basics',
     },
@@ -35,7 +35,7 @@ const guides: GuideDefinition[] = [
         title: 'Settings',
         description:
             'Find guides, use search and Undo, send feedback, clear stale Chrome files and troubleshoot Android navigation colors.',
-        date: '04-12-2026',
+        date: '14-12-2026',
         file: 'settings.md',
         type: 'basics',
     },
@@ -44,7 +44,7 @@ const guides: GuideDefinition[] = [
         title: 'Engineering',
         description:
             'Follow a task from the screen to the server and database. See how the app stores files, checks access and ships updates.',
-        date: '04-12-2026',
+        date: '14-12-2026',
         file: 'engineering.md',
         type: 'basics',
     },
@@ -53,7 +53,7 @@ const guides: GuideDefinition[] = [
         title: 'Checklists',
         description:
             'Create, assign and track one-time and repeating tasks. Set due dates, complete your work and review tasks you delegated.',
-        date: '10-12-2026',
+        date: '14-12-2026',
         type: 'others',
         permission: 'CHECKLISTS',
     },
@@ -62,7 +62,7 @@ const guides: GuideDefinition[] = [
         title: 'Chainlists',
         description:
             'Follow a project through its timeline, submit forms and copy answers. Find the steps assigned to you in the Workspace.',
-        date: '04-12-2026',
+        date: '14-12-2026',
         type: 'others',
         permission: 'CHAINLISTS',
     },
@@ -71,7 +71,7 @@ const guides: GuideDefinition[] = [
         title: 'Pipelines',
         description:
             'Build reusable blueprints with steps and forms. Choose who does each step and set up projects to run once or on a schedule.',
-        date: '04-12-2026',
+        date: '14-12-2026',
         type: 'others',
         permission: 'PIPELINES',
     },
@@ -124,9 +124,9 @@ const guides: GuideDefinition[] = [
         key: 'release-7',
         title: 'Release 7',
         description: 'Submit project forms on phones and manage response access from Pipelines.',
-        date: null,
+        date: '19-12-2026',
         file: 'release-7.md',
-        changes: 34,
+        changes: 27,
         type: 'changelog',
     },
     {
@@ -136,7 +136,7 @@ const guides: GuideDefinition[] = [
             'Add remarks to Checklist tasks, search for phrases, sort tasks from the search bar, and get clearer assignment alerts.',
         date: '12-12-2026',
         file: 'release-6.md',
-        changes: 167,
+        changes: 97,
         type: 'changelog',
     },
     {
@@ -146,7 +146,7 @@ const guides: GuideDefinition[] = [
             'See the Performance Leaderboard, open forms from Timeline steps, and get assignment alerts and combined task reminders.',
         date: '04-12-2026',
         file: 'release-5.md',
-        changes: 153,
+        changes: 114,
         type: 'changelog',
     },
     {
@@ -156,7 +156,7 @@ const guides: GuideDefinition[] = [
             'See who is online, lock the app with a PIN and format notes as you type. Review received and delegated work side by side.',
         date: '28-11-2026',
         file: 'release-4.md',
-        changes: 63,
+        changes: 57,
         type: 'changelog',
     },
     {
@@ -166,7 +166,7 @@ const guides: GuideDefinition[] = [
             'Get sign-in codes faster, see Chainlist steps in task reminders and preview more of your changes during the Undo countdown.',
         date: '14-11-2026',
         file: 'release-3.md',
-        changes: 24,
+        changes: 22,
         type: 'changelog',
     },
     {
@@ -176,7 +176,7 @@ const guides: GuideDefinition[] = [
             'Protect shared forms with a password, submit entries with Write access and see project timeline updates without refreshing.',
         date: '06-11-2026',
         file: 'release-2.md',
-        changes: 38,
+        changes: 35,
         type: 'changelog',
     },
     {
@@ -186,7 +186,7 @@ const guides: GuideDefinition[] = [
             'Sign in with a WhatsApp code and manage tasks, projects, employees, attendance and announcements together in one place.',
         date: '31-10-2026',
         file: 'release-1.md',
-        changes: 38,
+        changes: 31,
         type: 'changelog',
     },
 ];

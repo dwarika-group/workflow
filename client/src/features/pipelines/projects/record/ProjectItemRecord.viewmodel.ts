@@ -1,35 +1,51 @@
 import { useState, useMemo } from 'react';
 import ModifyIcon from '@mui/icons-material/EditTwoTone';
-import SettingsIcon from '@mui/icons-material/SettingsTwoTone';
+import DynamicFormIcon from '@mui/icons-material/DynamicFormTwoTone';
+import type { PipelineProjectData } from 'features/pipelines/projects/series/ProjectItem.types';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import { useRowMenu } from 'components';
 import { lockWriteActions, useModuleMode } from 'providers/AuthProvider';
 
 export function useProjectItemRecordViewModel(
+    projects: PipelineProjectData[],
     canWrite: boolean,
     pendingIds: Set<string> | undefined,
     onModify: (id: string) => void,
-    onFormSettings: (id: string) => void,
+    onFormSettings: (project: PipelineProjectData, blueprintId: string) => void,
 ) {
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingIds);
     const { writeLocked } = useModuleMode('PIPELINES');
     const [removeTarget, setRemoveTarget] = useState<string | null>(null);
 
+    const project = projects.find(({ id }) => id === menu?.id);
     const menuItems = useMemo(() => {
         if (!canWrite) return [];
         return lockWriteActions(
             [
+                ...(project?.forms?.length
+                    ? [
+                          {
+                              id: 'forms',
+                              label: 'Forms',
+                              icon: DynamicFormIcon,
+                              items: project.forms.map(({ blueprint_id, name }) => ({
+                                  id: `form:${blueprint_id}`,
+                                  label: [...name].length > 20 ? `${[...name].slice(0, 19).join('')}…` : name,
+                                  icon: DynamicFormIcon,
+                              })),
+                          },
+                      ]
+                    : []),
                 {
                     id: 'modify',
                     label: 'Modify',
                     icon: ModifyIcon,
                 },
-                { id: 'form-settings', label: 'Form settings', icon: SettingsIcon },
                 { id: 'remove', label: 'Remove', icon: DeleteIcon, color: 'error' as const },
             ],
             writeLocked,
         );
-    }, [canWrite, writeLocked]);
+    }, [canWrite, writeLocked, project]);
 
     const handleMenuClick = (itemId: string) => {
         if (!canWrite || writeLocked || !menu || pendingIds?.has(menu.id)) return;
@@ -40,7 +56,7 @@ export function useProjectItemRecordViewModel(
             return;
         }
         setMenu(null);
-        if (itemId === 'form-settings') onFormSettings(id);
+        if (project && itemId.startsWith('form:')) onFormSettings(project, itemId.slice(5));
         if (itemId === 'remove') setRemoveTarget(id);
     };
 

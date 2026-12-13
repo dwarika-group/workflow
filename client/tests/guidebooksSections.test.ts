@@ -1,3 +1,4 @@
+import DynamicFormIcon from '@mui/icons-material/DynamicFormTwoTone';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import guidebooks from 'features/guidebooks/assets';
@@ -15,6 +16,10 @@ describe('guidebooks submodules', () => {
                 file: `attendance-${id.toLowerCase()}.md`,
             })),
         );
+    });
+
+    it('uses the two-tone Dynamic Form icon for Chainlists/Forms', () => {
+        expect(getGuidebooksSections('CHAINLISTS').find(({ id }) => id === 'FORMS')?.icon).toBe(DynamicFormIcon);
     });
 
     it('has an asset for every menu entry and a full guide for cards without submodules', () => {
@@ -70,8 +75,9 @@ describe('guidebooks submodules', () => {
     });
 
     it('lists Checklists and Employees under Others and tracks their update dates', () => {
+        const updated = new Set(['CHECKLISTS', 'CHAINLISTS', 'PIPELINES', 'engineering', 'settings', 'note']);
         for (const guide of guidebooks.filter(({ type }) => type !== 'changelog')) {
-            expect(guide.date).toBe(guide.key === 'CHECKLISTS' ? '10-12-2026' : '04-12-2026');
+            expect(guide.date).toBe(updated.has(guide.key) ? '14-12-2026' : '04-12-2026');
         }
 
         for (const key of ['CHECKLISTS', 'EMPLOYEES']) {

@@ -180,7 +180,10 @@ export const isCardWriteLocked = (
     point: Pick<TaskPoint, 'id'>,
     pendingIds: Set<string> | undefined,
     pendingDoerChoiceIds: Set<string> | undefined,
-): boolean => (pendingIds?.has(step.id) ?? false) || (pendingDoerChoiceIds?.has(point.id) ?? false);
+): boolean =>
+    (pendingIds?.has(step.id) ?? false) ||
+    (pendingIds?.has(point.id) ?? false) ||
+    (pendingDoerChoiceIds?.has(point.id) ?? false);
 
 export const getStepCardTraits = (
     orderedPoints: { step: ChainlistStep; point: TaskPoint }[],

@@ -610,7 +610,6 @@ const apiRegistry = {
         },
     },
     pipeline: {
-        projectFormSettings: { method: 'GET', path: '/pipelines/projects/:projectId/form/settings' },
         projectFormSetting: {
             method: 'PUT',
             path: '/pipelines/projects/:projectId/blueprint/:blueprintId/form/setting',

@@ -1,3 +1,4 @@
+import { noteTaskState, toggleNoteTask } from 'components/NoteEditor/NoteTaskItem';
 import { getSchema } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
 import { liftListItem } from '@tiptap/pm/schema-list';
@@ -463,5 +464,69 @@ describe('note storage', () => {
         }
         const markdown = editorDocument(await importLegacyNote('[label](/path)'));
         expect(markdown.child(0).child(0).marks[0].attrs.href).toBe('/path');
+    });
+});
+
+describe('nested Note checkboxes', () => {
+    const task = (label: string, checked: boolean, children: JSONContent[] = []): JSONContent => ({
+        type: 'taskItem',
+        attrs: { checked },
+        content: [
+            { type: 'paragraph', content: [{ type: 'text', text: label }] },
+            ...(children.length ? [{ type: 'taskList', content: children }] : []),
+        ],
+    });
+    const note = () =>
+        editorDocument({
+            type: 'doc',
+            content: [
+                {
+                    type: 'taskList',
+                    content: [
+                        task('Parent', false, [
+                            task('Child one', false),
+                            task('Child two', false, [task('Grandchild', true)]),
+                        ]),
+                        task('Unrelated', false),
+                    ],
+                },
+            ],
+        });
+    const statuses = (doc: ReturnType<typeof note>) => {
+        const states: string[] = [];
+        doc.descendants((item) => {
+            if (item.type.name === 'taskItem') states.push(noteTaskState(item));
+        });
+        return states;
+    };
+    it('shows mixed parents and applies a parent toggle to every nested item in one undo step', () => {
+        const state = EditorState.create({ doc: note(), plugins: [history()] });
+        expect(statuses(state.doc)).toEqual(['mixed', 'unchecked', 'checked', 'checked', 'unchecked']);
+        const check = state.tr;
+        expect(toggleNoteTask(check, 1, true)).toBe(true);
+        const checked = state.apply(check);
+        expect(statuses(checked.doc)).toEqual(['checked', 'checked', 'checked', 'checked', 'unchecked']);
+
+        const clear = checked.tr;
+        toggleNoteTask(clear, 1, false);
+        expect(statuses(clear.doc)).toEqual(Array(5).fill('unchecked'));
+
+        expect(
+            undo(checked, (tr) => {
+                expect(statuses(tr.doc)).toEqual(statuses(state.doc));
+            }),
+        ).toBe(true);
+    });
+
+    it('updates ancestors when a child changes without affecting siblings', () => {
+        const state = EditorState.create({ doc: note() });
+        let childPosition = -1;
+        state.doc.descendants((item, pos) => {
+            if (item.type.name === 'taskItem' && item.firstChild?.textContent === 'Child one') childPosition = pos;
+        });
+        const check = state.tr;
+        expect(toggleNoteTask(check, childPosition, true)).toBe(true);
+        expect(statuses(check.doc)).toEqual(['checked', 'checked', 'checked', 'checked', 'unchecked']);
+        expect(check.doc.nodeAt(1)?.attrs.checked).toBe(true);
     });
 });

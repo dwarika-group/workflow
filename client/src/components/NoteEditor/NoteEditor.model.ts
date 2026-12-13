@@ -5,7 +5,6 @@ import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { isHistoryTransaction } from '@tiptap/pm/history';
 import { canJoin, Mapping } from '@tiptap/pm/transform';
 import { CellSelection, isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
-import type { Theme } from '@mui/material/styles';
 import { NOTE_MAX_LENGTH, type NoteAlignment } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
 
@@ -360,20 +359,23 @@ export const noteEditorSx = {
         },
         '& li p': { m: 0 },
         '& ul[data-type="taskList"]': { listStyle: 'none', paddingInline: 0 },
-        '& ul[data-type="taskList"] > li': { display: 'flex', alignItems: 'flex-start', gap: 0.75 },
-        '& ul[data-type="taskList"] > li > label': {
+        '& [data-note-task]': { display: 'flex', alignItems: 'flex-start', gap: 0.75 },
+        '& [data-note-task]:has(> [data-node-view-content] > [data-node-view-content-react] > [style*="text-align:"]:first-child)':
+            {
+                direction: 'ltr',
+            },
+        '& [data-note-task]:has(> [data-node-view-content] > [data-node-view-content-react] > [style*="text-align: right"]:first-child)':
+            {
+                direction: 'rtl',
+            },
+        '& [data-note-task] > label': {
             flex: '0 0 auto',
             userSelect: 'none',
             display: 'flex',
             alignItems: 'center',
             minHeight: '1.7em',
         },
-        '& ul[data-type="taskList"] > li > label input': {
-            accentColor: (theme: Theme) => theme.palette.primary.main,
-            cursor: 'pointer',
-            m: 0,
-        },
-        '& ul[data-type="taskList"] > li > div': { flex: 1, minWidth: 0 },
+        '& [data-note-task] > [data-node-view-content]': { flex: 1, minWidth: 0 },
         '& h1': { fontSize: '1.6em', mt: 1, mb: 0.5, fontWeight: 700 },
         '& h2': { fontSize: '1.3em', mt: 1, mb: 0.5, fontWeight: 700 },
         '& h3': { fontSize: '1.1em', mt: 1, mb: 0.5, fontWeight: 700 },

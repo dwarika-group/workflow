@@ -7,7 +7,7 @@ import Highlight from '@tiptap/extension-highlight';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import TaskList from '@tiptap/extension-task-list';
-import TaskItem from '@tiptap/extension-task-item';
+import { NoteTaskItem } from './NoteTaskItem';
 import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables';
 import { TableKit } from '@tiptap/extension-table';
@@ -231,7 +231,7 @@ export function noteExtensions() {
         Subscript,
         Superscript,
         TaskList,
-        TaskItem.configure({ nested: true }),
+        NoteTaskItem,
         TableKit.configure({ table: { resizable: false } }),
         NoteTableEnter,
         NoteOrderedListDelete,

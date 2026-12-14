@@ -21,7 +21,7 @@ import {
     TOAST_LAYER_HEIGHT,
     VISIBLE_TOASTS,
 } from './ToastStack.model';
-import type { ToastStackProps } from './ToastStack.types';
+import type { QueueItem, ToastStackProps } from './ToastStack.types';
 
 function CountdownBar({ enqueuedAt }: { enqueuedAt: number }) {
     const calc = useCallback(() => Math.min(100, ((Date.now() - enqueuedAt) / TOAST_DELAY_MS) * 100), [enqueuedAt]);
@@ -38,6 +38,63 @@ function CountdownBar({ enqueuedAt }: { enqueuedAt: number }) {
             value={value}
             sx={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 3 }}
         />
+    );
+}
+
+function ToastCard({
+    item,
+    isExiting = false,
+    onStartExit,
+}: {
+    item: QueueItem;
+    isExiting?: boolean;
+    onStartExit?: ToastStackProps['onStartExit'];
+}) {
+    const animation = onStartExit
+        ? `${isExiting ? fadeDown : fadeUp} ${TOAST_EXIT_MS}ms ease${isExiting ? ' forwards' : ''}`
+        : undefined;
+
+    return (
+        <Paper
+            data-ignore-device-activity={item.ignoreDeviceActivity || undefined}
+            elevation={4}
+            sx={{
+                animation,
+                position: 'relative',
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                px: 2,
+                py: 1.25,
+                height: onStartExit ? 'auto' : '100%',
+                width: { xs: '100%', md: 'auto' },
+                minWidth: { xs: 'auto', md: 288 },
+                boxShadow: 6,
+                borderRadius: 1,
+            }}
+        >
+            <Typography variant="body2" sx={{ flex: 1 }}>
+                {item.message}
+            </Typography>
+            {item.undo && (
+                <Button size="small" color="secondary" onClick={() => onStartExit?.(item.key, 'undo')}>
+                    {item.undoLabel ?? 'Undo'}
+                </Button>
+            )}
+            <TooltipButton
+                label="Dismiss"
+                size="small"
+                color="inherit"
+                aria-label="dismiss"
+                onClick={() => onStartExit?.(item.key, 'dismiss')}
+            >
+                <CloseIcon fontSize="small" />
+            </TooltipButton>
+            {onStartExit && item.showProgress !== false && item.enqueuedAt !== undefined && (
+                <CountdownBar enqueuedAt={item.enqueuedAt} />
+            )}
+        </Paper>
     );
 }
 
@@ -68,71 +125,27 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                         }}
                     >
                         <Box sx={{ position: 'relative', isolation: 'isolate', width: { xs: '100%', md: 'auto' } }}>
+                            <ToastCard item={item} isExiting={isExiting} onStartExit={onStartExit} />
                             {index === VISIBLE_TOASTS - 1 &&
-                                overflow.map(({ key }, layerIndex) => (
-                                    <Paper
-                                        key={key}
+                                overflow.map((waitingItem, layerIndex) => (
+                                    <Box
+                                        key={waitingItem.key}
+                                        inert
                                         aria-hidden
-                                        elevation={4}
                                         sx={{
                                             position: 'absolute',
+                                            insetInline: 0,
                                             top: -(layerIndex + 1) * TOAST_LAYER_HEIGHT,
-                                            left: layerIndex % 2 === 0 ? 5 : 13,
-                                            right: layerIndex % 2 === 0 ? 13 : 5,
-                                            height: (layerIndex + 1) * TOAST_LAYER_HEIGHT + 8,
-                                            zIndex: -layerIndex,
-                                            bgcolor: 'background.paper',
-                                            border: 1,
-                                            borderColor: 'divider',
+                                            bottom: (layerIndex + 1) * TOAST_LAYER_HEIGHT,
+                                            transform: layerIndex % 2 === 0 ? 'rotate(-2deg)' : 'rotate(2deg)',
+                                            transformOrigin: 'center top',
+                                            zIndex: -(layerIndex + 1),
                                             pointerEvents: 'none',
                                         }}
-                                    />
-                                ))}
-                            <Paper
-                                data-ignore-device-activity={item.ignoreDeviceActivity || undefined}
-                                elevation={4}
-                                sx={{
-                                    animation: isExiting
-                                        ? `${fadeDown} ${TOAST_EXIT_MS}ms ease forwards`
-                                        : `${fadeUp} ${TOAST_EXIT_MS}ms ease`,
-                                    position: 'relative',
-                                    overflow: 'hidden',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 1,
-                                    px: 2,
-                                    py: 1.25,
-                                    width: { xs: '100%', md: 'auto' },
-                                    minWidth: { xs: 'auto', md: 288 },
-                                    boxShadow: 6,
-                                    borderRadius: 1,
-                                }}
-                            >
-                                <Typography variant="body2" sx={{ flex: 1 }}>
-                                    {item.message}
-                                </Typography>
-                                {item.undo && (
-                                    <Button
-                                        size="small"
-                                        color="secondary"
-                                        onClick={() => onStartExit(item.key, 'undo')}
                                     >
-                                        {item.undoLabel ?? 'Undo'}
-                                    </Button>
-                                )}
-                                <TooltipButton
-                                    label="Dismiss"
-                                    size="small"
-                                    color="inherit"
-                                    aria-label="dismiss"
-                                    onClick={() => onStartExit(item.key, 'dismiss')}
-                                >
-                                    <CloseIcon fontSize="small" />
-                                </TooltipButton>
-                                {item.showProgress !== false && item.enqueuedAt !== undefined && (
-                                    <CountdownBar enqueuedAt={item.enqueuedAt} />
-                                )}
-                            </Paper>
+                                        <ToastCard item={waitingItem} />
+                                    </Box>
+                                ))}
                         </Box>
                     </Snackbar>
                 );

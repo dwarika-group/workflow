@@ -17,7 +17,7 @@ import {
     REPEATING_LIST_REVISION_KEY,
 } from './checklists.constants';
 import { REMINDER_CHECKLIST_TASKS_REVISION } from './reminder.constants';
-import { BLUEPRINT_IDS_KEY } from './repeating/repeating.constants';
+import { BLUEPRINT_LIST_REVISION_KEY } from './repeating/repeating.constants';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import {
     runTransaction,
@@ -172,7 +172,7 @@ const createOne = async (
             type: 'recurring',
             data: rule,
             createdTasks,
-            invalidate: { repeating: assignerId, blueprint: { doer: assignerId, frequency } },
+            invalidate: { repeating: assignerId },
             analyzeDoerId: availableDates.length > 0 ? doer_id : null,
         };
     }
@@ -227,7 +227,6 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
     });
 
     const repeatingIds = new Set<string>();
-    const blueprintKeys = new Map<string, { doer: string; frequency: RecurringRow['frequency'] }>();
     const unplannedIds = new Set<string>();
     const delegatedIds = new Set<string>();
     const employeeIds = new Set<string>();
@@ -238,10 +237,6 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
         if (r.type === 'recurring') {
             repeatingIds.add(r.invalidate.repeating);
             employeeIds.add(r.invalidate.repeating);
-            blueprintKeys.set(
-                `${r.invalidate.blueprint.doer}:${r.invalidate.blueprint.frequency}`,
-                r.invalidate.blueprint,
-            );
         } else {
             unplannedIds.add(r.invalidate.unplanned);
             if (r.invalidate.delegated) {
@@ -257,8 +252,7 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
     }
 
     await Promise.all([
-        ...[...repeatingIds].map((id) => redis.del(REPEATING_LIST_REVISION_KEY(id))),
-        ...[...blueprintKeys.values()].map(({ doer, frequency }) => redis.del(BLUEPRINT_IDS_KEY(doer, frequency))),
+        ...[...repeatingIds].map((id) => redis.del(REPEATING_LIST_REVISION_KEY(id), BLUEPRINT_LIST_REVISION_KEY(id))),
         ...[...unplannedIds].map((id) => redis.del(UNPLANNED_LIST_REVISION_KEY(id))),
         ...[...delegatedIds].map((id) => redis.del(DELEGATED_LIST_REVISION_KEY(id))),
         ...[...employeeIds].map((id) => invalidateEmployeeChecklistSearch(id)),

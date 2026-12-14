@@ -111,10 +111,8 @@ export const ChecklistService = {
         await operationQueue.runOrQueue(ApiEndpoint.checklist.revision, { remarks }, { id });
     },
 
-    async getBlueprint(frequency: string): Promise<BlueprintList> {
-        const res = await api.get<BlueprintList>(
-            `${endpointPath(ApiEndpoint.checklist.blueprintList)}?frequency=${frequency}`,
-        );
+    async getBlueprints(): Promise<BlueprintList> {
+        const res = await api.get<BlueprintList>(endpointPath(ApiEndpoint.checklist.blueprintList));
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load blueprint');
         return res.data;
     },

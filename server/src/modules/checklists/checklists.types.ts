@@ -25,7 +25,7 @@ export interface CreateRecurringResult {
     type: 'recurring';
     data: RecurringRow;
     createdTasks: CreatedRepeatingTaskItem[];
-    invalidate: { repeating: string; blueprint: { doer: string; frequency: RecurringRow['frequency'] } };
+    invalidate: { repeating: string };
     analyzeDoerId: string | null;
 }
 

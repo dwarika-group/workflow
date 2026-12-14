@@ -3,7 +3,16 @@ import type { DialogProps } from '@mui/material';
 
 export type ContentDialogType = 'create' | 'modify' | 'filter' | 'preview';
 
-export interface ContentDialogProps {
+interface ContentDialogTabs<TabValue extends string> {
+    items: readonly { value: TabValue; label: ReactNode }[];
+    value: TabValue;
+    onChange: (value: TabValue) => void;
+    label?: string;
+    showScrollButtons?: boolean;
+}
+
+export interface ContentDialogProps<TabValue extends string = string> {
+    tabs?: ContentDialogTabs<TabValue>;
     sx?: DialogProps['sx'];
     isOpen: boolean;
     title: string;

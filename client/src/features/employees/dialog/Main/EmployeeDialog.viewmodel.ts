@@ -796,23 +796,6 @@ export function useEmployeeDialogViewModel({
         address: addressesRowsApi.rows.length > 0,
     };
     const visibleTabs = TABS.filter(({ id }) => tabHasData[id] || (!isView && id !== 'id-card'));
-    const showTabStrip = visibleTabs.length > 1;
-
-    const tabsRef = useRef<HTMLDivElement>(null);
-    const [tabsScrollable, setTabsScrollable] = useState(false);
-
-    useEffect(() => {
-        const el = tabsRef.current;
-        if (!el) return;
-        const scroller = el.querySelector('.MuiTabs-scroller');
-        if (!scroller) return;
-        const measure = () => setTabsScrollable(scroller.scrollWidth > scroller.clientWidth + 1);
-        measure();
-        const observer = new ResizeObserver(measure);
-        observer.observe(scroller);
-        return () => observer.disconnect();
-    });
-
     return {
         frozenMode,
         frozenIsOwner,
@@ -828,9 +811,6 @@ export function useEmployeeDialogViewModel({
         setActiveTab,
         handleTabChange,
         visibleTabs,
-        showTabStrip,
-        tabsRef,
-        tabsScrollable,
         errors,
         clearError,
         dupErrors,

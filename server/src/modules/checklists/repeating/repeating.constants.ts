@@ -1,7 +1,7 @@
-import type { Frequency } from 'util/repeating.util';
-
-export const BLUEPRINT_IDS_KEY = (employeeId: string, frequency: Frequency): string =>
-    `checklists:blueprints:list:${employeeId}:${frequency}`;
+export const BLUEPRINT_LIST_REVISION_KEY = (employeeId: string): string =>
+    `checklists:blueprints:list:revision:${employeeId}`;
+export const BLUEPRINT_LIST_KEY = (employeeId: string, revision: string): string =>
+    `checklists:blueprints:list:${employeeId}:all:${revision}`;
 export const BLUEPRINT_RULE_KEY = (id: string): string => `checklists:blueprints:${id}:with-doer`;
 
 export const RECURRING_LIST_SELECT = {

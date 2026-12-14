@@ -10,7 +10,7 @@ import {
 import { sendSuccess } from 'util/response.util';
 import { emitChecklistEvent } from 'modules/checklists/checklists.socket';
 import type { RemarksBody } from 'modules/checklists/checklists.validation';
-import type { RepeatingParam, BlueprintQuery } from './repeating.types';
+import type { RepeatingParam } from './repeating.types';
 
 export const list = listHandler(fetchRepeating);
 export const search = searchHandler(searchRepeating);
@@ -32,7 +32,6 @@ export const remarks = async (req: Request, res: Response) => {
 };
 
 export const listBlueprint = async (req: Request, res: Response) => {
-    const { frequency } = req.query as unknown as BlueprintQuery;
-    const result = await fetchBlueprintOptions(req.user!.id, frequency);
+    const result = await fetchBlueprintOptions(req.user!.id);
     return sendSuccess(res).data(result).send();
 };

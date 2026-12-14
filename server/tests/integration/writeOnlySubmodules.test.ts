@@ -207,3 +207,45 @@ it('updates recurring remarks by blueprint ID and broadcasts to the doer only', 
         await prisma.checklistTaskRepeating.delete({ where: { id: rule.id } });
     }
 });
+
+it('lists all repeating blueprint frequencies in one request and refreshes the cached list after edits', async () => {
+    const doer = await signIn('READ');
+    const outsider = await signIn('READ');
+    const starts_at = new Date('2026-12-10');
+    const [daily, weekly] = await Promise.all(
+        (['DAILY', 'WEEKLY'] as const).map((frequency) =>
+            prisma.checklistTaskRepeating.create({
+                data: { doer_id: doer.employeeId, name: `${frequency} blueprint`, frequency, starts_at },
+            }),
+        ),
+    );
+    const path = '/checklists/repeating/blueprint/list';
+    const list = async (session = doer) => {
+        const response = await session(path);
+        expect(response.status).toBe(200);
+        return ((await response.json()) as { data: { rules: { id: string; frequency: string; remarks?: string }[] } })
+            .data.rules;
+    };
+
+    try {
+        const rules = await list();
+        expect(rules).toHaveLength(2);
+        expect(rules).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ id: daily!.id, frequency: 'DAILY' }),
+                expect.objectContaining({ id: weekly!.id, frequency: 'WEEKLY' }),
+            ]),
+        );
+        expect(await list(outsider)).toEqual([]);
+
+        expect((await doer(`/checklists/repeating/${daily!.id}/remarks`, 'PATCH', { remarks: 'Updated' })).status).toBe(
+            200,
+        );
+        expect((await list()).find(({ id }) => id === daily!.id)?.remarks).toBe('Updated');
+
+        expect((await doer(`/checklists/repeating/${weekly!.id}/discontinue`, 'DELETE')).status).toBe(200);
+        expect((await list()).map(({ id }) => id)).toEqual([daily!.id]);
+    } finally {
+        await prisma.checklistTaskRepeating.deleteMany({ where: { doer_id: doer.employeeId } });
+    }
+});

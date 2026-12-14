@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Box, Collapse, Divider, InputAdornment, Paper, Stack, Tab, Tabs, TextField } from '@mui/material';
+import { Box, Collapse, Divider, InputAdornment, Stack, TextField } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircleTwoTone';
 import ContentCopyIcon from '@mui/icons-material/ContentCopyTwoTone';
 import VisibilityIcon from '@mui/icons-material/VisibilityTwoTone';
@@ -83,6 +83,11 @@ function CopyField({
     );
 }
 
+const FORM_SETTING_TABS = [
+    { value: 'general', label: 'General' },
+    { value: 'webhook', label: 'Web hook' },
+] as const;
+
 export default function FormSettingsDialog(props: FormSettingsDialogProps) {
     const { isOpen, canEdit, forceEnable = false, onCancel } = props;
     const [tab, setTab] = useState<'general' | 'webhook'>('general');
@@ -138,6 +143,7 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
         <ContentDialog
             isOpen={isOpen}
             title="Form settings"
+            tabs={{ items: FORM_SETTING_TABS, value: tab, onChange: setTab }}
             type="modify"
             skipDirtyCheck={forceEnable}
             confirmDisabled={!canEdit}
@@ -151,27 +157,6 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                 current={formSettingDraft}
                 initialRef={initialFormSettingRef}
             />
-            <Paper
-                elevation={24}
-                square
-                sx={{
-                    flexShrink: 0,
-                    position: 'sticky',
-                    top: '-12px',
-                    zIndex: (theme) => theme.zIndex.modal + 1,
-                    mx: -1.5,
-                    px: 1.5,
-                    mb: APP_SPACING,
-                    borderBottom: 1,
-                    borderColor: 'divider',
-                    boxShadow: 'none',
-                }}
-            >
-                <Tabs value={tab} onChange={(_, value) => setTab(value)} centered scrollButtons={false}>
-                    <Tab value="general" label="General" />
-                    <Tab value="webhook" label="Web hook" />
-                </Tabs>
-            </Paper>
             {tab === 'general' ? (
                 <Stack>
                     <Collapse in={passwordProtected || limitsEnabled} unmountOnExit sx={{ mx: { xs: -1.5, sm: -3 } }}>

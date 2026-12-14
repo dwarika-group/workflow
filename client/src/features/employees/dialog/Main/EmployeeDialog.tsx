@@ -1,4 +1,4 @@
-import { Box, Paper, Tab, Tabs } from '@mui/material';
+import { Box } from '@mui/material';
 import { useDialogItemOpen } from 'components/Dialog/itemBinding';
 import { ContentDialog, ContentDialogState, ConfirmDialog } from 'components';
 import type { EmployeeDialogProps } from './EmployeeDialog.types';
@@ -11,7 +11,6 @@ import { EmployeeDialogRecordsTab } from './EmployeeDialogRecordsTab';
 import { EmployeeDialogAccountTab } from './EmployeeDialogAccountTab';
 import { EmployeeDialogMembersTab } from './EmployeeDialogMembersTab';
 import { EmployeeDialogAddressTab } from './EmployeeDialogAddressTab';
-import { APP_SPACING } from 'config/theme';
 
 export default function EmployeeDialog(props: EmployeeDialogProps) {
     const { forceEnable, onCancel } = props;
@@ -33,9 +32,6 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
         activeTab,
         handleTabChange,
         visibleTabs,
-        showTabStrip,
-        tabsRef,
-        tabsScrollable,
         initialFormRef,
         contentRef,
         avatarRemoveTarget,
@@ -56,12 +52,21 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
                 isOpen={isOpen && !isNestedDialogOpen}
                 contentRef={contentRef}
                 title={dialogTitle}
+                tabs={
+                    visibleTabs.length > 1
+                        ? {
+                              items: visibleTabs.map(({ id, label }) => ({ value: id, label })),
+                              value: activeTab,
+                              onChange: handleTabChange,
+                          }
+                        : undefined
+                }
                 type={frozenMode === 'edit' && !forceEnable ? 'modify' : 'create'}
                 onCancel={onCancel}
                 onExited={clearIdCard}
                 onConfirm={isView ? undefined : handleConfirm}
                 confirmDisabled={checking}
-                sx={showIdCard ? { '& .MuiDialogContent-root': { pb: 0 } } : undefined}
+                sx={showIdCard ? { '& .MuiDialogContent-root': { py: 0 } } : undefined}
             >
                 <ContentDialogState
                     valid={isFormValid}
@@ -75,56 +80,6 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
                     initialRef={initialFormRef}
                     select={toDirtyView}
                 />
-                {showTabStrip && (
-                    <Paper
-                        elevation={24}
-                        square
-                        sx={{
-                            flexShrink: 0,
-                            position: 'sticky',
-                            top: '-12px',
-                            zIndex: (theme) => theme.zIndex.modal + 1,
-                            mx: -1.5,
-                            px: 1.5,
-                            mb: showIdCard ? 0 : APP_SPACING,
-                            borderBottom: 1,
-                            borderColor: 'divider',
-                            boxShadow: 'none',
-                        }}
-                    >
-                        <Tabs
-                            ref={tabsRef}
-                            value={false}
-                            variant="scrollable"
-                            scrollButtons={false}
-                            aria-hidden
-                            sx={{
-                                position: 'absolute',
-                                top: 0,
-                                left: 0,
-                                right: 0,
-                                visibility: 'hidden',
-                                pointerEvents: 'none',
-                            }}
-                        >
-                            {visibleTabs.map((tab) => (
-                                <Tab key={tab.id} value={tab.id} label={tab.label} />
-                            ))}
-                        </Tabs>
-                        <Tabs
-                            value={activeTab}
-                            onChange={(_, v) => handleTabChange(v)}
-                            centered={!tabsScrollable}
-                            variant={tabsScrollable ? 'scrollable' : 'standard'}
-                            scrollButtons={false}
-                        >
-                            {visibleTabs.map((tab) => (
-                                <Tab key={tab.id} value={tab.id} label={tab.label} />
-                            ))}
-                        </Tabs>
-                    </Paper>
-                )}
-
                 <Box sx={{ width: '100%' }}>
                     {activeTab === 'general' && <EmployeeDialogGeneralTab vm={vm} />}
                     {showIdCard && <EmployeeDialogIdCardTab card={idCard} />}

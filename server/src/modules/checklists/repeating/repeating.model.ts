@@ -64,14 +64,11 @@ export const deleteBlueprintWithTasks = async (id: string, remarks: string | nul
     return tasks.map(({ id }) => id);
 };
 
-export const findActiveBlueprints = (
-    employeeId: string,
-    frequency: RecurringRow['frequency'],
-): Promise<RecurringRow[]> =>
+export const findActiveBlueprints = (employeeId: string): Promise<RecurringRow[]> =>
     prisma.checklistTaskRepeating.findMany({
-        where: { doer_id: employeeId, frequency },
+        where: { doer_id: employeeId },
         select: RECURRING_LIST_SELECT,
-        orderBy: { starts_at: 'asc' },
+        orderBy: [{ starts_at: 'asc' }, { id: 'asc' }],
     });
 
 export const findBlueprintsByIds = (ids: string[]): Promise<RecurringRow[]> =>

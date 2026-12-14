@@ -237,14 +237,11 @@ The **Repeating blueprint** dialog shows all your active repeating task rules. Y
 
 ## 6.2 Contents
 
-The dialog shows:
+The dialog opens on **Daily**. Choose another frequency tab to see its rules. Scroll the tab bar to reach more frequencies on a narrow screen.
 
-- **Doer** — your own account, locked and pre-filled. Repeating tasks can belong only to you.
-- **Frequency** — a picker that filters which rules you see. It starts on Daily. You can switch between Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually and Annually. Only rules matching the selected frequency are shown.
-- **Task list** — all your active rules for the selected frequency, as read-only fields, ordered by start date, earliest first.
-    - The whole list loads at once. The limit is 100 active rules per frequency, so there is nothing more to load.
-    - Scroll inside the box if there are many.
-    - When there are none, the list reads "No repeating tasks".
+- The dialog loads all seven frequencies together. Switching tabs uses the rules already loaded.
+- Rules for the selected frequency appear in start-date order. The task box shows up to seven rows before scrolling.
+- An empty tab shows “No repeating tasks.”
 
 Tap **Close** to leave the dialog.
 
@@ -264,21 +261,9 @@ What happens next:
 | Do nothing   | The rule is removed for good. All unfinished occurrences are removed, including overdue ones. Completed tasks remain searchable. |
 | Tap **Undo** | The rule and its occurrences reappear. No change is sent to the server.                                                          |
 
-## 6.4 Frequency Cache
+## 6.4 Live Updates
 
-When you switch frequencies, the dialog reuses lists it has already fetched. Changes from your other devices update the lists. Reconnecting refreshes the current frequency.
-
-- The lists are kept in memory while you stay in Checklists.
-- Closing and reopening the dialog reuses them.
-- They are kept up to date automatically, on every device you are signed in on.
-- If your connection drops and comes back, they are fetched again. Nothing that changed in between is missed.
-
-Updates that happen automatically:
-
-- **A new repeating task is created.** The new rule is added to the top of the list for its frequency, including in the open dialog if it shows that frequency.
-- **A repeating task is discontinued.** The rule is removed from whichever list holds it.
-
-Refreshing the page, or opening another module, clears all cached blueprint data.
+The dialog refreshes all frequencies when opened or when the connection returns while it is open. A new repeating rule appears at the top of its frequency tab. A discontinued rule disappears from that tab.
 
 # Chapter 7 — Background Scheduling
 

@@ -6,7 +6,7 @@ import { access } from 'middleware/token.middleware';
 import { permit } from 'middleware/permission.middleware';
 import { iRemarks } from 'modules/checklists/checklists.validation';
 import { list, search, discontinue, listBlueprint, remarks } from './repeating.controller';
-import { iRepeatingParam, iList, iSearch, iBlueprint } from './repeating.validation';
+import { iRepeatingParam, iList, iSearch } from './repeating.validation';
 
 const router = safeRouter();
 
@@ -18,7 +18,7 @@ router.use(
         r.get('/search', search, [validate(iSearch)]);
         r.delete('/:repeating_id/discontinue', discontinue, [validate(iRepeatingParam)]);
         r.patch('/:repeating_id/remarks', remarks, [validate(iRepeatingParam), validate(iRemarks)]);
-        r.get('/blueprint/list', listBlueprint, [validate(iBlueprint)]);
+        r.get('/blueprint/list', listBlueprint);
     }),
 );
 

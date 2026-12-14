@@ -10,6 +10,7 @@ import GlobalStyles from '@mui/material/GlobalStyles';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import { light, dark, globalCss } from './config/theme';
+import { observeDialogViewport } from './config/dialogViewport';
 import { LayoutProvider } from './providers/LayoutProvider';
 import { MobileStatusBar } from './providers/LayoutProvider/MobileStatusBar';
 import { useHeldModules } from './providers/ToastProvider';
@@ -164,6 +165,8 @@ function Root() {
 function ThemedRoot({ children }: { children: ReactNode }) {
     const [isDark, setIsDark] = useState(colorSchemeMq.matches);
 
+    useEffect(observeDialogViewport, []);
+
     useEffect(() => {
         const handler = (e: MediaQueryListEvent) => {
             selectManifest(e.matches);
@@ -213,10 +216,16 @@ function matchPublicFormRoute(pathname: string): PublicFormRoute | null {
 
 const publicFormRoute = matchPublicFormRoute(window.location.pathname);
 
-if (!publicFormRoute && /Android/i.test(navigator.userAgent)) {
+const installedAppleApp =
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    (window.matchMedia('(display-mode: standalone)').matches &&
+        (/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)));
+
+if (!publicFormRoute && (/Android/i.test(navigator.userAgent) || installedAppleApp)) {
     const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
     if (viewport) viewport.content += ', viewport-fit=cover';
-    document.documentElement.style.setProperty('--android-navigation-inset', 'env(safe-area-inset-bottom, 0px)');
+    document.documentElement.style.setProperty('--navigation-safe-area-inset', 'env(safe-area-inset-bottom, 0px)');
 }
 
 if ('serviceWorker' in navigator) {

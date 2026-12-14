@@ -9,6 +9,7 @@ export interface FormCard {
     setting_internal_form_enabled: boolean;
     created_at: string;
     updated_at: string;
+    pending?: boolean;
 }
 
 export interface FormsPage {

@@ -1,4 +1,4 @@
-import { FORM_PASSWORD_HEADER } from './timeline/timeline.constants';
+import { FORM_PASSWORD_HEADER } from 'util/formPassword';
 import type { CreateTimelineRowResult } from './timeline/timeline.types';
 import type { Request, Response } from 'express';
 import { sendSuccess } from 'util/response.util';

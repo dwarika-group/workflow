@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import Portal from '@mui/material/Portal';
 import { useTheme } from '@mui/material/styles';
 import { useIsDesktop } from 'hooks/useResponsive';
-import { ANDROID_NAVIGATION_INSET, appBarBackground } from './LayoutProvider.model';
+import { NAVIGATION_SAFE_AREA_INSET, appBarBackground } from './LayoutProvider.model';
 
 export function MobileStatusBar({ appBarVisible = false }: { appBarVisible?: boolean }) {
     const theme = useTheme();
@@ -35,7 +35,7 @@ export function MobileStatusBar({ appBarVisible = false }: { appBarVisible?: boo
                     position: 'fixed',
                     inset: '0 0 auto',
                     // A solid top edge above auth dialogs lets WebKit sample the new color on lock.
-                    height: 12,
+                    height: 'max(12px, env(safe-area-inset-top, 0px))',
                     bgcolor: color,
                     pointerEvents: 'none',
                     zIndex: appBarVisible ? theme.zIndex.appBar : theme.zIndex.tooltip + 2,
@@ -46,7 +46,7 @@ export function MobileStatusBar({ appBarVisible = false }: { appBarVisible?: boo
                 sx={{
                     position: 'fixed',
                     inset: 'auto 0 0',
-                    height: ANDROID_NAVIGATION_INSET,
+                    height: NAVIGATION_SAFE_AREA_INSET,
                     bgcolor: appBarVisible ? background.paper : background.default,
                     pointerEvents: 'none',
                     zIndex: theme.zIndex.tooltip + 2,

@@ -1,8 +1,9 @@
+import { findProjectForms } from 'util/projectForms';
 import { projectFormFields } from 'util/projectFormFields';
 import { emitToUsers } from 'core/emitter';
 import { broadcastPublicFormUpdate } from 'modules/chainlists/chainlists.service';
 import { chainlistProjectRecipients } from 'modules/chainlists/chainlists.socket';
-import { findProjectForms, loadFormBlueprints } from 'modules/chainlists/forms/forms.model';
+import { loadFormBlueprints } from 'modules/chainlists/forms/forms.model';
 import { upsertProjectFormSetting, findProjectFormSetting, type ProjectFormSettingInput } from './formSettings.model';
 import { publicFormSettings, shapeFormSettings } from 'util/settings.util';
 import { err } from 'util/errors.util';

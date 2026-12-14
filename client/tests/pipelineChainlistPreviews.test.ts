@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPipelinePreviews } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import { canSeeProject, removeTimelineSlots } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
 import { previewFormCards } from 'features/chainlists/forms/series/FormsView.model';
-import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
+import type { ChainlistBlueprintData, ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 
 const stamp = '2026-12-13T00:00:00.000Z';
@@ -19,10 +19,26 @@ const project: ChainlistProjectData = {
     created_at: stamp,
     updated_at: stamp,
 };
-const blueprint = {
+const blueprint: ChainlistBlueprintData = {
     ...project.blueprint,
-    steps: [{ id: 'step', type: 'STEP', doer_ids: ['employee'] }],
-} as ChainlistBlueprintData;
+    description: '',
+    form: [],
+    created_at: stamp,
+    updated_at: stamp,
+    has_projects: true,
+    setting_independent_form: false,
+    parents: [],
+    steps: [
+        {
+            id: 'step',
+            position: 0,
+            type: 'STEP',
+            doer_ids: ['employee'],
+            link_blueprint: null,
+            setting_independent_form: false,
+        } as ChainlistStep,
+    ],
+};
 const form = {
     id: 'project:root',
     project_id: project.id,
@@ -53,7 +69,6 @@ describe('project access previews', () => {
             previewFormCards(
                 [form],
                 allowed,
-                [project],
                 [blueprint],
                 preview.pendingIds,
                 'employee',
@@ -73,7 +88,6 @@ describe('project access previews', () => {
             previewFormCards(
                 [form],
                 restored.projects,
-                [project],
                 [blueprint],
                 restored.pendingIds,
                 'employee',
@@ -104,7 +118,6 @@ describe('project access previews', () => {
             previewFormCards(
                 [],
                 allowed,
-                [],
                 [blueprint],
                 preview.pendingIds,
                 'employee',
@@ -114,5 +127,63 @@ describe('project access previews', () => {
                 () => undefined,
             ),
         ).toMatchObject([{ id: form.id }]);
+    });
+});
+
+describe('linked form previews', () => {
+    it('adds, renames and removes an independent form during undo', () => {
+        const child = { ...blueprint, id: 'child', name: 'Child', parents: [] };
+        const link = {
+            id: 'link',
+            position: 1,
+            type: 'LINK',
+            link_blueprint: { id: child.id, name: child.name },
+            setting_independent_form: true,
+            doer_ids: [],
+        } as unknown as ChainlistStep;
+        const root = { ...blueprint, steps: [...blueprint.steps, { ...link, setting_independent_form: false }] };
+        const projectForms = { ...project, form_settings: {} };
+        const projectBlueprints = [root, child];
+        const stage = (step: ChainlistStep | null) =>
+            applyPipelinePreviews(
+                projectBlueprints,
+                [projectForms],
+                [{ kind: 'step', blueprintId: root.id, id: link.id, step }],
+            );
+        const cards = (preview: ReturnType<typeof stage>, items = [form]) =>
+            previewFormCards(
+                items,
+                preview.projects,
+                preview.blueprints,
+                preview.pendingIds,
+                'employee',
+                true,
+                'NEWEST',
+                '',
+                () => undefined,
+            );
+        const created = cards(stage(link));
+        expect(created.find(({ blueprint }) => blueprint.id === child.id)).toMatchObject({
+            id: 'project:child',
+            pending: true,
+        });
+
+        const parentWithForm = { ...root, steps: [...blueprint.steps, link] };
+        const rename = applyPipelinePreviews(
+            [parentWithForm, child],
+            [projectForms],
+            [{ kind: 'blueprint', id: child.id, patch: { name: 'Renamed child' } }],
+        );
+        expect(cards(rename, created).map(({ blueprint }) => blueprint.name)).toContain('Renamed child');
+
+        for (const step of [null, { ...link, setting_independent_form: false }]) {
+            const removed = applyPipelinePreviews(
+                [parentWithForm, child],
+                [projectForms],
+                [{ kind: 'step', blueprintId: parentWithForm.id, id: link.id, step }],
+            );
+            expect(cards(removed, created).map(({ id }) => id)).toEqual([form.id]);
+        }
+        expect(cards(applyPipelinePreviews([parentWithForm, child], [projectForms], []), created)).toEqual(created);
     });
 });

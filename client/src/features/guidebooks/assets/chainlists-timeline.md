@@ -1,6 +1,6 @@
 # Chapter 1 — Overview
 
-The Chainlists bottom navigation shows **Workspace** and **Timeline** on desktop. On a phone, the navigation shows **Workspace** and **Forms**.
+The Chainlists bottom navigation shows **Workspace**, **Forms** and **Timeline** on desktop. On a phone, the navigation shows **Workspace** and **Forms**.
 
 - The app remembers the tab you opened last.
 - The first time, you land on Workspace.
@@ -401,7 +401,7 @@ What you see depends on where it happens:
 
 # Chapter 8 — Public Forms
 
-To manage response access, limits, passwords or integration details, open **Pipelines/Projects → Forms** and select a blueprint. On a phone, use **Chainlists/Forms** to submit in the app.
+To manage response access, limits, passwords or integration details, open **Pipelines/Projects → Forms** and select a blueprint. Use **Chainlists/Forms** to submit from the app on any screen.
 
 **The public form page** shows the blueprint's form. Visitors do not sign in.
 

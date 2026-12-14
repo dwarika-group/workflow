@@ -97,7 +97,7 @@ If another blueprint links to this one:
 
 The whole family in the file is created together. It goes through the same undo-toast flow as any other creation.
 
-Blueprint backups can include drafts with no steps. They preserve form settings, including the location values and option choices, as well as **Form Submit** links and **Forward Uploads**. Forward Uploads starts off when an older backup omits it.
+Blueprint backups can include drafts with no steps. They preserve form settings, including the location values and option choices, as well as **Form Submit** links and **Forward Uploads**.
 
 The import is rejected outright, with a message explaining why, if:
 

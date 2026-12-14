@@ -374,6 +374,7 @@ export const noteEditorSx = {
             display: 'flex',
             alignItems: 'center',
             minHeight: '1.5em',
+            marginTop: 'calc((1lh - 1.5em) / 2)',
         },
         '& [data-note-task] > [data-node-view-content]': { flex: 1, minWidth: 0 },
         '& h1': { fontSize: '1.6em', mt: 1, mb: 0.5, fontWeight: 700 },

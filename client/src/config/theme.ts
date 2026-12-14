@@ -166,9 +166,15 @@ const commonComponents = {
     MuiDialog: {
         styleOverrides: {
             container: {
+                position: 'relative',
+                insetBlockStart: 'var(--dialog-viewport-top, 0px)',
+                height: 'var(--dialog-viewport-height, 100dvh)',
                 boxSizing: 'border-box',
-                paddingBlockStart: 'env(safe-area-inset-top, 0px)',
-                paddingBlockEnd: 'env(safe-area-inset-bottom, 0px)',
+                paddingBlockStart: 'max(0px, calc(env(safe-area-inset-top, 0px) - var(--dialog-viewport-top, 0px)))',
+                paddingBlockEnd:
+                    'max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--dialog-viewport-bottom, 0px)))',
+                paddingInlineStart: 'env(safe-area-inset-left, 0px)',
+                paddingInlineEnd: 'env(safe-area-inset-right, 0px)',
             },
         },
     },

@@ -26,11 +26,14 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
     const result = snapshot?.key === key ? snapshot.result : null;
 
     const resetSearch = useCallback(() => setQuery(''), []);
-    const search = (value: string) => {
-        const q = value.trim();
-        if (q === query) refresh((value) => value + 1);
-        else setQuery(q);
-    };
+    const search = useCallback(
+        (value: string) => {
+            const q = value.trim();
+            if (q === query) refresh((value) => value + 1);
+            else setQuery(q);
+        },
+        [query],
+    );
 
     const saveSnapshot = useCallback(
         async (next: FormsPage, token: symbol) => {

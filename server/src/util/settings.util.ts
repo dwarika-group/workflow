@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { isValidFormPassword } from './formPassword';
 import { PipelineBlueprintStepSettingType, PipelineProjectSettingType, PipelineSettingStatus } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 
@@ -316,7 +317,10 @@ export const readProjectFormSettings = (rows: readonly ProjectSettingRow[]): Pro
 const passwordDigest = (value: string): Buffer => crypto.createHash('sha256').update(value).digest();
 
 export const isFormPasswordAccepted = (expected: string | null, given: string | null): boolean =>
-    expected === null || (given !== null && crypto.timingSafeEqual(passwordDigest(expected), passwordDigest(given)));
+    expected === null ||
+    (given !== null &&
+        isValidFormPassword(given) &&
+        crypto.timingSafeEqual(passwordDigest(expected), passwordDigest(given)));
 
 export const publicFormSettings = ({ setting_password_protect_form: password, ...settings }: ProjectFormSettings) => ({
     ...settings,

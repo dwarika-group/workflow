@@ -5,7 +5,7 @@ import { sendError } from 'util/response.util';
 import { isFormPasswordAccepted } from 'util/settings.util';
 import { findProjectBase, findPublicFormNames } from 'modules/chainlists/timeline/timeline.model';
 import { findProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
-import { FORM_PASSWORD_HEADER } from 'modules/chainlists/timeline/timeline.constants';
+import { FORM_PASSWORD_HEADER } from 'util/formPassword';
 
 export const formPassword = async (req: Request, res: Response, next: NextFunction) => {
     const { project_id, blueprint_id } = req.params as { project_id: string; blueprint_id: string };

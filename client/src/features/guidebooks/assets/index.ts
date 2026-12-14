@@ -124,10 +124,10 @@ const guides: GuideDefinition[] = [
         key: 'release-7',
         title: 'Release 7',
         description:
-            'Submit project forms on your phone, manage form access from Pipelines, and find completed steps in Workspace search.',
+            'Submit project forms from Chainlists, manage form access from Pipelines, and find completed steps in Workspace search.',
         date: '19-12-2026',
         file: 'release-7.md',
-        changes: 37,
+        changes: 38,
         type: 'changelog',
     },
     {

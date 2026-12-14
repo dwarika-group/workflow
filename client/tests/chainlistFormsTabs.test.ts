@@ -3,12 +3,12 @@ import { buildTabs } from 'features/chainlists/layout/Main/ChainlistsLayout.mode
 
 describe('Chainlists tabs', () => {
     it('shows only Workspace and Forms on phones', () => {
-        const tabs = buildTabs(0, false, true);
+        const tabs = buildTabs(0, false);
         expect(tabs.map(({ label }) => label)).toEqual(['Workspace', 'Forms']);
     });
 
-    it('keeps Forms out of the desktop navigation', () => {
-        const tabs = buildTabs(1, true, false);
-        expect(tabs.map(({ id }) => id)).not.toContain('FORMS');
+    it('shows Forms beside Workspace and Timeline on desktop', () => {
+        const tabs = buildTabs(1, true);
+        expect(tabs.slice(0, 3).map(({ label }) => label)).toEqual(['Workspace', 'Forms', 'Timeline']);
     });
 });

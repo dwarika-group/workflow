@@ -1,9 +1,13 @@
-export const FORM_PASSWORD_HEADER = 'X-Form-Password';
-export const FORM_PASSWORD_MIN_CHARS = 5;
-export const FORM_PASSWORD_MAX_CHARS = 300;
+import { FORM_PASSWORD_HEADER } from '@shared/form-password';
+export {
+    FORM_PASSWORD_HEADER,
+    FORM_PASSWORD_MIN_CHARS,
+    FORM_PASSWORD_MAX_CHARS,
+    isValidFormPassword,
+} from '@shared/form-password';
+
 export const FORM_PASSWORD_REQUIRED = 'Password is required.';
 
-const FORM_PASSWORD_PATTERN = /^[\x21-\x7E]+$/;
 const CAPITAL_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const SMALL_LETTERS = 'abcdefghijkmnpqrstuvwxyz';
 const NUMBERS = '23456789';
@@ -25,9 +29,6 @@ export const generateFormPassword = (length = 10): string => {
     }
     return chars.join('');
 };
-
-export const isValidFormPassword = (value: string, minimumLength = FORM_PASSWORD_MIN_CHARS): boolean =>
-    value.length >= minimumLength && value.length <= FORM_PASSWORD_MAX_CHARS && FORM_PASSWORD_PATTERN.test(value);
 
 export const formPasswordHeaders = (password: string | null): Record<string, string> | undefined =>
     password ? { [FORM_PASSWORD_HEADER]: password } : undefined;

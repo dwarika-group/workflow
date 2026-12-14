@@ -5,7 +5,7 @@ import { TooltipButton } from 'components';
 import { fadeUp, fadeDown } from 'config/theme';
 import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
 import {
-    ANDROID_NAVIGATION_INSET,
+    NAVIGATION_SAFE_AREA_INSET,
     BOTTOM_NAV_HEIGHT,
     BOTTOM_NAV_PADDING_MOBILE,
     DESKTOP_TOAST_HEIGHT,
@@ -120,7 +120,7 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                             right: { xs: FAB_GAP_MOBILE, md: 'auto' },
                             bottom: {
                                 xs: `calc(${BOTTOM_NAV_HEIGHT + BOTTOM_NAV_PADDING_MOBILE + FAB_GAP_MOBILE + index * MOBILE_TOAST_HEIGHT}px + ${EXTRA_MOBILE_NAVIGATION_INSET}) !important`,
-                                md: `calc(${FAB_GAP + index * DESKTOP_TOAST_HEIGHT}px + ${ANDROID_NAVIGATION_INSET}) !important`,
+                                md: `calc(${FAB_GAP + index * DESKTOP_TOAST_HEIGHT}px + ${NAVIGATION_SAFE_AREA_INSET}) !important`,
                             },
                         }}
                     >
@@ -137,8 +137,6 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                                             insetInline: 0,
                                             top: -(layerIndex + 1) * TOAST_LAYER_HEIGHT,
                                             bottom: (layerIndex + 1) * TOAST_LAYER_HEIGHT,
-                                            transform: layerIndex % 2 === 0 ? 'rotate(-2deg)' : 'rotate(2deg)',
-                                            transformOrigin: 'center top',
                                             zIndex: -(layerIndex + 1),
                                             pointerEvents: 'none',
                                         }}

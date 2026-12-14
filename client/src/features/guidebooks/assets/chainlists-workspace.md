@@ -1,4 +1,4 @@
-Use **Workspace** to find your current Chainlist steps and any steps waiting for you to choose a doer. On a phone, choose **Forms** to find and submit a project form. For desktop project selection and public forms, open the **Timeline** guide.
+Use **Workspace** to find your current Chainlist steps and any steps waiting for you to choose a doer. Choose **Forms** to find and submit a project form. For desktop project selection and public forms, open the **Timeline** guide.
 
 # Chapter 4 — Resolving a Step
 

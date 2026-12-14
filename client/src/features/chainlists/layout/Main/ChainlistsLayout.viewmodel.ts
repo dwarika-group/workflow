@@ -1,6 +1,6 @@
 import type { SocketChainlistBlueprint } from 'services/socketClient';
-import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
-import { useIsCompactScreen, useIsDesktop } from 'hooks/useResponsive';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, startTransition } from 'react';
+import { useIsDesktop } from 'hooks/useResponsive';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import {
@@ -69,7 +69,6 @@ export function useChainlistsLayoutViewModel() {
     const { getEmployeeById } = useEmployeeContext();
     const currentEmployeeId = user?.id ?? null;
     const isDesktop = useIsDesktop();
-    const isPhone = useIsCompactScreen();
 
     const scoped = useScopedStorage();
     const [tab, setTabState] = useState(() =>
@@ -101,17 +100,16 @@ export function useChainlistsLayoutViewModel() {
         consumedInitialSlotsRef.current.has(slotIndex) ? null : (initialProjectIdsRef.current[slotIndex] ?? null);
 
     const isTimelineTab = isTimelineTabId(tab);
-    const formsShowing = tab === FORMS_TAB_ID && isPhone;
+    const formsShowing = tab === FORMS_TAB_ID;
     const forms = useFormsViewModel(formsShowing && page === 'CHAINLISTS', filters.order);
-    const { resetSearch: resetFormsSearch } = forms;
+    const { search: searchForms, resetSearch: resetFormsSearch } = forms;
 
     useEffect(() => {
-        if (tab === FORMS_TAB_ID && !isPhone) setTab(WORKSPACE_TAB_ID);
-        else if (isTimelineTab && (!isDesktop || slotOrder.length === 0)) setTab(WORKSPACE_TAB_ID);
+        if (isTimelineTab && (!isDesktop || slotOrder.length === 0)) setTab(WORKSPACE_TAB_ID);
         else if (isTimelineTab && timelinePositionFromTabId(tab) >= slotOrder.length) {
             setTab(timelineTabId(slotOrder.length - 1));
         }
-    }, [isDesktop, isPhone, isTimelineTab, tab, slotOrder.length, setTab]);
+    }, [isDesktop, isTimelineTab, tab, slotOrder.length, setTab]);
 
     const [confirmedBlueprints, setBlueprints] = useState<ChainlistBlueprintData[]>([]);
     const [hasFreshBlueprints, setHasFreshBlueprints] = useState(false);
@@ -199,11 +197,13 @@ export function useChainlistsLayoutViewModel() {
         currentTimelineSlotIndex !== undefined ? slotStates[currentTimelineSlotIndex] : undefined;
 
     const slotOrderRef = useRef(slotOrder);
-    slotOrderRef.current = slotOrder;
     const slotStatesRef = useRef(slotStates);
-    slotStatesRef.current = slotStates;
     const timelinePositionRef = useRef(storedTimelinePosition);
-    timelinePositionRef.current = storedTimelinePosition;
+    useLayoutEffect(() => {
+        slotOrderRef.current = slotOrder;
+        slotStatesRef.current = slotStates;
+        timelinePositionRef.current = storedTimelinePosition;
+    }, [slotOrder, slotStates, storedTimelinePosition]);
 
     const timelineDialogProjects = useMemo(() => {
         const otherProjectIds = new Set(
@@ -297,10 +297,7 @@ export function useChainlistsLayoutViewModel() {
         }
     }, [isDesktop, slotOrder, slotStates, scoped]);
 
-    const tabs = useMemo(
-        () => buildTabs(visibleSlots.length, isDesktop, isPhone),
-        [visibleSlots.length, isDesktop, isPhone],
-    );
+    const tabs = useMemo(() => buildTabs(visibleSlots.length, isDesktop), [visibleSlots.length, isDesktop]);
 
     const tabsWithBadges = useMemo(
         () =>
@@ -338,17 +335,19 @@ export function useChainlistsLayoutViewModel() {
         applyRegisteredConfig();
     }, [searchEnabledForTab, hintForTab, formsShowing, page, applyRegisteredConfig]);
 
-    onSearch((q, f) => {
-        if (isTimelineTabId(visibleTab)) {
-            if (currentTimelineSlotIndex !== undefined) {
-                timelineHandleRefs.current[currentTimelineSlotIndex]?.searchRows(q.trim(), f.order);
+    useLayoutEffect(() => {
+        onSearch((q, f) => {
+            if (isTimelineTabId(visibleTab)) {
+                if (currentTimelineSlotIndex !== undefined) {
+                    timelineHandleRefs.current[currentTimelineSlotIndex]?.searchRows(q.trim(), f.order);
+                }
+            } else if (formsShowing) {
+                searchForms(q);
+            } else {
+                workspaceHandleRef.current?.searchTasks(q.trim(), f.order);
             }
-        } else if (formsShowing) {
-            forms.search(q);
-        } else {
-            workspaceHandleRef.current?.searchTasks(q.trim(), f.order);
-        }
-    });
+        });
+    }, [onSearch, visibleTab, currentTimelineSlotIndex, formsShowing, searchForms]);
 
     useEffect(() => {
         if (query.trim()) return;
@@ -588,7 +587,6 @@ export function useChainlistsLayoutViewModel() {
             items: previewFormCards(
                 forms.items,
                 availableProjects,
-                confirmedProjects,
                 blueprints,
                 pendingIds,
                 currentEmployeeId,

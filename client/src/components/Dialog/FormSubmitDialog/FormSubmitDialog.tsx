@@ -218,7 +218,7 @@ function FormSubmitSession({
             onConfirm={
                 passwordRequired
                     ? () => {
-                          if (!isValidFormPassword(password, 1)) return;
+                          if (!isValidFormPassword(password)) return;
                           attemptedPassword.current = password;
                           setUnlocking(true);
                           void load();
@@ -230,7 +230,7 @@ function FormSubmitSession({
         >
             {state.kind === 'password' && passwordRequired ? (
                 <>
-                    <FieldValidity valid={isValidFormPassword(password, 1)} />
+                    <FieldValidity valid={isValidFormPassword(password)} />
                     <TextField
                         autoFocus
                         fullWidth

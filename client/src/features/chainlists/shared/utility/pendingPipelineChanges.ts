@@ -87,6 +87,9 @@ export function applyPipelinePreviews(
                         editedLinkParents.add(blueprintId);
                         pendingIds.add(blueprintId);
                     }
+                    if (previous?.setting_independent_form !== step?.setting_independent_form) {
+                        pendingIds.add(blueprintId);
+                    }
                     const steps = blueprint.steps.filter((item) => item.id !== id);
                     if (step) steps.push(step);
                     return { ...blueprint, steps: steps.sort((a, b) => a.position - b.position) };

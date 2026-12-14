@@ -1,8 +1,4 @@
-import {
-    FORM_PASSWORD_MAX_CHARS,
-    FORM_PASSWORD_MIN_CHARS,
-    FORM_PASSWORD_PATTERN,
-} from 'modules/chainlists/timeline/timeline.constants';
+import { FORM_PASSWORD_MAX_CHARS, FORM_PASSWORD_MIN_CHARS, FORM_PASSWORD_PATTERN } from 'util/formPassword';
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 

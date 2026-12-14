@@ -223,8 +223,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
             setPasswordError(FORM_PASSWORD_REQUIRED);
             return;
         }
-        // Existing forms may still use a password created under the old minimum.
-        if (!isValidFormPassword(attempt, 1)) {
+        if (!isValidFormPassword(attempt)) {
             setPasswordError(INCORRECT_PASSWORD);
             return;
         }

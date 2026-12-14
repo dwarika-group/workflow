@@ -1,4 +1,4 @@
-Use **Forms** in Chainlists to open project forms on a phone. The bottom navigation shows **Workspace** and **Forms**. On larger screens, open forms from Timeline.
+Use **Forms** in Chainlists to find and open project forms from the bottom navigation on any screen. On desktop, you can also open forms from **Timeline**.
 
 ## Access
 
@@ -11,7 +11,7 @@ A project can have a main form and additional independent forms. Each card shows
 
 ## Find and submit a form
 
-1. Tap the **Open form** icon on the right of the form card.
+1. Tap the **Open** icon on the right of the form card.
 2. Fill in the fields, then tap **Submit**.
 3. Choose **Undo** on **Form will be submitted** to reopen the draft with its answers and attachments. Files upload when the Undo period ends. The form’s Open button stays disabled while the submission is pending.
 

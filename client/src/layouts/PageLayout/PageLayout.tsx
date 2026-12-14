@@ -16,7 +16,7 @@ import AddIcon from '@mui/icons-material/AddTwoTone';
 import type { FabConfig, NavConfig, PlaceholderConfig } from 'providers/LayoutProvider/LayoutProvider.types';
 import { useFabBottom, useFabScroll, useInfiniteScroll, useLongPressHandlers } from './PageLayout.viewmodel';
 import {
-    ANDROID_NAVIGATION_INSET,
+    NAVIGATION_SAFE_AREA_INSET,
     BOTTOM_NAV_PADDING_MOBILE,
     EXTRA_MOBILE_NAVIGATION_INSET,
     FAB_GAP,
@@ -89,7 +89,7 @@ export function PageLayout({
                 height: '100%',
                 overflow: 'hidden',
                 position: 'relative',
-                pb: nav ? 0 : ANDROID_NAVIGATION_INSET,
+                pb: nav ? 0 : NAVIGATION_SAFE_AREA_INSET,
             }}
         >
             {showPlaceholder && (
@@ -145,9 +145,9 @@ export function PageLayout({
                         flexShrink: 0,
                         borderTop: `1px solid ${theme.palette.divider}`,
                         bgcolor: 'background.paper',
-                        pb: ANDROID_NAVIGATION_INSET,
+                        pb: NAVIGATION_SAFE_AREA_INSET,
                         [TOUCH_DEVICE_MEDIA_QUERY]: {
-                            pb: `max(${BOTTOM_NAV_PADDING_MOBILE}px, ${ANDROID_NAVIGATION_INSET})`,
+                            pb: `max(${BOTTOM_NAV_PADDING_MOBILE}px, ${NAVIGATION_SAFE_AREA_INSET})`,
                         },
                     }}
                 >
@@ -190,8 +190,8 @@ export function PageLayout({
                             sx={{
                                 position: 'absolute',
                                 bottom: {
-                                    xs: `calc(${fabBottom}px + ${nav ? EXTRA_MOBILE_NAVIGATION_INSET : ANDROID_NAVIGATION_INSET})`,
-                                    md: `calc(${fabBottom}px + ${ANDROID_NAVIGATION_INSET})`,
+                                    xs: `calc(${fabBottom}px + ${nav ? EXTRA_MOBILE_NAVIGATION_INSET : NAVIGATION_SAFE_AREA_INSET})`,
+                                    md: `calc(${fabBottom}px + ${NAVIGATION_SAFE_AREA_INSET})`,
                                 },
                                 right: { xs: FAB_GAP_MOBILE, sm: FAB_GAP },
                                 transition: 'bottom 0.2s ease',

@@ -24,8 +24,8 @@ export function startFakeAppBarBusy(ms = 1000) {
 
 export const BOTTOM_NAV_HEIGHT = 56;
 export const BOTTOM_NAV_PADDING_MOBILE = 16;
-export const ANDROID_NAVIGATION_INSET = 'var(--android-navigation-inset, 0px)';
-export const EXTRA_MOBILE_NAVIGATION_INSET = `max(0px, ${ANDROID_NAVIGATION_INSET} - ${BOTTOM_NAV_PADDING_MOBILE}px)`;
+export const NAVIGATION_SAFE_AREA_INSET = 'var(--navigation-safe-area-inset, 0px)';
+export const EXTRA_MOBILE_NAVIGATION_INSET = `max(0px, ${NAVIGATION_SAFE_AREA_INSET} - ${BOTTOM_NAV_PADDING_MOBILE}px)`;
 export const MOBILE_TOAST_HEIGHT = 64;
 export const FAB_GAP = APP_SPACING.sm * 8;
 export const FAB_GAP_MOBILE = APP_SPACING.xs * 8;

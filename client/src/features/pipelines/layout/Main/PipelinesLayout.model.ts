@@ -1,7 +1,9 @@
+import { findProjectForms } from '@shared/project-forms';
 import DeviceHubTwoToneIcon from '@mui/icons-material/DeviceHubTwoTone';
 import ArchitectureTwoToneIcon from '@mui/icons-material/ArchitectureTwoTone';
 import RepeatTwoToneIcon from '@mui/icons-material/RepeatTwoTone';
 import type { Employee } from 'providers/EmployeeProvider';
+import { jsonEqual } from 'utils/pagination';
 import type {
     BlueprintRef,
     PipelineBlueprintData,
@@ -125,16 +127,32 @@ const withLiveLinkNames = (blueprint: PipelineBlueprintData, nameById: Map<strin
     };
 };
 
-export const withLiveBlueprintNames = (
+export const withLiveProjectForms = (
     projects: PipelineProjectData[],
     blueprints: PipelineBlueprintData[],
 ): PipelineProjectData[] => {
-    const nameById = new Map(blueprints.map((blueprint) => [blueprint.id, blueprint.name]));
+    const blueprintsById = new Map(blueprints.map((blueprint) => [blueprint.id, blueprint]));
     return projects.map((project) => {
-        const name = nameById.get(project.blueprint.id);
-        return name !== undefined && name !== project.blueprint.name
-            ? { ...project, blueprint: { ...project.blueprint, name } }
-            : project;
+        const root = blueprintsById.get(project.blueprint.id);
+        if (!root) return project;
+
+        const { forms, complete } = findProjectForms(root.id, blueprintsById);
+        const previousForms = project.forms;
+        const settings = new Map(previousForms?.map((form) => [form.blueprint_id, form.setting]));
+        const entries = complete
+            ? forms.map(({ id, name, form }) => ({
+                  blueprint_id: id,
+                  name,
+                  form: id === root.id ? form.filter(({ type }) => type !== 'serial') : form,
+                  start_number: id === root.id ? project.start_number : null,
+                  setting: settings.get(id) ?? null,
+              }))
+            : previousForms?.map((entry) => ({
+                  ...entry,
+                  name: blueprintsById.get(entry.blueprint_id)?.name ?? entry.name,
+              }));
+        if (root.name === project.blueprint.name && jsonEqual(entries ?? [], previousForms ?? [])) return project;
+        return { ...project, blueprint: { ...project.blueprint, name: root.name }, forms: entries };
     });
 };
 

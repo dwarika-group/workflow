@@ -33,9 +33,10 @@ export default function FormsView({
                     secondaryText={item.blueprint.name}
                     headerAction={
                         <TooltipButton
-                            label="Open form"
+                            label="Open"
                             wrapperStyle={{ alignSelf: 'flex-start' }}
                             disabled={
+                                item.pending ||
                                 pendingIds.has(item.id) ||
                                 pendingIds.has(item.project_id) ||
                                 pendingIds.has(item.blueprint.id)

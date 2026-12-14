@@ -17,7 +17,7 @@ import SuperscriptIcon from '@mui/icons-material/SuperscriptTwoTone';
 import SubscriptIcon from '@mui/icons-material/SubscriptTwoTone';
 import HighlightIcon from '@mui/icons-material/BorderColorTwoTone';
 import {
-    ANDROID_NAVIGATION_INSET,
+    NAVIGATION_SAFE_AREA_INSET,
     APPBAR_HEIGHT,
     APPBAR_HEIGHT_MOBILE,
 } from 'providers/LayoutProvider/LayoutProvider.model';
@@ -31,7 +31,7 @@ export const paperSx = {
         xs: `calc(${APPBAR_HEIGHT_MOBILE}px + env(safe-area-inset-top, 0px))`,
         sm: `calc(${APPBAR_HEIGHT}px + env(safe-area-inset-top, 0px))`,
     },
-    bottom: ANDROID_NAVIGATION_INSET,
+    bottom: NAVIGATION_SAFE_AREA_INSET,
     height: 'auto',
     overflow: 'hidden',
 };

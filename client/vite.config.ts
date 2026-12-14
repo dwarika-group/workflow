@@ -115,6 +115,8 @@ export default defineConfig(({ mode }) => {
                     searchForWorkspaceRoot(configDir),
                     resolve(configDir, '../server/src/util/checklistLimits.ts'),
                     resolve(configDir, '../server/src/util/repeatDay.ts'),
+                    resolve(configDir, '../server/src/util/formPassword.ts'),
+                    resolve(configDir, '../server/src/util/projectForms.ts'),
                     resolve(configDir, '../server/src/util/checklistSearch.ts'),
                     resolve(configDir, '../server/src/util/chainlistSearch.ts'),
                 ],

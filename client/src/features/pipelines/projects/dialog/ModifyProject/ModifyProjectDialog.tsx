@@ -1,4 +1,4 @@
-import { Stack, TextField } from '@mui/material';
+import { Collapse, Stack, TextField } from '@mui/material';
 import { ContentDialog, ContentDialogState, isFieldsValid, EmployeePicker, OptionPicker } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { ModifyProjectDialogProps, ProjectDoerMode } from './ModifyProjectDialog.types';
@@ -54,7 +54,7 @@ export default function ModifyProjectDialog(props: ModifyProjectDialogProps) {
                 }}
                 initialRef={initialRef}
             />
-            <Stack spacing={APP_SPACING}>
+            <Stack>
                 <Stack direction="row" spacing={APP_SPACING}>
                     <TextField
                         required
@@ -85,17 +85,20 @@ export default function ModifyProjectDialog(props: ModifyProjectDialogProps) {
                         onChange={handleDoerModeChange}
                     />
                 </Stack>
-                <EmployeePicker
-                    pickerMode="multiple"
-                    label="Doers"
-                    required={doerListEnabled}
-                    disabled={!doerListEnabled}
-                    error={doersError}
-                    helperText={doersError ? 'Select at least one doer.' : ''}
-                    value={doers}
-                    onChange={setDoers}
-                    options={doerOptions}
-                />
+                <Collapse in={doerListEnabled} unmountOnExit>
+                    <Stack sx={{ pt: APP_SPACING }}>
+                        <EmployeePicker
+                            pickerMode="multiple"
+                            label="Doers"
+                            required
+                            error={doersError}
+                            helperText={doersError ? 'Select at least one doer.' : ''}
+                            value={doers}
+                            onChange={setDoers}
+                            options={doerOptions}
+                        />
+                    </Stack>
+                </Collapse>
             </Stack>
         </ContentDialog>
     );

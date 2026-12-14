@@ -69,7 +69,7 @@ import {
     toStepDialogPayload,
     withLinkedParents,
     withPendingNewProjects,
-    withLiveBlueprintNames,
+    withLiveProjectForms,
 } from './PipelinesLayout.model';
 import type { StepDialogContext, StepDialogMode, DialogFormType } from './PipelinesLayout.types';
 import { usePipelinesRepeating } from './usePipelinesRepeating';
@@ -214,7 +214,7 @@ export function usePipelinesLayoutViewModel() {
     const linkStepDialogServerErrors = useContentDialogServerErrors();
 
     const [storedProjects, setProjects] = useState<PipelineProjectData[]>([]);
-    const projects = useMemo(() => withLiveBlueprintNames(storedProjects, blueprints), [storedProjects, blueprints]);
+    const projects = useMemo(() => withLiveProjectForms(storedProjects, blueprints), [storedProjects, blueprints]);
     const [projectsPage, setProjectsPage] = useState(1);
     const [projectsHasNext, setProjectsHasNext] = useState(false);
     const projectsFetchedRef = useRef(false);
@@ -2235,7 +2235,7 @@ export function usePipelinesLayoutViewModel() {
         const keywords = checklistSearchKeywords(projectSearch.query);
         const timeZone = import.meta.env.VITE_TIMEZONE;
         return sortPipelineNames(
-            withLiveBlueprintNames(
+            withLiveProjectForms(
                 matchingProjects(
                     projects,
                     (project) =>

@@ -1,6 +1,6 @@
 ### Added
 
-- **Chainlists/Forms** lets you find and submit project forms on phones.
+- **Chainlists/Forms** lets you find and submit project forms from the Chainlists navigation.
 - Previously loaded Forms pages are available offline.
 
 ### Changed
@@ -9,6 +9,7 @@
 - Form Settings separates response controls from integration details in **General** and **Web hook** tabs.
 - Form Settings copy buttons show a circular two-tone check mark for three seconds after copying.
 - Blueprint, Project, and Forms lists sort by name.
+- The project doer picker appears when Doer Access is set to Whitelist or Blacklist.
 - Submenu commands use the same half-second delay as other menu commands.
 - Dialogs center within the usable screen area, accounting for the status bar and bottom safe area.
 - Toasts show three full messages, with overflow stacked in up to five staggered layers.
@@ -20,7 +21,7 @@
 - Workspace search matches project and blueprint names.
 - Doer tooltips in Timeline and Workspace dim employees who are off duty, on full leave, or affected by a full office closure, holiday, or weekly day off.
 - Required photo and document fields show an asterisk.
-- Notes use compact two-tone checkbox icons for checked, unchecked, and mixed items.
+- Notes use compact two-tone checkbox icons centered on the first line of each item.
 - A parent Note checkbox toggles all its nested items.
 - Form attachments upload when submission commits after Undo.
 - Internal form submission routes identify the project and blueprint in the URL.
@@ -30,7 +31,7 @@
 
 - Dialogs close when their card is removed from the list.
 - Open form views update when the blueprint schema changes.
-- Form availability updates when Link steps change.
+- Project Forms menus and Chainlists update when Link steps change or blueprints are renamed.
 - Previous and Restart purges check timetable availability when reassigning steps.
 - Linked form attachments remain available while another response references them.
 - Concurrent attachment removals preserve other changes to the same response.

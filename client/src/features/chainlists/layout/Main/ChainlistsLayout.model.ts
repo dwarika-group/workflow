@@ -114,7 +114,7 @@ export const TIMELINE_TAB = {
     hint: 'Search timeline…',
 };
 
-export function buildTabs(timelineTabCount: number, isDesktop: boolean, isPhone: boolean) {
+export function buildTabs(timelineTabCount: number, isDesktop: boolean) {
     const timelineTabs = Array.from({ length: MAX_TIMELINE_TABS }, (_, position) => ({
         ...TIMELINE_TAB,
         id: timelineTabId(position),
@@ -123,6 +123,6 @@ export function buildTabs(timelineTabCount: number, isDesktop: boolean, isPhone:
         hidden: position >= timelineTabCount || !isDesktop,
     }));
 
-    if (isPhone) return [WORKSPACE_TAB, FORMS_TAB];
-    return [WORKSPACE_TAB, ...timelineTabs];
+    if (!isDesktop) return [WORKSPACE_TAB, FORMS_TAB];
+    return [WORKSPACE_TAB, FORMS_TAB, ...timelineTabs];
 }

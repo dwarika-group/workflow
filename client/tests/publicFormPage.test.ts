@@ -182,8 +182,9 @@ describe('password protected forms', () => {
         expect(isValidFormPassword('cafés')).toBe(false);
     });
 
-    it('allows a previously saved shorter password to be submitted for verification', () => {
-        expect(isValidFormPassword('abcd', 1)).toBe(true);
+    it('rejects passwords shorter than the settings minimum', () => {
+        expect(isValidFormPassword('abcd')).toBe(false);
+        expect(isValidFormPassword('abcde')).toBe(true);
     });
 
     it('generates random 10-character passwords with small and capital letters and a number', () => {

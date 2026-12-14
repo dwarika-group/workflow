@@ -38,7 +38,7 @@ Managing projects:
 
 The **Doers** list:
 
-- It is only enabled for Whitelist and Blacklist. At least one doer is then required.
+- It appears when you choose Whitelist or Blacklist. Select at least one doer.
 - It offers the doers of the blueprint's own steps.
 
 People that Doer Access leaves out:
@@ -65,7 +65,7 @@ The message reads: "Blueprint entry limit reached."
 
 **Form settings** requires **Pipelines write** access, the same permission as **Modify Project**. Open the project card’s **Forms** submenu and select a blueprint. It controls how the project's blueprint form can be submitted, from inside the app or from outside it.
 
-Select each independent form from the **Forms** submenu. Each form has its own settings. Share links use `/form/:project_id/:blueprint_id`. Changing independent form access on a Link step updates the Forms submenu on connected devices.
+Select each independent form from the **Forms** submenu. Each form has its own settings. Share links use `/form/:project_id/:blueprint_id`. Adding or removing a Link step, changing its **Independent Form** setting, or renaming a blueprint updates the **Forms** submenu while Undo is available. Connected users see the update after it saves.
 
 | Toggle                         | What it does                                                                                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

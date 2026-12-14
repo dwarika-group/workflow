@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { requireAuthenticatedFormEntry } from './chainlists.service';
-import { FORM_PASSWORD_HEADER } from './timeline/timeline.constants';
+import { FORM_PASSWORD_HEADER } from 'util/formPassword';
 import type { ProjectBlueprintParam } from './chainlists.validation';
 
 export const authorizeFormEntry = async (req: Request, res: Response, next: NextFunction) => {

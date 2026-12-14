@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     withLinkedParents,
-    withLiveBlueprintNames,
+    withLiveProjectForms,
     withPendingNewProjects,
 } from 'features/pipelines/layout/Main/PipelinesLayout.model';
 import type { PipelineProjectData } from 'features/pipelines/projects/series/ProjectItem.types';
@@ -22,6 +22,7 @@ const blueprint = (id: string, overrides: Partial<PipelineBlueprintData> = {}) =
     ({
         id,
         name: `Name of ${id}`,
+        form: [],
         steps: [],
         parents: [],
         has_projects: false,
@@ -105,14 +106,27 @@ describe('project cards follow their blueprint', () => {
     const project = { id: 'x', name: 'Project', blueprint: { id: 'a', name: 'Old name' } } as PipelineProjectData;
 
     it('shows the new blueprint name during the undo window', () => {
-        const [next] = withLiveBlueprintNames([project], [blueprint('a', { name: 'New name' })]);
+        const [next] = withLiveProjectForms([project], [blueprint('a', { name: 'New name' })]);
         expect(next!.blueprint.name).toBe('New name');
+    });
+
+    it('updates linked forms when a link is added, removed, renamed, or switched to independent', () => {
+        const independent = { ...link('link', 'b'), setting_independent_form: true };
+        const normal = { ...independent, setting_independent_form: false };
+        const child = blueprint('b', { name: 'Renamed child', steps: [link('nested', 'c')] });
+        const descendant = blueprint('c');
+        const forms = (steps: typeof child.steps) =>
+            withLiveProjectForms([project], [blueprint('a', { steps }), child, descendant])[0]?.forms ?? [];
+
+        expect(forms([independent]).map(({ name }) => name)).toEqual(['Name of a', 'Renamed child']);
+        expect(forms([normal]).map(({ name }) => name)).toEqual(['Name of a']);
+        expect(forms([])).toEqual([]);
     });
 
     it('leaves the project alone when nothing changed or the blueprint is unknown', () => {
         const same = { ...project, blueprint: { id: 'a', name: 'Name of a' } };
-        expect(withLiveBlueprintNames([same], [blueprint('a')])[0]).toBe(same);
-        expect(withLiveBlueprintNames([project], [])[0]).toBe(project);
+        expect(withLiveProjectForms([same], [blueprint('a')])[0]).toBe(same);
+        expect(withLiveProjectForms([project], [])[0]).toBe(project);
     });
 });
 

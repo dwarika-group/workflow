@@ -119,7 +119,10 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                             sx={{ animation, display: 'flex', width: { xs: '100%', md: 'auto' } }}
                             slotProps={{
                                 badge: {
-                                    sx: { top: 2, right: 14, pointerEvents: 'none' },
+                                    sx: {
+                                        pointerEvents: 'none',
+                                        translate: { xs: `min(0px, calc(${FAB_GAP_MOBILE}px - 50%)) 0`, md: 'none' },
+                                    },
                                     role: 'img',
                                     'aria-hidden': pendingCount === 0,
                                     'aria-label': `${pendingCount} pending ${pendingCount === 1 ? 'toast' : 'toasts'}`,

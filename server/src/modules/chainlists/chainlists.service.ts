@@ -96,8 +96,7 @@ import type {
 import {
     buildFormAttachmentShowUrl,
     uploadChainlistFile,
-    deleteChainlistFile,
-    deleteAllChainlistFiles,
+    queueChainlistFileDeletions,
     parseChainlistFilename,
     chainlistFilenameOrNull,
 } from 'util/storage.util';
@@ -868,7 +867,7 @@ export const addTaskAttachments = async (
             return [...attachments, ...uploaded];
         }));
     } catch (e) {
-        await Promise.all(uploaded.map((a) => deleteChainlistFile('task', a.type, parseChainlistFilename(a.url))));
+        await queueChainlistFileDeletions('task', uploaded.map(({ url }) => url));
         throw e;
     }
 
@@ -897,7 +896,7 @@ export const removeTaskAttachment = async (
     await Promise.all([
         redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
         changed && invalidateTimeline(existing.project_id),
-        changed && deleteChainlistFile('task', type, filename),
+        changed && queueChainlistFileDeletions('task', [filename]),
     ]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
@@ -930,7 +929,7 @@ export const removeFormAttachment = async (
     await Promise.all([
         redis.del(WORKSPACE_REVISION_KEY, ...taskKeys),
         invalidateTimeline(projectId),
-        deleteAllChainlistFiles('form', [filename]),
+        queueChainlistFileDeletions('form', [filename]),
     ]);
     return rows.map(shapeRow);
 };

@@ -61,6 +61,15 @@ export const findProjectFilesForDelete = (projectId: string, client: Client = pr
             id: true,
             blueprint_id: true,
             form_data: true,
-            tasks: { select: { id: true, attachments: true, doer_id: true, step_id: true, planned_at: true } },
+            tasks: {
+                select: {
+                    id: true,
+                    attachments: true,
+                    doer_id: true,
+                    step_id: true,
+                    planned_at: true,
+                    link: { select: { form_data: true } },
+                },
+            },
         },
     });

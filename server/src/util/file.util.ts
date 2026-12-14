@@ -34,16 +34,6 @@ export const copyStoredFile = async (from: StoredFile, to: StoredFile): Promise<
     await fs.promises.copyFile(from.path, to.path);
 };
 
-export const deleteStoredFile = async (file: StoredFile): Promise<void> => {
-    if (blob) {
-        await blob.del(file.key).catch((e: unknown) => {
-            if (!isMissing(e)) throw e;
-        });
-        return;
-    }
-    await fs.promises.unlink(file.path).catch(() => {});
-};
-
 const sendLocalFile = (res: Response, file: StoredFile): Promise<void> =>
     new Promise((resolve) => {
         res.type(file.contentType);

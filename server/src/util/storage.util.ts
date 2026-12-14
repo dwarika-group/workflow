@@ -1,10 +1,10 @@
 import path from 'path';
 import { execFile } from 'child_process';
 import sharp from 'sharp';
-import { prisma } from 'config/database.config';
 import { err } from 'util/errors.util';
-import { copyStoredFile, deleteStoredFile, putStoredFile } from 'util/file.util';
+import { copyStoredFile, putStoredFile } from 'util/file.util';
 import logger from 'util/logger.util';
+import { enqueueFileDeletions } from 'util/fileDeletionQueue.util';
 import type { StoredFile } from 'util/file.util';
 
 type UploadedFile = Express.Multer.File;
@@ -12,7 +12,6 @@ type ChainlistFileType = 'photo' | 'document';
 type ChainlistCategory = 'form' | 'task';
 
 const CHAINLISTS_DIR = path.join(__dirname, '../../uploads/chainlists');
-const FILE_DELETES_AT_ONCE = 25;
 
 const CHAINLIST_TYPE_FOLDER: Record<ChainlistFileType, string> = { photo: 'photos', document: 'documents' };
 const CHAINLIST_CATEGORY_FOLDER: Record<ChainlistCategory, string> = { form: 'forms', task: 'tasks' };
@@ -111,12 +110,6 @@ export const resolveChainlistFile = (
     return chainlistFile(category, type, filename);
 };
 
-export const deleteChainlistFile = (
-    category: ChainlistCategory,
-    type: ChainlistFileType,
-    filename: string,
-): Promise<void> => deleteStoredFile(chainlistFile(category, type, filename));
-
 export const parseChainlistFilename = (url: string): string => {
     const match = url.match(/([^/]+\.(?:webp|pdf))(?:\/show)?(?:\?.*)?$/);
     if (!match) throw new Error('Provided file URL is invalid.');
@@ -126,9 +119,6 @@ export const parseChainlistFilename = (url: string): string => {
 export const chainlistFileTypeFromUrl = (url: string): ChainlistFileType =>
     parseChainlistFilename(url).endsWith('.pdf') ? 'document' : 'photo';
 
-export const deleteChainlistFileByUrl = (category: ChainlistCategory, url: string): Promise<void> =>
-    deleteChainlistFile(category, chainlistFileTypeFromUrl(url), parseChainlistFilename(url));
-
 export const chainlistFilenameOrNull = (url: string): string | null => {
     try {
         return parseChainlistFilename(url);
@@ -137,47 +127,18 @@ export const chainlistFilenameOrNull = (url: string): string | null => {
     }
 };
 
-const formFilenamesStillUsed = async (filenames: string[]): Promise<Set<string>> => {
-    if (filenames.length === 0) return new Set();
-    const rows = await prisma.$queryRaw<{ name: string }[]>`
-        SELECT name FROM unnest(${filenames}::text[]) AS name
-        WHERE EXISTS (SELECT 1 FROM "ChainlistRow" r WHERE r.form_data::text LIKE '%' || name || '%')
-           OR EXISTS (SELECT 1 FROM "ChainlistRowTaskLink" l WHERE l.form_data::text LIKE '%' || name || '%')`;
-    return new Set(rows.map((r) => r.name));
-};
-
-export const deleteAllChainlistFiles = async (category: ChainlistCategory, urls: string[]): Promise<void> => {
-    const requested = [...new Set(urls)];
-    if (requested.length === 0) return;
-    const stillUsed =
-        category === 'form'
-            ? await formFilenamesStillUsed(
-                  requested.map(chainlistFilenameOrNull).filter((n): n is string => n !== null),
-              )
-            : new Set<string>();
-    const unique = requested.filter((url) => {
-        const name = chainlistFilenameOrNull(url);
-        return !name || !stillUsed.has(name);
-    });
-    if (stillUsed.size > 0) {
-        logger.info(`[Storage] Kept ${stillUsed.size} ${category} files that another entry still uses.`);
-    }
-    if (unique.length === 0) return;
-    let failed = 0;
-    for (let start = 0; start < unique.length; start += FILE_DELETES_AT_ONCE) {
-        await Promise.all(
-            unique.slice(start, start + FILE_DELETES_AT_ONCE).map(async (url) => {
-                try {
-                    await deleteChainlistFileByUrl(category, url);
-                } catch (e) {
-                    failed += 1;
-                    logger.error(`[Storage] Failed to delete ${category} file ${url}: ${(e as Error).message}`);
-                }
-            }),
-        );
-    }
-    logger.info(`[Storage] Deleted ${unique.length - failed} of ${unique.length} ${category} files.`);
-};
+export const queueChainlistFileDeletions = (category: ChainlistCategory, urls: string[]): Promise<void> =>
+    enqueueFileDeletions(
+        [...new Set(urls)].flatMap((url) => {
+            const filename = chainlistFilenameOrNull(url);
+            if (!filename) {
+                logger.warn(`[Storage] Could not queue an invalid ${category} attachment URL.`);
+                return [];
+            }
+            const type = filename.endsWith('.pdf') ? 'document' : 'photo';
+            return [{ ...chainlistFile(category, type, filename), ...(category === 'form' && { formFilename: filename }) }];
+        }),
+    );
 
 export const copyChainlistFileByUrl = async (category: ChainlistCategory, url: string): Promise<string> => {
     const sourceFilename = parseChainlistFilename(url);

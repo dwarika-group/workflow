@@ -4,7 +4,7 @@ import { prisma } from 'config/database.config';
 import { err } from 'util/errors.util';
 import { formResponseLimitMessage } from 'modules/chainlists/formResponseLimits';
 import logger from 'util/logger.util';
-import { deleteAllChainlistFiles } from 'util/storage.util';
+import { queueChainlistFileDeletions } from 'util/storage.util';
 import { BLUEPRINT_SELECT, CHAIN_STEP_SELECT, PROJECT_SELECT, TASK_SELECT, ROW_SELECT } from './timeline.constants';
 import {
     createLinkState,
@@ -42,14 +42,14 @@ const withCascadeTransaction = async <T>(run: (tx: Prisma.TransactionClient, sta
     try {
         result = await prisma.$transaction((tx) => run(tx, state));
     } catch (error) {
-        await deleteAllChainlistFiles('form', state.forwardedFileUrls).catch((cleanupError: unknown) => {
+        await queueChainlistFileDeletions('form', state.forwardedFileUrls).catch((cleanupError: unknown) => {
             logger.error(`[Storage] Failed to clean up forwarded uploads: ${String(cleanupError)}`);
         });
         throw error;
     }
     await Promise.allSettled([
-        deleteAllChainlistFiles('task', state.purgedTaskFileUrls),
-        deleteAllChainlistFiles('form', state.purgedFormFileUrls),
+        queueChainlistFileDeletions('task', state.purgedTaskFileUrls),
+        queueChainlistFileDeletions('form', state.purgedFormFileUrls),
     ]).then((outcomes) => {
         for (const outcome of outcomes) {
             if (outcome.status === 'rejected')
@@ -521,7 +521,16 @@ export const findRowForRemove = (id: string) =>
             blueprint_id: true,
             serial_number: true,
             form_data: true,
-            tasks: { select: { id: true, attachments: true, doer_id: true, step_id: true, planned_at: true } },
+            tasks: {
+                select: {
+                    id: true,
+                    attachments: true,
+                    doer_id: true,
+                    step_id: true,
+                    planned_at: true,
+                    link: { select: { form_data: true } },
+                },
+            },
         },
     });
 

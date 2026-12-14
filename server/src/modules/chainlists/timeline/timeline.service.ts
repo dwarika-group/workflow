@@ -30,7 +30,7 @@ import {
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
 } from './timeline.constants';
 import { err } from 'util/errors.util';
-import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
+import { queueChainlistFileDeletions, formAttachmentUrls } from 'util/storage.util';
 import { FREQUENCY_LABEL } from 'util/repeating.util';
 import { buildLinkGraph, isReachable, findReachableIds } from './timeline.reachability';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
@@ -184,7 +184,10 @@ export const removeRow = async (
     const row = await findRowForRemove(id);
     if (!row) throw err('Row could not be found.', 404);
 
-    const formUrls = formAttachmentUrls(row.form_data);
+    const formUrls = [
+        ...formAttachmentUrls(row.form_data),
+        ...row.tasks.flatMap(({ link }) => formAttachmentUrls(link?.form_data)),
+    ];
     const taskFileUrls = row.tasks
         .flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? [])
         .filter((a) => a.type !== 'location')
@@ -203,8 +206,8 @@ export const removeRow = async (
         ...affectedEmployees.map(invalidateAnalyze),
         redis.del(REMINDER_CHAINLIST_REVISION),
         invalidateTimeline(row.project_id),
-        deleteAllChainlistFiles('form', formUrls),
-        deleteAllChainlistFiles('task', taskFileUrls),
+        queueChainlistFileDeletions('form', formUrls),
+        queueChainlistFileDeletions('task', taskFileUrls),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
         invalidateWorkspaceCaches([row.blueprint_id]),
     ]);

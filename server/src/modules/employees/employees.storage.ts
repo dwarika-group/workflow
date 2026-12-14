@@ -1,7 +1,9 @@
 import path from 'path';
 import sharp from 'sharp';
 import { err } from 'util/errors.util';
-import { deleteStoredFile, putStoredFile } from 'util/file.util';
+import { putStoredFile } from 'util/file.util';
+import { enqueueFileDeletions } from 'util/fileDeletionQueue.util';
+import logger from 'util/logger.util';
 import type { StoredFile } from 'util/file.util';
 
 type UploadedFile = Express.Multer.File;
@@ -69,12 +71,9 @@ export const uploadAvatar = async (file: UploadedFile, employeeId: string): Prom
     return buildLocalUrl(employeeId, 'avatar', filename);
 };
 
-export const deleteAvatarByUrl = async (employeeId: string, url: string): Promise<void> => {
+export const queueAvatarDeletion = async (employeeId: string, url: string): Promise<void> => {
     const filename = parseFilename(url, 'webp');
-    await Promise.all([
-        deleteStoredFile(employeeFile(employeeId, 'avatar', filename)),
-        deleteStoredFile(employeeFile(employeeId, 'photo', filename)),
-    ]);
+    await enqueueFileDeletions([employeeFile(employeeId, 'avatar', filename), employeeFile(employeeId, 'photo', filename)]);
 };
 
 const buildRecordUrl = (employeeId: string, filename: string): string =>
@@ -86,7 +85,14 @@ export const saveEmployeeRecordFile = async (file: UploadedFile, employeeId: str
     return buildRecordUrl(employeeId, filename);
 };
 
-export const deleteEmployeeRecordFileByUrl = async (employeeId: string, url: string): Promise<void> => {
-    const filename = parseFilename(url, 'pdf');
-    await deleteStoredFile(employeeFile(employeeId, 'documents', filename));
-};
+export const queueEmployeeRecordFileDeletions = (employeeId: string, urls: string[]): Promise<void> =>
+    enqueueFileDeletions(
+        urls.flatMap((url) => {
+            try {
+                return [employeeFile(employeeId, 'documents', parseFilename(url, 'pdf'))];
+            } catch {
+                logger.warn(`[Storage] Could not queue an invalid record attachment URL for employee ${employeeId}.`);
+                return [];
+            }
+        }),
+    );

@@ -46,7 +46,7 @@ import {
     findProjectsByIds,
     updateProjectRow,
 } from './projects.model';
-import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
+import { queueChainlistFileDeletions, formAttachmentUrls } from 'util/storage.util';
 import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 
 export const invalidateProject = () =>
@@ -198,14 +198,17 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult> =>
         .flatMap((row) => row.tasks.flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? []))
         .filter((a) => a.type !== 'location')
         .map((a) => a.url);
-    const formFileUrls = rows.flatMap((row) => formAttachmentUrls(row.form_data));
+    const formFileUrls = rows.flatMap(({ form_data, tasks }) => [
+        ...formAttachmentUrls(form_data),
+        ...tasks.flatMap(({ link }) => formAttachmentUrls(link?.form_data)),
+    ]);
 
     const affectedEmployees = await collectAnalyzeEmployeeIds(
         rows.flatMap(({ tasks }) => tasks.map((task) => ({ ...task, chosen_doer_id: task.doer_id }))),
     );
     await Promise.all([
-        deleteAllChainlistFiles('task', taskFileUrls),
-        deleteAllChainlistFiles('form', formFileUrls),
+        queueChainlistFileDeletions('task', taskFileUrls),
+        queueChainlistFileDeletions('form', formFileUrls),
         ...affectedEmployees.map(invalidateAnalyze),
     ]);
 

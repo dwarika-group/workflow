@@ -48,8 +48,8 @@ import type {
 } from './employees.types';
 import { invalidatePermissions, invalidateUser, revokeAllRefreshTokens } from 'util/token.util';
 import {
-    deleteAvatarByUrl,
-    deleteEmployeeRecordFileByUrl,
+    queueAvatarDeletion,
+    queueEmployeeRecordFileDeletions,
     uploadAvatar,
     saveEmployeeRecordFile,
 } from './employees.storage';
@@ -333,7 +333,7 @@ export const updateEmployee = async (
             ...(accountTouched ? { accounts: { deleteMany: {}, create: accountReplace } } : {}),
         } as Prisma.EmployeeUncheckedUpdateInput);
         if (removedRecordUrls.length > 0) {
-            await Promise.all(removedRecordUrls.map((url) => deleteEmployeeRecordFileByUrl(id, url).catch(() => {})));
+            await queueEmployeeRecordFileDeletions(id, removedRecordUrls);
         }
         await Promise.all([
             invalidateEmployee(id),
@@ -414,7 +414,7 @@ const invalidateAvatarCaches = (id: string) =>
 const removeAvatar = async (id: string): Promise<SocketOnlyResult['socketEmployee']> => {
     const existing = await findAvatarUrl(id);
     const employee = await updateAvatarNullRow(id);
-    if (existing?.avatar_url) await deleteAvatarByUrl(id, existing.avatar_url).catch(() => {});
+    if (existing?.avatar_url) await queueAvatarDeletion(id, existing.avatar_url);
     await invalidateAvatarCaches(id);
     return shapeSocketEmployeeWithAvatar(employee);
 };
@@ -423,7 +423,7 @@ const updateAvatar = async (id: string, file: Express.Multer.File): Promise<File
     const existing = await findAvatarUrl(id);
     const url = await uploadAvatar(file, id);
     const employee = await updateAvatarUrlRow(id, url);
-    if (existing?.avatar_url) await deleteAvatarByUrl(id, existing.avatar_url).catch(() => {});
+    if (existing?.avatar_url) await queueAvatarDeletion(id, existing.avatar_url);
     await invalidateAvatarCaches(id);
     return { url, socketEmployee: shapeSocketEmployeeWithAvatar(employee) };
 };
@@ -465,7 +465,7 @@ export const uploadEmployeeRecordFile = async (
     if (!record) throw err('Record could not be found.', 404);
     const url = await saveEmployeeRecordFile(file, employeeId);
     const employee = await setEmployeeRecordUrl(employeeId, recordId, url);
-    if (record.url) await deleteEmployeeRecordFileByUrl(employeeId, record.url).catch(() => {});
+    if (record.url) await queueEmployeeRecordFileDeletions(employeeId, [record.url]);
     await redis.del(DETAIL_KEY(employeeId));
     return { url, socketEmployee: shapeSocketEmployee(employee) };
 };
@@ -474,7 +474,7 @@ export const removeEmployeeRecordFile = async (employeeId: string, recordId: str
     const record = await findEmployeeRecord(employeeId, recordId);
     if (!record) throw err('Record could not be found.', 404);
     const employee = await setEmployeeRecordUrl(employeeId, recordId, null);
-    if (record.url) await deleteEmployeeRecordFileByUrl(employeeId, record.url).catch(() => {});
+    if (record.url) await queueEmployeeRecordFileDeletions(employeeId, [record.url]);
     await redis.del(DETAIL_KEY(employeeId));
     return { socketEmployee: shapeSocketEmployee(employee) };
 };

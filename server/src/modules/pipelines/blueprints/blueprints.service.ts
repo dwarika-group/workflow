@@ -92,7 +92,7 @@ import {
     updateStepAndSyncForm,
 } from './blueprints.model';
 import { shapeBlueprint, shapeStep } from './blueprints.view';
-import { deleteAllChainlistFiles, formAttachmentUrls } from 'util/storage.util';
+import { queueChainlistFileDeletions, formAttachmentUrls } from 'util/storage.util';
 import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 
 interface DirectedEdge {
@@ -1087,16 +1087,22 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
         .flatMap((row) => row.tasks)
         .flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? [])
         .filter((a) => a.type !== 'location');
-    const descendantFormUrls = descendantRows.flatMap((row) => formAttachmentUrls(row.form_data));
+    const formUrls = [
+        ...tasksWithFiles.flatMap(({ link }) => formAttachmentUrls(link?.form_data)),
+        ...descendantRows.flatMap(({ form_data, tasks }) => [
+            ...formAttachmentUrls(form_data),
+            ...tasks.flatMap(({ link }) => formAttachmentUrls(link?.form_data)),
+        ]),
+    ];
 
     await deleteStep(id);
     if (descendantRows.length > 0) await deleteRowsByIds(descendantRows.map((row) => row.id));
     await Promise.all([
-        deleteAllChainlistFiles(
+        queueChainlistFileDeletions(
             'task',
             [...attachments, ...descendantAttachments].map((a) => a.url),
         ),
-        deleteAllChainlistFiles('form', descendantFormUrls),
+        queueChainlistFileDeletions('form', formUrls),
     ]);
 
     const nextForm = await syncDurationField(existing.blueprint_id, existing.blueprint.form);

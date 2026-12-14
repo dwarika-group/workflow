@@ -166,3 +166,44 @@ it('sends saved checklist remarks, completion and verification to both participa
         await prisma.checklistTask.delete({ where: { id: task.id } });
     }
 });
+
+it('updates recurring remarks by blueprint ID and broadcasts to the doer only', async () => {
+    const doer = await signIn('READ');
+    const outsider = await signIn('WRITE');
+    const planned_at = new Date('2026-12-10');
+    const rule = await prisma.checklistTaskRepeating.create({
+        data: { doer_id: doer.employeeId, name: 'Recurring socket test', frequency: 'DAILY', starts_at: planned_at },
+    });
+    const task = await prisma.checklistTask.create({
+        data: {
+            doer_id: doer.employeeId,
+            assigner_id: doer.employeeId,
+            repeating_id: rule.id,
+            name: rule.name,
+            planned_at,
+        },
+    });
+    const rooms = vi.spyOn(io, 'to');
+    try {
+        const path = `/checklists/repeating/${rule.id}/remarks`;
+        expect((await outsider(path, 'PATCH', { remarks: 'Unauthorized' })).status).toBe(403);
+        expect((await doer(path, 'PATCH', { remarks: '   ' })).status).toBe(422);
+        expect((await doer(`/checklists/${task.id}/remarks`, 'PATCH', { remarks: 'Wrong route' })).status).toBe(409);
+        expect(rooms).not.toHaveBeenCalled();
+
+        const response = await doer(path, 'PATCH', { remarks: ' Shared remark ' });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ data: { remarks: 'Shared remark' } });
+        expect(rooms).toHaveBeenCalledExactlyOnceWith([`user:${doer.employeeId}`]);
+        expect(await prisma.checklistTaskRepeating.findUniqueOrThrow({ where: { id: rule.id } })).toMatchObject({
+            remarks: 'Shared remark',
+        });
+        expect(await prisma.checklistTask.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({
+            remarks: null,
+        });
+    } finally {
+        rooms.mockRestore();
+        await prisma.checklistTask.delete({ where: { id: task.id } });
+        await prisma.checklistTaskRepeating.delete({ where: { id: rule.id } });
+    }
+});

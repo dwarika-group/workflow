@@ -2,7 +2,12 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
 import { createTasks, postponeTask, updateTaskRemarks, withdrawTask } from 'modules/checklists/checklists.service';
 import { searchUnplanned } from 'modules/checklists/unplanned/unplanned.service';
-import { endRepeating, fetchRepeating, searchRepeating } from 'modules/checklists/repeating/repeating.service';
+import {
+    endRepeating,
+    fetchRepeating,
+    searchRepeating,
+    updateRepeatingRemarks,
+} from 'modules/checklists/repeating/repeating.service';
 import { run } from 'modules/checklists/repeating/repeating.job';
 import { createManyTasksForBlueprint } from 'modules/checklists/repeating/repeating.model';
 import { invalidateLeave, invalidateOffice } from 'util/office.util';
@@ -283,9 +288,8 @@ it('shares one blueprint remark across cached, completed and future occurrences'
     await fetchRepeating(doer_id);
 
     vi.setSystemTime(new Date('2028-02-03T06:00:00Z'));
-    await expect(updateTaskRemarks(past.id, doer_id, 'Shared remark')).resolves.toMatchObject({
-        repeating_id: rule.id,
-    });
+    await expect(updateTaskRemarks(past.id, doer_id, 'Shared remark')).rejects.toMatchObject({ code: 409 });
+    await updateRepeatingRemarks(rule.id, doer_id, 'Shared remark');
     expect((await fetchRepeating(doer_id)).tasks.find((task) => task.id === current.id)?.remarks).toBe('Shared remark');
     expect((await search()).tasks.map((task) => task.remarks)).toEqual(['Shared remark', 'Shared remark']);
     expect(await prisma.checklistTaskRepeating.findUnique({ where: { id: rule.id } })).toMatchObject({

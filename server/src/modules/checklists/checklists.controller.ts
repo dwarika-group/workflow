@@ -95,12 +95,8 @@ export const withdraw = async (req: Request, res: Response) => {
 export const remarks = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
     const body = req.body as RemarksBody;
-    const { assigner_id, doer_id, repeating_id, remarks } = await updateTaskRemarks(id, req.user!.id, body.remarks);
-    await emitChecklistEvent(assigner_id, doer_id, 'checklists:remarks', {
-        id,
-        remarks,
-        ...(repeating_id && { repeating_id }),
-    });
+    const { assigner_id, doer_id, remarks } = await updateTaskRemarks(id, req.user!.id, body.remarks);
+    await emitChecklistEvent(assigner_id, doer_id, 'checklists:remarks', { id, remarks });
     return sendSuccess(res)
         .message('Remark updated.')
         .data(remarks ? { remarks } : {})

@@ -165,8 +165,8 @@ describe('synchronizing remarks in an open dialog', () => {
             task: { ...task('a'), kind: 'repeating' as const, repeating_id: 'rule-a', frequency: 'DAILY' as const },
             type: 'remarks' as const,
         };
-        expect(syncRemarksDraft(draft, 'other', 'Shared', 'rule-a')?.task.remarks).toBe('Shared');
-        expect(syncRemarksDraft(draft, 'other', 'Shared', 'rule-b')).toBe(draft);
+        expect(syncRemarksDraft(draft, 'rule-a', 'Shared', 'repeating')?.task.remarks).toBe('Shared');
+        expect(syncRemarksDraft(draft, 'rule-b', 'Shared', 'repeating')).toBe(draft);
     });
 });
 

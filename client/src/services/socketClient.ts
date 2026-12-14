@@ -279,7 +279,8 @@ export interface ServerToClientEvents {
     'checklists:complete': (data: { id: string; isSelf?: boolean; completed_at?: string }) => void;
     'checklists:verify': (data: { id: string; completed_at?: string; verified_at?: string }) => void;
     'checklists:postpone': (data: { id: string; planned_at: string; remarks?: string | null }) => void;
-    'checklists:remarks': (data: { id: string; remarks: string | null; repeating_id?: string }) => void;
+    'checklists:remarks': (data: { id: string; remarks: string | null }) => void;
+    'checklists:repeating:remarks': (data: { repeating_id: string; remarks: string }) => void;
     'checklists:withdraw': (data: { id: string }) => void;
     'checklists:discontinue': (data: { id: string; optimistic?: boolean }) => void;
     'checklists:revision': (data: { task: SocketTask }) => void;

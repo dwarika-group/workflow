@@ -103,6 +103,10 @@ export const ChecklistService = {
         await operationQueue.runOrQueue(ApiEndpoint.checklist.remarks, { remarks }, { id });
     },
 
+    async updateRepeatingRemarks(id: string, remarks: string): Promise<void> {
+        await operationQueue.runOrQueue(ApiEndpoint.checklist.repeatingRemarks, { remarks }, { id });
+    },
+
     async revision(id: string, remarks?: string): Promise<void> {
         await operationQueue.runOrQueue(ApiEndpoint.checklist.revision, { remarks }, { id });
     },

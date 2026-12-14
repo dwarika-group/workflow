@@ -15,7 +15,8 @@ import {
 } from 'modules/checklists/checklists.cache';
 import {
     findRepeatingTaskIds,
-    findBlueprintForDiscontinue,
+    findBlueprintForMutation,
+    updateBlueprintRemarks,
     deleteBlueprintWithTasks,
     findActiveBlueprints,
 } from './repeating.model';
@@ -55,10 +56,22 @@ export const searchRepeating = (
 ): Promise<RepeatingSearchResult> =>
     searchChecklistTasks(employeeId, 'repeating', q, page, order, shapeRepeatingTask, taskId);
 
+export const updateRepeatingRemarks = async (id: string, employeeId: string, remarks: string) => {
+    await runTransaction(async (tx) => {
+        await lockChecklistDoer(tx, employeeId);
+        const rule = await findBlueprintForMutation(id, tx);
+        if (!rule) throw err('Recurring task not found.', 404);
+        if (rule.doer_id !== employeeId) throw err('Only the doer can update recurring task remarks.', 403);
+        await updateBlueprintRemarks(id, remarks, tx);
+    });
+
+    await Promise.all([redis.del(BLUEPRINT_RULE_KEY(id)), invalidateEmployeeChecklistSearch(employeeId)]);
+};
+
 export const endRepeating = async (id: string, employeeId: string): Promise<DiscontinueResult> => {
     const { rule, taskIds } = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, employeeId);
-        const rule = await findBlueprintForDiscontinue(id, tx);
+        const rule = await findBlueprintForMutation(id, tx);
         if (!rule) throw err('Recurring task not found.', 404);
         if (rule.doer_id !== employeeId) throw err('Only the doer can discontinue.', 403);
         const taskIds = await deleteBlueprintWithTasks(rule.id, rule.remarks, tx);

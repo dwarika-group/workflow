@@ -1,10 +1,14 @@
 import { afterEach, expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
-import { updateTaskRemarks } from 'modules/checklists/checklists.service';
 import { PAGE_SIZE } from 'config/cache.config';
 import { fetchUnplanned, searchUnplanned } from 'modules/checklists/unplanned/unplanned.service';
 import { fetchDelegated, searchDelegated } from 'modules/checklists/delegated/delegated.service';
-import { fetchRepeating, searchRepeating, endRepeating } from 'modules/checklists/repeating/repeating.service';
+import {
+    fetchRepeating,
+    searchRepeating,
+    endRepeating,
+    updateRepeatingRemarks,
+} from 'modules/checklists/repeating/repeating.service';
 import { createEmployee, createScope } from '../fixtures';
 
 const scope = createScope();
@@ -66,9 +70,9 @@ it('matches quoted phrases, all unquoted words, people and dates in the three Ch
     expect(ids(await searchDelegated(assigner.id, 'once "high priority" november 11'))).toEqual([delegated.id]);
     expect(ids(await searchRepeating(assigner.id, 'daily november 11'))).toEqual([occurrence.id]);
     expect(ids(await searchRepeating(assigner.id, '"check the gate"'))).toEqual([]);
-    await updateTaskRemarks(occurrence.id, assigner.id, 'Check the gate');
+    await updateRepeatingRemarks(rule.id, assigner.id, 'Check the gate');
     expect(ids(await searchRepeating(assigner.id, '"check the gate" daily'))).toEqual([occurrence.id]);
-    await updateTaskRemarks(occurrence.id, assigner.id, 'Gate checked');
+    await updateRepeatingRemarks(rule.id, assigner.id, 'Gate checked');
     expect(ids(await searchRepeating(assigner.id, '"check the gate" daily'))).toEqual([]);
 
     await expect(endRepeating(occurrence.id, assigner.id)).rejects.toMatchObject({ code: 404 });

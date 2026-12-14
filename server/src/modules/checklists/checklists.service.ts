@@ -17,7 +17,7 @@ import {
     REPEATING_LIST_REVISION_KEY,
 } from './checklists.constants';
 import { REMINDER_CHECKLIST_TASKS_REVISION } from './reminder.constants';
-import { BLUEPRINT_IDS_KEY, BLUEPRINT_RULE_KEY } from './repeating/repeating.constants';
+import { BLUEPRINT_IDS_KEY } from './repeating/repeating.constants';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import {
     runTransaction,
@@ -31,7 +31,6 @@ import {
     createSingleTask,
 } from './checklists.model';
 import { invalidateChecklistTasks, invalidateEmployeeChecklistSearch, refreshTaskCache } from './checklists.cache';
-import { updateBlueprintRemarks } from './repeating/repeating.model';
 import { shapeCreatedTask } from './checklists.view';
 import {
     countActiveBlueprints,
@@ -330,7 +329,7 @@ const dropAssignedTaskCaches = (
     ]);
 
 export const updateTaskRemarks = async (id: string, employeeId: string, remarks: string) => {
-    const { task, blueprint } = await runTransaction(async (tx) => {
+    const task = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, employeeId);
         const task = await findTaskBasic(id, tx);
         if (!task) throw err('Task could not be found.', 404);
@@ -339,24 +338,23 @@ export const updateTaskRemarks = async (id: string, employeeId: string, remarks:
         }
 
         if (task.repeating_id) {
-            return { task, blueprint: await updateBlueprintRemarks(task.repeating_id, remarks, tx) };
+            throw err('Repeating remarks must be updated on the repeating blueprint.', 409);
         }
 
-        const count = await updateTask(id, { remarks }, {}, tx);
+        const count = await updateTask(id, { remarks }, { repeating_id: null }, tx);
         if (!count) throw err('Task has changed. Please try again.', 409);
-        return { task, blueprint: null };
+        return task;
     });
 
-    if (!blueprint) await invalidateChecklistTasks([id]);
+    await invalidateChecklistTasks([id]);
     await Promise.all([
-        blueprint ? redis.del(BLUEPRINT_RULE_KEY(blueprint.id)) : refreshTaskCache(id),
+        refreshTaskCache(id),
         invalidateEmployeeChecklistSearch(task.assigner_id),
         ...(task.doer_id !== task.assigner_id ? [invalidateEmployeeChecklistSearch(task.doer_id)] : []),
     ]);
     return {
         assigner_id: task.assigner_id,
         doer_id: task.doer_id,
-        repeating_id: task.repeating_id,
         remarks,
     };
 };

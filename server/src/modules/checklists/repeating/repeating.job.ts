@@ -11,7 +11,7 @@ import { createCalendar } from 'util/office.util';
 import { toZonedUTCDay } from 'util/timezone.util';
 import { findMatchingTask, lockChecklistDoer, runTransaction } from 'modules/checklists/checklists.model';
 import { notifyChecklistTasks } from 'modules/checklists/checklists.notify';
-import { findBlueprintForDiscontinue, setBlueprintExecutedAt } from './repeating.model';
+import { findBlueprintForMutation, setBlueprintExecutedAt } from './repeating.model';
 import { planRepeatingOccurrences } from './repeating.schedule';
 
 const SPAWN_SELECT = {
@@ -58,7 +58,7 @@ export const run = async (): Promise<void> => {
 
             const result = await runTransaction(async (tx) => {
                 await lockChecklistDoer(tx, rule.doer_id);
-                const current = await findBlueprintForDiscontinue(rule.id, tx);
+                const current = await findBlueprintForMutation(rule.id, tx);
                 if (!current || current.executed_at?.getTime() !== rule.executed_at?.getTime()) return;
 
                 let task;

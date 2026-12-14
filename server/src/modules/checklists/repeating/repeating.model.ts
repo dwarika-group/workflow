@@ -50,7 +50,7 @@ export const findCreatedBlueprintTasks = (
         select: SEARCH_TASK_SELECT,
     });
 
-export const findBlueprintForDiscontinue = (id: string, client: Client = prisma) =>
+export const findBlueprintForMutation = (id: string, client: Client = prisma) =>
     client.checklistTaskRepeating.findUnique({
         where: { id },
         select: { id: true, doer_id: true, frequency: true, remarks: true, executed_at: true },

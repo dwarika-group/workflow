@@ -26,10 +26,10 @@ export function syncRemarksDraft(
     draft: ChecklistRemarksDraft | null,
     id: string,
     remarks: string | null,
-    repeatingId?: string,
+    target: 'task' | 'repeating' = 'task',
 ): ChecklistRemarksDraft | null {
     if (!draft) return null;
     const { task } = draft;
-    const matches = repeatingId ? task.kind === 'repeating' && task.repeating_id === repeatingId : task.id === id;
+    const matches = target === 'repeating' ? task.kind === 'repeating' && task.repeating_id === id : task.id === id;
     return matches && task.remarks !== remarks ? { ...draft, task: { ...task, remarks } } : draft;
 }

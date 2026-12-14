@@ -606,11 +606,13 @@ export function useChecklistLayoutViewModel() {
                 applyTaskChanges(id, { planned_at, ...(remarks !== undefined && { remarks }) });
                 refreshActiveSearch();
             },
-            'checklists:remarks': ({ id, remarks, repeating_id }) => {
-                if (repeating_id) {
-                    applyRepeatingRemarks(repeating_id, remarks);
-                    setRemarksDraft((draft) => syncRemarksDraft(draft, id, remarks, repeating_id));
-                } else applyTaskChanges(id, { remarks });
+            'checklists:remarks': ({ id, remarks }) => {
+                applyTaskChanges(id, { remarks });
+                refreshActiveSearch();
+            },
+            'checklists:repeating:remarks': ({ repeating_id, remarks }) => {
+                applyRepeatingRemarks(repeating_id, remarks);
+                setRemarksDraft((draft) => syncRemarksDraft(draft, repeating_id, remarks, 'repeating'));
                 refreshActiveSearch();
             },
 
@@ -1028,7 +1030,10 @@ export function useChecklistLayoutViewModel() {
             unlock();
         };
         const send = {
-            remarks: () => ChecklistService.updateRemarks(id, remarks),
+            remarks: () =>
+                repeatingId
+                    ? ChecklistService.updateRepeatingRemarks(repeatingId, remarks)
+                    : ChecklistService.updateRemarks(id, remarks),
             postpone: () => ChecklistService.postpone(id, values.date!, changedRemarks ? remarks : undefined),
             revision: () => ChecklistService.revision(id, changedRemarks ? remarks : undefined),
         };

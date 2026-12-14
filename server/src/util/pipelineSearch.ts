@@ -113,3 +113,16 @@ export const repeatingPipelineSearchFields = (
     ...peopleFields(repeating.doer_ids ?? [], findPerson),
     ...dateFields(timeZone, repeating.starts_at, repeating.created_at),
 ];
+
+type NamedPipelineRecord = { id: string; name: string; blueprint?: { name: string } };
+
+export function sortPipelineNames<T extends NamedPipelineRecord>(rows: readonly T[], order: 'NEWEST' | 'OLDEST'): T[] {
+    const direction = order === 'OLDEST' ? -1 : 1;
+    return [...rows].sort(
+        (a, b) =>
+            direction *
+            (a.name.localeCompare(b.name) ||
+                (a.blueprint?.name ?? '').localeCompare(b.blueprint?.name ?? '') ||
+                a.id.localeCompare(b.id)),
+    );
+}

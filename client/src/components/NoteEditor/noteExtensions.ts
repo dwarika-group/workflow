@@ -7,7 +7,9 @@ import Highlight from '@tiptap/extension-highlight';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import TaskList from '@tiptap/extension-task-list';
-import { NoteTaskItem } from './NoteTaskItem';
+import TaskItem from '@tiptap/extension-task-item';
+import { ReactNodeViewRenderer } from '@tiptap/react';
+import NoteTaskItemView from './NoteTaskItem';
 import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection, isInTable, selectedRect } from '@tiptap/pm/tables';
 import { TableKit } from '@tiptap/extension-table';
@@ -231,7 +233,11 @@ export function noteExtensions() {
         Subscript,
         Superscript,
         TaskList,
-        NoteTaskItem,
+        TaskItem.extend({
+            addNodeView() {
+                return ReactNodeViewRenderer(NoteTaskItemView, { as: 'li' });
+            },
+        }).configure({ nested: true }),
         TableKit.configure({ table: { resizable: false } }),
         NoteTableEnter,
         NoteOrderedListDelete,

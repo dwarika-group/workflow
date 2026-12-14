@@ -37,11 +37,12 @@ const loadForms = async (employeeId: string, isWrite: boolean) => {
 };
 
 export const listForms = async (employeeId: string, isWrite: boolean, page: number, order: PipelineOrder) =>
-    paginatePipelineRows(await loadForms(employeeId, isWrite), page, order);
+    paginatePipelineRows(await loadForms(employeeId, isWrite), page, order, true);
 
 export const searchForms = (employeeId: string, isWrite: boolean, q: string, page: number, order: PipelineOrder) => {
     let definitions: Awaited<ReturnType<typeof loadFormBlueprints>>;
     return searchPipelineRows({
+        byName: true,
         revisionKeys,
         employeeId,
         isWrite,

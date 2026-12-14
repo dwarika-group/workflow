@@ -90,14 +90,13 @@ it('disables each selected item only until its delay and any request have finish
     expect(render().map((item) => !!item.disabled)).toEqual([false, false, false, false]);
 });
 
-it('delays opted-in submenu actions while keeping the selected item open', async () => {
+it('delays submenu actions by default while keeping the selected item open', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('window', { setTimeout, innerWidth: 400 });
     const anchor = { getBoundingClientRect: () => ({ left: 10, right: 100 }) } as HTMLElement;
     const onClick = vi.fn<OptionMenuProps['onClick']>();
     const props: OptionMenuProps = {
         depth: 1,
-        delayNestedActions: true,
         anchor,
         setAnchor: vi.fn(),
         items: [{ id: 'append-row', label: 'Row', keepOpen: true }],

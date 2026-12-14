@@ -106,7 +106,7 @@ export const fetchProjects = async (
     employeeId: string | null = null,
     order: PipelineOrder = 'NEWEST',
 ): Promise<ProjectSearchResult> => {
-    const { items, pagination } = paginatePipelineRows(await visibleProjects(isWrite, employeeId), page, order);
+    const { items, pagination } = paginatePipelineRows(await visibleProjects(isWrite, employeeId), page, order, true);
     return { projects: items, pagination };
 };
 
@@ -118,6 +118,7 @@ export const queryProjects = async (
     employeeId: string | null,
 ): Promise<ProjectSearchResult> => {
     const { items, pagination } = await searchPipelineRows({
+        byName: true,
         revisionKeys: [PROJECT_LIST_REVISION_KEY],
         isWrite,
         employeeId,

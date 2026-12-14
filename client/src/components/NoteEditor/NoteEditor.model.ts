@@ -373,7 +373,7 @@ export const noteEditorSx = {
             userSelect: 'none',
             display: 'flex',
             alignItems: 'center',
-            minHeight: '1.7em',
+            minHeight: '1.6em',
         },
         '& [data-note-task] > [data-node-view-content]': { flex: 1, minWidth: 0 },
         '& h1': { fontSize: '1.6em', mt: 1, mb: 0.5, fontWeight: 700 },

@@ -173,7 +173,7 @@ describe('Pipelines lists in read mode', () => {
     it('sorts Pipeline lists and searches before applying shared pagination', async () => {
         const reader = await signin('Pipelines Ordering Reader', 'READ');
         const fixtures = await Promise.all(
-            ['apple', 'pear', 'plum'].map((name) => scheduleFor(`pipelinetag ${name}`, reader.employee.id)),
+            ['pear', 'apple', 'plum'].map((name) => scheduleFor(`pipelinetag ${name}`, reader.employee.id)),
         );
         for (const [index, fixture] of fixtures.entries()) {
             const date = new Date(Date.UTC(2026, 10, index + 1));
@@ -183,22 +183,31 @@ describe('Pipelines lists in read mode', () => {
                 prisma.pipelineRepeating.update({ where: { id: fixture.repeating.id }, data: { created_at: date } }),
             ]);
         }
-        for (const [collection, expected] of [
-            ['blueprints', fixtures.map(({ blueprint }) => blueprint.id)],
-            ['projects', fixtures.map(({ project }) => project.id)],
-            ['repeating', fixtures.map(({ repeating }) => repeating.id)],
+        const byName = [fixtures[1]!, fixtures[0]!, fixtures[2]!];
+        for (const [collection, oldest, newest] of [
+            [
+                'blueprints',
+                byName.map(({ blueprint }) => blueprint.id).reverse(),
+                byName.map(({ blueprint }) => blueprint.id),
+            ],
+            ['projects', byName.map(({ project }) => project.id).reverse(), byName.map(({ project }) => project.id)],
+            [
+                'repeating',
+                fixtures.map(({ repeating }) => repeating.id),
+                fixtures.map(({ repeating }) => repeating.id).reverse(),
+            ],
         ] as const) {
             for (const path of [`/${collection}/list?`, `/${collection}/search?q=pipelinetag&`]) {
                 expect(ids(await listed(await reader.call('GET', `${path}order=OLDEST`), collection))).toEqual(
-                    expected.slice(0, PAGE_SIZE),
+                    oldest.slice(0, PAGE_SIZE),
                 );
                 expect(ids(await listed(await reader.call('GET', `${path}order=NEWEST`), collection))).toEqual(
-                    [...expected].reverse().slice(0, PAGE_SIZE),
+                    newest.slice(0, PAGE_SIZE),
                 );
-                if (PAGE_SIZE < expected.length) {
+                if (PAGE_SIZE < oldest.length) {
                     expect(
                         ids(await listed(await reader.call('GET', `${path}order=OLDEST&page=2`), collection)),
-                    ).toEqual(expected.slice(PAGE_SIZE, PAGE_SIZE * 2));
+                    ).toEqual(oldest.slice(PAGE_SIZE, PAGE_SIZE * 2));
                 }
             }
         }

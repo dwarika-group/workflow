@@ -1,4 +1,4 @@
-import { noteTaskState, toggleNoteTask } from 'components/NoteEditor/NoteTaskItem';
+import { noteTaskState, toggleNoteTask } from 'components/NoteEditor/NoteTaskItem.model';
 import { getSchema } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
 import { liftListItem } from '@tiptap/pm/schema-list';

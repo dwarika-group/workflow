@@ -61,7 +61,7 @@ import { useTimelineNavigation } from './useTimelineNavigation';
 export function useChainlistsLayoutViewModel() {
     const { enqueue } = useToastContext();
     const appBar = useAppBar('CHAINLISTS');
-    const { query, filters, register, setHintText, setEnabled, onSearch } = appBar.search;
+    const { query, filters, register, applyRegisteredConfig, onSearch } = appBar.search;
     const { page, params } = useNavigationContext();
     const { canWrite, writeLocked } = useModuleMode('CHAINLISTS');
     const hasWriteAccess = useHasWriteAccess('CHAINLISTS');
@@ -328,15 +328,15 @@ export function useChainlistsLayoutViewModel() {
         register({
             searchEnabled: searchEnabledForTab,
             orderToggle: searchEnabledForTab,
+            alphabeticalSort: formsShowing,
             hint: hintForTab,
         });
     }
 
     useEffect(() => {
         if (page !== 'CHAINLISTS') return;
-        setEnabled(searchEnabledForTab);
-        setHintText(hintForTab);
-    }, [searchEnabledForTab, hintForTab, tab, page, setEnabled, setHintText]);
+        applyRegisteredConfig();
+    }, [searchEnabledForTab, hintForTab, formsShowing, page, applyRegisteredConfig]);
 
     onSearch((q, f) => {
         if (isTimelineTabId(visibleTab)) {

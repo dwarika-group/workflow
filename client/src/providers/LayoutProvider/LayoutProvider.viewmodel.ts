@@ -32,6 +32,7 @@ import type {
 export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const [hint, setHint] = useState('Search…');
     const [searchEnabled, setSearchEnabledState] = useState(false);
+    const [alphabeticalSort, setAlphabeticalSort] = useState(false);
     const [orderToggle, setOrderToggle] = useState<OrderToggleVisibility>(false);
 
     const { user } = useAuthContext();
@@ -93,6 +94,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
         const config = configRegistry.current[pageId] ?? {};
         setSearchEnabledState(config.searchEnabled ?? false);
         setOrderToggle(config.orderToggle ?? false);
+        setAlphabeticalSort(config.alphabeticalSort ?? false);
         if (config.hint) setHint(config.hint);
     }, []);
 
@@ -162,6 +164,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             hint,
             searchEnabled,
             orderToggle,
+            alphabeticalSort,
             filters,
             searchTrigger,
             history,
@@ -183,6 +186,7 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
             hint,
             searchEnabled,
             orderToggle,
+            alphabeticalSort,
             filters,
             searchTrigger,
             history,

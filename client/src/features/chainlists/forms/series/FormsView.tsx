@@ -29,9 +29,10 @@ export default function FormsView({
                     leading={{ kind: 'avatar', icon: <DynamicFormIcon fontSize="small" /> }}
                     primaryText={item.name}
                     secondaryText={item.blueprint.name}
-                    actions={
+                    headerAction={
                         <TooltipButton
                             label="Open form"
+                            wrapperStyle={{ alignSelf: 'flex-start' }}
                             disabled={
                                 pendingIds.has(item.id) ||
                                 pendingIds.has(item.project_id) ||

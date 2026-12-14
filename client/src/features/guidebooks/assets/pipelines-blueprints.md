@@ -12,7 +12,7 @@ The Pipelines section has three tabs. The app remembers the tab you used last.
 
 Type a search and press **Enter**. Every word must match somewhere on the same record. Use double quotes to keep a phrase together. For example, `"night shift" 2026` finds records that contain the phrase and the year.
 
-Use the arrow in the search bar to switch between **Newest** and **Oldest** by creation date. It works in the normal list and in search results. Scroll down to load more cards.
+Use the arrow in the search bar to switch between **Ascending** and **Descending** by name. It works in the normal list and in search results. Scroll down to load more cards.
 
 | Tab | What search matches |
 | --- | --- |

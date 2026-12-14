@@ -66,7 +66,8 @@ export function useEmployeeLayoutViewModel() {
     const pendingReactivate = useIdSet();
     const fetchSeqRef = useRef(0);
 
-    if (page === 'EMPLOYEES') register({ searchEnabled: true, orderToggle: true, hint: 'Search employees…' });
+    if (page === 'EMPLOYEES')
+        register({ searchEnabled: true, orderToggle: true, alphabeticalSort: true, hint: 'Search employees…' });
 
     useEffect(() => {
         if (page === 'EMPLOYEES') setFakeBusy(MIN_BUSY_MS);

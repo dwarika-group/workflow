@@ -61,7 +61,7 @@ Many searches require every word to match and can match words across fields. Use
 
 ## 3.3 Undo a Change
 
-When an action offers **Undo**, the screen previews the change during the countdown. Choose **Undo** to reverse it, or close the message to apply it immediately. The selected options-menu action shows a circular spinner while it opens or waits for a request.
+When an action offers **Undo**, the screen previews the change during the countdown. Choose **Undo** to reverse it, or close the message to apply it immediately. The selected options-menu command, including a submenu command, shows a circular spinner for at least half a second or until its request finishes. Toggles and radio choices respond immediately.
 
 ## 3.4 Send Feedback
 

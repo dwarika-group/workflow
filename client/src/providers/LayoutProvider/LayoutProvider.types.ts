@@ -12,6 +12,7 @@ export type OrderToggleVisibility = boolean | { list: OrderToggleMode; search: O
 export interface ModuleSearchConfig {
     searchEnabled?: boolean;
     orderToggle?: OrderToggleVisibility;
+    alphabeticalSort?: boolean;
     hint?: string;
 }
 
@@ -19,6 +20,7 @@ export interface AppBarContextValue {
     hint: string;
     searchEnabled: boolean;
     orderToggle: OrderToggleVisibility;
+    alphabeticalSort?: boolean;
     filters: SearchFilters;
     searchTrigger: number;
     history: SearchHistoryEntry[];

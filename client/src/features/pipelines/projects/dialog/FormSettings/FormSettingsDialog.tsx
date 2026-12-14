@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Box, Collapse, Divider, InputAdornment, Paper, Stack, Tab, Tabs, TextField } from '@mui/material';
+import { Box, Divider, InputAdornment, Paper, Stack, Tab, Tabs, TextField } from '@mui/material';
+import CheckIcon from '@mui/icons-material/CheckTwoTone';
 import ContentCopyIcon from '@mui/icons-material/ContentCopyTwoTone';
 import VisibilityIcon from '@mui/icons-material/VisibilityTwoTone';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOffTwoTone';
@@ -13,7 +14,42 @@ import type { FormSettingsDialogProps } from './FormSettingsDialog.types';
 import { useFormSettingsDialogViewModel } from './FormSettingsDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
 
-function CopyField({ label, value, onCopy }: { label: string; value: string; onCopy: () => void }) {
+function CopyButton({
+    field,
+    copied,
+    disabled,
+    onClick,
+}: {
+    field: string;
+    copied: boolean;
+    disabled?: boolean;
+    onClick: () => void;
+}) {
+    return (
+        <TooltipButton
+            label={copied ? 'Copied' : 'Copy'}
+            aria-label={copied ? `Copied ${field}` : `Copy ${field}`}
+            disabled={disabled || copied}
+            onClick={onClick}
+        >
+            {copied ? <CheckIcon fontSize="inherit" /> : <ContentCopyIcon fontSize="inherit" />}
+        </TooltipButton>
+    );
+}
+
+function CopyField({
+    label,
+    value,
+    copyValue = value,
+    copied,
+    copy,
+}: {
+    label: string;
+    value: string;
+    copyValue?: string;
+    copied: boolean;
+    copy: (value: string, field: string) => void;
+}) {
     const inputRef = useRef<HTMLInputElement>(null);
     const scrollLeftRef = useRef(0);
 
@@ -33,9 +69,7 @@ function CopyField({ label, value, onCopy }: { label: string; value: string; onC
                     readOnly: true,
                     endAdornment: (
                         <InputAdornment position="end" sx={{ mr: -0.6 }}>
-                            <TooltipButton label="Copy" aria-label={`Copy ${label}`} onClick={onCopy}>
-                                <ContentCopyIcon fontSize="inherit" />
-                            </TooltipButton>
+                            <CopyButton field={label} copied={copied} onClick={() => copy(copyValue, label)} />
                         </InputAdornment>
                     ),
                 },
@@ -59,6 +93,7 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
         documentUploadEndpoint,
         bodyJson,
         copyToClipboard,
+        copiedFields,
         formSettingDraft,
         initialFormSettingRef,
         handleToggle,
@@ -138,108 +173,108 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                 </Tabs>
             </Paper>
             {tab === 'general' ? (
-                <Stack sx={{ gap: APP_SPACING }} divider={<Divider />}>
-                    <Stack spacing={APP_SPACING}>
-                        <Collapse in={passwordProtected} unmountOnExit>
-                            <TextField
-                                fullWidth
-                                required={!!shownPassword || !!passwordError}
-                                label="Password"
-                                placeholder={shownPassword ? 'Enter form password' : 'Enter a new password'}
-                                type={showPassword ? 'text' : 'password'}
-                                autoComplete="new-password"
-                                value={shownPassword}
-                                onChange={(e) => handlePasswordChange(e.target.value)}
-                                error={!!passwordError}
-                                helperText={passwordError}
-                                slotProps={{
-                                    htmlInput: { maxLength: FORM_PASSWORD_MAX_CHARS, readOnly: !canEdit },
-                                    input: {
-                                        endAdornment: (
-                                            <InputAdornment position="end" sx={{ mr: -0.6 }}>
-                                                <TooltipButton
-                                                    label={showPassword ? 'Hide' : 'Show'}
-                                                    onClick={() => setShowPassword((v) => !v)}
-                                                >
-                                                    {showPassword ? (
-                                                        <VisibilityOffIcon fontSize="inherit" />
-                                                    ) : (
-                                                        <VisibilityIcon fontSize="inherit" />
-                                                    )}
-                                                </TooltipButton>
-                                                <TooltipButton
-                                                    label="Copy"
-                                                    aria-label="Copy Password"
-                                                    disabled={!shownPassword}
-                                                    onClick={() => copyToClipboard(shownPassword, 'Password')}
-                                                >
-                                                    <ContentCopyIcon fontSize="inherit" />
-                                                </TooltipButton>
-                                            </InputAdornment>
-                                        ),
-                                    },
-                                }}
-                            />
-                        </Collapse>
-                        <Collapse in={limitsEnabled} unmountOnExit>
-                            <Box
-                                sx={{
-                                    display: 'grid',
-                                    gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-                                    gap: APP_SPACING,
-                                }}
-                            >
+                <Stack sx={{ gap: { xs: 1.5, sm: 3 } }} divider={<Divider sx={{ mx: { xs: -1.5, sm: -3 } }} />}>
+                    {(passwordProtected || limitsEnabled) && (
+                        <Stack spacing={APP_SPACING}>
+                            {passwordProtected && (
                                 <TextField
                                     fullWidth
-                                    label="Serial Number Limit"
-                                    type="tel"
-                                    value={formSettingDraft.serial_number_limit ?? ''}
-                                    onChange={(event) => handleSerialLimitChange(event.target.value)}
-                                    disabled={!canEdit}
-                                    required={!dateLimitDate}
-                                    error={limitsMissing || formSettingDraft.serial_number_limit === 0}
-                                    helperText={
-                                        limitsMissing
-                                            ? 'Please enter a serial number limit.'
-                                            : formSettingDraft.serial_number_limit === 0
-                                              ? 'Must be at least 1.'
-                                              : undefined
-                                    }
+                                    required={!!shownPassword || !!passwordError}
+                                    label="Password"
+                                    placeholder={shownPassword ? 'Enter form password' : 'Enter a new password'}
+                                    type={showPassword ? 'text' : 'password'}
+                                    autoComplete="new-password"
+                                    value={shownPassword}
+                                    onChange={(e) => handlePasswordChange(e.target.value)}
+                                    error={!!passwordError}
+                                    helperText={passwordError}
                                     slotProps={{
-                                        htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6 },
+                                        htmlInput: { maxLength: FORM_PASSWORD_MAX_CHARS, readOnly: !canEdit },
                                         input: {
-                                            startAdornment: (
-                                                <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                                                    #
-                                                    <AdornmentDivider symmetric />
-                                                </Box>
+                                            endAdornment: (
+                                                <InputAdornment position="end" sx={{ mr: -0.6 }}>
+                                                    <TooltipButton
+                                                        label={showPassword ? 'Hide' : 'Show'}
+                                                        onClick={() => setShowPassword((v) => !v)}
+                                                    >
+                                                        {showPassword ? (
+                                                            <VisibilityOffIcon fontSize="inherit" />
+                                                        ) : (
+                                                            <VisibilityIcon fontSize="inherit" />
+                                                        )}
+                                                    </TooltipButton>
+                                                    <CopyButton
+                                                        field="Password"
+                                                        copied={copiedFields.has('Password')}
+                                                        disabled={!shownPassword}
+                                                        onClick={() => void copyToClipboard(shownPassword, 'Password')}
+                                                    />
+                                                </InputAdornment>
                                             ),
                                         },
                                     }}
                                 />
-                                <DatePicker
-                                    label="Date Limit"
-                                    minDate={earliestDateLimit}
-                                    value={dateLimitDate}
-                                    onChange={handleDateLimitChange}
-                                    onDelete={dateLimitDate ? () => handleDateLimitChange(null) : undefined}
-                                    disabled={!canEdit}
-                                    slotProps={{
-                                        textField: {
-                                            fullWidth: true,
-                                            required: formSettingDraft.serial_number_limit == null,
-                                            error: limitsMissing || dateLimitInvalid,
-                                            helperText: limitsMissing
-                                                ? 'Please select a date limit.'
-                                                : dateLimitInvalid
-                                                  ? 'Please select a future date.'
-                                                  : undefined,
-                                        },
+                            )}
+                            {limitsEnabled && (
+                                <Box
+                                    sx={{
+                                        display: 'grid',
+                                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                                        gap: APP_SPACING,
                                     }}
-                                />
-                            </Box>
-                        </Collapse>
-                    </Stack>
+                                >
+                                    <TextField
+                                        fullWidth
+                                        label="Serial Number Limit"
+                                        type="tel"
+                                        value={formSettingDraft.serial_number_limit ?? ''}
+                                        onChange={(event) => handleSerialLimitChange(event.target.value)}
+                                        disabled={!canEdit}
+                                        required={!dateLimitDate}
+                                        error={limitsMissing || formSettingDraft.serial_number_limit === 0}
+                                        helperText={
+                                            limitsMissing
+                                                ? 'Please enter a serial number limit.'
+                                                : formSettingDraft.serial_number_limit === 0
+                                                  ? 'Must be at least 1.'
+                                                  : undefined
+                                        }
+                                        slotProps={{
+                                            htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6 },
+                                            input: {
+                                                startAdornment: (
+                                                    <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                                                        #
+                                                        <AdornmentDivider symmetric />
+                                                    </Box>
+                                                ),
+                                            },
+                                        }}
+                                    />
+                                    <DatePicker
+                                        label="Date Limit"
+                                        minDate={earliestDateLimit}
+                                        value={dateLimitDate}
+                                        onChange={handleDateLimitChange}
+                                        onDelete={dateLimitDate ? () => handleDateLimitChange(null) : undefined}
+                                        disabled={!canEdit}
+                                        slotProps={{
+                                            textField: {
+                                                fullWidth: true,
+                                                required: formSettingDraft.serial_number_limit == null,
+                                                error: limitsMissing || dateLimitInvalid,
+                                                helperText: limitsMissing
+                                                    ? 'Please select a date limit.'
+                                                    : dateLimitInvalid
+                                                      ? 'Please select a future date.'
+                                                      : undefined,
+                                            },
+                                        }}
+                                    />
+                                </Box>
+                            )}
+                        </Stack>
+                    )}
                     <Box>
                         <SectionLabel>Settings</SectionLabel>
                         <Stack spacing={APP_SPACING}>
@@ -258,29 +293,24 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                 </Stack>
             ) : (
                 <Stack spacing={APP_SPACING}>
-                    <CopyField label="Form Link" value={link} onCopy={() => copyToClipboard(link, 'Link')} />
-                    <CopyField
-                        label="Submission Endpoint POST"
-                        value={endpoint}
-                        onCopy={() => copyToClipboard(endpoint, 'Endpoint')}
-                    />
-                    <CopyField
-                        label="Photo Upload Endpoint POST"
-                        value={photoUploadEndpoint}
-                        onCopy={() => copyToClipboard(photoUploadEndpoint, 'Photo upload endpoint')}
-                    />
-                    <CopyField
-                        label="Document Upload Endpoint POST"
-                        value={documentUploadEndpoint}
-                        onCopy={() => copyToClipboard(documentUploadEndpoint, 'Document upload endpoint')}
-                    />
-                    <Collapse in={passwordProtected} unmountOnExit>
+                    {[
+                        { label: 'Form Link', value: link },
+                        { label: 'Submission Endpoint POST', value: endpoint },
+                        { label: 'Photo Upload Endpoint POST', value: photoUploadEndpoint },
+                        { label: 'Document Upload Endpoint POST', value: documentUploadEndpoint },
+                        ...(passwordProtected
+                            ? [{ label: 'Header', value: displayedPasswordHeader, copyValue: passwordHeader }]
+                            : []),
+                    ].map(({ label, value, copyValue }) => (
                         <CopyField
-                            label="Header"
-                            value={displayedPasswordHeader}
-                            onCopy={() => copyToClipboard(passwordHeader, 'Header')}
+                            key={label}
+                            label={label}
+                            value={value}
+                            copyValue={copyValue}
+                            copied={copiedFields.has(label)}
+                            copy={copyToClipboard}
                         />
-                    </Collapse>
+                    ))}
                     <TextField
                         fullWidth
                         multiline
@@ -292,13 +322,11 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                                 readOnly: true,
                                 endAdornment: (
                                     <InputAdornment position="end" sx={{ mt: -0.5, mr: -0.6 }}>
-                                        <TooltipButton
-                                            label="Copy"
-                                            aria-label="Copy Body JSON"
-                                            onClick={() => copyToClipboard(bodyJson, 'Body JSON')}
-                                        >
-                                            <ContentCopyIcon fontSize="inherit" />
-                                        </TooltipButton>
+                                        <CopyButton
+                                            field="Body JSON"
+                                            copied={copiedFields.has('Body JSON')}
+                                            onClick={() => void copyToClipboard(bodyJson, 'Body JSON')}
+                                        />
                                     </InputAdornment>
                                 ),
                             },

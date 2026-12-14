@@ -4,13 +4,13 @@ import { redisRecord } from 'config/redisRecord.config';
 import { CHECKLIST_PEOPLE_SEARCH_REVISION } from 'modules/checklists/checklists.constants';
 import { checklistSearchKeywords } from 'util/checklistSearch';
 import { paginateRows } from 'util/list.util';
-import type { PipelineSearchPerson } from 'util/pipelineSearch';
+import { sortPipelineNames, type PipelineSearchPerson } from 'util/pipelineSearch';
 import { searchProjectedRecords } from 'util/searchProjection';
 import { encodeSearchCacheTerm } from 'util/search.util';
 
 export type PipelineOrder = 'NEWEST' | 'OLDEST';
 
-type Row = { id: string; created_at: string | Date };
+type Row = { id: string; name: string; created_at: string | Date };
 
 export function sortPipelineRows<T extends Row>(rows: readonly T[], order: PipelineOrder): T[] {
     const direction = order === 'OLDEST' ? 1 : -1;
@@ -21,8 +21,8 @@ export function sortPipelineRows<T extends Row>(rows: readonly T[], order: Pipel
     );
 }
 
-export const paginatePipelineRows = <T extends Row>(rows: T[], page: number, order: PipelineOrder) =>
-    paginateRows(sortPipelineRows(rows, order), page, (row) => row);
+export const paginatePipelineRows = <T extends Row>(rows: T[], page: number, order: PipelineOrder, byName = false) =>
+    paginateRows(byName ? sortPipelineNames(rows, order) : sortPipelineRows(rows, order), page, (row) => row);
 
 export async function searchPipelineRows<T extends Row>({
     revisionKeys,
@@ -36,10 +36,12 @@ export async function searchPipelineRows<T extends Row>({
     fields,
     cacheNamespace = 'pipelines',
     scopeByEmployee = false,
+    byName = false,
 }: {
     revisionKeys: string[];
     cacheNamespace?: string;
     scopeByEmployee?: boolean;
+    byName?: boolean;
     isWrite: boolean;
     employeeId: string | null;
     q: string;
@@ -82,5 +84,5 @@ export async function searchPipelineRows<T extends Row>({
               await redisRecord.set(key, matched, jitter(REDIS_TTL));
               return matched;
           });
-    return paginatePipelineRows(rows, page, order);
+    return paginatePipelineRows(rows, page, order, byName);
 }

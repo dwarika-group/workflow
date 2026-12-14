@@ -7,6 +7,9 @@
 
 - Manage each form from the **Forms** submenu in **Pipelines/Projects** with Pipelines Write access.
 - Form Settings separates response controls from integration details in **General** and **Web hook** tabs.
+- Form Settings copy buttons show a check mark for three seconds after copying.
+- Blueprint, Project, and Forms lists sort by name.
+- Submenu commands use the same half-second delay as other menu commands.
 - Workspace search includes completed assignments.
 - Workspace search matches project and blueprint names.
 - Doer tooltips in Timeline and Workspace dim employees who are off duty, on full leave, or affected by a full office closure, holiday, or weekly day off.

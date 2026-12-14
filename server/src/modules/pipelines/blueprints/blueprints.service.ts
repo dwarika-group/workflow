@@ -333,7 +333,7 @@ export const listBlueprints = async (
     isWrite: boolean,
     employeeId: string,
 ): Promise<BlueprintListResult> => {
-    const { items, pagination } = paginatePipelineRows(await visibleBlueprints(isWrite, employeeId), page, order);
+    const { items, pagination } = paginatePipelineRows(await visibleBlueprints(isWrite, employeeId), page, order, true);
     return { blueprints: items, pagination };
 };
 
@@ -345,6 +345,7 @@ export const searchBlueprints = async (
     employeeId: string | null,
 ): Promise<BlueprintSearchResult> => {
     const { items, pagination } = await searchPipelineRows({
+        byName: true,
         revisionKeys: [BLUEPRINTS_LIST_REVISION_KEY, PROJECT_LIST_REVISION_KEY],
         isWrite,
         employeeId,

@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import ModifyIcon from '@mui/icons-material/EditTwoTone';
+import DeviceHubIcon from '@mui/icons-material/DeviceHubTwoTone';
 import DynamicFormIcon from '@mui/icons-material/DynamicFormTwoTone';
 import type { PipelineProjectData } from 'features/pipelines/projects/series/ProjectItem.types';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
@@ -28,11 +29,14 @@ export function useProjectItemRecordViewModel(
                               id: 'forms',
                               label: 'Forms',
                               icon: DynamicFormIcon,
-                              items: project.forms.map(({ blueprint_id, name }) => ({
-                                  id: `form:${blueprint_id}`,
-                                  label: [...name].length > 20 ? `${[...name].slice(0, 19).join('')}…` : name,
-                                  icon: DynamicFormIcon,
-                              })),
+                              items: project.forms.map(({ blueprint_id, name }) => {
+                                  const characters = [...name];
+                                  return {
+                                      id: `form:${blueprint_id}`,
+                                      label: characters.length > 15 ? `${characters.slice(0, 14).join('')}…` : name,
+                                      icon: DeviceHubIcon,
+                                  };
+                              }),
                           },
                       ]
                     : []),

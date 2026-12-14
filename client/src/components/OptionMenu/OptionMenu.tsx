@@ -26,8 +26,8 @@ export default function OptionMenu({
     onClick,
     onClose,
     depth = 0,
-    delayNestedActions,
-}: OptionMenuProps) {
+    onPendingChange,
+}: OptionMenuProps & { onPendingChange?: (pending: boolean) => void }) {
     const nested = depth > 0;
     const frozenItems = useFrozenWhileOpen(items, !!anchor);
     const actionRef = useRef<PopoverActions>(null);
@@ -35,6 +35,8 @@ export default function OptionMenu({
     const actionAnchor = useRef(anchor);
     const isItemPending = (id: string) => pendingItems.some((item) => item.anchor === anchor && item.id === id);
     const [submenu, setSubmenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
+    const [childPending, setChildPending] = useState(false);
+    const pending = childPending || pendingItems.some((item) => item.anchor === anchor);
     const submenuItem = frozenItems.find((item) => item.id === submenu?.id);
     const bounds = nested ? anchor?.getBoundingClientRect() : undefined;
     const spaceLeft = bounds ? bounds.left - VIEWPORT_MARGIN : 0;
@@ -59,9 +61,14 @@ export default function OptionMenu({
         };
     }, [anchor]);
 
+    useEffect(() => {
+        onPendingChange?.(pending);
+        return () => onPendingChange?.(false);
+    }, [onPendingChange, pending]);
+
     const selectItem = async (item: OptionMenuItem) => {
         if (!anchor || item.disabled || item.loading || isItemPending(item.id)) return;
-        if (item.toggle !== undefined || (nested && !delayNestedActions)) {
+        if (item.toggle !== undefined || item.radio !== undefined) {
             await onClick(item, Promise.resolve());
             return;
         }
@@ -89,8 +96,7 @@ export default function OptionMenu({
                 anchorEl={anchor}
                 marginThreshold={VIEWPORT_MARGIN}
                 onClose={(_event, reason) => {
-                    if (pendingItems.some((item) => item.anchor === anchor) || frozenItems.some((i) => i.loading))
-                        return;
+                    if (pending || frozenItems.some((i) => i.loading)) return;
                     setSubmenu(null);
                     setAnchor(null);
                     onClose?.(reason);
@@ -113,7 +119,7 @@ export default function OptionMenu({
                             pointerEvents: 'auto',
                         },
                         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-                            if (nested && event.key === 'ArrowLeft') {
+                            if (nested && !pending && event.key === 'ArrowLeft') {
                                 event.preventDefault();
                                 event.stopPropagation();
                                 setAnchor(null);
@@ -147,18 +153,21 @@ export default function OptionMenu({
                                         event.pointerType !== 'mouse' ||
                                         (!event.movementX && !event.movementY) ||
                                         disabled ||
+                                        childPending ||
                                         item.id === submenu?.id
                                     )
                                         return;
                                     setSubmenu(item.items ? { id: item.id, anchor: event.currentTarget } : null);
                                 }}
                                 onClick={(event) => {
-                                    if (item.items) setSubmenu({ id: item.id, anchor: event.currentTarget });
-                                    else if (!item.keepOpen) setSubmenu(null);
+                                    if (!childPending) {
+                                        if (item.items) setSubmenu({ id: item.id, anchor: event.currentTarget });
+                                        else if (!item.keepOpen) setSubmenu(null);
+                                    }
                                     if (!item.items) void selectItem(item);
                                 }}
                                 onKeyDown={(event) => {
-                                    if (item.items && event.key === 'ArrowRight') {
+                                    if (item.items && !childPending && event.key === 'ArrowRight') {
                                         event.preventDefault();
                                         setSubmenu({ id: item.id, anchor: event.currentTarget });
                                     }
@@ -211,7 +220,7 @@ export default function OptionMenu({
             {anchor && submenu && submenuItem?.items && (
                 <OptionMenu
                     depth={depth + 1}
-                    delayNestedActions={delayNestedActions}
+                    onPendingChange={setChildPending}
                     anchor={submenu.anchor}
                     setAnchor={(next) => {
                         if (!next) {
@@ -223,9 +232,13 @@ export default function OptionMenu({
                         }
                     }}
                     items={submenuItem.items}
-                    onClick={(item, ready) => {
-                        if (!item.keepOpen) setSubmenu(null);
-                        return onClick(item, ready);
+                    onClick={async (item, ready) => {
+                        try {
+                            await onClick(item, ready);
+                        } finally {
+                            await ready;
+                            if (!item.keepOpen) setSubmenu(null);
+                        }
                     }}
                 />
             )}

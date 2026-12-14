@@ -90,7 +90,7 @@ When you save a change:
 - You see the undo toast "Form will be updated".
 - **Undo** reopens the dialog with your draft. The project’s options menu stays disabled while its change is pending. After saving, open settings and internal and public forms update live.
 
-**General** contains the switches, limits and password. **Web hook** contains the read-only link, API URLs, password header and JSON example.
+**General** contains the switches, limits and password. **Web hook** contains the read-only link, API URLs, password header and JSON example. When a copy succeeds, its button shows a check mark and is disabled for three seconds.
 
 | Item                                                                 | What it is                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -122,7 +122,7 @@ When you save a change:
 
 Search by project or blueprint name, starting number, doer name, designation, department, or date. Press **Enter** to run the search. Every term must match. Use quotes for a phrase or type a year such as `2026`.
 
-Use the arrow in the search bar to switch between **Newest** and **Oldest** by creation date in the list and search. Scroll down to load more cards. An open search refreshes when you reconnect.
+Use the arrow in the search bar to switch between **Ascending** and **Descending** by name in the list and search. Scroll down to load more cards. An open search refreshes when you reconnect.
 
 Write access is required to make changes. If you choose **Undo** after modifying a project, the dialog reopens with your submitted name, access mode, and doer selection. You can save those choices again or edit them first.
 

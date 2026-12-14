@@ -17,7 +17,6 @@ export interface OptionMenuItem {
 
 export interface OptionMenuProps {
     depth?: number;
-    delayNestedActions?: boolean;
     anchor: HTMLElement | null;
     setAnchor: (anchor: HTMLElement | null) => void;
     items: OptionMenuItem[];

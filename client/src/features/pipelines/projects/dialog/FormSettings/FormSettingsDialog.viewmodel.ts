@@ -78,13 +78,41 @@ export function useFormSettingsDialogViewModel({
     const documentUploadEndpoint = `${uploadBaseUrl}/document/create`;
     const bodyJson = buildExamplePayload(form, `/api/v1${basePath}/form/upload`);
 
-    const copyToClipboard = (value: string, label: string) => {
-        if (navigator.clipboard?.writeText) {
-            navigator.clipboard.writeText(value);
-            enqueue({ message: `${label} copied to clipboard` });
-        } else {
+    const [copiedFields, setCopiedFields] = useState<ReadonlySet<string>>(new Set());
+    const copyTimers = useRef(new Map<string, number | null>());
+    useEffect(() => {
+        const timers = copyTimers.current;
+        return () => {
+            for (const timer of timers.values()) if (timer !== null) window.clearTimeout(timer);
+            timers.clear();
+        };
+    }, []);
+
+    const copyToClipboard = async (value: string, field: string) => {
+        const timers = copyTimers.current;
+        if (timers.has(field)) return;
+        if (!navigator.clipboard?.writeText) {
             enqueue({ message: 'Clipboard is not available' });
+            return;
         }
+
+        timers.set(field, null);
+        try {
+            await navigator.clipboard.writeText(value);
+        } catch {
+            timers.delete(field);
+            enqueue({ message: 'Could not copy to clipboard' });
+            return;
+        }
+        if (!timers.has(field)) return;
+        setCopiedFields((previous) => new Set(previous).add(field));
+        timers.set(
+            field,
+            window.setTimeout(() => {
+                timers.delete(field);
+                setCopiedFields((previous) => new Set([...previous].filter((name) => name !== field)));
+            }, 3000),
+        );
     };
 
     const handleToggle =
@@ -170,6 +198,7 @@ export function useFormSettingsDialogViewModel({
         documentUploadEndpoint,
         bodyJson,
         copyToClipboard,
+        copiedFields,
         formSettingDraft,
         initialFormSettingRef,
         handleToggle,

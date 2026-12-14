@@ -1,4 +1,4 @@
-import { projectFormSearchFields, type PipelineSearchPerson } from '@shared/pipeline-search';
+import { projectFormSearchFields, sortPipelineNames, type PipelineSearchPerson } from '@shared/pipeline-search';
 import { TIMEZONE } from 'utils/dayjs';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
@@ -81,6 +81,5 @@ export function previewFormCards(
             if (!presentIds.has(preview.id) && matches(preview)) updated.push(preview);
         }
     }
-    const direction = order === 'OLDEST' ? 1 : -1;
-    return updated.sort((a, b) => direction * (a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)));
+    return sortPipelineNames(updated, order);
 }

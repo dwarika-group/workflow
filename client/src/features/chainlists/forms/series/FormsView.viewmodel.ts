@@ -15,7 +15,7 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
     const ownerId = user?.id;
     const write = useHasWriteAccess('CHAINLISTS');
     const { enqueue } = useToastContext();
-    const cacheKey = `${write ? 'write' : 'read'}:${order}`;
+    const cacheKey = `${write ? 'write' : 'read'}:name:${order}`;
     const [query, setQuery] = useState('');
     const [revision, refresh] = useState(0);
     const socketRevision = useSocketReconnectTick();

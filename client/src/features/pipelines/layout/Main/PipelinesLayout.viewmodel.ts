@@ -1,3 +1,4 @@
+import { sortPipelineNames } from '@shared/pipeline-search';
 import type { SocketChainlistBlueprint } from 'services/socketClient';
 import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
 import { blueprintSearchFields, projectSearchFields } from '@shared/pipeline-search';
@@ -418,6 +419,7 @@ export function usePipelinesLayoutViewModel() {
         register({
             searchEnabled: true,
             orderToggle: { list: true, search: true },
+            alphabeticalSort: tab !== 'REPEATING',
             hint: activeTabConfig.hint,
         });
     }
@@ -2227,7 +2229,7 @@ export function usePipelinesLayoutViewModel() {
                   pendingIds,
               )
             : availableBlueprints;
-        return sortNewestFirst(matched, filters.order);
+        return sortPipelineNames(matched, filters.order);
     }, [
         availableBlueprints,
         blueprints,
@@ -2245,10 +2247,10 @@ export function usePipelinesLayoutViewModel() {
 
     const matchingProjects = projectSearch.matchingItems;
     const currentProjects = useMemo(() => {
-        if (!projectSearch.query) return sortNewestFirst(projects, filters.order);
+        if (!projectSearch.query) return sortPipelineNames(projects, filters.order);
         const keywords = checklistSearchKeywords(projectSearch.query);
         const timeZone = import.meta.env.VITE_TIMEZONE;
-        return sortNewestFirst(
+        return sortPipelineNames(
             withLiveBlueprintNames(
                 matchingProjects(
                     projects,

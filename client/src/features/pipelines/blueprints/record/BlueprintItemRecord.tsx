@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { OptionMenu } from 'components';
 import { VirtualizedMasonryGrid } from 'layouts';
 import { ConfirmDialog } from 'components';
@@ -9,6 +10,7 @@ import { useBlueprintItemRecordViewModel } from './BlueprintItemRecord.viewmodel
 
 export default function BlueprintItemRecord({
     items,
+    blueprints,
     canWrite = true,
     hasNextPage,
     onLoadMore,
@@ -23,7 +25,6 @@ export default function BlueprintItemRecord({
     onRemoveStep,
     onSwapSteps,
     onMoveSteps,
-    onPreview,
     pendingIds,
     pendingFormIds,
     pendingProjectBlueprintIds,
@@ -55,10 +56,14 @@ export default function BlueprintItemRecord({
         pendingProjectBlueprintIds,
         onModify,
         onModifyForm,
-        onPreview,
         onExport,
         onModifyStep,
         onPreviewStep,
+    );
+
+    const blueprintById = useMemo(
+        () => new Map(blueprints.map((blueprint) => [blueprint.id, blueprint])),
+        [blueprints],
     );
 
     return (
@@ -110,6 +115,7 @@ export default function BlueprintItemRecord({
                 renderItem={(m: PipelineBlueprintData, index) => (
                     <BlueprintItem
                         record={m}
+                        blueprintById={blueprintById}
                         isMenuOpen={menu?.id === m.id && !isBlueprintMenuPending(m.id)}
                         menuDisabled={isBlueprintMenuPending(m.id)}
                         index={index}

@@ -421,6 +421,30 @@ describe('what live forms are told', () => {
         expect(lastTo(room)?.kind).toBe('gone');
     });
 
+    it('keeps the parent serial field scoped to an independent link instead of the target’s existing project', async () => {
+        const [doer] = await pickEmployees(1);
+        const target = await createBlueprint(scope, 'existing standalone form', [{}], doer!.id);
+        const standalone = await createProject(scope, target.id, 'existing standalone form');
+        await updateForm(target.id, { form: [textField('Name')] as never });
+        await setProjectFormSetting(standalone.id, target.id, settings(true, true));
+        const host = await createBlueprint(scope, 'new host form', [{}], doer!.id);
+        const parent = await createProject(scope, host.id, 'new host form');
+
+        await addBlueprintStep(host.id, linkPayload(target.id, true));
+        await setProjectFormSetting(parent.id, target.id, settings(true, true));
+
+        expect((await fetchPublicForm(standalone.id, target.id)).form).toEqual([textField('Name')]);
+        expect((await fetchPublicForm(parent.id, target.id)).form).toEqual(
+            expect.arrayContaining([expect.objectContaining({ type: 'serial' })]),
+        );
+        const response = await addTimelineRow(
+            standalone.id,
+            [{ label: 'Name', data: 'Standalone response' }],
+            target.id,
+        );
+        expect(response.row.serial_number).toBeGreaterThan(0);
+    });
+
     it('follows the form of a linked blueprint as its link is added, switched and removed', async () => {
         const [doer] = await pickEmployees(1);
         const child = await createBlueprint(scope, 'public form child', [{}], doer!.id);

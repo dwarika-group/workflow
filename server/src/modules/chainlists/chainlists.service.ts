@@ -1,4 +1,6 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
+import { projectFormFields } from 'util/projectFormFields';
 import { locationResponseColumns, validLocationResponse } from 'util/formLocation';
 import { formResponseLimitMessage } from './formResponseLimits';
 import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
@@ -157,7 +159,7 @@ const resolveProjectForBlueprint = async (projectId: string, blueprintId: string
         setting_password_protect_form: formSetting?.setting_password_protect_form ?? null,
         serial_number_limit: formSetting?.serial_number_limit ?? null,
         date_limit: formSetting?.date_limit ?? null,
-        blueprint: { name: blueprint.name, steps: blueprint.steps, form: blueprint.form },
+        blueprint: { name: blueprint.name, steps: blueprint.steps, form: projectFormFields(blueprint.form, isRoot) },
     };
 };
 
@@ -220,11 +222,11 @@ const finalizeCascadeResult = async (
 
 const formNotFound = () => err('Form was not found in our system.', 404);
 
-const loadPublicFormDefinition = async (blueprintId: string): Promise<PublicFormResult['form']> => {
+const loadPublicFormDefinition = async (blueprintId: string): Promise<Prisma.JsonValue> => {
     const revision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
     const key = PUBLIC_FORM_DEFINITION_KEY(blueprintId, revision);
     const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as PublicFormResult['form'];
+    if (cached) return JSON.parse(cached) as Prisma.JsonValue;
 
     return singleFlight(key, async () => {
         const definition = await findPublicFormDefinition(blueprintId);
@@ -295,7 +297,7 @@ const loadPublicForm = async (
     return {
         form: {
             ...metadata,
-            form: enabled && !limitMessage ? targetForm : [],
+            form: enabled && !limitMessage ? projectFormFields(targetForm, isRoot) : [],
             setting_external_form_enabled: enabled,
             max_entries_reached: rowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT,
             next_serial_number: nextSerial,

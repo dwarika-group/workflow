@@ -2,6 +2,7 @@ import type { PipelineBlueprintData, PipelineStep } from 'features/pipelines/blu
 
 export interface BlueprintItemRecordProps {
     items: PipelineBlueprintData[];
+    blueprints: PipelineBlueprintData[];
     canWrite?: boolean;
     hasNextPage?: boolean;
     onLoadMore?: () => Promise<void>;
@@ -16,7 +17,6 @@ export interface BlueprintItemRecordProps {
     onRemoveStep: (blueprintId: string, stepId: string) => void;
     onSwapSteps: (blueprintId: string, stepAId: string, stepBId: string) => void;
     onMoveSteps: (blueprintId: string, stepAId: string, stepBId: string) => void;
-    onPreview: (id: string) => void;
     pendingIds?: Set<string>;
     pendingFormIds?: Set<string>;
     pendingProjectBlueprintIds?: Set<string>;

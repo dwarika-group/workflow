@@ -10,6 +10,7 @@ import { REPEATING_LIST_KEY, REPEATING_LIST_REVISION_KEY } from 'modules/pipelin
 import { PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
 import { generateTokens } from 'util/token.util';
 import pipelines from 'modules/pipelines/pipelines.routes';
+import { errorHandler } from 'middleware/error.middleware';
 import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
 
 const emitToUsers = vi.hoisted(() => vi.fn());
@@ -32,6 +33,7 @@ beforeAll(async () => {
     });
     app.use(express.json());
     app.use('/pipelines', pipelines);
+    app.use(errorHandler);
     server = http.createServer(app);
     await new Promise<void>((resolve) => server.listen(0, resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/pipelines`;
@@ -137,6 +139,40 @@ describe('Pipelines lists in read mode', () => {
 
         const repeating = await listed(await writer.call('GET', '/repeating/list'), 'repeating');
         expect(ids(repeating)).toContain(hidden.repeating.id);
+    });
+
+    it('adds and modifies links to an existing blueprint that already has a project', async () => {
+        const writer = await signin('pipelines linked project writer', 'WRITE');
+        const target = await createBlueprint(scope, 'existing link target', [{}], writer.employee.id);
+        const project = await createProject(scope, target.id, 'existing link target');
+        const host = await createBlueprint(scope, 'new link host', [{}], writer.employee.id);
+        const path = `/blueprints/${host.id}/steps`;
+        const payload = { type: 'LINK', name: 'Link to existing blueprint', link_blueprint_id: target.id };
+
+        const created = await writer.call('POST', `${path}/create`, payload);
+        expect(created.status).toBe(201);
+        const {
+            data: { step },
+        } = (await created.json()) as { data: { step: { id: string; link_blueprint: { id: string } } } };
+        expect(step.link_blueprint.id).toBe(target.id);
+
+        const modified = await writer.call('PUT', `${path}/${step.id}/modify`, {
+            ...payload,
+            name: 'Modify existing link',
+        });
+        expect(modified.status).toBe(200);
+        expect((await writer.call('POST', `${path}/create`, payload)).status).toBe(409);
+        expect((await writer.call('POST', `${path}/create`, { ...payload, link_blueprint_id: host.id })).status).toBe(
+            400,
+        );
+
+        const updatedForm = await writer.call('PUT', `/blueprints/${target.id}/form/modify`, {
+            form: [{ label: 'Name', type: 'text', min: 1, max: 100, required: true, row: 1 }],
+        });
+        expect(updatedForm.status).toBe(200);
+        expect(
+            await prisma.pipelineProject.findUnique({ where: { id: project.id }, select: { blueprint_id: true } }),
+        ).toEqual({ blueprint_id: target.id });
     });
 
     it('searches quoted phrases, employee details and calendar dates with AND matching', async () => {

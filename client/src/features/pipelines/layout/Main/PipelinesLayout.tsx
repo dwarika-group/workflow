@@ -6,7 +6,6 @@ import { BlueprintDialog } from 'features/pipelines/blueprints/dialog/Blueprint'
 import { FormDesignerDialog } from 'features/pipelines/blueprints/dialog/Form';
 import { StepDialog } from 'features/pipelines/blueprints/dialog/Step';
 import { LinkStepDialog } from 'features/pipelines/blueprints/dialog/LinkStep';
-import { BlueprintParentsDialog } from 'features/pipelines/blueprints/dialog/BlueprintParents';
 import { BlueprintItemRecord } from 'features/pipelines/blueprints/record';
 import { ProjectDialog } from 'features/pipelines/projects/dialog/Project';
 import { ModifyProjectDialog } from 'features/pipelines/projects/dialog/ModifyProject';
@@ -34,7 +33,6 @@ export default function PipelinesLayout() {
         stepDialogContext,
         linkStepDialogContext,
         repeatingPreviewId,
-        previewBlueprintId,
         setBlueprintDialogOpen,
         blueprintDialogData,
         blueprintDialogServerErrors,
@@ -123,11 +121,6 @@ export default function PipelinesLayout() {
         openPreviewRepeating,
         handleSaveRepeating,
         handleDiscontinueRepeating,
-        previewDialogOpen,
-        setPreviewDialogOpen,
-        previewDialogTitle,
-        previewDialogItems,
-        openPreviewParents,
     } = usePipelinesLayoutViewModel();
 
     const formSettings = useProjectFormSettings(canWrite, writeLocked);
@@ -287,20 +280,13 @@ export default function PipelinesLayout() {
                             onCancel={() => setRepeatingDialogOpen(false)}
                         />
                     </DialogItemScope>
-                    <DialogItemScope present={hasDialogItem(currentBlueprints, previewBlueprintId)}>
-                        <BlueprintParentsDialog
-                            isOpen={previewDialogOpen}
-                            title={previewDialogTitle}
-                            items={previewDialogItems}
-                            onClose={() => setPreviewDialogOpen(false)}
-                        />
-                    </DialogItemScope>
                 </>
             }
         >
             {tab === 'BLUEPRINTS' && (
                 <BlueprintItemRecord
                     items={currentBlueprints}
+                    blueprints={blueprints}
                     hasNextPage={currentBlueprintsHasNext}
                     onLoadMore={currentLoadMoreBlueprints}
                     canWrite={canWrite}
@@ -315,7 +301,6 @@ export default function PipelinesLayout() {
                     onRemoveStep={handleRemoveStep}
                     onSwapSteps={handleSwapSteps}
                     onMoveSteps={handleMoveSteps}
-                    onPreview={openPreviewParents}
                     pendingIds={pendingIds}
                     pendingFormIds={pendingFormIds}
                     pendingProjectBlueprintIds={pendingProjectBlueprintIds}

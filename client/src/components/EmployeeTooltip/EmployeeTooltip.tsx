@@ -1,5 +1,5 @@
-import { Box, Tooltip, Typography } from '@mui/material';
 import type { TooltipProps } from '@mui/material';
+import { DetailsTooltip, DetailsTooltipRow } from 'components/DetailsTooltip/DetailsTooltip';
 import { EmployeeAvatar } from 'components/EmployeeAvatar/EmployeeAvatar';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import type { Employee } from 'providers/EmployeeProvider/EmployeeProvider.types';
@@ -15,31 +15,20 @@ function EmployeeTooltipEntry({
     isEmployeeDisabled?: (id: string) => boolean;
 }) {
     const avatar = useProtectedFile(person.avatar_url);
-    const disabled = isEmployeeDisabled?.(person.id) ?? false;
     return (
-        <Box
-            component="li"
-            aria-disabled={disabled || undefined}
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.5,
-                opacity: (theme) => (disabled ? theme.palette.action.disabledOpacity : 1),
-            }}
-        >
-            <EmployeeAvatar
-                employeeId={person.id}
-                src={avatar}
-                alt={person.name}
-                sx={{ ...avatarSx, width: 34, height: 34 }}
-            />
-            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                <Typography variant="body2">{person.name}</Typography>
-                <Typography variant="caption" component="p" sx={{ m: 0 }}>
-                    {person.designation || '—'}
-                </Typography>
-            </Box>
-        </Box>
+        <DetailsTooltipRow
+            disabled={isEmployeeDisabled?.(person.id)}
+            leading={
+                <EmployeeAvatar
+                    employeeId={person.id}
+                    src={avatar}
+                    alt={person.name}
+                    sx={{ ...avatarSx, width: 34, height: 34 }}
+                />
+            }
+            primaryText={person.name}
+            secondaryText={person.designation || '—'}
+        />
     );
 }
 
@@ -50,27 +39,13 @@ interface EmployeeTooltipProps extends Pick<TooltipProps, 'children' | 'placemen
 
 export function EmployeeTooltip({ employees, isEmployeeDisabled, children, ...props }: EmployeeTooltipProps) {
     return (
-        <Tooltip
+        <DetailsTooltip
             {...props}
-            title={
-                <Box component="ul" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, m: 0, p: 1.5 }}>
-                    {employees.map((person) => (
-                        <EmployeeTooltipEntry key={person.id} person={person} isEmployeeDisabled={isEmployeeDisabled} />
-                    ))}
-                </Box>
-            }
-            slotProps={{
-                tooltip: {
-                    sx: {
-                        maxWidth: 'min(320px, calc(100vw - 24px))',
-                        width: 'max-content',
-                        boxSizing: 'border-box',
-                        p: 0,
-                    },
-                },
-            }}
+            rows={employees.map((person) => (
+                <EmployeeTooltipEntry key={person.id} person={person} isEmployeeDisabled={isEmployeeDisabled} />
+            ))}
         >
             {children}
-        </Tooltip>
+        </DetailsTooltip>
     );
 }

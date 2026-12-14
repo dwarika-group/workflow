@@ -18,7 +18,6 @@ export function useBlueprintItemRecordViewModel(
     pendingProjectBlueprintIds: Set<string> | undefined,
     onModify: (id: string) => void,
     onModifyForm: (id: string) => void,
-    onPreview: (id: string) => void,
     onExport: (id: string) => void,
     onModifyStep: (blueprintId: string, step: PipelineStep) => void,
     onPreviewStep: (blueprintId: string, step: PipelineStep) => void,
@@ -49,7 +48,7 @@ export function useBlueprintItemRecordViewModel(
         const target = menu ? items.find((i) => i.id === menu.id) : undefined;
         const hasProjects = target?.has_projects === true;
         const isChild = (target?.parents.length ?? 0) > 0;
-        const showsForm = !isChild || target?.setting_independent_form;
+        const showsForm = hasProjects || !isChild || target?.setting_independent_form;
         return lockWriteActions(
             [
                 {
@@ -58,15 +57,6 @@ export function useBlueprintItemRecordViewModel(
                     toggle: !!menu && reorderArmed.ids.has(menu.id),
                     disabled: !(menu && expanded.ids.has(menu.id)),
                 },
-                ...(isChild
-                    ? [
-                          {
-                              id: 'preview',
-                              label: 'Preview',
-                              icon: PreviewIcon,
-                          },
-                      ]
-                    : []),
                 ...(showsForm
                     ? [
                           {
@@ -99,7 +89,7 @@ export function useBlueprintItemRecordViewModel(
                 },
             ],
             writeLocked,
-            ['preview', 'export'],
+            ['export'],
         );
     }, [writeLocked, canWrite, menu, reorderArmed.ids, expanded.ids, items]);
 
@@ -113,11 +103,6 @@ export function useBlueprintItemRecordViewModel(
         if (itemId === 'modify') {
             setMenu(null);
             onModify(id);
-            return;
-        }
-        if (itemId === 'preview') {
-            setMenu(null);
-            onPreview(id);
             return;
         }
         if (itemId === 'form') {

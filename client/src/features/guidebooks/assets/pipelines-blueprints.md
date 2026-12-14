@@ -77,10 +77,9 @@ For the last case, the **Remove** option stays disabled for the 30 seconds the u
 
 If another blueprint links to this one:
 
-- Its menu shows **Preview** instead of **Export**. Preview lists the blueprints that link to it.
+- Hover over or focus the **N parents** chip to see which blueprints link to it.
 - **Remove** stays unavailable until it is unlinked.
-- **Form** still shows next to **Preview** if the link that targets it has **Independent Form** turned on (Chapter 4).
-- A linked blueprint loses its own **Form** option only when it uses its parent's form instead.
+- **Form** stays available if the blueprint has existing projects or its Link step has **Independent Form** turned on (Chapter 4).
 
 ## 2.1 Exporting and Importing
 
@@ -390,12 +389,7 @@ A blueprint that is the target of a Link step is shown with a **N parent(s)** ch
 - See the Chainlists guide's chapter on linked blueprints.
 - Its Workspace tab gives a flat view of your own tasks across the whole family.
 
-A blueprint is always one of these two, never both:
-
-- standalone, with projects;
-- a link target.
-
-The reason: a blueprint with projects cannot be linked. A linked blueprint cannot be given projects directly (the **Projects** guide).
+You can link to an existing blueprint that already has projects. Its existing projects keep their timelines and forms. To create a new project from a linked blueprint, first remove the links targeting it.
 
 ## 4.1 Computed Columns
 

@@ -1,3 +1,4 @@
+import { projectFormFields } from 'util/projectFormFields';
 import { emitToUsers } from 'core/emitter';
 import { broadcastPublicFormUpdate } from 'modules/chainlists/chainlists.service';
 import { chainlistProjectRecipients } from 'modules/chainlists/chainlists.socket';
@@ -20,7 +21,7 @@ export const shapeProjectsWithForms = async (projects: ProjectRow[]) => {
             forms.map(({ id, name, form }) => ({
                 blueprint_id: id,
                 name,
-                form,
+                form: projectFormFields(form, id === project.blueprint_id),
                 start_number: id === project.blueprint_id ? project.start_number : null,
                 setting: settings[id] ?? null,
             })),

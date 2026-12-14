@@ -48,6 +48,24 @@ describe('doer hover details', () => {
         expect(html).toContain('—');
     });
 
+    it('uses the shared 25-character limit for both lines', () => {
+        const html = renderToStaticMarkup(
+            createElement(DoersChip, {
+                doers: [
+                    {
+                        id: 'long',
+                        name: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+                        designation: 'abcdefghijklmnopqrstuvwxyz',
+                    },
+                ],
+            }),
+        );
+        expect(html).toContain('ABCDEFGHIJKLMNOPQRSTUVWX…');
+        expect(html).toContain('abcdefghijklmnopqrstuvwx…');
+        expect(html).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+        expect(html).not.toContain('abcdefghijklmnopqrstuvwxyz');
+    });
+
     it('renders nothing when there are no doers', () => {
         expect(renderToStaticMarkup(createElement(DoersChip, { doers: [] }))).toBe('');
     });

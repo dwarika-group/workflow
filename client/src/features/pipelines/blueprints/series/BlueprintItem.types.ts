@@ -66,6 +66,7 @@ export interface PipelineBlueprintData {
 
 export interface BlueprintItemProps {
     record: PipelineBlueprintData;
+    blueprintById: ReadonlyMap<string, PipelineBlueprintData>;
     isMenuOpen?: boolean;
     menuDisabled?: boolean;
     index?: number;

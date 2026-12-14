@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { Box, Divider, InputAdornment, Paper, Stack, Tab, Tabs, TextField } from '@mui/material';
-import CheckIcon from '@mui/icons-material/CheckTwoTone';
+import { Box, Collapse, Divider, InputAdornment, Paper, Stack, Tab, Tabs, TextField } from '@mui/material';
+import CheckCircleIcon from '@mui/icons-material/CheckCircleTwoTone';
 import ContentCopyIcon from '@mui/icons-material/ContentCopyTwoTone';
 import VisibilityIcon from '@mui/icons-material/VisibilityTwoTone';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOffTwoTone';
@@ -32,7 +32,7 @@ function CopyButton({
             disabled={disabled || copied}
             onClick={onClick}
         >
-            {copied ? <CheckIcon fontSize="inherit" /> : <ContentCopyIcon fontSize="inherit" />}
+            {copied ? <CheckCircleIcon fontSize="inherit" /> : <ContentCopyIcon fontSize="inherit" />}
         </TooltipButton>
     );
 }
@@ -173,108 +173,119 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                 </Tabs>
             </Paper>
             {tab === 'general' ? (
-                <Stack sx={{ gap: { xs: 1.5, sm: 3 } }} divider={<Divider sx={{ mx: { xs: -1.5, sm: -3 } }} />}>
-                    {(passwordProtected || limitsEnabled) && (
-                        <Stack spacing={APP_SPACING}>
-                            {passwordProtected && (
-                                <TextField
-                                    fullWidth
-                                    required={!!shownPassword || !!passwordError}
-                                    label="Password"
-                                    placeholder={shownPassword ? 'Enter form password' : 'Enter a new password'}
-                                    type={showPassword ? 'text' : 'password'}
-                                    autoComplete="new-password"
-                                    value={shownPassword}
-                                    onChange={(e) => handlePasswordChange(e.target.value)}
-                                    error={!!passwordError}
-                                    helperText={passwordError}
-                                    slotProps={{
-                                        htmlInput: { maxLength: FORM_PASSWORD_MAX_CHARS, readOnly: !canEdit },
-                                        input: {
-                                            endAdornment: (
-                                                <InputAdornment position="end" sx={{ mr: -0.6 }}>
-                                                    <TooltipButton
-                                                        label={showPassword ? 'Hide' : 'Show'}
-                                                        onClick={() => setShowPassword((v) => !v)}
-                                                    >
-                                                        {showPassword ? (
-                                                            <VisibilityOffIcon fontSize="inherit" />
-                                                        ) : (
-                                                            <VisibilityIcon fontSize="inherit" />
-                                                        )}
-                                                    </TooltipButton>
-                                                    <CopyButton
-                                                        field="Password"
-                                                        copied={copiedFields.has('Password')}
-                                                        disabled={!shownPassword}
-                                                        onClick={() => void copyToClipboard(shownPassword, 'Password')}
-                                                    />
-                                                </InputAdornment>
-                                            ),
-                                        },
-                                    }}
-                                />
-                            )}
-                            {limitsEnabled && (
-                                <Box
-                                    sx={{
-                                        display: 'grid',
-                                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-                                        gap: APP_SPACING,
-                                    }}
-                                >
+                <Stack>
+                    <Collapse in={passwordProtected || limitsEnabled} unmountOnExit sx={{ mx: { xs: -1.5, sm: -3 } }}>
+                        <Stack sx={{ gap: { xs: 1.5, sm: 3 }, pb: { xs: 1.5, sm: 3 } }}>
+                            <Stack spacing={APP_SPACING} sx={{ px: { xs: 1.5, sm: 3 } }}>
+                                <Collapse in={passwordProtected} unmountOnExit>
                                     <TextField
                                         fullWidth
-                                        label="Serial Number Limit"
-                                        type="tel"
-                                        value={formSettingDraft.serial_number_limit ?? ''}
-                                        onChange={(event) => handleSerialLimitChange(event.target.value)}
-                                        disabled={!canEdit}
-                                        required={!dateLimitDate}
-                                        error={limitsMissing || formSettingDraft.serial_number_limit === 0}
-                                        helperText={
-                                            limitsMissing
-                                                ? 'Please enter a serial number limit.'
-                                                : formSettingDraft.serial_number_limit === 0
-                                                  ? 'Must be at least 1.'
-                                                  : undefined
-                                        }
+                                        required={!!shownPassword || !!passwordError}
+                                        label="Password"
+                                        placeholder={shownPassword ? 'Enter form password' : 'Enter a new password'}
+                                        type={showPassword ? 'text' : 'password'}
+                                        autoComplete="new-password"
+                                        value={shownPassword}
+                                        onChange={(e) => handlePasswordChange(e.target.value)}
+                                        error={!!passwordError}
+                                        helperText={passwordError}
                                         slotProps={{
-                                            htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6 },
+                                            htmlInput: { maxLength: FORM_PASSWORD_MAX_CHARS, readOnly: !canEdit },
                                             input: {
-                                                startAdornment: (
-                                                    <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                                                        #
-                                                        <AdornmentDivider symmetric />
-                                                    </Box>
+                                                endAdornment: (
+                                                    <InputAdornment position="end" sx={{ mr: -0.6 }}>
+                                                        <TooltipButton
+                                                            label={showPassword ? 'Hide' : 'Show'}
+                                                            onClick={() => setShowPassword((v) => !v)}
+                                                        >
+                                                            {showPassword ? (
+                                                                <VisibilityOffIcon fontSize="inherit" />
+                                                            ) : (
+                                                                <VisibilityIcon fontSize="inherit" />
+                                                            )}
+                                                        </TooltipButton>
+                                                        <CopyButton
+                                                            field="Password"
+                                                            copied={copiedFields.has('Password')}
+                                                            disabled={!shownPassword}
+                                                            onClick={() =>
+                                                                void copyToClipboard(shownPassword, 'Password')
+                                                            }
+                                                        />
+                                                    </InputAdornment>
                                                 ),
                                             },
                                         }}
                                     />
-                                    <DatePicker
-                                        label="Date Limit"
-                                        minDate={earliestDateLimit}
-                                        value={dateLimitDate}
-                                        onChange={handleDateLimitChange}
-                                        onDelete={dateLimitDate ? () => handleDateLimitChange(null) : undefined}
-                                        disabled={!canEdit}
-                                        slotProps={{
-                                            textField: {
-                                                fullWidth: true,
-                                                required: formSettingDraft.serial_number_limit == null,
-                                                error: limitsMissing || dateLimitInvalid,
-                                                helperText: limitsMissing
-                                                    ? 'Please select a date limit.'
-                                                    : dateLimitInvalid
-                                                      ? 'Please select a future date.'
-                                                      : undefined,
-                                            },
+                                </Collapse>
+                                <Collapse in={limitsEnabled} unmountOnExit>
+                                    <Box
+                                        sx={{
+                                            display: 'grid',
+                                            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                                            gap: APP_SPACING,
                                         }}
-                                    />
-                                </Box>
-                            )}
+                                    >
+                                        <TextField
+                                            fullWidth
+                                            label="Serial Number Limit"
+                                            type="tel"
+                                            value={formSettingDraft.serial_number_limit ?? ''}
+                                            onChange={(event) => handleSerialLimitChange(event.target.value)}
+                                            disabled={!canEdit}
+                                            required={!dateLimitDate}
+                                            error={limitsMissing || formSettingDraft.serial_number_limit === 0}
+                                            helperText={
+                                                limitsMissing
+                                                    ? 'Please enter a serial number limit.'
+                                                    : formSettingDraft.serial_number_limit === 0
+                                                      ? 'Must be at least 1.'
+                                                      : undefined
+                                            }
+                                            slotProps={{
+                                                htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6 },
+                                                input: {
+                                                    startAdornment: (
+                                                        <Box
+                                                            sx={{
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                flexShrink: 0,
+                                                            }}
+                                                        >
+                                                            #
+                                                            <AdornmentDivider symmetric />
+                                                        </Box>
+                                                    ),
+                                                },
+                                            }}
+                                        />
+                                        <DatePicker
+                                            label="Date Limit"
+                                            minDate={earliestDateLimit}
+                                            value={dateLimitDate}
+                                            onChange={handleDateLimitChange}
+                                            onDelete={dateLimitDate ? () => handleDateLimitChange(null) : undefined}
+                                            disabled={!canEdit}
+                                            slotProps={{
+                                                textField: {
+                                                    fullWidth: true,
+                                                    required: formSettingDraft.serial_number_limit == null,
+                                                    error: limitsMissing || dateLimitInvalid,
+                                                    helperText: limitsMissing
+                                                        ? 'Please select a date limit.'
+                                                        : dateLimitInvalid
+                                                          ? 'Please select a future date.'
+                                                          : undefined,
+                                                },
+                                            }}
+                                        />
+                                    </Box>
+                                </Collapse>
+                            </Stack>
+                            <Divider />
                         </Stack>
-                    )}
+                    </Collapse>
                     <Box>
                         <SectionLabel>Settings</SectionLabel>
                         <Stack spacing={APP_SPACING}>

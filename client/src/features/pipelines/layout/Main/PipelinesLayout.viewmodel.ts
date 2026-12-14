@@ -293,23 +293,6 @@ export function usePipelinesLayoutViewModel() {
         };
     }, [user?.id]);
 
-    const [previewBlueprintId, setPreviewBlueprintId] = useState<string | null>(null);
-    const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
-    const [previewDialogTitle, setPreviewDialogTitle] = useState('');
-    const [previewDialogItems, setPreviewDialogItems] = useState<{ id: string; name: string }[]>([]);
-    const openPreviewList = (title: string, items: { id: string; name: string }[]) => {
-        setPreviewDialogTitle(title);
-        setPreviewDialogItems(items);
-        setPreviewDialogOpen(true);
-    };
-
-    const openPreviewParents = (id: string) => {
-        const target = blueprints.find((b) => b.id === id);
-        if (!target) return;
-        setPreviewBlueprintId(id);
-        openPreviewList('Preview blueprint', target.parents);
-    };
-
     const handleExportBlueprint = async (id: string) => {
         try {
             const family = getBlueprintExportFamily(id, blueprints) ?? (await PipelineService.getBlueprintOptions());
@@ -2158,9 +2141,8 @@ export function usePipelinesLayoutViewModel() {
     );
 
     const linkStepBlueprintOptions = useMemo(() => {
-        const withoutProjects = blueprintOptions.filter((o) => !blueprints.find((b) => b.id === o.value)?.has_projects);
         return linkStepDialogContext
-            ? withoutProjects.filter((o) =>
+            ? blueprintOptions.filter((o) =>
                   canLinkToBlueprint(
                       blueprints,
                       linkStepDialogContext.blueprintId,
@@ -2168,7 +2150,7 @@ export function usePipelinesLayoutViewModel() {
                       linkStepDialogContext.stepId ?? undefined,
                   ),
               )
-            : withoutProjects;
+            : blueprintOptions;
     }, [blueprintOptions, blueprints, linkStepDialogContext]);
 
     const linkStepHostBlueprintId = linkStepDialogContext?.blueprintId ?? null;
@@ -2362,7 +2344,6 @@ export function usePipelinesLayoutViewModel() {
         modifyingProjectId,
         stepDialogContext,
         linkStepDialogContext,
-        previewBlueprintId,
         canWrite,
         writeLocked,
         tab,
@@ -2449,10 +2430,5 @@ export function usePipelinesLayoutViewModel() {
         modifyProjectDialogForceEnable,
         modifyProjectDialogServerErrors: modifyProjectDialogServerErrors.serverErrors,
         handleModifyProject,
-        previewDialogOpen,
-        setPreviewDialogOpen,
-        previewDialogTitle,
-        previewDialogItems,
-        openPreviewParents,
     };
 }

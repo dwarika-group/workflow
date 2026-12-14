@@ -707,7 +707,7 @@ export const updateForm = async (id: string, { form }: FormUpdateBody): Promise<
     const existing = await findBlueprintById(id);
     if (!existing) throw err('Blueprint could not be found.', 404);
     const linkedBySteps = existing.linked_by_steps ?? [];
-    if (linkedBySteps.length > 0 && !linkedBySteps.some(isIndependentFormStep)) {
+    if (linkedBySteps.length > 0 && !linkedBySteps.some(isIndependentFormStep) && !existing._count.projects) {
         throw err('Blueprint is linked elsewhere.', 409);
     }
 
@@ -751,9 +751,6 @@ const validateLinkTarget = async (
 ): Promise<void> => {
     if (linkBlueprintId === blueprintId) throw err('Cannot link blueprint to itself.', 400);
     if (!(await blueprintExists(linkBlueprintId))) throw err('Linked blueprint was not found.', 404);
-    if ((await countProjectsByBlueprint(linkBlueprintId)) > 0) {
-        throw err('Blueprint already has active projects.', 409);
-    }
 
     const rawEdges = await findLinkEdges(excludeStepId ?? undefined);
     const edges = toDirectedEdges(rawEdges);

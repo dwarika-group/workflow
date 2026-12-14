@@ -20,6 +20,8 @@ export type InternalItem = QueueItem & {
     onUndo?: () => void;
     restore?: () => void;
     module?: ModuleId;
+    fixedStart?: boolean;
+    elapsedMs?: number;
 };
 
 export interface ToastContextValue {

@@ -2,18 +2,20 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AVAILABILITY_MESSAGES, queueSignal } from 'services/apiClient';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { ModuleId } from 'routes/NavigationContext';
-import { TOAST_DELAY_MS, TOAST_EXIT_MS } from './ToastStack.model';
-import { heldModulesOf, restoreDestination } from './ToastProvider.model';
+import { TOAST_DELAY_MS, TOAST_EXIT_MS, VISIBLE_TOASTS } from './ToastStack.model';
+import { appendToast, heldModulesOf, removeToast, restoreDestination } from './ToastProvider.model';
 import type { EnqueueOptions, InternalItem } from './ToastProvider.types';
 
 export function useToastViewModel() {
     const [queue, setQueue] = useState<InternalItem[]>([]);
     const [exitingKeys, setExitingKeys] = useState<Map<string, 'dismiss' | 'undo'>>(new Map());
     const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-    const queueRef = useRef(queue);
-    useEffect(() => {
-        queueRef.current = queue;
-    }, [queue]);
+    const queueRef = useRef<InternalItem[]>([]);
+    const exitingRef = useRef(new Set<string>());
+    const updateQueue = useCallback((next: InternalItem[]) => {
+        queueRef.current = next;
+        setQueue(next);
+    }, []);
     const { page, navigate } = useNavigationContext();
     const pageRef = useRef(page);
     useEffect(() => {
@@ -55,7 +57,7 @@ export function useToastViewModel() {
         (key: string) => {
             timersRef.current.delete(key);
             const item = queueRef.current.find((a) => a.key === key);
-            setQueue((prev) => prev.filter((a) => a.key !== key));
+            updateQueue(removeToast(queueRef.current, key, Date.now()));
             if (!item) {
                 release(key);
                 return;
@@ -67,22 +69,27 @@ export function useToastViewModel() {
                     () => settle(key, item, true),
                 );
         },
-        [release, settle],
+        [release, settle, updateQueue],
     );
 
     const handleStartExit = useCallback(
         (key: string, action: 'dismiss' | 'undo') => {
+            const index = queueRef.current.findIndex((entry) => entry.key === key);
+            if (index === -1 || exitingRef.current.has(key)) return;
+            const item = queueRef.current[index];
             const pending = timersRef.current.get(key);
             if (pending !== undefined) clearTimeout(pending);
-            if (action === 'dismiss' && queueRef.current.find((entry) => entry.key === key)?.commitOnDismiss) {
+            if (action === 'dismiss' && (item.commitOnDismiss || index >= VISIBLE_TOASTS)) {
                 commitItem(key);
                 return;
             }
+            exitingRef.current.add(key);
             setExitingKeys((prev) => new Map(prev).set(key, action));
 
             // Finish the action even when the auth screen unmounts the toast viewport.
             const timer = setTimeout(() => {
                 timersRef.current.delete(key);
+                exitingRef.current.delete(key);
                 setExitingKeys((prev) => {
                     const next = new Map(prev);
                     next.delete(key);
@@ -91,15 +98,14 @@ export function useToastViewModel() {
                 if (action === 'dismiss') {
                     commitItem(key);
                 } else {
-                    const item = queueRef.current.find((entry) => entry.key === key);
-                    setQueue((prev) => prev.filter((entry) => entry.key !== key));
+                    updateQueue(removeToast(queueRef.current, key, Date.now()));
                     item?.onUndo?.();
                     settle(key, item, true);
                 }
             }, TOAST_EXIT_MS);
             timersRef.current.set(key, timer);
         },
-        [commitItem, settle],
+        [commitItem, settle, updateQueue],
     );
 
     const enqueue = useCallback(
@@ -112,7 +118,7 @@ export function useToastViewModel() {
             undoLabel,
             commitOnDismiss,
             immediate = false,
-            enqueuedAt = Date.now(),
+            enqueuedAt,
             ignoreDeviceActivity,
         }: EnqueueOptions) => {
             if (!onCommit && message === AVAILABILITY_MESSAGES.internet_down) return () => {};
@@ -122,41 +128,47 @@ export function useToastViewModel() {
 
             if (immediate) {
                 safeCommit();
-                const item: InternalItem = {
-                    key,
-                    message,
-                    undo: false,
-                    enqueuedAt: Date.now(),
-                    showProgress: false,
-                    onCommit: () => {},
-                };
-                setQueue((prev) => [...prev, item]);
-                const timer = setTimeout(dismiss, TOAST_DELAY_MS);
-                timersRef.current.set(key, timer);
-                return dismiss;
             }
             const item: InternalItem = {
                 key,
                 message,
-                undo,
+                undo: !immediate && undo,
                 undoLabel,
                 commitOnDismiss,
-                enqueuedAt,
+                enqueuedAt: immediate ? undefined : enqueuedAt,
+                fixedStart: !immediate && enqueuedAt !== undefined,
                 ignoreDeviceActivity,
-                onCommit: safeCommit,
+                onCommit: immediate ? () => {} : safeCommit,
                 onUndo,
                 restore,
-                showProgress: undo,
-                module: pageRef.current,
+                showProgress: !immediate && undo,
+                module: immediate ? undefined : pageRef.current,
             };
-            setQueue((prev) => [...prev, item]);
-            setHolds((prev) => ({ ...prev, [key]: pageRef.current }));
-            const timer = setTimeout(dismiss, Math.max(0, enqueuedAt + TOAST_DELAY_MS - Date.now()));
-            timersRef.current.set(key, timer);
+            const next = appendToast(queueRef.current, item, Date.now(), (id) => exitingRef.current.has(id));
+            for (const entry of next) {
+                if (entry.enqueuedAt !== undefined || exitingRef.current.has(entry.key)) continue;
+                const timer = timersRef.current.get(entry.key);
+                if (timer !== undefined) clearTimeout(timer);
+                timersRef.current.delete(entry.key);
+            }
+            updateQueue(next);
+            const module = item.module;
+            if (module) setHolds((prev) => ({ ...prev, [key]: module }));
             return dismiss;
         },
-        [handleStartExit],
+        [handleStartExit, updateQueue],
     );
+
+    useEffect(() => {
+        for (const { key, enqueuedAt } of queue) {
+            if (enqueuedAt === undefined || timersRef.current.has(key) || exitingRef.current.has(key)) continue;
+            const timer = setTimeout(
+                () => handleStartExit(key, 'dismiss'),
+                Math.max(0, enqueuedAt + TOAST_DELAY_MS - Date.now()),
+            );
+            timersRef.current.set(key, timer);
+        }
+    }, [handleStartExit, queue]);
 
     useEffect(() => {
         /* eslint-disable react-hooks/exhaustive-deps */
@@ -176,11 +188,12 @@ export function useToastViewModel() {
         return queueSignal.onClear(() => {
             timersRef.current.forEach((timer) => clearTimeout(timer));
             timersRef.current.clear();
-            setQueue([]);
+            exitingRef.current.clear();
+            updateQueue([]);
             setExitingKeys(new Map());
             setHolds({});
         });
-    }, []);
+    }, [updateQueue]);
 
     useEffect(() => {
         queueSignal.set(queue.length);

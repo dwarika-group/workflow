@@ -4,6 +4,8 @@ import { ContentDialogContext, useContentDialogViewModel } from './ContentDialog
 import type { ContentDialogProps } from './ContentDialog.types';
 import { APP_SPACING } from 'config/theme';
 
+const dialogHeight = { xs: 'min(75dvh, calc(100% - 24px))', sm: 'calc(100% - 64px)' };
+
 export function ContentDialog({
     isOpen,
     title,
@@ -47,9 +49,7 @@ export function ContentDialog({
                             {
                                 m: { xs: 1.5 },
                                 width: { xs: 'calc(100% - 24px)', sm: 'calc(100% - 64px)' },
-                                ...(fullHeight
-                                    ? { height: { xs: '75vh', sm: 'calc(100% - 64px)' } }
-                                    : { maxHeight: { xs: '75vh', sm: 'calc(100% - 64px)' } }),
+                                ...(fullHeight ? { height: dialogHeight } : { maxHeight: dialogHeight }),
                             },
                             suppressed ? hiddenDialogSx : {},
                         ],

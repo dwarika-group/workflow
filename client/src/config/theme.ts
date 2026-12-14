@@ -163,6 +163,15 @@ const commonComponents = {
     MuiChip: {
         defaultProps: { deleteIcon: React.createElement(CancelIcon) },
     },
+    MuiDialog: {
+        styleOverrides: {
+            container: {
+                boxSizing: 'border-box',
+                paddingBlockStart: 'env(safe-area-inset-top, 0px)',
+                paddingBlockEnd: 'env(safe-area-inset-bottom, 0px)',
+            },
+        },
+    },
     MuiInputBase,
     MuiLink,
     MuiNativeSelect: {

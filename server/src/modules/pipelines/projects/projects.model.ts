@@ -52,7 +52,7 @@ export const updateProjectRow = (id: string, data: Prisma.PipelineProjectUpdateI
 type Client = Prisma.TransactionClient | typeof prisma;
 
 export const deleteProjectRow = (id: string, client: Client = prisma) =>
-    client.pipelineProject.delete({ where: { id } });
+    client.pipelineProject.deleteMany({ where: { id } });
 
 export const findProjectFilesForDelete = (projectId: string, client: Client = prisma) =>
     client.chainlistRow.findMany({

@@ -3,7 +3,7 @@ import DeviceHubTwoToneIcon from '@mui/icons-material/DeviceHubTwoTone';
 import ArchitectureTwoToneIcon from '@mui/icons-material/ArchitectureTwoTone';
 import RepeatTwoToneIcon from '@mui/icons-material/RepeatTwoTone';
 import type { Employee } from 'providers/EmployeeProvider';
-import { jsonEqual } from 'utils/pagination';
+import { jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
 import type {
     BlueprintRef,
     PipelineBlueprintData,
@@ -17,6 +17,21 @@ import type { ModifyProjectPayload } from 'features/pipelines/projects/dialog/Mo
 
 export const MAX_BLUEPRINTS = 100;
 export const MAX_STEPS_PER_BLUEPRINT = 100;
+
+export function replaceWithPendingItems<T extends { id: string }>(
+    previous: T[],
+    confirmed: T[],
+    pendingIds: ReadonlySet<string>,
+): T[] {
+    return replaceByIdStable(
+        previous,
+        mergeById(
+            confirmed.filter(({ id }) => !pendingIds.has(id)),
+            previous.filter(({ id }) => pendingIds.has(id)),
+        ),
+        jsonEqual,
+    );
+}
 
 export function sortNewestFirst<T extends { id: string; created_at: string }>(
     items: T[],

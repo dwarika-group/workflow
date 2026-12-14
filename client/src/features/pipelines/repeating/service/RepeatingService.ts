@@ -1,4 +1,5 @@
 import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { pipelineMutation } from 'features/pipelines/shared/service/PipelineService';
 import socket from 'services/socketClient';
 import type { SocketChainlistTimelineRow } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
@@ -57,7 +58,7 @@ export const RepeatingService = {
     },
 
     async create(payload: RepeatingCreatePayload): Promise<PipelineRepeatingData> {
-        const res = await apiCall<RepeatingCreateResponse>(ApiEndpoint.pipeline.createRepeating, {
+        const res = await pipelineMutation<RepeatingCreateResponse>(ApiEndpoint.pipeline.createRepeating, {
             body: payload,
             queueOnOffline: true,
         });

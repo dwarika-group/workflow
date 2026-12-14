@@ -381,10 +381,11 @@ describe('what live forms are told', () => {
         const second = await addTimelineRow(projectId, [{ label: 'Name', data: 'two' }], blueprintId);
         expect(lastForm(room)).toMatchObject({ next_serial_number: 3 });
 
-        await removeTimelineRow(
-            { params: { row_id: second.row.id } } as never,
-            { status: () => ({ json: vi.fn() }) } as never,
-        );
+        const end = vi.fn();
+        const status = vi.fn(() => ({ end }));
+        await removeTimelineRow({ params: { row_id: second.row.id } } as never, { status } as never);
+        expect(status).toHaveBeenCalledWith(204);
+        expect(end).toHaveBeenCalledOnce();
         expect(lastForm(room)).toMatchObject({ next_serial_number: 2 });
         expect(first.row.serial_number).toBe(1);
 

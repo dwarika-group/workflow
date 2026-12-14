@@ -27,6 +27,6 @@ describe('deleting a project', () => {
 
         const result = await deleteProject(project.id);
 
-        expect(result.removed_rows).toEqual([{ id: row.id, project_id: project.id, blueprint_id: bp.id }]);
+        expect(result?.removed_rows).toEqual([{ id: row.id, project_id: project.id, blueprint_id: bp.id }]);
     });
 });

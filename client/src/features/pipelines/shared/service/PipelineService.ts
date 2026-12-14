@@ -1,5 +1,5 @@
 import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
-import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { api, apiCall, endpointPath, ApiEndpoint, operationQueue, throwOnFailure } from 'services/apiClient';
 import socket from 'services/socketClient';
 import type { SocketChainlistBackfillTask } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
@@ -86,6 +86,17 @@ interface ProjectUpdatePayload {
     doer_ids: string[];
 }
 
+// The queue has notified the view models to reload the server state.
+export class PipelineConflict extends Error {}
+
+export async function pipelineMutation<T>(endpoint: ApiEndpoint, options: NonNullable<Parameters<typeof apiCall>[1]>) {
+    const result = await apiCall<T>(endpoint, options);
+    if (operationQueue.reconcile({ endpoint, params: options.params }, result) && !result.success) {
+        throw new PipelineConflict();
+    }
+    return result;
+}
+
 export const PipelineService = {
     async getBlueprintOptions(): Promise<PipelineBlueprintData[]> {
         const res = await apiCall<BlueprintOptionsResponse>(ApiEndpoint.pipeline.blueprintOptions);
@@ -111,7 +122,7 @@ export const PipelineService = {
     },
 
     async create(payload: BlueprintCreatePayload): Promise<PipelineBlueprintData> {
-        const res = await apiCall<PipelineBlueprintData>(ApiEndpoint.pipeline.createBlueprint, {
+        const res = await pipelineMutation<PipelineBlueprintData>(ApiEndpoint.pipeline.createBlueprint, {
             body: payload,
             queueOnOffline: true,
         });
@@ -120,16 +131,19 @@ export const PipelineService = {
     },
 
     async importFamily(payload: BlueprintExportItem[]): Promise<PipelineBlueprintData[]> {
-        const res = await apiCall<{ blueprints: PipelineBlueprintData[] }>(ApiEndpoint.pipeline.importBlueprints, {
-            body: payload,
-            queueOnOffline: true,
-        });
+        const res = await pipelineMutation<{ blueprints: PipelineBlueprintData[] }>(
+            ApiEndpoint.pipeline.importBlueprints,
+            {
+                body: payload,
+                queueOnOffline: true,
+            },
+        );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to import blueprints');
         return res.data.blueprints;
     },
 
     async update(id: string, payload: BlueprintPayload): Promise<PipelineBlueprintData> {
-        const res = await apiCall<{
+        const res = await pipelineMutation<{
             blueprint: PipelineBlueprintData;
             affectedProjects: PipelineProjectData[];
             affectedRepeating?: PipelineRepeatingData[];
@@ -147,21 +161,15 @@ export const PipelineService = {
     },
 
     async remove(id: string): Promise<void> {
-        const res = await apiCall<{ affectedBlueprints: PipelineBlueprintData[] }>(
-            ApiEndpoint.pipeline.removeBlueprint,
-            {
-                params: { blueprintId: id },
-                queueOnOffline: true,
-            },
-        );
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to remove blueprint');
-        res.data.affectedBlueprints.forEach((blueprint) =>
-            socket.emitLocal('pipelines:blueprint:modify', { blueprint }),
-        );
+        const res = await pipelineMutation(ApiEndpoint.pipeline.removeBlueprint, {
+            params: { blueprintId: id },
+            queueOnOffline: true,
+        });
+        if (!res.success) throwOnFailure(res, 'Failed to remove blueprint');
     },
 
     async updateForm(id: string, form: FormFieldConfig[]): Promise<PipelineBlueprintData> {
-        const res = await apiCall<PipelineBlueprintData>(ApiEndpoint.pipeline.updateBlueprintForm, {
+        const res = await pipelineMutation<PipelineBlueprintData>(ApiEndpoint.pipeline.updateBlueprintForm, {
             body: { form },
             params: { blueprintId: id },
             queueOnOffline: true,
@@ -171,7 +179,7 @@ export const PipelineService = {
     },
 
     async addStep(blueprintId: string, payload: StepPayload, replacesId?: string): Promise<PipelineStep> {
-        const res = await apiCall<{
+        const res = await pipelineMutation<{
             step: PipelineStep;
             tasks: SocketChainlistBackfillTask[];
             affectedBlueprints: PipelineBlueprintData[];
@@ -196,7 +204,7 @@ export const PipelineService = {
     },
 
     async modifyStep(blueprintId: string, stepId: string, payload: StepPayload): Promise<PipelineStep> {
-        const res = await apiCall<{
+        const res = await pipelineMutation<{
             step: PipelineStep;
             affectedBlueprints: PipelineBlueprintData[];
             affectedProjects: PipelineProjectData[];
@@ -214,22 +222,21 @@ export const PipelineService = {
     },
 
     async removeStep(blueprintId: string, stepId: string): Promise<void> {
-        const res = await apiCall<{
-            affectedBlueprints: PipelineBlueprintData[];
-            affectedProjects: PipelineProjectData[];
-            removedRows?: { id: string; project_id: string; blueprint_id: string }[];
-        }>(ApiEndpoint.pipeline.removeStep, { params: { blueprintId, stepId }, queueOnOffline: true });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to remove step');
-        res.data.affectedBlueprints.forEach((blueprint) =>
-            socket.emitLocal('pipelines:blueprint:modify', { blueprint }),
-        );
-        res.data.affectedProjects.forEach((project) => socket.emitLocal('pipelines:project:modify', { project }));
-        res.data.removedRows?.forEach((row) => socket.emitLocal('chainlists:timeline:row:remove', row));
+        const res = await pipelineMutation(ApiEndpoint.pipeline.removeStep, {
+            params: { blueprintId, stepId },
+            queueOnOffline: true,
+        });
+        if (!res.success) throwOnFailure(res, 'Failed to remove step');
     },
 
-    async swapSteps(blueprintId: string, stepAId: string, stepBId: string): Promise<PipelineStep[]> {
-        const res = await apiCall<{ steps: PipelineStep[] }>(ApiEndpoint.pipeline.swapSteps, {
-            body: { step_a_id: stepAId, step_b_id: stepBId },
+    async swapSteps(
+        blueprintId: string,
+        stepAId: string,
+        stepBId: string,
+        expectedStepIds: string[],
+    ): Promise<PipelineStep[]> {
+        const res = await pipelineMutation<{ steps: PipelineStep[] }>(ApiEndpoint.pipeline.swapSteps, {
+            body: { step_a_id: stepAId, step_b_id: stepBId, expected_step_ids: expectedStepIds },
             params: { blueprintId },
             queueOnOffline: true,
         });
@@ -237,9 +244,14 @@ export const PipelineService = {
         return res.data.steps;
     },
 
-    async moveStep(blueprintId: string, draggedStepId: string, targetStepId: string): Promise<PipelineStep[]> {
-        const res = await apiCall<{ steps: PipelineStep[] }>(ApiEndpoint.pipeline.moveSteps, {
-            body: { step_a_id: draggedStepId, step_b_id: targetStepId },
+    async moveStep(
+        blueprintId: string,
+        draggedStepId: string,
+        targetStepId: string,
+        expectedStepIds: string[],
+    ): Promise<PipelineStep[]> {
+        const res = await pipelineMutation<{ steps: PipelineStep[] }>(ApiEndpoint.pipeline.moveSteps, {
+            body: { step_a_id: draggedStepId, step_b_id: targetStepId, expected_step_ids: expectedStepIds },
             params: { blueprintId },
             queueOnOffline: true,
         });
@@ -265,7 +277,7 @@ export const PipelineService = {
     },
 
     async createProjects(payloads: ProjectCreatePayload[]): Promise<PipelineProjectData[]> {
-        const res = await apiCall<{ projects: PipelineProjectData[] }>(ApiEndpoint.pipeline.createProjects, {
+        const res = await pipelineMutation<{ projects: PipelineProjectData[] }>(ApiEndpoint.pipeline.createProjects, {
             body: payloads,
             queueOnOffline: true,
         });
@@ -274,14 +286,14 @@ export const PipelineService = {
     },
 
     async updateProject(id: string, payload: ProjectUpdatePayload): Promise<PipelineProjectData> {
-        const res = await apiCall<{ project: PipelineProjectData; affectedRepeating: PipelineRepeatingData[] }>(
-            ApiEndpoint.pipeline.updateProject,
-            {
-                body: payload,
-                params: { id },
-                queueOnOffline: true,
-            },
-        );
+        const res = await pipelineMutation<{
+            project: PipelineProjectData;
+            affectedRepeating: PipelineRepeatingData[];
+        }>(ApiEndpoint.pipeline.updateProject, {
+            body: payload,
+            params: { id },
+            queueOnOffline: true,
+        });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to update project');
         res.data.affectedRepeating.forEach((repeating) =>
             socket.emitLocal('pipelines:repeating:modify', { repeating }),
@@ -290,12 +302,10 @@ export const PipelineService = {
     },
 
     async removeProject(id: string): Promise<void> {
-        const res = await apiCall<{ blueprint_id: string; has_projects: boolean }>(ApiEndpoint.pipeline.removeProject, {
+        const res = await pipelineMutation(ApiEndpoint.pipeline.removeProject, {
             params: { id },
             queueOnOffline: true,
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to remove project');
-        const { blueprint_id, has_projects } = res.data;
-        socket.emitLocal('pipelines:project:remove', { id, blueprint_id, has_projects });
+        if (!res.success) throwOnFailure(res, 'Failed to remove project');
     },
 };

@@ -27,7 +27,8 @@ Search for a doer by name, designation or department. Search dates by weekday, d
 Every change you make here is announced in a toast, a small pop-up message with an **Undo** option. This covers creating, editing, reordering and removing.
 
 - Tap **Undo** before its countdown ends. For a creation or an edit, the dialog reopens with what you entered. In Form Designer, you can save the restored draft again without making another edit.
-- If the server turns a change down, a toast explains why. The change is rolled back. For creations and edits, the dialog reopens with your entries so you can fix them.
+- If a step was reordered on another device while your change was pending, the app loads the saved order. A removal already performed on another device stays removed.
+- A validation error is shown in a toast. For creations and edits, the dialog reopens with your entries so you can fix them.
 - If you have moved to another module by then, the app brings you back to Pipelines first.
 
 **Read-only access**

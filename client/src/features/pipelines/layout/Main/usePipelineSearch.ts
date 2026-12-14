@@ -14,6 +14,7 @@ export function usePipelineSearch<T extends { id: string }>(
     active: boolean,
     source: T[],
     enqueue: (options: EnqueueOptions) => void,
+    reconciliationTick: number,
 ) {
     const reconnectTick = useSocketReconnectTick();
     const [query, submit] = useState('');
@@ -23,7 +24,7 @@ export function usePipelineSearch<T extends { id: string }>(
     useEffect(() => {
         latestSource.current = source;
     }, [source]);
-    const lastReconnect = useRef(reconnectTick);
+    const lastRefresh = useRef({ reconnectTick, reconciliationTick });
     const request = useRef<{ updates: ((items: T[]) => T[])[] } | null>(null);
 
     const load = useCallback(
@@ -62,8 +63,11 @@ export function usePipelineSearch<T extends { id: string }>(
     );
 
     useEffect(() => {
-        if (lastReconnect.current !== reconnectTick) {
-            lastReconnect.current = reconnectTick;
+        if (
+            lastRefresh.current.reconnectTick !== reconnectTick ||
+            lastRefresh.current.reconciliationTick !== reconciliationTick
+        ) {
+            lastRefresh.current = { reconnectTick, reconciliationTick };
             baseline.current = new Map(latestSource.current.map((item) => [item.id, item]));
         }
         setResult(null);
@@ -71,7 +75,7 @@ export function usePipelineSearch<T extends { id: string }>(
         return () => {
             request.current = null;
         };
-    }, [active, load, ownerId, query, reconnectTick]);
+    }, [active, load, ownerId, query, reconnectTick, reconciliationTick]);
 
     const seedSource = useCallback((items: T[]) => {
         for (const item of items) {

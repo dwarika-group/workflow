@@ -18,7 +18,7 @@ Tap the **+** button to open **Create repeating chaintask** and fill in:
 | **Date** | The date of the first occurrence. Today or later. It cannot be the 29th, 30th or 31st of a month. Those days are greyed out. If today is one of them, the date starts out empty. |
 | **Time** | The time of day each occurrence is scheduled for. You choose from fixed hourly slots (00:00 through 23:00). Each is labelled with the app's time zone. For today, only hours later than the current one are offered. |
 
-Only **one active rule per project per frequency** is allowed. The dialog flags it if the combination you picked already has one running.
+Only **one active rule per project per frequency** is allowed. The dialog flags it if the combination you picked already has one running. If another device creates that combination while your change is pending, the Repeating list refreshes to show the saved rule.
 
 Each card in the Repeating tab shows:
 

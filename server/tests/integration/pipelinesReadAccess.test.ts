@@ -345,7 +345,7 @@ describe('Pipelines lists in read mode', () => {
             repeating.id,
         ]);
 
-        expect((await writer.call('DELETE', `/repeating/${repeating.id}/discontinue`)).status).toBe(200);
+        expect((await writer.call('DELETE', `/repeating/${repeating.id}/discontinue`)).status).toBe(204);
         expect(ids(await listed(await reader.call('GET', '/repeating/list'), 'repeating'))).toEqual([]);
 
         expect(
@@ -362,5 +362,73 @@ describe('Pipelines lists in read mode', () => {
             1,
         );
         expect(await listed(await reader.call('GET', '/repeating/search?q=2098'), 'repeating')).toEqual([]);
+    });
+});
+
+describe('Pipelines mutation reconciliation', () => {
+    it('returns 204 for each first and repeated deletion', async () => {
+        const writer = await signin('pipeline delete reconciliation', 'WRITE');
+        const { blueprint, project, repeating } = await scheduleFor('pipeline deleting', writer.employee.id);
+        const step = blueprint.steps[0]!;
+        const paths = [
+            `/repeating/${repeating.id}/discontinue`,
+            `/projects/${project.id}/remove`,
+            `/blueprints/${blueprint.id}/steps/${step.id}/remove`,
+            `/blueprints/${blueprint.id}/remove`,
+        ];
+        for (const path of paths) {
+            const responses = await Promise.all([writer.call('DELETE', path), writer.call('DELETE', path)]);
+            expect(
+                responses.map(({ status }) => status),
+                path,
+            ).toEqual([204, 204]);
+            for (const response of responses) expect(await response.text()).toBe('');
+        }
+        expect(
+            (
+                await writer.call('PUT', `/blueprints/${blueprint.id}/modify`, {
+                    name: 'Missing blueprint',
+                    description: 'A valid description',
+                })
+            ).status,
+        ).toBe(404);
+    });
+
+    it('returns 409 when a repeating schedule already exists for the project and frequency', async () => {
+        const writer = await signin('pipeline duplicate repeating', 'WRITE');
+        const { project, repeating } = await scheduleFor('pipeline schedule conflict', writer.employee.id);
+        const response = await writer.call('POST', '/repeating/create', {
+            project_id: project.id,
+            name: 'Duplicate schedule',
+            frequency: 'WEEKLY',
+            starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+        });
+        expect(response.status).toBe(409);
+        const rules = await prisma.pipelineRepeating.findMany({
+            where: { project_id: project.id },
+            select: { id: true },
+        });
+        expect(ids(rules)).toEqual([repeating.id]);
+    });
+
+    it('rejects stale reorders and leaves the first device’s order in place', async () => {
+        const writer = await signin('pipeline reorder conflict', 'WRITE');
+        const blueprint = await createBlueprint(scope, 'pipeline concurrent order', [{}, {}, {}], writer.employee.id);
+        const initial = ids(blueprint.steps);
+        const path = `/blueprints/${blueprint.id}/steps`;
+        const body = { step_a_id: initial[0], step_b_id: initial[1], expected_step_ids: initial };
+
+        const responses = await Promise.all([
+            writer.call('PATCH', `${path}/swap`, body),
+            writer.call('PATCH', `${path}/swap`, body),
+        ]);
+        expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+        expect((await writer.call('PATCH', `${path}/move`, body)).status).toBe(409);
+        const steps = await prisma.pipelineBlueprintStep.findMany({
+            where: { blueprint_id: blueprint.id },
+            orderBy: { position: 'asc' },
+            select: { id: true },
+        });
+        expect(ids(steps)).toEqual([initial[1], initial[0], initial[2]]);
     });
 });

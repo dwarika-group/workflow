@@ -115,7 +115,7 @@ export const scheduleRepeating = async ({
 
     const count = await countRepeating(project_id, frequency);
     if (count >= 1) {
-        throw err(`Already has a ${frequency.toLowerCase()} chaintask.`, 422);
+        throw err(`Already has a ${frequency.toLowerCase()} chaintask.`, 409);
     }
 
     const repeating = await createRepeating({ blueprint_id, project_id, name, frequency, starts_at });
@@ -139,10 +139,9 @@ export const scheduleRepeating = async ({
     return { repeating: shapeRepeating(repeating), rowEvents, newRowEvents };
 };
 
-export const endRepeating = async (id: string): Promise<ShapedRepeating> => {
+export const endRepeating = async (id: string): Promise<ShapedRepeating | null> => {
     const repeating = await findRepeatingForDiscontinue(id);
-    if (!repeating) throw err('Repeating chaintask not found.', 404);
-    await deleteRepeating(id);
+    if (!repeating || (await deleteRepeating(id)).count === 0) return null;
     await redis.del(REPEATING_LIST_REVISION_KEY);
     return shapeRepeating(repeating);
 };

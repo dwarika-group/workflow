@@ -53,7 +53,7 @@ import {
     removeTimelineSlots,
     timelineSlotsWithPicker,
 } from './ChainlistsLayout.model';
-import { failureMessage, operationQueue } from 'services/apiClient';
+import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
 import { socket } from 'services/socketClient';
 import { previewFormCards } from 'features/chainlists/forms/series/FormsView.model';
 import { useFormsViewModel } from 'features/chainlists/forms/series/FormsView.viewmodel';
@@ -122,6 +122,7 @@ export function useChainlistsLayoutViewModel() {
     );
     const fetchedRef = useRef(false);
     const optionsRevision = useRef(0);
+    const [pipelineReconciliation, setPipelineReconciliation] = useState(0);
     const ownerIdRef = useRef(currentEmployeeId);
     const hasFreshBlueprintsRef = useRef(false);
     const hasFreshProjectsRef = useRef(false);
@@ -360,7 +361,7 @@ export function useChainlistsLayoutViewModel() {
     const reconnectTick = useSocketReconnectTick();
     useEffect(() => {
         fetchedRef.current = false;
-    }, [reconnectTick, currentEmployeeId, hasWriteAccess]);
+    }, [reconnectTick, currentEmployeeId, hasWriteAccess, pipelineReconciliation]);
 
     useEffect(() => {
         if (page !== 'CHAINLISTS' || fetchedRef.current) return;
@@ -389,7 +390,7 @@ export function useChainlistsLayoutViewModel() {
                 fetchedRef.current = false;
                 enqueue({ message: failureMessage(error, 'Failed to load timeline options') });
             });
-    }, [page, enqueue, reconnectTick, currentEmployeeId, hasWriteAccess]);
+    }, [page, enqueue, reconnectTick, currentEmployeeId, hasWriteAccess, pipelineReconciliation]);
 
     const removeProjectAndSlot = (id: string, slotIndex?: number) => {
         setProjects((prev) => prev.filter((p) => p.id !== id));
@@ -582,8 +583,21 @@ export function useChainlistsLayoutViewModel() {
     useEffect(() => {
         if (!currentEmployeeId) return;
         return operationQueue.onReconciliation(
-            (event) => socket.emitLocal('chainlists:reconcile', event),
-            ({ endpoint }) => endpoint.startsWith('chainlist.'),
+            (event) => {
+                if (event.endpoint.startsWith('pipeline.')) {
+                    optionsRevision.current++;
+                    setPipelineReconciliation((revision) => revision + 1);
+                    if (
+                        event.endpoint === ApiEndpoint.pipeline.removeProject &&
+                        event.status === 204 &&
+                        event.params?.id
+                    ) {
+                        socket.emitLocal('chainlists:project:remove', { id: event.params.id });
+                    }
+                }
+                socket.emitLocal('chainlists:reconcile', event);
+            },
+            ({ endpoint }) => endpoint.startsWith('chainlist.') || endpoint.startsWith('pipeline.'),
         );
     }, [currentEmployeeId]);
 

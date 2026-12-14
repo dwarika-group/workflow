@@ -46,6 +46,7 @@ export const createRepeating = async (req: Request, res: Response) => {
 export const discontinueRepeating = async (req: Request, res: Response) => {
     const { repeating_id: id } = req.params as unknown as RepeatingParam;
     const repeating = await endRepeating(id);
+    if (!repeating) return res.status(204).end();
     emitToUsers(await pipelineRecipients(repeating.doer_ids), 'pipelines:repeating:discontinue', { id });
-    return sendSuccess(res).message('Repeating chaintask discontinued.').send();
+    return res.status(204).end();
 };

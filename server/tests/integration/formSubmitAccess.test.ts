@@ -301,7 +301,7 @@ it('shows independent linked forms under their project in the mobile list and se
     const independent = await modifyBlueprintStep(added.step.id, link as never);
     expect(independent.affectedProjects[0]?.forms.map(({ blueprint_id }) => blueprint_id)).toContain(linked.id);
     const removed = await removeBlueprintStep(added.step.id);
-    expect(removed.affectedProjects[0]?.forms.map(({ blueprint_id }) => blueprint_id)).toEqual([blueprintId]);
+    expect(removed?.affectedProjects[0]?.forms.map(({ blueprint_id }) => blueprint_id)).toEqual([blueprintId]);
     expect(await (await doer.call('GET', '/forms/list')).json()).not.toMatchObject({
         data: {
             items: expect.arrayContaining([

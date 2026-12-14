@@ -54,7 +54,7 @@ export const findRepeatingByBlueprintId = (blueprintId: string): Promise<Repeati
         select: REPEATING_SELECT,
     });
 
-export const deleteRepeating = (id: string) => prisma.pipelineRepeating.delete({ where: { id } });
+export const deleteRepeating = (id: string) => prisma.pipelineRepeating.deleteMany({ where: { id } });
 
 export const touchRepeating = (id: string) => prisma.pipelineRepeating.update({ where: { id }, data: {} });
 

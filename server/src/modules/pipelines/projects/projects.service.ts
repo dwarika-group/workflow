@@ -178,17 +178,18 @@ export const updateProject = async (
     return { project: shaped!, affectedRepeating };
 };
 
-export const deleteProject = async (id: string): Promise<RemoveProjectResult> => {
+export const deleteProject = async (id: string): Promise<RemoveProjectResult | null> => {
     const existing = await findProjectForUpdateCheck(id);
-    if (!existing) throw err('Project could not be found.', 404);
+    if (!existing) return null;
 
     const removedRepeatingIds = (await findRepeatingByProjectId(id)).map((r) => r.id);
 
     const rows = await prisma.$transaction(async (tx) => {
         const rows = await findProjectFilesForDelete(id, tx);
-        await deleteProjectRow(id, tx);
-        return rows;
+        const deleted = await deleteProjectRow(id, tx);
+        return deleted.count > 0 ? rows : null;
     });
+    if (!rows) return null;
     await Promise.all([
         redis.del(REPEATING_LIST_REVISION_KEY, TIMELINE_PROJECT_REVISION_KEY(id), PUBLIC_FORM_PROJECTS_REVISION_KEY),
         invalidateProject(),

@@ -1,9 +1,10 @@
+import { PipelineConflict, pipelineMutation } from 'features/pipelines/shared/service/PipelineService';
 import { useEffect, useState } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useIdSet } from 'hooks/useIdSet';
 import { useSocketEvents } from 'hooks/useSocketEvents';
-import { ApiEndpoint, apiCall, failureMessage, throwOnFailure } from 'services/apiClient';
+import { ApiEndpoint, failureMessage, throwOnFailure } from 'services/apiClient';
 import { getCachedTimelineRows } from 'features/chainlists/timeline/series/TimelineView.cache';
 import { pipelinePreviewStore } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import type { FormSettingDraft } from './FormSettingsDialog.types';
@@ -113,7 +114,7 @@ export function useProjectFormSettings(canWrite: boolean, writeLocked: boolean) 
             undo: true,
             onCommit: async () => {
                 try {
-                    const result = await apiCall<{ project: PipelineProjectData }>(
+                    const result = await pipelineMutation<{ project: PipelineProjectData }>(
                         ApiEndpoint.pipeline.projectFormSetting,
                         {
                             params: { projectId, blueprintId },
@@ -124,6 +125,7 @@ export function useProjectFormSettings(canWrite: boolean, writeLocked: boolean) 
                     if (!result.success || !result.data) throwOnFailure(result, 'Failed to update form settings');
                     socket.emitLocal('pipelines:project:modify', { project: result.data!.project });
                 } catch (error) {
+                    if (error instanceof PipelineConflict) return;
                     enqueue({ message: failureMessage(error, 'Failed to update form settings'), immediate: true });
                     throw error;
                 } finally {

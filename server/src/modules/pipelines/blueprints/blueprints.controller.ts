@@ -13,8 +13,7 @@ import {
     addBlueprintStep,
     modifyBlueprintStep,
     removeBlueprintStep,
-    swapBlueprintSteps,
-    moveBlueprintStep,
+    reorderBlueprintSteps,
     importBlueprintFamily,
 } from './blueprints.service';
 import { sendSuccess } from 'util/response.util';
@@ -106,10 +105,12 @@ export const modify = async (req: Request, res: Response) => {
 export const remove = async (req: Request, res: Response) => {
     const { blueprint_id: id } = req.params as unknown as BlueprintParam;
     const audience = await blueprintAudience(id);
-    const { affectedBlueprints } = await removeBlueprint(id);
+    const result = await removeBlueprint(id);
+    if (!result) return res.status(204).end();
+    const { affectedBlueprints } = result;
     emitBlueprintRemoval(id, audience);
     await emitAffectedBlueprints(affectedBlueprints);
-    return sendSuccess(res).message('Blueprint removed.').data({ affectedBlueprints }).send();
+    return res.status(204).end();
 };
 
 export const modifyForm = async (req: Request, res: Response) => {
@@ -152,7 +153,9 @@ export const modifyStep = async (req: Request, res: Response) => {
 export const removeStep = async (req: Request, res: Response) => {
     const { step_id } = req.params as unknown as StepParam;
     const previous = await getStepAudience(step_id);
-    const { blueprint_id, affectedBlueprints, affectedProjects, removedRows } = await removeBlueprintStep(step_id);
+    const result = await removeBlueprintStep(step_id);
+    if (!result) return res.status(204).end();
+    const { blueprint_id, affectedBlueprints, affectedProjects, removedRows } = result;
     await emitBlueprintStepChange(
         blueprint_id,
         'pipelines:step:remove',
@@ -164,21 +167,21 @@ export const removeStep = async (req: Request, res: Response) => {
     );
     await emitAffectedForms(affectedBlueprints);
     await emitAffectedProjects(affectedProjects);
-    return sendSuccess(res).message('Step removed.').data({ affectedBlueprints, affectedProjects, removedRows }).send();
+    return res.status(204).end();
 };
 
 export const swapSteps = async (req: Request, res: Response) => {
     const { blueprint_id: id } = req.params as unknown as BlueprintParam;
-    const { step_a_id, step_b_id } = req.body as StepSwapBody;
-    const { blueprint_id, steps } = await swapBlueprintSteps(id, step_a_id, step_b_id);
+    const { step_a_id, step_b_id, expected_step_ids } = req.body as StepSwapBody;
+    const { blueprint_id, steps } = await reorderBlueprintSteps(id, step_a_id, step_b_id, expected_step_ids, 'swap');
     await emitBlueprintEvent(blueprint_id, 'pipelines:step:swap', { blueprint_id, steps });
     return sendSuccess(res).message('Steps swapped.').data({ steps }).send();
 };
 
 export const moveStep = async (req: Request, res: Response) => {
     const { blueprint_id: id } = req.params as unknown as BlueprintParam;
-    const { step_a_id, step_b_id } = req.body as StepMoveBody;
-    const { blueprint_id, steps } = await moveBlueprintStep(id, step_a_id, step_b_id);
+    const { step_a_id, step_b_id, expected_step_ids } = req.body as StepMoveBody;
+    const { blueprint_id, steps } = await reorderBlueprintSteps(id, step_a_id, step_b_id, expected_step_ids, 'move');
     if (steps.length > 0) await emitBlueprintEvent(blueprint_id, 'pipelines:step:swap', { blueprint_id, steps });
     return sendSuccess(res).message('Step moved.').data({ steps }).send();
 };

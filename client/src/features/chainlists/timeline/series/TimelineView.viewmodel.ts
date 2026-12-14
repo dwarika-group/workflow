@@ -470,7 +470,12 @@ export function useTimelineViewModel({
     useSocketEvents(
         {
             'chainlists:reconcile': ({ endpoint, params, status }) => {
-                const { projectId, rowId } = params ?? {};
+                const { rowId } = params ?? {};
+                const pipelineChange = endpoint.startsWith('pipeline.');
+                const projectId = pipelineChange
+                    ? (params?.projectId ?? selectedProjectIdRef.current)
+                    : params?.projectId;
+                if (pipelineChange && !params?.projectId) fetchedProjectIdsRef.current.clear();
                 if (!projectId) return;
                 mutationRevisions.current.set(projectId, (mutationRevisions.current.get(projectId) ?? 0) + 1);
                 if (rowId && endpoint === ApiEndpoint.chainlist.timelineRowRemove && status === 204) {

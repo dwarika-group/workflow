@@ -222,3 +222,35 @@ it('routes a queued Chainlist conflict to its module even when another module is
         unsubscribeChecklist();
     }
 });
+
+it('settles Pipelines conflicts and no-content deletions when replaying offline operations', async () => {
+    const employee = 'pipelines-reconciliation';
+    const fetch = vi.fn(async (path: string) =>
+        path.endsWith('/remove')
+            ? new Response(null, { status: 204 })
+            : new Response(JSON.stringify({ success: false }), { status: 409 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('document', { cookie: '' });
+    apiInterceptor.resetSession();
+    const reconcile = vi.fn();
+    const unsubscribe = operationQueue.onReconciliation(reconcile, ({ endpoint }) => endpoint.startsWith('pipeline.'));
+    try {
+        operationQueue.setEmployeeId(employee);
+        const params = { blueprintId: 'blueprint' };
+        await operationQueue.add({
+            endpoint: ApiEndpoint.pipeline.swapSteps,
+            body: { step_a_id: 'a', step_b_id: 'b', expected_step_ids: ['a', 'b'] },
+            params,
+        });
+        await operationQueue.add({ endpoint: ApiEndpoint.pipeline.removeBlueprint, params });
+        await vi.waitFor(async () => expect(await getAllRecords(employee, 'SystemQueue')).toEqual([]));
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(reconcile.mock.calls.map(([event]) => [event.endpoint, event.status])).toEqual([
+            [ApiEndpoint.pipeline.swapSteps, 409],
+            [ApiEndpoint.pipeline.removeBlueprint, 204],
+        ]);
+    } finally {
+        unsubscribe();
+    }
+});

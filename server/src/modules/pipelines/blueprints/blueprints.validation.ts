@@ -391,17 +391,13 @@ const stepCreateSchema = z
 export const iStepCreate: ValidationSchema = { schema: stepCreateSchema, type: 'body' };
 export const iStepUpdate: ValidationSchema = iStepCreate;
 
-const stepSwapSchema = z.object({
+const stepReorderSchema = z.object({
     step_a_id: z.string().cuid(),
     step_b_id: z.string().cuid(),
+    expected_step_ids: z.array(z.string().cuid()).min(2).max(MAX_STEPS_PER_BLUEPRINT),
 });
-export const iStepSwap: ValidationSchema = { schema: stepSwapSchema, type: 'body' };
-
-const stepMoveSchema = z.object({
-    step_a_id: z.string().cuid(),
-    step_b_id: z.string().cuid(),
-});
-export const iStepMove: ValidationSchema = { schema: stepMoveSchema, type: 'body' };
+export const iStepSwap: ValidationSchema = { schema: stepReorderSchema, type: 'body' };
+export const iStepMove: ValidationSchema = iStepSwap;
 
 const PHONE_REGEX = /^\d{10}$/;
 
@@ -474,5 +470,5 @@ export type StepCreateBody = z.infer<typeof stepCreateSchema>;
 export type ImportBody = z.infer<typeof importSchema>;
 export type ImportBlueprintItem = z.infer<typeof importBlueprintItemSchema>;
 export type ImportStepItem = z.infer<typeof importStepSchema>;
-export type StepSwapBody = z.infer<typeof stepSwapSchema>;
-export type StepMoveBody = z.infer<typeof stepMoveSchema>;
+export type StepSwapBody = z.infer<typeof stepReorderSchema>;
+export type StepMoveBody = z.infer<typeof stepReorderSchema>;

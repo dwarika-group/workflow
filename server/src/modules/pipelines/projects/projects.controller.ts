@@ -63,14 +63,13 @@ export const removeProject = async (req: Request, res: Response) => {
     const { project_id: id } = req.params as unknown as ProjectParam;
     const [[project], chainlists] = await Promise.all([findProjectsByIds([id]), chainlistProjectRecipients(id)]);
     const pipeline = project ? await pipelineRecipients(shapeProject(project).doer_ids) : [];
-    const { blueprint_id, has_projects, removed_repeating_ids } = await deleteProject(id);
+    const result = await deleteProject(id);
+    if (!result) return res.status(204).end();
+    const { blueprint_id, has_projects, removed_repeating_ids } = result;
     emitToUsers(pipeline, 'pipelines:project:remove', { id, blueprint_id, has_projects });
     emitToUsers(chainlists, 'chainlists:project:remove', { id });
     for (const repeatingId of removed_repeating_ids) {
         emitToUsers(pipeline, 'pipelines:repeating:discontinue', { id: repeatingId });
     }
-    return sendSuccess(res)
-        .message('Project removed.')
-        .data({ blueprint_id, has_projects, removed_repeating_ids })
-        .send();
+    return res.status(204).end();
 };

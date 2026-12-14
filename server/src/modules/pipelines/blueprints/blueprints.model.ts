@@ -99,7 +99,7 @@ export const updateBlueprint = (id: string, data: Prisma.PipelineBlueprintUpdate
         select: BLUEPRINT_SELECT,
     });
 
-export const deleteBlueprint = (id: string) => prisma.pipelineBlueprint.delete({ where: { id } });
+export const deleteBlueprint = (id: string) => prisma.pipelineBlueprint.deleteMany({ where: { id } });
 
 export const countProjectsByBlueprint = (blueprintId: string): Promise<number> =>
     prisma.pipelineProject.count({
@@ -229,19 +229,13 @@ export const stepsRequireDurationField = (
         })
         .then((count) => count > 0);
 
-export const findStepsByIds = (ids: string[]) =>
-    prisma.pipelineBlueprintStep.findMany({
-        where: { id: { in: ids } },
-        select: { id: true, blueprint_id: true, position: true },
-    });
-
 export const findFullStepsByIds = (ids: string[]): Promise<StepRow[]> =>
     ids.length === 0
         ? Promise.resolve([])
         : prisma.pipelineBlueprintStep.findMany({ where: { id: { in: ids } }, select: STEP_SELECT });
 
-export const findStepsForJumpFixup = (blueprintId: string) =>
-    prisma.pipelineBlueprintStep
+export const findStepsForJumpFixup = (blueprintId: string, client: Prisma.TransactionClient = prisma) =>
+    client.pipelineBlueprintStep
         .findMany({
             where: { blueprint_id: blueprintId },
             select: { id: true, position: true, settings: SETTING_ROWS_SELECT },
@@ -271,8 +265,12 @@ const continuationSettings = (field: ContinuationField, action: StepAction, jump
           ? { setting_no_action: action, setting_no_jump_step_id: jumpStepId }
           : { setting_skip_action: action, setting_skip_jump_step_id: jumpStepId };
 
-export const resetStepContinuation = (id: string, field: ContinuationField) =>
-    prisma.pipelineBlueprintStep.update({
+export const resetStepContinuation = (
+    id: string,
+    field: ContinuationField,
+    client: Prisma.TransactionClient = prisma,
+) =>
+    client.pipelineBlueprintStep.update({
         where: { id },
         data: {
             updated_at: new Date(),
@@ -294,73 +292,32 @@ export const setStepContinuationJump = (
         },
     });
 
-export const findStepPositions = (blueprintId: string) =>
-    prisma.pipelineBlueprintStep.findMany({
-        where: { blueprint_id: blueprintId },
-        orderBy: { position: 'asc' },
-        select: { id: true, position: true },
-    });
+export const lockStepPositions = async (blueprintId: string, tx: Prisma.TransactionClient) => {
+    const steps = await tx.$queryRaw<{ id: string; position: number }[]>`
+        SELECT id, position FROM "PipelineBlueprintStep"
+        WHERE blueprint_id = ${blueprintId}
+        ORDER BY id
+        FOR UPDATE
+    `;
+    return steps.sort((a, b) => a.position - b.position);
+};
 
-const byIdAsc = (a: { id: string }, b: { id: string }): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-
-export const moveStepPositions = (
-    changes: { id: string; oldPosition: number; newPosition: number; landsFirst: boolean }[],
-): Promise<StepRow[]> =>
-    prisma.$transaction(async (tx) => {
-        const ordered = [...changes].sort(byIdAsc);
-        for (const c of ordered) {
-            await tx.pipelineBlueprintStep.update({ where: { id: c.id }, data: { position: -(c.oldPosition + 1) } });
-        }
-        const updatedById = new Map<string, StepRow>();
-        for (const c of ordered) {
-            const step = await tx.pipelineBlueprintStep.update({
-                where: { id: c.id },
-                data: {
-                    position: c.newPosition,
-                    ...(c.landsFirst ? clearFirstPositionSettings : {}),
-                },
-                select: STEP_SELECT,
-            });
-            updatedById.set(c.id, step);
-        }
-        return changes.map((c) => updatedById.get(c.id)!);
-    });
-
-export const swapStepPositions = async (
-    aId: string,
-    aPosition: number,
-    bId: string,
-    bPosition: number,
-    { stepALandsFirst, stepBLandsFirst }: { stepALandsFirst: boolean; stepBLandsFirst: boolean },
-): Promise<{ stepA: StepRow; stepB: StepRow }> => {
-    type SwapEntry = { id: string; finalPosition: number; landsFirst: boolean; role: 'a' | 'b' };
-    const [first, second] = [
-        { id: aId, finalPosition: bPosition, landsFirst: stepALandsFirst, role: 'a' as const },
-        { id: bId, finalPosition: aPosition, landsFirst: stepBLandsFirst, role: 'b' as const },
-    ].sort(byIdAsc) as [SwapEntry, SwapEntry];
-
-    const [, secondUpdated, firstUpdated] = await prisma.$transaction([
-        prisma.pipelineBlueprintStep.update({ where: { id: first.id }, data: { position: -1 } }),
-        prisma.pipelineBlueprintStep.update({
-            where: { id: second.id },
+export const updateStepPositions = async (
+    changes: { id: string; oldPosition: number; newPosition: number }[],
+    tx: Prisma.TransactionClient,
+) => {
+    for (const { id, oldPosition } of changes) {
+        await tx.pipelineBlueprintStep.update({ where: { id }, data: { position: -(oldPosition + 1) } });
+    }
+    for (const { id, newPosition } of changes) {
+        await tx.pipelineBlueprintStep.update({
+            where: { id },
             data: {
-                position: second.finalPosition,
-                ...(second.landsFirst ? clearFirstPositionSettings : {}),
+                position: newPosition,
+                ...(newPosition === 0 ? clearFirstPositionSettings : {}),
             },
-            select: STEP_SELECT,
-        }),
-        prisma.pipelineBlueprintStep.update({
-            where: { id: first.id },
-            data: {
-                position: first.finalPosition,
-                ...(first.landsFirst ? clearFirstPositionSettings : {}),
-            },
-            select: STEP_SELECT,
-        }),
-    ]);
-
-    const byRole = { [first.role]: firstUpdated, [second.role]: secondUpdated } as Record<'a' | 'b', StepRow>;
-    return { stepA: byRole.a, stepB: byRole.b };
+        });
+    }
 };
 
 export const updateStep = (
@@ -484,7 +441,7 @@ export const deleteRowsByIds = (ids: string[]) => prisma.chainlistRow.deleteMany
 export const deleteStep = (id: string) =>
     prisma.$transaction([
         prisma.chainlistRowTask.deleteMany({ where: { step_id: id } }),
-        prisma.pipelineBlueprintStep.delete({ where: { id } }),
+        prisma.pipelineBlueprintStep.deleteMany({ where: { id } }),
     ]);
 
 export const findTimelineRowsByBlueprint = (blueprintId: string) =>

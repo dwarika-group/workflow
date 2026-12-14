@@ -76,17 +76,15 @@ import {
     findLinkedBySteps,
     findProjectIdsByBlueprint,
     findStepById,
-    findStepPositions,
-    findStepsByIds,
+    lockStepPositions,
     findStepsForJumpFixup,
     findTaskAttachmentsByStep,
     findTaskIdsByBlueprint,
     findTimelineRowsByBlueprint,
-    moveStepPositions,
     resetStepContinuation,
     setStepContinuationJump,
     stepsRequireDurationField,
-    swapStepPositions,
+    updateStepPositions,
     syncFormAndCreateTasks,
     updateBlueprint,
     updateStepAndSyncForm,
@@ -262,8 +260,11 @@ const validateJumpTarget = async (
     }
 };
 
-const fixupDanglingContinuationJumps = async (blueprintId: string): Promise<string[]> => {
-    const steps = await findStepsForJumpFixup(blueprintId);
+const fixupDanglingContinuationJumps = async (
+    blueprintId: string,
+    client: Prisma.TransactionClient = prisma,
+): Promise<string[]> => {
+    const steps = await findStepsForJumpFixup(blueprintId, client);
     const byId = new Map(steps.map((s) => [s.id, s]));
     const nextPositionOf = (position: number): number | undefined =>
         steps
@@ -276,21 +277,21 @@ const fixupDanglingContinuationJumps = async (blueprintId: string): Promise<stri
         if (step.setting_yes_action === 'CONTINUE_JUMP') {
             const target = step.setting_yes_jump_step_id ? byId.get(step.setting_yes_jump_step_id) : undefined;
             if (!target || target.position <= step.position || target.position === nextPositionOf(step.position)) {
-                await resetStepContinuation(step.id, 'yes');
+                await resetStepContinuation(step.id, 'yes', client);
                 changedIds.push(step.id);
             }
         }
         if (step.setting_no_action === 'CONTINUE_JUMP') {
             const target = step.setting_no_jump_step_id ? byId.get(step.setting_no_jump_step_id) : undefined;
             if (!target || target.position <= step.position || target.position === nextPositionOf(step.position)) {
-                await resetStepContinuation(step.id, 'no');
+                await resetStepContinuation(step.id, 'no', client);
                 changedIds.push(step.id);
             }
         }
         if (step.setting_skip_action === 'CONTINUE_JUMP') {
             const target = step.setting_skip_jump_step_id ? byId.get(step.setting_skip_jump_step_id) : undefined;
             if (!target || target.position <= step.position || target.position === nextPositionOf(step.position)) {
-                await resetStepContinuation(step.id, 'skip');
+                await resetStepContinuation(step.id, 'skip', client);
                 changedIds.push(step.id);
             }
         }
@@ -685,9 +686,9 @@ export const update = async (
     return { blueprint: shapeBlueprint(blueprint), affectedProjects, affectedRepeating: repeating.map(shapeRepeating) };
 };
 
-export const removeBlueprint = async (id: string): Promise<RemoveBlueprintResult> => {
+export const removeBlueprint = async (id: string): Promise<RemoveBlueprintResult | null> => {
     const existing = await findBlueprintById(id);
-    if (!existing) throw err('Blueprint could not be found.', 404);
+    if (!existing) return null;
 
     const projectCount = await countProjectsByBlueprint(id);
     if (projectCount > 0) throw err('Blueprint already has active projects.', 409);
@@ -697,7 +698,14 @@ export const removeBlueprint = async (id: string): Promise<RemoveBlueprintResult
 
     const linkTargetIds = existing.steps.filter((s) => s.type === 'LINK').map((s) => s.link_blueprint_id);
 
-    await deleteBlueprint(id);
+    try {
+        if ((await deleteBlueprint(id)).count === 0) return null;
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+            throw err('Blueprint is in use.', 409);
+        }
+        throw error;
+    }
     await invalidateBlueprint();
     const affectedBlueprints = await shapeAffectedBlueprints(linkTargetIds);
     return { affectedBlueprints };
@@ -1072,9 +1080,9 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
     return { blueprint_id: existing.blueprint_id, step: shapeStep(step), affectedBlueprints, affectedProjects };
 };
 
-export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult> => {
+export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult | null> => {
     const existing = await findStepById(id);
-    if (!existing) throw err('Step could not be found.', 404);
+    if (!existing) return null;
 
     const tasksWithFiles = await findTaskAttachmentsByStep(id);
     const attachments = tasksWithFiles
@@ -1095,7 +1103,8 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
         ]),
     ];
 
-    await deleteStep(id);
+    const [, deleted] = await deleteStep(id);
+    if (deleted.count === 0) return null;
     if (descendantRows.length > 0) await deleteRowsByIds(descendantRows.map((row) => row.id));
     await Promise.all([
         queueChainlistFileDeletions(
@@ -1139,63 +1148,49 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult>
     return { blueprint_id: existing.blueprint_id, affectedBlueprints, affectedProjects, removedRows };
 };
 
-export const swapBlueprintSteps = async (
+export const reorderBlueprintSteps = async (
     blueprintId: string,
     stepAId: string,
     stepBId: string,
+    expectedStepIds: string[],
+    mode: 'swap' | 'move',
 ): Promise<SwapStepsResult> => {
-    if (stepAId === stepBId) throw err('Cannot swap with itself.', 400);
+    if (stepAId === stepBId) throw err('Choose two different steps.', 400);
 
-    const steps = await findStepsByIds([stepAId, stepBId]);
-    const a = steps.find((s) => s.id === stepAId);
-    const b = steps.find((s) => s.id === stepBId);
-    if (!a || !b) throw err('Step could not be found.', 404);
-    if (a.blueprint_id !== blueprintId || b.blueprint_id !== blueprintId) {
-        throw err('Wrong blueprint for step.', 400);
-    }
+    const affectedIds = await prisma.$transaction(async (tx) => {
+        const steps = await lockStepPositions(blueprintId, tx);
+        const stepA = steps.find((step) => step.id === stepAId);
+        const stepB = steps.find((step) => step.id === stepBId);
+        if (!stepA || !stepB) throw err('Step could not be found.', 404);
+        if (
+            steps.length !== expectedStepIds.length ||
+            steps.some((step, index) => step.id !== expectedStepIds[index])
+        ) {
+            throw err('Step order has changed.', 409);
+        }
 
-    await swapStepPositions(a.id, a.position, b.id, b.position, {
-        stepBLandsFirst: isFirstPosition(a.position),
-        stepALandsFirst: isFirstPosition(b.position),
+        const positionChange = (step: typeof stepA, newPosition: number) => ({
+            id: step.id,
+            oldPosition: step.position,
+            newPosition,
+        });
+        const changes =
+            mode === 'swap'
+                ? [positionChange(stepA, stepB.position), positionChange(stepB, stepA.position)]
+                : steps
+                      .filter((step) => step.id !== stepAId)
+                      .flatMap((step) => (step.id === stepBId ? [stepA, step] : [step]))
+                      .map(positionChange)
+                      .filter(({ oldPosition, newPosition }) => oldPosition !== newPosition);
+
+        if (changes.length === 0) return [];
+        await updateStepPositions(changes, tx);
+        const fixedUpIds = await fixupDanglingContinuationJumps(blueprintId, tx);
+        return [...new Set([...changes.map(({ id }) => id), ...fixedUpIds])];
     });
 
-    const fixedUpIds = await fixupDanglingContinuationJumps(blueprintId);
-    const affectedSteps = await findFullStepsByIds([...new Set([stepAId, stepBId, ...fixedUpIds])]);
-
-    await invalidateBlueprint();
-    return { blueprint_id: blueprintId, steps: affectedSteps.map(shapeStep) };
-};
-
-export const moveBlueprintStep = async (
-    blueprintId: string,
-    draggedStepId: string,
-    targetStepId: string,
-): Promise<SwapStepsResult> => {
-    if (draggedStepId === targetStepId) throw err('Cannot move onto itself.', 400);
-
-    const steps = await findStepPositions(blueprintId);
-    const orderedIds = steps.map((s) => s.id);
-    if (!orderedIds.includes(draggedStepId) || !orderedIds.includes(targetStepId)) {
-        throw err('Step could not be found.', 404);
-    }
-
-    const withoutDragged = orderedIds.filter((id) => id !== draggedStepId);
-    const targetIndex = withoutDragged.indexOf(targetStepId);
-    const newOrder = [...withoutDragged.slice(0, targetIndex), draggedStepId, ...withoutDragged.slice(targetIndex)];
-
-    const oldPositionById = new Map(steps.map((s) => [s.id, s.position]));
-    const changes = newOrder
-        .map((id, newPosition) => ({ id, newPosition, oldPosition: oldPositionById.get(id)! }))
-        .filter(({ newPosition, oldPosition }) => newPosition !== oldPosition)
-        .map((c) => ({ ...c, landsFirst: c.newPosition === 0 }));
-
-    if (changes.length === 0) return { blueprint_id: blueprintId, steps: [] };
-
-    await moveStepPositions(changes);
-
-    const fixedUpIds = await fixupDanglingContinuationJumps(blueprintId);
-    const affectedSteps = await findFullStepsByIds([...new Set([...changes.map((c) => c.id), ...fixedUpIds])]);
-
+    if (affectedIds.length === 0) return { blueprint_id: blueprintId, steps: [] };
+    const affectedSteps = await findFullStepsByIds(affectedIds);
     await invalidateBlueprint();
     return { blueprint_id: blueprintId, steps: affectedSteps.map(shapeStep) };
 };

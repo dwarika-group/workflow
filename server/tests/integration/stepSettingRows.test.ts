@@ -4,9 +4,8 @@ import { prisma } from 'config/database.config';
 import {
     addBlueprintStep,
     modifyBlueprintStep,
-    moveBlueprintStep,
     removeBlueprintStep,
-    swapBlueprintSteps,
+    reorderBlueprintSteps,
 } from 'modules/pipelines/blueprints/blueprints.service';
 import { iStepCreate } from 'modules/pipelines/blueprints/blueprints.validation';
 import { findLinkedBySteps, setStepContinuationJump } from 'modules/pipelines/blueprints/blueprints.model';
@@ -185,7 +184,13 @@ describe('pipeline setting rows', () => {
             status_enum: 'CONTINUE_JUMP',
             step_jump_id: target!.id,
         });
-        await swapBlueprintSteps(blueprint.id, first!.id, chooser!.id);
+        await reorderBlueprintSteps(
+            blueprint.id,
+            first!.id,
+            chooser!.id,
+            blueprint.steps.map(({ id }) => id),
+            'swap',
+        );
         expect((await values(chooser!.id)).SKIP_ACTION).toEqual(defaultSkip);
 
         const base = { type: 'STEP', doer_ids: [doer!.id], name: 'Setting rows test step', duration: 30 };
@@ -244,7 +249,13 @@ describe('pipeline setting rows', () => {
         );
         const firstId = blueprint.steps[0]!.id;
 
-        await swapBlueprintSteps(blueprint.id, firstId, second.step.id);
+        await reorderBlueprintSteps(
+            blueprint.id,
+            firstId,
+            second.step.id,
+            [firstId, second.step.id, third.step.id],
+            'swap',
+        );
         expect(await rows(second.step.id)).toMatchObject({
             INHERIT_TIME: false,
             CHOOSE_DOER: false,
@@ -259,7 +270,13 @@ describe('pipeline setting rows', () => {
         });
         expect(positions[0]!.id).toBe(second.step.id);
 
-        await moveBlueprintStep(blueprint.id, third.step.id, second.step.id);
+        await reorderBlueprintSteps(
+            blueprint.id,
+            third.step.id,
+            second.step.id,
+            positions.map(({ id }) => id),
+            'move',
+        );
         expect(await rows(third.step.id)).toMatchObject({
             INHERIT_TIME: false,
             CHOOSE_DOER: false,

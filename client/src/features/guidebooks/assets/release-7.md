@@ -37,6 +37,9 @@
 
 ### Fixed
 
+- Pipelines refreshes after a conflicting change from another device.
+- A second Pipelines removal keeps the item removed.
+- A stale step reorder preserves the order already saved by another device.
 - Chainlists refreshes steps after a conflicting change from another device.
 - A Chainlists remark edit keeps a newer save from another device.
 

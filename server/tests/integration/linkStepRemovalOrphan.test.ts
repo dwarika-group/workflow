@@ -104,6 +104,6 @@ describe('removing a LINK step', () => {
 
         const after = await prisma.chainlistRow.findUnique({ where: { id: childRow.id } });
         expect(after).toBeNull();
-        expect(result.removedRows).toEqual([{ id: childRow.id, project_id: project.id, blueprint_id: child.id }]);
+        expect(result?.removedRows).toEqual([{ id: childRow.id, project_id: project.id, blueprint_id: child.id }]);
     });
 });

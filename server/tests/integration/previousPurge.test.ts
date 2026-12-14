@@ -6,7 +6,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { prisma } from 'config/database.config';
 import { assignTaskDoer, resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
-import { addBlueprintStep, swapBlueprintSteps } from 'modules/pipelines/blueprints/blueprints.service';
+import { addBlueprintStep, reorderBlueprintSteps } from 'modules/pipelines/blueprints/blueprints.service';
 import { withStepSettings } from 'util/settings.util';
 import { createScope, createBlueprint, createProject, createRow, pickEmployees, taskStates } from '../fixtures';
 
@@ -338,7 +338,8 @@ describe('Previous (Purge)', () => {
             [{}, { yes: 'PREVIOUS_PURGE', no: 'PREVIOUS_PURGE' }],
             doer!.id,
         );
-        await swapBlueprintSteps(blueprint.id, blueprint.steps[0]!.id, blueprint.steps[1]!.id);
+        const order = blueprint.steps.map(({ id }) => id);
+        await reorderBlueprintSteps(blueprint.id, order[0]!, order[1]!, order, 'swap');
         expect(await storedActions(blueprint.steps[1]!.id)).toEqual({ yes: 'CONTINUE_NEXT', no: 'STOP' });
     });
 });

@@ -120,8 +120,8 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
 
     useSocketEvents(
         {
-            'chainlists:reconcile': ({ params }) => {
-                if (params?.blueprintId) refresh((value) => value + 1);
+            'chainlists:reconcile': ({ endpoint, params }) => {
+                if (params?.blueprintId || endpoint.startsWith('pipeline.')) refresh((value) => value + 1);
             },
             'chainlists:project:create': () => refresh((value) => value + 1),
             'chainlists:project:modify': () => refresh((value) => value + 1),

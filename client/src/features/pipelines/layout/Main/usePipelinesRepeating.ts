@@ -1,3 +1,4 @@
+import { PipelineConflict } from 'features/pipelines/shared/service/PipelineService';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { pipelinePreviewStore } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import dayjs from 'utils/dayjs';
@@ -10,7 +11,7 @@ import type { RefObject } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useContentDialogServerErrors } from 'components';
-import { applyPageResult, jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
+import { applyPageResult, mergeById } from 'utils/pagination';
 import {
     getCachedRepeating,
     cacheRepeatingItems,
@@ -25,7 +26,7 @@ import { RepeatingService } from 'features/pipelines/repeating/service/Repeating
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { ModuleId } from 'routes/NavigationContext';
-import { sortNewestFirst } from './PipelinesLayout.model';
+import { replaceWithPendingItems, sortNewestFirst } from './PipelinesLayout.model';
 import { failureMessage } from 'services/apiClient';
 
 const searchRepeatingPage = async (...args: Parameters<typeof RepeatingService.search>) => {
@@ -41,6 +42,7 @@ export function usePipelinesRepeating({
     ownerIdRef,
     ownerId,
     searchActive,
+    reconciliationTick,
     pendingIds,
     mayViewBlueprint,
     markPending,
@@ -54,6 +56,7 @@ export function usePipelinesRepeating({
     ownerIdRef: RefObject<string | null>;
     ownerId: string | null;
     searchActive: boolean;
+    reconciliationTick: number;
     pendingIds: ReadonlySet<string>;
     mayViewBlueprint: (id: string) => boolean;
     markPending: (id: string) => void;
@@ -67,6 +70,10 @@ export function usePipelinesRepeating({
     const repeatingFetchedRef = useRef(false);
     const hasFreshRepeatingRef = useRef(false);
     const pendingRepeatingTempIdsRef = useRef<string[]>([]);
+    const pendingIdsRef = useRef(pendingIds);
+    useEffect(() => {
+        pendingIdsRef.current = pendingIds;
+    }, [pendingIds]);
 
     const search = usePipelineSearch(
         searchRepeatingPage,
@@ -75,6 +82,7 @@ export function usePipelinesRepeating({
         page === 'PIPELINES' && searchActive,
         repeating,
         enqueue,
+        reconciliationTick,
     );
     const repeatingSearchResults = search.result?.items;
     const seedRepeatingSearch = search.seedSource;
@@ -118,16 +126,7 @@ export function usePipelinesRepeating({
                 hasFreshRepeatingRef.current = true;
                 seedRepeatingSearch(result.repeating);
                 startTransition(() => {
-                    setRepeating((prev) =>
-                        replaceByIdStable(
-                            prev,
-                            mergeById(
-                                result.repeating,
-                                prev.filter((item) => pendingRepeatingTempIdsRef.current.includes(item.id)),
-                            ),
-                            jsonEqual,
-                        ),
-                    );
+                    setRepeating((prev) => replaceWithPendingItems(prev, result.repeating, pendingIdsRef.current));
                     setRepeatingPage(result.pagination.current_page);
                     setRepeatingHasNext(result.pagination.has_next);
                 });
@@ -142,7 +141,7 @@ export function usePipelinesRepeating({
         return () => {
             active = false;
         };
-    }, [page, enqueue, reconnectTick, filters.order, ownerId, ownerIdRef, seedRepeatingSearch]);
+    }, [page, enqueue, reconnectTick, reconciliationTick, filters.order, ownerId, ownerIdRef, seedRepeatingSearch]);
 
     const handleLoadMoreRepeating = async () => {
         if (!repeatingHasNext) return;
@@ -282,6 +281,7 @@ export function usePipelinesRepeating({
                         setRepeating((prev) => prev.filter((r) => r.id !== tempId));
                         clearPending(tempId);
                         if (ownerIdRef.current) void removeCachedRepeating(ownerIdRef.current, tempId);
+                        if (err instanceof PipelineConflict) return;
                         repeatingDialogServerErrors.captureFailure(err);
                         enqueue({
                             message: failureMessage(err, 'Failed to create repeating chaintask'),
@@ -326,7 +326,7 @@ export function usePipelinesRepeating({
             message: 'Chaintask will be discontinued',
             undo: true,
             onCommit: () => {
-                RepeatingService.discontinue(id).then(
+                return RepeatingService.discontinue(id).then(
                     () => clearPending(id),
                     (err) => {
                         restore();

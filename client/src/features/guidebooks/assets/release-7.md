@@ -13,7 +13,7 @@
 - The project doer picker appears when Doer Access is set to Whitelist or Blacklist.
 - Submenu commands use the same half-second delay as other menu commands.
 - Dialogs center within the usable screen area, accounting for the status bar.
-- Undo actions and messages each have their own toast stack.
+- Undo actions and messages each show one toast at a time with a badge for the number waiting.
 - The Repeating blueprint dialog groups rules in frequency tabs.
 - The Repeating blueprint list has room for seven rules before it scrolls.
 - File deletions run in a background queue.

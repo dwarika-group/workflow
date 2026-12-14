@@ -36,9 +36,9 @@ describe('toast channels', () => {
         expect(promoted[0]).toMatchObject({ key: 'one', enqueuedAt: 150 });
     });
 
-    it('reserves room for one full toast and every layer in a channel', () => {
+    it('reserves room for one toast regardless of how many are waiting in the channel', () => {
         expect(toastClearance(0, 64)).toBe(0);
         expect(toastClearance(1, 64)).toBe(64);
-        expect(toastClearance(60, 64)).toBe(418);
+        expect(toastClearance(60, 64)).toBe(64);
     });
 });

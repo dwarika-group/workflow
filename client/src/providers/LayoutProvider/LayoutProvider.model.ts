@@ -23,6 +23,7 @@ export function startFakeAppBarBusy(ms = 1000) {
 }
 
 export const BOTTOM_NAV_HEIGHT = 56;
+export const BOTTOM_NAV_BORDER_WIDTH = 1;
 export const BOTTOM_NAV_PADDING_MOBILE = 16;
 export const NAVIGATION_SAFE_AREA_INSET = 'var(--navigation-safe-area-inset, 0px)';
 export const EXTRA_MOBILE_NAVIGATION_INSET = `max(0px, ${NAVIGATION_SAFE_AREA_INSET} - ${BOTTOM_NAV_PADDING_MOBILE}px)`;

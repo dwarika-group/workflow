@@ -18,6 +18,7 @@ import { useFabBottom, useFabScroll, useInfiniteScroll, useLongPressHandlers } f
 import {
     NAVIGATION_SAFE_AREA_INSET,
     BOTTOM_NAV_PADDING_MOBILE,
+    BOTTOM_NAV_BORDER_WIDTH,
     EXTRA_MOBILE_NAVIGATION_INSET,
     FAB_GAP,
     FAB_GAP_MOBILE,
@@ -143,7 +144,7 @@ export function PageLayout({
                     elevation={0}
                     sx={{
                         flexShrink: 0,
-                        borderTop: `1px solid ${theme.palette.divider}`,
+                        borderTop: `${BOTTOM_NAV_BORDER_WIDTH}px solid ${theme.palette.divider}`,
                         bgcolor: 'background.paper',
                         pb: NAVIGATION_SAFE_AREA_INSET,
                         [TOUCH_DEVICE_MEDIA_QUERY]: {

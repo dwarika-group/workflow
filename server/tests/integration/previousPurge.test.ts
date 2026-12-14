@@ -1,3 +1,4 @@
+import { drainFileDeletions } from '../drainFileDeletions';
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import Module from 'node:module';
 import fs from 'node:fs';
@@ -179,6 +180,7 @@ describe('Previous (Purge)', () => {
         expect(utility).toMatchObject({ planned_at: null, completed_at: null });
         expect(current).toMatchObject({ planned_at: null, completed_at: null });
 
+        await drainFileDeletions();
         for (const [index, { id, filePath, data }] of metadata.entries()) {
             const affected = index >= 1 && index <= 3;
             const task = await prisma.chainlistRowTask.findUniqueOrThrow({
@@ -267,6 +269,7 @@ describe('Previous (Purge)', () => {
         expect(current!.planned_at).not.toBeNull();
         expect(await prisma.chainlistRow.count({ where: { row_task_id: row.tasks[0]!.id } })).toBe(1);
         expect(await prisma.chainlistRowTaskLink.findUnique({ where: { row_task_id: row.tasks[0]!.id } })).toBeNull();
+        await drainFileDeletions();
         expect(fs.existsSync(snapshot!.filePath)).toBe(false);
         expect(fs.existsSync(shared!.filePath)).toBe(true);
     });

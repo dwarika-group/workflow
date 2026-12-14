@@ -1,7 +1,7 @@
 import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
 import { useEmployeePresenceRegistry } from 'providers/EmployeeProvider/EmployeePresenceProvider';
 import dayjs from 'utils/dayjs';
-import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
+import { exactSearchField, matchesChecklistSearch, searchKeywords } from 'utils/searchKeywords';
 import { compareEmployeesByDepartmentAndName } from 'utils/employeeOrder';
 import { useState, useMemo, useRef, useEffect, startTransition } from 'react';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -75,57 +75,42 @@ export function useEmployeeLayoutViewModel() {
 
     const presence = useEmployeePresenceRegistry();
     const displayItems = useMemo(() => {
-        const normalized = query.trim().toLowerCase();
-        const duration =
-            normalized.match(
-                /\bsince\s+(\d+\s+(?:seconds?|minutes?|hours?|days?|weeks?|fortnights?|months?|years?|decades?))\b/,
-            ) ??
-            normalized.match(
-                /^"?(\d+\s+(?:seconds?|minutes?|hours?|days?|weeks?|fortnights?|months?|years?|decades?))"?$/,
-            );
-        const durationLabel = duration?.[1]?.replace(/\s+/g, ' ');
-        const withoutDuration = duration ? normalized.replace(duration[0], '') : normalized;
-        const count = withoutDuration.match(
-            /\b(?:permission count|permissions?)\s*[:=]?\s*(\d+)\b|\b(\d+)\s+permissions?\b/,
-        );
-        const terms = searchKeywords(count ? withoutDuration.replace(count[0], '') : withoutDuration);
-        const genderTerms = terms.filter((term) => term === 'male' || term === 'female');
-        const keywords = terms.filter((term) => !genderTerms.some((gender) => gender === term));
+        const terms = searchKeywords(query);
         const compare = (a: Employee, b: Employee) =>
             compareEmployeesByDepartmentAndName(a, b) * (filters.order === 'OLDEST' ? -1 : 1);
         return items
             .filter((employee) => !!employee.is_deleted === (tab === 'INACTIVE'))
             .filter((employee) => {
                 const birth = employee.birth_date ? dayjs(employee.birth_date) : null;
-                if (count && employee.permissions.length !== Number(count[1] ?? count[2])) return false;
-                if (genderTerms.some((term) => employee.gender?.toLowerCase() !== term)) return false;
                 const presenceLabel = presence.get(employee.id)?.label ?? 'Offline';
-                if (durationLabel && presenceLabel.toLowerCase() !== `offline: since ${durationLabel}`) return false;
-                return matchesSearch(
-                    keywords,
-                    employee.name,
-                    employee.email,
-                    employee.phone,
-                    employee.designation,
-                    employee.department,
-                    employee.gender,
-                    employee.qualification,
-                    employee.nationality?.replaceAll('_', ' '),
-                    employee.religion?.replaceAll('_', ' '),
-                    employee.marital_status,
-                    employee.blood_group?.replace('_POS', '+').replace('_NEG', '-'),
-                    employee.birth_date,
-                    birth?.format('dddd MMMM D YYYY'),
-                    birth?.format('M'),
-                    birth?.format('DD/MM/YYYY'),
-                    employee.registered_on?.slice(0, 4),
-                    employee.start_time,
-                    `working hours ${employee.working_hours} hours`,
-                    `break duration ${employee.break_duration} minutes`,
-                    `${employee.permissions.length} permissions`,
-                    `permission count ${employee.permissions.length}`,
-                    employee.permissions.map(({ module, type }) => `${module} ${type}`),
-                    presenceLabel,
+                return matchesChecklistSearch(
+                    terms,
+                    [
+                        employee.name,
+                        employee.email,
+                        employee.phone,
+                        employee.designation,
+                        employee.department,
+                        employee.gender && exactSearchField(employee.gender),
+                        employee.qualification,
+                        employee.nationality?.replaceAll('_', ' '),
+                        employee.religion?.replaceAll('_', ' '),
+                        employee.marital_status,
+                        employee.blood_group?.replace('_POS', '+').replace('_NEG', '-'),
+                        employee.birth_date,
+                        birth?.format('dddd MMMM D YYYY'),
+                        birth?.format('M'),
+                        birth?.format('DD/MM/YYYY'),
+                        employee.registered_on?.slice(0, 4),
+                        employee.start_time,
+                        `working hours ${employee.working_hours} hours`,
+                        `break duration ${employee.break_duration} minutes`,
+                        `${employee.permissions.length} permissions`,
+                        `permission count ${employee.permissions.length}`,
+                        employee.permissions.map(({ module, type }) => `${module} ${type}`),
+                        presenceLabel,
+                    ],
+                    'any',
                 );
             })
             .sort(compare);

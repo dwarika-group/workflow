@@ -83,7 +83,6 @@ export const ContentCard = memo(
             contentLayout,
             contentSx,
             actions,
-            headerAction,
             id,
             leading,
             primaryText,
@@ -162,7 +161,7 @@ export const ContentCard = memo(
                         ...(Array.isArray(contentSx) ? contentSx : contentSx ? [contentSx] : []),
                     ]}
                 >
-                    {!!(leading || primaryText || secondaryText || onMenuOpen || headerAction || trailingBadge) && (
+                    {!!(leading || primaryText || secondaryText || onMenuOpen || trailingBadge) && (
                         <Box
                             sx={{
                                 display: 'flex',
@@ -213,8 +212,7 @@ export const ContentCard = memo(
                                     <MoreVertIcon fontSize="inherit" />
                                 </TooltipButton>
                             ) : (
-                                (headerAction ??
-                                (trailingBadge && <Avatar sx={AVATAR_SX}>{trailingBadge.label}</Avatar>))
+                                trailingBadge && <Avatar sx={AVATAR_SX}>{trailingBadge.label}</Avatar>
                             )}
                         </Box>
                     )}

@@ -13,7 +13,7 @@ Each card uses its module's icon. Checklist sources include the doer's name, for
 - the **source**, on the first line. It tells you where the task comes from;
 - the **task name**, on the second line. A Chainlist entry shows the row number before the step name, such as **#31/Step 2: Check receipt**;
 - a chip with the date it is planned for;
-- a status chip, **Pending** or **Delayed**.
+- a status chip showing **Pending**, **Delayed**, or **Completed**.
 
 | Source | Counted under | Meaning |
 | --- | --- | --- |
@@ -30,14 +30,15 @@ For example, a chainlist step in the Onboarding blueprint, for the project Acme 
 | --- | --- |
 | Pending | Not done yet. This includes tasks that are already overdue. |
 | Delayed | Done, but after its deadline. A checklist task completed after its date, or a chainlist step completed after its planned time. |
+| Completed | Done on time. These tasks appear only in search results. |
 
 The list:
 
 - Use the sort control in the search bar to switch between newest and oldest planned dates.
 - A previously loaded first page for the same employee and report period can appear while the latest results load. More entries load as you scroll.
-- A badge on the tab counts the entries loaded so far.
+- In the regular list, a badge on the tab counts the entries loaded so far.
 - When there is nothing pending or delayed, the tab shows **Disputed tasks will appear here**.
 
 ## 5.2 Searching Disputes
 
-Search names, checklist sources, Chainlist serial and step numbers, status, or the planned date. A year such as **2026** matches entries within the report period. The search requires every term to match. Use double quotes to keep a phrase together, such as **"john doe" pending**. Scroll to load more results. The sort control applies to the regular list and search results.
+Search names, checklist sources, Chainlist serial and step numbers, status, or the planned date. A year such as **2026** matches entries within the report period. The search requires every term to match. Use double quotes to keep a phrase together, such as **"john doe" pending**. Scroll to load more results. The sort control applies to the regular list and search results. Search also includes on-time tasks with a **Completed** chip. The Disputes tab hides its count badge while search results are shown.

@@ -73,7 +73,10 @@ export const uploadAvatar = async (file: UploadedFile, employeeId: string): Prom
 
 export const queueAvatarDeletion = async (employeeId: string, url: string): Promise<void> => {
     const filename = parseFilename(url, 'webp');
-    await enqueueFileDeletions([employeeFile(employeeId, 'avatar', filename), employeeFile(employeeId, 'photo', filename)]);
+    await enqueueFileDeletions([
+        employeeFile(employeeId, 'avatar', filename),
+        employeeFile(employeeId, 'photo', filename),
+    ]);
 };
 
 const buildRecordUrl = (employeeId: string, filename: string): string =>

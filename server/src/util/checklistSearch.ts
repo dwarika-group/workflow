@@ -9,15 +9,19 @@ const exactMatch = Symbol('search exact match');
 
 export const exactSearchField = (value: string) => ({ [exactMatch]: value.toLowerCase() });
 
-export const matchesChecklistSearch = (terms: readonly string[], fields: readonly unknown[]) => {
+export const matchesChecklistSearch = (
+    terms: readonly string[],
+    fields: readonly unknown[],
+    match: 'all' | 'any' = 'all',
+) => {
     const searchable = fields.flat(Infinity).filter((field) => field != null);
-    return terms.every((term) =>
+    const matchesTerm = (term: string) =>
         searchable.some((field) =>
             typeof field === 'object' && field !== null && exactMatch in field
                 ? field[exactMatch] === term
                 : String(field).toLowerCase().includes(term),
-        ),
-    );
+        );
+    return terms.length === 0 || (match === 'any' ? terms.some(matchesTerm) : terms.every(matchesTerm));
 };
 
 export const indexSearchFields = (fields: readonly unknown[]) => {

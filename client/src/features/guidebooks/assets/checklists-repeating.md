@@ -240,7 +240,7 @@ The **Repeating blueprint** dialog shows all your active repeating task rules. Y
 The dialog opens on **Daily**. Choose another frequency tab to see its rules. Scroll the tab bar to reach more frequencies on a narrow screen.
 
 - The dialog loads all seven frequencies together. Switching tabs uses the rules already loaded.
-- Rules for the selected frequency appear in start-date order. The task box shows up to seven rows before scrolling.
+- Rules for the selected frequency appear in start-date order. The task box has room for seven rows on taller screens and scrolls on shorter screens or when there are more rules.
 - An empty tab shows “No repeating tasks.”
 
 Tap **Close** to leave the dialog.

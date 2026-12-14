@@ -471,12 +471,6 @@ export const queueSignal = {
     },
 };
 
-export function useToastCount(): number {
-    const [count, setCount] = useState(() => queueSignal.get());
-    useEffect(() => queueSignal.subscribe(setCount), []);
-    return count;
-}
-
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 interface EndpointDef {

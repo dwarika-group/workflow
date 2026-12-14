@@ -1,3 +1,4 @@
+import { drainFileDeletions } from '../drainFileDeletions';
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -16,7 +17,7 @@ afterEach(async () => {
     }
 });
 
-describe('updating an employee\'s record list', () => {
+describe("updating an employee's record list", () => {
     it('deletes the file of a record removed via the bulk records write', async () => {
         const rnd = Date.now().toString(36);
         const employee = await prisma.employee.create({
@@ -60,8 +61,14 @@ describe('updating an employee\'s record list', () => {
             select: { id: true },
         });
 
-        await updateEmployee(employee.id, { records: [{ id: kept.id, name: kept.name, number: kept.number }] } as never, true);
+        await updateEmployee(
+            employee.id,
+            { records: [{ id: kept.id, name: kept.name, number: kept.number }] } as never,
+            true,
+        );
 
+        expect(fs.existsSync(filePath)).toBe(true);
+        await drainFileDeletions();
         expect(fs.existsSync(filePath)).toBe(false);
         const removedRow = await prisma.employeeRecord.findUnique({ where: { id: removed.id } });
         expect(removedRow).toBeNull();

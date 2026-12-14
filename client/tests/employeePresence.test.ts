@@ -1,3 +1,4 @@
+import { matchesChecklistSearch, searchKeywords } from 'utils/searchKeywords';
 import { describe, expect, it } from 'vitest';
 import {
     applyEmployeeActivities,
@@ -153,4 +154,13 @@ describe('central employee activity updates', () => {
         expect(applyEmployeeActivities(current, [{ id: 'a', activity: presence('ONLINE') }])).toBe(current);
         expect(applyEmployeeActivities(current, [{ id: 'a', activity: { ...current[0]!.activity! } }])).toBe(current);
     });
+});
+
+it('matches either status in an employee search and keeps a quoted phrase together', () => {
+    const match = (query: string, label: string) => matchesChecklistSearch(searchKeywords(query), [label], 'any');
+    expect(match('online idle', 'Online')).toBe(true);
+    expect(match('online idle', 'Idle')).toBe(true);
+    expect(match('online idle', 'Offline: since 5 days')).toBe(false);
+    expect(match('"online idle"', 'Online')).toBe(false);
+    expect(match('"5 days" idle', 'Offline: since 5 days')).toBe(true);
 });

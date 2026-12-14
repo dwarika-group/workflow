@@ -31,21 +31,21 @@ const guides: GuideDefinition[] = [
         type: 'basics',
     },
     {
-        key: 'tips',
-        title: 'Tips',
-        description:
-            'Clear cached files in Chrome while keeping your sign-in and site data, and change the display theme on Android.',
-        date: '14-12-2026',
-        file: 'tips.md',
-        type: 'basics',
-    },
-    {
         key: 'engineering',
         title: 'Engineering',
         description:
             'Explore how the client, API and storage work together through caching, background jobs and live updates.',
         date: '14-12-2026',
         file: 'engineering.md',
+        type: 'basics',
+    },
+    {
+        key: 'tips',
+        title: 'Tips',
+        description:
+            'Clear cached files in Chrome while keeping your sign-in and site data, and change the display theme on Android.',
+        date: '14-12-2026',
+        file: 'tips.md',
         type: 'basics',
     },
     {
@@ -80,7 +80,7 @@ const guides: GuideDefinition[] = [
         title: 'Performance',
         description:
             'Review an employee’s score and attendance. See received and delegated tasks, spot late work and record any discredits.',
-        date: '04-12-2026',
+        date: '14-12-2026',
         type: 'others',
         permission: 'PERFORMANCE',
     },
@@ -98,7 +98,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Add employees and manage their profiles, documents and permissions. See who is online and update account access as needed.',
-        date: '04-12-2026',
+        date: '14-12-2026',
         type: 'others',
         permission: 'EMPLOYEES',
     },
@@ -127,7 +127,7 @@ const guides: GuideDefinition[] = [
             'Submit project forms from Chainlists, manage form access from Pipelines, and find completed steps in Workspace search.',
         date: '19-12-2026',
         file: 'release-7.md',
-        changes: 38,
+        changes: 47,
         type: 'changelog',
     },
     {

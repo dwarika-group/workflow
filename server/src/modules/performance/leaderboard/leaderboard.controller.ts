@@ -10,7 +10,7 @@ export const rankLeaderboard = (rows: Awaited<ReturnType<typeof listLeaderboard>
             !previous ||
             BigInt(numerator) * BigInt(previous.denominator) !== BigInt(previous.numerator) * BigInt(denominator)
         ) {
-            rank = index + 1;
+            rank += 1;
         }
         return { employee_id, rank, rankScore };
     });

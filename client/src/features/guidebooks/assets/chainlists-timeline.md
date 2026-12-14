@@ -34,7 +34,7 @@ To open a project:
 Good to know:
 
 - Each Timeline tab shows one project at a time.
-- Open the empty Timeline tab and tap **+** to choose another project. To replace the project in the current tab, use **Select project** in its options menu (Chapter 7).
+- Open the empty Timeline tab and tap **+** to choose another project. To replace the project in the current tab, use **Select Project** in its options menu (Chapter 7).
 - A project that is already open in another Timeline tab is not offered again.
 - The app remembers the last project you viewed in each Timeline tab.
 - Opening a populated Timeline closes the main menu and Note drawer. Returning to Workspace or an empty Timeline restores them if you did not manually change either drawer.
@@ -272,13 +272,13 @@ Most actions in Chainlists do not reach the server straight away. The app shows 
 | Editing remarks                           | "Remarks will be updated"                                                   |
 | Uploading files                           | "Files will be uploaded"                                                    |
 | Choosing a doer, distributing or skipping | "Doer will be assigned" / "Doers will be assigned" / "Step will be skipped" |
-| Submitting with **Form submit**           | "Form will be submitted"                                                    |
+| Submitting with **Form Submit**           | "Form will be submitted"                                                    |
 | Removing an entry                         | "Entry will be deleted"                                                     |
 | Removing a photo or document              | "Photo will be removed" / "Document will be removed"                        |
 
 You have a **30-second undo window**.
 
-- Tap **Undo** and the change is reverted. For **Form submit**, the dialog reopens with what you entered, so nothing is lost.
+- Tap **Undo** and the change is reverted. For **Form Submit**, the dialog reopens with what you entered, so nothing is lost.
 - If you have moved to another module by then, the app brings you back to Chainlists first.
 - Or do nothing. The change is sent when the window closes.
 - Other people see the change only after it is sent.
@@ -340,29 +340,29 @@ Which tabs you see:
 | Write access    | A tab for every blueprint in the chain                                                                                                                                         |
 | No write access | Every tab, if you are a doer on at least one step anywhere in the chain. This is true even for blueprints you are not a doer on. If you are not a doer anywhere, you see none. |
 
-A linked blueprint whose Link step has **Independent Form** on has its own submission form. **Form submit** is also available on that tab (Chapter 7). Its **Serial Number** field connects the response to a parent row. If that blueprint also has its own project, the main form for that project continues to assign serial numbers automatically.
+A linked blueprint whose Link step has **Independent Form** on has its own submission form. **Form Submit** is also available on that tab (Chapter 7). Its **Serial Number** field connects the response to a parent row. If that blueprint also has its own project, the main form for that project continues to assign serial numbers automatically.
 
 # Chapter 7 — Starting a New Submission
 
 Open the options menu on the project card. What you see depends on your access and on the blueprint tab you are on.
 
-- **Select project** — always available. It switches to a different project (Chapter 2).
-- **Form submit** — starts a new timeline row. You can open it if you are a step doer in the project’s blueprint family or have Chainlists write access. Project access and the form’s response settings also apply.
+- **Select Project** — always available. It switches to a different project (Chapter 2).
+- **Form Submit** — starts a new timeline row. You can open it if you are a step doer in the project’s blueprint family or have Chainlists write access. Project access and the form’s response settings also apply.
     - It is available only on the project's main blueprint tab. The exception is a linked blueprint's tab whose Link step has **Independent Form** on. That blueprint then has its own form.
     - **Accept Internal Responses** controls whether the dialog displays the form and accepts a submission. When responses are off, the dialog shows “Form is not accepting responses.” The same rule applies from Timeline, Feedbacks and step links.
-    - It is available on the same tabs as **Form submit**.
+    - It is available on the same tabs as **Form Submit**.
     - You need write access to Chainlists, or you must be a doer on at least one step anywhere in the project's chain.
     - It is greyed out while a change you just saved is still in its undo window (4.1).
-- **Close project** — closes the project on this Timeline tab. If you have several tabs open, the tab is removed. Otherwise it returns to the empty state, where the **+** button picks another project. Always available.
+- **Close Project** — closes the project on this Timeline tab. If you have several tabs open, the tab is removed. Otherwise it returns to the empty state, where the **+** button picks another project. Always available.
 
-The same fields appear in **Form submit**, on the public link and in the Pipelines preview. In-app attachments upload after Undo ends. Undo reopens the draft with the selected files. If your organization has set up **Feedbacks**, open it from the main menu below **Guidebooks**. It uses the same form dialog. An open form updates when its fields, password or access settings change.
+The same fields appear in **Form Submit**, on the public link and in the Pipelines preview. In-app attachments upload after Undo ends. Undo reopens the draft with the selected files. If your organization has set up **Feedbacks**, open it from the main menu below **Guidebooks**. It uses the same form dialog. An open form updates when its fields, password or access settings change.
 
 - Number fields accept whole numbers by default. A Blueprint number field with **Decimal** on also accepts decimal values.
 - Text answers can be up to 100 characters. The Blueprint sets each field's minimum and maximum, and its **Required** and pattern rules still apply.
 
 Photos and documents stay on your device until you submit.
 
-After you confirm **Form submit**:
+After you confirm **Form Submit**:
 
 - The new row appears in the timeline at once, while the undo toast "Form will be submitted" counts down (4.1).
 - If the server refuses the submission, the row disappears again. A toast gives the reason, and the form reopens with your answers still filled in.
@@ -384,7 +384,7 @@ A project can hold at most **100,000 entries per blueprint**.
 
 - The count is kept separately for each blueprint in the chain. A project with two linked blueprints can hold 100,000 entries of each.
 - Once a blueprint is full, every way of adding to it is refused. These are:
-    - **Form submit**;
+    - **Form Submit**;
     - the public form page and its endpoint;
     - repeating schedules;
     - a Link step creating its linked entry;
@@ -394,7 +394,7 @@ What you see depends on where it happens:
 
 | Where                                                            | What you see                                                                                                                                                                                                                                                           |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Form submit**                                                  | The new row disappears again. A toast shows "Blueprint entry limit reached." The form reopens with your answers kept.                                                                                                                                                  |
+| **Form Submit**                                                  | The new row disappears again. A toast shows "Blueprint entry limit reached." The form reopens with your answers kept.                                                                                                                                                  |
 | **Public form page**                                             | The form is replaced by an error with that same message. The form comes back on its own if entries are removed. Anything posting to the endpoint gets the same message back.                                                                                           |
 | **Resolving a step** that would add an entry to a full blueprint | This covers a Link step's linked entry and a Restart (Duplicate). The step is not resolved. It keeps its previous state, and a toast gives the reason. In Workspace, the card returns with the same toast. Remove entries from the full blueprint (3.4) and try again. |
 | **Repeating schedules**                                          | A schedule cannot add entries to a full blueprint. Its daily check skips it until there is room.                                                                                                                                                                       |
@@ -424,7 +424,7 @@ More about how it behaves:
 
 - Switching it off replaces the form with the "not accepting responses" message straight away. Switching it back on brings the form back with what was already typed.
 - If the connection drops for a moment, the page catches up on everything it missed as soon as it reconnects.
-- Submitting creates a new timeline entry for that project, exactly as if you had used **Form submit** yourself.
+- Submitting creates a new timeline entry for that project, exactly as if you had used **Form Submit** yourself.
 - When done, it shows a confirmation: "Submitted", then "Thank you, your request #N has been recorded."
 
 What visitors see when the form is not available:

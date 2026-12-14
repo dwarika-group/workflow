@@ -56,7 +56,11 @@ return jobs
 export const claimFileDeletions = async (now = Date.now()): Promise<FileDeletionJob[]> => {
     const leaseUntil = now + LEASE_MS;
     const members = (await redis.eval(CLAIM, 1, QUEUE, now, leaseUntil, BATCH_SIZE)) as string[];
-    return members.map((member) => ({ ...(JSON.parse(member) as FileDeletion), member, leaseUntil }) as FileDeletionJob);
+    return members.map((member) => ({
+        ...(JSON.parse(member) as Omit<FileDeletionJob, 'member' | 'leaseUntil'>),
+        member,
+        leaseUntil,
+    }));
 };
 
 const SETTLE = `

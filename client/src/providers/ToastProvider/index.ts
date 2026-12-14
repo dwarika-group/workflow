@@ -1,1 +1,1 @@
-export { ToastProvider, ToastViewport, useToastContext, useHeldModules } from './ToastProvider';
+export { ToastProvider, ToastViewport, useToastStackClearance, useToastContext, useHeldModules } from './ToastProvider';

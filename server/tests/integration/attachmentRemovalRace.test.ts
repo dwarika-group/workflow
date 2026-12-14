@@ -1,3 +1,4 @@
+import { drainFileDeletions } from '../drainFileDeletions';
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -63,6 +64,8 @@ describe('removing several files at once', () => {
         expect(results.map((r) => r.status)).toEqual(urls.map(() => 'fulfilled'));
         const task = await prisma.chainlistRowTask.findUniqueOrThrow({ where: { id: taskId } });
         expect(task.attachments).toEqual([]);
+        expect(stored.every(({ file }) => fs.existsSync(file))).toBe(true);
+        await drainFileDeletions();
         expect(stored.filter(({ file }) => fs.existsSync(file))).toEqual([]);
     });
 
@@ -91,6 +94,8 @@ describe('removing several files at once', () => {
         expect(results.map((r) => r.status)).toEqual(urls.map(() => 'fulfilled'));
         const saved = await prisma.chainlistRow.findUniqueOrThrow({ where: { id: row.id } });
         expect(saved.form_data).toEqual([{ type: 'photos', label: 'Photos', data: [] }]);
+        expect(stored.every(({ file }) => fs.existsSync(file))).toBe(true);
+        await drainFileDeletions();
         expect(stored.filter(({ file }) => fs.existsSync(file))).toEqual([]);
     });
 

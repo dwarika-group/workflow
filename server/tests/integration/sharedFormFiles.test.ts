@@ -1,16 +1,18 @@
+import { drainFileDeletions } from '../drainFileDeletions';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { prisma } from 'config/database.config';
 import { removeFormAttachment } from 'modules/chainlists/chainlists.service';
-import { deleteAllChainlistFiles } from 'util/storage.util';
+import { queueChainlistFileDeletions } from 'util/storage.util';
 import { removeRow } from 'modules/chainlists/timeline/timeline.service';
 import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
 
 const deleted = vi.hoisted(() => [] as string[]);
 
-vi.mock('util/file.util', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('util/file.util')>()),
-    deleteStoredFile: async (file: { key: string }) => {
-        deleted.push(file.key);
+vi.mock('config/storage.config', () => ({
+    blob: {
+        del: async (key: string) => {
+            deleted.push(key);
+        },
     },
 }));
 
@@ -46,9 +48,11 @@ describe('form files shared by linked entries', () => {
         const child = await entry(2);
 
         await removeRow(child.id);
+        await drainFileDeletions();
         expect(deleted).not.toContain(key);
 
         await removeRow(parent.id);
+        await drainFileDeletions();
         expect(deleted).toContain(key);
     });
 
@@ -69,10 +73,12 @@ describe('form files shared by linked entries', () => {
             [{ label: 'Photos', type: 'photos', data: [] }],
         ]);
         expect((await prisma.chainlistRow.findUniqueOrThrow({ where: { id: reference.id } })).form_data).toEqual(form);
+        await drainFileDeletions();
         expect(deleted).not.toContain(key);
 
         await expect(removeFormAttachment(project.id, blueprint.id, 'photo', name)).resolves.toEqual([]);
         await removeFormAttachment(other.id, blueprint.id, 'photo', name);
+        await drainFileDeletions();
         expect(deleted).toContain(key);
     });
 
@@ -97,15 +103,17 @@ describe('form files shared by linked entries', () => {
             },
         });
 
-        await deleteAllChainlistFiles('form', [photoUrl(project.id, blueprint.id, name)]);
+        await queueChainlistFileDeletions('form', [photoUrl(project.id, blueprint.id, name)]);
+        await drainFileDeletions();
         expect(deleted).not.toContain(key);
     });
 
     it('deletes a photo nobody uses any more', async () => {
         const { project, blueprint, name, key } = await setup('unused file');
 
-        await deleteAllChainlistFiles('form', [photoUrl(project.id, blueprint.id, name)]);
+        await queueChainlistFileDeletions('form', [photoUrl(project.id, blueprint.id, name)]);
 
+        await drainFileDeletions();
         expect(deleted).toContain(key);
     });
 });

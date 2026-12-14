@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AVAILABILITY_MESSAGES, queueSignal } from 'services/apiClient';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { ModuleId } from 'routes/NavigationContext';
-import { TOAST_DELAY_MS, TOAST_EXIT_MS, VISIBLE_TOASTS } from './ToastStack.model';
+import { TOAST_DELAY_MS, TOAST_EXIT_MS } from './ToastStack.model';
 import { appendToast, heldModulesOf, removeToast, restoreDestination } from './ToastProvider.model';
 import type { EnqueueOptions, InternalItem } from './ToastProvider.types';
 
@@ -79,7 +79,8 @@ export function useToastViewModel() {
             const item = queueRef.current[index];
             const pending = timersRef.current.get(key);
             if (pending !== undefined) clearTimeout(pending);
-            if (action === 'dismiss' && (item.commitOnDismiss || index >= VISIBLE_TOASTS)) {
+            const isActive = queueRef.current.find((entry) => entry.undo === item.undo)?.key === key;
+            if (action === 'dismiss' && (item.commitOnDismiss || !isActive)) {
                 commitItem(key);
                 return;
             }

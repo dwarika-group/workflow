@@ -18,12 +18,12 @@ import type { TaskPoint, TaskRow } from './TimelineView.types';
 
 export const CHANGE_PROJECT_ITEM: OptionMenuItem = {
     id: 'select-project',
-    label: 'Select project',
+    label: 'Select Project',
     icon: AddIcon,
 };
 export const CLOSE_PROJECT_ITEM: OptionMenuItem = {
     id: 'close-project',
-    label: 'Close project',
+    label: 'Close Project',
     icon: CloseIcon,
     color: 'error' as const,
 };

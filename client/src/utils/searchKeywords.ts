@@ -3,6 +3,7 @@ import { matchesChecklistSearch } from '@shared/checklist-search';
 export {
     checklistSearchKeywords,
     checklistSearchKeywords as searchKeywords,
+    exactSearchField,
     matchesChecklistSearch,
 } from '@shared/checklist-search';
 

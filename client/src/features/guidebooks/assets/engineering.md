@@ -10,7 +10,7 @@ The app has four core tiers for everyday records. Counting the file bucket as a 
 | --- | --- |
 | **Client** | The progressive web app built with React that you can open in a browser or install on your home screen. It shows forms and lists, remembers preferences, and uses IndexedDB for saved records and queued actions. Firebase Hosting serves the web app. |
 | **Server** | The Node.js and Express API on Fly.io. It checks who is making a request, applies the business rules, and returns the result. It also runs background jobs. |
-| **Redis** | A fast store the server uses for cached lists and reports, session state, rate limits, and the notification queue. |
+| **Redis** | A fast store the server uses for cached lists and reports, session state, rate limits, and queues for notifications and file deletions. |
 | **PostgreSQL** | The database on Neon. It keeps durable records such as tasks, employees, attendance punches, and daily Leaderboard points. The server uses Prisma to query it and migrations to change its structure. |
 | **Object storage** | Upstash Blob stores uploaded files such as form attachments and profile photos. The database keeps the information that connects a file to its record. The API checks access when serving protected files. |
 
@@ -41,7 +41,7 @@ The backend is also feature-based. For example, Checklists has separate Unplanne
 
 The client can apply a pending change locally before sending it. PostgreSQL transactions let related writes succeed or roll back together. After a successful write, the server invalidates affected caches and uses **Socket.IO** to notify connected clients. Checklists, Chainlists, and Pipelines scope those notifications using the same module access and record visibility rules as their APIs.
 
-Background workers run scheduled and batch work outside the request path. A Redis-backed queue also separates notification delivery from the writes that produce it.
+Background workers run scheduled and batch work outside the request path. Redis-backed queues separate notification delivery and physical file deletion from the writes that schedule them. The deletion worker retries storage errors and checks whether another form still references an attachment before removing it.
 
 ---
 

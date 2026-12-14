@@ -216,13 +216,7 @@ function matchPublicFormRoute(pathname: string): PublicFormRoute | null {
 
 const publicFormRoute = matchPublicFormRoute(window.location.pathname);
 
-const installedAppleApp =
-    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
-    (window.matchMedia('(display-mode: standalone)').matches &&
-        (/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)));
-
-if (!publicFormRoute && (/Android/i.test(navigator.userAgent) || installedAppleApp)) {
+if (!publicFormRoute && /Android/i.test(navigator.userAgent)) {
     const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
     if (viewport) viewport.content += ', viewport-fit=cover';
     document.documentElement.style.setProperty('--navigation-safe-area-inset', 'env(safe-area-inset-bottom, 0px)');

@@ -1,3 +1,4 @@
+import { drainFileDeletions } from '../drainFileDeletions';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomInt } from 'node:crypto';
@@ -179,6 +180,7 @@ describe('Forward Uploads on a Link step', () => {
                 row_task_id: null,
                 form_data: child.form_data,
             });
+            await drainFileDeletions();
             await expect(fs.access(replacementFile.path)).rejects.toMatchObject({ code: 'ENOENT' });
             await expect(fs.access(document.file)).rejects.toMatchObject({ code: 'ENOENT' });
             const copiedPhoto = resolveChainlistFile('form', 'photo', parseChainlistFilename(childPhotoUrl!));
@@ -192,6 +194,7 @@ describe('Forward Uploads on a Link step', () => {
                 parseChainlistFilename(childPhotoUrl!),
             );
             expect(formAttachmentUrls(updated!.form_data)).toEqual([inheritedUrl, childDocumentUrl]);
+            await drainFileDeletions();
             await expect(fs.access(copiedPhoto.path)).rejects.toMatchObject({ code: 'ENOENT' });
             expect(await fs.readFile(inherited.file, 'utf8')).toBe('start form photo');
         },
@@ -222,6 +225,7 @@ describe('Forward Uploads on a Link step', () => {
         expect(await prisma.chainlistRowTask.findUnique({ where: { id: action.id } })).toMatchObject({
             completed_at: null,
         });
+        await drainFileDeletions();
         expect((await fs.readdir(formDir)).sort()).toEqual(before);
     });
 

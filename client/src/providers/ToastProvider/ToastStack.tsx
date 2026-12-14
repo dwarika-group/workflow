@@ -15,11 +15,11 @@ import {
     MOBILE_TOAST_HEIGHT,
 } from 'providers/LayoutProvider/LayoutProvider.model';
 import {
-    MAX_STACK_LAYERS,
+    getToastChannels,
+    toastClearance,
     TOAST_DELAY_MS,
     TOAST_EXIT_MS,
     TOAST_LAYER_HEIGHT,
-    VISIBLE_TOASTS,
 } from './ToastStack.model';
 import type { QueueItem, ToastStackProps } from './ToastStack.types';
 
@@ -99,12 +99,14 @@ function ToastCard({
 }
 
 export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps) {
-    const overflow = queue.slice(VISIBLE_TOASTS, VISIBLE_TOASTS + MAX_STACK_LAYERS);
+    const [undo, messages] = getToastChannels(queue);
 
     return (
         <>
-            {queue.slice(0, VISIBLE_TOASTS).map((item, index) => {
-                const isExiting = exitingKeys.has(item.key);
+            {[undo, messages].map(([item, ...waiting], index) => {
+                if (!item) return null;
+                const mobileOffset = index === 0 ? 0 : toastClearance(undo.length, MOBILE_TOAST_HEIGHT);
+                const desktopOffset = index === 0 ? 0 : toastClearance(undo.length, DESKTOP_TOAST_HEIGHT);
                 return (
                     <Snackbar
                         key={item.key}
@@ -119,31 +121,30 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                             left: { xs: FAB_GAP_MOBILE, md: FAB_GAP },
                             right: { xs: FAB_GAP_MOBILE, md: 'auto' },
                             bottom: {
-                                xs: `calc(${BOTTOM_NAV_HEIGHT + BOTTOM_NAV_PADDING_MOBILE + FAB_GAP_MOBILE + index * MOBILE_TOAST_HEIGHT}px + ${EXTRA_MOBILE_NAVIGATION_INSET}) !important`,
-                                md: `calc(${FAB_GAP + index * DESKTOP_TOAST_HEIGHT}px + ${NAVIGATION_SAFE_AREA_INSET}) !important`,
+                                xs: `calc(${BOTTOM_NAV_HEIGHT + BOTTOM_NAV_PADDING_MOBILE + FAB_GAP_MOBILE + mobileOffset}px + ${EXTRA_MOBILE_NAVIGATION_INSET}) !important`,
+                                md: `calc(${FAB_GAP + desktopOffset}px + ${NAVIGATION_SAFE_AREA_INSET}) !important`,
                             },
                         }}
                     >
                         <Box sx={{ position: 'relative', isolation: 'isolate', width: { xs: '100%', md: 'auto' } }}>
-                            <ToastCard item={item} isExiting={isExiting} onStartExit={onStartExit} />
-                            {index === VISIBLE_TOASTS - 1 &&
-                                overflow.map((waitingItem, layerIndex) => (
-                                    <Box
-                                        key={waitingItem.key}
-                                        inert
-                                        aria-hidden
-                                        sx={{
-                                            position: 'absolute',
-                                            insetInline: 0,
-                                            top: -(layerIndex + 1) * TOAST_LAYER_HEIGHT,
-                                            bottom: (layerIndex + 1) * TOAST_LAYER_HEIGHT,
-                                            zIndex: -(layerIndex + 1),
-                                            pointerEvents: 'none',
-                                        }}
-                                    >
-                                        <ToastCard item={waitingItem} />
-                                    </Box>
-                                ))}
+                            <ToastCard item={item} isExiting={exitingKeys.has(item.key)} onStartExit={onStartExit} />
+                            {waiting.map((waitingItem, layerIndex) => (
+                                <Box
+                                    key={waitingItem.key}
+                                    inert
+                                    aria-hidden
+                                    sx={{
+                                        position: 'absolute',
+                                        insetInline: 0,
+                                        top: -(layerIndex + 1) * TOAST_LAYER_HEIGHT,
+                                        bottom: (layerIndex + 1) * TOAST_LAYER_HEIGHT,
+                                        zIndex: -(layerIndex + 1),
+                                        pointerEvents: 'none',
+                                    }}
+                                >
+                                    <ToastCard item={waitingItem} />
+                                </Box>
+                            ))}
                         </Box>
                     </Snackbar>
                 );

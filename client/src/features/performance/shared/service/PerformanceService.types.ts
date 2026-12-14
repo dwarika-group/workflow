@@ -46,7 +46,7 @@ export interface DiscreditItem {
     timestamp: string;
 }
 
-export type DisputeStatus = 'PENDING' | 'DELAYED';
+export type DisputeStatus = 'PENDING' | 'DELAYED' | 'COMPLETED';
 
 export interface DisputeItem {
     id: string;

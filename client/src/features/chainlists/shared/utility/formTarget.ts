@@ -22,3 +22,6 @@ export function parseFormTarget(value: string | undefined, expectedOrigin?: stri
 export function parseStepFormTarget(value: string) {
     return STEP_FORM_URL.test(value) ? parseFormTarget(value, window.location.origin) : null;
 }
+
+export const publicFormLink = (projectId: string, blueprintId: string) =>
+    `${window.location.origin}/form/${projectId}/${blueprintId}`;

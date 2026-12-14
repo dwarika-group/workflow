@@ -34,13 +34,23 @@ export default function BlueprintDialog({ isOpen, onClose, onDiscontinue }: Blue
                 }}
                 type="preview"
                 onCancel={onClose}
+                sx={{
+                    '& .MuiDialogContent-root': {
+                        display: 'flex',
+                        flexDirection: 'column',
+                        minHeight: 0,
+                        overflow: 'hidden',
+                    },
+                }}
             >
                 <ContentDialogRowList
                     rows={rows}
                     sx={{
                         boxSizing: 'border-box',
-                        maxHeight: (theme) =>
-                            `calc(${VISIBLE_RULE_ROWS * RULE_ROW_HEIGHT + 2}px + ${theme.spacing((VISIBLE_RULE_ROWS + 1) * APP_SPACING.xs)})`,
+                        minHeight: 0,
+                        maxHeight: 'none',
+                        height: (theme) =>
+                            `calc(${VISIBLE_RULE_ROWS * RULE_ROW_HEIGHT}px + ${theme.spacing((VISIBLE_RULE_ROWS + 1) * APP_SPACING.xs)} + 2px)`,
                     }}
                     getRowKey={(rule) => rule.id}
                     loading={loading}

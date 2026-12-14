@@ -138,6 +138,16 @@ it('keeps distinct ranks when scores round to the same number', () => {
     expect(ranks.map(({ rank }) => rank)).toEqual([1, 2]);
 });
 
+it('uses consecutive rank numbers after a tie', () => {
+    const rows = [10, 9, 8, 8, 8, 7].map((points, index) => ({
+        employee_id: String(index),
+        numerator: points + 50,
+        denominator: 11,
+        rankScore: Math.round((100000 * (points + 50)) / 11),
+    }));
+    expect(rankLeaderboard(rows).map(({ rank }) => rank)).toEqual([1, 2, 3, 3, 3, 4]);
+});
+
 it('ignores the previously deployed Redis cache', async () => {
     const legacyRevisionKey = 'performance:leaderboard:smoothed:revision';
     const legacyRevision = 'old-scale';

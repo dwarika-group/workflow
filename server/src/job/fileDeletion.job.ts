@@ -84,10 +84,13 @@ export const processFileDeletions = async (): Promise<number> => {
 };
 
 export const start = (): void => {
-    const wake = scheduleByDeadline(async () => {
-        const processed = await processFileDeletions();
-        return Date.now() + (processed > 0 ? 0 : POLL_INTERVAL_MS);
-    }, (error) => logger.error(`[FileDeletion] Queue worker failed: ${String(error)}`));
+    const wake = scheduleByDeadline(
+        async () => {
+            const processed = await processFileDeletions();
+            return Date.now() + (processed > 0 ? 0 : POLL_INTERVAL_MS);
+        },
+        (error) => logger.error(`[FileDeletion] Queue worker failed: ${String(error)}`),
+    );
     onFileDeletionQueued(wake);
     wake();
 };

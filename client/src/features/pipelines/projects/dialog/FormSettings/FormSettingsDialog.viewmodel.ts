@@ -1,3 +1,5 @@
+import { publicFormLink } from 'features/chainlists/shared/utility/formTarget';
+import { copyText } from 'utils/clipboard';
 import zonedDayjs from 'utils/dayjs';
 import type { Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
@@ -70,7 +72,7 @@ export function useFormSettingsDialogViewModel({
     }, [isOpen]);
 
     const basePath = `/chainlists/projects/${projectId}/blueprints/${blueprintId}`;
-    const link = `${window.location.origin}/form/${projectId}/${blueprintId}`;
+    const link = publicFormLink(projectId, blueprintId);
     const apiBase = API_ORIGIN || window.location.origin;
     const endpoint = `${apiBase}/api/v1${basePath}/form/create`;
     const uploadBaseUrl = `${apiBase}/api/v1${basePath}/form/uploads`;
@@ -91,17 +93,11 @@ export function useFormSettingsDialogViewModel({
     const copyToClipboard = async (value: string, field: string) => {
         const timers = copyTimers.current;
         if (timers.has(field)) return;
-        if (!navigator.clipboard?.writeText) {
-            enqueue({ message: 'Clipboard is not available' });
-            return;
-        }
-
         timers.set(field, null);
-        try {
-            await navigator.clipboard.writeText(value);
-        } catch {
+        const error = await copyText(value);
+        if (error) {
             timers.delete(field);
-            enqueue({ message: 'Could not copy to clipboard' });
+            enqueue({ message: error });
             return;
         }
         if (!timers.has(field)) return;

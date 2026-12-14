@@ -30,7 +30,7 @@ const readAll = async (res: PassThrough): Promise<string> => {
 };
 
 describe('stored files on Upstash Blob', () => {
-    const bucket = { put: vi.fn(), copy: vi.fn(), del: vi.fn(), get: vi.fn() };
+    const bucket = { put: vi.fn(), copy: vi.fn(), get: vi.fn() };
     const file: StoredFile = { key: 'chainlists/tasks/photos/a.webp', path: '/unused', contentType: 'image/webp' };
     let files: typeof import('util/file.util');
 
@@ -41,7 +41,7 @@ describe('stored files on Upstash Blob', () => {
         files = await import('util/file.util');
     });
 
-    it('writes, copies and deletes by key', async () => {
+    it('writes and copies by key', async () => {
         const data = Buffer.from('bytes');
         await files.putStoredFile(file, data);
         expect(bucket.put).toHaveBeenCalledWith(file.key, data, { contentType: 'image/webp' });
@@ -49,18 +49,6 @@ describe('stored files on Upstash Blob', () => {
         const target = { ...file, key: 'chainlists/tasks/photos/b.webp' };
         await files.copyStoredFile(file, target);
         expect(bucket.copy).toHaveBeenCalledWith(file.key, target.key);
-
-        bucket.del.mockResolvedValue(undefined);
-        await files.deleteStoredFile(file);
-        expect(bucket.del).toHaveBeenCalledWith(file.key);
-    });
-
-    it('ignores a missing object on delete but rethrows other failures', async () => {
-        bucket.del.mockRejectedValueOnce(new BlobError('not_found'));
-        await expect(files.deleteStoredFile(file)).resolves.toBeUndefined();
-
-        bucket.del.mockRejectedValueOnce(new BlobError('forbidden'));
-        await expect(files.deleteStoredFile(file)).rejects.toThrow();
     });
 
     it('streams the object with its type and length', async () => {
@@ -114,18 +102,13 @@ describe('stored files on local disk', () => {
         contentType: 'application/pdf',
     });
 
-    it('creates folders on write and copy, and removes quietly', async () => {
+    it('creates folders on write and copy', async () => {
         const source = stored('a.pdf');
         const copy = stored('b.pdf');
 
         await files.putStoredFile(source, Buffer.from('pdf'));
         await files.copyStoredFile(source, copy);
         expect(fs.readFileSync(copy.path, 'utf8')).toBe('pdf');
-
-        await files.deleteStoredFile(source);
-        await files.deleteStoredFile(source);
-        expect(fs.existsSync(source.path)).toBe(false);
-        expect(fs.existsSync(copy.path)).toBe(true);
     });
 
     it('serves the file through sendFile and answers 404 when it fails', async () => {

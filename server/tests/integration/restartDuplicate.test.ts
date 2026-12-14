@@ -3,7 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { prisma } from 'config/database.config';
 import { resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
-import { deleteChainlistFileByUrl } from 'util/storage.util';
+import { removeRow } from 'modules/chainlists/timeline/timeline.service';
+import { formAttachmentUrls } from 'util/storage.util';
+import { drainFileDeletions } from '../drainFileDeletions';
 import { createScope, pickEmployees, createBlueprint, createProject } from '../fixtures';
 
 const CHAINLISTS_DIR = path.join(__dirname, '../../uploads/chainlists');
@@ -52,18 +54,20 @@ describe('RESTART_DUPLICATE', () => {
 
         const rows = await prisma.chainlistRow.findMany({
             where: { project_id: project.id },
-            select: { form_data: true },
+            select: { id: true, form_data: true },
         });
         expect(rows).toHaveLength(2);
 
-        const urls = rows.map((r) => (r.form_data as { data: string[] }[])[0]!.data[0]!);
+        const urls = rows.map((r) => formAttachmentUrls(r.form_data)[0]!);
         expect(new Set(urls).size).toBe(2);
 
         const filenames = urls.map((u) => u.match(/([^/]+)\/show$/)![1]!);
         createdFiles.push(...filenames.map((f) => path.join(dir, f)));
         for (const f of filenames) expect(fs.existsSync(path.join(dir, f))).toBe(true);
 
-        await deleteChainlistFileByUrl('form', urls[0]!);
+        await removeRow(rows[0]!.id);
+        await drainFileDeletions();
+        expect(fs.existsSync(path.join(dir, filenames[0]!))).toBe(false);
         expect(fs.existsSync(path.join(dir, filenames[1]!))).toBe(true);
     });
 });

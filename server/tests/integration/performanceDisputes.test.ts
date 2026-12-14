@@ -154,6 +154,9 @@ describe('performance disputes', () => {
         });
         expect(byName.has('Completed on time')).toBe(false);
 
+        const search = await listDisputes(self!.id, inDays(-7), inDays(7), 1, 'OLDEST', '"completed on time"');
+        expect(search.disputes).toEqual([expect.objectContaining({ name: 'Completed on time', status: 'COMPLETED' })]);
+
         await prisma.checklistTaskRepeating.delete({ where: { id: rule.id } });
     });
 
@@ -217,6 +220,14 @@ describe('performance disputes', () => {
         expect(report.delegated).toMatchObject({ total: 0, completed: 0, delayed: 0, pending: 0 });
         expect(disputes.filter((d) => d.status === 'PENDING')).toHaveLength(report.received.pending);
         expect(disputes.filter((d) => d.status === 'DELAYED')).toHaveLength(report.received.delayed);
+
+        const search = await listDisputes(employee.id, from, to, 1, 'NEWEST', 'completed');
+        expect(search.disputes).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ id: checklistId('Done on time'), status: 'COMPLETED' }),
+                expect.objectContaining({ id: chainlist[1]!.id, status: 'COMPLETED' }),
+            ]),
+        );
     });
 
     it('rebuilds legacy cached reports and refreshes both sides of a delegated task', async () => {

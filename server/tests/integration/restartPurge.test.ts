@@ -1,3 +1,4 @@
+import { drainFileDeletions } from '../drainFileDeletions';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -269,6 +270,7 @@ describe('RESTART_PURGE', () => {
                 cancelled_at: null,
             })),
         );
+        await drainFileDeletions();
         for (const file of files) expect(fs.existsSync(file)).toBe(false);
     });
 });

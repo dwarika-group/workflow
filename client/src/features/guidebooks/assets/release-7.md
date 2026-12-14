@@ -2,6 +2,7 @@
 
 - **Chainlists/Forms** lets you find and submit project forms from the Chainlists navigation.
 - Previously loaded Forms pages are available offline.
+- Copy the public URL from a form card’s **Copy Link** command.
 
 ### Changed
 
@@ -11,8 +12,15 @@
 - Blueprint, Project, and Forms lists sort by name.
 - The project doer picker appears when Doer Access is set to Whitelist or Blacklist.
 - Submenu commands use the same half-second delay as other menu commands.
-- Dialogs center within the usable screen area, accounting for the status bar and bottom safe area.
-- Toasts show three full messages, with overflow stacked in up to five staggered layers.
+- Dialogs center within the usable screen area, accounting for the status bar.
+- Undo actions and messages each have their own toast stack.
+- The Repeating blueprint dialog groups rules in frequency tabs.
+- The Repeating blueprint list has room for seven rules before it scrolls.
+- File deletions run in a background queue.
+- Employee search matches any word or quoted phrase, so **online idle** finds either status.
+- Disputes search includes on-time completions.
+- The Disputes tab hides its count badge during search.
+- Guidebooks lists Engineering before Tips.
 - Parent blueprint details appear in a tooltip on the parent-count chip.
 - Employee and blueprint tooltips shorten names and secondary text to 25 characters.
 - Link steps can target blueprints that already have projects.
@@ -29,6 +37,7 @@
 
 ### Fixed
 
+- Leaderboard rank numbers continue consecutively after ties.
 - Dialogs close when their card is removed from the list.
 - Open form views update when the blueprint schema changes.
 - Project Forms menus and Chainlists update when Link steps change or blueprints are renamed.

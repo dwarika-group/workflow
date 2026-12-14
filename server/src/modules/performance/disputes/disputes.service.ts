@@ -41,7 +41,7 @@ export const listDisputes = async (
     const { items, pagination } = await loadPerformanceList(
         'disputes',
         employeeId,
-        `${start.toISOString()}:${end.toISOString()}:${metadata.join(':')}`,
+        `${start.toISOString()}:${end.toISOString()}:${metadata.join(':')}${terms ? ':include-completed' : ''}`,
         order,
         page,
         terms,
@@ -58,8 +58,12 @@ export const listDisputes = async (
                     end: new Date(fromZonedWallClock(next, PERFORMANCE_TIME_ZONE).getTime() - 1),
                 },
             );
-            const checklist = checklistTasks.filter((task) => !task.completed_at || isChecklistTaskLate(task));
-            const chainlist = chainlistTasks.filter((task) => !task.completed_at || isChainlistTaskLate(task));
+            const checklist = terms
+                ? checklistTasks
+                : checklistTasks.filter((task) => !task.completed_at || isChecklistTaskLate(task));
+            const chainlist = terms
+                ? chainlistTasks
+                : chainlistTasks.filter((task) => !task.completed_at || isChainlistTaskLate(task));
             const rows = [
                 ...checklist.map((task) => shapeChecklistDispute(task, employeeId)),
                 ...chainlist.map((task) => shapeChainlistDispute(task, employeeId)),

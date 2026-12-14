@@ -136,7 +136,9 @@ export const queueChainlistFileDeletions = (category: ChainlistCategory, urls: s
                 return [];
             }
             const type = filename.endsWith('.pdf') ? 'document' : 'photo';
-            return [{ ...chainlistFile(category, type, filename), ...(category === 'form' && { formFilename: filename }) }];
+            return [
+                { ...chainlistFile(category, type, filename), ...(category === 'form' && { formFilename: filename }) },
+            ];
         }),
     );
 

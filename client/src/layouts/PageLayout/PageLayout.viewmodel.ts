@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsDesktop } from 'hooks/useResponsive';
-import { busySignal, useToastCount } from 'services/apiClient';
-import { toastClearance } from 'providers/ToastProvider/ToastStack.model';
+import { busySignal } from 'services/apiClient';
+import { useToastStackClearance } from 'providers/ToastProvider';
 import {
     BOTTOM_NAV_HEIGHT,
     BOTTOM_NAV_PADDING_MOBILE,
@@ -13,27 +13,24 @@ import {
 
 export function useFabBottom(hasNav: boolean, bottomOverride?: number): number {
     const isMobile = !useIsDesktop();
-    const toastCount = useToastCount();
+    const toastStackHeight = useToastStackClearance(MOBILE_TOAST_HEIGHT);
     const fabGap = isMobile ? FAB_GAP_MOBILE : FAB_GAP;
     const navHeight = hasNav ? BOTTOM_NAV_HEIGHT + (isMobile ? BOTTOM_NAV_PADDING_MOBILE : 0) : 0;
     const baseBottom = bottomOverride ?? navHeight + fabGap;
 
-    if (!isMobile || toastCount === 0) return baseBottom;
-
-    const toastStackHeight = toastClearance(toastCount, MOBILE_TOAST_HEIGHT);
-    return baseBottom + toastStackHeight;
+    return baseBottom + (isMobile ? toastStackHeight : 0);
 }
 
 export function useListBottomClearance(hasFab: boolean): number {
     const isMobile = !useIsDesktop();
-    const toastCount = useToastCount();
+    const toastStackHeight = useToastStackClearance(MOBILE_TOAST_HEIGHT);
     const fabGap = isMobile ? FAB_GAP_MOBILE : FAB_GAP;
 
     if (!hasFab) return 0;
 
     let clearance = fabGap + FAB_HEIGHT_PX + fabGap;
-    if (isMobile && toastCount > 0) {
-        clearance += toastClearance(toastCount, MOBILE_TOAST_HEIGHT);
+    if (isMobile) {
+        clearance += toastStackHeight;
     }
     return clearance;
 }

@@ -1,3 +1,4 @@
+import { drainFileDeletions } from '../drainFileDeletions';
 import { describe, it, expect, afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import Module from 'node:module';
 import sharp from 'sharp';
@@ -124,6 +125,7 @@ describe('deleting removes uploaded files from storage', () => {
         expect(bucket.keys.size).toBe(10);
 
         await deleteProject(context.project.id);
+        await drainFileDeletions();
 
         expect([...bucket.keys]).toEqual([]);
     });
@@ -135,9 +137,11 @@ describe('deleting removes uploaded files from storage', () => {
         expect(bucket.keys.size).toBe(10);
 
         await removeRow(removed.id);
+        await drainFileDeletions();
 
         expect(bucket.keys.size).toBe(5);
         await removeRow(kept.id);
+        await drainFileDeletions();
         expect([...bucket.keys]).toEqual([]);
     });
 
@@ -172,6 +176,7 @@ describe('deleting removes uploaded files from storage', () => {
         expect(bucket.keys.size).toBeGreaterThan(11);
 
         await deleteProject(project.id);
+        await drainFileDeletions();
 
         expect([...bucket.keys]).toEqual([]);
     });
@@ -194,6 +199,7 @@ describe('deleting removes uploaded files from storage', () => {
         });
 
         await expect(deleteProject(context.project.id)).resolves.toBeDefined();
+        await drainFileDeletions();
 
         expect([...bucket.keys]).toEqual([]);
     });
@@ -205,8 +211,17 @@ describe('deleting removes uploaded files from storage', () => {
         bucket.refuse.add(refused);
 
         await expect(deleteProject(context.project.id)).resolves.toBeDefined();
+        await drainFileDeletions();
 
         expect([...bucket.keys]).toEqual([refused]);
         expect(await prisma.chainlistRow.count({ where: { id: row.id } })).toBe(0);
+        bucket.refuse.delete(refused);
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_001);
+        try {
+            await drainFileDeletions();
+        } finally {
+            clock.mockRestore();
+        }
+        expect([...bucket.keys]).toEqual([]);
     });
 });

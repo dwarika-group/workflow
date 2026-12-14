@@ -23,7 +23,7 @@ export const DisputeItem = memo(function DisputeItem({ item, index }: DisputeIte
                     : `#${item.serial_number}/Step ${item.step_number}: ${item.name}`
             }
             leftChip={{ label: formatShortDate(item.planned_at) }}
-            rightChip={{ label: item.status === 'DELAYED' ? 'Delayed' : 'Pending' }}
+            rightChip={{ label: item.status[0] + item.status.slice(1).toLowerCase() }}
         />
     );
 });

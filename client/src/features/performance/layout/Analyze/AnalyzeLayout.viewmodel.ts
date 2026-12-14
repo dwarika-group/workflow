@@ -854,7 +854,7 @@ export function useAnalyzeLayoutViewModel() {
     const navTabs = TABS.map((t) =>
         t.id === 'DISCREDITS'
             ? { ...t, badge: currentDiscredits.length }
-            : t.id === 'DISPUTES'
+            : t.id === 'DISPUTES' && !disputeQuery
               ? { ...t, badge: disputes?.disputes.length ?? 0 }
               : t,
     );

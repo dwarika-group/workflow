@@ -36,7 +36,6 @@ export interface ContentCardOwnProps {
     contentLayout?: CardContentLayout;
     contentSx?: SxProps<Theme>;
     actions?: ReactNode;
-    headerAction?: ReactNode;
     id?: string;
     leading?: ContentCardLeading;
     primaryText?: string;

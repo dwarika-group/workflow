@@ -97,7 +97,6 @@ import {
     buildFormAttachmentShowUrl,
     uploadChainlistFile,
     queueChainlistFileDeletions,
-    parseChainlistFilename,
     chainlistFilenameOrNull,
 } from 'util/storage.util';
 
@@ -867,7 +866,10 @@ export const addTaskAttachments = async (
             return [...attachments, ...uploaded];
         }));
     } catch (e) {
-        await queueChainlistFileDeletions('task', uploaded.map(({ url }) => url));
+        await queueChainlistFileDeletions(
+            'task',
+            uploaded.map(({ url }) => url),
+        );
         throw e;
     }
 

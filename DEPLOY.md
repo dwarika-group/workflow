@@ -85,7 +85,7 @@ Every value exists twice, once for each environment, and its GitHub name starts 
     - `STAGING_VITE_ORG_TYPE` and `PRODUCTION_VITE_ORG_TYPE`
     - `STAGING_VITE_LS_KEY` and `PRODUCTION_VITE_LS_KEY`
     - `STAGING_VITE_TIMEZONE` and `PRODUCTION_VITE_TIMEZONE`
-    - `STAGING_VITE_UNDO_DELAY` and `PRODUCTION_VITE_UNDO_DELAY`
+    - `STAGING_VITE_TOAST_TTL` and `PRODUCTION_VITE_TOAST_TTL`
     - `STAGING_VITE_DEFAULT_COUNTRY_CODE` and `PRODUCTION_VITE_DEFAULT_COUNTRY_CODE`
     - `STAGING_VITE_MAX_TIMELINE_TABS` and `PRODUCTION_VITE_MAX_TIMELINE_TABS`
     - `STAGING_VITE_BLE_SERVICE_UUID` and `PRODUCTION_VITE_BLE_SERVICE_UUID`
@@ -362,7 +362,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 2   | `STAGING_VITE_ORG_TYPE`                | the line shown under that name, from `client/.env.example`                                           | Part 1   |
     | 3   | `STAGING_VITE_LS_KEY`                  | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
     | 4   | `STAGING_VITE_TIMEZONE`                | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
-    | 5   | `STAGING_VITE_UNDO_DELAY`              | milliseconds an action waits before it is saved and can still be undone, for example `15000`         | Part 1   |
+    | 5   | `STAGING_VITE_TOAST_TTL`              | milliseconds each toast stays active, including the Undo window, for example `15000`               | Part 1   |
     | 6   | `STAGING_VITE_DEFAULT_COUNTRY_CODE`    | the phone country code offered first, for example `+91`                                              | Part 1   |
     | 7   | `STAGING_VITE_MAX_TIMELINE_TABS`       | how many Timeline tabs can be open, for example `3`                                                  | Part 1   |
     | 8   | `STAGING_VITE_BLE_SERVICE_UUID`        | Bluetooth service id of the attendance device (must match its firmware)                              | Part 1   |
@@ -372,7 +372,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 12  | `PRODUCTION_VITE_ORG_TYPE`             | the line shown under that name, from `client/.env.example`                                           | Part 1   |
     | 13  | `PRODUCTION_VITE_LS_KEY`               | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
     | 14  | `PRODUCTION_VITE_TIMEZONE`             | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
-    | 15  | `PRODUCTION_VITE_UNDO_DELAY`           | milliseconds an action waits before it is saved and can still be undone, for example `15000`         | Part 1   |
+    | 15  | `PRODUCTION_VITE_TOAST_TTL`           | milliseconds each toast stays active, including the Undo window, for example `15000`               | Part 1   |
     | 16  | `PRODUCTION_VITE_DEFAULT_COUNTRY_CODE` | the phone country code offered first, for example `+91`                                              | Part 1   |
     | 17  | `PRODUCTION_VITE_MAX_TIMELINE_TABS`    | how many Timeline tabs can be open, for example `3`                                                  | Part 1   |
     | 18  | `PRODUCTION_VITE_BLE_SERVICE_UUID`     | Bluetooth service id of the attendance device (must match its firmware)                              | Part 1   |

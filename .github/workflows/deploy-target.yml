@@ -91,7 +91,7 @@ jobs:
                   VITE_ORG_NAME: ${{ vars[format('{0}_VITE_ORG_NAME', inputs.prefix)] }}
                   FEEDBACK_FORM: ${{ vars[format('{0}_FEEDBACK_FORM', inputs.prefix)] || 'null' }}
                   VITE_ORG_TYPE: ${{ vars[format('{0}_VITE_ORG_TYPE', inputs.prefix)] }}
-                  VITE_UNDO_DELAY: ${{ vars[format('{0}_VITE_UNDO_DELAY', inputs.prefix)] }}
+                  VITE_TOAST_TTL: ${{ vars[format('{0}_VITE_TOAST_TTL', inputs.prefix)] }}
                   VITE_TIMEZONE: ${{ vars[format('{0}_VITE_TIMEZONE', inputs.prefix)] }}
                   VITE_LS_KEY: ${{ vars[format('{0}_VITE_LS_KEY', inputs.prefix)] }}
                   VITE_DEFAULT_COUNTRY_CODE: ${{ vars[format('{0}_VITE_DEFAULT_COUNTRY_CODE', inputs.prefix)] }}
@@ -102,7 +102,7 @@ jobs:
               run: |
                   case "$CLIENT_DOMAIN" in ""|*[!a-z0-9.-]*) echo "::error::The ${PREFIX}_CLIENT_DOMAIN variable must be a bare domain such as app.example.com"; exit 1;; esac
                   missing=""
-                  for name in VITE_APP_NAME VITE_ORG_NAME VITE_ORG_TYPE VITE_UNDO_DELAY VITE_TIMEZONE VITE_LS_KEY VITE_DEFAULT_COUNTRY_CODE VITE_MAX_TIMELINE_TABS VITE_BLE_SERVICE_UUID VITE_BLE_RX_UUID VITE_BLE_TX_UUID; do test -n "${!name}" || missing="$missing $name"; done
+                  for name in VITE_APP_NAME VITE_ORG_NAME VITE_ORG_TYPE VITE_TOAST_TTL VITE_TIMEZONE VITE_LS_KEY VITE_DEFAULT_COUNTRY_CODE VITE_MAX_TIMELINE_TABS VITE_BLE_SERVICE_UUID VITE_BLE_RX_UUID VITE_BLE_TX_UUID; do test -n "${!name}" || missing="$missing $name"; done
                   test -z "$missing" || { echo "::error::These are empty or missing in GitHub for $TARGET (their names start with ${PREFIX}_):$missing"; exit 1; }
                   export VITE_API_URL="https://api.$CLIENT_DOMAIN"
                   npm ci

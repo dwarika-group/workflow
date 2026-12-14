@@ -24,7 +24,7 @@ interface WorkspaceTaskItemProps {
     onUploadFiles: (taskId: string, files: File[]) => Promise<void>;
     onDeleteAttachment: (taskId: string, url: string) => void;
     onDeleteFormPhoto: (rowId: string, type: 'photo' | 'document', url: string) => void;
-    onSaveRemarks: (taskId: string, value: string) => void;
+    onSaveRemarks: (taskId: string, value: string, expected: string) => void;
     onChooseDoer: (taskId: string, doerChoice: DoerChoice) => void;
     onRemoveRow: (rowId: string) => void;
 }

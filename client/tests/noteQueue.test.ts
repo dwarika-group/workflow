@@ -183,3 +183,42 @@ it('consumes queued Checklist conflicts and 204 responses without retrying eithe
         unsubscribe();
     }
 });
+
+it('routes a queued Chainlist conflict to its module even when another module is subscribed', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ success: false }), { status: 409 }));
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('document', { cookie: '' });
+    apiInterceptor.resetSession();
+    const employee = 'chainlist-reconciliation';
+    operationQueue.setEmployeeId(employee);
+    const checklist = vi.fn();
+    const unsubscribeChecklist = operationQueue.onReconciliation(checklist, ({ endpoint }) =>
+        endpoint.startsWith('checklist.'),
+    );
+    try {
+        const params = { projectId: 'project', taskId: 'task' };
+        await operationQueue.add({ endpoint: ApiEndpoint.chainlist.taskAction, params });
+        await vi.waitFor(async () => {
+            expect(fetch).toHaveBeenCalledOnce();
+            expect(await getAllRecords(employee, 'SystemQueue')).toEqual([]);
+        });
+        expect(checklist).not.toHaveBeenCalled();
+        const chainlist = vi.fn();
+        const unsubscribeChainlist = operationQueue.onReconciliation(chainlist, ({ endpoint }) =>
+            endpoint.startsWith('chainlist.'),
+        );
+        try {
+            expect(chainlist).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({
+                    endpoint: ApiEndpoint.chainlist.taskAction,
+                    params,
+                    status: 409,
+                }),
+            );
+        } finally {
+            unsubscribeChainlist();
+        }
+    } finally {
+        unsubscribeChecklist();
+    }
+});

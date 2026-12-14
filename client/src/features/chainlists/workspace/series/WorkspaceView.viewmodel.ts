@@ -48,7 +48,7 @@ import {
     reconcileCachedWorkspaceTasks,
 } from './WorkspaceView.cache';
 import type { WorkspaceTask } from './WorkspaceView.types';
-import { failureMessage } from 'services/apiClient';
+import { ApiEndpoint, failureMessage } from 'services/apiClient';
 
 const EMPTY_TASKS: WorkspaceTask[] = [];
 
@@ -399,6 +399,21 @@ export function useWorkspaceViewModel({
                     }
                 }
             },
+            'chainlists:reconcile': ({ endpoint, params, status }) => {
+                const { rowId, taskId } = params ?? {};
+                if (rowId && endpoint === ApiEndpoint.chainlist.timelineRowRemove && status === 204) {
+                    dropTasks((task) => task.row_id === rowId);
+                }
+                if (taskId) {
+                    setOptimisticResolutions((previous) => {
+                        if (!previous.has(taskId)) return previous;
+                        const next = new Set(previous);
+                        next.delete(taskId);
+                        return next;
+                    });
+                }
+                invalidateWorkspace();
+            },
             'chainlists:timeline:row:remove': ({ id }) => {
                 dropTasks((task) => task.row_id === id);
             },
@@ -671,7 +686,9 @@ export function useWorkspaceViewModel({
                 },
                 onCommit: async () => {
                     try {
-                        const { tasks } = await commit();
+                        const result = await commit();
+                        if (!result) return;
+                        const { tasks } = result;
                         const updated = tasks.find((item) => item.id === taskId);
                         if (updated?.resolution === null) {
                             patchActiveTask(taskId, {
@@ -709,7 +726,7 @@ export function useWorkspaceViewModel({
                         files,
                         ownerId,
                     );
-                    patchActiveTask(taskId, { attachments: task.attachments });
+                    if (task) patchActiveTask(taskId, { attachments: task.attachments });
                 },
                 'Failed to upload files',
             );
@@ -718,7 +735,7 @@ export function useWorkspaceViewModel({
     );
 
     const saveRemarks = useCallback(
-        (taskId: string, remarks: string) => {
+        (taskId: string, remarks: string, expectedRemarks: string) => {
             const existing = activeBucket?.tasks.find((task) => task.id === taskId);
             const next = remarks.trim() || null;
             if (!existing || next === existing.remarks) return;
@@ -728,8 +745,13 @@ export function useWorkspaceViewModel({
                 taskId,
                 'Remarks will be updated',
                 async () => {
-                    const task = await ChainlistService.updateTaskRemarks(existing.project_id, taskId, remarks);
-                    patchActiveTask(taskId, { remarks: task.remarks });
+                    const task = await ChainlistService.updateTaskRemarks(
+                        existing.project_id,
+                        taskId,
+                        remarks,
+                        expectedRemarks.trim() || null,
+                    );
+                    if (task) patchActiveTask(taskId, { remarks: task.remarks });
                 },
                 'Failed to save remarks',
                 () => patchActiveTask(taskId, { remarks: existing.remarks }, false, next),

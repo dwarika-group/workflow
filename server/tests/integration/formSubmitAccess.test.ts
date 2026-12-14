@@ -331,9 +331,11 @@ it('removes a form attachment through the blueprint URL and requires write acces
         (await writer.call('DELETE', `/projects/${projectId}/rows/${row.id}/uploads/photo/${filename}/remove`)).status,
     ).toBe(404);
     const response = await writer.call('DELETE', `${path}/remove`);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-        data: { rows: [{ id: row.id, form_data: [{ label: 'Photos', type: 'photos', data: [] }] }] },
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe('');
+    expect((await writer.call('DELETE', `${path}/remove`)).status).toBe(204);
+    expect(await prisma.chainlistRow.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({
+        form_data: [{ label: 'Photos', type: 'photos', data: [] }],
     });
 });
 
@@ -477,4 +479,34 @@ it('checks whether responses are enabled before asking for a password', async ()
     expect(lockedPage.status).toBe(401);
     expect(await lockedPage.json()).toMatchObject({ error: { form_password: 'required' } });
     expect((await user.call('GET', `${path}/form/show`, undefined, 'form-password')).status).toBe(200);
+});
+
+it('rejects competing remarks and treats repeated Chainlist deletes as successful', async () => {
+    const writer = await signin('concurrent Chainlist changes', 'WRITE');
+    const { projectId, blueprintId } = await projectFor('concurrent Chainlist changes', writer.employee.id);
+    const response = await submitForm(writer, projectId, blueprintId);
+    expect(response.status).toBe(201);
+    const { data } = (await response.json()) as { data: { row: { id: string; points: { id: string }[] } } };
+    const taskId = data.row.points[0]!.id;
+    const taskPath = `/projects/${projectId}/tasks/${taskId}`;
+    const stepId = (await prisma.chainlistRowTask.findUniqueOrThrow({ where: { id: taskId } })).step_id;
+    await prisma.pipelineBlueprintStepSetting.upsert({
+        where: { step_id_name: { step_id: stepId, name: 'REMARKS' } },
+        update: { status_bool: true },
+        create: { step_id: stepId, name: 'REMARKS', status_bool: true },
+    });
+    const save = (remarks: string, expected_remarks: string | null) =>
+        writer.call('PATCH', `${taskPath}/remarks`, { remarks, expected_remarks });
+    expect((await save('First device', null)).status).toBe(200);
+    expect((await save('Second device', null)).status).toBe(409);
+    expect((await save('First device', null)).status).toBe(200);
+    expect((await prisma.chainlistRowTask.findUniqueOrThrow({ where: { id: taskId } })).remarks).toBe('First device');
+
+    const rowPath = `/timeline/projects/${projectId}/rows/${data.row.id}/remove`;
+    const filePath = `${taskPath}/uploads/photo/00000000000000000000000001.webp/remove`;
+    expect((await writer.call('DELETE', filePath)).status).toBe(204);
+    expect((await writer.call('DELETE', rowPath)).status).toBe(204);
+    expect((await writer.call('DELETE', rowPath)).status).toBe(204);
+    expect((await writer.call('DELETE', filePath)).status).toBe(204);
+    expect((await save('Removed task', 'First device')).status).toBe(404);
 });

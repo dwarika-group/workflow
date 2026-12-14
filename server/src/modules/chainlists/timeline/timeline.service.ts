@@ -180,9 +180,11 @@ export const invalidateTimeline = (projectId: string) => redis.del(TIMELINE_PROJ
 
 export const removeRow = async (
     id: string,
-): Promise<{ project_id: string; blueprint_id: string; updatedTasks: TaskRow[] }> => {
+    projectId?: string,
+): Promise<{ project_id: string; blueprint_id: string; updatedTasks: TaskRow[] } | null> => {
     const row = await findRowForRemove(id);
-    if (!row) throw err('Row could not be found.', 404);
+    if (!row) return null;
+    if (projectId && row.project_id !== projectId) throw err('Row could not be found.', 404);
 
     const formUrls = [
         ...formAttachmentUrls(row.form_data),
@@ -201,6 +203,7 @@ export const removeRow = async (
         })),
     );
     const updatedTasks = await deleteTimelineRowWithReversal(row);
+    if (!updatedTasks) return null;
 
     await Promise.all([
         ...affectedEmployees.map(invalidateAnalyze),

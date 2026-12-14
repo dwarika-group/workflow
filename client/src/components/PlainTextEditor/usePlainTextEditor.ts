@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface UsePlainTextEditorOptions {
     value: string;
-    onSave: (value: string) => void;
+    onSave: (value: string, expected: string) => void;
     debounceMs?: number;
     maxLength?: number;
 }
@@ -29,6 +29,7 @@ export function usePlainTextEditor({ value, onSave, debounceMs = 200, maxLength 
     useEffect(() => {
         onSaveRef.current = onSave;
     }, [onSave]);
+    const focusValueRef = useRef(value);
     const pendingRef = useRef<string | null>(null);
     const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -63,9 +64,9 @@ export function usePlainTextEditor({ value, onSave, debounceMs = 200, maxLength 
                 blurTimerRef.current = null;
             }
             const current = contentRef.current;
-            if (current === valueRef.current) return;
+            if (current === focusValueRef.current || current === valueRef.current) return;
             pendingRef.current = current;
-            onSaveRef.current(current);
+            onSaveRef.current(current, focusValueRef.current);
         };
         const handleVisibilityChange = () => {
             if (document.visibilityState === 'hidden') flush();
@@ -79,6 +80,7 @@ export function usePlainTextEditor({ value, onSave, debounceMs = 200, maxLength 
     }, []);
 
     const handleFocus = useCallback(() => {
+        focusValueRef.current = valueRef.current;
         setFocused(true);
         if (blurTimerRef.current !== null) {
             clearTimeout(blurTimerRef.current);
@@ -90,10 +92,11 @@ export function usePlainTextEditor({ value, onSave, debounceMs = 200, maxLength 
     const handleBlur = useCallback(() => {
         setFocused(false);
         const current = contentRef.current;
-        if (current !== valueRef.current) pendingRef.current = current;
+        const expected = focusValueRef.current;
+        if (current !== expected && current !== valueRef.current) pendingRef.current = current;
         blurTimerRef.current = setTimeout(() => {
             blurTimerRef.current = null;
-            if (current !== valueRef.current) onSaveRef.current(current);
+            if (current !== expected && current !== valueRef.current) onSaveRef.current(current, expected);
         }, debounceMs);
     }, [debounceMs]);
 

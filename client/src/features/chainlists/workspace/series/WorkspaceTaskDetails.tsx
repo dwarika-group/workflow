@@ -44,7 +44,7 @@ interface WorkspaceTaskDetailsProps {
     onUploadFiles: (taskId: string, files: File[]) => Promise<void>;
     onDeleteAttachment: (taskId: string, url: string) => void;
     onDeleteFormPhoto: (rowId: string, type: 'photo' | 'document', url: string) => void;
-    onSaveRemarks: (taskId: string, value: string) => void;
+    onSaveRemarks: (taskId: string, value: string, expected: string) => void;
     onChooseDoer: (taskId: string, doerChoice: DoerChoice) => void;
     onRemoveRow: (rowId: string) => void;
 }
@@ -94,8 +94,8 @@ export default function WorkspaceTaskDetails({
     const remarksReadOnly = writeDisabled || doerChoicePending || !canResolve;
     const stepRemarksEditor = usePlainTextEditor({
         value: task.remarks ?? '',
-        onSave: (value) => {
-            if (!remarksReadOnly) onSaveRemarks(task.id, value);
+        onSave: (value, expected) => {
+            if (!remarksReadOnly) onSaveRemarks(task.id, value, expected);
         },
         maxLength: REMARKS_MAX_LENGTH,
     });

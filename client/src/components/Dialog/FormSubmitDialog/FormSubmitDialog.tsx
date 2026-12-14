@@ -183,13 +183,19 @@ function FormSubmitSession({
                                                 state.password,
                                             ),
                                     );
-                                    const { row } = await ChainlistTimelineService.createRow(
+                                    if (!readyItems) {
+                                        preview?.remove();
+                                        removeSharedPreview?.();
+                                        return;
+                                    }
+                                    const result = await ChainlistTimelineService.createRow(
                                         projectId,
                                         blueprintId,
                                         readyItems,
                                         { password: state.password, queueOnOffline },
                                     );
-                                    preview?.confirm(row);
+                                    if (result) preview?.confirm(result.row);
+                                    else preview?.remove();
                                     removeSharedPreview?.();
                                 } finally {
                                     release();

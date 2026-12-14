@@ -278,18 +278,21 @@ describe('utility step task guards', () => {
     it('takes remarks from its doers once reached, and not before', async () => {
         const { doer, outsider, reachedTask, unreachedTask } = await setup();
 
-        await updateTaskRemarks(reachedTask, 'checked on site', doer.id);
+        await updateTaskRemarks(reachedTask, 'checked on site', doer.id, null);
+        await expect(updateTaskRemarks(reachedTask, 'late edit', doer.id, null)).rejects.toMatchObject({ code: 409 });
         const saved = await prisma.chainlistRowTask.findUniqueOrThrow({
             where: { id: reachedTask },
             select: { remarks: true },
         });
         expect(saved.remarks).toBe('checked on site');
 
-        await expect(updateTaskRemarks(unreachedTask, 'too early', doer.id)).rejects.toMatchObject({
+        await expect(updateTaskRemarks(unreachedTask, 'too early', doer.id, null)).rejects.toMatchObject({
             code: 409,
             message: 'Task not active yet.',
         });
-        await expect(updateTaskRemarks(reachedTask, 'not mine', outsider.id)).rejects.toMatchObject({ code: 403 });
+        await expect(updateTaskRemarks(reachedTask, 'not mine', outsider.id, null)).rejects.toMatchObject({
+            code: 403,
+        });
     });
 
     it('takes files only once reached', async () => {

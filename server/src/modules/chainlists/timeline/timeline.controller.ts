@@ -36,8 +36,10 @@ export const createTimelineRow = async (req: Request, res: Response) => {
 };
 
 export const removeTimelineRow = async (req: Request, res: Response) => {
-    const { row_id } = req.params as unknown as RowParam;
-    const { project_id, blueprint_id, updatedTasks } = await removeRow(row_id);
+    const { row_id, project_id: requestedProjectId } = req.params as unknown as RowParam;
+    const result = await removeRow(row_id, requestedProjectId);
+    if (!result) return res.status(204).end();
+    const { project_id, blueprint_id, updatedTasks } = result;
     await refreshPublicForms({ projectIds: [project_id] });
     void emitChainlistProjectEvent(project_id, 'chainlists:timeline:row:remove', {
         id: row_id,
@@ -45,5 +47,5 @@ export const removeTimelineRow = async (req: Request, res: Response) => {
         blueprint_id,
     });
     emitUpdatedTasks(project_id, updatedTasks.map(shapeTask));
-    return sendSuccess(res).message('Row removed.').send();
+    return res.status(204).end();
 };

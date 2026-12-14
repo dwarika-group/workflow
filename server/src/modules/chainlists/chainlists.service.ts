@@ -815,6 +815,7 @@ export const updateTaskRemarks = async (
     taskId: string,
     remarks: string,
     employeeId: string,
+    expectedRemarks: string | null,
 ): Promise<TaskFileResult> => {
     const existing = await findTaskForRemarks(taskId);
     if (!existing) throw err('Task could not be found.', 404);
@@ -822,7 +823,7 @@ export const updateTaskRemarks = async (
     if (!existing.step.setting_remarks) throw err('Remarks not enabled for step.', 409);
     if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
 
-    const task = await saveTaskRemarks(taskId, remarks.trim() || null);
+    const task = await saveTaskRemarks(taskId, remarks.trim() || null, expectedRemarks, existing.doer_id);
     await Promise.all([
         redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
         invalidateTimeline(existing.project_id),
@@ -861,10 +862,12 @@ export const addTaskAttachments = async (
 
     let task: TaskRow;
     try {
-        ({ task } = await changeTaskAttachments(taskId, (attachments) => {
+        const updated = await changeTaskAttachments(taskId, (attachments) => {
             if (attachments.length + uploaded.length > MAX_STEP_FILES) throw err('File limit has been reached.', 409);
             return [...attachments, ...uploaded];
-        }));
+        });
+        if (!updated) throw err('Task could not be found.', 404);
+        task = updated.task;
     } catch (e) {
         await queueChainlistFileDeletions(
             'task',
@@ -885,22 +888,25 @@ export const removeTaskAttachment = async (
     taskId: string,
     type: AttachmentType,
     filename: string,
-): Promise<TaskFileResult> => {
+): Promise<(TaskFileResult & { changed: boolean }) | null> => {
     const existing = await findTaskForFileUpload(taskId);
-    if (!existing || existing.project_id !== projectId) throw err('Task could not be found.', 404);
+    if (!existing) return null;
+    if (existing.project_id !== projectId) throw err('Task could not be found.', 404);
 
-    const { task, changed } = await changeTaskAttachments(taskId, (attachments) => {
+    const result = await changeTaskAttachments(taskId, (attachments) => {
         const target = attachments.find((a) => a.type !== 'location' && chainlistFilenameOrNull(a.url) === filename);
         if (!target) return undefined;
         if (target.type !== type) throw err('File type does not match.', 400);
         return attachments.filter((a) => a.type !== type || chainlistFilenameOrNull(a.url) !== filename);
     });
+    if (!result) return null;
+    const { task, changed } = result;
     await Promise.all([
         redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
         changed && invalidateTimeline(existing.project_id),
         changed && queueChainlistFileDeletions('task', [filename]),
     ]);
-    return { project_id: existing.project_id, task: shapeTask(task) };
+    return { project_id: existing.project_id, task: shapeTask(task), changed };
 };
 
 const attachmentFieldType = (type: AttachmentType): 'photos' | 'documents' =>

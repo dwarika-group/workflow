@@ -52,7 +52,7 @@ import type { ChecklistRemarksDraft } from 'features/checklists/dialog/Remarks/C
 import { syncRemarksDraft } from 'features/checklists/dialog/Remarks/ChecklistRemarksDialog.model';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useChecklistSearch } from './useChecklistSearch';
-import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
+import { ApiEndpoint, failureMessage, operationQueue, type OperationReconciliation } from 'services/apiClient';
 
 const toLocalDateStr = (d: Parameters<typeof dayjs>[0]): string => dayjs(d).format('YYYY-MM-DD');
 
@@ -698,8 +698,7 @@ export function useChecklistLayoutViewModel() {
 
     useEffect(() => {
         if (!employeeId) return;
-        return operationQueue.onReconciliation(({ endpoint, params, status, optimisticIds }) => {
-            if (!endpoint.startsWith('checklist.')) return;
+        const reconcileChecklist = ({ endpoint, params, status, optimisticIds }: OperationReconciliation) => {
             const id = params?.id;
             if (optimisticIds?.length) {
                 const ids = new Set(optimisticIds);
@@ -750,7 +749,8 @@ export function useChecklistLayoutViewModel() {
             })().catch((error) => {
                 enqueue({ message: failureMessage(error, 'Failed to refresh tasks'), immediate: true });
             });
-        });
+        };
+        return operationQueue.onReconciliation(reconcileChecklist, ({ endpoint }) => endpoint.startsWith('checklist.'));
     }, [employeeId, canWrite, enqueue, loadDelegated, loadRepeating, loadUnplanned, refreshActiveSearch]);
 
     const handleLoadMoreUnplanned = useCallback(async () => {

@@ -73,7 +73,7 @@ const taskChooseDoerSchema = z.discriminatedUnion('choice', [
 ]);
 export const iTaskChooseDoer: ValidationSchema = { schema: taskChooseDoerSchema, type: 'body' };
 
-const taskRemarksSchema = z.object({ remarks: z.string().max(300) });
+const taskRemarksSchema = z.object({ remarks: z.string().max(300), expected_remarks: z.string().max(300).nullable() });
 export const iTaskRemarks: ValidationSchema = { schema: taskRemarksSchema, type: 'body' };
 
 export type ProjectParam = z.infer<typeof projectParamSchema>;

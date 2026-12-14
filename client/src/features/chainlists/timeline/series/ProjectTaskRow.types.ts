@@ -30,7 +30,7 @@ export interface ProjectTaskRowProps {
     onUploadFiles: (taskId: string, files: File[]) => Promise<void>;
     onDeleteAttachment: (taskId: string, url: string) => void;
     onOpenForm: (target: StepFormDialogTarget) => void;
-    onSaveRemarks: (taskId: string, value: string) => void;
+    onSaveRemarks: (taskId: string, value: string, expected: string) => void;
     getLinkProgress: (targetBlueprintId: string, linkedRowId: string | null) => { done: number; total: number };
     getLinkNodeCount: (targetBlueprintId: string, serialNumber: number) => number;
     getLinkFormData: (targetBlueprintId: string, serialNumber: number, confirmed: RowFormField[]) => RowFormField[];

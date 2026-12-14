@@ -53,7 +53,8 @@ import {
     removeTimelineSlots,
     timelineSlotsWithPicker,
 } from './ChainlistsLayout.model';
-import { failureMessage } from 'services/apiClient';
+import { failureMessage, operationQueue } from 'services/apiClient';
+import { socket } from 'services/socketClient';
 import { previewFormCards } from 'features/chainlists/forms/series/FormsView.model';
 import { useFormsViewModel } from 'features/chainlists/forms/series/FormsView.viewmodel';
 import { useTimelineNavigation } from './useTimelineNavigation';
@@ -577,6 +578,14 @@ export function useChainlistsLayoutViewModel() {
         navigationEntry: params,
         scopeKey: `${currentEmployeeId}:${isDesktop}`,
     });
+
+    useEffect(() => {
+        if (!currentEmployeeId) return;
+        return operationQueue.onReconciliation(
+            (event) => socket.emitLocal('chainlists:reconcile', event),
+            ({ endpoint }) => endpoint.startsWith('chainlist.'),
+        );
+    }, [currentEmployeeId]);
 
     return {
         canWrite,

@@ -31,11 +31,11 @@ export async function uploadStagedFormFiles(
     form: FormFieldConfig[],
     items: RowFormFieldInput[],
     files: StagedFormFiles,
-    upload: (files: File[], type: 'photo' | 'document') => Promise<string[]>,
-): Promise<RowFormFieldInput[]> {
+    upload: (files: File[], type: 'photo' | 'document') => Promise<string[] | null>,
+): Promise<RowFormFieldInput[] | null> {
     if (!files.size) return items;
     const fields = new Map(form.map((field) => [field.label, field.type]));
-    return Promise.all(
+    const uploadedItems = await Promise.all(
         items.map(async (item) => {
             const type = fields.get(item.label);
             if (!Array.isArray(item.data) || (type !== 'photos' && type !== 'documents')) return item;
@@ -45,9 +45,11 @@ export async function uploadStagedFormFiles(
                 urls.map((url) => files.get(url)!),
                 type === 'documents' ? 'document' : 'photo',
             );
+            if (!uploaded) return null;
             if (uploaded.length !== urls.length) throw new Error('Files could not be uploaded.');
             const byUrl = new Map(urls.map((url, index) => [url, uploaded[index]!]));
             return { ...item, data: item.data.map((url) => byUrl.get(url) ?? url) };
         }),
     );
+    return uploadedItems.every((item) => item !== null) ? uploadedItems : null;
 }

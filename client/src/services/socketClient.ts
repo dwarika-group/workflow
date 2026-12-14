@@ -1,3 +1,4 @@
+import type { OperationReconciliation } from 'services/apiClient';
 import type { ProjectFormEntry } from 'features/pipelines/projects/series/ProjectItem.types';
 import type { FormFieldConfig } from 'components/FormEngine';
 import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
@@ -334,6 +335,7 @@ export interface ServerToClientEvents {
         tasks: SocketChainlistTask[];
         optimistic?: boolean;
     }) => void;
+    'chainlists:reconcile': (event: OperationReconciliation) => void;
     'chainlists:timeline:row:remove': (data: { id: string; project_id: string; blueprint_id: string }) => void;
     'chainlists:workspace:task:create': (data: { task: SocketWorkspaceTask }) => void;
     'pipelines:repeating:create': (data: { repeating: SocketChainlistRepeating }) => void;

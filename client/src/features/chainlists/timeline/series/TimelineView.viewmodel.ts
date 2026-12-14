@@ -72,7 +72,7 @@ import {
 } from './TimelineView.model';
 import type { OfficeCalendarInput } from 'utils/officeCalendar';
 import { mergeById } from 'utils/pagination';
-import { failureMessage } from 'services/apiClient';
+import { ApiEndpoint, failureMessage } from 'services/apiClient';
 
 interface RowsBucket {
     rows: TaskRow[];
@@ -267,6 +267,8 @@ export function useTimelineViewModel({
     const markDoerChoicePending = pendingDoerChoices.add;
     const clearDoerChoicePending = pendingDoerChoices.remove;
     const pendingResolvesRef = useRef<Map<string, { cancelled: boolean; settle: () => void }>>(new Map());
+    const [mutationRevision, refreshAfterMutation] = useState(0);
+    const mutationRevisions = useRef(new Map<string, number>());
     const fetchedProjectIdsRef = useRef<Set<string>>(new Set());
     const filtersRef = useRef(filters);
     useEffect(() => {
@@ -336,6 +338,7 @@ export function useTimelineViewModel({
         if (page !== 'CHAINLISTS' || !selectedProject || fetchedProjectIdsRef.current.has(selectedProject.id)) return;
         const projectId = selectedProject.id;
         fetchedProjectIdsRef.current.add(projectId);
+        const revision = mutationRevisions.current.get(projectId);
         const cachedForProject = cachedRowsRef.current.filter((c) => c.project_id === projectId);
         if (cachedForProject.length > 0) {
             const cachedBuckets: Record<string, RowsBucket> = {};
@@ -353,7 +356,8 @@ export function useTimelineViewModel({
         }
         ChainlistTimelineService.listRows(projectId, filters.order)
             .then((blueprints) => {
-                if (filtersRef.current.order !== filters.order) return;
+                if (filtersRef.current.order !== filters.order || mutationRevisions.current.get(projectId) !== revision)
+                    return;
                 startTransition(() => setRowsByProject((prev) => ({ ...prev, [projectId]: toBucketMap(blueprints) })));
                 if (ownerIdRef.current) {
                     const ownerId = ownerIdRef.current;
@@ -365,11 +369,12 @@ export function useTimelineViewModel({
                 }
             })
             .catch((error: unknown) => {
+                if (mutationRevisions.current.get(projectId) !== revision) return;
                 fetchedProjectIdsRef.current.delete(projectId);
                 handleListRowsFailure(projectId, error);
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, selectedProjectId, selectedProject, enqueue, reconnectTick]);
+    }, [page, selectedProjectId, selectedProject, enqueue, reconnectTick, mutationRevision]);
 
     const appliedFiltersRef = useRef(filters.order);
     useEffect(() => {
@@ -378,10 +383,12 @@ export function useTimelineViewModel({
         appliedFiltersRef.current = filters.order;
         if (page !== 'CHAINLISTS' || !selectedProjectId || !fetchedProjectIdsRef.current.has(selectedProjectId)) return;
         const projectId = selectedProjectId;
+        const revision = mutationRevisions.current.get(projectId);
         if (searchQuery) submitSearch(projectId, searchQuery, filters.order);
         ChainlistTimelineService.listRows(projectId, filters.order)
             .then((blueprints) => {
-                if (filtersRef.current.order !== filters.order) return;
+                if (filtersRef.current.order !== filters.order || mutationRevisions.current.get(projectId) !== revision)
+                    return;
                 startTransition(() => setRowsByProject((prev) => ({ ...prev, [projectId]: toBucketMap(blueprints) })));
                 if (ownerIdRef.current) {
                     const ownerId = ownerIdRef.current;
@@ -392,7 +399,9 @@ export function useTimelineViewModel({
                     }
                 }
             })
-            .catch((error: unknown) => handleListRowsFailure(projectId, error));
+            .catch((error: unknown) => {
+                if (mutationRevisions.current.get(projectId) === revision) handleListRowsFailure(projectId, error);
+            });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.order]);
 
@@ -414,6 +423,7 @@ export function useTimelineViewModel({
         loadingMoreRef.current.add(requestKey);
         const activeSearch = searchRequestRef.current;
         const ownerId = ownerIdRef.current;
+        const revision = mutationRevisions.current.get(projectId);
         try {
             const result = searchQuery
                 ? await ChainlistTimelineService.searchMoreRows(
@@ -431,6 +441,7 @@ export function useTimelineViewModel({
             };
             if (
                 ownerIdRef.current !== ownerId ||
+                mutationRevisions.current.get(projectId) !== revision ||
                 selectedProjectIdRef.current !== projectId ||
                 searchQueryRef.current !== searchQuery ||
                 (searchQuery && activeSearch !== searchRequestRef.current) ||
@@ -458,6 +469,33 @@ export function useTimelineViewModel({
 
     useSocketEvents(
         {
+            'chainlists:reconcile': ({ endpoint, params, status }) => {
+                const { projectId, rowId } = params ?? {};
+                if (!projectId) return;
+                mutationRevisions.current.set(projectId, (mutationRevisions.current.get(projectId) ?? 0) + 1);
+                if (rowId && endpoint === ApiEndpoint.chainlist.timelineRowRemove && status === 204) {
+                    if (ownerIdRef.current) void removeCachedTimelineRow(ownerIdRef.current, rowId);
+                    setRowsByProject((previous) => {
+                        const buckets = previous[projectId];
+                        if (!buckets) return previous;
+                        return {
+                            ...previous,
+                            [projectId]: Object.fromEntries(
+                                Object.entries(buckets).map(([id, bucket]) => [
+                                    id,
+                                    { ...bucket, rows: bucket.rows.filter(({ id }) => id !== rowId) },
+                                ]),
+                            ),
+                        };
+                    });
+                }
+                fetchedProjectIdsRef.current.delete(projectId);
+                if (selectedProjectIdRef.current === projectId) {
+                    const query = searchQueryRef.current;
+                    if (query) submitSearch(projectId, query, filtersRef.current.order);
+                    refreshAfterMutation((revision) => revision + 1);
+                }
+            },
             'chainlists:timeline:row:create': ({ project_id, blueprint_id, row }) => {
                 if (!fetchedProjectIdsRef.current.has(project_id)) return;
                 setRowsByProject((prev) =>
@@ -964,7 +1002,10 @@ export function useTimelineViewModel({
                         files,
                         ownerId,
                     );
-                    patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { attachments: task.attachments });
+                    if (task)
+                        patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, {
+                            attachments: task.attachments,
+                        });
                 },
                 'Failed to upload files',
             );
@@ -973,7 +1014,7 @@ export function useTimelineViewModel({
     );
 
     const saveRemarks = useCallback(
-        (taskId: string, remarks: string) => {
+        (taskId: string, remarks: string, expectedRemarks: string) => {
             if (!selectedProjectId || !selectedBlueprintId) return;
             const existing = activeBucket?.rows.flatMap((row) => row.points).find((point) => point.id === taskId);
             const next = remarks.trim() || null;
@@ -984,8 +1025,13 @@ export function useTimelineViewModel({
                 taskId,
                 'Remarks will be updated',
                 async () => {
-                    const task = await ChainlistService.updateTaskRemarks(selectedProjectId, taskId, remarks);
-                    patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: task.remarks });
+                    const task = await ChainlistService.updateTaskRemarks(
+                        selectedProjectId,
+                        taskId,
+                        remarks,
+                        expectedRemarks.trim() || null,
+                    );
+                    if (task) patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: task.remarks });
                 },
                 'Failed to save remarks',
                 () =>
@@ -1093,8 +1139,10 @@ export function useTimelineViewModel({
                     }
                     return ChainlistService.resolveTask(projectId, task.id, resolution, lat, lng)
                         .then(
-                            ({ tasks, newRows, modifiedRow }) => {
+                            (result) => {
                                 pendingResolvesRef.current.delete(task.id);
+                                if (!result) return;
+                                const { tasks, newRows, modifiedRow } = result;
                                 let updatedRow: TaskRow | undefined;
                                 setRowsByProject((prev) => {
                                     const buckets = prev[projectId];
@@ -1253,8 +1301,10 @@ export function useTimelineViewModel({
                 onCommit: () =>
                     ChainlistService.chooseTaskDoer(projectId, task.id, doerChoice)
                         .then(
-                            ({ tasks, newRows, modifiedRow }) => {
+                            (result) => {
                                 clearDoerChoicePending(task.id);
+                                if (!result) return;
+                                const { tasks, newRows, modifiedRow } = result;
                                 const updatedTasks = new Map(tasks.map((item) => [item.id, item]));
                                 const patch = (point: TaskPoint) => updatedTasks.get(point.id) ?? point;
                                 patchRowPoints(patch);

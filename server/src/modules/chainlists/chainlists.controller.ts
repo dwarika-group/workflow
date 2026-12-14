@@ -84,7 +84,7 @@ export const removeFormAttachmentController = async (req: Request, res: Response
     for (const row of rows) {
         void emitChainlistProjectEvent(project_id, 'chainlists:timeline:row:modify', { project_id, blueprint_id, row });
     }
-    return sendSuccess(res).message('File removed.').data({ rows }).send();
+    return res.status(204).end();
 };
 
 export const resolveTask = async (req: Request, res: Response) => {
@@ -119,8 +119,8 @@ export const chooseTaskDoer = async (req: Request, res: Response) => {
 
 export const updateTaskRemarksController = async (req: Request, res: Response) => {
     const { task_id } = req.params as unknown as TaskParam;
-    const { remarks } = req.body as TaskRemarksBody;
-    const { project_id, task } = await updateTaskRemarks(task_id, remarks, req.user!.id);
+    const { remarks, expected_remarks } = req.body as TaskRemarksBody;
+    const { project_id, task } = await updateTaskRemarks(task_id, remarks, req.user!.id, expected_remarks);
     void emitChainlistProjectEvent(project_id, 'chainlists:timeline:task:resolve', { project_id, tasks: [task] });
     return sendSuccess(res).message('Remarks saved.').data({ task }).send();
 };
@@ -142,9 +142,14 @@ export const addTaskAttachmentsController = async (req: Request, res: Response) 
 
 export const removeTaskAttachmentController = async (req: Request, res: Response) => {
     const { project_id, task_id, type, filename } = req.params as unknown as TaskAttachmentFileParam;
-    const { task } = await removeTaskAttachment(project_id, task_id, type, filename);
-    void emitChainlistProjectEvent(project_id, 'chainlists:timeline:task:resolve', { project_id, tasks: [task] });
-    return sendSuccess(res).message('File removed.').data({ task }).send();
+    const result = await removeTaskAttachment(project_id, task_id, type, filename);
+    if (result?.changed) {
+        void emitChainlistProjectEvent(project_id, 'chainlists:timeline:task:resolve', {
+            project_id,
+            tasks: [result.task],
+        });
+    }
+    return res.status(204).end();
 };
 
 export const showFormAttachment = (req: Request, res: Response) => {

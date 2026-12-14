@@ -370,7 +370,7 @@ const NormalCard = memo(function NormalCard({
     onResolve: (resolution: PointResolution) => void;
     onUploadFiles: (taskId: string, files: File[]) => Promise<void>;
     onDeleteAttachment: (taskId: string, url: string) => void;
-    onSaveRemarks: (taskId: string, value: string) => void;
+    onSaveRemarks: (taskId: string, value: string, expected: string) => void;
 }) {
     const traits = getStepTraits(step);
     const isDelayed =
@@ -405,8 +405,8 @@ const NormalCard = memo(function NormalCard({
     const remarksReadOnly = writeDisabled || !point.planned_at || !canAct;
     const remarksEditor = usePlainTextEditor({
         value: point.remarks ?? '',
-        onSave: (value) => {
-            if (!remarksReadOnly) onSaveRemarks(point.id, value);
+        onSave: (value, expected) => {
+            if (!remarksReadOnly) onSaveRemarks(point.id, value, expected);
         },
         maxLength: REMARKS_MAX_LENGTH,
     });

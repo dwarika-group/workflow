@@ -554,18 +554,37 @@ const apiRegistry = {
         formUpload: {
             method: 'POST',
             path: '/chainlists/projects/:projectId/blueprints/:blueprintId/timeline/form/uploads/:type/create',
+            reconcileOnConflict: true,
         },
         formFileRemove: {
             method: 'DELETE',
             path: '/chainlists/projects/:projectId/blueprints/:blueprintId/form/uploads/:type/:filename/remove',
+            reconcileOnConflict: true,
         },
-        taskAction: { method: 'PATCH', path: '/chainlists/projects/:projectId/tasks/:taskId/action' },
-        taskDoer: { method: 'PATCH', path: '/chainlists/projects/:projectId/tasks/:taskId/doer' },
-        taskRemarks: { method: 'PATCH', path: '/chainlists/projects/:projectId/tasks/:taskId/remarks' },
-        taskUpload: { method: 'POST', path: '/chainlists/projects/:projectId/tasks/:taskId/uploads/:type/create' },
+        taskAction: {
+            method: 'PATCH',
+            path: '/chainlists/projects/:projectId/tasks/:taskId/action',
+            reconcileOnConflict: true,
+        },
+        taskDoer: {
+            method: 'PATCH',
+            path: '/chainlists/projects/:projectId/tasks/:taskId/doer',
+            reconcileOnConflict: true,
+        },
+        taskRemarks: {
+            method: 'PATCH',
+            path: '/chainlists/projects/:projectId/tasks/:taskId/remarks',
+            reconcileOnConflict: true,
+        },
+        taskUpload: {
+            method: 'POST',
+            path: '/chainlists/projects/:projectId/tasks/:taskId/uploads/:type/create',
+            reconcileOnConflict: true,
+        },
         taskFileRemove: {
             method: 'DELETE',
             path: '/chainlists/projects/:projectId/tasks/:taskId/uploads/:type/:filename/remove',
+            reconcileOnConflict: true,
         },
         timelineOptions: { method: 'GET', path: '/chainlists/timeline/options' },
         timelineListRows: { method: 'GET', path: '/chainlists/timeline/projects/:projectId/list' },
@@ -575,8 +594,13 @@ const apiRegistry = {
         timelineRowCreate: {
             method: 'POST',
             path: '/chainlists/projects/:projectId/blueprints/:blueprintId/timeline/form/create',
+            reconcileOnConflict: true,
         },
-        timelineRowRemove: { method: 'DELETE', path: '/chainlists/timeline/projects/:projectId/rows/:rowId/remove' },
+        timelineRowRemove: {
+            method: 'DELETE',
+            path: '/chainlists/timeline/projects/:projectId/rows/:rowId/remove',
+            reconcileOnConflict: true,
+        },
         workspaceListTasks: { method: 'GET', path: '/chainlists/workspace/list' },
         workspaceListMoreTasks: { method: 'GET', path: '/chainlists/workspace/list' },
         workspaceSearchTasks: { method: 'GET', path: '/chainlists/workspace/search' },
@@ -792,19 +816,28 @@ class OperationQueueManager {
     private employeeId: string | null = null;
     private channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(QUEUE_STORE) : null;
 
-    private reconciliationListeners = new Set<(event: OperationReconciliation) => void>();
+    private reconciliationListeners = new Map<
+        (event: OperationReconciliation) => void,
+        (event: OperationReconciliation) => boolean
+    >();
     private pendingReconciliations: OperationReconciliation[] = [];
 
-    onReconciliation(listener: (event: OperationReconciliation) => void): () => void {
-        this.reconciliationListeners.add(listener);
-        const pending = this.pendingReconciliations.splice(0);
-        pending.forEach((event) => listener(event));
+    onReconciliation(
+        listener: (event: OperationReconciliation) => void,
+        accepts: (event: OperationReconciliation) => boolean = () => true,
+    ): () => void {
+        this.reconciliationListeners.set(listener, accepts);
+        this.pendingReconciliations = this.pendingReconciliations.filter((event) => {
+            if (!accepts(event)) return true;
+            listener(event);
+            return false;
+        });
         return () => {
             this.reconciliationListeners.delete(listener);
         };
     }
 
-    private reconcile(op: Pick<StoredOp, 'endpoint' | 'params' | 'optimisticIds'>, result: ApiResponse): boolean {
+    reconcile(op: Pick<StoredOp, 'endpoint' | 'params' | 'optimisticIds'>, result: ApiResponse): boolean {
         const status = result.httpStatus;
         if (!resolveEndpoint(op.endpoint).reconcileOnConflict || (status !== 204 && status !== 409)) return false;
         const event: OperationReconciliation = {
@@ -813,7 +846,8 @@ class OperationQueueManager {
             status,
             optimisticIds: op.optimisticIds,
         };
-        if (this.reconciliationListeners.size) this.reconciliationListeners.forEach((listener) => listener(event));
+        const listeners = [...this.reconciliationListeners].filter(([, accepts]) => accepts(event));
+        if (listeners.length) listeners.forEach(([listener]) => listener(event));
         else this.pendingReconciliations.push(event);
         return true;
     }

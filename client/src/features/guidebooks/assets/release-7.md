@@ -37,6 +37,9 @@
 
 ### Fixed
 
+- Chainlists refreshes steps after a conflicting change from another device.
+- A Chainlists remark edit keeps a newer save from another device.
+
 - Checklist actions refresh from the server when another device has already changed the task.
 
 - Leaderboard rank numbers continue consecutively after ties.

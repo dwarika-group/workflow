@@ -119,6 +119,6 @@ describe('removing several files at once', () => {
         await removeTaskAttachment(project.id, taskId, 'photo', parseChainlistFilename(removed!));
         const again = await removeTaskAttachment(project.id, taskId, 'photo', parseChainlistFilename(removed!));
 
-        expect(again.task.attachments).toEqual([{ url: kept, type: 'photo' }]);
+        expect(again?.task.attachments).toEqual([{ url: kept, type: 'photo' }]);
     });
 });

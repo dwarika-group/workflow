@@ -411,7 +411,14 @@ const readLockedTask = async (tx: Prisma.TransactionClient, id: string) => {
     await lockTask(tx, id);
     return tx.chainlistRowTask.findUnique({
         where: { id },
-        select: { attachments: true, completed_at: true, cancelled_at: true, planned_at: true, doer_id: true },
+        select: {
+            attachments: true,
+            completed_at: true,
+            cancelled_at: true,
+            planned_at: true,
+            doer_id: true,
+            remarks: true,
+        },
     });
 };
 
@@ -496,10 +503,10 @@ export const findTaskForFileUpload = (id: string) =>
 export const changeTaskAttachments = (
     id: string,
     change: (attachments: TaskAttachment[]) => TaskAttachment[] | undefined,
-): Promise<{ task: TaskRow; changed: boolean }> =>
+): Promise<{ task: TaskRow; changed: boolean } | null> =>
     prisma.$transaction(async (tx) => {
         const locked = await readLockedTask(tx, id);
-        if (!locked) throw err('Task could not be found.', 404);
+        if (!locked) return null;
         const next = change(attachmentsOf(locked));
         const task =
             next !== undefined
@@ -540,8 +547,12 @@ export const deleteTimelineRowWithReversal = (row: {
     blueprint_id: string;
     serial_number: number;
     form_data: Prisma.JsonValue;
-}): Promise<PropagatedTask[]> =>
+}): Promise<PropagatedTask[] | null> =>
     prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM "ChainlistRow" WHERE id = ${row.id} FOR UPDATE
+        `;
+        if (!locked) return null;
         const updated = await reverseStartCardFromParents(tx, row);
         await tx.chainlistRow.delete({ where: { id: row.id } });
         return updated;
@@ -562,8 +573,21 @@ export const findTaskForRemarks = (id: string) =>
         })
         .then((task) => task && withTaskStepSettings(task));
 
-export const saveTaskRemarks = (id: string, remarks: string | null): Promise<TaskRow> =>
-    prisma.chainlistRowTask.update({ where: { id }, data: { remarks }, select: TASK_SELECT });
+export const saveTaskRemarks = (
+    id: string,
+    remarks: string | null,
+    expectedRemarks: string | null,
+    expectedDoerId: string | null,
+): Promise<TaskRow> =>
+    prisma.$transaction(async (tx) => {
+        const current = await readLockedTask(tx, id);
+        if (!current) throw err('Task could not be found.', 404);
+        if (current.doer_id !== expectedDoerId) throw err('Task assignment has changed.', 409);
+        if (current.remarks === remarks)
+            return tx.chainlistRowTask.findUniqueOrThrow({ where: { id }, select: TASK_SELECT });
+        if (current.remarks !== expectedRemarks) throw err('Remarks have changed.', 409);
+        return tx.chainlistRowTask.update({ where: { id }, data: { remarks }, select: TASK_SELECT });
+    });
 
 export const resolveTaskWithCascade = (
     id: string,

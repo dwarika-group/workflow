@@ -84,7 +84,7 @@ const store = async (category: 'form' | 'task', type: 'photo' | 'document', cont
 };
 
 const taskUploadUrl = (projectId: string, taskId: string, type: 'photo' | 'document', filename: string) =>
-    `/api/v1/chainlists/project/${projectId}/task/${taskId}/upload/${type}/${filename}/show`;
+    `/api/v1/chainlists/projects/${projectId}/tasks/${taskId}/uploads/${type}/${filename}/show`;
 
 describe('Forward Uploads on a Link step', () => {
     it.each([

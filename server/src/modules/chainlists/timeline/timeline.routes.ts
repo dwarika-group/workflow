@@ -10,12 +10,12 @@ const router = safeRouter();
 router.use(
     group(permit('CHAINLISTS', 'READ'), (r) => {
         r.get('/options', getTimelineOptions);
-        r.get('/project/:project_id/list', listTimelineRows, [validate(iProjectParam), validate(iRowListQuery)]);
-        r.get('/project/:project_id/search', searchTimelineRows, [validate(iProjectParam), validate(iRowSearchQuery)]);
+        r.get('/projects/:project_id/list', listTimelineRows, [validate(iProjectParam), validate(iRowListQuery)]);
+        r.get('/projects/:project_id/search', searchTimelineRows, [validate(iProjectParam), validate(iRowSearchQuery)]);
     }),
 );
 
-router.delete('/project/:project_id/row/:row_id/remove', removeTimelineRow, [
+router.delete('/projects/:project_id/rows/:row_id/remove', removeTimelineRow, [
     permit('CHAINLISTS', 'WRITE'),
     validate(iRowParam),
 ]);

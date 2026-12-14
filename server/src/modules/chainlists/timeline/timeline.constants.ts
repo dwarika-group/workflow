@@ -20,7 +20,7 @@ export const TIMELINE_LIST_KEY = (
     blueprintRevision: string,
     projectRevision: string,
 ): string =>
-    `chainlists:timeline:${projectId}:list:${blueprintId ?? 'all'}:${order}:${visibleBlueprintIds.join(',')}:${page}:${blueprintRevision}:${projectRevision}`;
+    `chainlists:timeline:${projectId}:list:v2:${blueprintId ?? 'all'}:${order}:${visibleBlueprintIds.join(',')}:${page}:${blueprintRevision}:${projectRevision}`;
 
 export const TIMELINE_SEARCH_KEY = (listKey: string, terms: readonly string[], peopleRevision: string): string =>
     `${listKey}:search:v3:${peopleRevision}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
@@ -37,7 +37,7 @@ export const PUBLIC_FORM_METADATA_KEY = (
 export const PUBLIC_FORM_DEFINITION_KEY = (blueprintId: string, revision: string): string =>
     `chainlists:form:${blueprintId}:definition:${revision}`;
 
-export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}:v6`;
+export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}:v7`;
 
 export { REDIS_TTL, PAGE_SIZE };
 

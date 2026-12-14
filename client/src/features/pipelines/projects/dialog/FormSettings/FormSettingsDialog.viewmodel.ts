@@ -69,14 +69,14 @@ export function useFormSettingsDialogViewModel({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
 
-    const basePath = `/chainlists/project/${projectId}/blueprint/${blueprintId}`;
+    const basePath = `/chainlists/projects/${projectId}/blueprints/${blueprintId}`;
     const link = `${window.location.origin}/form/${projectId}/${blueprintId}`;
     const apiBase = API_ORIGIN || window.location.origin;
     const endpoint = `${apiBase}/api/v1${basePath}/form/create`;
-    const uploadBaseUrl = `${apiBase}/api/v1${basePath}/form/upload`;
+    const uploadBaseUrl = `${apiBase}/api/v1${basePath}/form/uploads`;
     const photoUploadEndpoint = `${uploadBaseUrl}/photo/create`;
     const documentUploadEndpoint = `${uploadBaseUrl}/document/create`;
-    const bodyJson = buildExamplePayload(form, `/api/v1${basePath}/form/upload`);
+    const bodyJson = buildExamplePayload(form, `/api/v1${basePath}/form/uploads`);
 
     const [copiedFields, setCopiedFields] = useState<ReadonlySet<string>>(new Set());
     const copyTimers = useRef(new Map<string, number | null>());

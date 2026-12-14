@@ -94,7 +94,7 @@ const submitForm = (
 ) =>
     user.call(
         'POST',
-        `/project/${projectId}/blueprint/${blueprintId}/timeline/form/create`,
+        `/projects/${projectId}/blueprints/${blueprintId}/timeline/form/create`,
         {
             items: [{ label: 'Name', data: 'one' }],
         },
@@ -118,7 +118,7 @@ describe('form response settings', () => {
             setting_external_form_enabled: external,
         });
 
-        const path = `/project/${projectId}/blueprint/${blueprintId}`;
+        const path = `/projects/${projectId}/blueprints/${blueprintId}`;
         const dialog = await user.call('GET', `${path}/timeline/form/show`);
         expect(dialog.status).toBe(internal ? 200 : 403);
         expect((await submitForm(user, projectId, blueprintId)).status).toBe(internal ? 201 : 403);
@@ -140,7 +140,7 @@ it('edits form settings in Pipelines and syncs both submission paths', async () 
     const { projectId, blueprintId } = await projectFor('form settings route', writer.employee.id);
     await Promise.all([invalidateBlueprint(), invalidateProject()]);
     const settings = { setting_internal_form_enabled: false, setting_external_form_enabled: true };
-    const chainlistPath = `/project/${projectId}/blueprint/${blueprintId}/form`;
+    const chainlistPath = `/projects/${projectId}/blueprints/${blueprintId}/form`;
     const projectPath = `/pipelines/projects/${projectId}`;
     const target = `${projectPath}/blueprint/${blueprintId}/form/setting`;
 
@@ -226,7 +226,7 @@ it('lists and searches mobile forms for writers and for readers assigned to the 
     expect(await result(readerDoer, '/workspace/list')).toMatchObject(workspaceResults);
     expect(await result(writer, `/forms/search?${warmSearch}`)).toMatchObject(formResults);
     expect(await result(writer, '/timeline/options')).toMatchObject(timelineResults);
-    expect((await writer.call('GET', `/timeline/project/${projectId}/list`)).status).toBe(200);
+    expect((await writer.call('GET', `/timeline/projects/${projectId}/list`)).status).toBe(200);
 
     await updateProject(projectId, {
         name: 'Mobile Dockyard',
@@ -237,7 +237,7 @@ it('lists and searches mobile forms for writers and for readers assigned to the 
         expect(await result(user, '/forms/list')).not.toMatchObject(formResults);
         expect(await result(user, `/forms/search?${warmSearch}`)).not.toMatchObject(formResults);
         expect(await result(user, '/timeline/options')).not.toMatchObject(timelineResults);
-        expect((await user.call('GET', `/timeline/project/${projectId}/list`)).status).toBe(403);
+        expect((await user.call('GET', `/timeline/projects/${projectId}/list`)).status).toBe(403);
     }
     expect(await result(readerDoer, '/workspace/list')).not.toMatchObject(workspaceResults);
     expect(await result(writerDoer, `/forms/search?${warmSearch}`)).toMatchObject(formResults);
@@ -316,7 +316,7 @@ it('removes a form attachment through the blueprint URL and requires write acces
     const reader = await signin('form attachment reader', 'READ');
     const { projectId, blueprintId } = await projectFor('form attachment route', writer.employee.id);
     const filename = `${'9'.repeat(26)}.webp`;
-    const path = `/project/${projectId}/blueprint/${blueprintId}/form/upload/photo/${filename}`;
+    const path = `/projects/${projectId}/blueprints/${blueprintId}/form/uploads/photo/${filename}`;
     const row = await prisma.chainlistRow.create({
         data: {
             project_id: projectId,
@@ -328,7 +328,7 @@ it('removes a form attachment through the blueprint URL and requires write acces
 
     expect((await reader.call('DELETE', `${path}/remove`)).status).toBe(403);
     expect(
-        (await writer.call('DELETE', `/project/${projectId}/row/${row.id}/upload/photo/${filename}/remove`)).status,
+        (await writer.call('DELETE', `/projects/${projectId}/rows/${row.id}/uploads/photo/${filename}/remove`)).status,
     ).toBe(404);
     const response = await writer.call('DELETE', `${path}/remove`);
     expect(response.status).toBe(200);
@@ -350,11 +350,11 @@ it('applies decimal settings to Timeline and public form submissions', async () 
         setting_external_form_enabled: true,
     });
     const timeline = (data: string) =>
-        writer.call('POST', `/project/${projectId}/blueprint/${blueprintId}/timeline/form/create`, {
+        writer.call('POST', `/projects/${projectId}/blueprints/${blueprintId}/timeline/form/create`, {
             items: [{ label: field.label, data }],
         });
     const publicForm = (data: string) =>
-        fetch(`${baseUrl}/chainlists/project/${projectId}/blueprint/${blueprintId}/form/create`, {
+        fetch(`${baseUrl}/chainlists/projects/${projectId}/blueprints/${blueprintId}/form/create`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify([{ label: field.label, data }]),
@@ -381,11 +381,11 @@ it('enforces the configured text length up to 100 in Timeline and public form su
         setting_external_form_enabled: true,
     });
     const timeline = (length: number) =>
-        writer.call('POST', `/project/${projectId}/blueprint/${blueprintId}/timeline/form/create`, {
+        writer.call('POST', `/projects/${projectId}/blueprints/${blueprintId}/timeline/form/create`, {
             items: [{ label: 'Name', data: 'x'.repeat(length) }],
         });
     const publicForm = (length: number) =>
-        fetch(`${baseUrl}/chainlists/project/${projectId}/blueprint/${blueprintId}/form/create`, {
+        fetch(`${baseUrl}/chainlists/projects/${projectId}/blueprints/${blueprintId}/form/create`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify([{ label: 'Name', data: 'x'.repeat(length) }]),
@@ -415,7 +415,7 @@ it.each([false, true])('asks for a password in the general opener (blacklisted: 
         setting_external_form_enabled: false,
         setting_password_protect_form: 'form-password',
     });
-    const show = `/project/${projectId}/blueprint/${blueprintId}/timeline/form/show`;
+    const show = `/projects/${projectId}/blueprints/${blueprintId}/timeline/form/show`;
     expect(await (await user.call('GET', show)).json()).toMatchObject({ error: { form_password: 'required' } });
     expect(await (await user.call('GET', show, undefined, 'incorrect')).json()).toMatchObject({
         error: { form_password: 'incorrect' },
@@ -433,13 +433,13 @@ it('accepts URL query fields for public and Timeline submissions and gives expli
         setting_external_form_enabled: true,
     });
     const params = new URLSearchParams({ Name: 'Site A & B + Lot #2' });
-    const publicEndpoint = `${baseUrl}/chainlists/project/${projectId}/blueprint/${blueprintId}/form/create`;
+    const publicEndpoint = `${baseUrl}/chainlists/projects/${projectId}/blueprints/${blueprintId}/form/create`;
     const publicResponse = await fetch(`${publicEndpoint}?${params}`, { method: 'POST' });
     expect(publicResponse.status).toBe(201);
     expect(await publicResponse.json()).toMatchObject({
         data: { row: { form_data: [{ label: 'Name', data: 'Site A & B + Lot #2' }] } },
     });
-    const timelineEndpoint = `/project/${projectId}/blueprint/${blueprintId}/timeline/form/create?${params}`;
+    const timelineEndpoint = `/projects/${projectId}/blueprints/${blueprintId}/timeline/form/create?${params}`;
     const timelineResponse = await user.call('POST', timelineEndpoint);
     expect(timelineResponse.status).toBe(201);
     const bodyResponse = await user.call('POST', timelineEndpoint, {
@@ -455,7 +455,7 @@ it('accepts URL query fields for public and Timeline submissions and gives expli
 it('checks whether responses are enabled before asking for a password', async () => {
     const user = await signin('password precedence');
     const { projectId, blueprintId } = await projectFor('password precedence', user.employee.id, false);
-    const path = `/project/${projectId}/blueprint/${blueprintId}`;
+    const path = `/projects/${projectId}/blueprints/${blueprintId}`;
     const configure = (external: boolean) =>
         upsertProjectFormSetting(projectId, blueprintId, {
             setting_internal_form_enabled: false,
@@ -470,7 +470,7 @@ it('checks whether responses are enabled before asking for a password', async ()
     const closedPage = await user.call('GET', `${path}/form/show`);
     expect(await closedPage.json()).toMatchObject({ data: { setting_external_form_enabled: false, form: [] } });
     expect((await user.call('POST', `${path}/form/create`, [{ label: 'Name', data: 'one' }])).status).toBe(403);
-    expect((await user.call('POST', `${path}/form/upload/photo/create`)).status).toBe(403);
+    expect((await user.call('POST', `${path}/form/uploads/photo/create`)).status).toBe(403);
 
     await configure(true);
     const lockedPage = await user.call('GET', `${path}/form/show`);

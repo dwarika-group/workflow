@@ -26,7 +26,7 @@ describe('RESTART_DUPLICATE', () => {
         const dir = path.join(CHAINLISTS_DIR, 'forms/photos');
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, filename), 'fake image data');
-        const originalUrl = `/api/v1/chainlists/project/x/blueprint/y/form/upload/photo/${filename}/show`;
+        const originalUrl = `/api/v1/chainlists/projects/x/blueprints/y/form/uploads/photo/${filename}/show`;
 
         const row = await prisma.chainlistRow.create({
             data: {

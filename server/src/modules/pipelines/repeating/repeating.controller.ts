@@ -4,7 +4,7 @@ import { sendSuccess } from 'util/response.util';
 import { emitNewRows } from 'modules/chainlists/timeline/timeline.emit';
 import { emitToUsers } from 'core/emitter';
 import { emitRepeatingChange, pipelineRecipients } from '../pipelines.socket';
-import type { RepeatingParam, RepeatingCreateBody, RepeatingLimitCheckQuery } from './repeating.types';
+import type { RepeatingParam, RepeatingCreateBody, RepeatingLimitCheckParams } from './repeating.types';
 import {
     endRepeating,
     fetchRepeating,
@@ -20,7 +20,7 @@ export const listRepeating = async (req: Request, res: Response) => {
 };
 
 export const checkRepeatingLimit = async (req: Request, res: Response) => {
-    const { project_id, frequency } = req.query as unknown as RepeatingLimitCheckQuery;
+    const { project_id, frequency } = req.params as unknown as RepeatingLimitCheckParams;
     const result = await verifyRepeatingLimit(project_id, frequency);
     return sendSuccess(res).data(result).send();
 };

@@ -23,7 +23,7 @@ afterEach(async () => {
 
 const photoName = () => `${String(Math.floor(Math.random() * 1e13)).padStart(13, '0')}${Date.now()}.webp`;
 const photoUrl = (projectId: string, blueprintId: string, name: string) =>
-    `/api/v1/chainlists/project/${projectId}/blueprint/${blueprintId}/form/upload/photo/${name}/show`;
+    `/api/v1/chainlists/projects/${projectId}/blueprints/${blueprintId}/form/uploads/photo/${name}/show`;
 
 const setup = async (label: string) => {
     const employee = await createEmployee(scope, label);

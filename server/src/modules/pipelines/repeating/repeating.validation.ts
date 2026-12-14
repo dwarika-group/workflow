@@ -33,7 +33,7 @@ const repeatingLimitCheckSchema = z.object({
     project_id: z.string().cuid(),
     frequency: REPEATING_FREQUENCY_ENUM,
 });
-export const iRepeatingLimitCheck: ValidationSchema = { schema: repeatingLimitCheckSchema, type: 'query' };
+export const iRepeatingLimitCheck: ValidationSchema = { schema: repeatingLimitCheckSchema, type: 'params' };
 
 export type RepeatingCreateBody = z.infer<typeof repeatingCreateSchema>;
-export type RepeatingLimitCheckQuery = z.infer<typeof repeatingLimitCheckSchema>;
+export type RepeatingLimitCheckParams = z.infer<typeof repeatingLimitCheckSchema>;

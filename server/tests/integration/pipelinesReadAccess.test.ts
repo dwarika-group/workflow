@@ -131,9 +131,21 @@ describe('Pipelines lists in read mode', () => {
         const other = await createEmployee(scope, 'pipelines other doer two');
         const hidden = await scheduleFor('writer view blueprint', other.id);
 
+        const checkPath = `/repeating/check/projects/${hidden.project.id}/frequencies`;
+        expect((await reader.call('GET', `${checkPath}/WEEKLY`)).status).toBe(403);
+        for (const [frequency, limitReached] of [
+            ['WEEKLY', true],
+            ['DAILY', false],
+        ] as const) {
+            const response = await writer.call('GET', `${checkPath}/${frequency}`);
+            expect(response.status).toBe(200);
+            expect(await response.json()).toMatchObject({ data: { limit_reached: limitReached } });
+        }
+        expect((await writer.call('GET', `${checkPath}/INVALID`)).status).toBe(422);
+        expect((await writer.call('GET', '/repeating/check/projects/invalid/frequencies/DAILY')).status).toBe(422);
         expect(
-            (await reader.call('GET', `/repeating/check?project_id=${hidden.project.id}&frequency=DAILY`)).status,
-        ).toBe(403);
+            (await writer.call('GET', `/repeating/check?project_id=${hidden.project.id}&frequency=DAILY`)).status,
+        ).toBe(404);
         expect((await reader.call('POST', '/projects/create', {})).status).toBe(403);
         expect((await reader.call('DELETE', `/repeating/${hidden.repeating.id}/discontinue`)).status).toBe(403);
 

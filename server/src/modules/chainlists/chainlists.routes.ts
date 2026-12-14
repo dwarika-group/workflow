@@ -41,32 +41,34 @@ import {
 
 const router = safeRouter();
 
-router.get('/project/:project_id/blueprint/:blueprint_id/form/show', getPublicForm, [validate(iProjectBlueprintParam)]);
-router.post('/project/:project_id/blueprint/:blueprint_id/form/create', submitPublicForm, [
+router.get('/projects/:project_id/blueprints/:blueprint_id/form/show', getPublicForm, [
+    validate(iProjectBlueprintParam),
+]);
+router.post('/projects/:project_id/blueprints/:blueprint_id/form/create', submitPublicForm, [
     validate(iProjectBlueprintParam),
     formPassword,
     mergeFormQuery(false),
     validate(iPublicRowCreate),
 ]);
-router.post('/project/:project_id/blueprint/:blueprint_id/form/upload/:type/create', uploadPublicFormFilesController, [
-    validate(iFormUploadBlueprintParam),
-    formPassword,
-    chainlistUpload,
-]);
+router.post(
+    '/projects/:project_id/blueprints/:blueprint_id/form/uploads/:type/create',
+    uploadPublicFormFilesController,
+    [validate(iFormUploadBlueprintParam), formPassword, chainlistUpload],
+);
 
 router.use([csrf, access]);
 
-router.get('/project/:project_id/blueprint/:blueprint_id/timeline/form/show', getInternalForm, [
+router.get('/projects/:project_id/blueprints/:blueprint_id/timeline/form/show', getInternalForm, [
     validate(iProjectBlueprintParam),
     authorizeFormEntry,
 ]);
 router.post(
-    '/project/:project_id/blueprint/:blueprint_id/timeline/form/upload/:type/create',
+    '/projects/:project_id/blueprints/:blueprint_id/timeline/form/uploads/:type/create',
     uploadPublicFormFilesController,
     [validate(iFormUploadBlueprintParam), authorizeFormEntry, chainlistUpload],
 );
 
-router.post('/project/:project_id/blueprint/:blueprint_id/timeline/form/create', createTimelineRow, [
+router.post('/projects/:project_id/blueprints/:blueprint_id/timeline/form/create', createTimelineRow, [
     validate(iProjectBlueprintParam),
     mergeFormQuery(true),
     validate(iRowCreate),
@@ -75,38 +77,38 @@ router.post('/project/:project_id/blueprint/:blueprint_id/timeline/form/create',
 
 router.use(
     group(permit('CHAINLISTS', 'READ'), (r) => {
-        r.get('/project/:project_id/blueprint/:blueprint_id/form/upload/:type/:filename/show', showFormAttachment, [
+        r.get('/projects/:project_id/blueprints/:blueprint_id/form/uploads/:type/:filename/show', showFormAttachment, [
             validate(iFormAttachmentBlueprintFileParam),
         ]);
 
-        r.patch('/project/:project_id/task/:task_id/action', resolveTask, [
+        r.patch('/projects/:project_id/tasks/:task_id/action', resolveTask, [
             validate(iTaskParam),
             validate(iTaskResolve),
         ]);
-        r.patch('/project/:project_id/task/:task_id/doer', chooseTaskDoer, [
+        r.patch('/projects/:project_id/tasks/:task_id/doer', chooseTaskDoer, [
             validate(iTaskParam),
             validate(iTaskChooseDoer),
         ]);
-        r.patch('/project/:project_id/task/:task_id/remarks', updateTaskRemarksController, [
+        r.patch('/projects/:project_id/tasks/:task_id/remarks', updateTaskRemarksController, [
             validate(iTaskParam),
             validate(iTaskRemarks),
         ]);
-        r.post('/project/:project_id/task/:task_id/upload/:type/create', addTaskAttachmentsController, [
+        r.post('/projects/:project_id/tasks/:task_id/uploads/:type/create', addTaskAttachmentsController, [
             validate(iTaskAttachmentParam),
             chainlistUpload,
         ]);
-        r.get('/project/:project_id/task/:task_id/upload/:type/:filename/show', showTaskAttachment, [
+        r.get('/projects/:project_id/tasks/:task_id/uploads/:type/:filename/show', showTaskAttachment, [
             validate(iTaskAttachmentFileParam),
         ]);
     }),
 );
 
 router.delete(
-    '/project/:project_id/blueprint/:blueprint_id/form/upload/:type/:filename/remove',
+    '/projects/:project_id/blueprints/:blueprint_id/form/uploads/:type/:filename/remove',
     removeFormAttachmentController,
     [permit('CHAINLISTS', 'WRITE'), validate(iFormAttachmentBlueprintFileParam)],
 );
-router.delete('/project/:project_id/task/:task_id/upload/:type/:filename/remove', removeTaskAttachmentController, [
+router.delete('/projects/:project_id/tasks/:task_id/uploads/:type/:filename/remove', removeTaskAttachmentController, [
     permit('CHAINLISTS', 'WRITE'),
     validate(iTaskAttachmentFileParam),
 ]);

@@ -697,7 +697,7 @@ const buildTaskAttachmentShowUrl = (
     taskId: string,
     type: AttachmentType,
     filename: string,
-): string => `/api/v1/chainlists/project/${projectId}/task/${taskId}/upload/${type}/${filename}/show`;
+): string => `/api/v1/chainlists/projects/${projectId}/tasks/${taskId}/uploads/${type}/${filename}/show`;
 
 export const resolveTaskSubmission = async (
     taskId: string,

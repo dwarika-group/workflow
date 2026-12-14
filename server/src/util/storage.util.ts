@@ -98,7 +98,7 @@ export const buildFormAttachmentShowUrl = (
     blueprintId: string,
     type: ChainlistFileType,
     filename: string,
-): string => `/api/v1/chainlists/project/${projectId}/blueprint/${blueprintId}/form/upload/${type}/${filename}/show`;
+): string => `/api/v1/chainlists/projects/${projectId}/blueprints/${blueprintId}/form/uploads/${type}/${filename}/show`;
 
 const CHAINLIST_FILENAME = /^\d{26}\.(webp|pdf)$/;
 

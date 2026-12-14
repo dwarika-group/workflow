@@ -45,7 +45,8 @@ describe('removing several files at once', () => {
         const taskId = row.tasks[0]!.id;
         const stored = storePhotos('task', FILE_COUNT);
         const urls = stored.map(
-            ({ filename }) => `/api/v1/chainlists/project/${project.id}/task/${taskId}/upload/photo/${filename}/show`,
+            ({ filename }) =>
+                `/api/v1/chainlists/projects/${project.id}/tasks/${taskId}/uploads/photo/${filename}/show`,
         );
         await prisma.chainlistRowTask.update({
             where: { id: taskId },
@@ -74,7 +75,7 @@ describe('removing several files at once', () => {
         const stored = storePhotos('form', FILE_COUNT);
         const urls = stored.map(
             ({ filename }) =>
-                `/api/v1/chainlists/project/${project.id}/blueprint/${bp.id}/form/upload/photo/${filename}/show`,
+                `/api/v1/chainlists/projects/${project.id}/blueprints/${bp.id}/form/uploads/photo/${filename}/show`,
         );
         await prisma.chainlistRow.update({
             where: { id: row.id },
@@ -97,7 +98,8 @@ describe('removing several files at once', () => {
         const { project, row } = await setUpRow('remove-twice');
         const taskId = row.tasks[0]!.id;
         const [kept, removed] = storePhotos('task', 2).map(
-            ({ filename }) => `/api/v1/chainlists/project/${project.id}/task/${taskId}/upload/photo/${filename}/show`,
+            ({ filename }) =>
+                `/api/v1/chainlists/projects/${project.id}/tasks/${taskId}/uploads/photo/${filename}/show`,
         );
         await prisma.chainlistRowTask.update({
             where: { id: taskId },

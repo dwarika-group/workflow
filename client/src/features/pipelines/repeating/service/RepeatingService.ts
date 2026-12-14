@@ -49,10 +49,9 @@ export const RepeatingService = {
     },
 
     async checkLimit(projectId: string, frequency: RepeatingFrequency): Promise<boolean> {
-        const params = new URLSearchParams({ project_id: projectId, frequency });
-        const res = await api.get<RepeatingLimitCheckResponse>(
-            `${endpointPath(ApiEndpoint.pipeline.checkRepeatingLimit)}?${params.toString()}`,
-        );
+        const res = await apiCall<RepeatingLimitCheckResponse>(ApiEndpoint.pipeline.checkRepeatingLimit, {
+            params: { projectId, frequency },
+        });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to check repeating chaintask limit');
         return res.data.limit_reached;
     },

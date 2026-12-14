@@ -27,7 +27,9 @@ router.use(
 
 router.use(
     group('/repeating', permit('PIPELINES', 'WRITE'), (r) => {
-        r.get('/check', checkRepeatingLimit, [validate(iRepeatingLimitCheck)]);
+        r.get('/check/projects/:project_id/frequencies/:frequency', checkRepeatingLimit, [
+            validate(iRepeatingLimitCheck),
+        ]);
         r.post('/create', createRepeating, [validate(iRepeatingCreate)]);
         r.delete('/:repeating_id/discontinue', discontinueRepeating, [validate(iRepeatingParam)]);
     }),

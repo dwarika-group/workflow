@@ -249,15 +249,15 @@ export default function PipelinesLayout() {
                         )}
                     >
                         <ProjectFormSettings vm={formSettings} canEdit={canWrite && !writeLocked} />
-                        <ProjectDialog
-                            isOpen={projectDialogOpen}
-                            blueprintOptions={projectBlueprintOptions}
-                            initialCreateData={projectDialogCreateData}
-                            serverFieldErrors={projectDialogServerErrors}
-                            onSave={handleSaveProject}
-                            onCancel={() => setProjectDialogOpen(false)}
-                        />
                     </DialogItemScope>
+                    <ProjectDialog
+                        isOpen={projectDialogOpen}
+                        blueprintOptions={projectBlueprintOptions}
+                        initialCreateData={projectDialogCreateData}
+                        serverFieldErrors={projectDialogServerErrors}
+                        onSave={handleSaveProject}
+                        onCancel={() => setProjectDialogOpen(false)}
+                    />
                     <DialogItemScope present={hasDialogItem(currentProjects, modifyingProjectId)}>
                         <ModifyProjectDialog
                             isOpen={modifyProjectDialogOpen}

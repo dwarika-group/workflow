@@ -5,7 +5,7 @@ import { useBlueprintDialogViewModel } from './BlueprintDialog.viewmodel';
 import type { BlueprintDialogProps } from './BlueprintDialog.types';
 import { APP_SPACING } from 'config/theme';
 
-const VISIBLE_RULE_ROWS = 7;
+const MAX_VISIBLE_RULE_ROWS = 5;
 const RULE_ROW_HEIGHT = 56;
 
 export default function BlueprintDialog({ isOpen, onClose, onDiscontinue }: BlueprintDialogProps) {
@@ -53,9 +53,8 @@ export default function BlueprintDialog({ isOpen, onClose, onDiscontinue }: Blue
                     sx={{
                         boxSizing: 'border-box',
                         minHeight: 0,
-                        maxHeight: 'none',
-                        height: (theme) =>
-                            `calc(${VISIBLE_RULE_ROWS * RULE_ROW_HEIGHT}px + ${theme.spacing((VISIBLE_RULE_ROWS + 1) * APP_SPACING.xs)} + 2px)`,
+                        maxHeight: (theme) =>
+                            `calc(${MAX_VISIBLE_RULE_ROWS * RULE_ROW_HEIGHT}px + ${theme.spacing((MAX_VISIBLE_RULE_ROWS + 1) * APP_SPACING.xs)} + 2px)`,
                     }}
                     getRowKey={(rule) => rule.id}
                     loading={loading}

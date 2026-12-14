@@ -1,5 +1,6 @@
 import { api, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
+import type { Frequency } from 'components';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type {
     UnplannedTaskData,
@@ -22,9 +23,7 @@ export interface BlueprintRule {
     frequency: string;
 }
 
-interface BlueprintList {
-    rules: BlueprintRule[];
-}
+type BlueprintGroups = Partial<Record<Frequency, BlueprintRule[]>>;
 
 export interface CreateTaskPayload {
     name: string;
@@ -111,10 +110,10 @@ export const ChecklistService = {
         await operationQueue.runOrQueue(ApiEndpoint.checklist.revision, { remarks }, { id });
     },
 
-    async getBlueprints(): Promise<BlueprintList> {
-        const res = await api.get<BlueprintList>(endpointPath(ApiEndpoint.checklist.blueprintList));
+    async getBlueprints(): Promise<{ rules: BlueprintRule[] }> {
+        const res = await api.get<BlueprintGroups>(endpointPath(ApiEndpoint.checklist.blueprintList));
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load blueprint');
-        return res.data;
+        return { rules: Object.values(res.data).flat() };
     },
 
     async search(

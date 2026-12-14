@@ -208,7 +208,7 @@ it('updates recurring remarks by blueprint ID and broadcasts to the doer only', 
     }
 });
 
-it('lists all repeating blueprint frequencies in one request and refreshes the cached list after edits', async () => {
+it('lists only populated blueprint frequencies and refreshes the cached groups after edits', async () => {
     const doer = await signIn('READ');
     const outsider = await signIn('READ');
     const starts_at = new Date('2026-12-10');
@@ -223,29 +223,28 @@ it('lists all repeating blueprint frequencies in one request and refreshes the c
     const list = async (session = doer) => {
         const response = await session(path);
         expect(response.status).toBe(200);
-        return ((await response.json()) as { data: { rules: { id: string; frequency: string; remarks?: string }[] } })
-            .data.rules;
+        return (
+            (await response.json()) as {
+                data: Partial<Record<'DAILY' | 'WEEKLY', { id: string; frequency: string; remarks?: string }[]>>;
+            }
+        ).data;
     };
 
     try {
-        const rules = await list();
-        expect(rules).toHaveLength(2);
-        expect(rules).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({ id: daily!.id, frequency: 'DAILY' }),
-                expect.objectContaining({ id: weekly!.id, frequency: 'WEEKLY' }),
-            ]),
-        );
-        expect(await list(outsider)).toEqual([]);
+        expect(await list()).toEqual({
+            DAILY: [expect.objectContaining({ id: daily!.id, frequency: 'DAILY' })],
+            WEEKLY: [expect.objectContaining({ id: weekly!.id, frequency: 'WEEKLY' })],
+        });
+        expect(await list(outsider)).toEqual({});
 
         expect((await doer(`/checklists/repeating/${daily!.id}/remarks`, 'PATCH', { remarks: 'Updated' })).status).toBe(
             200,
         );
-        expect((await list()).find(({ id }) => id === daily!.id)?.remarks).toBe('Updated');
+        expect((await list()).DAILY?.[0]?.remarks).toBe('Updated');
 
         expect((await doer(`/checklists/repeating/${weekly!.id}/discontinue`, 'DELETE')).status).toBe(204);
         expect((await doer(`/checklists/repeating/${weekly!.id}/discontinue`, 'DELETE')).status).toBe(204);
-        expect((await list()).map(({ id }) => id)).toEqual([daily!.id]);
+        expect(await list()).toEqual({ DAILY: [expect.objectContaining({ id: daily!.id })] });
     } finally {
         await prisma.checklistTaskRepeating.deleteMany({ where: { doer_id: doer.employeeId } });
     }

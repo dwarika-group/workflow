@@ -6,7 +6,7 @@ import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useIdSet } from 'hooks/useIdSet';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
 import type { BlueprintRule } from 'features/checklists/service/ChecklistService';
-import type { Frequency } from 'components';
+import { FREQUENCY_OPTIONS, type Frequency } from 'components';
 import { failureMessage } from 'services/apiClient';
 
 type UpdateRules = (rules: BlueprintRule[]) => BlueprintRule[];
@@ -20,7 +20,7 @@ export function useBlueprintDialogViewModel(
     const employeeId = user?.id;
     const reconnectTick = useSocketReconnectTick();
 
-    const [frequency, setFrequency] = useState<Frequency>('DAILY');
+    const [selectedFrequency, setFrequency] = useState<Frequency>('DAILY');
     const [snapshot, setSnapshot] = useState<{ employeeId: string; rules: BlueprintRule[] } | null>(null);
     const requestRef = useRef<{ employeeId: string; updates: UpdateRules[] } | null>(null);
     const disabled = useIdSet();
@@ -82,10 +82,16 @@ export function useBlueprintDialogViewModel(
         onDiscontinue(rule.id, () => disabled.remove(rule.id));
     };
 
+    const visibleRules = current?.rules.filter(({ id }) => !disabled.ids.has(id)) ?? [];
+    const availableFrequencies = new Set(visibleRules.map(({ frequency }) => frequency));
+    const tabs = FREQUENCY_OPTIONS.filter(({ value }) => availableFrequencies.has(value));
+    const frequency = tabs.find(({ value }) => value === selectedFrequency)?.value ?? tabs[0]?.value;
+
     return {
         frequency,
+        tabs,
         setFrequency,
-        rows: current?.rules.filter((rule) => rule.frequency === frequency && !disabled.ids.has(rule.id)) ?? [],
+        rows: visibleRules.filter((rule) => rule.frequency === frequency),
         loading: isOpen && !!employeeId && !current,
         discontinueTarget,
         requestDiscontinue,

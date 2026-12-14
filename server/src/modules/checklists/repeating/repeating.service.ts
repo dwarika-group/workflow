@@ -101,8 +101,11 @@ export const fetchBlueprintOptions = async (employeeId: string): Promise<Bluepri
     if (cached) return JSON.parse(cached) as BlueprintListResult;
 
     return singleFlight(cacheKey, async () => {
-        const rules = (await findActiveBlueprints(employeeId)).map(shapeBlueprint);
-        const result = { rules };
+        const result: BlueprintListResult = {};
+        for (const row of await findActiveBlueprints(employeeId)) {
+            const rule = shapeBlueprint(row);
+            (result[rule.frequency] ??= []).push(rule);
+        }
         await redisRecord.set(cacheKey, result, jitter(REDIS_TTL));
         return result;
     });

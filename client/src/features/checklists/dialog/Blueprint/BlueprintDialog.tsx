@@ -1,5 +1,5 @@
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabledTwoTone';
-import { FREQUENCY_OPTIONS, ContentDialog, ContentDialogRowList, ConfirmDialog } from 'components';
+import { ContentDialog, ContentDialogRowList, ConfirmDialog } from 'components';
 import { TaskInputRow } from 'features/checklists/dialog/Main/ChecklistDialog';
 import { useBlueprintDialogViewModel } from './BlueprintDialog.viewmodel';
 import type { BlueprintDialogProps } from './BlueprintDialog.types';
@@ -11,6 +11,7 @@ const RULE_ROW_HEIGHT = 56;
 export default function BlueprintDialog({ isOpen, onClose, onDiscontinue }: BlueprintDialogProps) {
     const {
         frequency,
+        tabs,
         setFrequency,
         rows,
         loading,
@@ -25,13 +26,17 @@ export default function BlueprintDialog({ isOpen, onClose, onDiscontinue }: Blue
             <ContentDialog
                 isOpen={isOpen}
                 title="Repeating blueprint"
-                tabs={{
-                    label: 'Frequency',
-                    items: FREQUENCY_OPTIONS,
-                    value: frequency,
-                    onChange: setFrequency,
-                    showScrollButtons: true,
-                }}
+                tabs={
+                    frequency
+                        ? {
+                              label: 'Frequency',
+                              items: tabs,
+                              value: frequency,
+                              onChange: setFrequency,
+                              showScrollButtons: true,
+                          }
+                        : undefined
+                }
                 type="preview"
                 onCancel={onClose}
                 sx={{

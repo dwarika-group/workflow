@@ -13,6 +13,4 @@ export interface DiscontinueResult {
     repeating_id: string;
     doer_id: string;
 }
-export interface BlueprintListResult {
-    rules: ShapedBlueprint[];
-}
+export type BlueprintListResult = Partial<Record<ShapedBlueprint['frequency'], ShapedBlueprint[]>>;

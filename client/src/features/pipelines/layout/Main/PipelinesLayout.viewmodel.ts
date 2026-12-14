@@ -1,6 +1,6 @@
 import { sortPipelineNames } from '@shared/pipeline-search';
 import type { SocketChainlistBlueprint } from 'services/socketClient';
-import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
+import { searchKeywords, matchesSearchFields } from 'utils/searchKeywords';
 import { blueprintSearchFields, projectSearchFields } from '@shared/pipeline-search';
 import { usePipelineSearch } from './usePipelineSearch';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
@@ -2187,14 +2187,14 @@ export function usePipelinesLayoutViewModel() {
 
     const matchingBlueprints = blueprintSearch.matchingItems;
     const currentBlueprints = useMemo(() => {
-        const keywords = checklistSearchKeywords(blueprintSearch.query);
+        const keywords = searchKeywords(blueprintSearch.query);
         const timeZone = import.meta.env.VITE_TIMEZONE;
         const matched = blueprintSearch.query
             ? matchingBlueprints(
                   blueprints,
                   (blueprint) =>
                       keywords.length > 0 &&
-                      matchesChecklistSearch(
+                      matchesSearchFields(
                           keywords,
                           blueprintSearchFields(
                               {
@@ -2232,7 +2232,7 @@ export function usePipelinesLayoutViewModel() {
     const matchingProjects = projectSearch.matchingItems;
     const currentProjects = useMemo(() => {
         if (!projectSearch.query) return sortPipelineNames(projects, filters.order);
-        const keywords = checklistSearchKeywords(projectSearch.query);
+        const keywords = searchKeywords(projectSearch.query);
         const timeZone = import.meta.env.VITE_TIMEZONE;
         return sortPipelineNames(
             withLiveProjectForms(
@@ -2240,7 +2240,7 @@ export function usePipelinesLayoutViewModel() {
                     projects,
                     (project) =>
                         keywords.length > 0 &&
-                        matchesChecklistSearch(keywords, projectSearchFields(project, timeZone, findPerson)),
+                        matchesSearchFields(keywords, projectSearchFields(project, timeZone, findPerson)),
                     pendingIds,
                 ),
                 blueprints,

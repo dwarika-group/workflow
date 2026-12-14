@@ -117,7 +117,7 @@ export default defineConfig(({ mode }) => {
                     resolve(configDir, '../server/src/util/repeatDay.ts'),
                     resolve(configDir, '../server/src/util/formPassword.ts'),
                     resolve(configDir, '../server/src/util/projectForms.ts'),
-                    resolve(configDir, '../server/src/util/checklistSearch.ts'),
+                    resolve(configDir, '../server/src/util/searchMatch.ts'),
                     resolve(configDir, '../server/src/util/chainlistSearch.ts'),
                 ],
             },

@@ -9,7 +9,7 @@ import {
     previewFormRow,
     previewRepeatingRow,
 } from 'features/chainlists/shared/utility/repeatPreview';
-import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
+import { searchKeywords, matchesSearchFields } from 'utils/searchKeywords';
 import {
     chainlistTimestampSearchFields,
     formResponseSearchFields,
@@ -130,7 +130,7 @@ const applySearchRowUpsert = (
 ): Record<string, RowsBucket> => {
     const bucket = prev[blueprintId];
     if (!bucket || !query) return prev;
-    const matches = matchesChecklistSearch(checklistSearchKeywords(query), [
+    const matches = matchesSearchFields(searchKeywords(query), [
         ...serialSearchFields(row.serial_number),
         ...formResponseSearchFields(row.form_data),
         ...chainlistTimestampSearchFields(row.created_at, import.meta.env.VITE_TIMEZONE || 'UTC'),

@@ -1,7 +1,7 @@
 import { projectFormSearchFields, sortPipelineNames, type PipelineSearchPerson } from '@shared/pipeline-search';
 import { findProjectForms } from '@shared/project-forms';
 import { TIMEZONE } from 'utils/dayjs';
-import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
+import { searchKeywords, matchesSearchFields } from 'utils/searchKeywords';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { FormCard } from './FormsView.types';
@@ -19,10 +19,10 @@ export function previewFormCards(
 ): FormCard[] {
     if (!pending.size) return items;
     const blueprintsById = new Map(blueprints.map((blueprint) => [blueprint.id, blueprint]));
-    const terms = checklistSearchKeywords(query);
+    const terms = searchKeywords(query);
     const matches = (card: FormCard) =>
         !terms.length ||
-        matchesChecklistSearch(
+        matchesSearchFields(
             terms,
             projectFormSearchFields(card, blueprintsById.get(card.blueprint.id), TIMEZONE, getEmployeeById),
         );

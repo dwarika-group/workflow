@@ -5,7 +5,7 @@ import { prisma } from 'config/database.config';
 import { emitPerformanceEvent } from 'modules/performance/performance.socket';
 import { err } from 'util/errors.util';
 import { toZonedUTCDay, fromZonedWallClock } from 'util/timezone.util';
-import { checklistSearchKeywords, matchesChecklistSearch } from 'util/checklistSearch';
+import { searchKeywords, matchesSearchFields } from 'util/searchMatch';
 import { chainlistDateSearchFields } from 'util/chainlistSearch';
 import { PERFORMANCE_TIME_ZONE } from 'modules/performance/performance.constants';
 import { isChainlistTaskLate, isChecklistTaskLate } from 'modules/performance/performance.model';
@@ -33,7 +33,7 @@ export const listDisputes = async (
     const start = toZonedUTCDay(from, PERFORMANCE_TIME_ZONE);
     const end = toZonedUTCDay(to, PERFORMANCE_TIME_ZONE);
     if (start > end) throw err('The end date must be on or after the start date.', 422);
-    const terms = q === undefined ? undefined : checklistSearchKeywords(q);
+    const terms = q === undefined ? undefined : searchKeywords(q);
     const metadata = await Promise.all([
         getCacheRevision(PROJECT_LIST_REVISION_KEY),
         getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY),
@@ -85,7 +85,7 @@ export const listDisputes = async (
                 const name = byId.get(row.doer_id)?.[0] ?? 'Unknown employee';
                 const title =
                     row.step_number == null ? row.name : `#${row.serial_number}/Step ${row.step_number}: ${row.name}`;
-                return matchesChecklistSearch(terms, [
+                return matchesSearchFields(terms, [
                     title,
                     row.source,
                     `${row.source}/${name}`,

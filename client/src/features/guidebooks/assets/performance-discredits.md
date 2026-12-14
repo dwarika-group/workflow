@@ -84,6 +84,6 @@ Discredits keep a record of the penalty. Analyze and Leaderboard grades use the 
 
 ## 6.5 Searching and Sorting
 
-Type up to 50 characters and press **Enter**. Search can match the note, the employee who issued it, the reported employee, the point value or the date, including the year. Put words in double quotes to search for a phrase, such as **"night shift" 2026**. Every term must match.
+Type up to 50 characters and press **Enter**. Search can match the note, the employee who issued it, the reported employee, the point value or the date, including the year. Put words in double quotes to search for a phrase, such as **"night shift" 2026**. A record appears if any word or quoted phrase matches.
 
 The sort control switches between newest and oldest, in the regular list and in search. Scroll to load more entries. Clear the search to return to the full list.

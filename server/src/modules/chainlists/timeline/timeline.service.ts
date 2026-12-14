@@ -5,7 +5,7 @@ import {
 import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
-import { checklistSearchKeywords } from 'util/checklistSearch';
+import { searchKeywords } from 'util/searchMatch';
 import { searchProjectedRecords } from 'util/searchProjection';
 import {
     chainlistTimestampSearchFields,
@@ -390,7 +390,7 @@ export const queryTimelineRows = async (
     isWrite: boolean = true,
     employeeId: string | null = null,
 ): Promise<TimelineRowsResult> => {
-    const term = checklistSearchKeywords(q);
+    const term = searchKeywords(q);
     if (!term.length) return { blueprints: [] };
 
     const blueprintRevision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);

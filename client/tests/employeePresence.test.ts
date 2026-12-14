@@ -1,4 +1,4 @@
-import { matchesChecklistSearch, searchKeywords } from 'utils/searchKeywords';
+import { matchesSearchFields, searchKeywords } from 'utils/searchKeywords';
 import { describe, expect, it } from 'vitest';
 import {
     applyEmployeeActivities,
@@ -157,7 +157,7 @@ describe('central employee activity updates', () => {
 });
 
 it('matches either status in an employee search and keeps a quoted phrase together', () => {
-    const match = (query: string, label: string) => matchesChecklistSearch(searchKeywords(query), [label], 'any');
+    const match = (query: string, label: string) => matchesSearchFields(searchKeywords(query), [label]);
     expect(match('online idle', 'Online')).toBe(true);
     expect(match('online idle', 'Idle')).toBe(true);
     expect(match('online idle', 'Offline: since 5 days')).toBe(false);

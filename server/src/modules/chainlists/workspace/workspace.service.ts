@@ -1,5 +1,5 @@
 import { getCacheRevision } from 'config/cache.config';
-import { checklistSearchKeywords } from 'util/checklistSearch';
+import { searchKeywords } from 'util/searchMatch';
 import { searchProjectedRecords } from 'util/searchProjection';
 import { workspaceSearchFields } from 'util/chainlistSearch';
 import { TIMEZONE } from 'util/timezone.util';
@@ -171,7 +171,7 @@ export const queryWorkspaceTasks = async (
     page: number = 1,
     order: string = 'NEWEST',
 ): Promise<WorkspaceTasksResult> => {
-    const term = checklistSearchKeywords(q);
+    const term = searchKeywords(q);
     if (!term.length) return { tasks: [], pagination: EMPTY_PAGE };
     const workspaceRevision = await getCacheRevision(WORKSPACE_REVISION_KEY);
 

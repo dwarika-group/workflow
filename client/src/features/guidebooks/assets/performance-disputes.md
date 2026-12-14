@@ -41,4 +41,4 @@ The list:
 
 ## 5.2 Searching Disputes
 
-Search names, checklist sources, Chainlist serial and step numbers, status, or the planned date. A year such as **2026** matches entries within the report period. The search requires every term to match. Use double quotes to keep a phrase together, such as **"john doe" pending**. Scroll to load more results. The sort control applies to the regular list and search results. Search also includes on-time tasks with a **Completed** chip. The Disputes tab hides its count badge while search results are shown.
+Search names, checklist sources, Chainlist serial and step numbers, status, or the planned date. A year such as **2026** matches entries within the report period. A record appears if any word or quoted phrase matches. Use double quotes to keep a phrase together, such as **"john doe" pending**. Scroll to load more results. The sort control applies to the regular list and search results. Search also includes on-time tasks with a **Completed** chip. The Disputes tab hides its count badge while search results are shown.

@@ -22,7 +22,7 @@ afterEach(async () => {
     scope.employeeIds.length = 0;
 });
 
-it('matches quoted phrases, all unquoted words, people and dates in the three Checklist searches', async () => {
+it('matches quoted phrases, either unquoted word, people and dates in the three Checklist searches', async () => {
     const assigner = await createEmployee(scope, 'John Doe');
     const doer = await createEmployee(scope, 'Site teammate');
     await prisma.employee.update({ where: { id: doer.id }, data: { designation: 'Night technician' } });
@@ -52,9 +52,9 @@ it('matches quoted phrases, all unquoted words, people and dates in the three Ch
     });
     const ids = (result: { tasks: { id: string }[] }) => result.tasks.map(({ id }) => id);
 
-    expect(ids(await searchDelegated(assigner.id, '"night shift" technician engineering november 18 2099'))).toEqual([
-        delegated.id,
-    ]);
+    expect(ids(await searchDelegated(assigner.id, '"night shift" technician november 18 2099'))).toEqual(
+        expect.arrayContaining([delegated.id, other.id]),
+    );
     expect(ids(await searchDelegated(assigner.id, 'night shift'))).toEqual(
         expect.arrayContaining([delegated.id, other.id]),
     );
@@ -62,18 +62,21 @@ it('matches quoted phrases, all unquoted words, people and dates in the three Ch
     expect(ids(await searchDelegated(assigner.id, '"night shift'))).toEqual([delegated.id]);
     expect(ids(await searchDelegated(assigner.id, '100% ""'))).toEqual([delegated.id]);
     expect(ids(await searchDelegated(assigner.id, '100_', 1, 'NEWEST', delegated.id))).toEqual([]);
-    expect(ids(await searchUnplanned(doer.id, '"john doe" "night shift"'))).toEqual([delegated.id]);
+    expect(ids(await searchUnplanned(doer.id, '"john doe" "night shift"'))).toEqual(
+        expect.arrayContaining([delegated.id, other.id]),
+    );
     expect(ids(await searchRepeating(assigner.id, '"john doe" wednesday 2099'))).toEqual([occurrence.id]);
     expect((await searchUnplanned(doer.id, '100%')).tasks[0]).toMatchObject({ assigner_id: assigner.id });
     expect((await searchUnplanned(doer.id, '100%')).tasks[0]).not.toHaveProperty('assigner');
 
-    expect(ids(await searchDelegated(assigner.id, 'once "high priority" november 11'))).toEqual([delegated.id]);
+    expect(ids(await searchDelegated(assigner.id, '"high priority"'))).toEqual([delegated.id]);
     expect(ids(await searchRepeating(assigner.id, 'daily november 11'))).toEqual([occurrence.id]);
     expect(ids(await searchRepeating(assigner.id, '"check the gate"'))).toEqual([]);
     await updateRepeatingRemarks(rule.id, assigner.id, 'Check the gate');
     expect(ids(await searchRepeating(assigner.id, '"check the gate" daily'))).toEqual([occurrence.id]);
     await updateRepeatingRemarks(rule.id, assigner.id, 'Gate checked');
-    expect(ids(await searchRepeating(assigner.id, '"check the gate" daily'))).toEqual([]);
+    expect(ids(await searchRepeating(assigner.id, '"check the gate"'))).toEqual([]);
+    expect(ids(await searchRepeating(assigner.id, '"check the gate" daily'))).toEqual([occurrence.id]);
 
     await expect(endRepeating(occurrence.id, assigner.id)).rejects.toMatchObject({ code: 404 });
     await expect(endRepeating(rule.id, doer.id)).rejects.toMatchObject({ code: 403 });

@@ -1,4 +1,4 @@
-import { encodeSearchCacheTerm } from 'util/search.util';
+import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
 import type { ListQuery } from './broadcasts.validation';
 
 type Order = ListQuery['order'];
@@ -31,4 +31,5 @@ export const SEARCH_IDS_KEY = (
     order: Order,
     revision: string,
     peopleRevision: string,
-): string => `broadcasts:search:v7:${revision}:${peopleRevision}:${tab}:${order}:${encodeSearchCacheTerm(term)}`;
+): string =>
+    `broadcasts:search:${SEARCH_CACHE_VERSION}:${revision}:${peopleRevision}:${tab}:${order}:${encodeSearchCacheTerm(term)}`;

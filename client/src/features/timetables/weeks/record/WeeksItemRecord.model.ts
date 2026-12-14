@@ -7,6 +7,7 @@ const days: WeekDay[] = [0, 1, 2, 3, 4, 5, 6];
 const DAYS = days.map((key) => ({ key, label: WEEK_DAY_LABELS[key], dayLabel: `Day ${key + 1}` }));
 
 export function getVisibleWeekDays(schedule: WeekSchedule, query: string) {
+    if (!query.trim()) return DAYS;
     const keywords = searchKeywords(query);
     return DAYS.filter(({ key, label, dayLabel }) =>
         matchesSearch(keywords, label, dayLabel, STATUS_LABEL[schedule[key]]),

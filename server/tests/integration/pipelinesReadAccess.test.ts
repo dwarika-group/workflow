@@ -187,15 +187,15 @@ describe('Pipelines lists in read mode', () => {
         ).toEqual({ blueprint_id: target.id });
     });
 
-    it('searches quoted phrases, employee details and calendar dates with AND matching', async () => {
+    it('searches quoted phrases, employee details and calendar dates with OR matching', async () => {
         const reader = await signin('Pipelines Search Person', 'READ');
         await prisma.employee.update({
             where: { id: reader.employee.id },
             data: { designation: 'Night supervisor', department: 'Fulfilment' },
         });
         const matching = await scheduleFor('west depot', reader.employee.id);
-        await scheduleFor('west only', reader.employee.id);
-        await scheduleFor('depot west', reader.employee.id);
+        const other = await scheduleFor('west only', reader.employee.id);
+        const reversed = await scheduleFor('depot west', reader.employee.id);
         const date = new Date('2026-12-11T09:00:00.000Z');
         await Promise.all([
             prisma.pipelineBlueprint.update({ where: { id: matching.blueprint.id }, data: { created_at: date } }),
@@ -204,16 +204,21 @@ describe('Pipelines lists in read mode', () => {
                 data: { created_at: date, name: 'Test west depot distribution hub' },
             }),
             prisma.pipelineRepeating.update({ where: { id: matching.repeating.id }, data: { starts_at: date } }),
+            prisma.pipelineRepeating.updateMany({
+                where: { id: { in: [other.repeating.id, reversed.repeating.id] } },
+                data: { starts_at: new Date('2026-10-15T09:00:00.000Z'), created_at: new Date('2026-09-15') },
+            }),
         ]);
 
-        for (const [collection, id, query] of [
-            ['blueprints', matching.blueprint.id, '"distribution hub" "night supervisor" friday'],
-            ['projects', matching.project.id, '"west depot" fulfilment december 2026'],
-            ['repeating', matching.repeating.id, '"" weekly fulfilment 12 2026 "west depot'],
+        for (const [collection, expected, query] of [
+            ['blueprints', [matching.blueprint.id, other.blueprint.id], '"distribution hub" "west only"'],
+            ['projects', [matching.project.id, other.project.id, reversed.project.id], '"west depot" fulfilment'],
+            ['repeating', [matching.repeating.id, other.repeating.id], '"Friday December 11" "west only"'],
         ] as const) {
             const path = `/${collection}/search?${new URLSearchParams({ q: query })}`;
-            expect(ids(await listed(await reader.call('GET', path), collection))).toEqual([id]);
-            expect(ids(await listed(await reader.call('GET', path), collection))).toEqual([id]);
+            const sorted = [...expected].sort();
+            expect(ids(await listed(await reader.call('GET', path), collection)).sort()).toEqual(sorted);
+            expect(ids(await listed(await reader.call('GET', path), collection)).sort()).toEqual(sorted);
             expect((await reader.call('GET', `/${collection}/search?q=west&year=2026`)).status).toBe(422);
         }
     });
@@ -356,6 +361,6 @@ describe('Pipelines lists in read mode', () => {
         expect(await listed(await reader.call('GET', '/repeating/search?q=future%202099'), 'repeating')).toHaveLength(
             1,
         );
-        expect(await listed(await reader.call('GET', '/repeating/search?q=future%202098'), 'repeating')).toEqual([]);
+        expect(await listed(await reader.call('GET', '/repeating/search?q=2098'), 'repeating')).toEqual([]);
     });
 });

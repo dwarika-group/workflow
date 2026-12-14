@@ -89,7 +89,7 @@ const guides: GuideDefinition[] = [
         title: 'Attendance',
         description:
             'Review monthly punch records, absences and leave. Download reports and manage the fingerprint devices used to check in.',
-        date: '04-12-2026',
+        date: '14-12-2026',
         type: 'others',
         permission: 'ATTENDANCE',
     },
@@ -107,7 +107,7 @@ const guides: GuideDefinition[] = [
         title: 'Broadcasts',
         description:
             'Send announcements now, schedule them for later or set them to repeat. Choose who gets each message and review past sends.',
-        date: '04-12-2026',
+        date: '14-12-2026',
         type: 'others',
         permission: 'BROADCASTS',
     },
@@ -116,7 +116,7 @@ const guides: GuideDefinition[] = [
         title: 'Timetables',
         description:
             'Set the weekly work schedule and manage holidays, closures and leave. See how these dates affect work and attendance.',
-        date: '04-12-2026',
+        date: '14-12-2026',
         type: 'others',
         permission: 'TIMETABLES',
     },

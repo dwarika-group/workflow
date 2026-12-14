@@ -30,9 +30,10 @@ it('matches local updates with the same phrase, person and date terms as the sea
 
     expect(matches('"night shift" supervisor 2025 August Monday 03')).toBe(true);
     expect(matches('John "night operations')).toBe(true);
-    expect(matches('"shift night" supervisor')).toBe(false);
+    expect(matches('"shift night" supervisor')).toBe(true);
+    expect(matches('"shift night"')).toBe(false);
     expect(matches('"" 2032')).toBe(false);
-    expect(matches('john supervisor unknown')).toBe(false);
+    expect(matches('john supervisor unknown')).toBe(true);
 });
 
 it('orders loaded and live rows across years without duplicates', () => {

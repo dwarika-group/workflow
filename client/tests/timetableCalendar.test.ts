@@ -81,8 +81,8 @@ describe('timetable search', () => {
             5: 'OPEN',
             6: 'HALF_DAY',
         };
-        expect(getVisibleWeekDays(schedule, 'day 1 close').map(({ key }) => key)).toEqual([0]);
-        expect(getVisibleWeekDays(schedule, 'saturday half day').map(({ key }) => key)).toEqual([6]);
+        expect(getVisibleWeekDays(schedule, '"day 1" close').map(({ key }) => key)).toEqual([0]);
+        expect(getVisibleWeekDays(schedule, 'saturday "half day"').map(({ key }) => key)).toEqual([6]);
     });
 });
 
@@ -94,8 +94,8 @@ it('uses the same quoted, date and people search for both leave views', () => {
     ];
     const findEmployee = () => ({ name: 'John Doe', designation: 'Supervisor', department: 'Operations' });
     expect(filterTimetableLeaves(leaves, '"night shift" operations wednesday 02 2026', 'NEWEST', findEmployee)).toEqual(
-        [leaves[0]],
+        [leaves[2], leaves[0], leaves[1]],
     );
-    expect(filterTimetableLeaves(leaves, 'john 2027 "night shift', 'NEWEST', findEmployee)).toEqual([leaves[2]]);
+    expect(filterTimetableLeaves(leaves, '2027 "night shift', 'NEWEST', findEmployee)).toEqual([leaves[2], leaves[0]]);
     expect(filterTimetableLeaves(leaves, '"" night shift', 'OLDEST', findEmployee)).toEqual(leaves);
 });

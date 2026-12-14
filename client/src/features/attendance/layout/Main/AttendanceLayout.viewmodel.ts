@@ -395,7 +395,7 @@ export function useAttendanceLayoutViewModel() {
     const deviceKeywords = useMemo(() => searchKeywords(query), [query]);
     const displayDevices = useMemo(
         () =>
-            tab === 'DEVICES' && deviceKeywords.length
+            tab === 'DEVICES' && query.trim()
                 ? managedDevices.filter((d) =>
                       matchesSearch(
                           deviceKeywords,
@@ -407,7 +407,7 @@ export function useAttendanceLayoutViewModel() {
                       ),
                   )
                 : managedDevices,
-        [tab, deviceKeywords, managedDevices],
+        [tab, query, deviceKeywords, managedDevices],
     );
 
     const placeholder =

@@ -59,7 +59,7 @@ An **index** gives PostgreSQL a faster way to find rows. The app uses several ki
 | **Compound indexes** | Look up records by several fields together. Attendance can find records for one employee and device across a date range. |
 | **Date and ordering indexes** | Narrow a report to a period or help return rows in order. Performance uses dates to find the task and attendance records for a report. |
 
-Many searches match individual words across several fields. For example, Workspace can match a word in a step name and another word in a doer’s designation. Checklists matches terms in PostgreSQL and indexes task dates. Chainlists and Pipelines build searchable fields for the current access scope, then match terms in PostgreSQL using a trigram index. Redis stores recent search results. IndexedDB stores regular list pages for offline viewing.
+Search splits a query into words and keeps quoted phrases together. A record can match any term across its searchable fields. Employees and Timetables use the shared matcher on their local registries. Checklists matches terms in PostgreSQL and indexes task dates. Chainlists and Pipelines build searchable fields for the current access scope, then match terms in PostgreSQL using a trigram index. Redis stores recent search results. IndexedDB stores regular list pages for offline viewing.
 
 ---
 

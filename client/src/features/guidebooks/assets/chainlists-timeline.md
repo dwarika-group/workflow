@@ -168,7 +168,7 @@ You can select and copy the text in the Start card and in Link steps that have I
 **Searching**
 
 - Select a project to enable **Search timeline…**. An empty Timeline tab shows **Search is unavailable…**.
-- All terms must match. Search by serial number, answers, remarks, date or year (such as `2026`), or a doer’s name, designation or department. Use double quotes to search for a phrase such as `"night shift"`.
+- A record appears if any word or quoted phrase matches. Search by serial number, answers, remarks, date or year (such as `2026`), or a doer’s name, designation or department. Use double quotes to search for a phrase such as `"night shift"`.
 - It lists only the matching entries for the blueprint tab you are on. Clear the search to see everything again.
 - Search terms can be up to 50 characters. An open search refreshes when you reconnect.
 

@@ -36,39 +36,48 @@ describe('employee search', () => {
         });
 
         for (const query of [
-            'female ab+ masters',
-            "18/07/1995 married baha'i indian",
-            '9:30 am 8 hours 30 minutes',
-            'has 1 permission pipelines',
-            'permission count: 1',
+            'female',
+            'ab+',
+            'masters',
+            '18/07/1995',
+            "baha'i",
+            '"9:30 am"',
+            '"8 hours"',
+            '"30 minutes"',
+            'pipelines',
+            '"permission count: 1"',
         ]) {
-            const { employees } = await searchEmployees(`directorysearch ${query}`);
-            expect(employees.map(({ id }) => id)).toEqual([employee.id]);
-            expect(employees[0]).not.toHaveProperty('birth_date');
-            expect(employees[0]).not.toHaveProperty('religion');
+            const { employees } = await searchEmployees(query);
+            const match = employees.find(({ id }) => id === employee.id);
+            expect(match).toBeDefined();
+            expect(match).not.toHaveProperty('birth_date');
+            expect(match).not.toHaveProperty('religion');
         }
-        for (const query of ['male', '9:30 pm', '2 permissions', 'broadcasts']) {
-            const { employees } = await searchEmployees(`directorysearch ${query}`);
-            expect(employees).toEqual([]);
+        for (const query of ['male', '"9:30 pm"', '"2 permissions"', 'broadcasts']) {
+            const { employees } = await searchEmployees(query);
+            expect(employees.map(({ id }) => id)).not.toContain(employee.id);
         }
     });
 
     it('reevaluates presence when the same cached search is submitted later', async () => {
         const employee = await createEmployee(scope, 'directorypresence');
+        const teammate = await createEmployee(scope, 'team presence');
         const now = new Date();
         await cacheLatestActivity(employee.id, now);
+        await cacheLatestActivity(teammate.id, new Date(now.getTime() - 8 * 60_000));
 
-        for (const [minutes, query] of [
-            [0, 'online'],
-            [8, 'idle'],
-            [16, 'offline'],
-        ] as const) {
-            vi.setSystemTime(new Date(now.getTime() + minutes * 60_000));
-            const { employees } = await searchEmployees(`directorypresence ${query}`);
-            expect(employees.map(({ id }) => id)).toEqual([employee.id]);
-        }
+        const query = 'online idle';
+        const ids = async (q: string) => (await searchEmployees(q)).employees.map(({ id }) => id);
+        expect(await ids(query)).toEqual(expect.arrayContaining([employee.id, teammate.id]));
+        expect(await ids('"online idle"')).not.toContain(employee.id);
 
-        const { employees } = await searchEmployees('directorypresence online');
-        expect(employees).toEqual([]);
+        vi.setSystemTime(new Date(now.getTime() + 8 * 60_000));
+        expect(await ids(query)).toContain(employee.id);
+        expect(await ids(query)).not.toContain(teammate.id);
+        expect(await ids('online "team presence"')).toContain(teammate.id);
+
+        vi.setSystemTime(new Date(now.getTime() + 16 * 60_000));
+        expect(await ids(query)).not.toContain(employee.id);
+        expect(await ids('offline')).toContain(employee.id);
     });
 });

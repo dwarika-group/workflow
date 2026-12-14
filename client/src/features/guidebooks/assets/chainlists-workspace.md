@@ -188,7 +188,7 @@ Resolving a task here works exactly like resolving it in the Timeline grid.
 
 Workspace has its own search and sort control. More tasks load as you scroll. Select text in a form answer and use **Ctrl+A** or **Cmd+A** to select that whole answer.
 
-Workspace search is available as soon as the tab opens. An open search refreshes when you reconnect. All terms must match. Use double quotes for an exact phrase within a field, such as `"night shift" john`.
+Workspace search is available as soon as the tab opens. An open search refreshes when you reconnect. A record appears if any word or quoted phrase matches. Use double quotes for an exact phrase within a field, such as `"night shift" john`.
 
 - the entry's serial number or answers;
 - the step name;

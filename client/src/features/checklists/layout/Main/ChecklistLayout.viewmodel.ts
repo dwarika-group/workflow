@@ -1,7 +1,7 @@
 import { chainlistDateSearchFields } from '@shared/chainlist-search';
 import { processTime } from 'features/checklists/utility/functions';
 import { FREQUENCY_LABEL } from 'components/Picker/FrequencyPicker/FrequencyPicker.model';
-import { matchesChecklistSearch, checklistSearchKeywords } from 'utils/searchKeywords';
+import { matchesSearchFields, searchKeywords } from 'utils/searchKeywords';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { RefObject } from 'react';
 import dayjs, { TIMEZONE } from 'utils/dayjs';
@@ -1083,14 +1083,14 @@ export function useChecklistLayoutViewModel() {
     const baseItems = activeTab === 'UNPLANNED' ? unplanned : activeTab === 'REPEATING' ? repeating : delegated;
     const searchTerm = searchResults === null ? undefined : getSearchTerm();
     const currentItems = useMemo(() => {
-        const keywords = checklistSearchKeywords(searchTerm ?? '');
+        const keywords = searchKeywords(searchTerm ?? '');
         const matchingPending = keywords.length
             ? baseItems.filter((task) => {
                   if (!task.id.startsWith('temp_')) return false;
                   const assigner = getEmployeeById(task.kind === 'unplanned' ? task.assigner_id : (employeeId ?? ''));
                   const doer = getEmployeeById(task.doer_id);
                   const finished = task.kind === 'delegated' ? task.verified_at : task.completed_at;
-                  return matchesChecklistSearch(keywords, [
+                  return matchesSearchFields(keywords, [
                       task.name,
                       task.remarks,
                       task.priority,

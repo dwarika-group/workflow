@@ -1,4 +1,4 @@
-import { encodeSearchCacheTerm } from 'util/search.util';
+import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 
 export const UNPLANNED_LIST_REVISION_KEY = (employeeId: string): string =>
@@ -21,7 +21,7 @@ export const SEARCH_IDS_KEY = (
     revision: string,
     taskId?: string,
 ): string =>
-    `checklists:search:${employeeId}:v8:${type}:${order}:${revision}:${taskId ?? 'all'}:${encodeSearchCacheTerm(JSON.stringify(term))}`;
+    `checklists:search:${employeeId}:${SEARCH_CACHE_VERSION}:${type}:${order}:${revision}:${taskId ?? 'all'}:${encodeSearchCacheTerm(JSON.stringify(term))}`;
 export const CHECKLIST_TASK_SEARCH_REVISION = (employeeId: string) => `checklists:search:${employeeId}:revision`;
 
 export const SEARCH_TASK_SELECT = {

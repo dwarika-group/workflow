@@ -115,15 +115,18 @@ describe('timeline row order', () => {
         expect(refreshedSearch.blueprints[0]!.rows.map((row) => row.id)).toEqual([s.middle, s.earliest]);
     });
 
-    it('matches project and blueprint names, form labels and answers, date terms, and serial chips together', async () => {
+    it('matches any term against project, blueprint, form, date or serial fields', async () => {
         const s = await seedReceivings();
-        for (const query of [
-            '"test project" "test receiving" #2',
-            '"delivery note" "north warehouse" #2',
-            'wednesday 04 november 11 2026 #2',
-        ]) {
+        const all = [s.orderTwo, s.latest, s.middle, s.earliest];
+        for (const [query, expected] of [
+            ['"test project" "test receiving" #2', all],
+            ['"delivery note" "north warehouse" #2', all],
+            ['wednesday 04 november 11 2026 #2', all],
+            ['#2 missing', [s.orderTwo]],
+            ['"warehouse north"', []],
+        ] as const) {
             const result = await queryTimelineRows(s.projectId, query, s.receivingId);
-            expect(result.blueprints[0]?.rows.map(({ id }) => id)).toEqual([s.orderTwo]);
+            expect(result.blueprints[0]?.rows.map(({ id }) => id) ?? []).toEqual(expected);
         }
     });
 

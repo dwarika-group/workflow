@@ -1,4 +1,4 @@
-import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
+import { searchKeywords, matchesSearchFields } from 'utils/searchKeywords';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { withoutRemovedAttachments, withoutRemovedFormFiles } from 'features/chainlists/shared/utility/removedFiles';
 import { workspaceSearchFields } from '@shared/chainlist-search';
@@ -29,8 +29,8 @@ export function matchesWorkspaceSearch(
     const resolutions = RESOLUTION_TEXT.filter(([, resolution]) => !disabled.includes(resolution)).map(
         ([label]) => label,
     );
-    return matchesChecklistSearch(
-        checklistSearchKeywords(term),
+    return matchesSearchFields(
+        searchKeywords(term),
         workspaceSearchFields(
             { ...task, chooseDoer: task.can_choose_doer },
             import.meta.env.VITE_TIMEZONE || 'UTC',

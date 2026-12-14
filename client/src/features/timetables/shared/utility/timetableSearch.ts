@@ -36,7 +36,7 @@ export function filterTimetableLeaves(
     const keywords = searchKeywords(query);
     return leaves
         .filter((leave) => {
-            if (!keywords.length) return true;
+            if (!query.trim()) return true;
             const employee = findEmployee(leave.employee_id);
             return matchesTimetableDate(
                 keywords,

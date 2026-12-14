@@ -1,5 +1,3 @@
-import { checklistSearchKeywords, matchesChecklistSearch } from './checklistSearch';
-
 export interface PaginateResult {
     pageIds: string[];
     safePage: number;
@@ -27,10 +25,9 @@ export const buildYearWhere = (
     };
 };
 
-export const searchKeywords = checklistSearchKeywords;
+export { searchKeywords } from './searchMatch';
 
-export const matchesSearch = (keywords: readonly string[], ...values: unknown[]): boolean =>
-    matchesChecklistSearch(keywords, values);
+export const SEARCH_CACHE_VERSION = 'or-v1';
 
 export const encodeSearchCacheTerm = (term: string): string =>
     `${term.includes(' ') ? 'keywords:' : ''}${encodeURIComponent(term)}`;

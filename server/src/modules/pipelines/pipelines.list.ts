@@ -2,11 +2,11 @@ import { getCacheRevision, jitter, REDIS_TTL, singleFlight } from 'config/cache.
 import { prisma } from 'config/database.config';
 import { redisRecord } from 'config/redisRecord.config';
 import { CHECKLIST_PEOPLE_SEARCH_REVISION } from 'modules/checklists/checklists.constants';
-import { checklistSearchKeywords } from 'util/checklistSearch';
+import { searchKeywords } from 'util/searchMatch';
 import { paginateRows } from 'util/list.util';
 import { sortPipelineNames, type PipelineSearchPerson } from 'util/pipelineSearch';
 import { searchProjectedRecords } from 'util/searchProjection';
-import { encodeSearchCacheTerm } from 'util/search.util';
+import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
 
 export type PipelineOrder = 'NEWEST' | 'OLDEST';
 
@@ -51,7 +51,7 @@ export async function searchPipelineRows<T extends Row>({
     ids?: (row: T) => string[];
     fields: (row: T, findPerson: (id: string) => PipelineSearchPerson | undefined) => readonly unknown[];
 }) {
-    const terms = checklistSearchKeywords(q);
+    const terms = searchKeywords(q);
     if (!terms.length) return paginatePipelineRows<T>([], page, order);
 
     const revisions = await Promise.all(
@@ -59,7 +59,7 @@ export async function searchPipelineRows<T extends Row>({
     );
     const role = isWrite ? 'write' : 'read';
     const scope = !isWrite || scopeByEmployee ? `${role}:${employeeId}` : role;
-    const key = `${cacheNamespace}:search:v3:${revisionKeys[0]}:${scope}:${revisions.join(':')}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+    const key = `${cacheNamespace}:search:${SEARCH_CACHE_VERSION}:${revisionKeys[0]}:${scope}:${revisions.join(':')}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
     const cached = await redisRecord.get(key);
     const rows = cached
         ? (JSON.parse(cached) as T[])

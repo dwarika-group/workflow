@@ -1,7 +1,7 @@
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { pipelinePreviewStore } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import dayjs from 'utils/dayjs';
-import { checklistSearchKeywords, matchesChecklistSearch } from 'utils/searchKeywords';
+import { searchKeywords, matchesSearchFields } from 'utils/searchKeywords';
 import { repeatingPipelineSearchFields } from '@shared/pipeline-search';
 import { isTempId } from 'features/pipelines/blueprints/series/BlueprintItem.model';
 import { usePipelineSearch } from './usePipelineSearch';
@@ -352,7 +352,7 @@ export function usePipelinesRepeating({
 
     const matchingRepeating = search.matchingItems;
     const currentRepeating = useMemo(() => {
-        const keywords = checklistSearchKeywords(search.query);
+        const keywords = searchKeywords(search.query);
         const nameById = new Map(projects.map((project) => [project.id, project.name]));
         const withProjectName = (item: PipelineRepeatingData): PipelineRepeatingData => {
             const name = nameById.get(item.project.id);
@@ -365,7 +365,7 @@ export function usePipelinesRepeating({
                   repeating,
                   (item) =>
                       keywords.length > 0 &&
-                      matchesChecklistSearch(
+                      matchesSearchFields(
                           keywords,
                           repeatingPipelineSearchFields(
                               withProjectName(item),

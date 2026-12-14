@@ -133,7 +133,7 @@ export function useTimetableLayoutViewModel() {
 
     const filteredHolidays = useMemo(() => {
         const keywords = searchKeywords(query);
-        const filtered = keywords.length
+        const filtered = query.trim()
             ? holidays.filter((h) => matchesTimetableDate(keywords, h, h.name))
             : [...holidays];
         return filtered.sort((a, b) =>
@@ -143,7 +143,7 @@ export function useTimetableLayoutViewModel() {
 
     const filteredClosures = useMemo(() => {
         const keywords = searchKeywords(query);
-        const filtered = keywords.length
+        const filtered = query.trim()
             ? closures.filter((closure) => {
                   const employee = closure.employee_id ? getEmployeeById(closure.employee_id) : undefined;
                   return matchesTimetableDate(

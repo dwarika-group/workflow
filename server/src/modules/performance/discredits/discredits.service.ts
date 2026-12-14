@@ -1,5 +1,5 @@
 import { err } from 'util/errors.util';
-import { checklistSearchKeywords } from 'util/checklistSearch';
+import { searchKeywords } from 'util/searchMatch';
 import { invalidatePerformanceList, loadPerformanceList } from 'modules/performance/performance.list';
 import type { CreateItem, ModifyBody, SearchQuery } from './discredits.validation';
 import {
@@ -28,7 +28,7 @@ export const listDiscredits = (deducteeId: string, page = 1, order: SearchQuery[
     load(deducteeId, page, order);
 
 export const searchDiscredits = (deducteeId: string, q: string, page = 1, order: SearchQuery['order'] = 'NEWEST') =>
-    load(deducteeId, page, order, checklistSearchKeywords(q));
+    load(deducteeId, page, order, searchKeywords(q));
 
 const invalidate = (deducteeId: string) => invalidatePerformanceList('discredits', deducteeId);
 

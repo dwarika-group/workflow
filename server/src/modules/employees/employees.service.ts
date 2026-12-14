@@ -1,5 +1,5 @@
 import { pinStatus } from 'modules/authenticate/pin/pin.service';
-import { buildYearWhere } from 'util/search.util';
+import { buildYearWhere, searchKeywords } from 'util/search.util';
 import { WORKSPACE_DOER_SEARCH_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { Prisma, type EmployeeMemberType } from '@prisma/client';
@@ -77,7 +77,7 @@ import {
 } from './employees.model';
 import { shapeEmployee, shapeListEmployee, shapeSocketEmployee, shapeSocketEmployeeWithAvatar } from './employees.view';
 import { withLatestEmployeeActivity } from './employees.activity';
-import { matchesEmployeeSearch, parseEmployeeSearch } from './employees.search';
+import { matchesEmployeePresence, matchesEmployeeSearch, searchesEmployeePresence } from './employees.search';
 
 const buildPermissions = (
     permissions: PermissionInput[] | undefined,
@@ -498,32 +498,45 @@ export const searchEmployees = async (
     status: SearchQuery['status'] = 'active',
     order: SearchQuery['order'] = 'NEWEST',
 ): Promise<EmployeeListResult> => {
-    const search = parseEmployeeSearch(q);
-    if (!q.trim()) return { employees: [], pagination: EMPTY_PAGE };
+    const terms = searchKeywords(q);
+    if (!terms.length) return { employees: [], pagination: EMPTY_PAGE };
 
-    const { presence, ...staticSearch } = search;
-    const cacheTerm = JSON.stringify(staticSearch);
-    const { items, pagination } = await cacheAsideList({
-        idsKey: SEARCH_IDS_KEY(cacheTerm, status, order),
-        itemKey: EMPLOYEE_KEY,
-        page: presence.length ? 1 : page,
-        pageSize: presence.length ? Number.MAX_SAFE_INTEGER : PAGE_SIZE,
-        ttl: REDIS_TTL,
-        rebuild: async () => {
-            const where: Prisma.EmployeeWhereInput = {};
-            if (status === 'active') where.deleted_at = null;
-            else if (status === 'deleted') where.deleted_at = { not: null };
-            const all = await findForSearch(where, order);
-            const rows = all.filter((employee) => matchesEmployeeSearch(employee, staticSearch));
-            return { ids: rows.map(({ id }) => id), rows };
-        },
-        fetchMissing: findByIdsForSearch,
-        shape: shapeSearchEmployee,
-    });
-    const employees = await withLatestEmployeeActivity(items);
-    if (!presence.length) return { employees, pagination };
+    const where: Prisma.EmployeeWhereInput = {};
+    if (status === 'active') where.deleted_at = null;
+    else if (status === 'deleted') where.deleted_at = { not: null };
 
-    const filtered = employees.filter(({ activity }) => presence.every((term) => term === activity.status));
+    let candidates: Promise<SearchEmployeeRow[]> | undefined;
+    const load = (keywords: readonly string[] | null, currentPage: number, pageSize: number) =>
+        cacheAsideList({
+            idsKey: SEARCH_IDS_KEY(JSON.stringify(keywords), status, order),
+            itemKey: EMPLOYEE_KEY,
+            page: currentPage,
+            pageSize,
+            ttl: REDIS_TTL,
+            rebuild: async () => {
+                const all = await (candidates ??= findForSearch(where, order));
+                const rows = keywords ? all.filter((employee) => matchesEmployeeSearch(employee, keywords)) : all;
+                return { ids: rows.map(({ id }) => id), rows };
+            },
+            fetchMissing: findByIdsForSearch,
+            shape: shapeSearchEmployee,
+        });
+
+    if (!searchesEmployeePresence(terms)) {
+        const { items, pagination } = await load(terms, page, PAGE_SIZE);
+        return { employees: await withLatestEmployeeActivity(items), pagination };
+    }
+
+    // Keep the static matches cached and evaluate expiring presence against the current snapshots.
+    const [staticMatches, directory] = await Promise.all([
+        load(terms, 1, Number.MAX_SAFE_INTEGER),
+        load(null, 1, Number.MAX_SAFE_INTEGER),
+    ]);
+    const staticIds = new Set(staticMatches.items.map(({ id }) => id));
+    const employees = await withLatestEmployeeActivity(directory.items);
+    const filtered = employees.filter(
+        ({ id, activity }) => staticIds.has(id) || matchesEmployeePresence(terms, activity.status),
+    );
     const currentPage = paginateRows(filtered, page, (employee) => employee);
     return { employees: currentPage.items, pagination: currentPage.pagination };
 };

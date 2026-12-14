@@ -17,7 +17,7 @@
 - The Repeating blueprint dialog groups rules in frequency tabs.
 - The Repeating blueprint list has room for seven rules before it scrolls.
 - File deletions run in a background queue.
-- Employee search matches any word or quoted phrase, so **online idle** finds either status.
+- Search across modules matches any word or quoted phrase, so **online idle** finds either status in Employees.
 - Disputes search includes on-time completions.
 - The Disputes tab hides its count badge during search.
 - Guidebooks lists Engineering before Tips.

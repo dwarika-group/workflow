@@ -1,6 +1,7 @@
 import { FREQUENCY_LABEL } from 'util/repeatDay';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
+import { anySearchTermSql } from 'util/searchSql';
 import { TIMEZONE } from 'util/timezone.util';
 
 export type ChecklistSearchKind = 'unplanned' | 'repeating' | 'delegated';
@@ -12,8 +13,7 @@ const searchDate = (column: Prisma.Sql) =>
         ? Prisma.sql`checklist_search_date((${column} AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date)`
         : Prisma.sql`checklist_search_date((${column} AT TIME ZONE 'UTC' AT TIME ZONE ${TIMEZONE})::date)`;
 
-const matchesTerm = (term: string, today: string, kind: ChecklistSearchKind) => {
-    const pattern = '%' + term.replace(/[\\%_]/g, (character) => '\\' + character) + '%';
+const matchesTerm = (term: string, pattern: string, today: string, kind: ChecklistSearchKind) => {
     const matchingPriorities = priorities.filter((priority) => priority.toLowerCase().includes(term));
     const frequencies = Object.entries(FREQUENCY_LABEL)
         .filter(([, label]) => label.toLowerCase().includes(term))
@@ -88,10 +88,7 @@ export const findChecklistSearchIds = async (
         LEFT JOIN "ChecklistTaskRepeating" rule ON rule.id = task.repeating_id
         WHERE ${scope}
           ${taskId ? Prisma.sql`AND task.id = ${taskId}` : Prisma.empty}
-          AND ${Prisma.join(
-              terms.map((term) => matchesTerm(term, today, kind)),
-              ' AND ',
-          )}
+          AND ${anySearchTermSql(terms, (term, pattern) => matchesTerm(term, pattern, today, kind))}
         ORDER BY task.planned_at ${direction}, task.id ${direction}
     `;
     return rows.map(({ id }) => id);

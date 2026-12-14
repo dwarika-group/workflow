@@ -1,4 +1,4 @@
-import { matchesChecklistSearch, checklistSearchKeywords } from 'utils/searchKeywords';
+import { matchesSearchFields, searchKeywords } from 'utils/searchKeywords';
 import { normalizeStoredFrequency } from 'utils/storedFrequency';
 import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import type { Dayjs } from 'dayjs';
@@ -812,14 +812,14 @@ export function useAnalyzeLayoutViewModel() {
             }
         }
     };
-    const discreditKeywords = checklistSearchKeywords(discreditSearchQuery);
+    const discreditKeywords = searchKeywords(discreditSearchQuery);
     const fieldsFor = (id: string | null) => {
         const person = id ? getEmployeeById(id) : null;
         return person ? [person.name, person.designation, person.department] : [];
     };
     const discreditMatches = (item: DiscreditItem) =>
         discreditKeywords.length > 0 &&
-        matchesChecklistSearch(discreditKeywords, [
+        matchesSearchFields(discreditKeywords, [
             item.text,
             `-${Math.abs(item.points)} points`,
             searchDateTokens(item.timestamp),

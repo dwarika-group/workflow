@@ -1,9 +1,14 @@
 import { expect, it } from 'vitest';
-import { matchesSearch, searchKeywords } from 'util/search.util';
+import { matchesSearchFields, searchKeywords, exactSearchField } from 'util/searchMatch';
 
-it('requires every keyword and lets them match different fields in any order', () => {
+it('matches any word or quoted phrase against the searchable fields', () => {
     const keywords = searchKeywords('  DEPOT  urgent depot  ');
     expect(keywords).toEqual(['depot', 'urgent']);
-    expect(matchesSearch(keywords, 'North Depot', ['Routine', 'Urgent delivery'])).toBe(true);
-    expect(matchesSearch(keywords, 'North Depot', 'Routine delivery')).toBe(false);
+    expect(matchesSearchFields(keywords, ['North Depot', 'Routine delivery'])).toBe(true);
+    expect(matchesSearchFields(keywords, ['Elsewhere', 'Urgent delivery'])).toBe(true);
+    expect(matchesSearchFields(keywords, ['Elsewhere', 'Routine delivery'])).toBe(false);
+    expect(matchesSearchFields(searchKeywords('"north depot"'), ['north', 'depot'])).toBe(false);
+    expect(matchesSearchFields(searchKeywords('"" "north depot'), ['North Depot'])).toBe(true);
+    expect(matchesSearchFields(searchKeywords('""'), ['North Depot'])).toBe(false);
+    expect(matchesSearchFields(searchKeywords('17'), [exactSearchField('171')])).toBe(false);
 });

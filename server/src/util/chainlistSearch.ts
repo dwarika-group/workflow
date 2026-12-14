@@ -1,5 +1,5 @@
 import { formatDuration } from './duration';
-import { exactSearchField } from './checklistSearch';
+import { exactSearchField } from './searchMatch';
 const clockFormatters = new Map<string, Intl.DateTimeFormat>();
 const monthNumberFormatters = new Map<string, Intl.DateTimeFormat>();
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();

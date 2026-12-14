@@ -20,7 +20,7 @@ Type in the search bar at the top and press **Enter**.
 - Search terms can be up to 50 characters.
 - To go back to your normal lists, clear the bar with the **×** button or **Esc**.
 
-Every word must match, and words can match different fields. Put words in double quotes to search for them together, as in `"night shift" john`.
+A record appears if any word or quoted phrase matches one of its searchable fields. Put words in double quotes to search for them together, as in `"night shift" john`.
 
 - the task name;
 - its priority (High, Medium or Low);

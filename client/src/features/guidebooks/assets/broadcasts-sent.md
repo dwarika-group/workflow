@@ -76,7 +76,7 @@ A repeating broadcast shows **Discontinue** in its options menu instead of Withd
 
 Type up to 50 characters in **Search broadcasts…** and press **Enter**. The results follow the Scheduled or Sent tab you’re viewing and can include broadcasts from any year. Clear the search box to return to the regular list.
 
-Every word or phrase must match. Different terms can match different fields. Use double quotes to keep a phrase together, as in **"night shift" operations**. An unclosed quote groups the rest of the query, and empty quotes are ignored.
+A record appears if any word or quoted phrase matches one of its searchable fields. Use double quotes to keep a phrase together, as in **"night shift" operations**. An unclosed quote groups the rest of the query, and empty quotes are ignored.
 
 Search by message, sender, named recipient or date. Sender and recipient searches match names, designations and departments. The sender’s phone number and email address also match. Date terms include weekday, day of the month, month name, month number and year. The creation, scheduled and sent dates are all searchable.
 

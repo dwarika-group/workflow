@@ -1,7 +1,8 @@
 import { Prisma } from '@prisma/client';
 import { REDIS_TTL, singleFlight } from 'config/cache.config';
 import { prisma } from 'config/database.config';
-import { indexSearchFields } from './checklistSearch';
+import { indexSearchFields } from './searchMatch';
+import { anySearchTermSql } from './searchSql';
 
 type SearchRecord = { id: string };
 type SearchEntry<T> = { record: T; fields: readonly unknown[] };
@@ -64,22 +65,21 @@ export async function searchProjectedRecords<T extends SearchRecord>(
     terms: readonly string[],
     build: () => Promise<SearchEntry<T>[]>,
 ): Promise<T[]> {
-    if (!terms.length || terms.some((term) => term.includes('\0'))) return [];
+    if (!terms.length) return [];
     const projectionId = JSON.stringify([scope, ...revisions]);
     await ensureSearchProjection(projectionId, build);
-    const conditions = terms.map((term) => {
-        const pattern = '%' + term.replace(/[\\%_]/g, (character) => '\\' + character) + '%';
-        return Prisma.sql`(
+    const matches = await prisma.$queryRaw<{ record: T }[]>`
+        SELECT document.record
+        FROM "SearchDocument" document
+        WHERE document.projection_id = ${projectionId} AND ${anySearchTermSql(
+            terms,
+            (term, pattern) => Prisma.sql`(
             document.search_text LIKE ${pattern}
             AND (${term} = ANY(document.exact_fields) OR EXISTS (
                 SELECT 1 FROM unnest(document.text_fields) field WHERE field LIKE ${pattern}
             ))
-        )`;
-    });
-    const matches = await prisma.$queryRaw<{ record: T }[]>`
-        SELECT document.record
-        FROM "SearchDocument" document
-        WHERE document.projection_id = ${projectionId} AND ${Prisma.join(conditions, ' AND ')}
+        )`,
+        )}
     `;
     return matches.map(({ record }) => record);
 }

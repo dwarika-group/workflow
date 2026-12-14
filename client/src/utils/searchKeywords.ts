@@ -1,12 +1,6 @@
-import { matchesChecklistSearch } from '@shared/checklist-search';
+import { matchesSearchFields } from '@shared/search-match';
 
-export {
-    checklistSearchKeywords,
-    checklistSearchKeywords as searchKeywords,
-    exactSearchField,
-    matchesChecklistSearch,
-} from '@shared/checklist-search';
+export { exactSearchField, matchesSearchFields, searchKeywords } from '@shared/search-match';
 
-export const matchesSearch = (keywords: readonly string[], ...values: unknown[]): boolean => {
-    return matchesChecklistSearch(keywords, values);
-};
+export const matchesSearch = (keywords: readonly string[], ...values: unknown[]): boolean =>
+    matchesSearchFields(keywords, values);

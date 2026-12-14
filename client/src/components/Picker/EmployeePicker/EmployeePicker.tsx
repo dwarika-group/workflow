@@ -232,8 +232,9 @@ function EmployeePickerComponent(props: EmployeePickerProps) {
 
 const filterEmployeeOptions = (employees: Employee[], { inputValue }: { inputValue: string }) => {
     const keywords = searchKeywords(inputValue);
-    return employees.filter((employee) =>
-        matchesSearch(keywords, employee.name, employee.designation, employee.department),
+    return employees.filter(
+        (employee) =>
+            !inputValue.trim() || matchesSearch(keywords, employee.name, employee.designation, employee.department),
     );
 };
 

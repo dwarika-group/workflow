@@ -122,7 +122,7 @@ On either tab, a successful copy shows a circular two-tone check mark and disabl
 
 ## Find an entry
 
-Search by project or blueprint name, starting number, doer name, designation, department, or date. Press **Enter** to run the search. Every term must match. Use quotes for a phrase or type a year such as `2026`.
+Search by project or blueprint name, starting number, doer name, designation, department, or date. Press **Enter** to run the search. A record appears if any word or quoted phrase matches. Use quotes for a phrase or type a year such as `2026`.
 
 Use the arrow in the search bar to switch between **Ascending** and **Descending** by name in the list and search. Scroll down to load more cards. An open search refreshes when you reconnect.
 

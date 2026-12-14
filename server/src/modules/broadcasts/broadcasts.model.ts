@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { LIST_SELECT } from './broadcasts.constants';
+import { anySearchTermSql } from 'util/searchSql';
 import { TIMEZONE } from 'util/timezone.util';
 import type { CreateBody, ListQuery, SearchQuery } from './broadcasts.validation';
 
@@ -8,8 +9,7 @@ export type BroadcastRow = Prisma.BroadcastMessageGetPayload<{ select: typeof LI
 const dateMatches = (column: Prisma.Sql, pattern: string) =>
     Prisma.sql`checklist_search_date((${column} AT TIME ZONE 'UTC' AT TIME ZONE ${TIMEZONE})::date) LIKE ${pattern}`;
 
-function matchesTerm(term: string) {
-    const pattern = '%' + term.replace(/[\\%_]/g, (character) => '\\' + character) + '%';
+function matchesTerm(_term: string, pattern: string) {
     const people = Prisma.sql`(
         lower(employee.name) LIKE ${pattern}
         OR lower(employee.designation) LIKE ${pattern}
@@ -47,7 +47,7 @@ export async function findOrderedBroadcastIds(
     const rows = await prisma.$queryRaw<{ id: string }[]>`
         SELECT message.id FROM "BroadcastMessage" message
         WHERE ${scope}
-        ${terms?.length ? Prisma.sql`AND ${Prisma.join(terms.map(matchesTerm), ' AND ')}` : Prisma.empty}
+        ${terms?.length ? Prisma.sql`AND ${anySearchTermSql(terms, matchesTerm)}` : Prisma.empty}
         ORDER BY COALESCE(message.executed_at, message.scheduled_at, message.created_at) ${direction},
                  message.id ${direction}
     `;

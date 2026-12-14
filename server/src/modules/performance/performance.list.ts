@@ -1,6 +1,6 @@
 import { getCacheRevision, jitter, PAGE_SIZE, REDIS_TTL, redis, singleFlight } from 'config/cache.config';
 import { redisRecord } from 'config/redisRecord.config';
-import { encodeSearchCacheTerm } from 'util/search.util';
+import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
 import { CHECKLIST_PEOPLE_SEARCH_REVISION } from 'modules/checklists/checklists.constants';
 
 export const performanceListRevision = (module: string, employeeId: string) =>
@@ -22,7 +22,7 @@ export async function loadPerformanceList<T>(
         getCacheRevision(performanceListRevision(module, employeeId)),
         terms?.length ? getCacheRevision(CHECKLIST_PEOPLE_SEARCH_REVISION) : '',
     ]);
-    const key = `performance:${module}:${employeeId}:${scope}:${order}:${revision}:${peopleRevision}:${terms ? `search:v2:${encodeSearchCacheTerm(JSON.stringify(terms))}` : 'list'}`;
+    const key = `performance:${module}:${employeeId}:${scope}:${order}:${revision}:${peopleRevision}:${terms ? `search:${SEARCH_CACHE_VERSION}:${encodeSearchCacheTerm(JSON.stringify(terms))}` : 'list'}`;
     const cached = await redisRecord.get(key);
     const all = cached
         ? (JSON.parse(cached) as T[])

@@ -1,4 +1,4 @@
-import { encodeSearchCacheTerm } from 'util/search.util';
+import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { LATEST_ACTIVITY_SELECT } from 'util/activity.util';
@@ -85,7 +85,7 @@ export const DETAIL_SELECT = {
 };
 
 export const SEARCH_IDS_KEY = (term: string, status: string, order: string): string =>
-    `employees:search:${status}:${order}:${encodeSearchCacheTerm(term)}:v7`;
+    `employees:search:${status}:${order}:${encodeSearchCacheTerm(term)}:${SEARCH_CACHE_VERSION}`;
 export const SEARCH_ALL_PATTERN = 'employees:search:*';
 
 export const SEARCH_LIST_SELECT = {

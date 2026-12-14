@@ -3,7 +3,7 @@ import { toZonedDateKey } from 'util/timezone.util';
 import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { paginate } from 'util/search.util';
-import { checklistSearchKeywords } from 'util/checklistSearch';
+import { searchKeywords } from 'util/searchMatch';
 import { findChecklistSearchIds, type ChecklistSearchKind } from './checklists.search';
 import { getCachedBlueprints } from './repeating/repeating.cache';
 import { EMPTY_PAGE } from 'util/list.util';
@@ -118,7 +118,7 @@ export const searchChecklistTasks = async <Shaped>(
     shape: (t: TaskRow) => Shaped,
     taskId?: string,
 ): Promise<TaskListResult<Shaped>> => {
-    const terms = checklistSearchKeywords(q);
+    const terms = searchKeywords(q);
     if (!terms.length) return { tasks: [], pagination: EMPTY_PAGE };
 
     const [peopleRevision, taskRevision] = await Promise.all([

@@ -87,9 +87,9 @@ export const postpone = async (req: Request, res: Response) => {
 
 export const withdraw = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
-    const { assigner_id, doer_id } = await withdrawTask(id, req.user!.id);
-    await emitChecklistEvent(assigner_id, doer_id, 'checklists:withdraw', { id });
-    return sendSuccess(res).message('Task withdrawn.').send();
+    const task = await withdrawTask(id, req.user!.id);
+    if (task) await emitChecklistEvent(task.assigner_id, task.doer_id, 'checklists:withdraw', { id });
+    return res.status(204).end();
 };
 
 export const remarks = async (req: Request, res: Response) => {

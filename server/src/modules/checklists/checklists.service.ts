@@ -276,7 +276,7 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
 export const completeTask = async (id: string, employeeId: string): Promise<CompleteResult> => {
     const task = await findTaskForComplete(id);
 
-    if (!task) throw err('Task could not be found.', 404);
+    if (!task) throw err('Task no longer exists.', 409);
     if (task.doer_id !== employeeId) throw err('Only doer can complete.', 403);
     if (task.verified_at) throw err('Task is already verified.', 409);
     if (task.completed_at) throw err('Task is already completed.', 409);
@@ -326,7 +326,7 @@ export const updateTaskRemarks = async (id: string, employeeId: string, remarks:
     const task = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, employeeId);
         const task = await findTaskBasic(id, tx);
-        if (!task) throw err('Task could not be found.', 404);
+        if (!task) throw err('Task no longer exists.', 409);
         if (employeeId !== task.assigner_id && employeeId !== task.doer_id) {
             throw err('Only the assigner or doer can update remarks.', 403);
         }
@@ -361,7 +361,7 @@ export const postponeTask = async (
 ): Promise<PostponeResult> => {
     const task = await findTaskBasic(id);
 
-    if (!task) throw err('Task could not be found.', 404);
+    if (!task) throw err('Task no longer exists.', 409);
     if (task.assigner_id !== employeeId) throw err('Only assigner can postpone.', 403);
     if (task.repeating_id) throw err('Repeating tasks cannot be postponed.', 409);
 
@@ -369,17 +369,15 @@ export const postponeTask = async (
     if (task.verified_at) throw err('Cannot postpone verified task.', 409);
 
     const day = toZonedUTCDay(planned_at);
+    if (day.getTime() === task.planned_at.getTime()) throw err('Task is already planned for that date.', 409);
     const today = toZonedUTCDay(new Date());
     const overdue = task.planned_at < today;
     const lastDay = new Date(today);
     lastDay.setUTCDate(lastDay.getUTCDate() + (overdue ? 6 : 7));
-    if (
-        day > lastDay ||
-        day.getTime() === task.planned_at.getTime() ||
-        (!overdue && (day <= today || day <= task.planned_at))
-    ) {
+    if (day > lastDay || (!overdue && day <= today)) {
         throw err('Choose an available date within the postpone window.', 422);
     }
+    if (!overdue && day < task.planned_at) throw err('Task is already planned for a later date.', 409);
     const calendar = await createCalendar();
     if (calendar.officeCloseReason(planned_at)) throw err('Office is closed that day.', 422);
     if (await calendar.isOnLeave(task.doer_id, planned_at)) throw err('Doer is on leave.', 422);
@@ -414,16 +412,19 @@ export const postponeTask = async (
     };
 };
 
-export const withdrawTask = async (id: string, employeeId: string): Promise<WithdrawResult> => {
+export const withdrawTask = async (id: string, employeeId: string): Promise<WithdrawResult | null> => {
     const task = await findTaskBasic(id);
 
-    if (!task) throw err('Task could not be found.', 404);
+    if (!task) return null;
     if (task.assigner_id !== employeeId) throw err('Only assigner can withdraw.', 403);
     if (task.completed_at) throw err('Cannot withdraw completed task.', 409);
     if (task.verified_at) throw err('Cannot withdraw verified task.', 409);
 
     const count = await deleteTask(id, { completed_at: null, verified_at: null });
-    if (count === 0) throw err('Task is already finished.', 409);
+    if (count === 0) {
+        if (!(await findTaskBasic(id))) return null;
+        throw err('Task is already finished.', 409);
+    }
 
     await dropAssignedTaskCaches(task, employeeId, id);
 

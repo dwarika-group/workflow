@@ -297,7 +297,7 @@ it('shares one blueprint remark across cached, completed and future occurrences'
         executed_at: secondDay,
     });
     await expect(postponeTask(current.id, doer_id, thirdDay)).rejects.toMatchObject({ code: 409 });
-    await expect(endRepeating(current.id, doer_id)).rejects.toMatchObject({ code: 404 });
+    await expect(endRepeating(current.id, doer_id)).resolves.toBeNull();
 
     await run();
     expect((await search()).tasks.map((task) => task.remarks)).toEqual([

@@ -37,6 +37,8 @@
 
 ### Fixed
 
+- Checklist actions refresh from the server when another device has already changed the task.
+
 - Leaderboard rank numbers continue consecutively after ties.
 - Dialogs close when their card is removed from the list.
 - Open form views update when the blueprint schema changes.

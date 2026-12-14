@@ -58,7 +58,7 @@ export const updateRepeatingRemarks = async (id: string, employeeId: string, rem
     await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, employeeId);
         const rule = await findBlueprintForMutation(id, tx);
-        if (!rule) throw err('Recurring task not found.', 404);
+        if (!rule) throw err('Repeating blueprint no longer exists.', 409);
         if (rule.doer_id !== employeeId) throw err('Only the doer can update recurring task remarks.', 403);
         await updateBlueprintRemarks(id, remarks, tx);
     });
@@ -69,16 +69,18 @@ export const updateRepeatingRemarks = async (id: string, employeeId: string, rem
     ]);
 };
 
-export const endRepeating = async (id: string, employeeId: string): Promise<DiscontinueResult> => {
-    const { rule, taskIds } = await runTransaction(async (tx) => {
+export const endRepeating = async (id: string, employeeId: string): Promise<DiscontinueResult | null> => {
+    const result = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, employeeId);
         const rule = await findBlueprintForMutation(id, tx);
-        if (!rule) throw err('Recurring task not found.', 404);
+        if (!rule) return null;
         if (rule.doer_id !== employeeId) throw err('Only the doer can discontinue.', 403);
         const taskIds = await deleteBlueprintWithTasks(rule.id, rule.remarks, tx);
         return { rule, taskIds };
     });
 
+    if (!result) return null;
+    const { rule, taskIds } = result;
     await invalidateChecklistTasks(taskIds);
     await Promise.all([
         redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id), UNPLANNED_LIST_REVISION_KEY(rule.doer_id)),

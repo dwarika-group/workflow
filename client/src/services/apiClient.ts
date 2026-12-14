@@ -399,7 +399,7 @@ async function request<T>(
             if (reportServerUnavailable(res.status))
                 return { success: false, message: AVAILABILITY_MESSAGES.server_down, httpStatus: res.status };
             const parsed = (await res.json().catch(() => null)) as ApiResponse<T> | null;
-            if (!parsed) return { success: false, httpStatus: res.status };
+            if (!parsed) return { success: res.status === 204, httpStatus: res.status };
             reportRateLimit(res, parsed);
             return { ...parsed, httpStatus: res.status };
         });
@@ -476,6 +476,7 @@ type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 interface EndpointDef {
     method: HttpMethod;
     path: string;
+    reconcileOnConflict?: boolean;
 }
 
 const apiRegistry = {
@@ -508,15 +509,15 @@ const apiRegistry = {
         listRepeating: { method: 'GET', path: '/checklists/repeating/list' },
         search: { method: 'GET', path: '/checklists/:type/search' },
         blueprintList: { method: 'GET', path: '/checklists/repeating/blueprint/list' },
-        create: { method: 'POST', path: '/checklists/create' },
-        complete: { method: 'PATCH', path: '/checklists/:id/complete' },
-        verify: { method: 'PATCH', path: '/checklists/delegated/:id/verify' },
-        postpone: { method: 'PATCH', path: '/checklists/:id/postpone' },
-        remarks: { method: 'PATCH', path: '/checklists/:id/remarks' },
-        repeatingRemarks: { method: 'PATCH', path: '/checklists/repeating/:id/remarks' },
-        withdraw: { method: 'DELETE', path: '/checklists/:id/withdraw' },
-        discontinue: { method: 'DELETE', path: '/checklists/repeating/:id/discontinue' },
-        revision: { method: 'PATCH', path: '/checklists/delegated/:id/revision' },
+        create: { method: 'POST', path: '/checklists/create', reconcileOnConflict: true },
+        complete: { method: 'PATCH', path: '/checklists/:id/complete', reconcileOnConflict: true },
+        verify: { method: 'PATCH', path: '/checklists/delegated/:id/verify', reconcileOnConflict: true },
+        postpone: { method: 'PATCH', path: '/checklists/:id/postpone', reconcileOnConflict: true },
+        remarks: { method: 'PATCH', path: '/checklists/:id/remarks', reconcileOnConflict: true },
+        repeatingRemarks: { method: 'PATCH', path: '/checklists/repeating/:id/remarks', reconcileOnConflict: true },
+        withdraw: { method: 'DELETE', path: '/checklists/:id/withdraw', reconcileOnConflict: true },
+        discontinue: { method: 'DELETE', path: '/checklists/repeating/:id/discontinue', reconcileOnConflict: true },
+        revision: { method: 'PATCH', path: '/checklists/delegated/:id/revision', reconcileOnConflict: true },
     },
     note: {
         save: { method: 'PUT', path: '/employees/me/note/modify' },
@@ -765,9 +766,17 @@ interface StoredOp {
     params?: Record<string, string>;
     query?: Record<string, string>;
     includeAuth?: boolean;
+    optimisticIds?: string[];
     fail_count: number;
     created_at: number;
     updated_at: number;
+}
+
+export interface OperationReconciliation {
+    endpoint: ApiEndpoint;
+    params?: Record<string, string>;
+    status: 204 | 409;
+    optimisticIds?: string[];
 }
 
 const QUEUE_STORE = 'SystemQueue';
@@ -783,9 +792,36 @@ class OperationQueueManager {
     private employeeId: string | null = null;
     private channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(QUEUE_STORE) : null;
 
+    private reconciliationListeners = new Set<(event: OperationReconciliation) => void>();
+    private pendingReconciliations: OperationReconciliation[] = [];
+
+    onReconciliation(listener: (event: OperationReconciliation) => void): () => void {
+        this.reconciliationListeners.add(listener);
+        const pending = this.pendingReconciliations.splice(0);
+        pending.forEach((event) => listener(event));
+        return () => {
+            this.reconciliationListeners.delete(listener);
+        };
+    }
+
+    private reconcile(op: Pick<StoredOp, 'endpoint' | 'params' | 'optimisticIds'>, result: ApiResponse): boolean {
+        const status = result.httpStatus;
+        if (!resolveEndpoint(op.endpoint).reconcileOnConflict || (status !== 204 && status !== 409)) return false;
+        const event: OperationReconciliation = {
+            endpoint: op.endpoint,
+            params: op.params,
+            status,
+            optimisticIds: op.optimisticIds,
+        };
+        if (this.reconciliationListeners.size) this.reconciliationListeners.forEach((listener) => listener(event));
+        else this.pendingReconciliations.push(event);
+        return true;
+    }
+
     setEmployeeId(employeeId: string | null): void {
         if (this.employeeId === employeeId) return;
         this.employeeId = employeeId;
+        this.pendingReconciliations = [];
         if (this.retryTimer !== null) {
             clearTimeout(this.retryTimer);
             this.retryTimer = null;
@@ -874,11 +910,12 @@ class OperationQueueManager {
                 if (this.employeeId !== employeeId) break;
                 try {
                     const result = await this.execute(op);
+                    if (this.employeeId !== employeeId) break;
                     if (!result.success && isRetryableOperationFailure(result)) {
                         hadFailure = true;
                         break;
                     }
-                    if (!result.success) throwOnFailure(result, 'Operation failed');
+                    if (!this.reconcile(op, result) && !result.success) throwOnFailure(result, 'Operation failed');
                     await deleteRecords(employeeId, QUEUE_STORE, [op.id]);
                     this.notifyChanged();
                 } catch (err) {
@@ -920,14 +957,16 @@ class OperationQueueManager {
         endpoint: ApiEndpoint,
         body?: unknown,
         params?: Record<string, string>,
-        options?: { query?: Record<string, string>; includeAuth?: boolean },
-    ): Promise<void> {
+        options?: { query?: Record<string, string>; includeAuth?: boolean; optimisticIds?: string[] },
+    ): Promise<'reconciled' | void> {
         const query = options?.query;
         const includeAuth = options?.includeAuth;
-        const res = await this.execute({ endpoint, body, params, query, includeAuth });
+        const op = { endpoint, body, params, query, includeAuth, optimisticIds: options?.optimisticIds };
+        const res = await this.execute(op);
+        if (this.reconcile(op, res)) return 'reconciled';
         if (res.success) return;
         if (isRetryableOperationFailure(res)) {
-            await this.add({ endpoint, body, params, query, includeAuth });
+            await this.add(op);
             return;
         }
         throwOnFailure(res, 'Operation failed');

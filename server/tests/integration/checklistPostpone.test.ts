@@ -75,7 +75,7 @@ describe('postponing a checklist task', () => {
 
     it('allows the assigner to move an overdue task to another past date, today or day six', async () => {
         const { id, employeeId } = await createTask(-5);
-        await expect(postponeTask(id, employeeId, date(-5))).rejects.toMatchObject({ code: 422 });
+        await expect(postponeTask(id, employeeId, date(-5))).rejects.toMatchObject({ code: 409 });
         await expect(postponeTask(id, employeeId, date(7))).rejects.toMatchObject({ code: 422 });
         await expect(postponeTask(id, employeeId, date(-3))).resolves.toMatchObject({ planned_at: date(-3) });
         await expect(postponeTask(id, employeeId, date(0))).resolves.toMatchObject({ planned_at: date(0) });
@@ -103,7 +103,7 @@ describe('postponing a checklist task', () => {
         expect((await search()).tasks[0]?.remarks).toBe('Doer note');
         expect((await fetchUnplanned(doer.id)).tasks[0]?.remarks).toBe('Doer note');
         await updateTaskRemarks(id, employeeId, 'Assigner note');
-        await expect(postponeTask(id, employeeId, date(0), 'Rejected note')).rejects.toMatchObject({ code: 422 });
+        await expect(postponeTask(id, employeeId, date(0), 'Rejected note')).rejects.toMatchObject({ code: 409 });
         expect((await fetchUnplanned(doer.id)).tasks[0]?.remarks).toBe('Assigner note');
         await expect(postponeTask(id, employeeId, date(1), 'New date confirmed')).resolves.toMatchObject({
             remarks: 'New date confirmed',
@@ -121,14 +121,14 @@ describe('postponing a checklist task', () => {
 
     it('rejects the original date and any earlier date', async () => {
         const { id, employeeId } = await createTask(3);
-        await expect(postponeTask(id, employeeId, date(3))).rejects.toMatchObject({ code: 422 });
-        await expect(postponeTask(id, employeeId, date(2))).rejects.toMatchObject({ code: 422 });
+        await expect(postponeTask(id, employeeId, date(3))).rejects.toMatchObject({ code: 409 });
+        await expect(postponeTask(id, employeeId, date(2))).rejects.toMatchObject({ code: 409 });
     });
 
     it('accepts day seven and rejects any postponement beyond it', async () => {
         const { id, employeeId } = await createTask(6);
         await expect(postponeTask(id, employeeId, date(7))).resolves.toMatchObject({ planned_at: date(7) });
         await expect(postponeTask(id, employeeId, date(8))).rejects.toMatchObject({ code: 422 });
-        await expect(postponeTask(id, employeeId, date(7))).rejects.toMatchObject({ code: 422 });
+        await expect(postponeTask(id, employeeId, date(7))).rejects.toMatchObject({ code: 409 });
     });
 });

@@ -124,3 +124,62 @@ it.each([
         expect.objectContaining({ method: 'DELETE' }),
     );
 });
+
+it('settles a Checklist conflict on the first request and publishes the reconciliation instead of rejecting', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ success: false }), { status: 409 }));
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('document', { cookie: '' });
+    apiInterceptor.resetSession();
+    const reconcile = vi.fn();
+    const unsubscribe = operationQueue.onReconciliation(reconcile);
+    try {
+        const params = { id: 'task' };
+        await expect(operationQueue.runOrQueue(ApiEndpoint.checklist.complete, undefined, params)).resolves.toBe(
+            'reconciled',
+        );
+        expect(reconcile).toHaveBeenCalledExactlyOnceWith({
+            endpoint: ApiEndpoint.checklist.complete,
+            params,
+            status: 409,
+        });
+        await expect(operationQueue.runOrQueue(ApiEndpoint.broadcast.withdraw, undefined, params)).rejects.toThrow();
+        expect(reconcile).toHaveBeenCalledTimes(1);
+    } finally {
+        unsubscribe();
+    }
+});
+
+it('consumes queued Checklist conflicts and 204 responses without retrying either operation', async () => {
+    const employee = 'checklist-reconciliation';
+    const fetch = vi.fn(async (path: string) =>
+        path.endsWith('/withdraw')
+            ? new Response(null, { status: 204 })
+            : new Response(JSON.stringify({ success: false }), { status: 409 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('document', { cookie: '' });
+    apiInterceptor.resetSession();
+    operationQueue.setEmployeeId(employee);
+    await operationQueue.add({ endpoint: ApiEndpoint.checklist.create, optimisticIds: ['temp_item'] });
+    await operationQueue.add({ endpoint: ApiEndpoint.checklist.withdraw, params: { id: 'task' } });
+    await vi.waitFor(async () => {
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(await getAllRecords(employee, 'SystemQueue')).toEqual([]);
+    });
+    const reconcile = vi.fn();
+    const unsubscribe = operationQueue.onReconciliation(reconcile);
+    try {
+        expect(reconcile).toHaveBeenCalledWith(
+            expect.objectContaining({
+                endpoint: ApiEndpoint.checklist.create,
+                optimisticIds: ['temp_item'],
+                status: 409,
+            }),
+        );
+        expect(reconcile).toHaveBeenCalledWith(
+            expect.objectContaining({ endpoint: ApiEndpoint.checklist.withdraw, params: { id: 'task' }, status: 204 }),
+        );
+    } finally {
+        unsubscribe();
+    }
+});

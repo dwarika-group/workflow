@@ -75,8 +75,8 @@ export const ChecklistService = {
         };
     },
 
-    async create(payloads: CreateTaskPayload[]): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.create, payloads);
+    async create(payloads: CreateTaskPayload[], optimisticIds: string[]) {
+        return operationQueue.runOrQueue(ApiEndpoint.checklist.create, payloads, undefined, { optimisticIds });
     },
 
     async complete(id: string): Promise<void> {

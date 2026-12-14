@@ -243,9 +243,51 @@ it('lists all repeating blueprint frequencies in one request and refreshes the c
         );
         expect((await list()).find(({ id }) => id === daily!.id)?.remarks).toBe('Updated');
 
-        expect((await doer(`/checklists/repeating/${weekly!.id}/discontinue`, 'DELETE')).status).toBe(200);
+        expect((await doer(`/checklists/repeating/${weekly!.id}/discontinue`, 'DELETE')).status).toBe(204);
+        expect((await doer(`/checklists/repeating/${weekly!.id}/discontinue`, 'DELETE')).status).toBe(204);
         expect((await list()).map(({ id }) => id)).toEqual([daily!.id]);
     } finally {
         await prisma.checklistTaskRepeating.deleteMany({ where: { doer_id: doer.employeeId } });
+    }
+});
+
+it('returns 409 for conflicting Checklist updates and 204 for an already withdrawn task', async () => {
+    const assigner = await signIn('WRITE');
+    const doer = await signIn('READ');
+    const planned_at = new Date();
+    planned_at.setUTCDate(planned_at.getUTCDate() + 1);
+    const [delegated, withdrawn] = await Promise.all(
+        ['Shared task', 'Withdrawn task'].map((name) =>
+            prisma.checklistTask.create({
+                data: { assigner_id: assigner.employeeId, doer_id: doer.employeeId, name, planned_at },
+            }),
+        ),
+    );
+    const taskPath = `/checklists/${delegated!.id}`;
+    const delegatedPath = `/checklists/delegated/${delegated!.id}`;
+    const withdrawPath = `/checklists/${withdrawn!.id}/withdraw`;
+    try {
+        expect((await doer(`${taskPath}/complete`, 'PATCH')).status).toBe(200);
+        const completed = await doer(`${taskPath}/complete`, 'PATCH');
+        expect(completed.status).toBe(409);
+        expect(await completed.json()).toMatchObject({ message: 'Task is already completed.' });
+        expect((await assigner(`${delegatedPath}/revision`, 'PATCH')).status).toBe(200);
+        expect((await assigner(`${delegatedPath}/revision`, 'PATCH')).status).toBe(409);
+
+        expect((await assigner(`${delegatedPath}/verify`, 'PATCH')).status).toBe(200);
+        expect((await assigner(`${delegatedPath}/verify`, 'PATCH')).status).toBe(409);
+        expect((await assigner(`${taskPath}/withdraw`, 'DELETE')).status).toBe(409);
+
+        expect((await doer(withdrawPath, 'DELETE')).status).toBe(403);
+        expect((await assigner(withdrawPath, 'DELETE')).status).toBe(204);
+        const duplicate = await assigner(withdrawPath, 'DELETE');
+        expect(duplicate.status).toBe(204);
+        expect(await duplicate.text()).toBe('');
+        expect((await doer(`/checklists/${withdrawn!.id}/complete`, 'PATCH')).status).toBe(409);
+        expect((await assigner(`/checklists/${withdrawn!.id}/remarks`, 'PATCH', { remarks: 'Removed' })).status).toBe(
+            409,
+        );
+    } finally {
+        await prisma.checklistTask.deleteMany({ where: { id: { in: [delegated!.id, withdrawn!.id] } } });
     }
 });

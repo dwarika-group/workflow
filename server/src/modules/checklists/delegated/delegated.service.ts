@@ -49,7 +49,7 @@ export const searchDelegated = (
 export const verifyTask = async (id: string, employeeId: string): Promise<VerifyResult> => {
     const task = await findTaskBasic(id);
 
-    if (!task) throw err('Task could not be found.', 404);
+    if (!task) throw err('Task no longer exists.', 409);
     if (task.assigner_id !== employeeId) throw err('Only assigner can verify.', 403);
     if (task.assigner_id === task.doer_id || task.repeating_id) throw err('Only delegated tasks can be verified.', 409);
     if (task.verified_at) throw err('Task is already verified.', 409);
@@ -89,7 +89,7 @@ export const requestRevision = async (
 ): Promise<RevisionResult> => {
     const task = await findTaskById(id);
 
-    if (!task) throw err('Task could not be found.', 404);
+    if (!task) throw err('Task no longer exists.', 409);
     if (task.assigner_id !== employeeId) throw err('Only assigner can revise.', 403);
     if (task.assigner_id === task.doer_id || task.repeating_id) throw err('Only delegated tasks can be revised.', 409);
     if (!task.completed_at) throw err('Task not completed yet.', 409);

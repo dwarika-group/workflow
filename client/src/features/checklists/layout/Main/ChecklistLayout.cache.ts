@@ -83,3 +83,9 @@ export async function cacheRepeatingRemarks(employeeId: string, repeatingId: str
         { remarks },
     );
 }
+
+export async function removeCachedRepeatingRule(employeeId: string, repeatingId: string): Promise<void> {
+    const tasks = await getCachedChecklist<RepeatingTaskData>(employeeId, 'repeating');
+    const ids = tasks.filter((task) => task.repeating_id === repeatingId).map(({ id }) => id);
+    if (ids.length) await removeCachedChecklistItems(employeeId, 'repeating', ids);
+}

@@ -24,6 +24,7 @@ import {
     removeCachedChecklistItems,
     reconcileCachedChecklist,
     cacheRepeatingRemarks,
+    removeCachedRepeatingRule,
 } from './ChecklistLayout.cache';
 import type { MenuActionPayload } from 'features/checklists/record/Main';
 import type {
@@ -51,7 +52,7 @@ import type { ChecklistRemarksDraft } from 'features/checklists/dialog/Remarks/C
 import { syncRemarksDraft } from 'features/checklists/dialog/Remarks/ChecklistRemarksDialog.model';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useChecklistSearch } from './useChecklistSearch';
-import { failureMessage } from 'services/apiClient';
+import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
 
 const toLocalDateStr = (d: Parameters<typeof dayjs>[0]): string => dayjs(d).format('YYYY-MM-DD');
 
@@ -640,8 +641,14 @@ export function useChecklistLayoutViewModel() {
             'checklists:discontinue': ({ id, optimistic }) => {
                 const removedIds = repeatingRef.current.filter((t) => t.repeating_id === id).map((t) => t.id);
                 setRepeating((prev) => prev.filter((t) => t.repeating_id !== id));
-                if (employeeIdRef.current && removedIds.length > 0)
-                    void removeCachedChecklistItems(employeeIdRef.current, 'repeating', removedIds);
+                if (employeeIdRef.current) {
+                    if (optimistic) {
+                        if (removedIds.length)
+                            void removeCachedChecklistItems(employeeIdRef.current, 'repeating', removedIds);
+                    } else {
+                        void removeCachedRepeatingRule(employeeIdRef.current, id);
+                    }
+                }
                 if (!optimistic) refreshActiveSearch();
                 setSearchResults((prev) =>
                     !prev
@@ -688,6 +695,63 @@ export function useChecklistLayoutViewModel() {
         },
         [],
     );
+
+    useEffect(() => {
+        if (!employeeId) return;
+        return operationQueue.onReconciliation(({ endpoint, params, status, optimisticIds }) => {
+            if (!endpoint.startsWith('checklist.')) return;
+            const id = params?.id;
+            if (optimisticIds?.length) {
+                const ids = new Set(optimisticIds);
+                const keep = (task: TaskItemData) => !ids.has(task.id);
+                setUnplanned((items) => items.filter(keep));
+                setRepeating((items) => items.filter(keep));
+                setDelegated((items) => items.filter(keep));
+                pendingTempUnplannedRef.current = pendingTempUnplannedRef.current.filter((item) => !ids.has(item));
+                pendingTempRepeatingRef.current = pendingTempRepeatingRef.current.filter((item) => !ids.has(item));
+                pendingTempDelegatedRef.current = pendingTempDelegatedRef.current.filter((item) => !ids.has(item));
+            }
+            if (id && endpoint === ApiEndpoint.checklist.withdraw && status === 204) {
+                socket.emitLocal('checklists:withdraw', { id });
+                return;
+            }
+            if (id && endpoint === ApiEndpoint.checklist.discontinue && status === 204) {
+                socket.emitLocal('checklists:discontinue', { id });
+                return;
+            }
+
+            const ownerId = employeeIdRef.current;
+            if (!ownerId) return;
+            void (async () => {
+                const isBlueprint = endpoint === ApiEndpoint.checklist.repeatingRemarks;
+                if (id && isBlueprint) {
+                    const { rules } = await ChecklistService.getBlueprints();
+                    if (employeeIdRef.current !== ownerId) return;
+                    if (!rules.some((rule) => rule.id === id)) {
+                        socket.emitLocal('checklists:discontinue', { id });
+                        return;
+                    }
+                }
+                const idsToEvict = [...(id && !isBlueprint ? [id] : []), ...(optimisticIds ?? [])];
+                if (idsToEvict.length) {
+                    await Promise.all(
+                        (['unplanned', 'repeating', 'delegated'] as const).map((kind) =>
+                            removeCachedChecklistItems(ownerId, kind, idsToEvict),
+                        ),
+                    );
+                }
+                if (employeeIdRef.current !== ownerId) return;
+                refreshActiveSearch();
+                await Promise.all([
+                    loadUnplanned(1, false),
+                    loadRepeating(1, false),
+                    ...(canWrite ? [loadDelegated(1, false)] : []),
+                ]);
+            })().catch((error) => {
+                enqueue({ message: failureMessage(error, 'Failed to refresh tasks'), immediate: true });
+            });
+        });
+    }, [employeeId, canWrite, enqueue, loadDelegated, loadRepeating, loadUnplanned, refreshActiveSearch]);
 
     const handleLoadMoreUnplanned = useCallback(async () => {
         if (!unplannedHasNext) return;
@@ -833,8 +897,9 @@ export function useChecklistLayoutViewModel() {
             message: `${occurrences.length > 1 || pairs.length > 1 ? 'Tasks' : 'Task'} will be created`,
             undo: true,
             onCommit: () => {
-                return ChecklistService.create(requests)
-                    .then(() => {
+                return ChecklistService.create(requests, tempIds)
+                    .then((outcome) => {
+                        if (outcome === 'reconciled') return;
                         if (reportedPastDate || tabKind === 'repeating') removeTemps();
                         if (tabKind === 'repeating') void loadRepeating(1, false);
                     })

@@ -34,7 +34,7 @@ Older notes open with their existing formatting. Editing them saves them in the 
 - Press Enter to add the next item. Press Enter on an empty item to finish the list.
 - Use **Indent** and **Outdent** to change levels. Tab and Shift+Tab also work inside lists.
 - Deleting a numbered item closes the gap in the numbering. Start a new list or leave the list to add a divider, heading or other block.
-- Bullets, numbers and checkboxes sit on the right for right alignment and on the left for every other alignment. Note checkboxes match the two-tone icons in Checklists. Ticking or clearing a parent ticks or clears its nested items. A parent shows the mixed icon when only some nested items are checked.
+- Bullets, numbers and checkboxes sit on the right for right alignment and on the left for every other alignment. Notes use compact, vertically centered versions of the two-tone icons in Checklists. Ticking or clearing a parent ticks or clears its nested items. A parent shows the mixed icon when only some nested items are checked.
 
 ---
 

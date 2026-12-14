@@ -26,7 +26,7 @@ Search for a doer by name, designation or department. Search dates by weekday, d
 
 Every change you make here is announced in a toast, a small pop-up message with an **Undo** option. This covers creating, editing, reordering and removing.
 
-- Tap **Undo** within 30 seconds and nothing is saved. For a creation or an edit, the dialog reopens with what you entered. In Form Designer, you can save the restored draft again without making another edit.
+- Tap **Undo** before its countdown ends. For a creation or an edit, the dialog reopens with what you entered. In Form Designer, you can save the restored draft again without making another edit.
 - If the server turns a change down, a toast explains why. The change is rolled back. For creations and edits, the dialog reopens with your entries so you can fix them.
 - If you have moved to another module by then, the app brings you back to Pipelines first.
 
@@ -73,11 +73,11 @@ A blueprint cannot be removed while:
 - another blueprint links to it (Chapter 4). Unlink or remove those first;
 - one of its projects is being created or removed, and the undo toast for that action is still showing.
 
-For the last case, the **Remove** option stays disabled for the 30 seconds the undo window is open. This stops you removing a blueprint out from under a project that could still be undone.
+For the last case, the options menu stays disabled while the project change can still be undone. You can still expand or collapse the blueprint card.
 
 If another blueprint links to this one:
 
-- Hover over or focus the **N parents** chip to see which blueprints link to it.
+- Hover over or focus the **N parents** chip to see the icon, name and available description of each parent. Names and descriptions longer than 25 characters end with an ellipsis.
 - **Remove** stays unavailable until it is unlinked.
 - **Form** stays available if the blueprint has existing projects or its Link step has **Independent Form** turned on (Chapter 4).
 
@@ -301,7 +301,7 @@ Each blueprint's options menu has its own **Reorder** switch. It is available wh
 
 ## 3.2 Previewing, Editing and Removing Steps
 
-Hover over the doers chip on a step to see each person’s full name, designation, photo and activity status.
+Hover over the doers chip on a step to see each person’s name, designation, photo and activity status. Names and designations longer than 25 characters end with an ellipsis.
 
 Each step card shows:
 

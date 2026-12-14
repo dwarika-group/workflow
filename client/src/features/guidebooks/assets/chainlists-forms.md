@@ -11,7 +11,7 @@ A project can have a main form and additional independent forms. Each card shows
 
 ## Find and submit a form
 
-1. Tap **Open form** on the form card.
+1. Tap the **Open form** icon on the right of the form card.
 2. Fill in the fields, then tap **Submit**.
 3. Choose **Undo** on **Form will be submitted** to reopen the draft with its answers and attachments. Files upload when the Undo period ends. The form’s Open button stays disabled while the submission is pending.
 
@@ -19,4 +19,4 @@ Search by project name, blueprint name, doer name, designation, department, or d
 
 Project access changes update Forms, Workspace, and Timeline immediately. A submission can also show a pending entry in the Timeline and in Workspace when its first step is yours. During Undo, your changes are visible only to you. When saved, the project disappears for anyone who loses access.
 
-Open forms update when their fields or response settings change. To manage a form’s settings or copy its public link, open **Pipelines/Projects → Forms** and select a blueprint.
+Open forms update when their fields or response settings change. If a project or form becomes unavailable and its card disappears, its open dialog closes. To manage a form’s settings or copy its public link, open **Pipelines/Projects → Forms** and select a blueprint.

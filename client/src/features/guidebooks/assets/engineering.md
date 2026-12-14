@@ -1,4 +1,4 @@
-Follow a Checklist task from the moment you tap **Save** to the moment it appears on a colleague’s screen. The same journey explains how the app stores files, checks permissions, and ships updates.
+The architecture separates client state, business rules, durable records, cached data, and file storage. Each layer can be developed and deployed around its own responsibilities.
 
 ---
 
@@ -18,13 +18,11 @@ The client talks to the server. The server chooses which stores it needs for eac
 
 ---
 
-# Chapter 2 — From a Tap to a Saved Task
+# Chapter 2 — Application Boundaries and Data Flow
 
 ## 2.1 On the Client
 
-The frontend follows **Model–View–ViewModel (MVVM)**. In Checklists, the **View** renders the form, cards, and buttons. The **ViewModel** handles interaction and screen state, such as what to show during the Undo countdown. The **Model** defines the data and rules the screen uses, such as how to order cards. A service sends the request to the API.
-
-The frontend is feature-based. Checklists, Attendance, and Performance have their own folders. The same applies to submodules such as Leaderboard, while shared controls such as dialogs and pickers are reused across features.
+The client follows **Model–View–ViewModel (MVVM)**. Models define data and transformation rules, ViewModels coordinate state and service calls, and views render that state. Feature modules and submodules own their domain logic, while shared clients and registries provide API access, caching, and live updates.
 
 ## 2.2 On the Server
 
@@ -39,17 +37,17 @@ The backend follows **Model–View–Controller–Service (MVCS)**. Routes and m
 
 The backend is also feature-based. For example, Checklists has separate Unplanned, Repeating, and Delegated submodules. Both sides use **TypeScript** to catch mismatched data shapes and function calls during development. The server also checks incoming data at runtime with **Zod**, because an API request can come from any client.
 
-## 2.3 When the Change Reaches Other People
+## 2.3 Transactions and Event Delivery
 
-For actions that offer **Undo**, the app can show the change on your device before sending it. If you undo it during the countdown, the preview is reversed. If the change goes through, the server saves it and invalidates the cached data it affected. A database transaction lets related changes succeed or roll back together. **Socket.IO** carries live updates to connected clients. For Checklists, Chainlists, and Pipelines, the server limits recipients using the same module access and record visibility rules as the API.
+The client can apply a pending change locally before sending it. PostgreSQL transactions let related writes succeed or roll back together. After a successful write, the server invalidates affected caches and uses **Socket.IO** to notify connected clients. Checklists, Chainlists, and Pipelines scope those notifications using the same module access and record visibility rules as their APIs.
 
-Background jobs handle work that happens later. Examples include scheduled broadcasts, task reminders, and the nightly calculation of daily Leaderboard points. Outgoing messages go through a Redis-backed notification queue so delivery can happen separately from the original request.
+Background workers run scheduled and batch work outside the request path. A Redis-backed queue also separates notification delivery from the writes that produce it.
 
 ---
 
 # Chapter 3 — Why Lists and Reports Load Quickly
 
-A **cache** keeps a copy of a recent result. If Redis has what the server needs, the server can reuse it. Otherwise, the server rebuilds the result from PostgreSQL. When data changes, the server clears the affected cache or changes its revision so the next request uses fresh data. The browser has its own cache in **IndexedDB**. A screen can show records saved on that device while it loads newer data.
+The API uses **Redis** to serve repeated reads. On a cache miss, it rebuilds the result from PostgreSQL. Where reads use revisioned keys, a write advances the revision so later requests use a fresh key, even if an earlier read is still finishing. Concurrent misses for the same key can share a database read within one API process. Varying cache lifetimes spreads repopulation work over time. The client uses **IndexedDB** for local list snapshots and reconciles them with fresh responses.
 
 Records in other modules refer to employees by ID. Those screens use the shared Employees registry for names, designations and photos, so an edit to a profile can update every screen that displays it. Timetables has a shared registry too. Attendance, Checklists and Chainlists use it for availability.
 
@@ -69,9 +67,9 @@ Many searches match individual words across several fields. For example, Workspa
 
 After you verify a sign-in code, the server issues two signed **JSON Web Tokens (JWTs)**. A short-lived **access token** accompanies protected requests. A longer-lived **refresh token** lets the server issue another access token while the session is valid. The browser sends the tokens in **HttpOnly cookies**, which keeps page scripts from reading them. Redis tracks refresh sessions so the server can revoke them when you sign out. The server determines whether either token has expired. The configured refresh lifetime is applied consistently to the token, cookies and Redis entry. Temporary server failures and rate limits defer renewal.
 
-A valid session identifies the account. Permission checks then decide what that account can do. For example, managing Attendance Devices requires Write access. Requests that change data also use a **CSRF check**, which helps prevent another site from sending unwanted actions through your signed-in browser. The app’s PIN controls the lock screen as an additional step after sign-in.
+A valid session identifies the account. Server-side permission checks determine which operations and records that account can access. Requests that change data also use a **CSRF check**, which helps prevent another site from sending unwanted actions through a signed-in browser.
 
-Internal forms keep selected files in the draft during Undo. After the submission commits, the API checks and stores the attachments and links them to the entry. When someone opens a protected attachment, the server checks that they can access it.
+Object storage holds file contents, while database records hold references. The API checks record access when a client requests a protected file.
 
 ---
 

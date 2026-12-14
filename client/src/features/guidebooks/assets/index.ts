@@ -31,19 +31,19 @@ const guides: GuideDefinition[] = [
         type: 'basics',
     },
     {
-        key: 'settings',
-        title: 'Settings',
+        key: 'tips',
+        title: 'Tips',
         description:
-            'Find guides, use search and Undo, send feedback, clear stale Chrome files and troubleshoot Android navigation colors.',
+            'Clear cached files in Chrome while keeping your sign-in and site data, and change the display theme on Android.',
         date: '14-12-2026',
-        file: 'settings.md',
+        file: 'tips.md',
         type: 'basics',
     },
     {
         key: 'engineering',
         title: 'Engineering',
         description:
-            'Follow a task from the screen to the server and database. See how the app stores files, checks access and ships updates.',
+            'Explore how the client, API and storage work together through caching, background jobs and live updates.',
         date: '14-12-2026',
         file: 'engineering.md',
         type: 'basics',
@@ -127,7 +127,7 @@ const guides: GuideDefinition[] = [
             'Submit project forms on your phone, manage form access from Pipelines, and find completed steps in Workspace search.',
         date: '19-12-2026',
         file: 'release-7.md',
-        changes: 30,
+        changes: 37,
         type: 'changelog',
     },
     {

@@ -139,7 +139,7 @@ Also:
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Number and name | The step's number and name                                                                                                                                                                                                          |
 | Duration chip   | The duration. For Link steps it shows a **Sync** or **Async** chip. For utility steps it shows **Async**.                                                                                                                           |
-| Doers chip      | The first doer's name plus "+ N others" (you come first if you are one of them). **Unassigned** when the step has no doers. **System** for a Link step. Hover to see each doer’s full name, designation, photo and activity status. |
+| Doers chip      | The first doer's name plus "+ N others" (you come first if you are one of them). **Unassigned** when the step has no doers. **System** for a Link step. Hover to see each doer’s name, designation, photo and activity status. Names and designations longer than 25 characters end with an ellipsis. |
 
 ## 3.2 Reading a Resolved Step
 
@@ -340,7 +340,7 @@ Which tabs you see:
 | Write access    | A tab for every blueprint in the chain                                                                                                                                         |
 | No write access | Every tab, if you are a doer on at least one step anywhere in the chain. This is true even for blueprints you are not a doer on. If you are not a doer anywhere, you see none. |
 
-A linked blueprint whose Link step has **Independent Form** on has its own submission form. **Form submit** is also available on that tab (Chapter 7).
+A linked blueprint whose Link step has **Independent Form** on has its own submission form. **Form submit** is also available on that tab (Chapter 7). Its **Serial Number** field connects the response to a parent row. If that blueprint also has its own project, the main form for that project continues to assign serial numbers automatically.
 
 # Chapter 7 — Starting a New Submission
 

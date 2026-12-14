@@ -4,7 +4,7 @@ Use **Projects** to start a workflow from a Blueprint and set who can access it.
 
 Tap the **+** button on the Projects tab to open **Create project**. You can make one or more projects at once.
 
-The **Blueprint** picker only offers blueprints that are not a Link step's target. A linked blueprint is reached automatically as part of its parent's chain instead.
+Choose an unlinked blueprint when creating a project. An existing project can keep using its blueprint after another blueprint links to it.
 
 Each row asks for:
 
@@ -90,7 +90,9 @@ When you save a change:
 - You see the undo toast "Form will be updated".
 - **Undo** reopens the dialog with your draft. The project’s options menu stays disabled while its change is pending. After saving, open settings and internal and public forms update live.
 
-**General** contains the switches, limits and password. **Web hook** contains the read-only link, API URLs, password header and JSON example. When a copy succeeds, its button shows a check mark and is disabled for three seconds.
+**General** contains the switches, limits and password. Turning on password protection or response limits reveals the corresponding fields with an animation. **Web hook** contains the read-only link, API URLs, password header and JSON example.
+
+On either tab, a successful copy shows a circular two-tone check mark and disables that copy button for three seconds.
 
 | Item                                                                 | What it is                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

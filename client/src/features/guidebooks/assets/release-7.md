@@ -7,14 +7,20 @@
 
 - Manage each form from the **Forms** submenu in **Pipelines/Projects** with Pipelines Write access.
 - Form Settings separates response controls from integration details in **General** and **Web hook** tabs.
-- Form Settings copy buttons show a check mark for three seconds after copying.
+- Form Settings copy buttons show a circular two-tone check mark for three seconds after copying.
 - Blueprint, Project, and Forms lists sort by name.
 - Submenu commands use the same half-second delay as other menu commands.
+- Dialogs center within the usable screen area, accounting for the status bar and bottom safe area.
+- Toasts show three full messages, with overflow stacked in up to five staggered layers.
+- Parent blueprint details appear in a tooltip on the parent-count chip.
+- Employee and blueprint tooltips shorten names and secondary text to 25 characters.
+- Link steps can target blueprints that already have projects.
 - Workspace search includes completed assignments.
+- Completed assignments in Workspace open in read-only mode.
 - Workspace search matches project and blueprint names.
 - Doer tooltips in Timeline and Workspace dim employees who are off duty, on full leave, or affected by a full office closure, holiday, or weekly day off.
 - Required photo and document fields show an asterisk.
-- Notes use the same two-tone checkbox icons as Checklists for checked, unchecked, and mixed items.
+- Notes use compact two-tone checkbox icons for checked, unchecked, and mixed items.
 - A parent Note checkbox toggles all its nested items.
 - Form attachments upload when submission commits after Undo.
 - Internal form submission routes identify the project and blueprint in the URL.
@@ -22,6 +28,7 @@
 
 ### Fixed
 
+- Dialogs close when their card is removed from the list.
 - Open form views update when the blueprint schema changes.
 - Form availability updates when Link steps change.
 - Previous and Restart purges check timetable availability when reassigning steps.

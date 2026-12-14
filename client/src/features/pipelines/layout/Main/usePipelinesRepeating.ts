@@ -79,6 +79,7 @@ export function usePipelinesRepeating({
     const repeatingSearchResults = search.result?.items;
     const seedRepeatingSearch = search.seedSource;
 
+    const [repeatingPreviewId, setRepeatingPreviewId] = useState<string | null>(null);
     const [repeatingDialogOpen, setRepeatingDialogOpen] = useState(false);
     const [repeatingDialogMode, setRepeatingDialogMode] = useState<'edit' | 'view'>('edit');
     const [repeatingViewRecord, setRepeatingViewRecord] = useState<RepeatingViewRecord | null>(null);
@@ -198,6 +199,7 @@ export function usePipelinesRepeating({
     );
 
     const openCreateRepeating = () => {
+        setRepeatingPreviewId(null);
         setRepeatingDialogMode('edit');
         setRepeatingViewRecord(null);
         setRepeatingDialogCreateData(null);
@@ -208,6 +210,7 @@ export function usePipelinesRepeating({
     const openPreviewRepeating = (id: string) => {
         const target = repeating.find((r) => r.id === id) ?? repeatingSearchResults?.find((r) => r.id === id);
         if (!target) return;
+        setRepeatingPreviewId(id);
         setRepeatingDialogMode('view');
         setRepeatingViewRecord({
             project_id: target.project.id,
@@ -386,6 +389,7 @@ export function usePipelinesRepeating({
     return {
         searchRepeating,
         repeatingDialogOpen,
+        repeatingPreviewId,
         setRepeatingDialogOpen,
         repeatingDialogMode,
         repeatingViewRecord,

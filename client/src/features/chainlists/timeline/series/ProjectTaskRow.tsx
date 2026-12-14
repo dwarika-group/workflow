@@ -680,6 +680,7 @@ export default memo(function ProjectTaskRow({
                                             return [
                                                 {
                                                     ...target,
+                                                    pointId: point.id,
                                                     label,
                                                     href: url.href,
                                                     prefill: readFormPrefill(url.search),

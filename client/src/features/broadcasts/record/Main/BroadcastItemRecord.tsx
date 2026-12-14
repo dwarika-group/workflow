@@ -31,6 +31,7 @@ export default function BroadcastItemRecord({
         <>
             <ConfirmDialog
                 isOpen={pendingConfirm?.type === 'withdraw' || pendingConfirm?.type === 'discontinue'}
+                itemPresent={items.some(({ id }) => id === pendingConfirm?.id)}
                 description={
                     pendingConfirm?.type === 'discontinue'
                         ? 'Do you really want to discontinue this rule?'

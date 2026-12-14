@@ -57,6 +57,7 @@ export default function EmployeeItemRecord({
         <>
             <ConfirmDialog
                 isOpen={deleteTarget !== null}
+                itemPresent={items.some(({ id }) => id === deleteTarget)}
                 description="Do you really want to deactivate this employee?"
                 onCancel={() => setDeleteTarget(null)}
                 onConfirm={() => {
@@ -66,6 +67,7 @@ export default function EmployeeItemRecord({
             />
             <ConfirmDialog
                 isOpen={restoreTarget !== null}
+                itemPresent={items.some(({ id }) => id === restoreTarget)}
                 description="Do you really want to reactivate this employee?"
                 onCancel={() => setRestoreTarget(null)}
                 onConfirm={() => {

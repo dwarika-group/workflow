@@ -1,6 +1,7 @@
 import DynamicFormIcon from '@mui/icons-material/DynamicFormTwoTone';
 import OpenIcon from '@mui/icons-material/OpenInNewTwoTone';
 import { ContentCard, TooltipButton } from 'components';
+import { useBindDialogItems } from 'components/Dialog/itemBinding';
 import { useOpenFormSubmit } from 'components/Dialog/FormSubmitDialog/FormSubmitProvider.context';
 import { VirtualizedGrid } from 'layouts';
 import { PROJECT_ITEM_GRID_MIN } from 'features/pipelines/projects/record/ProjectItemRecord.model';
@@ -15,6 +16,7 @@ export default function FormsView({
 }) {
     const { items, hasNextPage, loadMore } = vm;
     const openForm = useOpenFormSubmit();
+    const bindItem = useBindDialogItems(items.map(({ id }) => id));
     return (
         <VirtualizedGrid
             items={items}
@@ -40,6 +42,7 @@ export default function FormsView({
                             }
                             onClick={() =>
                                 openForm({
+                                    itemBinding: bindItem(item.id),
                                     projectId: item.project_id,
                                     blueprintId: item.blueprint.id,
                                     queueOnOffline: true,

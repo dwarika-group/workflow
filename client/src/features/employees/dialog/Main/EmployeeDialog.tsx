@@ -1,4 +1,5 @@
 import { Box, Paper, Tab, Tabs } from '@mui/material';
+import { useDialogItemOpen } from 'components/Dialog/itemBinding';
 import { ContentDialog, ContentDialogState, ConfirmDialog } from 'components';
 import type { EmployeeDialogProps } from './EmployeeDialog.types';
 import { useEmployeeDialogViewModel } from './EmployeeDialog.viewmodel';
@@ -13,8 +14,9 @@ import { EmployeeDialogAddressTab } from './EmployeeDialogAddressTab';
 import { APP_SPACING } from 'config/theme';
 
 export default function EmployeeDialog(props: EmployeeDialogProps) {
-    const { isOpen, forceEnable, onCancel } = props;
-    const vm = useEmployeeDialogViewModel(props);
+    const { forceEnable, onCancel } = props;
+    const isOpen = useDialogItemOpen(props.isOpen, onCancel);
+    const vm = useEmployeeDialogViewModel({ ...props, isOpen });
     const {
         frozenMode,
         isNestedDialogOpen,
@@ -136,7 +138,7 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
                 <AvatarCropDialog file={avatarCropFile} onCancel={cancelAvatarCrop} onConfirm={confirmAvatarCrop} />
             )}
             <ConfirmDialog
-                isOpen={avatarRemoveTarget}
+                isOpen={isOpen && avatarRemoveTarget}
                 description="Do you really want to remove this photo?"
                 onCancel={cancelRemoveAvatar}
                 onConfirm={confirmRemoveAvatar}

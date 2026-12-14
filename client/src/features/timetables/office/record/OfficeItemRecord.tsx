@@ -11,12 +11,11 @@ export function OfficeItemRecord(props: OfficeItemRecordProps) {
     const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawTarget, setWithdrawTarget, isPast, menuItems } =
         useOfficeItemRecordViewModel(props);
 
-    if (items.length === 0) return null;
-
     return (
         <>
             <WithdrawConfirmDialog
                 isOpen={withdrawTarget !== null}
+                itemPresent={items.some(({ id }) => id === withdrawTarget)}
                 description="Do you really want to remove this closure?"
                 onCancel={() => setWithdrawTarget(null)}
                 onConfirm={() => {

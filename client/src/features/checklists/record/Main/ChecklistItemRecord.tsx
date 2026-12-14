@@ -23,6 +23,7 @@ export default function ChecklistItemRecord({
         <>
             <ConfirmDialog
                 isOpen={pendingConfirm !== null}
+                itemPresent={items.some(({ id }) => id === pendingConfirm?.id)}
                 description="Do you really want to withdraw this task?"
                 onCancel={() => setPendingConfirm(null)}
                 onConfirm={() => {

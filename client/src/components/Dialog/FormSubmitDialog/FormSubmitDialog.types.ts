@@ -1,3 +1,4 @@
+import type { DialogItemBinding } from '../itemBinding';
 import type { FormPrefill } from 'features/chainlists/shared/utility/formPrefill';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { TaskRow } from 'features/chainlists/timeline/series/TimelineView.types';
@@ -11,6 +12,7 @@ export interface FormSubmissionPreview {
 export type StagedFormFiles = ReadonlyMap<string, File>;
 
 export interface FormSubmitTarget {
+    itemBinding?: DialogItemBinding;
     projectId: string;
     blueprintId: string;
     title?: string;

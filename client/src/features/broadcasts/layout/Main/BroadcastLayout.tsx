@@ -1,3 +1,4 @@
+import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { PageLayout } from 'layouts/PageLayout';
 import EmptyVector from 'features/broadcasts/vector/EmptyVector';
 import { BroadcastDialog } from 'features/broadcasts/dialog/Main';
@@ -18,6 +19,8 @@ export default function BroadcastLayout() {
         setDialogOpen,
         dialogMode,
         setDialogMode,
+        dialogBroadcastId,
+        setDialogBroadcastId,
         viewRecord,
         setViewRecord,
         composeData,
@@ -54,6 +57,7 @@ export default function BroadcastLayout() {
                 disabled: writeLocked,
                 tooltip: 'Create broadcast',
                 onClick: () => {
+                    setDialogBroadcastId(null);
                     setComposeData(null);
                     setDialogMode('compose');
                     setDialogOpen(true);
@@ -62,19 +66,23 @@ export default function BroadcastLayout() {
             }}
             nav={{ tabs: navTabs, value: tab, onChange: setTab }}
             overlay={
-                <BroadcastDialog
-                    isOpen={dialogOpen}
-                    mode={dialogMode}
-                    viewRecord={dialogMode === 'view' ? (viewRecord ?? undefined) : undefined}
-                    initialData={dialogMode === 'compose' ? (composeData ?? undefined) : undefined}
-                    serverFieldErrors={dialogMode === 'compose' ? composeServerErrors : undefined}
-                    onSend={handleSend}
-                    onCancel={() => {
-                        setDialogOpen(false);
-                        setViewRecord(null);
-                        setComposeData(null);
-                    }}
-                />
+                <DialogItemScope
+                    present={!dialogBroadcastId || tabBroadcasts.some(({ id }) => id === dialogBroadcastId)}
+                >
+                    <BroadcastDialog
+                        isOpen={dialogOpen}
+                        mode={dialogMode}
+                        viewRecord={dialogMode === 'view' ? (viewRecord ?? undefined) : undefined}
+                        initialData={dialogMode === 'compose' ? (composeData ?? undefined) : undefined}
+                        serverFieldErrors={dialogMode === 'compose' ? composeServerErrors : undefined}
+                        onSend={handleSend}
+                        onCancel={() => {
+                            setDialogOpen(false);
+                            setViewRecord(null);
+                            setComposeData(null);
+                        }}
+                    />
+                </DialogItemScope>
             }
         >
             <BroadcastItemRecord

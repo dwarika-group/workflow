@@ -1,3 +1,4 @@
+import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { useSelectableText } from 'hooks/useSelectableText';
 import { PageLayout } from 'layouts/PageLayout';
 import { ChecklistDialog } from 'features/checklists/dialog/Main';
@@ -76,14 +77,16 @@ export default function ChecklistLayout() {
                         }}
                     />
                     {remarksDraft && (
-                        <ChecklistRemarksDialog
-                            key={remarksDraft.key}
-                            isOpen={remarksDialogOpen}
-                            draft={remarksDraft}
-                            employeeId={user?.id ?? ''}
-                            onCancel={closeRemarksDialog}
-                            onSave={saveRemarks}
-                        />
+                        <DialogItemScope present={currentItems.some(({ id }) => id === remarksDraft.task.id)}>
+                            <ChecklistRemarksDialog
+                                key={remarksDraft.key}
+                                isOpen={remarksDialogOpen}
+                                draft={remarksDraft}
+                                employeeId={user?.id ?? ''}
+                                onCancel={closeRemarksDialog}
+                                onSave={saveRemarks}
+                            />
+                        </DialogItemScope>
                     )}
                     <BlueprintDialog
                         isOpen={blueprintOpen}

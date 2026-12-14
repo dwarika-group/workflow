@@ -1,3 +1,4 @@
+import { useBindDialogItems } from 'components/Dialog/itemBinding';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { ChangeEvent } from 'react';
 import { useContentDialogRows, useDialogSourceSync } from 'components';
@@ -594,6 +595,7 @@ export function useEmployeeDialogViewModel({
         recordFileInputRef.current?.click();
     };
 
+    const bindRecord = useBindDialogItems(isOpen ? recordsRowsApi.rows.flatMap(({ id }) => (id ? [id] : [])) : []);
     const previewRecord = previewRecordId ? recordsRowsApi.rows.find((row) => row.id === previewRecordId) : undefined;
     const previewRecordUrl = previewRecord?.url;
     const previewRecordLabel = previewRecord?.name || 'Record';
@@ -601,7 +603,12 @@ export function useEmployeeDialogViewModel({
         () => (previewRecordUrl ? [{ url: previewRecordUrl, label: previewRecordLabel, type: 'document' }] : []),
         [previewRecordUrl, previewRecordLabel],
     );
+    const recordItemBinding = useMemo(
+        () => (previewRecordId ? bindRecord(previewRecordId) : undefined),
+        [bindRecord, previewRecordId],
+    );
     usePreviewSource(previewRecordId ? recordPreviewKey(previewRecordId) : null, recordPreviewFiles, {
+        itemBinding: recordItemBinding,
         onRemove: !isView && previewRecordId ? () => handleRecordFileDelete(previewRecordId) : undefined,
     });
 
@@ -616,6 +623,7 @@ export function useEmployeeDialogViewModel({
             setRecordPreviewLoading((prev) => ({ ...prev, [index]: true }));
             openPreviewDialog({
                 files: [{ blob: pendingFile, label, type: 'document' }],
+                itemBinding: entry.id ? bindRecord(entry.id) : undefined,
                 onRemove: !isView
                     ? () => {
                           clearPendingRecordFile(index);
@@ -637,6 +645,7 @@ export function useEmployeeDialogViewModel({
         openPreviewDialog(
             {
                 files: [{ url, label, type: 'document' }],
+                itemBinding: recordId ? bindRecord(recordId) : undefined,
                 onRemove: !isView && recordId ? () => handleRecordFileDelete(recordId) : undefined,
             },
             recordId ? { key: recordPreviewKey(recordId) } : undefined,

@@ -1,3 +1,5 @@
+import { hasDialogItem } from 'components/Dialog/itemBinding';
+import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { Box } from '@mui/material';
 import EmptyVector from 'features/attendance/shared/vector/EmptyVector';
 import { NO_AVERAGES } from 'features/attendance/shared/service/AttendanceService';
@@ -47,6 +49,7 @@ export default function AttendanceLayout() {
         handleCloseLogDialog,
         handleDeviceEmployees,
         handleRestoreDevice,
+        dialogDeviceIds,
         removeConfirmOpen,
         handleCancelRemove,
         handleConfirmRemove,
@@ -130,60 +133,65 @@ export default function AttendanceLayout() {
                 <>
                     <ConfirmDialog
                         isOpen={removeConfirmOpen}
+                        itemPresent={hasDialogItem(displayDevices, dialogDeviceIds.remove)}
                         description="Do you really want to remove this device?"
                         onCancel={handleCancelRemove}
                         onConfirm={handleConfirmRemove}
                     />
                     <ConfirmDialog
                         isOpen={repairConfirmOpen}
+                        itemPresent={hasDialogItem(displayDevices, dialogDeviceIds.repair)}
                         description="Do you really want to repair this device?"
                         onCancel={handleCancelRepair}
                         onConfirm={handleConfirmRepair}
                     />
                     <ConfirmDialog
                         isOpen={restoreConfirmOpen}
+                        itemPresent={hasDialogItem(displayDevices, dialogDeviceIds.restore)}
                         description="Do you really want to restore this device?"
                         onCancel={handleCancelRestore}
                         onConfirm={handleConfirmRestore}
                     />
-                    <ContentDialog
-                        isOpen={logDialogOpen}
-                        title={logDialogTitle}
-                        onCancel={handleCloseLogDialog}
-                        cancelDisabled={!logDone}
-                    >
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                height: 280,
-                                border: 1,
-                                borderColor: 'divider',
-                                borderRadius: 1,
-                                overflow: 'hidden',
-                            }}
+                    <DialogItemScope present={hasDialogItem(displayDevices, dialogDeviceIds.log)}>
+                        <ContentDialog
+                            isOpen={logDialogOpen}
+                            title={logDialogTitle}
+                            onCancel={handleCloseLogDialog}
+                            cancelDisabled={!logDone}
                         >
                             <Box
                                 sx={{
-                                    fontFamily: '"Courier New", Courier, monospace',
-                                    fontSize: '0.7rem',
-                                    fontWeight: 600,
-                                    lineHeight: 1.7,
-                                    flex: 1,
-                                    p: 2,
-                                    overflowY: 'auto',
-                                    overflowX: 'hidden',
-                                    whiteSpace: 'pre-wrap',
-                                    overflowWrap: 'anywhere',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    height: 280,
+                                    border: 1,
+                                    borderColor: 'divider',
+                                    borderRadius: 1,
+                                    overflow: 'hidden',
                                 }}
                             >
-                                {logContent.map((line, i) => (
-                                    <div key={i}>{line}</div>
-                                ))}
-                                <div ref={logEndRef} />
+                                <Box
+                                    sx={{
+                                        fontFamily: '"Courier New", Courier, monospace',
+                                        fontSize: '0.7rem',
+                                        fontWeight: 600,
+                                        lineHeight: 1.7,
+                                        flex: 1,
+                                        p: 2,
+                                        overflowY: 'auto',
+                                        overflowX: 'hidden',
+                                        whiteSpace: 'pre-wrap',
+                                        overflowWrap: 'anywhere',
+                                    }}
+                                >
+                                    {logContent.map((line, i) => (
+                                        <div key={i}>{line}</div>
+                                    ))}
+                                    <div ref={logEndRef} />
+                                </Box>
                             </Box>
-                        </Box>
-                    </ContentDialog>
+                        </ContentDialog>
+                    </DialogItemScope>
                     <FilterDialog
                         isOpen={filterOpen}
                         initial={{ employee: filterEmployee, device: filterDevice, month, year }}
@@ -193,48 +201,59 @@ export default function AttendanceLayout() {
                         onApply={handleApply}
                         onCancel={() => setFilterOpen(false)}
                     />
-                    <LeaveDialog
-                        isOpen={leaveDialogOpen}
-                        title={leaveModifyId ? 'Modify leave' : undefined}
-                        employees={leaveDialogEmployees}
-                        existingLeaves={leaves}
-                        initialData={leaveDialogInitialData}
-                        singleRow={leaveModifyId !== null}
-                        forceEnable={leaveForceEnable}
-                        lockEmployee
-                        defaultEmployeeId={selfEmployee?.id}
-                        closedWeekdays={closedWeekdays}
-                        closedDates={closedDates}
-                        onAdd={leaveModifyId ? handleUpdateLeave : handleAddLeave}
-                        onCancel={() => {
-                            setLeaveModifyId(null);
-                            setLeaveDialogInitialData(undefined);
-                            setLeaveDialogOpen(false);
-                        }}
-                    />
-                    <DeviceEmployeesDialog
-                        isOpen={hasWriteAccess && employeesDialogOpen}
-                        bleDevice={cachedBleDevice}
-                        initialEmployeeIds={preloadedEmployeeIds ?? undefined}
-                        onClose={() => {
-                            setEmployeesDialogOpen(false);
-                            setPreloadedEmployeeIds(null);
-                        }}
-                    />
-                    <DeviceDialog
-                        isOpen={hasWriteAccess && deviceDialogOpen}
-                        mode={deviceDialogMode}
-                        initialData={deviceDialogTarget}
-                        initialDevice={pendingBleDevice}
-                        initialCreateData={deviceDialogCreateData}
-                        serverFieldErrors={deviceServerErrors}
-                        onSave={handleDeviceSave}
-                        onCancel={() => setDeviceDialogOpen(false)}
-                        onRestore={handleDeviceRestore}
-                        onRestoreEdit={handleDeviceEditRestore}
-                        onSaveFailure={onDeviceSaveFailure}
-                        onPending={handleDevicePending}
-                    />
+                    <DialogItemScope present={!leaveModifyId || filteredLeaves.some(({ id }) => id === leaveModifyId)}>
+                        <LeaveDialog
+                            isOpen={leaveDialogOpen}
+                            title={leaveModifyId ? 'Modify leave' : undefined}
+                            employees={leaveDialogEmployees}
+                            existingLeaves={leaves}
+                            initialData={leaveDialogInitialData}
+                            singleRow={leaveModifyId !== null}
+                            forceEnable={leaveForceEnable}
+                            lockEmployee
+                            defaultEmployeeId={selfEmployee?.id}
+                            closedWeekdays={closedWeekdays}
+                            closedDates={closedDates}
+                            onAdd={leaveModifyId ? handleUpdateLeave : handleAddLeave}
+                            onCancel={() => {
+                                setLeaveModifyId(null);
+                                setLeaveDialogInitialData(undefined);
+                                setLeaveDialogOpen(false);
+                            }}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope present={hasDialogItem(displayDevices, dialogDeviceIds.employees)}>
+                        <DeviceEmployeesDialog
+                            isOpen={hasWriteAccess && employeesDialogOpen}
+                            bleDevice={cachedBleDevice}
+                            initialEmployeeIds={preloadedEmployeeIds ?? undefined}
+                            onClose={() => {
+                                setEmployeesDialogOpen(false);
+                                setPreloadedEmployeeIds(null);
+                            }}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope
+                        present={
+                            deviceDialogMode !== 'edit' ||
+                            displayDevices.some(({ id }) => id === deviceDialogTarget?.id)
+                        }
+                    >
+                        <DeviceDialog
+                            isOpen={hasWriteAccess && deviceDialogOpen}
+                            mode={deviceDialogMode}
+                            initialData={deviceDialogTarget}
+                            initialDevice={pendingBleDevice}
+                            initialCreateData={deviceDialogCreateData}
+                            serverFieldErrors={deviceServerErrors}
+                            onSave={handleDeviceSave}
+                            onCancel={() => setDeviceDialogOpen(false)}
+                            onRestore={handleDeviceRestore}
+                            onRestoreEdit={handleDeviceEditRestore}
+                            onSaveFailure={onDeviceSaveFailure}
+                            onPending={handleDevicePending}
+                        />
+                    </DialogItemScope>
                 </>
             }
         >

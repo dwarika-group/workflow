@@ -18,6 +18,7 @@ import { FormSubmitDialog } from 'components/Dialog/FormSubmitDialog';
 import { DRAWER_WIDTH } from 'layouts/MainDrawerLayout/MainDrawerLayout.model';
 import ProjectTaskRow, { FutureCard } from './ProjectTaskRow';
 import type { StepFormDialogTarget } from './ProjectTaskRow.types';
+import { DialogListBinding, useBindDialogItems } from 'components/Dialog/itemBinding';
 import { useOpenFormSubmit } from 'components/Dialog/FormSubmitDialog/FormSubmitProvider.context';
 import ProgressiveRow from './ProgressiveRow';
 import { isTemporaryRowId } from 'features/chainlists/shared/utility/removedRows';
@@ -31,6 +32,8 @@ import {
     getCardWidth,
     getRowStartCardWidth,
     getRowsStartCardFieldsWidth,
+    taskFilesPreviewKey,
+    rowFilesPreviewKey,
 } from './ProjectTaskRow.model';
 import { getFormMenuItems } from './TimelineView.model';
 import { useTimelineViewModel } from './TimelineView.viewmodel';
@@ -147,9 +150,20 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         });
     }, [rowsHasNextPage, loadMoreRows]);
     const openFormSubmit = useOpenFormSubmit();
+    const bindItem = useBindDialogItems(
+        selectedProject && !projectHidden
+            ? rows.flatMap((row) => [
+                  rowFilesPreviewKey(row.id),
+                  ...row.points
+                      .filter((point) => steps.some((step) => step.id === point.step_id))
+                      .map((point) => taskFilesPreviewKey(point.id)),
+              ])
+            : [],
+    );
     const openStepForm = useCallback(
-        ({ label, ...target }: StepFormDialogTarget) => openFormSubmit({ ...target, title: label }),
-        [openFormSubmit],
+        ({ label, pointId, ...target }: StepFormDialogTarget) =>
+            openFormSubmit({ ...target, title: label, itemBinding: bindItem(taskFilesPreviewKey(pointId)) }),
+        [bindItem, openFormSubmit],
     );
     const [formMenuAnchor, setFormMenuAnchor] = useState<HTMLElement | null>(null);
     const [removeRowTarget, setRemoveRowTarget] = useState<string | null>(null);
@@ -184,29 +198,32 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
 
     const rowStartItemContent = useCallback(
         (index: number, row: TaskRow) => (
-            <Box sx={{ pb: APP_SPACING.xs }}>
-                <ProgressiveRow rowKey={row.id} index={index} total={rowUnits}>
-                    <RowGate unit={START_UNIT} fallback={<FutureCard cardWidth="100%" />}>
-                        <RowStartCard
-                            row_id={row.id}
-                            serial_number={row.serial_number}
-                            fields={row.form_data}
-                            fieldsWidth={startCardFieldsWidth}
-                            created_at={row.created_at}
-                            onDeleteFormPhoto={canWrite ? deleteFormPhoto : undefined}
-                            onRemoveRow={canWrite ? handleRequestRemoveRow : undefined}
-                            writeDisabled={
-                                writeLocked ||
-                                pendingRowIds.has(row.id) ||
-                                pendingIds?.has(row.id) ||
-                                isTemporaryRowId(row.id)
-                            }
-                        />
-                    </RowGate>
-                </ProgressiveRow>
-            </Box>
+            <DialogListBinding.Provider value={bindItem}>
+                <Box sx={{ pb: APP_SPACING.xs }}>
+                    <ProgressiveRow rowKey={row.id} index={index} total={rowUnits}>
+                        <RowGate unit={START_UNIT} fallback={<FutureCard cardWidth="100%" />}>
+                            <RowStartCard
+                                row_id={row.id}
+                                serial_number={row.serial_number}
+                                fields={row.form_data}
+                                fieldsWidth={startCardFieldsWidth}
+                                created_at={row.created_at}
+                                onDeleteFormPhoto={canWrite ? deleteFormPhoto : undefined}
+                                onRemoveRow={canWrite ? handleRequestRemoveRow : undefined}
+                                writeDisabled={
+                                    writeLocked ||
+                                    pendingRowIds.has(row.id) ||
+                                    pendingIds?.has(row.id) ||
+                                    isTemporaryRowId(row.id)
+                                }
+                            />
+                        </RowGate>
+                    </ProgressiveRow>
+                </Box>
+            </DialogListBinding.Provider>
         ),
         [
+            bindItem,
             startCardFieldsWidth,
             canWrite,
             deleteFormPhoto,
@@ -220,30 +237,33 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
 
     const rowsItemContent = useCallback(
         (index: number, row: TaskRow) => (
-            <Box sx={{ pb: APP_SPACING.xs }}>
-                <ProgressiveRow rowKey={row.id} index={index} total={rowUnits}>
-                    <ProjectTaskRow
-                        row={row}
-                        steps={steps}
-                        canWrite={canWrite}
-                        writeDisabled={writeLocked || isTemporaryRowId(row.id)}
-                        currentEmployeeId={currentEmployeeId}
-                        pendingIds={pendingIds}
-                        pendingDoerChoiceIds={pendingDoerChoiceIds}
-                        onResolve={resolvePoint}
-                        onChooseDoer={chooseDoer}
-                        onUploadFiles={uploadTaskFiles}
-                        onDeleteAttachment={deleteTaskAttachment}
-                        onSaveRemarks={saveRemarks}
-                        onOpenForm={openStepForm}
-                        getLinkProgress={getLinkProgress}
-                        getLinkNodeCount={getLinkNodeCount}
-                        getLinkFormData={getLinkFormData}
-                    />
-                </ProgressiveRow>
-            </Box>
+            <DialogListBinding.Provider value={bindItem}>
+                <Box sx={{ pb: APP_SPACING.xs }}>
+                    <ProgressiveRow rowKey={row.id} index={index} total={rowUnits}>
+                        <ProjectTaskRow
+                            row={row}
+                            steps={steps}
+                            canWrite={canWrite}
+                            writeDisabled={writeLocked || isTemporaryRowId(row.id)}
+                            currentEmployeeId={currentEmployeeId}
+                            pendingIds={pendingIds}
+                            pendingDoerChoiceIds={pendingDoerChoiceIds}
+                            onResolve={resolvePoint}
+                            onChooseDoer={chooseDoer}
+                            onUploadFiles={uploadTaskFiles}
+                            onDeleteAttachment={deleteTaskAttachment}
+                            onSaveRemarks={saveRemarks}
+                            onOpenForm={openStepForm}
+                            getLinkProgress={getLinkProgress}
+                            getLinkNodeCount={getLinkNodeCount}
+                            getLinkFormData={getLinkFormData}
+                        />
+                    </ProgressiveRow>
+                </Box>
+            </DialogListBinding.Provider>
         ),
         [
+            bindItem,
             steps,
             rowUnits,
             canWrite,
@@ -552,6 +572,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
             />
             <ConfirmDialog
                 isOpen={removeRowTarget !== null}
+                itemPresent={rows.some(({ id }) => id === removeRowTarget)}
                 description="Do you really want to remove this entry?"
                 onCancel={() => setRemoveRowTarget(null)}
                 onConfirm={() => {

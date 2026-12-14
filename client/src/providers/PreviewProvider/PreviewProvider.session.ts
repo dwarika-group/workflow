@@ -44,7 +44,14 @@ export const followWithdrawnSource = (
     const successor = firstSource(remaining);
     return successor
         ? { ...session, owner: successor[0], source: successor[1] }
-        : { ...session, owner: null, source: { files: session.source.files } };
+        : {
+              ...session,
+              owner: null,
+              source: {
+                  files: session.source.files,
+                  ...(session.source.itemBinding && { itemBinding: session.source.itemBinding }),
+              },
+          };
 };
 
 export const rekeySession = (
@@ -55,9 +62,10 @@ export const rekeySession = (
 ): PreviewSession | null => {
     if (!session || session.key !== fromKey) return null;
     const successor = firstSource(owners);
-    return successor
-        ? { ...session, key: toKey, owner: successor[0], source: successor[1] }
-        : { ...session, key: toKey, owner: null };
+    if (successor) return { ...session, key: toKey, owner: successor[0], source: successor[1] };
+    const binding = session.source.itemBinding;
+    const source = binding ? { ...session.source, itemBinding: binding.rebind(toKey) } : session.source;
+    return { ...session, key: toKey, owner: null, source };
 };
 
 export const orderPreviewFiles = (files: PreviewFile[]): PreviewFile[] => [

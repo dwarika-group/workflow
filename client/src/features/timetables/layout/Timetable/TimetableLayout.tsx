@@ -1,5 +1,7 @@
+import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { PageLayout } from 'layouts/PageLayout';
 import EmptyVector from 'features/timetables/shared/vector/EmptyVector';
+import { getVisibleWeekDays } from 'features/timetables/weeks/record/WeeksItemRecord.model';
 import { WeeksItemRecord } from 'features/timetables/weeks/record';
 import { PublicItemRecord } from 'features/timetables/holiday/record';
 import { OfficeItemRecord } from 'features/timetables/office/record';
@@ -47,7 +49,9 @@ export default function TimetableLayout() {
         setHolidayModifyId,
         weekForceEnable,
         holidayForceEnable,
+        closureModifyId,
         setClosureModifyId,
+        leaveModifyId,
         setLeaveModifyId,
         setClosureForceEnable,
         setLeaveForceEnable,
@@ -91,61 +95,76 @@ export default function TimetableLayout() {
             nav={{ tabs: TABS, value: tab, onChange: setTab }}
             overlay={
                 <>
-                    <TimetableDialog
-                        isOpen={weekModifyDay !== null}
-                        title="Modify weeks"
-                        status={
-                            weekModifyDay !== null
-                                ? (weeks.find((w) => w.day === weekModifyDay)?.status ?? 'OPEN')
-                                : 'OPEN'
+                    <DialogItemScope
+                        present={
+                            !!weekSchedule &&
+                            getVisibleWeekDays(weekSchedule, query).some(({ key }) => key === weekModifyDay)
                         }
-                        forceEnable={weekForceEnable}
-                        onConfirm={handleUpdateWeek}
-                        onCancel={() => setWeekModifyDay(null)}
-                    />
-                    <TimetableDialog
-                        isOpen={holidayModifyId !== null}
-                        title="Modify holiday"
-                        status={holidays.find((h) => h.id === holidayModifyId)?.status ?? 'OPEN'}
-                        forceEnable={holidayForceEnable}
-                        onConfirm={handleUpdateHoliday}
-                        onCancel={() => setHolidayModifyId(null)}
-                    />
-                    <OfficeDialog
-                        isOpen={customDialogOpen}
-                        title={closureDialogView.title}
-                        initialData={closureDialogView.initialData}
-                        singleRow={closureDialogView.singleRow}
-                        forceEnable={closureDialogView.forceEnable}
-                        closedWeekdays={closedWeekdays}
-                        closedDates={closureBlockedDates}
-                        serverFieldErrors={closureServerErrors}
-                        onAdd={closureDialogView.onAdd}
-                        onCancel={() => {
-                            setClosureModifyId(null);
-                            setCustomDialogInitialData(undefined);
-                            setCustomDialogOpen(false);
-                        }}
-                    />
-                    <LeaveDialog
-                        isOpen={leaveDialogOpen}
-                        title={leaveDialogView.title}
-                        employees={employeeRecords}
-                        defaultEmployeeId={currentEmployeeId}
-                        existingLeaves={leaves}
-                        initialData={leaveDialogView.initialData}
-                        singleRow={leaveDialogView.singleRow}
-                        forceEnable={leaveDialogView.forceEnable}
-                        closedWeekdays={closedWeekdays}
-                        closedDates={closedDates}
-                        serverFieldErrors={leaveServerErrors}
-                        onAdd={leaveDialogView.onAdd}
-                        onCancel={() => {
-                            setLeaveModifyId(null);
-                            setLeaveDialogInitialData(undefined);
-                            setLeaveDialogOpen(false);
-                        }}
-                    />
+                    >
+                        <TimetableDialog
+                            isOpen={weekModifyDay !== null}
+                            title="Modify weeks"
+                            status={
+                                weekModifyDay !== null
+                                    ? (weeks.find((w) => w.day === weekModifyDay)?.status ?? 'OPEN')
+                                    : 'OPEN'
+                            }
+                            forceEnable={weekForceEnable}
+                            onConfirm={handleUpdateWeek}
+                            onCancel={() => setWeekModifyDay(null)}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope present={filteredHolidays.some(({ id }) => id === holidayModifyId)}>
+                        <TimetableDialog
+                            isOpen={holidayModifyId !== null}
+                            title="Modify holiday"
+                            status={holidays.find((h) => h.id === holidayModifyId)?.status ?? 'OPEN'}
+                            forceEnable={holidayForceEnable}
+                            onConfirm={handleUpdateHoliday}
+                            onCancel={() => setHolidayModifyId(null)}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope
+                        present={!closureModifyId || filteredClosures.some(({ id }) => id === closureModifyId)}
+                    >
+                        <OfficeDialog
+                            isOpen={customDialogOpen}
+                            title={closureDialogView.title}
+                            initialData={closureDialogView.initialData}
+                            singleRow={closureDialogView.singleRow}
+                            forceEnable={closureDialogView.forceEnable}
+                            closedWeekdays={closedWeekdays}
+                            closedDates={closureBlockedDates}
+                            serverFieldErrors={closureServerErrors}
+                            onAdd={closureDialogView.onAdd}
+                            onCancel={() => {
+                                setClosureModifyId(null);
+                                setCustomDialogInitialData(undefined);
+                                setCustomDialogOpen(false);
+                            }}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope present={!leaveModifyId || filteredLeaves.some(({ id }) => id === leaveModifyId)}>
+                        <LeaveDialog
+                            isOpen={leaveDialogOpen}
+                            title={leaveDialogView.title}
+                            employees={employeeRecords}
+                            defaultEmployeeId={currentEmployeeId}
+                            existingLeaves={leaves}
+                            initialData={leaveDialogView.initialData}
+                            singleRow={leaveDialogView.singleRow}
+                            forceEnable={leaveDialogView.forceEnable}
+                            closedWeekdays={closedWeekdays}
+                            closedDates={closedDates}
+                            serverFieldErrors={leaveServerErrors}
+                            onAdd={leaveDialogView.onAdd}
+                            onCancel={() => {
+                                setLeaveModifyId(null);
+                                setLeaveDialogInitialData(undefined);
+                                setLeaveDialogOpen(false);
+                            }}
+                        />
+                    </DialogItemScope>
                 </>
             }
         >

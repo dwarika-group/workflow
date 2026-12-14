@@ -1,3 +1,4 @@
+import { useDialogItemOpen } from '../itemBinding';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, CircularProgress, TextField, Typography } from '@mui/material';
 import { ContentDialog, FieldValidity } from 'components';
@@ -32,7 +33,8 @@ type FormSubmitState =
     | { kind: 'ready'; form: FormFieldConfig[]; password: string | null };
 
 export default function FormSubmitDialog(props: FormSubmitDialogProps) {
-    return props.isOpen ? <FormSubmitSession key={`${props.projectId}:${props.blueprintId}`} {...props} /> : null;
+    const open = useDialogItemOpen(props.isOpen, props.onCancel, true, props.itemBinding);
+    return open ? <FormSubmitSession key={`${props.projectId}:${props.blueprintId}`} {...props} /> : null;
 }
 
 function FormSubmitSession({

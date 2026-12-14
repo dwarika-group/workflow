@@ -1,3 +1,4 @@
+import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { OptionMenu } from 'components';
 import { VirtualizedGrid } from 'layouts';
 import { DeviceItem } from 'features/attendance/devices/series/Device';
@@ -20,16 +21,16 @@ export default function DeviceItemRecord({
     const { menu, setAnchor, previewTarget, setPreviewTarget, menuItems, handleMenuClick, handleMenuOpen } =
         useDeviceItemRecordViewModel(items, onEdit, onEmployees, onRepair, onDebug, onRestore, onRemove, pendingIds);
 
-    if (items.length === 0) return null;
-
     return (
         <>
-            <DeviceDialog
-                isOpen={previewTarget !== null}
-                mode="view"
-                initialData={previewTarget}
-                onCancel={() => setPreviewTarget(null)}
-            />
+            <DialogItemScope present={items.some(({ id }) => id === previewTarget?.id)}>
+                <DeviceDialog
+                    isOpen={previewTarget !== null}
+                    mode="view"
+                    initialData={previewTarget}
+                    onCancel={() => setPreviewTarget(null)}
+                />
+            </DialogItemScope>
             <OptionMenu
                 anchor={menu?.anchor ?? null}
                 setAnchor={setAnchor}

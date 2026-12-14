@@ -25,6 +25,7 @@ export function DiscreditItemRecord({
         <>
             <ConfirmDialog
                 isOpen={withdrawTarget !== null && !pendingAddIds.has(withdrawTarget)}
+                itemPresent={discredits.some(({ id }) => id === withdrawTarget)}
                 description="Do you really want to withdraw this discredit?"
                 onCancel={() => setWithdrawTarget(null)}
                 onConfirm={() => {

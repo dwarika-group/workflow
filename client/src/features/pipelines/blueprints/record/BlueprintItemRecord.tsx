@@ -65,6 +65,7 @@ export default function BlueprintItemRecord({
         <>
             <ConfirmDialog
                 isOpen={removeTarget !== null}
+                itemPresent={items.some(({ id }) => id === removeTarget)}
                 description="Do you really want to remove this blueprint?"
                 onCancel={() => setRemoveTarget(null)}
                 onConfirm={() => {
@@ -74,6 +75,11 @@ export default function BlueprintItemRecord({
             />
             <ConfirmDialog
                 isOpen={removeStepTarget !== null}
+                itemPresent={items.some(
+                    (item) =>
+                        item.id === removeStepTarget?.blueprintId &&
+                        item.steps.some((step) => step.id === removeStepTarget.stepId),
+                )}
                 description="Do you really want to remove this step?"
                 onCancel={() => setRemoveStepTarget(null)}
                 onConfirm={() => {

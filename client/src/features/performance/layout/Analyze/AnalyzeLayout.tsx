@@ -1,3 +1,4 @@
+import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { Box, Stack } from '@mui/material';
 import { getResponsiveGridColumns } from 'layouts/grid.model';
 import { PageLayout, useListBottomClearance } from 'layouts/PageLayout';
@@ -109,16 +110,25 @@ export default function AnalyzeLayout() {
                         onApply={handleApply}
                         onCancel={() => setFilterOpen(false)}
                     />
-                    <DiscreditDialog
-                        isOpen={discreditDialogTarget !== null}
-                        title={`${discreditDialogTarget?.mode === 'edit' ? 'Edit' : 'Create'} discredit`}
-                        initialInputs={liveDiscreditInitialInputs ?? undefined}
-                        forceEnable={discreditForceEnable}
-                        isModify={discreditDialogTarget?.mode === 'edit'}
-                        serverFieldErrors={discreditServerErrors}
-                        onClose={() => setDiscreditDialogTarget(null)}
-                        onSave={discreditDialogTarget?.mode === 'edit' ? handleDiscreditEdited : handleDiscreditsSaved}
-                    />
+                    <DialogItemScope
+                        present={
+                            discreditDialogTarget?.mode !== 'edit' ||
+                            displayDiscredits.some(({ id }) => id === discreditDialogTarget.editTarget.id)
+                        }
+                    >
+                        <DiscreditDialog
+                            isOpen={discreditDialogTarget !== null}
+                            title={`${discreditDialogTarget?.mode === 'edit' ? 'Edit' : 'Create'} discredit`}
+                            initialInputs={liveDiscreditInitialInputs ?? undefined}
+                            forceEnable={discreditForceEnable}
+                            isModify={discreditDialogTarget?.mode === 'edit'}
+                            serverFieldErrors={discreditServerErrors}
+                            onClose={() => setDiscreditDialogTarget(null)}
+                            onSave={
+                                discreditDialogTarget?.mode === 'edit' ? handleDiscreditEdited : handleDiscreditsSaved
+                            }
+                        />
+                    </DialogItemScope>
                 </>
             }
         >

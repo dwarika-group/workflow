@@ -1,3 +1,4 @@
+import type { DialogItemBinding } from 'components/Dialog/itemBinding';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 export interface PreviewLocation {
@@ -22,6 +23,7 @@ export interface ResolvedPreviewFile extends PreviewFile {
 }
 
 export interface PreviewActions {
+    itemBinding?: DialogItemBinding;
     onRemove?: (file: PreviewFile) => void;
     removeDisabled?: boolean;
 }

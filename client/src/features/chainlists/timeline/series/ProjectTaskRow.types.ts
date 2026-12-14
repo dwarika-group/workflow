@@ -10,6 +10,7 @@ export interface OrderedPoint {
 }
 
 export interface StepFormDialogTarget {
+    pointId: string;
     label: string;
     projectId: string;
     blueprintId: string;

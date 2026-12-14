@@ -42,6 +42,7 @@ export function DatePicker({
     ...props
 }: DatePickerProps) {
     const {
+        effectiveOpen,
         callerTextField,
         restSlotProps,
         suppressed,
@@ -96,7 +97,7 @@ export function DatePicker({
                 format={format}
                 label={label}
                 sx={{ flex: 1 }}
-                open={controlledOpen}
+                open={effectiveOpen}
                 slots={{
                     openPickerIcon: EventIcon,
                     openPickerButton: onDelete ? openPickerButtonWithDelete : openPickerButton,

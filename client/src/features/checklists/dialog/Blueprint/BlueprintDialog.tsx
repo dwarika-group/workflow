@@ -67,6 +67,7 @@ export default function BlueprintDialog({ isOpen, onClose, onDiscontinue }: Blue
             </ContentDialog>
             <ConfirmDialog
                 isOpen={discontinueTarget !== null}
+                itemPresent={rowsApi.rows.some(({ id }) => id === discontinueTarget?.id)}
                 description="Do you really want to discontinue this rule?"
                 onCancel={cancelDiscontinue}
                 onConfirm={confirmDiscontinue}

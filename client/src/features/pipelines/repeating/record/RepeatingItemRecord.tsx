@@ -22,6 +22,7 @@ export default function RepeatingItemRecord({
         <>
             <ConfirmDialog
                 isOpen={discontinueTarget !== null && !pendingIds.has(discontinueTarget)}
+                itemPresent={items.some(({ id }) => id === discontinueTarget)}
                 description="Do you really want to discontinue this rule?"
                 onCancel={() => setDiscontinueTarget(null)}
                 onConfirm={() => {

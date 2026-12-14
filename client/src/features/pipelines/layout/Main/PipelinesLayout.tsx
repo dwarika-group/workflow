@@ -1,3 +1,5 @@
+import { DialogItemScope } from 'components/Dialog/DialogItemScope';
+import { hasDialogItem } from 'components/Dialog/itemBinding';
 import { PageLayout } from 'layouts/PageLayout';
 import EmptyVector from 'features/pipelines/shared/vector/EmptyVector';
 import { BlueprintDialog } from 'features/pipelines/blueprints/dialog/Blueprint';
@@ -26,6 +28,13 @@ export default function PipelinesLayout() {
         pendingFormIds,
         pendingProjectBlueprintIds,
         blueprintDialogOpen,
+        modifyingBlueprintId,
+        modifyingFormBlueprintId,
+        modifyingProjectId,
+        stepDialogContext,
+        linkStepDialogContext,
+        repeatingPreviewId,
+        previewBlueprintId,
         setBlueprintDialogOpen,
         blueprintDialogData,
         blueprintDialogServerErrors,
@@ -164,88 +173,128 @@ export default function PipelinesLayout() {
                         hidden
                         onChange={handleImportFileChange}
                     />
-                    <BlueprintDialog
-                        isOpen={blueprintDialogOpen}
-                        formType={blueprintDialogFormType}
-                        forceEnable={blueprintDialogForceEnable}
-                        initialData={blueprintDialogData}
-                        serverFieldErrors={blueprintDialogServerErrors}
-                        onSave={handleSaveBlueprint}
-                        onCancel={() => setBlueprintDialogOpen(false)}
-                    />
-                    <FormDesignerDialog
-                        isOpen={formDialogOpen}
-                        forceEnable={formDialogForceEnable}
-                        initialForm={formDialogData}
-                        requiresDuration={formDialogRequiresDuration}
-                        requiresSerial={formDialogRequiresSerial}
-                        reservedLabels={formDialogReservedLabels}
-                        onSave={handleSaveForm}
-                        onCancel={() => setFormDialogOpen(false)}
-                    />
-                    <StepDialog
-                        isOpen={stepDialogOpen}
-                        mode={stepDialogMode}
-                        formType={stepDialogFormType}
-                        forceEnable={stepDialogForceEnable}
-                        viewRecord={stepViewRecord}
-                        initialData={stepDialogData}
-                        isFirstStep={stepDialogIsFirstStep}
-                        allSteps={stepDialogAllSteps}
-                        currentStepId={stepDialogCurrentStepId}
-                        stepNumber={stepDialogNumber}
-                        serverFieldErrors={stepDialogServerErrors}
-                        onSave={handleSaveStep}
-                        onCancel={() => setStepDialogOpen(false)}
-                    />
-                    <LinkStepDialog
-                        isOpen={linkStepDialogOpen}
-                        mode={linkStepDialogMode}
-                        formType={linkStepDialogFormType}
-                        forceEnable={linkStepDialogForceEnable}
-                        viewRecord={linkStepViewRecord}
-                        blueprintOptions={linkStepBlueprintOptions}
-                        hostBlueprintId={linkStepHostBlueprintId}
-                        allBlueprints={blueprints}
-                        initialData={linkStepDialogData}
-                        stepNumber={linkStepDialogNumber}
-                        serverFieldErrors={linkStepDialogServerErrors}
-                        onSave={handleSaveLinkStep}
-                        onCancel={() => setLinkStepDialogOpen(false)}
-                    />
-                    <ProjectFormSettings vm={formSettings} canEdit={canWrite && !writeLocked} />
-                    <ProjectDialog
-                        isOpen={projectDialogOpen}
-                        blueprintOptions={projectBlueprintOptions}
-                        initialCreateData={projectDialogCreateData}
-                        serverFieldErrors={projectDialogServerErrors}
-                        onSave={handleSaveProject}
-                        onCancel={() => setProjectDialogOpen(false)}
-                    />
-                    <ModifyProjectDialog
-                        isOpen={modifyProjectDialogOpen}
-                        forceEnable={modifyProjectDialogForceEnable}
-                        initialData={modifyProjectDialogData}
-                        serverFieldErrors={modifyProjectDialogServerErrors}
-                        onSave={handleModifyProject}
-                        onCancel={() => setModifyProjectDialogOpen(false)}
-                    />
-                    <RepeatingDialog
-                        isOpen={repeatingDialogOpen}
-                        mode={repeatingDialogMode}
-                        viewRecord={repeatingViewRecord}
-                        initialCreateData={repeatingDialogCreateData}
-                        projects={visibleProjects}
-                        serverFieldErrors={repeatingDialogServerErrors}
-                        onSave={handleSaveRepeating}
-                        onCancel={() => setRepeatingDialogOpen(false)}
-                    />
-                    <BlueprintParentsDialog
-                        isOpen={previewDialogOpen}
-                        title={previewDialogTitle}
-                        items={previewDialogItems}
-                        onClose={() => setPreviewDialogOpen(false)}
-                    />
+                    <DialogItemScope present={hasDialogItem(currentBlueprints, modifyingBlueprintId)}>
+                        <BlueprintDialog
+                            isOpen={blueprintDialogOpen}
+                            formType={blueprintDialogFormType}
+                            forceEnable={blueprintDialogForceEnable}
+                            initialData={blueprintDialogData}
+                            serverFieldErrors={blueprintDialogServerErrors}
+                            onSave={handleSaveBlueprint}
+                            onCancel={() => setBlueprintDialogOpen(false)}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope present={hasDialogItem(currentBlueprints, modifyingFormBlueprintId)}>
+                        <FormDesignerDialog
+                            isOpen={formDialogOpen}
+                            forceEnable={formDialogForceEnable}
+                            initialForm={formDialogData}
+                            requiresDuration={formDialogRequiresDuration}
+                            requiresSerial={formDialogRequiresSerial}
+                            reservedLabels={formDialogReservedLabels}
+                            onSave={handleSaveForm}
+                            onCancel={() => setFormDialogOpen(false)}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope
+                        present={
+                            stepDialogContext === null ||
+                            currentBlueprints.some(
+                                (item) =>
+                                    item.id === stepDialogContext.blueprintId &&
+                                    hasDialogItem(item.steps, stepDialogContext.stepId),
+                            )
+                        }
+                    >
+                        <StepDialog
+                            isOpen={stepDialogOpen}
+                            mode={stepDialogMode}
+                            formType={stepDialogFormType}
+                            forceEnable={stepDialogForceEnable}
+                            viewRecord={stepViewRecord}
+                            initialData={stepDialogData}
+                            isFirstStep={stepDialogIsFirstStep}
+                            allSteps={stepDialogAllSteps}
+                            currentStepId={stepDialogCurrentStepId}
+                            stepNumber={stepDialogNumber}
+                            serverFieldErrors={stepDialogServerErrors}
+                            onSave={handleSaveStep}
+                            onCancel={() => setStepDialogOpen(false)}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope
+                        present={
+                            linkStepDialogContext === null ||
+                            currentBlueprints.some(
+                                (item) =>
+                                    item.id === linkStepDialogContext.blueprintId &&
+                                    hasDialogItem(item.steps, linkStepDialogContext.stepId),
+                            )
+                        }
+                    >
+                        <LinkStepDialog
+                            isOpen={linkStepDialogOpen}
+                            mode={linkStepDialogMode}
+                            formType={linkStepDialogFormType}
+                            forceEnable={linkStepDialogForceEnable}
+                            viewRecord={linkStepViewRecord}
+                            blueprintOptions={linkStepBlueprintOptions}
+                            hostBlueprintId={linkStepHostBlueprintId}
+                            allBlueprints={blueprints}
+                            initialData={linkStepDialogData}
+                            stepNumber={linkStepDialogNumber}
+                            serverFieldErrors={linkStepDialogServerErrors}
+                            onSave={handleSaveLinkStep}
+                            onCancel={() => setLinkStepDialogOpen(false)}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope
+                        present={currentProjects.some(
+                            (item) =>
+                                item.id === formSettings.projectId &&
+                                item.forms?.some((form) => form.blueprint_id === formSettings.entry?.blueprint_id),
+                        )}
+                    >
+                        <ProjectFormSettings vm={formSettings} canEdit={canWrite && !writeLocked} />
+                        <ProjectDialog
+                            isOpen={projectDialogOpen}
+                            blueprintOptions={projectBlueprintOptions}
+                            initialCreateData={projectDialogCreateData}
+                            serverFieldErrors={projectDialogServerErrors}
+                            onSave={handleSaveProject}
+                            onCancel={() => setProjectDialogOpen(false)}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope present={hasDialogItem(currentProjects, modifyingProjectId)}>
+                        <ModifyProjectDialog
+                            isOpen={modifyProjectDialogOpen}
+                            forceEnable={modifyProjectDialogForceEnable}
+                            initialData={modifyProjectDialogData}
+                            serverFieldErrors={modifyProjectDialogServerErrors}
+                            onSave={handleModifyProject}
+                            onCancel={() => setModifyProjectDialogOpen(false)}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope present={hasDialogItem(currentRepeating, repeatingPreviewId)}>
+                        <RepeatingDialog
+                            isOpen={repeatingDialogOpen}
+                            mode={repeatingDialogMode}
+                            viewRecord={repeatingViewRecord}
+                            initialCreateData={repeatingDialogCreateData}
+                            projects={visibleProjects}
+                            serverFieldErrors={repeatingDialogServerErrors}
+                            onSave={handleSaveRepeating}
+                            onCancel={() => setRepeatingDialogOpen(false)}
+                        />
+                    </DialogItemScope>
+                    <DialogItemScope present={hasDialogItem(currentBlueprints, previewBlueprintId)}>
+                        <BlueprintParentsDialog
+                            isOpen={previewDialogOpen}
+                            title={previewDialogTitle}
+                            items={previewDialogItems}
+                            onClose={() => setPreviewDialogOpen(false)}
+                        />
+                    </DialogItemScope>
                 </>
             }
         >

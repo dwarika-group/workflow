@@ -1,5 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { VirtualizedMasonryGrid } from 'layouts';
+import { DialogListBinding, useBindDialogItems } from 'components/Dialog/itemBinding';
+import { rowFilesPreviewKey, taskFilesPreviewKey } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import { ConfirmDialog } from 'components';
 import WorkspaceTaskItem from './WorkspaceTaskItem';
 import { useWorkspaceViewModel } from './WorkspaceView.viewmodel';
@@ -33,6 +35,10 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
         removeRow,
     } = vm;
 
+    const bindItem = useBindDialogItems([
+        ...new Set(tasks.flatMap(({ id, row_id }) => [taskFilesPreviewKey(id), rowFilesPreviewKey(row_id)])),
+    ]);
+
     useImperativeHandle(ref, () => ({ searchTasks }), [searchTasks]);
 
     const onStateChangeRef = useRef(onStateChange);
@@ -48,7 +54,7 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
     const handleRequestRemoveRow = useCallback((rowId: string) => setRemoveRowTarget(rowId), []);
 
     return (
-        <>
+        <DialogListBinding.Provider value={bindItem}>
             <VirtualizedMasonryGrid
                 items={tasks}
                 preserveColumnPlacement={false}
@@ -90,6 +96,7 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
             />
             <ConfirmDialog
                 isOpen={removeRowTarget !== null}
+                itemPresent={tasks.some(({ row_id }) => row_id === removeRowTarget)}
                 description="Do you really want to remove this entry?"
                 onCancel={() => setRemoveRowTarget(null)}
                 onConfirm={() => {
@@ -97,7 +104,7 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
                     setRemoveRowTarget(null);
                 }}
             />
-        </>
+        </DialogListBinding.Provider>
     );
 });
 

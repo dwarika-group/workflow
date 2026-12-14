@@ -67,6 +67,11 @@ export function useAttendanceDevices({
     const [pendingBleDevice, setPendingBleDevice] = useState<BluetoothDevice | null>(null);
 
     const pendingRemoveRef = useRef<PendingRemove | null>(null);
+    const [dialogDeviceIds, setDialogDeviceIds] = useState<
+        Partial<Record<'remove' | 'repair' | 'restore' | 'employees' | 'log', string>>
+    >({});
+    const bindDeviceDialog = (dialog: keyof typeof dialogDeviceIds, id: string) =>
+        setDialogDeviceIds((prev) => ({ ...prev, [dialog]: id }));
     const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
 
     const repairPendingRef = useRef<PendingBleTarget | null>(null);
@@ -324,6 +329,7 @@ export function useAttendanceDevices({
         const bleDevice = await getBleDevice(id);
         if (!bleDevice) return;
         pendingRemoveRef.current = { id, bleDevice, rxChar: null, txChar: null };
+        bindDeviceDialog('remove', id);
         setRemoveConfirmOpen(true);
     };
 
@@ -335,6 +341,7 @@ export function useAttendanceDevices({
         setLogContent([]);
         setLogDone(false);
         setLogDialogTitle('Remove device');
+        bindDeviceDialog('log', pending.id);
         setLogDialogOpen(true);
 
         const log = (line: string) => setLogContent((prev) => [...prev, line]);
@@ -447,6 +454,7 @@ export function useAttendanceDevices({
         const bleDevice = await getBleDevice(id);
         if (!bleDevice) return;
         repairPendingRef.current = { id, bleDevice };
+        bindDeviceDialog('repair', id);
         setRepairConfirmOpen(true);
     };
 
@@ -469,6 +477,7 @@ export function useAttendanceDevices({
         setLogContent([]);
         setLogDone(false);
         setLogDialogTitle('Repair device');
+        bindDeviceDialog('log', pending.id);
         setLogDialogOpen(true);
 
         const log = (line: string) => setLogContent((prev) => [...prev, line]);
@@ -652,6 +661,7 @@ export function useAttendanceDevices({
             });
 
             setPreloadedEmployeeIds(ids);
+            bindDeviceDialog('employees', id);
             setEmployeesDialogOpen(true);
         } catch {
             enqueue({ message: 'Failed to fetch device employees', immediate: true });
@@ -664,6 +674,7 @@ export function useAttendanceDevices({
         const bleDevice = await getBleDevice(id);
         if (!bleDevice) return;
         restorePendingRef.current = { id, bleDevice };
+        bindDeviceDialog('restore', id);
         setRestoreConfirmOpen(true);
     };
 
@@ -686,6 +697,7 @@ export function useAttendanceDevices({
         setLogContent([]);
         setLogDone(false);
         setLogDialogTitle('Restore device');
+        bindDeviceDialog('log', pending.id);
         setLogDialogOpen(true);
 
         const log = (line: string) => setLogContent((prev) => [...prev, line]);
@@ -784,6 +796,7 @@ export function useAttendanceDevices({
             });
             setLogDone(true);
             setLogDialogTitle('Debug device');
+            bindDeviceDialog('log', id);
             setLogDialogOpen(true);
         } catch {
             enqueue({ message: 'Failed to connect to device', immediate: true });
@@ -810,6 +823,7 @@ export function useAttendanceDevices({
         deviceServerErrors: deviceServerErrors.serverErrors,
         onDeviceSaveFailure: deviceServerErrors.captureFailure,
         pendingBleDevice,
+        dialogDeviceIds,
         removeConfirmOpen,
         repairConfirmOpen,
         restoreConfirmOpen,

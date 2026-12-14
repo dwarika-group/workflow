@@ -17,12 +17,11 @@ export function LeaveItemRecord(props: LeaveItemRecordProps) {
             ? MODIFY_WITHDRAW_ACTIONS_MENU
             : MODIFY_WITHDRAW_ACTIONS_MENU.map((item) => ({ ...item, disabled: true }));
 
-    if (items.length === 0) return null;
-
     return (
         <>
             <WithdrawConfirmDialog
-                isOpen={canWithdraw}
+                isOpen={withdrawTarget !== null}
+                itemPresent={canWithdraw}
                 description="Do you really want to remove this leave?"
                 onCancel={() => setWithdrawTarget(null)}
                 onConfirm={() => {

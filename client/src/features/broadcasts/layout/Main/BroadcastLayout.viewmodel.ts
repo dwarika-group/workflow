@@ -54,6 +54,7 @@ export function useBroadcastLayoutViewModel() {
 
     const [dialogOpen, setDialogOpen] = useState(false);
     const [dialogMode, setDialogMode] = useState<DialogMode>('compose');
+    const [dialogBroadcastId, setDialogBroadcastId] = useState<string | null>(null);
     const [viewRecord, setViewRecord] = useState<BroadcastViewRecord | null>(null);
     const [composeData, setComposeData] = useState<BroadcastDialogPayload | null>(null);
     const composeServerErrors = useContentDialogServerErrors();
@@ -386,6 +387,7 @@ export function useBroadcastLayoutViewModel() {
                 pendingAdd.remove(tempId);
             },
             restore: () => {
+                setDialogBroadcastId(null);
                 setComposeData(payload);
                 setDialogMode('compose');
                 composeServerErrors.restore();
@@ -499,6 +501,7 @@ export function useBroadcastLayoutViewModel() {
             is_scheduled: target.broadcast.is_scheduled,
             frequency: target.broadcast.frequency,
         });
+        setDialogBroadcastId(id);
         setDialogMode('view');
         setDialogOpen(true);
     };
@@ -515,6 +518,7 @@ export function useBroadcastLayoutViewModel() {
             content: target.broadcast.message,
             scheduled_at: undefined,
         });
+        setDialogBroadcastId(id);
         setDialogMode('compose');
         setDialogOpen(true);
         composeServerErrors.clear();
@@ -537,6 +541,8 @@ export function useBroadcastLayoutViewModel() {
         setDialogOpen,
         dialogMode,
         setDialogMode,
+        dialogBroadcastId,
+        setDialogBroadcastId,
         viewRecord,
         setViewRecord,
         composeData,

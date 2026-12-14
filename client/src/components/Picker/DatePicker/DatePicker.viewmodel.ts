@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Dayjs } from 'dayjs';
 import { renderDateViewCalendar } from '@mui/x-date-pickers/dateViewRenderers';
+import { useDialogItemOpen } from 'components/Dialog/itemBinding';
 import { useDialogStackVisibility } from 'components/Dialog/stack';
 import type { DatePickerProps } from './DatePicker.types';
 
@@ -21,8 +22,6 @@ export function useDatePickerViewModel({
     const [switchingRangeStep, setSwitchingRangeStep] = useState(false);
     const [rangeStart, setRangeStart] = useState<Dayjs | null>(null);
     const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
-    const effectiveOpen = (controlledOpen ?? uncontrolledOpen) && !switchingRangeStep;
-    const suppressed = useDialogStackVisibility(effectiveOpen);
 
     const handleOpen = () => {
         setUncontrolledOpen(true);
@@ -35,6 +34,9 @@ export function useDatePickerViewModel({
         setRangeStart(null);
         callerOnClose?.();
     };
+
+    const effectiveOpen = useDialogItemOpen((controlledOpen ?? uncontrolledOpen) && !switchingRangeStep, handleClose);
+    const suppressed = useDialogStackVisibility(effectiveOpen);
 
     const handleTransitionExited = () => {
         if (switchingRangeStep) setSwitchingRangeStep(false);
@@ -80,6 +82,7 @@ export function useDatePickerViewModel({
         : {};
 
     return {
+        effectiveOpen,
         callerTextField,
         restSlotProps,
         suppressed,

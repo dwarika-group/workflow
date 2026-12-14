@@ -1,3 +1,4 @@
+import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { PageLayout } from 'layouts/PageLayout';
 import EmptyVector from 'features/employees/vector/EmptyVector';
 import { EmployeeItemRecord } from 'features/employees/record/Main';
@@ -65,24 +66,32 @@ export default function EmployeeLayout() {
             }}
             nav={{ tabs: TABS, value: tab, onChange: setTab }}
             overlay={
-                <EmployeeDialog
-                    isOpen={dialogTarget !== null}
-                    mode={dialogTarget?.mode ?? 'create'}
-                    employeeId={dialogTarget && 'item' in dialogTarget ? dialogTarget.item.id : undefined}
-                    initialData={initialDialogData}
-                    initialAvatarFile={restorePendingFiles?.avatarFile}
-                    initialRecordFiles={restorePendingFiles?.recordFiles}
-                    is_owner={dialogIsOwner}
-                    actingIsOwner={actingIsOwner}
-                    forceEnable={employeeForceEnable}
-                    serverFieldErrors={pendingServerErrors}
-                    onConfirm={handleConfirm}
-                    onCancel={() => {
-                        setCreateInitialData(null);
-                        setDialogTarget(null);
-                        setRestorePendingFiles(null);
-                    }}
-                />
+                <DialogItemScope
+                    present={
+                        !dialogTarget ||
+                        !('item' in dialogTarget) ||
+                        displayItems.some(({ id }) => id === dialogTarget.item.id)
+                    }
+                >
+                    <EmployeeDialog
+                        isOpen={dialogTarget !== null}
+                        mode={dialogTarget?.mode ?? 'create'}
+                        employeeId={dialogTarget && 'item' in dialogTarget ? dialogTarget.item.id : undefined}
+                        initialData={initialDialogData}
+                        initialAvatarFile={restorePendingFiles?.avatarFile}
+                        initialRecordFiles={restorePendingFiles?.recordFiles}
+                        is_owner={dialogIsOwner}
+                        actingIsOwner={actingIsOwner}
+                        forceEnable={employeeForceEnable}
+                        serverFieldErrors={pendingServerErrors}
+                        onConfirm={handleConfirm}
+                        onCancel={() => {
+                            setCreateInitialData(null);
+                            setDialogTarget(null);
+                            setRestorePendingFiles(null);
+                        }}
+                    />
+                </DialogItemScope>
             }
         >
             <EmployeeItemRecord

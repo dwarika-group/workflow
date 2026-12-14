@@ -119,7 +119,8 @@ export default function DeviceEmployeesDialog(props: DeviceEmployeesDialogProps)
                 </Stack>
             </ContentDialog>
             <ConfirmDialog
-                isOpen={deleteTarget !== null}
+                isOpen={isOpen && deleteTarget !== null}
+                itemPresent={items.some(({ id }) => id === deleteTarget)}
                 description={
                     deleteTargetName
                         ? `Do you really want to remove ${deleteTargetName} from this device?`
@@ -129,7 +130,8 @@ export default function DeviceEmployeesDialog(props: DeviceEmployeesDialogProps)
                 onConfirm={confirmDelete}
             />
             <ConfirmDialog
-                isOpen={enrollTarget}
+                isOpen={isOpen && enrollTarget}
+                itemPresent={pickerOptions.some(({ id }) => id === selectedEmployee?.id)}
                 description={
                     selectedEmployee
                         ? `Do you really want to enroll ${selectedEmployee.name}'s fingerprint on this device?`

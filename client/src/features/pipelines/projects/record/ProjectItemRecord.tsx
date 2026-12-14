@@ -23,6 +23,7 @@ export default function ProjectItemRecord({
         <>
             <ConfirmDialog
                 isOpen={removeTarget !== null && !pendingIds?.has(removeTarget)}
+                itemPresent={items.some(({ id }) => id === removeTarget)}
                 description="Do you really want to remove this project?"
                 onCancel={() => setRemoveTarget(null)}
                 onConfirm={() => {

@@ -110,10 +110,23 @@ export function usePreviewViewModel() {
             const next = rekeySession(sessionRef.current, fromKey, toKey, sourcesRef.current.get(toKey));
             if (!next) return;
             if (next.owner) void present(next);
-            else sessionRef.current = next;
+            else {
+                sessionRef.current = next;
+                setSource(next.source);
+            }
         },
         [present],
     );
+
+    const itemBinding = source?.itemBinding;
+    useEffect(() => {
+        if (!itemBinding) return;
+        const dismissMissingItem = () => {
+            if (sessionRef.current?.source.itemBinding === itemBinding && !itemBinding.isPresent()) close();
+        };
+        dismissMissingItem();
+        return itemBinding.subscribe(dismissMissingItem);
+    }, [close, itemBinding]);
 
     const releaseShownFiles = useCallback(() => releasePreviewFiles(filesRef.current, []), []);
     useEffect(() => releaseShownFiles, [releaseShownFiles]);

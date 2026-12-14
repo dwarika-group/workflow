@@ -293,6 +293,7 @@ export function usePipelinesLayoutViewModel() {
         };
     }, [user?.id]);
 
+    const [previewBlueprintId, setPreviewBlueprintId] = useState<string | null>(null);
     const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
     const [previewDialogTitle, setPreviewDialogTitle] = useState('');
     const [previewDialogItems, setPreviewDialogItems] = useState<{ id: string; name: string }[]>([]);
@@ -305,6 +306,7 @@ export function usePipelinesLayoutViewModel() {
     const openPreviewParents = (id: string) => {
         const target = blueprints.find((b) => b.id === id);
         if (!target) return;
+        setPreviewBlueprintId(id);
         openPreviewList('Preview blueprint', target.parents);
     };
 
@@ -2355,6 +2357,12 @@ export function usePipelinesLayoutViewModel() {
 
     return {
         ...pipelinesRepeating,
+        modifyingBlueprintId,
+        modifyingFormBlueprintId,
+        modifyingProjectId,
+        stepDialogContext,
+        linkStepDialogContext,
+        previewBlueprintId,
         canWrite,
         writeLocked,
         tab,

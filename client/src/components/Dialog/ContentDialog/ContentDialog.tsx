@@ -2,6 +2,7 @@ import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/
 import { hiddenDialogSx, dialogZIndexSx } from 'components/Dialog/stack';
 import { ContentDialogContext, useContentDialogViewModel } from './ContentDialog.viewmodel';
 import type { ContentDialogProps } from './ContentDialog.types';
+import { useDialogItemOpen } from '../itemBinding';
 import { APP_SPACING } from 'config/theme';
 
 const dialogHeight = { xs: 'min(75dvh, calc(100% - 24px))', sm: 'calc(100% - 64px)' };
@@ -24,9 +25,10 @@ export function ContentDialog({
     contentRef,
     sx,
 }: ContentDialogProps) {
+    const open = useDialogItemOpen(isOpen, onCancel);
     const { ctxValue, computedDisabled, resolvedCancelLabel, resolvedOnConfirm, suppressed } =
         useContentDialogViewModel({
-            isOpen,
+            isOpen: open,
             onConfirm,
             cancelLabel,
             confirmDisabled,
@@ -37,7 +39,7 @@ export function ContentDialog({
     return (
         <ContentDialogContext.Provider value={ctxValue}>
             <Dialog
-                open={isOpen}
+                open={open}
                 onClose={cancelDisabled ? undefined : onCancel}
                 fullWidth
                 maxWidth={maxWidth}
@@ -75,7 +77,7 @@ export function ContentDialog({
                         {resolvedCancelLabel}
                     </Button>
                     {resolvedOnConfirm && (
-                        <Button onClick={resolvedOnConfirm} color="primary" disabled={computedDisabled}>
+                        <Button onClick={resolvedOnConfirm} color="primary" disabled={!open || computedDisabled}>
                             {confirmLabel}
                         </Button>
                     )}

@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
+import { useCallback, useContext, useEffect, useId, useMemo, useRef } from 'react';
+import { DialogListBinding } from 'components/Dialog/itemBinding';
 import { usePreviewActions } from './PreviewProvider';
 import type { PreviewActions, PreviewFile, PreviewSource } from './PreviewProvider.types';
 
 export function usePreviewSource(
     key: string | null,
     files: PreviewFile[],
-    { onRemove, removeDisabled = false }: PreviewActions = {},
+    { onRemove, removeDisabled = false, itemBinding: explicitBinding }: PreviewActions = {},
 ): () => Promise<void> {
     const { open, publish, withdraw } = usePreviewActions();
     const owner = useId();
@@ -14,14 +15,20 @@ export function usePreviewSource(
         onRemoveRef.current = onRemove;
     }, [onRemove]);
     const canRemove = !!onRemove;
+    const bindItem = useContext(DialogListBinding);
+    const itemBinding = useMemo(
+        () => explicitBinding ?? (key ? bindItem?.(key) : undefined),
+        [bindItem, explicitBinding, key],
+    );
 
     const source = useMemo<PreviewSource>(
         () => ({
             files,
+            itemBinding,
             onRemove: canRemove ? (file: PreviewFile) => onRemoveRef.current?.(file) : undefined,
             removeDisabled,
         }),
-        [files, canRemove, removeDisabled],
+        [files, itemBinding, canRemove, removeDisabled],
     );
 
     useEffect(() => {

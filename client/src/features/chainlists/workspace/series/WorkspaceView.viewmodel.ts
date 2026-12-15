@@ -1,3 +1,4 @@
+import { chainlistAttachmentUrl } from 'utils/attachmentUrl';
 import {
     beginChainlistAction,
     useFormSubmissionPreviews,
@@ -153,7 +154,7 @@ export function useWorkspaceViewModel({
                 if (result.pagination.has_next) void cacheWorkspaceTasks(employeeId, confirmed);
                 else void reconcileCachedWorkspaceTasks(employeeId, confirmed);
                 primeFileCache(
-                    confirmed.flatMap((task) => collectTaskFileUrls(task.attachments)),
+                    confirmed.flatMap((task) => collectTaskFileUrls(task.project_id, task.attachments)),
                     employeeId,
                 );
             })
@@ -239,7 +240,7 @@ export function useWorkspaceViewModel({
                 if (ownerId) {
                     void cacheWorkspaceTasks(ownerId, result.tasks);
                     primeFileCache(
-                        result.tasks.flatMap((task) => collectTaskFileUrls(task.attachments)),
+                        result.tasks.flatMap((task) => collectTaskFileUrls(task.project_id, task.attachments)),
                         ownerId,
                     );
                 }
@@ -393,7 +394,7 @@ export function useWorkspaceViewModel({
 
                 if (!temporary) {
                     void cacheWorkspaceTask(employeeId, task);
-                    primeFileCache(collectTaskFileUrls(task.attachments), employeeId);
+                    primeFileCache(collectTaskFileUrls(task.project_id, task.attachments), employeeId);
                     if ((!list && !listArrivals.current) || (query && !searchResults && !searchArrivals.current)) {
                         invalidateWorkspace();
                     }
@@ -786,7 +787,7 @@ export function useWorkspaceViewModel({
             queueFileRemoval({
                 ownerId: ownerIdRef.current,
                 targetId: taskId,
-                url,
+                url: chainlistAttachmentUrl(task.project_id, 'steps', url),
                 type: target.type,
                 remove: () =>
                     ChainlistService.removeTaskAttachment(
@@ -811,7 +812,7 @@ export function useWorkspaceViewModel({
             queueFileRemoval({
                 ownerId: ownerIdRef.current,
                 targetId: rowId,
-                url,
+                url: chainlistAttachmentUrl(task.project_id, 'forms', url),
                 type,
                 remove: () =>
                     ChainlistService.removeFormAttachment(

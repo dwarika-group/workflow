@@ -28,6 +28,13 @@ export const iFormAttachmentBlueprintFileParam: ValidationSchema = {
     type: 'params',
 };
 
+export const iProjectAttachmentFileParam: ValidationSchema = {
+    schema: formAttachmentBlueprintFileParamSchema
+        .omit({ blueprint_id: true })
+        .extend({ category: z.enum(['forms', 'steps']) }),
+    type: 'params',
+};
+
 export const FORM_NON_TEXT_MAX_CHARS = 25;
 
 export const formDataSchema = z

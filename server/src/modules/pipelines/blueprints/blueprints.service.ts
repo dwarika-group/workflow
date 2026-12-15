@@ -1085,34 +1085,42 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult 
     if (!existing) return null;
 
     const tasksWithFiles = await findTaskAttachmentsByStep(id);
-    const attachments = tasksWithFiles
-        .flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? [])
-        .filter((a) => a.type !== 'location');
-
     const descendantRows =
         existing.type === 'LINK' ? await findLinkedDescendantRows(tasksWithFiles.map((t) => t.id)) : [];
-    const descendantAttachments = descendantRows
-        .flatMap((row) => row.tasks)
-        .flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? [])
-        .filter((a) => a.type !== 'location');
-    const formUrls = [
-        ...tasksWithFiles.flatMap(({ link }) => formAttachmentUrls(link?.form_data)),
-        ...descendantRows.flatMap(({ form_data, tasks }) => [
-            ...formAttachmentUrls(form_data),
-            ...tasks.flatMap(({ link }) => formAttachmentUrls(link?.form_data)),
-        ]),
-    ];
+    const filesByProject = new Map<string, { forms: string[]; steps: string[] }>();
+    const filesFor = (projectId: string) => {
+        let files = filesByProject.get(projectId);
+        if (!files) {
+            files = { forms: [], steps: [] };
+            filesByProject.set(projectId, files);
+        }
+        return files;
+    };
+    const collectTaskFiles = (
+        projectId: string,
+        task: (typeof tasksWithFiles)[number] | (typeof descendantRows)[number]['tasks'][number],
+    ) => {
+        const files = filesFor(projectId);
+        files.forms.push(...formAttachmentUrls(task.link?.form_data));
+        for (const attachment of (task.attachments as TaskAttachment[] | null) ?? []) {
+            if (attachment.type !== 'location') files.steps.push(attachment.url);
+        }
+    };
+    tasksWithFiles.forEach((task) => collectTaskFiles(task.project_id, task));
+    for (const row of descendantRows) {
+        filesFor(row.project_id).forms.push(...formAttachmentUrls(row.form_data));
+        row.tasks.forEach((task) => collectTaskFiles(row.project_id, task));
+    }
 
     const [, deleted] = await deleteStep(id);
     if (deleted.count === 0) return null;
     if (descendantRows.length > 0) await deleteRowsByIds(descendantRows.map((row) => row.id));
-    await Promise.all([
-        queueChainlistFileDeletions(
-            'task',
-            [...attachments, ...descendantAttachments].map((a) => a.url),
-        ),
-        queueChainlistFileDeletions('form', formUrls),
-    ]);
+    await Promise.all(
+        [...filesByProject].flatMap(([projectId, { forms, steps }]) => [
+            queueChainlistFileDeletions(projectId, 'forms', forms),
+            queueChainlistFileDeletions(projectId, 'steps', steps),
+        ]),
+    );
 
     const nextForm = await syncDurationField(existing.blueprint_id, existing.blueprint.form);
     if (nextForm) await updateBlueprint(existing.blueprint_id, { form: nextForm });

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import Module from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { prisma } from 'config/database.config';
 import { assignTaskDoer, resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
 import { addBlueprintStep, reorderBlueprintSteps } from 'modules/pipelines/blueprints/blueprints.service';
@@ -44,7 +44,7 @@ const ago = (ms: number) => new Date(Date.now() - ms);
 
 const startRow = async (blueprint: { id: string; steps: { id: string }[] }, label: string, resolvedUpTo: number) => {
     const project = await createProject(scope, blueprint.id, label);
-    return createRow(
+    const row = await createRow(
         project.id,
         blueprint.id,
         blueprint.steps.map((s) => s.id),
@@ -55,6 +55,7 @@ const startRow = async (blueprint: { id: string; steps: { id: string }[] }, labe
                   ? { planned: ago(HOUR) }
                   : {},
     );
+    return { ...row, project_id: project.id };
 };
 
 const sendBackToChooseDoerStep = async (label: string) => {
@@ -142,10 +143,12 @@ describe('Previous (Purge)', () => {
         const metadata = await Promise.all(
             row.tasks.map(async ({ id }, index) => {
                 const type = index % 2 === 0 ? 'photo' : 'document';
-                const filename = `previous-purge-${randomUUID()}.${type === 'photo' ? 'webp' : 'pdf'}`;
+                const filename = `${String(randomInt(1e13)).padStart(13, '0')}${Date.now()}.${type === 'photo' ? 'webp' : 'pdf'}`;
                 const filePath = path.join(
                     __dirname,
-                    '../../uploads/chainlists/tasks',
+                    '../../uploads/chainlists',
+                    row.project_id,
+                    'steps',
                     type === 'photo' ? 'photos' : 'documents',
                     filename,
                 );
@@ -154,7 +157,7 @@ describe('Previous (Purge)', () => {
                 fs.writeFileSync(filePath, 'step upload');
                 const data = {
                     attachments: [
-                        { type, url: `/api/v1/chainlists/task/${id}/upload/${type}/${filename}/show` },
+                        { type, url: `${type === 'photo' ? 'photos' : 'documents'}/${filename}` },
                         { type: 'location', lat: 22.57, lng: 88.36 },
                     ],
                     remarks: 'first attempt',
@@ -225,13 +228,19 @@ describe('Previous (Purge)', () => {
             where: { id: row.id },
             select: { project_id: true },
         });
-        const formUploads = ['snapshot', 'child'].map((label) => {
-            const filename = `purge-${label}-${randomUUID()}.pdf`;
-            const filePath = path.join(__dirname, '../../uploads/chainlists/forms/documents', filename);
+        const formUploads = ['snapshot', 'child'].map(() => {
+            const filename = `${String(randomInt(1e13)).padStart(13, '0')}${Date.now()}.pdf`;
+            const filePath = path.join(
+                __dirname,
+                '../../uploads/chainlists',
+                childProject.project_id,
+                'forms/documents',
+                filename,
+            );
             createdFiles.push(filePath);
             fs.mkdirSync(path.dirname(filePath), { recursive: true });
             fs.writeFileSync(filePath, 'form upload');
-            return { filePath, url: `/api/v1/chainlists/form/upload/document/${filename}/show` };
+            return { filePath, url: `documents/${filename}` };
         });
         const [snapshot, shared] = formUploads;
         await prisma.chainlistRowTaskLink.create({

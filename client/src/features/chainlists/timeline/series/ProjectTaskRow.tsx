@@ -338,6 +338,7 @@ function StepFormLinks({
 }
 
 const NormalCard = memo(function NormalCard({
+    projectId,
     step,
     point,
     formLinks,
@@ -355,6 +356,7 @@ const NormalCard = memo(function NormalCard({
     onDeleteAttachment,
     onSaveRemarks,
 }: {
+    projectId: string;
     step: ChainlistStep;
     point: TaskPoint;
     formLinks: TimelineStepFormLink[];
@@ -385,6 +387,7 @@ const NormalCard = memo(function NormalCard({
 
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { uploading, atMax, previewLoading, handleFilesSelected, openPreview } = useTaskAttachmentsViewModel({
+        projectId,
         taskId: point.id,
         attachments: point.attachments,
         onUpload: onUploadFiles,
@@ -583,6 +586,7 @@ const NormalCard = memo(function NormalCard({
 });
 
 export default memo(function ProjectTaskRow({
+    projectId,
     row,
     steps,
     canWrite,
@@ -666,6 +670,7 @@ export default memo(function ProjectTaskRow({
                                     ))}
                                 {(cardTraits.variant === 'normal' || cardTraits.variant === 'pendingAssignment') && (
                                     <NormalCard
+                                        projectId={projectId}
                                         step={step}
                                         point={point}
                                         formLinks={(step.setting_form_submit ?? []).flatMap(({ label, form }) => {

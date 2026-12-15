@@ -15,8 +15,8 @@ const TRAVERSALS = [
 describe('attachment path resolution', () => {
     it('rejects traversal attempts for chainlist files', () => {
         for (const filename of TRAVERSALS) {
-            expect(() => resolveChainlistFile('task', 'photo', filename)).toThrow();
-            expect(() => resolveChainlistFile('form', 'document', filename)).toThrow();
+            expect(() => resolveChainlistFile('project1', 'steps', 'photo', filename)).toThrow();
+            expect(() => resolveChainlistFile('project1', 'forms', 'document', filename)).toThrow();
         }
     });
 
@@ -31,8 +31,13 @@ describe('attachment path resolution', () => {
         const photo = `${'0'.repeat(13)}${Date.now()}.webp`;
         const doc = `${'0'.repeat(13)}${Date.now()}.pdf`;
 
-        expect(resolveChainlistFile('task', 'photo', photo).path).toContain(`tasks/photos/${photo}`);
-        expect(resolveChainlistFile('form', 'document', doc).path).toContain(`forms/documents/${doc}`);
+        expect(resolveChainlistFile('project1', 'steps', 'photo', photo).key).toBe(
+            `chainlists/project1/steps/photos/${photo}`,
+        );
+        expect(resolveChainlistFile('project1', 'forms', 'document', doc).key).toBe(
+            `chainlists/project1/forms/documents/${doc}`,
+        );
+        expect(() => resolveChainlistFile('..', 'steps', 'photo', photo)).toThrow();
         expect(resolveAttachmentFile('emp1', 'avatar', photo).path).toContain(`emp1/avatar/${photo}`);
         expect(resolveEmployeeRecordFile('emp1', doc).path).toContain(`emp1/documents/${doc}`);
     });

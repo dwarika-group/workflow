@@ -65,13 +65,8 @@ export const getInternalForm = async (_req: Request, res: Response) => {
 };
 
 export const uploadPublicFormFilesController = async (req: Request, res: Response) => {
-    const { project_id, blueprint_id, type } = req.params as unknown as FormUploadBlueprintParam;
-    const { urls } = await uploadPublicFormFiles(
-        project_id,
-        req.files as Express.Multer.File[] | undefined,
-        type,
-        blueprint_id,
-    );
+    const { project_id, type } = req.params as unknown as FormUploadBlueprintParam;
+    const { urls } = await uploadPublicFormFiles(project_id, req.files as Express.Multer.File[] | undefined, type);
     return sendSuccess(res)
         .message(type === 'document' ? 'Documents uploaded.' : 'Photos uploaded.')
         .data({ urls })
@@ -152,12 +147,13 @@ export const removeTaskAttachmentController = async (req: Request, res: Response
     return res.status(204).end();
 };
 
-export const showFormAttachment = (req: Request, res: Response) => {
-    const { type, filename } = req.params as unknown as FormAttachmentFileParam;
-    return sendStoredFile(res, resolveChainlistFile('form', type, filename));
-};
-
-export const showTaskAttachment = (req: Request, res: Response) => {
-    const { type, filename } = req.params as unknown as TaskAttachmentFileParam;
-    return sendStoredFile(res, resolveChainlistFile('task', type, filename));
+export const showChainlistAttachment = (req: Request, res: Response) => {
+    const { project_id, type, filename, category, task_id } = req.params as unknown as FormAttachmentFileParam & {
+        category?: 'forms' | 'steps';
+        task_id?: string;
+    };
+    return sendStoredFile(
+        res,
+        resolveChainlistFile(project_id, category ?? (task_id ? 'steps' : 'forms'), type, filename),
+    );
 };

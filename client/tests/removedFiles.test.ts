@@ -37,16 +37,19 @@ const toasts = () => {
 describe('hiding removed files', () => {
     it('keeps the same lists when nothing is removed', () => {
         const removed = new Set(['elsewhere']);
-        expect(withoutRemovedAttachments(attachments, removed)).toBe(attachments);
-        expect(withoutRemovedFormFiles(formData, removed)).toBe(formData);
+        expect(withoutRemovedAttachments(attachments, removed, 'project')).toBe(attachments);
+        expect(withoutRemovedFormFiles(formData, removed, 'project')).toBe(formData);
     });
 
     it('hides removed step files but keeps the location', () => {
-        expect(withoutRemovedAttachments(attachments, new Set(['p1']))).toEqual([attachments[0], attachments[2]]);
+        expect(withoutRemovedAttachments(attachments, new Set(['p1']), 'project')).toEqual([
+            attachments[0],
+            attachments[2],
+        ]);
     });
 
     it('hides removed entry photos and keeps other fields', () => {
-        expect(withoutRemovedFormFiles(formData, new Set(['f1']))).toEqual([
+        expect(withoutRemovedFormFiles(formData, new Set(['f1']), 'project')).toEqual([
             formData[0],
             { type: 'photos', label: 'Photos', data: ['f2'] },
         ]);
@@ -56,7 +59,7 @@ describe('hiding removed files', () => {
         const point = { id: 't1', attachments } as TaskPoint;
         const untouched = { id: 'r2', form_data: [], points: [{ id: 't2', attachments: [] }] } as unknown as TaskRow;
         const touched = { id: 'r1', form_data: formData, points: [point] } as unknown as TaskRow;
-        const [next, same] = withoutRemovedRowFiles([touched, untouched], new Set(['p1', 'f2']));
+        const [next, same] = withoutRemovedRowFiles([touched, untouched], new Set(['p1', 'f2']), 'project');
         expect(same).toBe(untouched);
         expect(next!.points[0]!.attachments).toEqual([attachments[0], attachments[2]]);
         expect(next!.form_data[1]!.data).toEqual(['f1']);

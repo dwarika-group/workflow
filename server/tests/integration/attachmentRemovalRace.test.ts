@@ -17,10 +17,10 @@ afterEach(async () => {
     scope = createScope();
 });
 
-const storePhotos = (category: 'task' | 'form', count: number) =>
+const storePhotos = (projectId: string, category: 'steps' | 'forms', count: number) =>
     Array.from({ length: count }, (_, i) => {
         const filename = `${String(1000000000000 + i)}${Date.now()}.webp`;
-        const file = resolveChainlistFile(category, 'photo', filename).path;
+        const file = resolveChainlistFile(projectId, category, 'photo', filename).path;
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, 'photo');
         createdFiles.push(file);
@@ -44,11 +44,8 @@ describe('removing several files at once', () => {
     it('removes every step file when the removals land together', async () => {
         const { project, row } = await setUpRow('remove-task-files');
         const taskId = row.tasks[0]!.id;
-        const stored = storePhotos('task', FILE_COUNT);
-        const urls = stored.map(
-            ({ filename }) =>
-                `/api/v1/chainlists/projects/${project.id}/tasks/${taskId}/uploads/photo/${filename}/show`,
-        );
+        const stored = storePhotos(project.id, 'steps', FILE_COUNT);
+        const urls = stored.map(({ filename }) => `photos/${filename}`);
         await prisma.chainlistRowTask.update({
             where: { id: taskId },
             data: { attachments: urls.map((url) => ({ url, type: 'photo' })) },
@@ -75,7 +72,7 @@ describe('removing several files at once', () => {
             where: { id: bp.id },
             data: { form: [{ type: 'photos', label: 'Photos' }] },
         });
-        const stored = storePhotos('form', FILE_COUNT);
+        const stored = storePhotos(project.id, 'forms', FILE_COUNT);
         const urls = stored.map(
             ({ filename }) =>
                 `/api/v1/chainlists/projects/${project.id}/blueprints/${bp.id}/form/uploads/photo/${filename}/show`,
@@ -102,7 +99,7 @@ describe('removing several files at once', () => {
     it('treats removing a file that is already gone as done', async () => {
         const { project, row } = await setUpRow('remove-twice');
         const taskId = row.tasks[0]!.id;
-        const [kept, removed] = storePhotos('task', 2).map(
+        const [kept, removed] = storePhotos(project.id, 'steps', 2).map(
             ({ filename }) =>
                 `/api/v1/chainlists/projects/${project.id}/tasks/${taskId}/uploads/photo/${filename}/show`,
         );

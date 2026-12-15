@@ -209,8 +209,8 @@ export const removeRow = async (
         ...affectedEmployees.map(invalidateAnalyze),
         redis.del(REMINDER_CHAINLIST_REVISION),
         invalidateTimeline(row.project_id),
-        queueChainlistFileDeletions('form', formUrls),
-        queueChainlistFileDeletions('task', taskFileUrls),
+        queueChainlistFileDeletions(row.project_id, 'forms', formUrls),
+        queueChainlistFileDeletions(row.project_id, 'steps', taskFileUrls),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
         invalidateWorkspaceCaches([row.blueprint_id]),
     ]);

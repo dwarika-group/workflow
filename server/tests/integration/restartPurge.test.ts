@@ -2,7 +2,7 @@ import { drainFileDeletions } from '../drainFileDeletions';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { prisma } from 'config/database.config';
 import { invalidateLeave } from 'util/office.util';
 import { toZonedDateKey } from 'util/timezone.util';
@@ -220,10 +220,11 @@ describe('RESTART_PURGE', () => {
         const files = await Promise.all(
             row.tasks.map(async ({ id }, index) => {
                 const type = index % 2 === 0 ? 'photo' : 'document';
-                const filename = `restart-purge-${randomUUID()}.${type === 'photo' ? 'webp' : 'pdf'}`;
+                const filename = `${String(randomInt(1e13)).padStart(13, '0')}${Date.now()}.${type === 'photo' ? 'webp' : 'pdf'}`;
                 const filePath = path.join(
                     CHAINLISTS_DIR,
-                    'tasks',
+                    project.id,
+                    'steps',
                     type === 'photo' ? 'photos' : 'documents',
                     filename,
                 );
@@ -238,7 +239,7 @@ describe('RESTART_PURGE', () => {
                         returned_at: new Date(now - 5000),
                         ...(index === 3 ? { cancelled_at: new Date(now - 5000) } : {}),
                         attachments: [
-                            { type, url: `/api/v1/chainlists/task/${id}/upload/${type}/${filename}/show` },
+                            { type, url: `${type === 'photo' ? 'photos' : 'documents'}/${filename}` },
                             { type: 'location', lat: 22.57, lng: 88.36 },
                         ],
                     },

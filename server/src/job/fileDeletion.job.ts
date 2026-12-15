@@ -47,13 +47,25 @@ const deleteWithDeadline = async (job: FileDeletionJob) => {
     }
 };
 
-const findReferencedFormFiles = async (filenames: string[]): Promise<Set<string>> => {
-    if (filenames.length === 0) return new Set();
-    const rows = await prisma.$queryRaw<{ name: string }[]>`
-        SELECT name FROM unnest(${filenames}::text[]) AS name
-        WHERE EXISTS (SELECT 1 FROM "ChainlistRow" r WHERE strpos(r.form_data::text, name) > 0)
-           OR EXISTS (SELECT 1 FROM "ChainlistRowTaskLink" l WHERE strpos(l.form_data::text, name) > 0)`;
-    return new Set(rows.map(({ name }) => name));
+const findReferencedFormFiles = async (jobs: FileDeletionJob[]): Promise<Set<string>> => {
+    const checks = [...new Map(jobs.filter((job) => job.formFilename).map((job) => [job.key, job])).values()];
+    if (checks.length === 0) return new Set();
+    const rows = await prisma.$queryRaw<{ key: string }[]>`
+        SELECT f.key
+        FROM unnest(
+            ${checks.map(({ key }) => key)}::text[],
+            ${checks.map(({ formFilename }) => formFilename!)}::text[],
+            ${checks.map(({ projectId }) => projectId ?? null)}::text[]
+        ) AS f(key, name, project_id)
+        WHERE EXISTS (
+            SELECT 1 FROM "ChainlistRow" r
+            WHERE (f.project_id IS NULL OR r.project_id = f.project_id) AND strpos(r.form_data::text, f.name) > 0
+        ) OR EXISTS (
+            SELECT 1 FROM "ChainlistRowTaskLink" l
+            JOIN "ChainlistRowTask" t ON t.id = l.row_task_id
+            WHERE (f.project_id IS NULL OR t.project_id = f.project_id) AND strpos(l.form_data::text, f.name) > 0
+        )`;
+    return new Set(rows.map(({ key }) => key));
 };
 
 const retry = async (job: FileDeletionJob, error: unknown) => {
@@ -65,13 +77,12 @@ export const processFileDeletions = async (): Promise<number> => {
     const jobs = await claimFileDeletions();
     if (jobs.length === 0) return 0;
 
-    const names = [...new Set(jobs.flatMap(({ formFilename }) => formFilename ?? []))];
-    const references = await findReferencedFormFiles(names).catch((error: unknown) => ({ error }));
+    const references = await findReferencedFormFiles(jobs).catch((error: unknown) => ({ error }));
     await Promise.all(
         jobs.map(async (job) => {
             try {
                 if (job.formFilename && 'error' in references) throw references.error;
-                const stillUsed = job.formFilename && references instanceof Set && references.has(job.formFilename);
+                const stillUsed = job.formFilename && references instanceof Set && references.has(job.key);
                 if (!stillUsed) await deleteWithDeadline(job);
             } catch (error) {
                 await retry(job, error);

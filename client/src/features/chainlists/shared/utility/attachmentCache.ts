@@ -1,10 +1,11 @@
+import { chainlistAttachmentUrl } from 'utils/attachmentUrl';
 import { fetchProtectedBlob, evictProtectedBlob } from 'hooks/useProtectedFile';
 import type { TaskAttachment } from 'features/chainlists/shared/series/Task.types';
 
-export const collectTaskFileUrls = (attachments: TaskAttachment[]): string[] =>
+export const collectTaskFileUrls = (projectId: string, attachments: TaskAttachment[]): string[] =>
     attachments
         .filter((a): a is Extract<TaskAttachment, { type: 'photo' | 'document' }> => a.type !== 'location')
-        .map((a) => a.url);
+        .map((a) => chainlistAttachmentUrl(projectId, 'steps', a.url));
 
 export function syncFileCache(previousUrls: string[] | undefined, nextUrls: string[], ownerId: string | null): void {
     if (!ownerId) return;

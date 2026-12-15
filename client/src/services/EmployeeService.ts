@@ -1,3 +1,4 @@
+import { employeeAttachmentUrl } from 'utils/attachmentUrl';
 import type {
     Employee,
     Gender,
@@ -159,8 +160,8 @@ function mapAddress(a: ServerAddress): NonNullable<Employee['addresses']>[number
     return { type: a.type, address: a.address };
 }
 
-function mapRecord(d: ServerRecord): NonNullable<Employee['records']>[number] {
-    return { id: d.id, name: d.name, number: d.number, url: d.url ?? undefined };
+function mapRecord(employeeId: string, d: ServerRecord): NonNullable<Employee['records']>[number] {
+    return { id: d.id, name: d.name, number: d.number, url: employeeAttachmentUrl(employeeId, 'documents', d.url) };
 }
 
 function mapAccount(a: ServerAccount): NonNullable<Employee['accounts']>[number] {
@@ -188,7 +189,7 @@ export function fromSocketEmployee(emp: SocketEmployee): Employee {
         blood_group: emp.blood_group as BloodGroup,
         designation: emp.designation || undefined,
         department: emp.department || undefined,
-        avatar_url: emp.avatar_url === null ? '' : emp.avatar_url,
+        avatar_url: emp.avatar_url === null ? '' : employeeAttachmentUrl(emp.id, 'avatar', emp.avatar_url),
         activity: emp.activity,
         permissions: mapPermissions(emp.permissions ?? []),
         email: emp.email ?? undefined,
@@ -215,7 +216,7 @@ function fromServer(row: ServerListItem | ServerDetailItem): Employee {
         gender: row.gender,
         designation: row.designation || undefined,
         department: row.department || undefined,
-        avatar_url: row.avatar_url ?? undefined,
+        avatar_url: employeeAttachmentUrl(row.id, 'avatar', row.avatar_url),
         activity: row.activity,
         ...(row.created_at ? { registered_on: row.created_at } : {}),
         birth_date: row.birth_date ?? undefined,
@@ -234,7 +235,7 @@ function fromServer(row: ServerListItem | ServerDetailItem): Employee {
             members: detail.members.map(mapMember),
             addresses: detail.addresses.map(mapAddress),
             accounts: detail.accounts.map(mapAccount),
-            records: detail.records.map(mapRecord),
+            records: detail.records.map((record) => mapRecord(row.id, record)),
             setting_birthday_wish: detail.setting_birthday_wish,
             setting_generate_attendance: detail.setting_generate_attendance,
             setting_task_reminders: detail.setting_task_reminders ?? true,
@@ -383,7 +384,7 @@ export const EmployeeService = {
         form.append('file', file);
         const res = await apiUpload<{ url: string }>(ApiEndpoint.employee.uploadAttachment, form, { id, type });
         if (!res.success || !res.data?.url) throwOnFailure(res, 'Failed to upload file');
-        return res.data.url;
+        return employeeAttachmentUrl(id, 'avatar', res.data.url)!;
     },
 
     async removeEmployeeAttachment(id: string, type: string): Promise<void> {
@@ -395,7 +396,7 @@ export const EmployeeService = {
         form.append('file', file);
         const res = await apiUpload<{ url: string }>(ApiEndpoint.employee.uploadRecordFile, form, { id, recordId });
         if (!res.success || !res.data?.url) throwOnFailure(res, 'Failed to upload file');
-        return res.data.url;
+        return employeeAttachmentUrl(id, 'documents', res.data.url)!;
     },
 
     async removeEmployeeRecordFile(id: string, recordId: string): Promise<void> {

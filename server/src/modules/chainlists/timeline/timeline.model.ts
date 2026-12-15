@@ -36,20 +36,23 @@ export type RowRow = Prisma.ChainlistRowGetPayload<{ select: typeof ROW_SELECT }
 
 const dedupeTasks = (tasks: TaskRow[]): TaskRow[] => [...new Map(tasks.map((t) => [t.id, t])).values()];
 
-const withCascadeTransaction = async <T>(run: (tx: Prisma.TransactionClient, state: CascadeState) => Promise<T>) => {
+const withCascadeTransaction = async <T>(
+    projectId: string,
+    run: (tx: Prisma.TransactionClient, state: CascadeState) => Promise<T>,
+) => {
     const state = createLinkState();
     let result: T;
     try {
         result = await prisma.$transaction((tx) => run(tx, state));
     } catch (error) {
-        await queueChainlistFileDeletions('form', state.forwardedFileUrls).catch((cleanupError: unknown) => {
+        await queueChainlistFileDeletions(projectId, 'forms', state.copiedFormFiles).catch((cleanupError: unknown) => {
             logger.error(`[Storage] Failed to clean up forwarded uploads: ${String(cleanupError)}`);
         });
         throw error;
     }
     await Promise.allSettled([
-        queueChainlistFileDeletions('task', state.purgedTaskFileUrls),
-        queueChainlistFileDeletions('form', state.purgedFormFileUrls),
+        queueChainlistFileDeletions(projectId, 'steps', state.purgedTaskFileUrls),
+        queueChainlistFileDeletions(projectId, 'forms', state.purgedFormFileUrls),
     ]).then((outcomes) => {
         for (const outcome of outcomes) {
             if (outcome.status === 'rejected')
@@ -308,7 +311,7 @@ export const createTimelineRowWithCascade = ({
     serialNumberOverride = null,
     submissionMode,
 }: CreateRowWithCascadeInput) =>
-    withCascadeTransaction(async (tx, state) => {
+    withCascadeTransaction(project_id, async (tx, state) => {
         await lockFormTarget(tx, project_id, blueprint_id);
         const current = await tx.pipelineProject.findUnique({
             where: { id: project_id },
@@ -597,7 +600,7 @@ export const resolveTaskWithCascade = (
     expectedDoerId: string | null,
     settleAttachments: (attachments: TaskAttachment[]) => TaskAttachment[] | undefined,
 ) =>
-    withCascadeTransaction(async (tx, state) => {
+    withCascadeTransaction(ctx.projectId!, async (tx, state) => {
         const locked = await readLockedTask(tx, id);
         if (!locked || locked.completed_at || locked.cancelled_at) throw err('Task has already been resolved.', 409);
         if (!locked.planned_at || locked.doer_id !== expectedDoerId) throw err('Task assignment has changed.', 409);
@@ -744,7 +747,7 @@ export const resolveTaskDoerChoice = (
     ctx: CascadeContext,
     expected: { planned_at: Date | null; doer_id: string | null },
 ) =>
-    withCascadeTransaction(async (tx, state) => {
+    withCascadeTransaction(ctx.projectId!, async (tx, state) => {
         const task = await readLockedTask(tx, id);
         if (!task || task.completed_at || task.cancelled_at) throw err('Task has already been resolved.', 409);
         if (task.planned_at?.getTime() !== expected.planned_at?.getTime() || task.doer_id !== expected.doer_id) {

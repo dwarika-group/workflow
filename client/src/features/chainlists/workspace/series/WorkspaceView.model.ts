@@ -79,8 +79,8 @@ export const withoutRemovedTaskFiles = (tasks: WorkspaceTask[], removed: Readonl
     if (removed.size === 0) return tasks;
     let changed = false;
     const next = tasks.map((task) => {
-        const attachments = withoutRemovedAttachments(task.attachments, removed);
-        const formData = withoutRemovedFormFiles(task.form_data, removed);
+        const attachments = withoutRemovedAttachments(task.attachments, removed, task.project_id);
+        const formData = withoutRemovedFormFiles(task.form_data, removed, task.project_id);
         if (attachments === task.attachments && formData === task.form_data) return task;
         changed = true;
         return { ...task, attachments, form_data: formData };

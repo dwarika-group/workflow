@@ -1,3 +1,4 @@
+import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 import { drainFileDeletions } from '../drainFileDeletions';
 import { describe, it, expect, afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import Module from 'node:module';
@@ -103,8 +104,13 @@ const setUpProject = async (label: string) => {
 };
 
 const addEntryWithFiles = async ({ employee, blueprint, project }: Awaited<ReturnType<typeof setUpProject>>) => {
-    const photos = await uploadPublicFormFiles(project.id, [await photo(), await photo()], 'photo', blueprint.id);
-    const documents = await uploadPublicFormFiles(project.id, [pdf()], 'document', blueprint.id);
+    const photos = await uploadPublicFormFiles(project.id, [await photo(), await photo()], 'photo');
+    const documents = await uploadPublicFormFiles(project.id, [pdf()], 'document');
+    expect(photos.urls).toEqual([
+        expect.stringMatching(/^photos\/\d{26}\.webp$/),
+        expect.stringMatching(/^photos\/\d{26}\.webp$/),
+    ]);
+    expect(documents.urls).toEqual([expect.stringMatching(/^documents\/\d{26}\.pdf$/)]);
     const form = await requireAuthenticatedFormEntry(project.id, blueprint.id, null);
     const { row } = await createRowForForm(form, [
         { label: 'Name', data: 'Entry with files' },
@@ -113,7 +119,19 @@ const addEntryWithFiles = async ({ employee, blueprint, project }: Awaited<Retur
     ]);
     const taskId = row.points[0]!.id;
     await addTaskAttachments(taskId, [await photo()], 'photo', employee.id);
-    await addTaskAttachments(taskId, [pdf()], 'document', employee.id);
+    const { task } = await addTaskAttachments(taskId, [pdf()], 'document', employee.id);
+    expect(task.attachments).toEqual([
+        { type: 'photo', url: expect.stringMatching(/^photos\/\d{26}\.webp$/) },
+        { type: 'document', url: expect.stringMatching(/^documents\/\d{26}\.pdf$/) },
+    ]);
+    expect([...bucket.keys]).toEqual(
+        expect.arrayContaining([
+            ...[...photos.urls, ...documents.urls].map((ref) => `chainlists/${project.id}/forms/${ref}`),
+            ...(task.attachments as TaskAttachment[]).flatMap((file) =>
+                file.type === 'location' ? [] : [`chainlists/${project.id}/steps/${file.url}`],
+            ),
+        ]),
+    );
     return row;
 };
 

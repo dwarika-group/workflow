@@ -1,6 +1,7 @@
 import type { RowFormField } from 'features/chainlists/shared/series/Task.types';
 
 export interface RowStartCardProps {
+    projectId: string;
     row_id: string;
     serial_number: number;
     fields: RowFormField[];

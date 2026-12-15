@@ -159,18 +159,18 @@ export const withoutRemovedRows = <Bucket extends { rows: TaskRow[] }>(
     return anyProjectChanged ? Object.fromEntries(nextProjects) : bucketsByProject;
 };
 
-export const withoutRemovedRowFiles = (rows: TaskRow[], removed: ReadonlySet<string>): TaskRow[] => {
+export const withoutRemovedRowFiles = (rows: TaskRow[], removed: ReadonlySet<string>, projectId: string): TaskRow[] => {
     if (removed.size === 0) return rows;
     let changed = false;
     const next = rows.map((row) => {
         let pointsChanged = false;
         const points = row.points.map((point) => {
-            const attachments = withoutRemovedAttachments(point.attachments, removed);
+            const attachments = withoutRemovedAttachments(point.attachments, removed, projectId);
             if (attachments === point.attachments) return point;
             pointsChanged = true;
             return { ...point, attachments };
         });
-        const formData = withoutRemovedFormFiles(row.form_data, removed);
+        const formData = withoutRemovedFormFiles(row.form_data, removed, projectId);
         if (!pointsChanged && formData === row.form_data) return row;
         changed = true;
         return { ...row, form_data: formData, points: pointsChanged ? points : row.points };

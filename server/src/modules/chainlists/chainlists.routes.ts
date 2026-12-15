@@ -23,13 +23,13 @@ import {
     updateTaskRemarksController,
     addTaskAttachmentsController,
     removeTaskAttachmentController,
-    showFormAttachment,
-    showTaskAttachment,
+    showChainlistAttachment,
 } from './chainlists.controller';
 import {
     iProjectBlueprintParam,
     iFormUploadBlueprintParam,
     iFormAttachmentBlueprintFileParam,
+    iProjectAttachmentFileParam,
     iPublicRowCreate,
     iTaskParam,
     iTaskAttachmentParam,
@@ -77,9 +77,14 @@ router.post('/projects/:project_id/blueprints/:blueprint_id/timeline/form/create
 
 router.use(
     group(permit('CHAINLISTS', 'READ'), (r) => {
-        r.get('/projects/:project_id/blueprints/:blueprint_id/form/uploads/:type/:filename/show', showFormAttachment, [
-            validate(iFormAttachmentBlueprintFileParam),
+        r.get('/projects/:project_id/:category/uploads/:type/:filename/show', showChainlistAttachment, [
+            validate(iProjectAttachmentFileParam),
         ]);
+        r.get(
+            '/projects/:project_id/blueprints/:blueprint_id/form/uploads/:type/:filename/show',
+            showChainlistAttachment,
+            [validate(iFormAttachmentBlueprintFileParam)],
+        );
 
         r.patch('/projects/:project_id/tasks/:task_id/action', resolveTask, [
             validate(iTaskParam),
@@ -97,7 +102,7 @@ router.use(
             validate(iTaskAttachmentParam),
             chainlistUpload,
         ]);
-        r.get('/projects/:project_id/tasks/:task_id/uploads/:type/:filename/show', showTaskAttachment, [
+        r.get('/projects/:project_id/tasks/:task_id/uploads/:type/:filename/show', showChainlistAttachment, [
             validate(iTaskAttachmentFileParam),
         ]);
     }),

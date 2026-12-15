@@ -94,8 +94,8 @@ import type {
     DoerChoice,
 } from './timeline/timeline.types';
 import {
-    buildFormAttachmentShowUrl,
-    uploadChainlistFile,
+    normalizeChainlistFileReference,
+    uploadChainlistFiles,
     queueChainlistFileDeletions,
     chainlistFilenameOrNull,
 } from 'util/storage.util';
@@ -524,7 +524,8 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
 
         if (field.type === 'photos' || field.type === 'documents') {
             const urls = Array.isArray(entry.data) ? entry.data : null;
-            if (urls === null) {
+            const type = field.type === 'photos' ? 'photo' : 'document';
+            if (urls === null || urls.some((url) => !normalizeChainlistFileReference(type, url))) {
                 fail(`${field.label} has invalid files.`);
                 continue;
             }
@@ -605,7 +606,13 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
     const columns = formData.flatMap((entry) => {
         const field = fieldByLabel.get(entry.label)!;
         if (field.type === 'location') return locationResponseColumns(field, entry.data);
-        return [{ type: field.type, label: entry.label, data: entry.data }];
+        const data =
+            (field.type === 'photos' || field.type === 'documents') && Array.isArray(entry.data)
+                ? entry.data.map((url) =>
+                      normalizeChainlistFileReference(field.type === 'photos' ? 'photo' : 'document', url)!,
+                  )
+                : entry.data;
+        return [{ type: field.type, label: entry.label, data }];
     });
     return [...columns, ...locationsWithoutResponse];
 };
@@ -677,25 +684,12 @@ export const uploadPublicFormFiles = async (
     projectId: string,
     files: Express.Multer.File[] | undefined,
     type: AttachmentType,
-    blueprintId: string,
 ): Promise<{ urls: string[] }> => {
     if (!files || files.length === 0) throw err('No files were provided here.', 422);
 
-    const urls = await Promise.all(
-        files.map(async (file) => {
-            const result = await uploadChainlistFile(file, 'form', type);
-            return buildFormAttachmentShowUrl(projectId, blueprintId, type, result.filename);
-        }),
-    );
+    const urls = await uploadChainlistFiles(files, projectId, 'forms', type);
     return { urls };
 };
-
-const buildTaskAttachmentShowUrl = (
-    projectId: string,
-    taskId: string,
-    type: AttachmentType,
-    filename: string,
-): string => `/api/v1/chainlists/projects/${projectId}/tasks/${taskId}/uploads/${type}/${filename}/show`;
 
 export const resolveTaskSubmission = async (
     taskId: string,
@@ -850,15 +844,8 @@ export const addTaskAttachments = async (
         throw err('File limit has been reached.', 409);
     }
 
-    const uploaded = await Promise.all(
-        files.map(async (file): Promise<Exclude<TaskAttachment, { type: 'location' }>> => {
-            const result = await uploadChainlistFile(file, 'task', type);
-            return {
-                url: buildTaskAttachmentShowUrl(existing.project_id, taskId, type, result.filename),
-                type,
-            };
-        }),
-    );
+    const urls = await uploadChainlistFiles(files, existing.project_id, 'steps', type);
+    const uploaded = urls.map((url) => ({ url, type }));
 
     let task: TaskRow;
     try {
@@ -869,10 +856,7 @@ export const addTaskAttachments = async (
         if (!updated) throw err('Task could not be found.', 404);
         task = updated.task;
     } catch (e) {
-        await queueChainlistFileDeletions(
-            'task',
-            uploaded.map(({ url }) => url),
-        );
+        await queueChainlistFileDeletions(existing.project_id, 'steps', urls);
         throw e;
     }
 
@@ -904,7 +888,7 @@ export const removeTaskAttachment = async (
     await Promise.all([
         redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
         changed && invalidateTimeline(existing.project_id),
-        changed && queueChainlistFileDeletions('task', [filename]),
+        changed && queueChainlistFileDeletions(projectId, 'steps', [filename]),
     ]);
     return { project_id: existing.project_id, task: shapeTask(task), changed };
 };
@@ -937,7 +921,7 @@ export const removeFormAttachment = async (
     await Promise.all([
         redis.del(WORKSPACE_REVISION_KEY, ...taskKeys),
         invalidateTimeline(projectId),
-        queueChainlistFileDeletions('form', [filename]),
+        queueChainlistFileDeletions(projectId, 'forms', [filename]),
     ]);
     return rows.map(shapeRow);
 };

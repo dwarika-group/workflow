@@ -3,7 +3,7 @@ import { err } from 'util/errors.util';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import { zonedDateAtMinutes, getZonedMinutesSinceMidnight } from 'util/timezone.util';
 import {
-    buildFormAttachmentShowUrl,
+    chainlistFileReference,
     copyChainlistFile,
     copyChainlistFileByUrl,
     formAttachmentUrls,
@@ -23,19 +23,34 @@ import type { TaskAttachment, DoerChoice } from './timeline.types';
 
 type FormDataField = { type: string; label?: string; data: string | string[] };
 
-const duplicateFormDataFiles = async (formData: Prisma.JsonValue | undefined): Promise<Prisma.InputJsonValue> => {
-    const entries = (formData as FormDataField[] | null) ?? [];
-    const copyUrl = (url: string): Promise<string> =>
-        url ? copyChainlistFileByUrl('form', url) : Promise.resolve(url);
+const fulfilledCopy = <T>(result: PromiseSettledResult<T>): T => {
+    if (result.status === 'rejected') throw result.reason;
+    return result.value;
+};
 
-    const copied = await Promise.all(
+const duplicateFormDataFiles = async (
+    projectId: string,
+    state: CascadeState,
+    formData: Prisma.JsonValue | undefined,
+): Promise<Prisma.InputJsonValue> => {
+    const entries = (formData as FormDataField[] | null) ?? [];
+    const copyUrl = async (url: string): Promise<string> => {
+        if (!url) return url;
+        const reference = await copyChainlistFileByUrl(projectId, url);
+        state.copiedFormFiles.push(reference);
+        return reference;
+    };
+
+    const copied = await Promise.allSettled(
         entries.map(async (entry): Promise<FormDataField> => {
             if (entry.type !== 'photos' && entry.type !== 'documents') return entry;
-            const data = Array.isArray(entry.data) ? await Promise.all(entry.data.map(copyUrl)) : [];
+            const data = Array.isArray(entry.data)
+                ? await Promise.allSettled(entry.data.map(copyUrl)).then((results) => results.map(fulfilledCopy))
+                : [];
             return { ...entry, data };
         }),
     );
-    return copied as unknown as Prisma.InputJsonValue;
+    return copied.map(fulfilledCopy);
 };
 
 type Client = Prisma.TransactionClient;
@@ -66,7 +81,7 @@ export interface CascadeState {
     modifiedRow: NewRowEvent | null;
     purgedTaskFileUrls: string[];
     purgedFormFileUrls: string[];
-    forwardedFileUrls: string[];
+    copiedFormFiles: string[];
     hopsLeft: number;
 }
 
@@ -201,7 +216,7 @@ export const createLinkState = (): CascadeState => ({
     modifiedRow: null,
     purgedTaskFileUrls: [],
     purgedFormFileUrls: [],
-    forwardedFileUrls: [],
+    copiedFormFiles: [],
     hopsLeft: MAX_LINK_HOPS,
 });
 
@@ -401,7 +416,6 @@ const FORWARD_UPLOADS_BATCH_SIZE = 25;
 async function linkedStartFormData(
     tx: Client,
     ctx: CascadeContext,
-    blueprintId: string,
     state: CascadeState,
 ): Promise<Prisma.InputJsonValue> {
     const inherited = ctx.formData as Prisma.InputJsonValue;
@@ -425,9 +439,15 @@ async function linkedStartFormData(
     for (let start = 0; start < files.length; start += FORWARD_UPLOADS_BATCH_SIZE) {
         const copies = await Promise.allSettled(
             files.slice(start, start + FORWARD_UPLOADS_BATCH_SIZE).map(async ({ type, url }) => {
-                const { filename } = await copyChainlistFile('task', type, parseChainlistFilename(url), 'form');
-                const copiedUrl = buildFormAttachmentShowUrl(ctx.projectId!, blueprintId, type, filename);
-                state.forwardedFileUrls.push(copiedUrl);
+                const { filename } = await copyChainlistFile(
+                    ctx.projectId!,
+                    'steps',
+                    type,
+                    parseChainlistFilename(url),
+                    'forms',
+                );
+                const copiedUrl = chainlistFileReference(type, filename);
+                state.copiedFormFiles.push(copiedUrl);
                 return { type, url: copiedUrl };
             }),
         );
@@ -480,7 +500,7 @@ async function spawnLinkedRow(tx: Client, ctx: CascadeContext, state: CascadeSta
         data: {
             project_id: ctx.projectId!,
             blueprint_id: target.id,
-            form_data: await linkedStartFormData(tx, ctx, target.id, state),
+            form_data: await linkedStartFormData(tx, ctx, state),
             serial_number: ctx.serialNumber!,
             row_task_id: ctx.taskId,
             tasks: {
@@ -810,17 +830,17 @@ export async function restartRow(
         row = (await tx.chainlistRow.findUnique({ where: { id: ctx.rowId! }, select: ROW_SELECT }))!;
         state.modifiedRow = { project_id: ctx.projectId!, row };
     } else {
-        const [{ _max }, duplicatedFormData, duplicateRowCount] = await Promise.all([
+        const [{ _max }, duplicateRowCount] = await Promise.all([
             tx.chainlistRow.aggregate({
                 where: { project_id: ctx.projectId!, blueprint_id: ctx.blueprintId! },
                 _max: { serial_number: true },
             }),
-            duplicateFormDataFiles(ctx.formData),
             tx.chainlistRow.count({ where: { project_id: ctx.projectId!, blueprint_id: ctx.blueprintId! } }),
         ]);
         if (duplicateRowCount >= MAX_ROWS_PER_PROJECT_BLUEPRINT) {
             throw err('Blueprint entry limit reached.', 409);
         }
+        const duplicatedFormData = await duplicateFormDataFiles(ctx.projectId!, state, ctx.formData);
         row = await tx.chainlistRow.create({
             data: {
                 project_id: ctx.projectId!,

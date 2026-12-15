@@ -208,8 +208,8 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult | n
         rows.flatMap(({ tasks }) => tasks.map((task) => ({ ...task, chosen_doer_id: task.doer_id }))),
     );
     await Promise.all([
-        queueChainlistFileDeletions('task', taskFileUrls),
-        queueChainlistFileDeletions('form', formFileUrls),
+        queueChainlistFileDeletions(id, 'steps', taskFileUrls),
+        queueChainlistFileDeletions(id, 'forms', formFileUrls),
         ...affectedEmployees.map(invalidateAnalyze),
     ]);
 

@@ -405,7 +405,7 @@ export const updateStepAndSyncForm = async (
 export const findTaskAttachmentsByStep = (stepId: string) =>
     prisma.chainlistRowTask.findMany({
         where: { step_id: stepId },
-        select: { id: true, attachments: true, link: { select: { form_data: true } } },
+        select: { id: true, project_id: true, attachments: true, link: { select: { form_data: true } } },
     });
 
 const LINK_DESCENDANT_SELECT = {

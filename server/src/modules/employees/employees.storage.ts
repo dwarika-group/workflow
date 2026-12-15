@@ -50,9 +50,6 @@ export const resolveAttachmentFile = (employeeId: string, type: ReadAttachmentTy
 export const resolveEmployeeRecordFile = (employeeId: string, filename: string): StoredFile =>
     employeeFile(employeeId, 'documents', safeFilename(filename, 'pdf'));
 
-const buildLocalUrl = (employeeId: string, type: ReadAttachmentType, filename: string): string =>
-    `/api/v1/employees/${employeeId}/upload/${type}/${filename}/show`;
-
 const processImage = (buffer: Buffer): Promise<Buffer> =>
     sharp(buffer).rotate().resize(128, 128, { fit: 'cover', position: 'centre' }).webp({ quality: 85 }).toBuffer();
 
@@ -68,7 +65,7 @@ export const uploadAvatar = async (file: UploadedFile, employeeId: string): Prom
         putStoredFile(employeeFile(employeeId, 'photo', filename), photo),
     ]);
 
-    return buildLocalUrl(employeeId, 'avatar', filename);
+    return `photos/${filename}`;
 };
 
 export const queueAvatarDeletion = async (employeeId: string, url: string): Promise<void> => {
@@ -79,13 +76,10 @@ export const queueAvatarDeletion = async (employeeId: string, url: string): Prom
     ]);
 };
 
-const buildRecordUrl = (employeeId: string, filename: string): string =>
-    `/api/v1/employees/${employeeId}/records/${filename}/show`;
-
 export const saveEmployeeRecordFile = async (file: UploadedFile, employeeId: string): Promise<string> => {
     const filename = generateFilename('pdf');
     await putStoredFile(employeeFile(employeeId, 'documents', filename), file.buffer);
-    return buildRecordUrl(employeeId, filename);
+    return `documents/${filename}`;
 };
 
 export const queueEmployeeRecordFileDeletions = (employeeId: string, urls: string[]): Promise<void> =>

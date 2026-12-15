@@ -4,7 +4,7 @@ import path from 'path';
 import { prisma } from 'config/database.config';
 import { resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
 import { removeRow } from 'modules/chainlists/timeline/timeline.service';
-import { formAttachmentUrls } from 'util/storage.util';
+import { formAttachmentUrls, parseChainlistFilename } from 'util/storage.util';
 import { drainFileDeletions } from '../drainFileDeletions';
 import { createScope, pickEmployees, createBlueprint, createProject } from '../fixtures';
 
@@ -24,11 +24,11 @@ describe('RESTART_DUPLICATE', () => {
         const bp = await createBlueprint(scope, 'dup-files', [{ no: 'RESTART_DUPLICATE' }], emp!.id);
         const project = await createProject(scope, bp.id, 'dup-files');
 
-        const filename = `test-dup-${Date.now()}.webp`;
-        const dir = path.join(CHAINLISTS_DIR, 'forms/photos');
+        const filename = `${'0'.repeat(13)}${Date.now()}.webp`;
+        const dir = path.join(CHAINLISTS_DIR, project.id, 'forms/photos');
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, filename), 'fake image data');
-        const originalUrl = `/api/v1/chainlists/projects/x/blueprints/y/form/uploads/photo/${filename}/show`;
+        const originalUrl = `photos/${filename}`;
 
         const row = await prisma.chainlistRow.create({
             data: {
@@ -61,7 +61,7 @@ describe('RESTART_DUPLICATE', () => {
         const urls = rows.map((r) => formAttachmentUrls(r.form_data)[0]!);
         expect(new Set(urls).size).toBe(2);
 
-        const filenames = urls.map((u) => u.match(/([^/]+)\/show$/)![1]!);
+        const filenames = urls.map(parseChainlistFilename);
         createdFiles.push(...filenames.map((f) => path.join(dir, f)));
         for (const f of filenames) expect(fs.existsSync(path.join(dir, f))).toBe(true);
 

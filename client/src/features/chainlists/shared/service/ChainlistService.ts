@@ -1,3 +1,4 @@
+import { chainlistAttachmentUrl } from 'utils/attachmentUrl';
 import { chainlistFilenameFromUrl } from 'utils/chainlistFilename';
 import { api, apiCall, apiUpload, endpointPath, ApiEndpoint, throwOnFailure, operationQueue } from 'services/apiClient';
 import { formPasswordHeaders } from 'features/chainlists/shared/utility/formPassword';
@@ -67,7 +68,9 @@ export const ChainlistService = {
         )
             return null;
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to upload files');
-        res.data.urls.forEach((url, i) => cacheProtectedBlob(url, files[i], ownerId));
+        res.data.urls.forEach((url, i) =>
+            cacheProtectedBlob(chainlistAttachmentUrl(projectId, 'forms', url), files[i], ownerId),
+        );
         return res.data.urls;
     },
 
@@ -86,7 +89,7 @@ export const ChainlistService = {
             type,
             filename,
         });
-        evictProtectedBlob(url, ownerId);
+        evictProtectedBlob(chainlistAttachmentUrl(projectId, 'forms', url), ownerId);
     },
 
     async resolveTask(
@@ -169,7 +172,11 @@ export const ChainlistService = {
         const uploaded = res.data.task.attachments.filter(
             (a): a is Extract<TaskAttachment, { type: 'photo' | 'document' }> => a.type === type,
         );
-        uploaded.slice(-files.length).forEach((attachment, i) => cacheProtectedBlob(attachment.url, files[i], ownerId));
+        uploaded
+            .slice(-files.length)
+            .forEach((attachment, i) =>
+                cacheProtectedBlob(chainlistAttachmentUrl(projectId, 'steps', attachment.url), files[i], ownerId),
+            );
         return res.data.task;
     },
 
@@ -204,7 +211,7 @@ export const ChainlistService = {
             type,
             filename,
         });
-        evictProtectedBlob(url, ownerId);
+        evictProtectedBlob(chainlistAttachmentUrl(projectId, 'steps', url), ownerId);
     },
 };
 

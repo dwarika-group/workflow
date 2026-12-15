@@ -24,21 +24,20 @@ afterEach(async () => {
 });
 
 const photoName = () => `${String(Math.floor(Math.random() * 1e13)).padStart(13, '0')}${Date.now()}.webp`;
-const photoUrl = (projectId: string, blueprintId: string, name: string) =>
-    `/api/v1/chainlists/projects/${projectId}/blueprints/${blueprintId}/form/uploads/photo/${name}/show`;
+const photoUrl = (name: string) => `photos/${name}`;
 
 const setup = async (label: string) => {
     const employee = await createEmployee(scope, label);
     const blueprint = await createBlueprint(scope, label, [{}], employee.id);
     const project = await createProject(scope, blueprint.id, label);
     const name = photoName();
-    const formData = [{ label: 'Photos', type: 'photos', data: [photoUrl(project.id, blueprint.id, name)] }];
+    const formData = [{ label: 'Photos', type: 'photos', data: [photoUrl(name)] }];
     const entry = (serial: number) =>
         prisma.chainlistRow.create({
             data: { project_id: project.id, blueprint_id: blueprint.id, serial_number: serial, form_data: formData },
             select: { id: true },
         });
-    return { blueprint, project, name, entry, key: `chainlists/forms/photos/${name}` };
+    return { blueprint, project, name, entry, key: `chainlists/${project.id}/forms/photos/${name}` };
 };
 
 describe('form files shared by linked entries', () => {
@@ -61,7 +60,7 @@ describe('form files shared by linked entries', () => {
         const first = await entry(1);
         const second = await entry(2);
         const other = await createProject(scope, blueprint.id, 'other form references');
-        const form = [{ label: 'Photos', type: 'photos', data: [photoUrl(project.id, blueprint.id, name)] }];
+        const form = [{ label: 'Photos', type: 'photos', data: [photoUrl(name)] }];
         const reference = await prisma.chainlistRow.create({
             data: { project_id: other.id, blueprint_id: blueprint.id, serial_number: 1, form_data: form },
         });
@@ -74,12 +73,14 @@ describe('form files shared by linked entries', () => {
         ]);
         expect((await prisma.chainlistRow.findUniqueOrThrow({ where: { id: reference.id } })).form_data).toEqual(form);
         await drainFileDeletions();
-        expect(deleted).not.toContain(key);
+        const otherKey = `chainlists/${other.id}/forms/photos/${name}`;
+        expect(deleted).toContain(key);
+        expect(deleted).not.toContain(otherKey);
 
         await expect(removeFormAttachment(project.id, blueprint.id, 'photo', name)).resolves.toEqual([]);
         await removeFormAttachment(other.id, blueprint.id, 'photo', name);
         await drainFileDeletions();
-        expect(deleted).toContain(key);
+        expect(deleted).toContain(otherKey);
     });
 
     it('keeps a photo that a parent card still shows from its linked entry', async () => {
@@ -99,19 +100,19 @@ describe('form files shared by linked entries', () => {
         await prisma.chainlistRowTaskLink.create({
             data: {
                 row_task_id: holder.tasks[0]!.id,
-                form_data: [{ label: 'Photos', type: 'photos', data: [photoUrl(project.id, blueprint.id, name)] }],
+                form_data: [{ label: 'Photos', type: 'photos', data: [photoUrl(name)] }],
             },
         });
 
-        await queueChainlistFileDeletions('form', [photoUrl(project.id, blueprint.id, name)]);
+        await queueChainlistFileDeletions(project.id, 'forms', [photoUrl(name)]);
         await drainFileDeletions();
         expect(deleted).not.toContain(key);
     });
 
     it('deletes a photo nobody uses any more', async () => {
-        const { project, blueprint, name, key } = await setup('unused file');
+        const { project, name, key } = await setup('unused file');
 
-        await queueChainlistFileDeletions('form', [photoUrl(project.id, blueprint.id, name)]);
+        await queueChainlistFileDeletions(project.id, 'forms', [photoUrl(name)]);
 
         await drainFileDeletions();
         expect(deleted).toContain(key);

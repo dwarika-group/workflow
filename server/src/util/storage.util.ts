@@ -8,17 +8,21 @@ import { enqueueFileDeletions } from 'util/fileDeletionQueue.util';
 import type { StoredFile } from 'util/file.util';
 
 type UploadedFile = Express.Multer.File;
+type ChainlistCategory = 'forms' | 'steps';
 type ChainlistFileType = 'photo' | 'document';
-type ChainlistCategory = 'form' | 'task';
 
 const CHAINLISTS_DIR = path.join(__dirname, '../../uploads/chainlists');
 
 const CHAINLIST_TYPE_FOLDER: Record<ChainlistFileType, string> = { photo: 'photos', document: 'documents' };
-const CHAINLIST_CATEGORY_FOLDER: Record<ChainlistCategory, string> = { form: 'forms', task: 'tasks' };
 const CHAINLIST_CONTENT_TYPE: Record<ChainlistFileType, string> = { photo: 'image/webp', document: 'application/pdf' };
 
-const chainlistFile = (category: ChainlistCategory, type: ChainlistFileType, filename: string): StoredFile => {
-    const folder = `${CHAINLIST_CATEGORY_FOLDER[category]}/${CHAINLIST_TYPE_FOLDER[type]}`;
+const chainlistFile = (
+    projectId: string,
+    category: ChainlistCategory,
+    type: ChainlistFileType,
+    filename: string,
+): StoredFile => {
+    const folder = `${projectId}/${category}/${CHAINLIST_TYPE_FOLDER[type]}`;
     return {
         key: `chainlists/${folder}/${filename}`,
         path: path.join(CHAINLISTS_DIR, folder, filename),
@@ -69,49 +73,75 @@ const generateChainlistFilename = (ext: string): string => {
     return `${random}${millis}.${ext}`;
 };
 
-export const uploadChainlistFile = async (
+const uploadChainlistFile = async (
     file: UploadedFile,
+    projectId: string,
     category: ChainlistCategory,
     type: ChainlistFileType,
 ): Promise<ChainlistFileResult> => {
     const isDocument = type === 'document';
     const processed = isDocument ? await compressPdf(file.buffer) : await processChainlistPhoto(file.buffer);
     const filename = generateChainlistFilename(isDocument ? 'pdf' : 'webp');
-    await putStoredFile(chainlistFile(category, type, filename), processed);
+    await putStoredFile(chainlistFile(projectId, category, type, filename), processed);
     return { filename };
 };
 
+export const uploadChainlistFiles = async (
+    files: UploadedFile[],
+    projectId: string,
+    category: ChainlistCategory,
+    type: ChainlistFileType,
+): Promise<string[]> => {
+    const uploads = await Promise.allSettled(files.map((file) => uploadChainlistFile(file, projectId, category, type)));
+    const references = uploads.flatMap((upload) =>
+        upload.status === 'fulfilled' ? [chainlistFileReference(type, upload.value.filename)] : [],
+    );
+    const failure = uploads.find((upload) => upload.status === 'rejected');
+    if (failure) {
+        await queueChainlistFileDeletions(projectId, category, references);
+        throw failure.reason;
+    }
+    return references;
+};
+
 export const copyChainlistFile = async (
+    projectId: string,
     category: ChainlistCategory,
     type: ChainlistFileType,
     sourceFilename: string,
     destination: ChainlistCategory = category,
 ): Promise<ChainlistFileResult> => {
     const filename = generateChainlistFilename(type === 'document' ? 'pdf' : 'webp');
-    await copyStoredFile(chainlistFile(category, type, sourceFilename), chainlistFile(destination, type, filename));
+    await copyStoredFile(
+        resolveChainlistFile(projectId, category, type, sourceFilename),
+        chainlistFile(projectId, destination, type, filename),
+    );
     return { filename };
 };
 
-export const buildFormAttachmentShowUrl = (
-    projectId: string,
-    blueprintId: string,
-    type: ChainlistFileType,
-    filename: string,
-): string => `/api/v1/chainlists/projects/${projectId}/blueprints/${blueprintId}/form/uploads/${type}/${filename}/show`;
+const CHAINLIST_FILENAME = { photo: /^\d{26}\.webp$/, document: /^\d{26}\.pdf$/ };
 
-const CHAINLIST_FILENAME = /^\d{26}\.(webp|pdf)$/;
+export const chainlistFileReference = (type: ChainlistFileType, filename: string): string =>
+    `${CHAINLIST_TYPE_FOLDER[type]}/${filename}`;
+
+export const normalizeChainlistFileReference = (type: ChainlistFileType, value: string): string | null => {
+    const filename = chainlistFilenameOrNull(value);
+    return filename && CHAINLIST_FILENAME[type].test(filename) ? chainlistFileReference(type, filename) : null;
+};
 
 export const resolveChainlistFile = (
+    projectId: string,
     category: ChainlistCategory,
     type: ChainlistFileType,
     filename: string,
 ): StoredFile => {
-    if (!CHAINLIST_FILENAME.test(filename)) throw err('File could not be found.', 404);
-    return chainlistFile(category, type, filename);
+    if (!/^[a-z0-9_-]+$/i.test(projectId) || !CHAINLIST_FILENAME[type].test(filename))
+        throw err('File could not be found.', 404);
+    return chainlistFile(projectId, category, type, filename);
 };
 
 export const parseChainlistFilename = (url: string): string => {
-    const match = url.match(/([^/]+\.(?:webp|pdf))(?:\/show)?(?:\?.*)?$/);
+    const match = url.match(/([^/]+\.(?:webp|pdf))(?:\/show)?(?:[?#].*)?$/);
     if (!match) throw new Error('Provided file URL is invalid.');
     return match[1]!;
 };
@@ -127,25 +157,33 @@ export const chainlistFilenameOrNull = (url: string): string | null => {
     }
 };
 
-export const queueChainlistFileDeletions = (category: ChainlistCategory, urls: string[]): Promise<void> =>
+export const queueChainlistFileDeletions = (
+    projectId: string,
+    category: ChainlistCategory,
+    urls: string[],
+): Promise<void> =>
     enqueueFileDeletions(
         [...new Set(urls)].flatMap((url) => {
             const filename = chainlistFilenameOrNull(url);
-            if (!filename) {
-                logger.warn(`[Storage] Could not queue an invalid ${category} attachment URL.`);
+            if (!filename || !/^\d{26}\.(webp|pdf)$/.test(filename)) {
+                logger.warn(`[Storage] Could not queue an invalid Chainlists attachment reference.`);
                 return [];
             }
             const type = filename.endsWith('.pdf') ? 'document' : 'photo';
             return [
-                { ...chainlistFile(category, type, filename), ...(category === 'form' && { formFilename: filename }) },
+                {
+                    ...chainlistFile(projectId, category, type, filename),
+                    ...(category === 'forms' && { formFilename: filename, projectId }),
+                },
             ];
         }),
     );
 
-export const copyChainlistFileByUrl = async (category: ChainlistCategory, url: string): Promise<string> => {
+export const copyChainlistFileByUrl = async (projectId: string, url: string): Promise<string> => {
     const sourceFilename = parseChainlistFilename(url);
-    const { filename } = await copyChainlistFile(category, chainlistFileTypeFromUrl(url), sourceFilename);
-    return url.replace(sourceFilename, filename);
+    const type = chainlistFileTypeFromUrl(url);
+    const { filename } = await copyChainlistFile(projectId, 'forms', type, sourceFilename);
+    return chainlistFileReference(type, filename);
 };
 
 export const formAttachmentUrls = (formData: unknown): string[] =>

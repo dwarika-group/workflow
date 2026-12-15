@@ -20,6 +20,7 @@ const rotatedSerialSx = {
 } as const;
 
 export default memo(function RowStartCard({
+    projectId,
     row_id: rowId,
     serial_number: serialNumber,
     fields,
@@ -31,6 +32,7 @@ export default memo(function RowStartCard({
 }: RowStartCardProps) {
     const { fieldsScrollProps } = useFieldsScroll();
     const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
+        projectId,
         rowId,
         fields,
         onDeleteFormPhoto,

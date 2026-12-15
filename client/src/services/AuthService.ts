@@ -1,3 +1,4 @@
+import { employeeAttachmentUrl } from 'utils/attachmentUrl';
 import {
     apiCall,
     apiInterceptor,
@@ -46,7 +47,7 @@ function mapUser(data: {
         phone: data.phone,
         phone_code: data.phone_code,
         designation: data.designation,
-        avatar_url: data.avatar_url ?? undefined,
+        avatar_url: employeeAttachmentUrl(data.id, 'avatar', data.avatar_url),
         activity: data.activity,
         note: data.note,
         is_owner: data.is_owner ?? false,

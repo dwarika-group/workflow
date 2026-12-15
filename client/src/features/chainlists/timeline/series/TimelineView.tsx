@@ -203,6 +203,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                     <ProgressiveRow rowKey={row.id} index={index} total={rowUnits}>
                         <RowGate unit={START_UNIT} fallback={<FutureCard cardWidth="100%" />}>
                             <RowStartCard
+                                projectId={selectedProjectId!}
                                 row_id={row.id}
                                 serial_number={row.serial_number}
                                 fields={row.form_data}
@@ -224,6 +225,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         ),
         [
             bindItem,
+            selectedProjectId,
             startCardFieldsWidth,
             canWrite,
             deleteFormPhoto,
@@ -241,6 +243,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                 <Box sx={{ pb: APP_SPACING.xs }}>
                     <ProgressiveRow rowKey={row.id} index={index} total={rowUnits}>
                         <ProjectTaskRow
+                            projectId={selectedProjectId!}
                             row={row}
                             steps={steps}
                             canWrite={canWrite}
@@ -264,6 +267,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         ),
         [
             bindItem,
+            selectedProjectId,
             steps,
             rowUnits,
             canWrite,

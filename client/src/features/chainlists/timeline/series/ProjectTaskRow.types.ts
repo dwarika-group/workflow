@@ -18,6 +18,7 @@ export interface StepFormDialogTarget {
 }
 
 export interface ProjectTaskRowProps {
+    projectId: string;
     row: TaskRow;
     steps: ChainlistStep[];
     canWrite: boolean;

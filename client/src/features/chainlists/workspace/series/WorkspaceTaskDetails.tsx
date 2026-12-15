@@ -85,6 +85,7 @@ export default function WorkspaceTaskDetails({
     const uploadEnabled = task.setting_file_upload !== 'DISABLED';
     const compactStatus = isCompact && uploadEnabled;
     const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
+        projectId: task.project_id,
         rowId: task.row_id,
         fields: task.form_data,
         onDeleteFormPhoto: canWrite ? onDeleteFormPhoto : undefined,
@@ -108,6 +109,7 @@ export default function WorkspaceTaskDetails({
         handleFilesSelected,
         openPreview: openStepPreview,
     } = useTaskAttachmentsViewModel({
+        projectId: task.project_id,
         taskId: task.id,
         attachments: task.attachments,
         onUpload: onUploadFiles,

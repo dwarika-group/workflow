@@ -1,3 +1,4 @@
+import { chainlistAttachmentUrl } from 'utils/attachmentUrl';
 import type { StagedFormFiles } from 'components/Dialog/FormSubmitDialog/FormSubmitDialog.types';
 import {
     beginChainlistAction,
@@ -364,7 +365,10 @@ export function useTimelineViewModel({
                     for (const b of blueprints) {
                         if (b.pagination.has_next) void cacheTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
                         else void reconcileCachedTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
-                        primeFileCache(b.rows.flatMap(collectRowFileUrls), ownerId);
+                        primeFileCache(
+                            b.rows.flatMap((row) => collectRowFileUrls(projectId, row)),
+                            ownerId,
+                        );
                     }
                 }
             })
@@ -395,7 +399,10 @@ export function useTimelineViewModel({
                     for (const b of blueprints) {
                         if (b.pagination.has_next) void cacheTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
                         else void reconcileCachedTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
-                        primeFileCache(b.rows.flatMap(collectRowFileUrls), ownerId);
+                        primeFileCache(
+                            b.rows.flatMap((row) => collectRowFileUrls(projectId, row)),
+                            ownerId,
+                        );
                     }
                 }
             })
@@ -452,7 +459,11 @@ export function useTimelineViewModel({
             if (searchQuery) setSearchResults((prev) => (prev ? { ...prev, [blueprintId]: merged } : prev));
             else {
                 setRowsByProject((prev) => ({ ...prev, [projectId]: { ...prev[projectId], [blueprintId]: merged } }));
-                if (ownerId) primeFileCache(result.rows.flatMap(collectRowFileUrls), ownerId);
+                if (ownerId)
+                    primeFileCache(
+                        result.rows.flatMap((row) => collectRowFileUrls(projectId, row)),
+                        ownerId,
+                    );
             }
         } catch (error) {
             enqueue({ message: failureMessage(error, 'Failed to load more rows') });
@@ -522,7 +533,7 @@ export function useTimelineViewModel({
                 }
                 if (ownerIdRef.current) {
                     void cacheTimelineRow(ownerIdRef.current, project_id, blueprint_id, row);
-                    primeFileCache(collectRowFileUrls(row), ownerIdRef.current);
+                    primeFileCache(collectRowFileUrls(project_id, row), ownerIdRef.current);
                 }
             },
 
@@ -571,7 +582,11 @@ export function useTimelineViewModel({
                     const ownerId = ownerIdRef.current;
                     for (const { blueprintId, previous, row } of touched) {
                         void cacheTimelineRow(ownerId, project_id, blueprintId, row);
-                        syncFileCache(collectRowFileUrls(previous), collectRowFileUrls(row), ownerId);
+                        syncFileCache(
+                            collectRowFileUrls(project_id, previous),
+                            collectRowFileUrls(project_id, row),
+                            ownerId,
+                        );
                     }
                 }
             },
@@ -685,8 +700,8 @@ export function useTimelineViewModel({
                 if (ownerIdRef.current) {
                     void cacheTimelineRow(ownerIdRef.current, project_id, blueprint_id, row);
                     syncFileCache(
-                        previousRow && collectRowFileUrls(previousRow),
-                        collectRowFileUrls(row),
+                        previousRow && collectRowFileUrls(project_id, previousRow),
+                        collectRowFileUrls(project_id, row),
                         ownerIdRef.current,
                     );
                 }
@@ -718,7 +733,7 @@ export function useTimelineViewModel({
                 }
                 if (ownerIdRef.current) {
                     void removeCachedTimelineRow(ownerIdRef.current, id);
-                    if (removedRow) syncFileCache(collectRowFileUrls(removedRow), [], ownerIdRef.current);
+                    if (removedRow) syncFileCache(collectRowFileUrls(project_id, removedRow), [], ownerIdRef.current);
                 }
             },
         },
@@ -778,7 +793,7 @@ export function useTimelineViewModel({
                 }
             }
         }
-        return withoutRemovedRowFiles(sortTimelineRows(shown, filters.order), removedFiles);
+        return withoutRemovedRowFiles(sortTimelineRows(shown, filters.order), removedFiles, selectedProject?.id ?? '');
     }, [
         activeBucket,
         filters.order,
@@ -1392,7 +1407,7 @@ export function useTimelineViewModel({
             queueFileRemoval({
                 ownerId: ownerIdRef.current,
                 targetId: taskId,
-                url,
+                url: chainlistAttachmentUrl(projectId, 'steps', url),
                 type: target.type,
                 remove: () =>
                     ChainlistService.removeTaskAttachment(projectId, taskId, target.type, url, ownerIdRef.current),
@@ -1415,7 +1430,7 @@ export function useTimelineViewModel({
             queueFileRemoval({
                 ownerId: ownerIdRef.current,
                 targetId: rowId,
-                url,
+                url: chainlistAttachmentUrl(projectId, 'forms', url),
                 type,
                 remove: () =>
                     ChainlistService.removeFormAttachment(projectId, blueprintId, type, url, ownerIdRef.current),

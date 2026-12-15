@@ -1,3 +1,4 @@
+import { chainlistAttachmentUrl } from 'utils/attachmentUrl';
 import { useMemo, useState } from 'react';
 import { usePreviewSource } from 'providers/PreviewProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -9,6 +10,7 @@ import { failureMessage } from 'services/apiClient';
 const MAX_STEP_FILES = 10;
 
 interface UseTaskAttachmentsArgs {
+    projectId: string;
     taskId: string;
     attachments: TaskAttachment[];
     onUpload: (taskId: string, files: File[]) => Promise<void>;
@@ -18,15 +20,20 @@ interface UseTaskAttachmentsArgs {
 
 const fileAttachmentsOf = (attachments: TaskAttachment[]) => attachments.filter((a) => a.type !== 'location');
 
-const buildPreviewFiles = (attachments: TaskAttachment[]): PreviewFile[] => {
+const buildPreviewFiles = (projectId: string, attachments: TaskAttachment[]) => {
     const location = attachments.find((a) => a.type === 'location');
     return [
         ...(location ? [{ location: { lat: location.lat, lng: location.lng }, label: 'Location' }] : []),
-        ...fileAttachmentsOf(attachments).map((a, i) => ({ url: a.url, type: a.type, label: `File ${i + 1}` })),
+        ...fileAttachmentsOf(attachments).map((a, i) => ({
+            url: chainlistAttachmentUrl(projectId, 'steps', a.url),
+            type: a.type,
+            label: `File ${i + 1}`,
+        })),
     ];
 };
 
 export function useTaskAttachmentsViewModel({
+    projectId,
     taskId,
     attachments,
     onUpload,
@@ -39,9 +46,16 @@ export function useTaskAttachmentsViewModel({
 
     const fileCount = fileAttachmentsOf(attachments).length;
     const atMax = fileCount >= MAX_STEP_FILES;
-    const previewFiles = useMemo(() => buildPreviewFiles(attachments), [attachments]);
+    const previewFiles = useMemo(() => buildPreviewFiles(projectId, attachments), [projectId, attachments]);
     const openPreviewDialog = usePreviewSource(taskFilesPreviewKey(taskId), previewFiles, {
-        onRemove: onDeleteAttachment && ((file: PreviewFile) => onDeleteAttachment(taskId, file.url ?? '')),
+        onRemove:
+            onDeleteAttachment &&
+            ((file: PreviewFile) => {
+                const attachment = fileAttachmentsOf(attachments).find(
+                    ({ url }) => chainlistAttachmentUrl(projectId, 'steps', url) === file.url,
+                );
+                if (attachment) onDeleteAttachment(taskId, attachment.url);
+            }),
         removeDisabled,
     });
 

@@ -9,7 +9,7 @@ kill_timeout = 30
 
 [deploy]
   strategy = 'bluegreen'
-  release_command = 'npm run db:deploy'
+  release_command = 'npm run release'
 
 [deploy.release_command_vm]
   size = 'shared-cpu-1x'

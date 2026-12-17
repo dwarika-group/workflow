@@ -23,7 +23,7 @@ const linkPayload = (targetId: string, extra: Record<string, unknown> = {}) =>
         link_blueprint_id: targetId,
         setting_async_mode: false,
         setting_independent_form: true,
-        formula_data: null,
+        formula_data: [],
         ...extra,
     }) as never;
 
@@ -82,7 +82,7 @@ describe('independent form link steps run as async', () => {
                         link_index: 1,
                         setting_async_mode: false,
                         setting_independent_form: true,
-                        formula_data: null,
+                        formula_data: [],
                     },
                 ],
             },

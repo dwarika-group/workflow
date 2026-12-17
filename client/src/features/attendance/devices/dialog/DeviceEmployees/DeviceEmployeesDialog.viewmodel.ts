@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useOptionalAuthContext } from 'providers/AuthProvider';
 import { useToastContext } from 'providers/ToastProvider';
-import { getProtectedFileUrl } from 'hooks/useProtectedFile';
+import { getProtectedFileUrl, isProtectedPath } from 'hooks/useProtectedFile';
 import type { Employee } from 'providers/EmployeeProvider';
 import { useContentDialogRows } from 'components';
 import { BLE_SERVICE_UUID, BLE_RX_UUID, BLE_TX_UUID } from './DeviceEmployeesDialog.model';
@@ -173,7 +173,7 @@ export function useDeviceEmployeesDialogViewModel({
         let cancelled = false;
         for (const emp of matched) {
             const url = emp.avatar_url;
-            if (!url || !url.startsWith('/uploads/') || avatarSrcs[url]) continue;
+            if (!url || !isProtectedPath(url) || avatarSrcs[url]) continue;
             getProtectedFileUrl(url, ownerId).then((objectUrl) => {
                 if (cancelled || !objectUrl) return;
                 setAvatarSrcs((prev) => ({ ...prev, [url]: objectUrl }));

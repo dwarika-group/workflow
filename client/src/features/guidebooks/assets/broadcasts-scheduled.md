@@ -2,10 +2,10 @@
 
 The Broadcasts section has two tabs: **Scheduled** and **Sent**.
 
-| Tab | What it shows |
-| --- | --- |
+| Tab           | What it shows                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Scheduled** | Messages waiting for their scheduled time or for the Undo countdown to end. Repeating messages wait here until they go out for the first time. |
-| **Sent** | Messages that have gone out. A repeating message stays here after its first send until you stop it (3.4). |
+| **Sent**      | Messages that have gone out. A repeating message stays here after its first send until you stop it (3.4).                                      |
 
 The list waits for current data on first load, so old or duplicate cards do not appear briefly. The list includes broadcasts from any year. Use search to find a particular year (Chapter 4). The Scheduled tab shows a badge when the list contains broadcasts waiting to go out.
 
@@ -23,18 +23,18 @@ Each card shows:
 - It reads **Sending soon** while a send-right-away broadcast is still in its undo window.
 - Hover over it to see which timezone the time is in.
 
-**The recipients chip** reads **Everyone** or a count such as *3 recipients*. A repeating broadcast also shows its frequency, such as **Weekly**.
+**The recipients chip** reads **Everyone** or a count such as _3 recipients_. A repeating broadcast also shows its frequency, such as **Weekly**.
 
 Use **Preview** (3.1) to read the full message.
 
-The lists update live. When anyone writes, sends, withdraws or discontinues a broadcast, your screen changes without a refresh. An empty tab reads **Nothing here yet**. With write access, it also says *Tap + to create a broadcast*.
+The lists update live. When anyone writes, sends, withdraws or discontinues a broadcast, your screen changes without a refresh. An empty tab reads **Nothing here yet**. With write access, it also says _Tap + to create a broadcast_.
 
 Who can do what:
 
-| Action | Access needed |
-| --- | --- |
-| View both tabs, search, preview any message | Read access |
-| Write, resend, withdraw or discontinue a broadcast | Write access |
+| Action                                             | Access needed |
+| -------------------------------------------------- | ------------- |
+| View both tabs, search, preview any message        | Read access   |
+| Write, resend, withdraw or discontinue a broadcast | Write access  |
 
 Everyone with access to Broadcasts sees every broadcast in the list, not only the ones they wrote or received. Anyone with write access can withdraw or discontinue any of them.
 
@@ -79,11 +79,11 @@ Type the broadcast text in the **Message** field.
 
 By default, a broadcast is sent as soon as the undo window closes. To send it at a set time in the future, turn on **Schedule for Later**. Three more fields appear.
 
-| Field | Notes |
-| --- | --- |
+| Field     | Notes                                                                   |
+| --------- | ----------------------------------------------------------------------- |
 | Frequency | Shows **Once** and stays locked unless **Repeat Schedule** is on (2.4). |
-| Date | Today or later. It cannot be more than 11 months ahead. |
-| Time | One slot per hour (00:00 to 23:00), labeled with the app's timezone. |
+| Date      | Today or later. It cannot be more than 11 months ahead.                 |
+| Time      | One slot per hour (00:00 to 23:00), labeled with the app's timezone.    |
 
 Default values:
 
@@ -114,15 +114,15 @@ Turning it on also:
 - switches **Schedule for Later** on and locks it, because a repeating broadcast always needs a first send date and time;
 - unlocks the **Frequency** field next to **Date** and **Time**. The default is **Daily**.
 
-| Option | Meaning |
-| --- | --- |
-| Daily | Once every day |
-| Weekly | Once every week |
-| Fortnightly | Once every two weeks |
-| Monthly | Once every month |
-| Quarterly | Once every three months |
-| Semiannually | Once every six months |
-| Annually | Once every year |
+| Option       | Meaning                 |
+| ------------ | ----------------------- |
+| Daily        | Once every day          |
+| Weekly       | Once every week         |
+| Fortnightly  | Once every two weeks    |
+| Monthly      | Once every month        |
+| Quarterly    | Once every three months |
+| Semiannually | Once every six months   |
+| Annually     | Once every year         |
 
 How repeats work:
 
@@ -150,7 +150,7 @@ Turn on **Send to family members** to also message each recipient's family membe
 
 ## 2.6 Submitting
 
-After you tap **Save**, a **30-second undo window** opens with the notice *Broadcast will be scheduled*.
+After you tap **Save**, a **30-second undo window** opens with the notice _Broadcast will be scheduled_.
 
 During the window:
 
@@ -163,10 +163,10 @@ During the window:
 
 When the window closes, the broadcast is submitted:
 
-| Type | What happens |
-| --- | --- |
-| Send right away | It goes out at once and moves to the Sent tab. |
-| Scheduled | It waits in the Scheduled tab until its hour (2.3). |
+| Type            | What happens                                        |
+| --------------- | --------------------------------------------------- |
+| Send right away | It goes out at once and moves to the Sent tab.      |
+| Scheduled       | It waits in the Scheduled tab until its hour (2.3). |
 
 If the server turns it down at that point, for example because the scheduled time has passed, the card disappears and an error message appears. The form reopens with your entries so you can fix them.
 
@@ -202,8 +202,8 @@ Tap **Close** to leave it. Preview works on both tabs with read access.
 Use **Withdraw** to cancel a scheduled broadcast before it is sent.
 
 1. Open the options menu on the scheduled broadcast and select **Withdraw**.
-2. Confirm with **Yes** in the *Confirm action* dialog.
-3. A **30-second undo window** opens with the notice *Broadcast will be withdrawn*. Tap **Undo** to bring the card back.
+2. Confirm with **Yes** in the _Confirm action_ dialog.
+3. A **30-second undo window** opens with the notice _Broadcast will be withdrawn_. Tap **Undo** to bring the card back.
 4. When the window closes, the broadcast is removed for everyone, for good.
 
 If it cannot be withdrawn, the card returns and the reason is shown. For example, it may have gone out during the undo window, or someone else may have withdrawn it already.
@@ -217,12 +217,12 @@ Broadcasts cannot be edited. To change a scheduled broadcast, withdraw it and wr
 
 ## 3.4 Discontinue
 
-A repeating broadcast shows **Discontinue** in its options menu instead of Withdraw. Confirm with **Yes** in the dialog (*Do you really want to discontinue this rule?*).
+A repeating broadcast shows **Discontinue** in its options menu instead of Withdraw. Confirm with **Yes** in the dialog (_Do you really want to discontinue this rule?_).
 
-| If the broadcast | What happens |
-| --- | --- |
-| Was already sent at least once | A **30-second undo window** opens with the notice *Broadcast will be discontinued*. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
-| Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the *Broadcast will be withdrawn* notice. |
+| If the broadcast                             | What happens                                                                                                                                                                                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Was already sent at least once               | A **30-second undo window** opens with the notice _Broadcast will be discontinued_. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
+| Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the _Broadcast will be withdrawn_ notice.                                                                                                                             |
 
 # Chapter 4 — Searching and Sorting
 

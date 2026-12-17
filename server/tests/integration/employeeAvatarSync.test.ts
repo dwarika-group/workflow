@@ -6,10 +6,12 @@ import { prisma } from 'config/database.config';
 import { iUpdate } from 'modules/employees/employees.validation';
 import type { UpdateBody } from 'modules/employees/employees.types';
 import {
+    read,
     updateEmployee,
-    uploadEmployeeAttachment,
-    removeEmployeeAttachment,
+    uploadEmployeeRecordFile,
+    removeEmployeeRecordFile,
 } from 'modules/employees/employees.service';
+import { drainFileDeletions } from '../drainFileDeletions';
 
 const EMPLOYEES_DIR = path.join(__dirname, '../../uploads/employees');
 
@@ -22,7 +24,7 @@ afterEach(async () => {
     }
 });
 
-const createEmployee = async (avatarUrl: string | null = null) => {
+const createEmployee = async (avatarName: string | null = null) => {
     const rnd = Date.now().toString(36);
     const employee = await prisma.employee.create({
         data: {
@@ -38,7 +40,16 @@ const createEmployee = async (avatarUrl: string | null = null) => {
             qualification: 'BACHELORS',
             department: 'Engineering',
             blood_group: 'A_POS',
-            avatar_url: avatarUrl,
+            ...(avatarName
+                ? {
+                      records: {
+                          create: [
+                              { type: 'PHOTO', name: 'Avatar', data: avatarName },
+                              { type: 'PHOTO', name: 'Photo', data: avatarName },
+                          ],
+                      },
+                  }
+                : {}),
         },
         select: { id: true },
     });
@@ -46,8 +57,24 @@ const createEmployee = async (avatarUrl: string | null = null) => {
     return employee.id;
 };
 
-const readAvatarUrl = async (id: string) =>
-    (await prisma.employee.findUniqueOrThrow({ where: { id }, select: { avatar_url: true } })).avatar_url;
+const readAvatarName = async (id: string) => {
+    const rows = await prisma.employeeRecord.findMany({
+        where: { employee_id: id, type: 'PHOTO' },
+        select: { name: true, data: true },
+        orderBy: { name: 'asc' },
+    });
+    if (rows.length === 0) return null;
+    expect(rows.map((row) => row.name)).toEqual(['Avatar', 'Photo']);
+    expect(rows[0]!.data).toBe(rows[1]!.data);
+    return rows[0]!.data;
+};
+
+const pdfFile = () =>
+    ({
+        buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+        mimetype: 'application/pdf',
+        originalname: 'record.pdf',
+    }) as Express.Multer.File;
 
 const photoFile = async () =>
     ({
@@ -60,27 +87,131 @@ const photoFile = async () =>
 
 describe('employee photo sync', () => {
     it('keeps the stored photo when an update sends a photo address', async () => {
-        const storedUrl = '/api/v1/employees/kept/upload/avatar/00000000000000000000000001.webp/show';
-        const id = await createEmployee(storedUrl);
+        const storedName = '00000000000000000000000001.webp';
+        const id = await createEmployee(storedName);
 
         const body = iUpdate.schema.parse({ designation: 'Photo Sync Tester', avatar_url: 'blob:http://localhost/x' });
         expect(body).not.toHaveProperty('avatar_url');
 
         const { socketEmployee } = await updateEmployee(id, body as UpdateBody, true);
         expect(socketEmployee).toMatchObject({ id, designation: 'Photo Sync Tester' });
-        expect(socketEmployee).not.toHaveProperty('avatar_url');
-        expect(await readAvatarUrl(id)).toBe(storedUrl);
+        expect(socketEmployee).not.toHaveProperty('avatar');
+        expect(socketEmployee).not.toHaveProperty('photo');
+        expect(await readAvatarName(id)).toBe(storedName);
     });
 
-    it('sends the new photo address on upload and an empty one on removal', async () => {
+    it('sends the new photo name on upload and null on removal', async () => {
         const id = await createEmployee();
 
-        const uploaded = await uploadEmployeeAttachment(id, await photoFile(), 'avatar');
-        expect(uploaded.socketEmployee).toMatchObject({ id, avatar_url: uploaded.url });
-        expect(await readAvatarUrl(id)).toBe(uploaded.url);
+        const uploaded = await uploadEmployeeRecordFile(id, 'photo', await photoFile(), null);
+        expect(uploaded.name).toMatch(/^\d{26}\.webp$/);
+        expect(uploaded.socketEmployee).toMatchObject({ id, avatar: uploaded.name, photo: uploaded.name });
+        expect(await readAvatarName(id)).toBe(uploaded.name);
+        expect(fs.existsSync(path.join(EMPLOYEES_DIR, id, 'avatar', uploaded.name))).toBe(true);
+        expect(fs.existsSync(path.join(EMPLOYEES_DIR, id, 'photo', uploaded.name))).toBe(true);
 
-        const removed = await removeEmployeeAttachment(id, 'avatar');
-        expect(removed.socketEmployee).toMatchObject({ id, avatar_url: null });
-        expect(await readAvatarUrl(id)).toBeNull();
+        const replaced = await uploadEmployeeRecordFile(id, 'photo', await photoFile(), uploaded.name);
+        expect(await readAvatarName(id)).toBe(replaced.name);
+        await drainFileDeletions();
+        expect(fs.existsSync(path.join(EMPLOYEES_DIR, id, 'avatar', uploaded.name))).toBe(false);
+        expect(fs.existsSync(path.join(EMPLOYEES_DIR, id, 'photo', uploaded.name))).toBe(false);
+
+        const removed = await removeEmployeeRecordFile(id, 'photo', replaced.name);
+        expect(removed.socketEmployee).toMatchObject({ id, avatar: null, photo: null });
+        expect(await readAvatarName(id)).toBeNull();
+    });
+
+    it('keeps a newer photo when a stale removal arrives', async () => {
+        const id = await createEmployee('00000000000000000000000001.webp');
+        const current = await uploadEmployeeRecordFile(
+            id,
+            'photo',
+            await photoFile(),
+            '00000000000000000000000001.webp',
+        );
+
+        const stale = await removeEmployeeRecordFile(id, 'photo', '00000000000000000000000001.webp');
+        expect(stale.socketEmployee).toMatchObject({ id, avatar: current.name, photo: current.name });
+        expect(await readAvatarName(id)).toBe(current.name);
+    });
+
+    it('keeps the photo record apart from the document records', async () => {
+        const id = await createEmployee('00000000000000000000000001.webp');
+
+        const { employee } = await updateEmployee(
+            id,
+            iUpdate.schema.parse({ records: [{ name: 'PAN Card', number: 'ABCDE1234F' }] }) as UpdateBody,
+            true,
+        );
+        expect(employee.avatar).toBe('00000000000000000000000001.webp');
+        expect(employee.photo).toBe('00000000000000000000000001.webp');
+        expect(employee.records).toEqual([
+            { id: expect.any(String), name: 'PAN Card', number: 'ABCDE1234F', url: null },
+        ]);
+
+        const recordId = employee.records[0]!.id;
+        const document = await uploadEmployeeRecordFile(id, 'document', pdfFile(), null, recordId);
+        expect(document.name).toMatch(/^\d{26}\.pdf$/);
+        expect(
+            (await prisma.employeeRecord.findUniqueOrThrow({ where: { id: recordId }, select: { data: true } })).data,
+        ).toBe(document.name);
+        expect((await read(id)).records).toEqual([
+            { id: recordId, name: 'PAN Card', number: 'ABCDE1234F', url: document.name },
+        ]);
+
+        await updateEmployee(id, iUpdate.schema.parse({ records: [] }) as UpdateBody, true);
+        expect(await readAvatarName(id)).toBe('00000000000000000000000001.webp');
+        expect(await prisma.employeeRecord.count({ where: { employee_id: id, type: 'DOCUMENT' } })).toBe(0);
+        expect(await prisma.employeeRecord.count({ where: { employee_id: id } })).toBe(2);
+    });
+
+    it('clears a document file by its name and ignores an unknown name', async () => {
+        const id = await createEmployee();
+        const { employee } = await updateEmployee(
+            id,
+            iUpdate.schema.parse({ records: [{ name: 'Aadhaar Card', number: '1234' }] }) as UpdateBody,
+            true,
+        );
+        const recordId = employee.records[0]!.id;
+        const { name } = await uploadEmployeeRecordFile(id, 'document', pdfFile(), null, recordId);
+
+        await removeEmployeeRecordFile(id, 'document', '99999999999999999999999999.pdf');
+        expect((await read(id)).records[0]?.url).toBe(name);
+
+        await removeEmployeeRecordFile(id, 'document', name);
+        expect((await read(id)).records[0]?.url).toBeNull();
+        await drainFileDeletions();
+        expect(fs.existsSync(path.join(EMPLOYEES_DIR, id, 'documents', name))).toBe(false);
+    });
+
+    it('refuses to replace a file that was already changed', async () => {
+        const id = await createEmployee('00000000000000000000000001.webp');
+        await expect(uploadEmployeeRecordFile(id, 'photo', await photoFile(), null)).rejects.toMatchObject({
+            code: 409,
+        });
+        await expect(
+            uploadEmployeeRecordFile(id, 'photo', await photoFile(), '00000000000000000000000002.webp'),
+        ).rejects.toMatchObject({ code: 409 });
+        expect(await readAvatarName(id)).toBe('00000000000000000000000001.webp');
+
+        const { employee } = await updateEmployee(
+            id,
+            iUpdate.schema.parse({ records: [{ name: 'PAN Card', number: 'ABCDE1234F' }] }) as UpdateBody,
+            true,
+        );
+        const recordId = employee.records[0]!.id;
+        const { name } = await uploadEmployeeRecordFile(id, 'document', pdfFile(), null, recordId);
+        await expect(uploadEmployeeRecordFile(id, 'document', pdfFile(), null, recordId)).rejects.toMatchObject({
+            code: 409,
+        });
+        const next = await uploadEmployeeRecordFile(id, 'document', pdfFile(), name, recordId);
+        expect((await read(id)).records[0]?.url).toBe(next.name);
+        await drainFileDeletions();
+        expect(fs.readdirSync(path.join(EMPLOYEES_DIR, id, 'documents'))).toEqual([next.name]);
+    });
+
+    it('refuses a document upload without a record', async () => {
+        const id = await createEmployee();
+        await expect(uploadEmployeeRecordFile(id, 'document', pdfFile(), null)).rejects.toMatchObject({ code: 404 });
     });
 });

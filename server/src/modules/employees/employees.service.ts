@@ -27,7 +27,8 @@ import { invalidateSchedule } from 'util/office.util';
 import { invalidateEmployeeSummary } from 'modules/attendance/records/records.service';
 import { invalidateLeaderboardEmployees } from 'modules/performance/leaderboard/leaderboard.service';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
-import type { RecordEntry } from './employees.record';
+import type { EmployeeFileType, RecordEntry } from './employees.record';
+import { imageNames, documentRecords } from './employees.record';
 import type { MemberEntry } from './employees.member';
 import type { AddressEntry } from './employees.address';
 import type { AccountEntry } from './employees.account';
@@ -38,7 +39,6 @@ import type {
     UpdateBody,
     CheckBody,
     SearchQuery,
-    AttachmentType,
     ShapedEmployee,
     EmployeeListResult,
     CheckResult,
@@ -57,25 +57,26 @@ import {
     createEmployeeRow,
     deactivateEmployeeRow,
     findAllForList,
-    findAvatarUrl,
     findRegistryByIds,
     findByIdsForSearch,
     findConflicts,
     findDetailById,
-    findEmployeeRecord,
-    findEmployeeRecordsList,
+    findDocumentRecord,
+    findDocumentRecordsList,
+    findDocumentRecordsForShape,
     findForRestoreCheck,
     findForSearch,
     findForUpdateCheck,
     countOtherOwners,
     restoreEmployeeRow,
-    updateAvatarNullRow,
-    updateAvatarUrlRow,
+    replacePhotoRecords,
+    removePhotoRecords,
     updateEmployeeDetail,
-    setEmployeeRecordUrl,
+    setDocumentRecordFile,
+    clearDocumentRecordFile,
     updateNoteRow,
 } from './employees.model';
-import { shapeEmployee, shapeListEmployee, shapeSocketEmployee, shapeSocketEmployeeWithAvatar } from './employees.view';
+import { shapeEmployee, shapeListEmployee, shapeSocketEmployee, shapeSocketEmployeeWithImages } from './employees.view';
 import { withLatestEmployeeActivity } from './employees.activity';
 import { matchesEmployeePresence, matchesEmployeeSearch, searchesEmployeePresence } from './employees.search';
 
@@ -109,13 +110,14 @@ const isNonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim(
 
 const nonEmptyRecord = (e: RecordEntry) => isNonEmpty(e.name);
 
-const buildRecordsWrite = (entries: RecordEntry[]) => {
-    const keepIds = entries.map((e) => e.id).filter((id): id is string => !!id);
+const buildRecordsWrite = (entries: RecordEntry[], documentIds: Set<string>) => {
+    const kept = entries.map((e) => (e.id && documentIds.has(e.id) ? e : { ...e, id: undefined }));
+    const keepIds = kept.map((e) => e.id).filter((id): id is string => !!id);
     return {
-        deleteMany: keepIds.length > 0 ? { id: { notIn: keepIds } } : {},
-        upsert: entries.map((e) => ({
+        deleteMany: { type: 'DOCUMENT' as const, ...(keepIds.length > 0 ? { id: { notIn: keepIds } } : {}) },
+        upsert: kept.map((e) => ({
             where: { id: e.id ?? '' },
-            create: { name: e.name, number: e.number },
+            create: { name: e.name, number: e.number, type: 'DOCUMENT' as const },
             update: { name: e.name, number: e.number },
         })),
     };
@@ -199,6 +201,7 @@ export const createEmployee = async (
     const recordCreates = asList<RecordEntry>(listRaw, 'records', nonEmptyRecord).map((e) => ({
         name: e.name,
         number: e.number,
+        type: 'DOCUMENT' as const,
     }));
     const memberCreates = asList<MemberEntry>(listRaw, 'members', nonEmptyMember);
     const addressCreates = asList<AddressEntry>(listRaw, 'addresses', nonEmptyAddress);
@@ -237,7 +240,12 @@ export const createEmployee = async (
             redis.del(REMINDER_EMPLOYEES_REVISION),
             invalidateLeaderboardEmployees(),
         ]);
-        return { employee: shapeEmployee(employee), socketEmployee: shapeSocketEmployee(employee) };
+        const shaped = shapeEmployee(employee);
+        return {
+            employee: shaped,
+            socketEmployee: shapeSocketEmployee(employee),
+            records: recordCreates.length > 0 ? shaped.records : null,
+        };
     } catch (e) {
         return throwIfDuplicate(e);
     }
@@ -299,12 +307,12 @@ export const updateEmployee = async (
     const recordsTouched = 'records' in listRaw;
     const recordsReplace = asList<RecordEntry>(listRaw, 'records', nonEmptyRecord);
     const keptRecordIds = new Set(recordsReplace.map((e) => e.id).filter((v): v is string => !!v));
-    const removedRecordUrls = recordsTouched
-        ? (await findEmployeeRecordsList(id))
-              .filter((r) => !keptRecordIds.has(r.id))
-              .map((r) => r.url)
-              .filter((url): url is string => !!url)
-        : [];
+    const documentRecordsBefore = recordsTouched ? await findDocumentRecordsList(id) : [];
+    const documentIds = new Set(documentRecordsBefore.map((r) => r.id));
+    const removedRecordNames = documentRecordsBefore
+        .filter((r) => !keptRecordIds.has(r.id))
+        .map((r) => r.data)
+        .filter((name): name is string => !!name);
     const membersTouched = 'members' in listRaw;
     const addressTouched = 'addresses' in listRaw;
     const accountTouched = 'accounts' in listRaw;
@@ -327,13 +335,13 @@ export const updateEmployee = async (
                       },
                   }
                 : {}),
-            ...(recordsTouched ? { records: buildRecordsWrite(recordsReplace) } : {}),
+            ...(recordsTouched ? { records: buildRecordsWrite(recordsReplace, documentIds) } : {}),
             ...(membersTouched ? { members: { deleteMany: {}, create: membersReplace } } : {}),
             ...(addressTouched ? { addresses: { deleteMany: {}, create: addressReplace } } : {}),
             ...(accountTouched ? { accounts: { deleteMany: {}, create: accountReplace } } : {}),
         } as Prisma.EmployeeUncheckedUpdateInput);
-        if (removedRecordUrls.length > 0) {
-            await queueEmployeeRecordFileDeletions(id, removedRecordUrls);
+        if (removedRecordNames.length > 0) {
+            await queueEmployeeRecordFileDeletions(id, removedRecordNames);
         }
         await Promise.all([
             invalidateEmployee(id),
@@ -358,7 +366,12 @@ export const updateEmployee = async (
             invalidateEmployeeSummary(id),
             invalidateAnalyze(id),
         ]);
-        return { employee: shapeEmployee(employee), socketEmployee: shapeSocketEmployee(employee) };
+        const shaped = shapeEmployee(employee);
+        return {
+            employee: shaped,
+            socketEmployee: shapeSocketEmployee(employee),
+            records: recordsTouched ? shaped.records : null,
+        };
     } catch (e) {
         return throwIfDuplicate(e);
     }
@@ -411,21 +424,32 @@ const invalidateAvatarCaches = (id: string) =>
         invalidateAnalyze(id),
     ]);
 
-const removeAvatar = async (id: string): Promise<SocketOnlyResult['socketEmployee']> => {
-    const existing = await findAvatarUrl(id);
-    const employee = await updateAvatarNullRow(id);
-    if (existing?.avatar_url) await queueAvatarDeletion(id, existing.avatar_url);
+const removePhoto = async (id: string, name: string): Promise<SocketOnlyResult> => {
+    const { employee, removed } = await removePhotoRecords(id, name);
+    if (removed) await queueAvatarDeletion(id, name);
     await invalidateAvatarCaches(id);
-    return shapeSocketEmployeeWithAvatar(employee);
+    return { socketEmployee: shapeSocketEmployeeWithImages(employee, imageNames(employee.records)), records: null };
 };
 
-const updateAvatar = async (id: string, file: Express.Multer.File): Promise<FileUploadResult> => {
-    const existing = await findAvatarUrl(id);
-    const url = await uploadAvatar(file, id);
-    const employee = await updateAvatarUrlRow(id, url);
-    if (existing?.avatar_url) await queueAvatarDeletion(id, existing.avatar_url);
+const uploadPhoto = async (
+    id: string,
+    file: Express.Multer.File,
+    current: string | null,
+): Promise<FileUploadResult> => {
+    const name = await uploadAvatar(file, id);
+    const replaced = await replacePhotoRecords(id, name, current);
+    if (!replaced) {
+        await queueAvatarDeletion(id, name);
+        throw err('Photo was already changed.', 409);
+    }
+    const { employee, previous } = replaced;
+    await Promise.all(previous.map((previousName) => queueAvatarDeletion(id, previousName)));
     await invalidateAvatarCaches(id);
-    return { url, socketEmployee: shapeSocketEmployeeWithAvatar(employee) };
+    return {
+        name,
+        socketEmployee: shapeSocketEmployeeWithImages(employee, { avatar: name, photo: name }),
+        records: null,
+    };
 };
 
 export const updateEmployeeNote = async (employeeId: string, content: string): Promise<void> => {
@@ -456,38 +480,52 @@ export const checkEmployee = async (fields: CheckBody, excludeId: string | null)
     return { conflicts };
 };
 
-export const uploadEmployeeRecordFile = async (
+const documentRecordsOf = async (employeeId: string) => documentRecords(await findDocumentRecordsForShape(employeeId));
+
+const uploadDocument = async (
     employeeId: string,
-    recordId: string,
+    recordId: string | undefined,
     file: Express.Multer.File,
+    current: string | null,
 ): Promise<FileUploadResult> => {
-    const record = await findEmployeeRecord(employeeId, recordId);
+    const record = recordId ? await findDocumentRecord(employeeId, recordId) : null;
     if (!record) throw err('Record could not be found.', 404);
-    const url = await saveEmployeeRecordFile(file, employeeId);
-    const employee = await setEmployeeRecordUrl(employeeId, recordId, url);
-    if (record.url) await queueEmployeeRecordFileDeletions(employeeId, [record.url]);
+    const name = await saveEmployeeRecordFile(file, employeeId);
+    const saved = await setDocumentRecordFile(employeeId, record.id, name, current);
+    if (saved.status !== 'saved') {
+        await queueEmployeeRecordFileDeletions(employeeId, [name]);
+        throw saved.status === 'stale' ? err('File was already changed.', 409) : err('Record could not be found.', 404);
+    }
+    const { employee, previous } = saved;
+    if (previous && previous !== name) await queueEmployeeRecordFileDeletions(employeeId, [previous]);
     await redis.del(DETAIL_KEY(employeeId));
-    return { url, socketEmployee: shapeSocketEmployee(employee) };
+    return { name, socketEmployee: shapeSocketEmployee(employee), records: await documentRecordsOf(employeeId) };
 };
 
-export const removeEmployeeRecordFile = async (employeeId: string, recordId: string): Promise<SocketOnlyResult> => {
-    const record = await findEmployeeRecord(employeeId, recordId);
-    if (!record) throw err('Record could not be found.', 404);
-    const employee = await setEmployeeRecordUrl(employeeId, recordId, null);
-    if (record.url) await queueEmployeeRecordFileDeletions(employeeId, [record.url]);
+const removeDocument = async (employeeId: string, name: string): Promise<SocketOnlyResult> => {
+    const { employee, removed } = await clearDocumentRecordFile(employeeId, name);
+    if (removed) await queueEmployeeRecordFileDeletions(employeeId, [name]);
     await redis.del(DETAIL_KEY(employeeId));
-    return { socketEmployee: shapeSocketEmployee(employee) };
+    return {
+        socketEmployee: shapeSocketEmployee(employee),
+        records: removed ? await documentRecordsOf(employeeId) : null,
+    };
 };
 
-export const uploadEmployeeAttachment = async (
-    id: string,
+export const uploadEmployeeRecordFile = (
+    employeeId: string,
+    type: EmployeeFileType,
     file: Express.Multer.File,
-    _type: AttachmentType,
-): Promise<FileUploadResult> => updateAvatar(id, file);
+    current: string | null,
+    recordId?: string,
+): Promise<FileUploadResult> =>
+    type === 'photo' ? uploadPhoto(employeeId, file, current) : uploadDocument(employeeId, recordId, file, current);
 
-export const removeEmployeeAttachment = async (id: string, _type: AttachmentType): Promise<SocketOnlyResult> => ({
-    socketEmployee: await removeAvatar(id),
-});
+export const removeEmployeeRecordFile = (
+    employeeId: string,
+    type: EmployeeFileType,
+    name: string,
+): Promise<SocketOnlyResult> => (type === 'photo' ? removePhoto(employeeId, name) : removeDocument(employeeId, name));
 
 const shapeSearchEmployee = ({ birth_date, marital_status, religion, nationality, ...employee }: SearchEmployeeRow) =>
     shapeListEmployee(employee);

@@ -8,10 +8,10 @@ Choose an unlinked blueprint when creating a project. An existing project can ke
 
 Each row asks for:
 
-| Field | Details |
-| --- | --- |
+| Field         | Details                                                                                                                                            |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Start No.** | The row number the project's first timeline entry will use. From 1 to 999,999. It defaults to 1. Later entries number up from there automatically. |
-| **Name** | 1 to 100 characters. |
+| **Name**      | 1 to 100 characters.                                                                                                                               |
 
 Adding rows:
 
@@ -30,11 +30,11 @@ Managing projects:
 
 **Modify** opens **Modify project**. There you can rename the project and set **Doer Access**.
 
-| Doer Access | Meaning |
-| --- | --- |
+| Doer Access                | Meaning                                                                   |
+| -------------------------- | ------------------------------------------------------------------------- |
 | **Everyone** (the default) | Every doer on the blueprint's chain is treated as a doer of this project. |
-| **Whitelist** | Limits that to the doers you pick. |
-| **Blacklist** | Leaves out the doers you pick. |
+| **Whitelist**              | Limits that to the doers you pick.                                        |
+| **Blacklist**              | Leaves out the doers you pick.                                            |
 
 The **Doers** list:
 
@@ -69,7 +69,7 @@ Select each independent form from the **Forms** submenu. Each form has its own s
 
 | Toggle                         | What it does                                                                                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Accept Internal Responses**  | Off by default. Allows signed-in users to open and submit the form in the app, including from **Feedbacks**.                                                 |
+| **Accept Internal Responses**  | Off by default. Allows signed-in users to open and submit the form in the app, including from **Feedbacks**.                                                             |
 | **Accept External Responses**  | Off by default. Allows opening the public form in a browser and sending responses through the public link or its API.                                                    |
 | **Password Protect Responses** | Off by default. Its text reads "Require users to enter a password to open and submit the form". When it is on, anyone opening or submitting the form needs its password. |
 
@@ -94,14 +94,14 @@ When you save a change:
 
 On either tab, a successful copy shows a circular two-tone check mark and disables that copy button for three seconds.
 
-| Item                                                                 | What it is                                                                                                                                                                                                                                                                                    |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Item                                                                 | What it is                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Password**                                                         | Shown while **Password Protect Responses** is on. It starts as a random 10-character password with small letters, capital letters and numbers. You can type your own: 5 to 300 letters, numbers or symbols, with no spaces. While setting a new password, use the eye icon to show or hide it, or copy it before saving. Reopen the settings to replace or disable an existing password. |
-| **Form Link**                                                        | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in, unless it is password protected. It is ideal for sharing with people outside the app.                                                            |
-| **Submission Endpoint POST**                                         | A read-only URL for the same submission, offered as a plain `POST` endpoint with no sign-in. Use it to connect the form to an external tool, script or app that should submit entries by itself.                                                                                              |
-| **Photo Upload Endpoint POST** and **Document Upload Endpoint POST** | Read-only URLs for sending files to a `photos` or `documents` field.                                                                                                                                                                                                                          |
-| **Header**                                                           | Shown while the form is password protected. The header every request must carry, in the form `X-Form-Password: <password>`, with a copy button. The header shows a placeholder for an existing password. Replace the placeholder with the password in your integration.                                   |
-| **Body JSON**                                                        | A read-only example of the data the endpoint expects. It is generated from the blueprint's current form. Copy it as a starting template for an integration.                                                                                                                                   |
+| **Form Link**                                                        | A read-only link to the public submission page, with a copy button. Anyone with the link can fill in and submit the form without signing in, unless it is password protected. It is ideal for sharing with people outside the app.                                                                                                                                                       |
+| **Submission Endpoint POST**                                         | A read-only URL for the same submission, offered as a plain `POST` endpoint with no sign-in. Use it to connect the form to an external tool, script or app that should submit entries by itself.                                                                                                                                                                                         |
+| **Photo Upload Endpoint POST** and **Document Upload Endpoint POST** | Read-only URLs for sending files to a `photos` or `documents` field.                                                                                                                                                                                                                                                                                                                     |
+| **Header**                                                           | Shown while the form is password protected. The header every request must carry, in the form `X-Form-Password: <password>`, with a copy button. The header shows a placeholder for an existing password. Replace the placeholder with the password in your integration.                                                                                                                  |
+| **Body JSON**                                                        | A read-only example of the data the endpoint expects. It is generated from the blueprint's current form. Copy it as a starting template for an integration.                                                                                                                                                                                                                              |
 
 **Using the Submission Endpoint**
 

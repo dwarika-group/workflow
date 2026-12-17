@@ -162,6 +162,7 @@ export function useEmployeeLayoutViewModel() {
 
     const retryFailedUploads = async (
         targetId: string,
+        saved: Employee,
         avatarFile: File | undefined,
         recordFiles: Record<number, File> | undefined,
         idMap: Map<number, string>,
@@ -173,7 +174,7 @@ export function useEmployeeLayoutViewModel() {
 
         if (avatarFile) {
             tasks.push(
-                EmployeeService.uploadEmployeeAttachment(targetId, 'avatar', avatarFile).then(
+                EmployeeService.uploadEmployeePhoto(targetId, avatarFile, saved.avatar_url).then(
                     () => {},
                     (err: Error) => {
                         failedAvatarFile = avatarFile;
@@ -187,7 +188,12 @@ export function useEmployeeLayoutViewModel() {
                 const recordId = idMap.get(Number(indexStr));
                 if (!recordId) return;
                 tasks.push(
-                    EmployeeService.uploadEmployeeRecordFile(targetId, recordId, file).then(
+                    EmployeeService.uploadEmployeeRecordFile(
+                        targetId,
+                        recordId,
+                        file,
+                        saved.records?.find((record) => record.id === recordId)?.url,
+                    ).then(
                         () => {},
                         (err: Error) => {
                             failedRecordFiles[Number(indexStr)] = file;
@@ -234,7 +240,7 @@ export function useEmployeeLayoutViewModel() {
                             applyCreatedEmployee(avatarFile ? { ...created, avatar_url: undefined } : created);
                             const realId = created.id;
                             const idMap = matchNewRecordIds(employee.records ?? [], created.records ?? []);
-                            void retryFailedUploads(realId, avatarFile, recordFiles, idMap, (failed) => {
+                            void retryFailedUploads(realId, created, avatarFile, recordFiles, idMap, (failed) => {
                                 if (failed.avatarFile) patchEmployee(realId, { avatar_url: created.avatar_url });
                                 setDialogTarget({ mode: 'edit', item: created });
                                 setEmployeeForceEnable(true);
@@ -297,7 +303,7 @@ export function useEmployeeLayoutViewModel() {
                         (updated) => {
                             applyUpdatedEmployee(avatarFile ? { ...updated, avatar_url: undefined } : updated);
                             const idMap = matchNewRecordIds(employee.records ?? [], updated.records ?? []);
-                            void retryFailedUploads(targetId, avatarFile, recordFiles, idMap, (failed) => {
+                            void retryFailedUploads(targetId, updated, avatarFile, recordFiles, idMap, (failed) => {
                                 if (failed.avatarFile) patchEmployee(targetId, { avatar_url: updated.avatar_url });
                                 setDialogTarget({ mode: 'edit', item: updated });
                                 setEmployeeForceEnable(true);

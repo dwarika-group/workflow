@@ -103,10 +103,14 @@ it('replays a queued internal form submission at its project and blueprint path'
 });
 
 it.each([
-    [ApiEndpoint.chainlist.formFileRemove, { blueprintId: 'blueprint' }, 'blueprints/blueprint/form'],
-    [ApiEndpoint.chainlist.taskFileRemove, { taskId: 'task' }, 'tasks/task'],
+    [ApiEndpoint.chainlist.formFileRemove, { blueprintId: 'blueprint' }, 'blueprints/blueprint'],
+    [
+        ApiEndpoint.chainlist.taskFileRemove,
+        { blueprintId: 'blueprint', stepId: 'step' },
+        'blueprints/blueprint/steps/step',
+    ],
 ] as const)('replays a queued %s using the filename path', async (endpoint, record, path) => {
-    const employee = `queued-attachment-${path.split('/')[0]}`;
+    const employee = `queued-attachment-${path.replaceAll('/', '-')}`;
     const filename = `${'0'.repeat(26)}.webp`;
     const request = vi.fn(async () => new Response(JSON.stringify({ success: true })));
     vi.stubGlobal('fetch', request);
@@ -120,7 +124,7 @@ it.each([
     });
     await vi.waitFor(async () => expect(await getAllRecords(employee, 'SystemQueue')).toEqual([]));
     expect(request).toHaveBeenCalledWith(
-        expect.stringMatching(new RegExp(`/chainlists/projects/project/${path}/uploads/photo/${filename}/remove$`)),
+        expect.stringMatching(new RegExp(`/chainlists/projects/project/${path}/types/photo/files/${filename}/remove$`)),
         expect.objectContaining({ method: 'DELETE' }),
     );
 });

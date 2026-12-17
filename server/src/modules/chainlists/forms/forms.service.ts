@@ -5,9 +5,7 @@ import { redisRecord } from 'config/redisRecord.config';
 import { TIMELINE_BLUEPRINT_REVISION_KEY } from 'modules/chainlists/timeline/timeline.constants';
 import { PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
 import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
-import { projectFormSearchFields } from 'util/pipelineSearch';
-import type { FormField } from 'modules/chainlists/timeline/timeline.types';
-import { TIMEZONE } from 'util/timezone.util';
+import { findFormCardSearchIds } from 'modules/pipelines/pipelines.search';
 import { findFormProjects, loadFormBlueprints } from './forms.model';
 import { shapeFormCard } from './forms.view';
 
@@ -40,9 +38,8 @@ const loadForms = async (employeeId: string, isWrite: boolean) => {
 export const listForms = async (employeeId: string, isWrite: boolean, page: number, order: PipelineOrder) =>
     paginatePipelineRows(await loadForms(employeeId, isWrite), page, order, true);
 
-export const searchForms = (employeeId: string, isWrite: boolean, q: string, page: number, order: PipelineOrder) => {
-    let definitions: Awaited<ReturnType<typeof loadFormBlueprints>>;
-    return searchPipelineRows({
+export const searchForms = (employeeId: string, isWrite: boolean, q: string, page: number, order: PipelineOrder) =>
+    searchPipelineRows({
         byName: true,
         revisionKeys,
         employeeId,
@@ -50,23 +47,8 @@ export const searchForms = (employeeId: string, isWrite: boolean, q: string, pag
         q,
         page,
         order,
-        load: async () => {
-            const [cards, blueprints] = await Promise.all([loadForms(employeeId, isWrite), loadFormBlueprints()]);
-            definitions = blueprints;
-            return cards;
-        },
-        ids: (row) => row.doer_ids,
-        fields: (row, person) => {
-            const blueprint = definitions.get(row.blueprint.id);
-            const schema = (Array.isArray(blueprint?.form) ? blueprint.form : []) as unknown as FormField[];
-            return projectFormSearchFields(
-                row,
-                blueprint && { steps: blueprint.steps, form: schema },
-                TIMEZONE,
-                person,
-            );
-        },
+        load: () => loadForms(employeeId, isWrite),
+        findIds: findFormCardSearchIds,
         cacheNamespace: 'chainlists:forms:access',
         scopeByEmployee: true,
     });
-};

@@ -5,7 +5,7 @@ import { csrf } from 'middleware/csrf.middleware';
 import { access } from 'middleware/token.middleware';
 import { permit } from 'middleware/permission.middleware';
 import { chainlistUpload } from 'middleware/upload.middleware';
-import { authorizeFormEntry, mergeFormQuery } from './formEntry.middleware';
+import { authorizeFormEntry, authorizeFormUpload, mergeFormQuery } from './formEntry.middleware';
 import { formPassword } from 'middleware/formPassword.middleware';
 import timeline from './timeline/timeline.routes';
 import { createTimelineRow } from './timeline/timeline.controller';
@@ -23,17 +23,17 @@ import {
     updateTaskRemarksController,
     addTaskAttachmentsController,
     removeTaskAttachmentController,
-    showChainlistAttachment,
+    showBlueprintFile,
+    showStepFile,
 } from './chainlists.controller';
 import {
     iProjectBlueprintParam,
     iFormUploadBlueprintParam,
-    iFormAttachmentBlueprintFileParam,
-    iProjectAttachmentFileParam,
+    iBlueprintFileParam,
+    iStepFileParam,
     iPublicRowCreate,
     iTaskParam,
-    iTaskAttachmentParam,
-    iTaskAttachmentFileParam,
+    iStepUploadParam,
     iTaskResolve,
     iTaskChooseDoer,
     iTaskRemarks,
@@ -50,11 +50,11 @@ router.post('/projects/:project_id/blueprints/:blueprint_id/form/create', submit
     mergeFormQuery(false),
     validate(iPublicRowCreate),
 ]);
-router.post(
-    '/projects/:project_id/blueprints/:blueprint_id/form/uploads/:type/create',
-    uploadPublicFormFilesController,
-    [validate(iFormUploadBlueprintParam), formPassword, chainlistUpload],
-);
+router.post('/projects/:project_id/blueprints/:blueprint_id/types/:type/create', uploadPublicFormFilesController, [
+    validate(iFormUploadBlueprintParam),
+    authorizeFormUpload,
+    chainlistUpload,
+]);
 
 router.use([csrf, access]);
 
@@ -62,11 +62,6 @@ router.get('/projects/:project_id/blueprints/:blueprint_id/timeline/form/show', 
     validate(iProjectBlueprintParam),
     authorizeFormEntry,
 ]);
-router.post(
-    '/projects/:project_id/blueprints/:blueprint_id/timeline/form/uploads/:type/create',
-    uploadPublicFormFilesController,
-    [validate(iFormUploadBlueprintParam), authorizeFormEntry, chainlistUpload],
-);
 
 router.post('/projects/:project_id/blueprints/:blueprint_id/timeline/form/create', createTimelineRow, [
     validate(iProjectBlueprintParam),
@@ -77,13 +72,13 @@ router.post('/projects/:project_id/blueprints/:blueprint_id/timeline/form/create
 
 router.use(
     group(permit('CHAINLISTS', 'READ'), (r) => {
-        r.get('/projects/:project_id/:category/uploads/:type/:filename/show', showChainlistAttachment, [
-            validate(iProjectAttachmentFileParam),
+        r.get('/projects/:project_id/blueprints/:blueprint_id/types/:type/files/:filename/show', showBlueprintFile, [
+            validate(iBlueprintFileParam),
         ]);
         r.get(
-            '/projects/:project_id/blueprints/:blueprint_id/form/uploads/:type/:filename/show',
-            showChainlistAttachment,
-            [validate(iFormAttachmentBlueprintFileParam)],
+            '/projects/:project_id/blueprints/:blueprint_id/steps/:step_id/types/:type/files/:filename/show',
+            showStepFile,
+            [validate(iStepFileParam)],
         );
 
         r.patch('/projects/:project_id/tasks/:task_id/action', resolveTask, [
@@ -98,25 +93,24 @@ router.use(
             validate(iTaskParam),
             validate(iTaskRemarks),
         ]);
-        r.post('/projects/:project_id/tasks/:task_id/uploads/:type/create', addTaskAttachmentsController, [
-            validate(iTaskAttachmentParam),
-            chainlistUpload,
-        ]);
-        r.get('/projects/:project_id/tasks/:task_id/uploads/:type/:filename/show', showChainlistAttachment, [
-            validate(iTaskAttachmentFileParam),
-        ]);
+        r.post(
+            '/projects/:project_id/blueprints/:blueprint_id/rows/:row_id/steps/:step_id/types/:type/create',
+            addTaskAttachmentsController,
+            [validate(iStepUploadParam), chainlistUpload],
+        );
     }),
 );
 
 router.delete(
-    '/projects/:project_id/blueprints/:blueprint_id/form/uploads/:type/:filename/remove',
+    '/projects/:project_id/blueprints/:blueprint_id/types/:type/files/:filename/remove',
     removeFormAttachmentController,
-    [permit('CHAINLISTS', 'WRITE'), validate(iFormAttachmentBlueprintFileParam)],
+    [permit('CHAINLISTS', 'WRITE'), validate(iBlueprintFileParam)],
 );
-router.delete('/projects/:project_id/tasks/:task_id/uploads/:type/:filename/remove', removeTaskAttachmentController, [
-    permit('CHAINLISTS', 'WRITE'),
-    validate(iTaskAttachmentFileParam),
-]);
+router.delete(
+    '/projects/:project_id/blueprints/:blueprint_id/steps/:step_id/types/:type/files/:filename/remove',
+    removeTaskAttachmentController,
+    [permit('CHAINLISTS', 'WRITE'), validate(iStepFileParam)],
+);
 
 router.use('/timeline', timeline);
 router.use('/workspace', workspace);

@@ -24,10 +24,10 @@ Who can change discredits:
 
 Each entry has two fields:
 
-| Field | Details |
-| --- | --- |
-| **Points** | A dropdown from **−1 to −10**. The default is **−5**. |
-| **Note** | Describes what happened. It must be **10 to 100 characters**. |
+| Field      | Details                                                       |
+| ---------- | ------------------------------------------------------------- |
+| **Points** | A dropdown from **−1 to −10**. The default is **−5**.         |
+| **Note**   | Describes what happened. It must be **10 to 100 characters**. |
 
 **Save** stays disabled until every note has at least 10 characters.
 
@@ -70,7 +70,7 @@ Use this when a discredit was raised in error, or the matter has been resolved.
 
 1. Tap the options menu on a discredit entry.
 2. Select **Withdraw**.
-3. Tap **Yes** when asked *Do you really want to withdraw this discredit?*
+3. Tap **Yes** when asked _Do you really want to withdraw this discredit?_
 
 Then:
 

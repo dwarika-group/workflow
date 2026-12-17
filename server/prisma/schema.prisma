@@ -295,6 +295,11 @@ enum EmployeeSettingType {
   TASK_REMINDERS
 }
 
+enum EmployeeRecordType {
+  PHOTO
+  DOCUMENT
+}
+
 enum EmployeeAddressType {
   CURRENT
   PERMANENT
@@ -347,10 +352,32 @@ enum ChainlistStepType {
   LINK
 }
 
+enum ChainlistFormRecordType {
+  OPTION
+  NUMBER
+  TEXT
+  PHOTO
+  DOCUMENT
+  LOCATION
+  DURATION
+  SERIAL
+}
+
+enum ChainlistRowTaskAttachmentType {
+  PHOTO
+  DOCUMENT
+  LOCATION
+}
+
 enum PipelineProjectDoerMode {
   EVERYONE
   WHITELIST
   BLACKLIST
+}
+
+enum PipelineBlueprintStepRecordType {
+  FORMULA
+  FORM_LINK
 }
 
 enum PipelineBlueprintStepSettingType {
@@ -369,6 +396,8 @@ enum PipelineBlueprintStepSettingType {
   NO_ACTION
   SKIP_ACTION
   FORWARD_UPLOADS
+  COMPUTED_COLUMNS
+  FORM_SUBMIT
 }
 
 enum PipelineProjectSettingType {
@@ -399,7 +428,6 @@ enum ChecklistPriority {
 
 model Employee {
   id                        String                      @id() @default(cuid())
-  avatar_url                String?
   note                      Json?                       @db.Json()
   name                      String                      @db.VarChar(100)
   phone_code                String                      @db.VarChar(5)
@@ -431,7 +459,7 @@ model Employee {
   checklists_to_do          ChecklistTask[]             @relation("ChecklistDoer")
   repeating_tasks_to_do     ChecklistTaskRepeating[]    @relation("ChecklistRepeatBlueprintDoer")
   discredits_received       PerformanceDiscredit[]      @relation("DiscreditTarget")
-  discredits_issued       PerformanceDiscredit[]      @relation("DiscreditDeductor")
+  discredits_issued         PerformanceDiscredit[]      @relation("DiscreditDeductor")
   leaderboard_scores        PerformanceLeaderboard[]
   pipeline_step_assignments PipelineBlueprintStepDoer[] @relation("ChainlistStepDoerAssignee")
   pipeline_project_doers    PipelineProjectDoer[]       @relation("ChainlistProjectDoerListAssignee")
@@ -449,16 +477,18 @@ model Employee {
 }
 
 model EmployeeRecord {
-  id          String   @id() @default(cuid())
+  id          String             @id() @default(cuid())
   employee_id String
-  employee    Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
-  name        String   @db.VarChar(50)
-  number      String   @db.VarChar(50)
-  url         String?
-  created_at  DateTime @default(now())
-  updated_at  DateTime @default(now()) @updatedAt()
+  employee    Employee           @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  name        String?            @db.VarChar(50)
+  number      String?            @db.VarChar(50)
+  data        String?
+  type        EmployeeRecordType
+  created_at  DateTime           @default(now())
+  updated_at  DateTime           @default(now()) @updatedAt()
 
   @@index([employee_id, name])
+  @@index([employee_id, type])
 }
 
 model EmployeeMember {
@@ -700,12 +730,11 @@ model PipelineBlueprintStep {
   position          Int
   duration          Int
   type              ChainlistStepType              @default(STEP)
-  formula_data      Json?
-  setting_form_submit Json?
   created_at        DateTime                       @default(now())
   updated_at        DateTime                       @default(now()) @updatedAt()
   doers             PipelineBlueprintStepDoer[]
   settings          PipelineBlueprintStepSetting[] @relation("StepSettings")
+  records           PipelineBlueprintStepRecord[]
   step_jump_of      PipelineBlueprintStepSetting[] @relation("StepSettingJump")
   tasks             ChainlistRowTask[]
 
@@ -728,6 +757,19 @@ model PipelineBlueprintStepSetting {
 
   @@unique([step_id, name])
   @@index([step_jump_id])
+}
+
+model PipelineBlueprintStepRecord {
+  id         String                          @id() @default(cuid())
+  step_id    String
+  step       PipelineBlueprintStep           @relation(fields: [step_id], references: [id], onDelete: Cascade)
+  name       String
+  data       String
+  type       PipelineBlueprintStepRecordType
+  created_at DateTime                        @default(now())
+  updated_at DateTime                        @default(now()) @updatedAt()
+
+  @@index([step_id, type])
 }
 
 model PipelineBlueprintStepDoer {
@@ -773,7 +815,7 @@ model PipelineProjectSetting {
   serial_number_limit Int?
   name                PipelineProjectSettingType
   status              Boolean                    @default(false)
-  date_limit   DateTime?                  @db.Date
+  date_limit          DateTime?                  @db.Date()
   created_at          DateTime                   @default(now())
   updated_at          DateTime                   @default(now()) @updatedAt()
 
@@ -794,18 +836,18 @@ model PipelineProjectDoer {
 }
 
 model ChainlistRow {
-  id            String             @id() @default(cuid())
+  id            String                @id() @default(cuid())
   project_id    String
-  project       PipelineProject    @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  project       PipelineProject       @relation(fields: [project_id], references: [id], onDelete: Cascade)
   blueprint_id  String
-  blueprint     PipelineBlueprint  @relation(fields: [blueprint_id], references: [id])
-  row_task_id   String?            @unique()
-  row_task      ChainlistRowTask?  @relation("ChainlistLinkSpawn", fields: [row_task_id], references: [id], onDelete: SetNull)
-  form_data     Json?
+  blueprint     PipelineBlueprint     @relation(fields: [blueprint_id], references: [id])
+  row_task_id   String?               @unique()
+  row_task      ChainlistRowTask?     @relation("ChainlistLinkSpawn", fields: [row_task_id], references: [id], onDelete: SetNull)
   serial_number Int
-  created_at    DateTime           @default(now())
-  updated_at    DateTime           @default(now()) @updatedAt()
+  created_at    DateTime              @default(now())
+  updated_at    DateTime              @default(now()) @updatedAt()
   tasks         ChainlistRowTask[]
+  records       ChainlistFormRecord[]
 
   @@index([project_id, serial_number])
   @@index([blueprint_id, project_id, serial_number])
@@ -813,27 +855,27 @@ model ChainlistRow {
 }
 
 model ChainlistRowTask {
-  id           String                @id() @default(cuid())
+  id           String                       @id() @default(cuid())
   row_id       String
-  row          ChainlistRow          @relation(fields: [row_id], references: [id], onDelete: Cascade)
+  row          ChainlistRow                 @relation(fields: [row_id], references: [id], onDelete: Cascade)
   project_id   String
-  project      PipelineProject       @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  project      PipelineProject              @relation(fields: [project_id], references: [id], onDelete: Cascade)
   blueprint_id String
-  blueprint    PipelineBlueprint     @relation(fields: [blueprint_id], references: [id])
+  blueprint    PipelineBlueprint            @relation(fields: [blueprint_id], references: [id])
   step_id      String
-  step         PipelineBlueprintStep @relation(fields: [step_id], references: [id])
+  step         PipelineBlueprintStep        @relation(fields: [step_id], references: [id])
   doer_id      String?
-  doer         Employee?             @relation("ChainlistTaskChosenDoer", fields: [doer_id], references: [id], onDelete: SetNull)
-  remarks      String?               @db.VarChar(300)
-  attachments  Json?
+  doer         Employee?                    @relation("ChainlistTaskChosenDoer", fields: [doer_id], references: [id], onDelete: SetNull)
+  remarks      String?                      @db.VarChar(300)
   planned_at   DateTime?
   completed_at DateTime?
   cancelled_at DateTime?
   returned_at  DateTime?
-  created_at   DateTime              @default(now())
-  updated_at   DateTime              @default(now()) @updatedAt()
-  linked_row   ChainlistRow?         @relation("ChainlistLinkSpawn")
+  created_at   DateTime                     @default(now())
+  updated_at   DateTime                     @default(now()) @updatedAt()
+  linked_row   ChainlistRow?                @relation("ChainlistLinkSpawn")
   link         ChainlistRowTaskLink?
+  attachments  ChainlistRowTaskAttachment[]
 
   @@unique([row_id, step_id])
   @@index([project_id])
@@ -844,14 +886,44 @@ model ChainlistRowTask {
   @@index([step_id, completed_at, cancelled_at, planned_at], map: "ChainlistRowTask_workspace_step_idx")
 }
 
+model ChainlistRowTaskAttachment {
+  id         String                         @id() @default(cuid())
+  task_id    String
+  task       ChainlistRowTask               @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  data       String
+  type       ChainlistRowTaskAttachmentType
+  created_at DateTime                       @default(now())
+  updated_at DateTime                       @default(now()) @updatedAt()
+
+  @@index([task_id, type])
+  @@index([data])
+}
+
 model ChainlistRowTaskLink {
-  id            String           @id() @default(cuid())
-  row_task_id   String           @unique()
-  row_task      ChainlistRowTask @relation(fields: [row_task_id], references: [id], onDelete: Cascade)
-  form_data     Json?
+  id            String                @id() @default(cuid())
+  row_task_id   String                @unique()
+  row_task      ChainlistRowTask      @relation(fields: [row_task_id], references: [id], onDelete: Cascade)
   serial_number Int?
-  created_at    DateTime         @default(now())
-  updated_at    DateTime         @default(now()) @updatedAt()
+  created_at    DateTime              @default(now())
+  updated_at    DateTime              @default(now()) @updatedAt()
+  records       ChainlistFormRecord[]
+}
+
+model ChainlistFormRecord {
+  id         String                  @id() @default(cuid())
+  row_id     String?
+  row        ChainlistRow?           @relation(fields: [row_id], references: [id], onDelete: Cascade)
+  link_id    String?
+  link       ChainlistRowTaskLink?   @relation(fields: [link_id], references: [id], onDelete: Cascade)
+  name       String
+  data       String
+  type       ChainlistFormRecordType
+  created_at DateTime                @default(now())
+  updated_at DateTime                @default(now()) @updatedAt()
+
+  @@index([row_id, name])
+  @@index([link_id, name])
+  @@index([data], type: Hash)
 }
 
 model PipelineRepeating {
@@ -916,7 +988,7 @@ model EmployeeActivity {
 model PerformanceDiscredit {
   id          String   @id() @default(cuid())
   deductor_id String
-  deductor Employee @relation("DiscreditDeductor", fields: [deductor_id], references: [id], onDelete: Restrict)
+  deductor    Employee @relation("DiscreditDeductor", fields: [deductor_id], references: [id], onDelete: Restrict)
   deductee_id String
   deductee    Employee @relation("DiscreditTarget", fields: [deductee_id], references: [id])
   note        String   @db.VarChar(100)
@@ -939,25 +1011,4 @@ model PerformanceLeaderboard {
 
   @@unique([employee_id, date])
   @@index([date, employee_id, points])
-}
-
-model SearchProjection {
-  id         String           @id
-  expires_at DateTime         @db.Timestamptz
-  documents  SearchDocument[]
-
-  @@index([expires_at])
-}
-
-model SearchDocument {
-  projection_id String
-  projection    SearchProjection @relation(fields: [projection_id], references: [id], onDelete: Cascade)
-  record_id     String
-  search_text   String
-  text_fields   String[]
-  exact_fields  String[]
-  record        Json
-
-  @@id([projection_id, record_id])
-  @@index([search_text(ops: raw("gin_trgm_ops"))], type: Gin)
 }

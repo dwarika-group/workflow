@@ -308,7 +308,7 @@ describe('performance disputes', () => {
         });
         scope.track({ projectId: project.id });
         const row = await prisma.chainlistRow.create({
-            data: { project_id: project.id, blueprint_id: blueprint.id, serial_number: 1, form_data: [] },
+            data: { project_id: project.id, blueprint_id: blueprint.id, serial_number: 1 },
             select: { id: true },
         });
         await prisma.chainlistRowTask.create({

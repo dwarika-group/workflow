@@ -1,3 +1,4 @@
+import { toFormDataJson } from 'util/formRecord.util';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { projectFormFields } from 'util/projectFormFields';
@@ -25,7 +26,14 @@ import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { broadcastNewWorkspaceTasks } from './workspace/workspace.service';
 import { FORM_TEXT_MAX_CHARS } from 'modules/pipelines/blueprints/blueprints.constants';
 import { FORM_NON_TEXT_MAX_CHARS } from './chainlists.validation';
-import { findBlueprintDoerIds, projectAccessAllows, computeEffectiveDoerIds } from './chainlists.model';
+import {
+    findBlueprintDoerIds,
+    projectAccessAllows,
+    computeEffectiveDoerIds,
+    isBlueprintStep,
+    findRowStepTaskId,
+    findStepFileTaskId,
+} from './chainlists.model';
 import type { DoerMode } from './chainlists.model';
 import { shapeRow, shapeTask, shapeProject } from './timeline/timeline.view';
 import { buildFamilyGraph, buildLinkGraph, findReachableIds, isReachable } from './timeline/timeline.reachability';
@@ -94,11 +102,14 @@ import type {
     DoerChoice,
 } from './timeline/timeline.types';
 import {
-    normalizeChainlistFileReference,
+    isChainlistFile,
     uploadChainlistFiles,
     queueChainlistFileDeletions,
-    chainlistFilenameOrNull,
+    locateChainlistFiles,
+    toTaskAttachments,
+    CHAINLIST_FOLDER_TYPE,
 } from 'util/storage.util';
+import type { ChainlistFile } from 'util/storage.util';
 
 type AttachmentType = 'photo' | 'document';
 
@@ -517,23 +528,26 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
         const fail = (message: string) => failures.push(field.error || message);
 
         if (field.type === 'location') {
-            if (!validLocationResponse(field, entry.data, isFieldRequired(field)))
+            const location = entry.data;
+            const textual =
+                typeof location === 'string' || (location as unknown[]).every((part) => typeof part === 'string');
+            if (!textual || !validLocationResponse(field, location as string | string[], isFieldRequired(field)))
                 fail(`${field.label} has invalid location data.`);
             continue;
         }
 
         if (field.type === 'photos' || field.type === 'documents') {
-            const urls = Array.isArray(entry.data) ? entry.data : null;
-            const type = field.type === 'photos' ? 'photo' : 'document';
-            if (urls === null || urls.some((url) => !normalizeChainlistFileReference(type, url))) {
+            const files: unknown[] | null = Array.isArray(entry.data) ? entry.data : null;
+            const type = CHAINLIST_FOLDER_TYPE[field.type];
+            if (files === null || files.some((file) => !isChainlistFile(file) || file.type !== type)) {
                 fail(`${field.label} has invalid files.`);
                 continue;
             }
-            if (isFieldRequired(field) && urls.length === 0) {
+            if (isFieldRequired(field) && files.length === 0) {
                 fail(`${field.label} is required.`);
                 continue;
             }
-            if (field.max !== undefined && urls.length > field.max) fail(`${field.label} exceeds file limit.`);
+            if (field.max !== undefined && files.length > field.max) fail(`${field.label} exceeds file limit.`);
             continue;
         }
 
@@ -605,12 +619,10 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
         .flatMap((field) => locationResponseColumns(field, ''));
     const columns = formData.flatMap((entry) => {
         const field = fieldByLabel.get(entry.label)!;
-        if (field.type === 'location') return locationResponseColumns(field, entry.data);
+        if (field.type === 'location') return locationResponseColumns(field, entry.data as string | string[]);
         const data =
             (field.type === 'photos' || field.type === 'documents') && Array.isArray(entry.data)
-                ? entry.data.map((url) =>
-                      normalizeChainlistFileReference(field.type === 'photos' ? 'photo' : 'document', url)!,
-                  )
+                ? (entry.data as ChainlistFile[]).map(({ type, name }) => ({ type, name }))
                 : entry.data;
         return [{ type: field.type, label: entry.label, data }];
     });
@@ -666,7 +678,7 @@ export const createRowForForm = async (
             : null;
 
     const { row, newRows, updatedTasks } = await spawnRow(project, {
-        formData: normalizedFormData.filter((f) => f.type !== 'serial'),
+        formData: normalizedFormData,
         serialNumberOverride,
         submissionMode,
     });
@@ -682,21 +694,24 @@ export const createRowForForm = async (
 
 export const uploadPublicFormFiles = async (
     projectId: string,
+    blueprintId: string,
     files: Express.Multer.File[] | undefined,
     type: AttachmentType,
-): Promise<{ urls: string[] }> => {
+): Promise<{ files: ChainlistFile[] }> => {
     if (!files || files.length === 0) throw err('No files were provided here.', 422);
 
-    const urls = await uploadChainlistFiles(files, projectId, 'forms', type);
-    return { urls };
+    return { files: await uploadChainlistFiles(files, { projectId, blueprintId }, type) };
+};
+
+export const requireBlueprintStep = async (blueprintId: string, stepId: string): Promise<void> => {
+    if (!(await isBlueprintStep(blueprintId, stepId))) throw err('File could not be found.', 404);
 };
 
 export const resolveTaskSubmission = async (
     taskId: string,
     resolution: 'COMPLETED' | 'CANCELLED',
     employeeId: string,
-    lat?: number,
-    lng?: number,
+    place?: { lat: number; lng: number; city?: string; area?: string },
 ): Promise<CascadeFinalizeResult> => {
     const existing = await findTaskForResolve(taskId);
     if (!existing) throw err('Task could not be found.', 404);
@@ -709,8 +724,8 @@ export const resolveTaskSubmission = async (
             throw err(`File required to ${resolution === 'COMPLETED' ? 'complete' : 'cancel'}.`, 422);
         }
     };
-    requireFilesIfNeeded((existing.attachments as TaskAttachment[] | null) ?? []);
-    if (existing.step.setting_record_location && (lat === undefined || lng === undefined)) {
+    requireFilesIfNeeded(toTaskAttachments(existing.attachments));
+    if (existing.step.setting_record_location && !place) {
         throw err('Location required for step.', 422);
     }
 
@@ -721,7 +736,7 @@ export const resolveTaskSubmission = async (
         position: existing.step.position,
         blueprintId: existing.blueprint_id,
         stepAsyncMode: existing.step.setting_async_mode,
-        currentDuration: effectiveStepDuration(existing.step, existing.row.form_data),
+        currentDuration: effectiveStepDuration(existing.step, toFormDataJson(existing.row.records)),
         yesAction: existing.step.setting_yes_action,
         yesJumpStepId: existing.step.setting_yes_jump_step_id,
         noAction: existing.step.setting_no_action,
@@ -729,13 +744,22 @@ export const resolveTaskSubmission = async (
         projectId: existing.project_id,
         projectName: existing.project.name,
         blueprintName: existing.blueprint.name,
-        formData: existing.row.form_data,
+        formData: toFormDataJson(existing.row.records),
         serialNumber: existing.row.serial_number,
     };
     const cascadeResult = await resolveTaskWithCascade(taskId, field, at, ctx, existing.doer_id, (attachments) => {
         requireFilesIfNeeded(attachments);
-        return lat !== undefined && lng !== undefined
-            ? [...attachments.filter((a) => a.type !== 'location'), { type: 'location' as const, lat, lng }]
+        return place
+            ? [
+                  ...attachments.filter((a) => a.type !== 'location'),
+                  {
+                      type: 'location' as const,
+                      lat: place.lat,
+                      lng: place.lng,
+                      city: place.city ?? '',
+                      area: place.area ?? '',
+                  },
+              ]
             : undefined;
     });
 
@@ -784,11 +808,11 @@ export const assignTaskDoer = async (
         step: existing.step,
         previousPlannedAt,
         previousResolvedAt,
-        previousDuration: effectiveStepDuration(timingReference!.step, existing.row.form_data),
+        previousDuration: effectiveStepDuration(timingReference!.step, toFormDataJson(existing.row.records)),
         projectId: existing.project_id,
         projectName: existing.project.name,
         blueprintName: existing.blueprint.name,
-        formData: existing.row.form_data,
+        formData: toFormDataJson(existing.row.records),
         serialNumber: existing.row.serial_number,
     };
     const cascadeResult = await resolveTaskDoerChoice(taskId, doerChoice, ctx, existing);
@@ -839,13 +863,13 @@ export const addTaskAttachments = async (
     if (existing.step.setting_file_upload === 'DISABLED') throw err('File upload not enabled.', 409);
     if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
 
-    const currentAttachments = (existing.attachments as TaskAttachment[] | null) ?? [];
+    const currentAttachments = toTaskAttachments(existing.attachments);
     if (currentAttachments.length + files.length > MAX_STEP_FILES) {
         throw err('File limit has been reached.', 409);
     }
 
-    const urls = await uploadChainlistFiles(files, existing.project_id, 'steps', type);
-    const uploaded = urls.map((url) => ({ url, type }));
+    const folder = { projectId: existing.project_id, blueprintId: existing.blueprint_id, stepId: existing.step_id };
+    const uploaded = await uploadChainlistFiles(files, folder, type);
 
     let task: TaskRow;
     try {
@@ -856,7 +880,7 @@ export const addTaskAttachments = async (
         if (!updated) throw err('Task could not be found.', 404);
         task = updated.task;
     } catch (e) {
-        await queueChainlistFileDeletions(existing.project_id, 'steps', urls);
+        await queueChainlistFileDeletions(locateChainlistFiles(folder, uploaded));
         throw e;
     }
 
@@ -865,6 +889,26 @@ export const addTaskAttachments = async (
         invalidateTimeline(existing.project_id),
     ]);
     return { project_id: existing.project_id, task: shapeTask(task) };
+};
+
+export const addStepAttachments = async (
+    location: { projectId: string; blueprintId: string; rowId: string; stepId: string },
+    files: Express.Multer.File[] | undefined,
+    type: AttachmentType,
+    employeeId: string,
+): Promise<TaskFileResult> => {
+    const taskId = await findRowStepTaskId(location.projectId, location.blueprintId, location.rowId, location.stepId);
+    if (!taskId) throw err('Task could not be found.', 404);
+    return addTaskAttachments(taskId, files, type, employeeId);
+};
+
+export const removeStepAttachment = async (
+    location: { projectId: string; blueprintId: string; stepId: string },
+    type: AttachmentType,
+    filename: string,
+): Promise<(TaskFileResult & { changed: boolean }) | null> => {
+    const taskId = await findStepFileTaskId(location.projectId, location.blueprintId, location.stepId, filename);
+    return taskId ? removeTaskAttachment(location.projectId, taskId, type, filename) : null;
 };
 
 export const removeTaskAttachment = async (
@@ -878,17 +922,26 @@ export const removeTaskAttachment = async (
     if (existing.project_id !== projectId) throw err('Task could not be found.', 404);
 
     const result = await changeTaskAttachments(taskId, (attachments) => {
-        const target = attachments.find((a) => a.type !== 'location' && chainlistFilenameOrNull(a.url) === filename);
+        const target = attachments.find((a): a is ChainlistFile => a.type !== 'location' && a.name === filename);
         if (!target) return undefined;
         if (target.type !== type) throw err('File type does not match.', 400);
-        return attachments.filter((a) => a.type !== type || chainlistFilenameOrNull(a.url) !== filename);
+        return attachments.filter((a) => a.type === 'location' || a.name !== filename);
     });
     if (!result) return null;
     const { task, changed } = result;
     await Promise.all([
         redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
         changed && invalidateTimeline(existing.project_id),
-        changed && queueChainlistFileDeletions(projectId, 'steps', [filename]),
+        changed &&
+            queueChainlistFileDeletions([
+                {
+                    projectId,
+                    blueprintId: existing.blueprint_id,
+                    stepId: existing.step_id,
+                    type,
+                    name: filename,
+                },
+            ]),
     ]);
     return { project_id: existing.project_id, task: shapeTask(task), changed };
 };
@@ -908,20 +961,20 @@ export const removeFormAttachment = async (
         let removed = false;
         const next = formData.map((field) => {
             if (field.type !== fieldType || !Array.isArray(field.data)) return field;
-            const urls = field.data;
-            const remaining = urls.filter((url) => chainlistFilenameOrNull(url) !== filename);
-            if (remaining.length === urls.length) return field;
+            const files: unknown[] = field.data;
+            const remaining = files.filter((file) => !isChainlistFile(file) || file.name !== filename);
+            if (remaining.length === files.length) return field;
             removed = true;
             return { ...field, data: remaining };
         });
-        return removed ? next : undefined;
+        return removed ? (next as Prisma.JsonValue) : undefined;
     });
     if (rows.length === 0) return [];
     const taskKeys = rows.flatMap(({ tasks }) => tasks.map(({ id }) => WORKSPACE_TASK_KEY(id)));
     await Promise.all([
         redis.del(WORKSPACE_REVISION_KEY, ...taskKeys),
         invalidateTimeline(projectId),
-        queueChainlistFileDeletions(projectId, 'forms', [filename]),
+        queueChainlistFileDeletions([{ projectId, blueprintId, type, name: filename }]),
     ]);
     return rows.map(shapeRow);
 };

@@ -1,4 +1,4 @@
-import { employeeAttachmentUrl } from 'utils/attachmentUrl';
+import { employeeAvatarUrl, employeeFileName, employeePhotoUrl, employeeRecordUrl } from 'utils/attachmentUrl';
 import type {
     Employee,
     Gender,
@@ -77,7 +77,8 @@ export interface ServerListItem {
     gender: Gender;
     designation: string;
     department: string;
-    avatar_url: string | null;
+    avatar?: string | null;
+    photo?: string | null;
     activity: EmployeeActivity;
     start_time: string;
     working_hours: number;
@@ -160,9 +161,14 @@ function mapAddress(a: ServerAddress): NonNullable<Employee['addresses']>[number
     return { type: a.type, address: a.address };
 }
 
+const NEW_FILE = 'new';
+
 function mapRecord(employeeId: string, d: ServerRecord): NonNullable<Employee['records']>[number] {
-    return { id: d.id, name: d.name, number: d.number, url: employeeAttachmentUrl(employeeId, 'documents', d.url) };
+    return { id: d.id, name: d.name, number: d.number, url: employeeRecordUrl(employeeId, d.url) };
 }
+
+export const mapEmployeeRecords = (employeeId: string, records: ServerRecord[]): NonNullable<Employee['records']> =>
+    records.map((record) => mapRecord(employeeId, record));
 
 function mapAccount(a: ServerAccount): NonNullable<Employee['accounts']>[number] {
     return {
@@ -189,7 +195,8 @@ export function fromSocketEmployee(emp: SocketEmployee): Employee {
         blood_group: emp.blood_group as BloodGroup,
         designation: emp.designation || undefined,
         department: emp.department || undefined,
-        avatar_url: emp.avatar_url === null ? '' : employeeAttachmentUrl(emp.id, 'avatar', emp.avatar_url),
+        avatar_url: emp.avatar === null ? '' : employeeAvatarUrl(emp.id, emp.avatar),
+        photo_url: emp.photo === null ? '' : employeePhotoUrl(emp.id, emp.photo),
         activity: emp.activity,
         permissions: mapPermissions(emp.permissions ?? []),
         email: emp.email ?? undefined,
@@ -216,7 +223,8 @@ function fromServer(row: ServerListItem | ServerDetailItem): Employee {
         gender: row.gender,
         designation: row.designation || undefined,
         department: row.department || undefined,
-        avatar_url: employeeAttachmentUrl(row.id, 'avatar', row.avatar_url),
+        avatar_url: employeeAvatarUrl(row.id, row.avatar),
+        photo_url: employeePhotoUrl(row.id, row.photo),
         activity: row.activity,
         ...(row.created_at ? { registered_on: row.created_at } : {}),
         birth_date: row.birth_date ?? undefined,
@@ -379,28 +387,54 @@ export const EmployeeService = {
         await operationQueue.runOrQueue(ApiEndpoint.employee.reactivate, {}, { id });
     },
 
-    async uploadEmployeeAttachment(id: string, type: string, file: File): Promise<string> {
+    async uploadEmployeePhoto(id: string, file: File, currentUrl: string | undefined): Promise<string> {
         const form = new FormData();
         form.append('file', file);
-        const res = await apiUpload<{ url: string }>(ApiEndpoint.employee.uploadAttachment, form, { id, type });
-        if (!res.success || !res.data?.url) throwOnFailure(res, 'Failed to upload file');
-        return employeeAttachmentUrl(id, 'avatar', res.data.url)!;
+        const res = await apiUpload<{ name: string }>(ApiEndpoint.employee.uploadRecordFile, form, {
+            id,
+            type: 'photo',
+            filename: employeeFileName(currentUrl) ?? NEW_FILE,
+        });
+        if (!res.success || !res.data?.name) throwOnFailure(res, 'Failed to upload file');
+        return employeeAvatarUrl(id, res.data.name)!;
     },
 
-    async removeEmployeeAttachment(id: string, type: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.employee.removeAttachment, undefined, { id, type });
+    async removeEmployeePhoto(id: string, avatarUrl: string | undefined): Promise<void> {
+        const filename = employeeFileName(avatarUrl);
+        if (!filename) throw new Error('Photo could not be found.');
+        await operationQueue.runOrQueue(ApiEndpoint.employee.removeRecordFile, undefined, {
+            id,
+            type: 'photo',
+            filename,
+        });
     },
 
-    async uploadEmployeeRecordFile(id: string, recordId: string, file: File): Promise<string> {
+    async uploadEmployeeRecordFile(
+        id: string,
+        recordId: string,
+        file: File,
+        currentUrl: string | undefined,
+    ): Promise<string> {
         const form = new FormData();
+        form.append('record_id', recordId);
         form.append('file', file);
-        const res = await apiUpload<{ url: string }>(ApiEndpoint.employee.uploadRecordFile, form, { id, recordId });
-        if (!res.success || !res.data?.url) throwOnFailure(res, 'Failed to upload file');
-        return employeeAttachmentUrl(id, 'documents', res.data.url)!;
+        const res = await apiUpload<{ name: string }>(ApiEndpoint.employee.uploadRecordFile, form, {
+            id,
+            type: 'document',
+            filename: employeeFileName(currentUrl) ?? NEW_FILE,
+        });
+        if (!res.success || !res.data?.name) throwOnFailure(res, 'Failed to upload file');
+        return employeeRecordUrl(id, res.data.name)!;
     },
 
-    async removeEmployeeRecordFile(id: string, recordId: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.employee.removeRecordFile, undefined, { id, recordId });
+    async removeEmployeeRecordFile(id: string, recordUrl: string | undefined): Promise<void> {
+        const filename = employeeFileName(recordUrl);
+        if (!filename) throw new Error('File could not be found.');
+        await operationQueue.runOrQueue(ApiEndpoint.employee.removeRecordFile, undefined, {
+            id,
+            type: 'document',
+            filename,
+        });
     },
 
     async checkUnique(form: EmployeeFormData, excludeId?: string): Promise<ServerFieldErrors> {

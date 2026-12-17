@@ -5,6 +5,10 @@ import type { FormFieldConfig } from 'features/chainlists/shared/series/Blueprin
 import type { FormSubmitFieldsProps } from './FormSubmitDialog.types';
 import { getPrefilledValue } from 'features/chainlists/shared/utility/formPrefill';
 import { carriedFieldIndexes, isCarriedValueValid } from 'components/FormEngine/formSchema';
+import type { RowFormValue } from 'features/chainlists/shared/series/Task.types';
+
+const stagedValue = (data: RowFormValue): string | string[] =>
+    Array.isArray(data) ? data.filter((value): value is string => typeof value === 'string') : data;
 
 export function useFormSubmitDialogViewModel({
     form,
@@ -32,7 +36,8 @@ export function useFormSubmitDialogViewModel({
         if (prevForm === null) {
             setValues(
                 form.map((field) => {
-                    const restored = initialData?.find((d) => d.label === field.label);
+                    const found = initialData?.find((d) => d.label === field.label);
+                    const restored = found && { ...found, data: stagedValue(found.data) };
                     if (!Array.isArray(restored?.data) || !initialFiles?.size)
                         return restored?.data ?? getPrefilledValue(field, prefill) ?? defaultValue(field);
                     const pending = (pendingFilesRef.current[field.label] ??= new Map());

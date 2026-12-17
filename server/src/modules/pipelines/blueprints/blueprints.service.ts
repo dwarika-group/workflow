@@ -5,8 +5,7 @@ import { redisRecord } from 'config/redisRecord.config';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
-import { blueprintSearchFields } from 'util/pipelineSearch';
-import { TIMEZONE } from 'util/timezone.util';
+import { findBlueprintSearchIds } from 'modules/pipelines/pipelines.search';
 import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
 import {
     REDIS_TTL,
@@ -31,6 +30,7 @@ import { emitBlueprintSchema } from '../pipelines.socket';
 import { refreshPublicForms, refreshPublicFormsForBlueprints } from 'modules/chainlists/chainlists.service';
 import { err } from 'util/errors.util';
 import { isIndependentFormStep } from 'util/settings.util';
+import { toFormulaData } from 'util/stepRecord.util';
 import type { StepPayload, BlueprintRow } from './blueprints.model';
 import {
     buildReverseLinkGraph,
@@ -90,8 +90,7 @@ import {
     updateStepAndSyncForm,
 } from './blueprints.model';
 import { shapeBlueprint, shapeStep } from './blueprints.view';
-import { queueChainlistFileDeletions, formAttachmentUrls } from 'util/storage.util';
-import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
+import { queueChainlistFileDeletions, queueChainlistStepFolderDeletions, rowStoredFiles } from 'util/storage.util';
 
 interface DirectedEdge {
     from: string;
@@ -364,8 +363,11 @@ export const searchBlueprints = async (
             }
             return blueprints.map((blueprint) => ({ ...blueprint, project_names: names.get(blueprint.id) ?? [] }));
         },
-        ids: (blueprint) => blueprint.steps.flatMap((step) => step.doer_ids),
-        fields: (row, findPerson) => blueprintSearchFields(row, TIMEZONE, findPerson),
+        findIds: (rows, terms) =>
+            findBlueprintSearchIds(
+                rows.map(({ id }) => id),
+                terms,
+            ),
     });
     return { blueprints: items, pagination };
 };
@@ -571,6 +573,7 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
                             setting_async_mode: step.setting_async_mode,
                             setting_independent_form: step.setting_independent_form,
                             setting_forward_uploads: step.setting_forward_uploads,
+                            setting_computed_columns: step.setting_computed_columns,
                             formula_data: step.formula_data,
                         },
                         tx,
@@ -593,6 +596,7 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
                             setting_choose_doer: isFirstPosition(position) ? false : step.setting_choose_doer,
                             setting_remarks: step.setting_remarks,
                             setting_form_submit: step.setting_form_submit,
+                            form_links: step.form_links,
                             setting_file_upload: step.setting_file_upload,
                             setting_record_location: step.setting_record_location,
                             setting_additional_duration: step.setting_additional_duration,
@@ -737,9 +741,7 @@ export const updateForm = async (id: string, { form }: FormUpdateBody): Promise<
         throw err('Remove serial field first.', 422);
     }
 
-    const reservedLabels = new Set(
-        linkedBySteps.flatMap((s) => ((s.formula_data as FormulaField[] | null) ?? []).map((f) => f.label)),
-    );
+    const reservedLabels = new Set(linkedBySteps.flatMap((s) => toFormulaData(s.records).map((f) => f.label)));
     const collidingField = (form as FormField[]).find((f) => reservedLabels.has(f.label));
     if (collidingField) {
         throw err(`Label "${collidingField.label}" already exists.`, 422);
@@ -824,12 +826,14 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
         setting_choose_doer,
         setting_remarks,
         setting_form_submit,
+        form_links,
         setting_file_upload,
         setting_record_location,
         setting_additional_duration,
         setting_utility_mode,
         setting_independent_form,
         setting_forward_uploads,
+        setting_computed_columns,
         formula_data,
         setting_yes_action,
         setting_yes_jump_step_id,
@@ -881,12 +885,14 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
                 setting_choose_doer: isFirstPosition(position) ? false : setting_choose_doer,
                 setting_remarks,
                 setting_form_submit,
+                form_links,
                 setting_file_upload,
                 setting_record_location,
                 setting_additional_duration,
                 setting_utility_mode,
                 setting_independent_form,
                 setting_forward_uploads,
+                setting_computed_columns,
                 formula_data,
                 setting_yes_action: actionForPosition(position, setting_yes_action, 'CONTINUE_NEXT'),
                 setting_yes_jump_step_id,
@@ -971,12 +977,14 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
         setting_choose_doer,
         setting_remarks,
         setting_form_submit,
+        form_links,
         setting_file_upload,
         setting_record_location,
         setting_additional_duration,
         setting_utility_mode,
         setting_independent_form,
         setting_forward_uploads,
+        setting_computed_columns,
         formula_data,
         setting_yes_action,
         setting_yes_jump_step_id,
@@ -1037,12 +1045,14 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
             setting_choose_doer: isFirstPosition(existing.position) ? false : setting_choose_doer,
             setting_remarks,
             setting_form_submit,
+            form_links,
             setting_file_upload,
             setting_record_location,
             setting_additional_duration,
             setting_utility_mode,
             setting_independent_form,
             setting_forward_uploads,
+            setting_computed_columns,
             formula_data,
             setting_yes_action: actionForPosition(existing.position, setting_yes_action, 'CONTINUE_NEXT'),
             setting_yes_jump_step_id,
@@ -1087,40 +1097,17 @@ export const removeBlueprintStep = async (id: string): Promise<RemoveStepResult 
     const tasksWithFiles = await findTaskAttachmentsByStep(id);
     const descendantRows =
         existing.type === 'LINK' ? await findLinkedDescendantRows(tasksWithFiles.map((t) => t.id)) : [];
-    const filesByProject = new Map<string, { forms: string[]; steps: string[] }>();
-    const filesFor = (projectId: string) => {
-        let files = filesByProject.get(projectId);
-        if (!files) {
-            files = { forms: [], steps: [] };
-            filesByProject.set(projectId, files);
-        }
-        return files;
-    };
-    const collectTaskFiles = (
-        projectId: string,
-        task: (typeof tasksWithFiles)[number] | (typeof descendantRows)[number]['tasks'][number],
-    ) => {
-        const files = filesFor(projectId);
-        files.forms.push(...formAttachmentUrls(task.link?.form_data));
-        for (const attachment of (task.attachments as TaskAttachment[] | null) ?? []) {
-            if (attachment.type !== 'location') files.steps.push(attachment.url);
-        }
-    };
-    tasksWithFiles.forEach((task) => collectTaskFiles(task.project_id, task));
-    for (const row of descendantRows) {
-        filesFor(row.project_id).forms.push(...formAttachmentUrls(row.form_data));
-        row.tasks.forEach((task) => collectTaskFiles(row.project_id, task));
-    }
+    const stepFolders = [...new Set(tasksWithFiles.map((task) => task.project_id))].map((projectId) => ({
+        projectId,
+        blueprintId: existing.blueprint_id,
+        stepId: id,
+    }));
+    const descendantFiles = descendantRows.flatMap(rowStoredFiles);
 
     const [, deleted] = await deleteStep(id);
     if (deleted.count === 0) return null;
     if (descendantRows.length > 0) await deleteRowsByIds(descendantRows.map((row) => row.id));
-    await Promise.all(
-        [...filesByProject].flatMap(([projectId, { forms, steps }]) => [
-            queueChainlistFileDeletions(projectId, 'forms', forms),
-            queueChainlistFileDeletions(projectId, 'steps', steps),
-        ]),
-    );
+    await Promise.all([queueChainlistStepFolderDeletions(stepFolders), queueChainlistFileDeletions(descendantFiles)]);
 
     const nextForm = await syncDurationField(existing.blueprint_id, existing.blueprint.form);
     if (nextForm) await updateBlueprint(existing.blueprint_id, { form: nextForm });

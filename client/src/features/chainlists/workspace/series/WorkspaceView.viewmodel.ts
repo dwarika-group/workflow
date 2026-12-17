@@ -1,4 +1,5 @@
-import { chainlistAttachmentUrl } from 'utils/attachmentUrl';
+import { blueprintFileUrl, stepFileUrl } from 'utils/attachmentUrl';
+import type { ChainlistFile } from 'utils/attachmentUrl';
 import {
     beginChainlistAction,
     useFormSubmissionPreviews,
@@ -23,14 +24,19 @@ import { ChainlistTimelineService } from 'features/chainlists/shared/service/Cha
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { enqueueStepEdit } from 'features/chainlists/shared/utility/undoStepEdit';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
-import { collectTaskFileUrls, primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
+import { primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
+import {
+    collectTaskFileUrls,
+    formDataHasFile,
+    isSameChainlistFile,
+} from 'features/chainlists/shared/utility/chainlistFiles';
 import { queueFileRemoval } from 'features/chainlists/shared/utility/removedFiles';
 import { queueRowRemoval } from 'features/chainlists/shared/utility/removedRows';
 import { useRemovedFiles } from 'features/chainlists/shared/hooks/useRemovedFiles';
 import { isTemporaryRowId } from 'features/chainlists/shared/utility/removedRows';
 import { useRemovedRows } from 'features/chainlists/shared/hooks/useRemovedRows';
-import { getCurrentCoordinates } from 'utils/geolocation';
-import type { DoerChoice, PointResolution, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
+import { getCurrentPlace, type Place } from 'utils/geolocation';
+import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import {
@@ -154,7 +160,7 @@ export function useWorkspaceViewModel({
                 if (result.pagination.has_next) void cacheWorkspaceTasks(employeeId, confirmed);
                 else void reconcileCachedWorkspaceTasks(employeeId, confirmed);
                 primeFileCache(
-                    confirmed.flatMap((task) => collectTaskFileUrls(task.project_id, task.attachments)),
+                    confirmed.flatMap((task) => collectTaskFileUrls(task.project_id, task)),
                     employeeId,
                 );
             })
@@ -240,7 +246,7 @@ export function useWorkspaceViewModel({
                 if (ownerId) {
                     void cacheWorkspaceTasks(ownerId, result.tasks);
                     primeFileCache(
-                        result.tasks.flatMap((task) => collectTaskFileUrls(task.project_id, task.attachments)),
+                        result.tasks.flatMap((task) => collectTaskFileUrls(task.project_id, task)),
                         ownerId,
                     );
                 }
@@ -394,7 +400,7 @@ export function useWorkspaceViewModel({
 
                 if (!temporary) {
                     void cacheWorkspaceTask(employeeId, task);
-                    primeFileCache(collectTaskFileUrls(task.project_id, task.attachments), employeeId);
+                    primeFileCache(collectTaskFileUrls(task.project_id, task), employeeId);
                     if ((!list && !listArrivals.current) || (query && !searchResults && !searchArrivals.current)) {
                         invalidateWorkspace();
                     }
@@ -637,16 +643,13 @@ export function useWorkspaceViewModel({
             const task = bucket?.tasks.find((t) => t.id === taskId);
             if (!task) return;
 
-            let lat: number | undefined;
-            let lng: number | undefined;
+            let place: Place | undefined;
             const step = blueprintsRef.current
                 .find((blueprint) => blueprint.id === task.blueprint_id)
                 ?.steps.find((item) => item.id === task.step_id);
             if (step?.setting_record_location ?? task.setting_record_location) {
                 try {
-                    const coords = await getCurrentCoordinates();
-                    lat = coords.lat;
-                    lng = coords.lng;
+                    place = await getCurrentPlace();
                 } catch (error) {
                     enqueue({ message: failureMessage(error, 'Failed to get your location') });
                     return;
@@ -655,7 +658,7 @@ export function useWorkspaceViewModel({
 
             removeTaskWithUndo(
                 task,
-                () => ChainlistService.resolveTask(task.project_id, taskId, resolution, lat, lng),
+                () => ChainlistService.resolveTask(task.project_id, taskId, resolution, place),
                 'Failed to resolve step',
             );
         },
@@ -722,8 +725,13 @@ export function useWorkspaceViewModel({
                 'Files will be uploaded',
                 async () => {
                     const task = await ChainlistService.uploadTaskFilesGrouped(
-                        existing.project_id,
-                        taskId,
+                        {
+                            projectId: existing.project_id,
+                            blueprintId: existing.blueprint_id,
+                            rowId: existing.row_id,
+                            stepId: existing.step_id,
+                            taskId,
+                        },
                         files,
                         ownerId,
                     );
@@ -777,26 +785,15 @@ export function useWorkspaceViewModel({
     );
 
     const deleteTaskAttachment = useCallback(
-        (taskId: string, url: string) => {
+        (taskId: string, file: ChainlistFile) => {
             const task = tasks.find((t) => t.id === taskId);
-            const target = task?.attachments.find(
-                (a): a is Extract<TaskAttachment, { type: 'photo' | 'document' }> =>
-                    a.type !== 'location' && a.url === url,
-            );
-            if (!task || !target) return;
+            if (!task || !task.attachments.some((a) => isSameChainlistFile(a, file))) return;
             queueFileRemoval({
                 ownerId: ownerIdRef.current,
                 targetId: taskId,
-                url: chainlistAttachmentUrl(task.project_id, 'steps', url),
-                type: target.type,
-                remove: () =>
-                    ChainlistService.removeTaskAttachment(
-                        task.project_id,
-                        taskId,
-                        target.type,
-                        url,
-                        ownerIdRef.current,
-                    ),
+                url: stepFileUrl(task.project_id, task.blueprint_id, task.step_id, file),
+                type: file.type,
+                remove: () => ChainlistService.removeTaskAttachment(task.project_id, task, file, ownerIdRef.current),
                 enqueue,
             });
         },
@@ -804,24 +801,16 @@ export function useWorkspaceViewModel({
     );
 
     const deleteFormPhoto = useCallback(
-        (rowId: string, type: 'photo' | 'document', url: string) => {
+        (rowId: string, file: ChainlistFile) => {
             const task = tasks.find((t) => t.row_id === rowId);
-            const formFieldType = type === 'document' ? 'documents' : 'photos';
-            const field = task?.form_data.find((f) => f.type === formFieldType);
-            if (!task || !Array.isArray(field?.data) || !field.data.includes(url)) return;
+            if (!task || !formDataHasFile(task.form_data, file)) return;
             queueFileRemoval({
                 ownerId: ownerIdRef.current,
                 targetId: rowId,
-                url: chainlistAttachmentUrl(task.project_id, 'forms', url),
-                type,
+                url: blueprintFileUrl(task.project_id, task.blueprint_id, file),
+                type: file.type,
                 remove: () =>
-                    ChainlistService.removeFormAttachment(
-                        task.project_id,
-                        task.blueprint_id,
-                        type,
-                        url,
-                        ownerIdRef.current,
-                    ),
+                    ChainlistService.removeFormAttachment(task.project_id, task.blueprint_id, file, ownerIdRef.current),
                 enqueue,
             });
         },

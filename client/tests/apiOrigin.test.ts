@@ -14,8 +14,8 @@ describe('apiOrigin', () => {
     it('stays same-origin when no API URL is configured', async () => {
         const { API_ORIGIN, apiUrl } = await loadWith('');
         expect(API_ORIGIN).toBe('');
-        expect(apiUrl('/api/v1/employees/e1/upload/avatar/a.webp/show')).toBe(
-            '/api/v1/employees/e1/upload/avatar/a.webp/show',
+        expect(apiUrl('/api/v1/employees/e1/types/avatar/files/a.webp/show')).toBe(
+            '/api/v1/employees/e1/types/avatar/files/a.webp/show',
         );
     });
 

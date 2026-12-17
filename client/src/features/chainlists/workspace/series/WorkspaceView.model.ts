@@ -1,6 +1,7 @@
 import { searchKeywords, matchesSearchFields } from 'utils/searchKeywords';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { withoutRemovedAttachments, withoutRemovedFormFiles } from 'features/chainlists/shared/utility/removedFiles';
+import { taskFileLocation } from 'features/chainlists/shared/utility/chainlistFiles';
 import { workspaceSearchFields } from '@shared/chainlist-search';
 import { getDisabledResolutions } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import type { WorkspaceTask } from './WorkspaceView.types';
@@ -79,8 +80,15 @@ export const withoutRemovedTaskFiles = (tasks: WorkspaceTask[], removed: Readonl
     if (removed.size === 0) return tasks;
     let changed = false;
     const next = tasks.map((task) => {
-        const attachments = withoutRemovedAttachments(task.attachments, removed, task.project_id);
-        const formData = withoutRemovedFormFiles(task.form_data, removed, task.project_id);
+        const attachments = withoutRemovedAttachments(
+            task.attachments,
+            removed,
+            taskFileLocation(task.project_id, task),
+        );
+        const formData = withoutRemovedFormFiles(task.form_data, removed, {
+            projectId: task.project_id,
+            blueprintId: task.blueprint_id,
+        });
         if (attachments === task.attachments && formData === task.form_data) return task;
         changed = true;
         return { ...task, attachments, form_data: formData };

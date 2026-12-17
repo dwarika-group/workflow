@@ -6,17 +6,17 @@ The Repeating tab schedules a project to produce a new timeline entry on its own
 
 Tap the **+** button to open **Create repeating chaintask** and fill in:
 
-| Field | Details |
-| --- | --- |
-| **Name** | 1 to 100 characters. Each entry the rule creates carries a **Name** field with this text, plus a **Frequency** field with the rule's frequency. |
-| **Project** | Which project the recurring entries belong to. Its blueprint needs at least one step. |
-| **Frequency**, **Date** and **Time** | Shown side by side. See below. |
+| Field                                | Details                                                                                                                                         |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**                             | 1 to 100 characters. Each entry the rule creates carries a **Name** field with this text, plus a **Frequency** field with the rule's frequency. |
+| **Project**                          | Which project the recurring entries belong to. Its blueprint needs at least one step.                                                           |
+| **Frequency**, **Date** and **Time** | Shown side by side. See below.                                                                                                                  |
 
-| Field | Details |
-| --- | --- |
-| **Frequency** | How often it recurs: Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually or Annually. It is Daily by default. |
-| **Date** | The date of the first occurrence. Today or later. It cannot be the 29th, 30th or 31st of a month. Those days are greyed out. If today is one of them, the date starts out empty. |
-| **Time** | The time of day each occurrence is scheduled for. You choose from fixed hourly slots (00:00 through 23:00). Each is labelled with the app's time zone. For today, only hours later than the current one are offered. |
+| Field         | Details                                                                                                                                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Frequency** | How often it recurs: Daily, Weekly, Fortnightly, Monthly, Quarterly, Semiannually or Annually. It is Daily by default.                                                                                               |
+| **Date**      | The date of the first occurrence. Today or later. It cannot be the 29th, 30th or 31st of a month. Those days are greyed out. If today is one of them, the date starts out empty.                                     |
+| **Time**      | The time of day each occurrence is scheduled for. You choose from fixed hourly slots (00:00 through 23:00). Each is labelled with the app's time zone. For today, only hours later than the current one are offered. |
 
 Only **one active rule per project per frequency** is allowed. The dialog flags it if the combination you picked already has one running. If another device creates that combination while your change is pending, the Repeating list refreshes to show the saved rule.
 
@@ -29,9 +29,9 @@ Each card in the Repeating tab shows:
 
 Open its options menu to find these:
 
-| Option | What it does |
-| --- | --- |
-| **Preview** | A read-only view of the rule. Everyone can use it. |
+| Option          | What it does                                                                                                   |
+| --------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Preview**     | A read-only view of the rule. Everyone can use it.                                                             |
 | **Discontinue** | Stops the rule. You are asked to confirm. A toast gives you 30 seconds to undo the action. Needs write access. |
 
 More facts:

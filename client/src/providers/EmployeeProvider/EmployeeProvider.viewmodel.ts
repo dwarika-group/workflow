@@ -13,7 +13,7 @@ import {
     reconcileCachedEmployees,
 } from './EmployeeProvider.cache';
 import { applyEmployeeActivities, preserveEmployeeActivities } from './employeePresence';
-import { EmployeeService, fromSocketEmployee } from 'services/EmployeeService';
+import { EmployeeService, fromSocketEmployee, mapEmployeeRecords } from 'services/EmployeeService';
 import type {
     Employee,
     EmployeeUpdateHandler,
@@ -183,6 +183,8 @@ export function useEmployeeViewModel(): EmployeeContextValue {
             if (employeeIdRef.current) {
                 const ownerId = employeeIdRef.current;
                 if (avatarChanged && previous?.avatar_url) evictProtectedBlob(previous.avatar_url, ownerId);
+                if (patch.photo_url !== undefined && previous?.photo_url !== patch.photo_url)
+                    evictProtectedBlob(previous?.photo_url, ownerId);
                 if (patch.records !== undefined) {
                     const previousUrls = new Set((previous?.records ?? []).map((r) => r.url).filter(Boolean));
                     const nextUrls = new Set((patch.records ?? []).map((r) => r.url).filter(Boolean));
@@ -241,6 +243,12 @@ export function useEmployeeViewModel(): EmployeeContextValue {
                 directoryRevision.current++;
                 applyUpdatedEmployee(fromSocketEmployee(employee));
                 if (profile_changed) refreshSearchProfile(employee.id);
+            },
+            'employees:records:modify': ({ employee_id, records }) => {
+                applyUpdatedEmployee({
+                    id: employee_id,
+                    records: mapEmployeeRecords(employee_id, records),
+                } as Employee);
             },
             'employees:activity': ({ employees: updates }) => {
                 if (!employeeIdRef.current) return;

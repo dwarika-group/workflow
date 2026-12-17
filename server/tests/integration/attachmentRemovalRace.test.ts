@@ -4,8 +4,19 @@ import fs from 'fs';
 import path from 'path';
 import { prisma } from 'config/database.config';
 import { removeFormAttachment, removeTaskAttachment } from 'modules/chainlists/chainlists.service';
-import { parseChainlistFilename, resolveChainlistFile } from 'util/storage.util';
-import { createScope, pickEmployees, createBlueprint, createProject, createRow } from '../fixtures';
+import { resolveChainlistFile } from 'util/storage.util';
+import type { ChainlistFolder } from 'util/storage.util';
+import {
+    createScope,
+    pickEmployees,
+    createBlueprint,
+    createProject,
+    createRow,
+    replaceAttachments,
+    taskAttachmentsOf,
+    replaceFormRecords,
+    rowFormData,
+} from '../fixtures';
 
 const FILE_COUNT = 5;
 
@@ -17,10 +28,10 @@ afterEach(async () => {
     scope = createScope();
 });
 
-const storePhotos = (projectId: string, category: 'steps' | 'forms', count: number) =>
+const storePhotos = (folder: ChainlistFolder, count: number) =>
     Array.from({ length: count }, (_, i) => {
         const filename = `${String(1000000000000 + i)}${Date.now()}.webp`;
-        const file = resolveChainlistFile(projectId, category, 'photo', filename).path;
+        const file = resolveChainlistFile(folder, 'photo', filename).path;
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, 'photo');
         createdFiles.push(file);
@@ -37,18 +48,20 @@ const setUpRow = async (label: string) => {
         bp.steps.map((s) => s.id),
         (i) => ({ planned: i === 0 ? new Date() : null, completed: null }),
     );
-    return { bp, project, row };
+    const stepFolder = { projectId: project.id, blueprintId: bp.id, stepId: bp.steps[0]!.id };
+    const formFolder = { projectId: project.id, blueprintId: bp.id };
+    return { bp, project, row, stepFolder, formFolder };
 };
 
 describe('removing several files at once', () => {
     it('removes every step file when the removals land together', async () => {
-        const { project, row } = await setUpRow('remove-task-files');
+        const { project, row, stepFolder } = await setUpRow('remove-task-files');
         const taskId = row.tasks[0]!.id;
-        const stored = storePhotos(project.id, 'steps', FILE_COUNT);
-        const urls = stored.map(({ filename }) => `photos/${filename}`);
+        const stored = storePhotos(stepFolder, FILE_COUNT);
+        const urls = stored.map(({ filename }) => ({ type: 'photo' as const, name: filename }));
         await prisma.chainlistRowTask.update({
             where: { id: taskId },
-            data: { attachments: urls.map((url) => ({ url, type: 'photo' })) },
+            data: { attachments: replaceAttachments(urls) },
         });
 
         await expect(removeTaskAttachment(row.id, taskId, 'photo', stored[0]!.filename)).rejects.toMatchObject({
@@ -59,27 +72,23 @@ describe('removing several files at once', () => {
         );
 
         expect(results.map((r) => r.status)).toEqual(urls.map(() => 'fulfilled'));
-        const task = await prisma.chainlistRowTask.findUniqueOrThrow({ where: { id: taskId } });
-        expect(task.attachments).toEqual([]);
+        expect(await taskAttachmentsOf(taskId)).toEqual([]);
         expect(stored.every(({ file }) => fs.existsSync(file))).toBe(true);
         await drainFileDeletions();
         expect(stored.filter(({ file }) => fs.existsSync(file))).toEqual([]);
     });
 
     it('removes every form photo of an entry when the removals land together', async () => {
-        const { bp, project, row } = await setUpRow('remove-form-files');
+        const { bp, project, row, formFolder } = await setUpRow('remove-form-files');
         await prisma.pipelineBlueprint.update({
             where: { id: bp.id },
             data: { form: [{ type: 'photos', label: 'Photos' }] },
         });
-        const stored = storePhotos(project.id, 'forms', FILE_COUNT);
-        const urls = stored.map(
-            ({ filename }) =>
-                `/api/v1/chainlists/projects/${project.id}/blueprints/${bp.id}/form/uploads/photo/${filename}/show`,
-        );
+        const stored = storePhotos(formFolder, FILE_COUNT);
+        const urls = stored.map(({ filename }) => ({ type: 'photo', name: filename }));
         await prisma.chainlistRow.update({
             where: { id: row.id },
-            data: { form_data: [{ type: 'photos', label: 'Photos', data: urls }] },
+            data: { records: replaceFormRecords([{ type: 'photos', label: 'Photos', data: urls }]) },
         });
 
         await expect(removeFormAttachment(bp.id, bp.id, 'photo', stored[0]!.filename)).resolves.toEqual([]);
@@ -89,33 +98,29 @@ describe('removing several files at once', () => {
         );
 
         expect(results.map((r) => r.status)).toEqual(urls.map(() => 'fulfilled'));
-        const saved = await prisma.chainlistRow.findUniqueOrThrow({ where: { id: row.id } });
-        expect(saved.form_data).toEqual([{ type: 'photos', label: 'Photos', data: [] }]);
+        expect(await rowFormData(row.id)).toEqual([]);
         expect(stored.every(({ file }) => fs.existsSync(file))).toBe(true);
         await drainFileDeletions();
         expect(stored.filter(({ file }) => fs.existsSync(file))).toEqual([]);
     });
 
     it('treats removing a file that is already gone as done', async () => {
-        const { project, row } = await setUpRow('remove-twice');
+        const { project, row, stepFolder } = await setUpRow('remove-twice');
         const taskId = row.tasks[0]!.id;
-        const [kept, removed] = storePhotos(project.id, 'steps', 2).map(
-            ({ filename }) =>
-                `/api/v1/chainlists/projects/${project.id}/tasks/${taskId}/uploads/photo/${filename}/show`,
-        );
+        const [kept, removed] = storePhotos(stepFolder, 2).map(({ filename }) => filename);
         await prisma.chainlistRowTask.update({
             where: { id: taskId },
             data: {
-                attachments: [
-                    { url: kept, type: 'photo' },
-                    { url: removed, type: 'photo' },
-                ],
+                attachments: replaceAttachments([
+                    { type: 'photo', name: kept! },
+                    { type: 'photo', name: removed! },
+                ]),
             },
         });
 
-        await removeTaskAttachment(project.id, taskId, 'photo', parseChainlistFilename(removed!));
-        const again = await removeTaskAttachment(project.id, taskId, 'photo', parseChainlistFilename(removed!));
+        await removeTaskAttachment(project.id, taskId, 'photo', removed!);
+        const again = await removeTaskAttachment(project.id, taskId, 'photo', removed!);
 
-        expect(again?.task.attachments).toEqual([{ url: kept, type: 'photo' }]);
+        expect(again?.task.attachments).toEqual([{ type: 'photo', name: kept }]);
     });
 });

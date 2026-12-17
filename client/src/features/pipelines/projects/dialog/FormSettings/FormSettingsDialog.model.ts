@@ -85,10 +85,10 @@ const exampleUploadFilename = (ext: string): string => {
     return `${random}${millis}.${ext}`;
 };
 
-const exampleUploadUrls = (uploadBaseUrl: string, type: 'photo' | 'document', ext: string, count: number): string[] =>
-    Array.from({ length: count }, () => `${uploadBaseUrl}/${type}/${exampleUploadFilename(ext)}/show`);
+const exampleUploadFiles = (type: 'photo' | 'document', ext: string, count: number) =>
+    Array.from({ length: count }, () => ({ type, name: exampleUploadFilename(ext) }));
 
-const exampleFieldValue = (field: FormFieldConfig, uploadBaseUrl: string): string | string[] => {
+const exampleFieldValue = (field: FormFieldConfig) => {
     if (field.type === 'location') {
         const parts = field.location_parts ?? DEFAULT_LOCATION_PARTS;
         return [
@@ -107,16 +107,15 @@ const exampleFieldValue = (field: FormFieldConfig, uploadBaseUrl: string): strin
         if (allowed.includes(String(field.default))) return String(field.default);
     }
     if (field.type === 'options') return String(field.options?.[0] ?? '');
-    if (field.type === 'photos') return exampleUploadUrls(uploadBaseUrl, 'photo', 'webp', Math.max(field.min ?? 1, 1));
-    if (field.type === 'documents')
-        return exampleUploadUrls(uploadBaseUrl, 'document', 'pdf', Math.max(field.min ?? 1, 1));
+    if (field.type === 'photos') return exampleUploadFiles('photo', 'webp', Math.max(field.min ?? 1, 1));
+    if (field.type === 'documents') return exampleUploadFiles('document', 'pdf', Math.max(field.min ?? 1, 1));
     const min = field.min ?? 1;
     const sample = 'example';
     return sample.length >= min ? sample : sample.padEnd(min, 'x');
 };
 
-export const buildExamplePayload = (form: FormFieldConfig[], uploadBaseUrl: string): string => {
-    const items = form.map((field) => ({ label: field.label, data: exampleFieldValue(field, uploadBaseUrl) }));
+export const buildExamplePayload = (form: FormFieldConfig[]): string => {
+    const items = form.map((field) => ({ label: field.label, data: exampleFieldValue(field) }));
     return JSON.stringify(items, null, 2);
 };
 

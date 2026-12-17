@@ -3,6 +3,7 @@ import type { FieldResolver, LinkFieldResolver, FormulaFieldValue } from 'utils/
 import type { FormulaField } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { readFormPrefill } from 'features/chainlists/shared/utility/formPrefill';
 import type { RowFormField } from 'features/chainlists/shared/series/Task.types';
+import { formTextValue } from 'features/chainlists/shared/utility/formValue';
 
 const isBlank = (data: string | string[]): boolean =>
     Array.isArray(data) ? data.length === 0 || data.every((d) => d.trim() === '') : data.trim() === '';
@@ -11,12 +12,13 @@ const numberFromFormData = (value: RowFormField['data']): number =>
     typeof value === 'string' ? Number(value) : Number.NaN;
 
 const toFormulaValue = (field: RowFormField): FormulaFieldValue | undefined => {
-    if (isBlank(field.data)) return undefined;
+    const data = formTextValue(field.data);
+    if (isBlank(data)) return undefined;
     if (field.type === 'number') {
         const n = numberFromFormData(field.data);
         return Number.isFinite(n) ? { type: 'number', value: n } : undefined;
     }
-    return { type: 'text', value: Array.isArray(field.data) ? field.data.join(', ') : field.data };
+    return { type: 'text', value: Array.isArray(data) ? data.join(', ') : data };
 };
 
 const buildResolver = (fields: RowFormField[]): FieldResolver => {

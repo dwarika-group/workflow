@@ -12,7 +12,8 @@ export interface LinkStepDialogPayload {
     setting_async_mode: boolean;
     setting_independent_form: boolean;
     setting_forward_uploads: boolean;
-    formula_data: FormulaField[] | null;
+    setting_computed_columns: boolean;
+    formula_data: FormulaField[];
 }
 
 export interface LinkStepDialogProps {

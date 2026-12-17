@@ -127,10 +127,8 @@ export function useLinkStepDialogViewModel({
             setSettingAsyncMode(viewRecord.setting_async_mode);
             setSettingIndependentFormRaw(viewRecord.setting_independent_form);
             setSettingForwardUploads(!viewRecord.setting_independent_form && viewRecord.setting_forward_uploads);
-            setSettingCustomColumnsRaw(viewRecord.setting_independent_form && viewRecord.formula_data != null);
-            formulaRowsApi.setRows(
-                viewRecord.formula_data && viewRecord.formula_data.length > 0 ? viewRecord.formula_data : [],
-            );
+            setSettingCustomColumnsRaw(viewRecord.setting_independent_form && viewRecord.setting_computed_columns);
+            formulaRowsApi.setRows(viewRecord.formula_data);
             return;
         }
 
@@ -142,7 +140,7 @@ export function useLinkStepDialogViewModel({
             setting_independent_form: initialData?.setting_independent_form ?? false,
             setting_forward_uploads:
                 !initialData?.setting_independent_form && (initialData?.setting_forward_uploads ?? false),
-            settingCustomColumns: !!initialData?.setting_independent_form && initialData?.formula_data != null,
+            settingCustomColumns: !!initialData?.setting_independent_form && !!initialData?.setting_computed_columns,
             formula_data: initialData?.formula_data ?? [],
         };
         initialRef.current = initial;
@@ -153,7 +151,7 @@ export function useLinkStepDialogViewModel({
         setSettingIndependentFormRaw(initial.setting_independent_form);
         setSettingForwardUploads(initial.setting_forward_uploads);
         setSettingCustomColumnsRaw(initial.settingCustomColumns);
-        formulaRowsApi.setRows(initial.formula_data.length > 0 ? initial.formula_data : []);
+        formulaRowsApi.setRows(initial.formula_data);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, isView, viewRecord, syncVersion]);
 
@@ -245,7 +243,7 @@ export function useLinkStepDialogViewModel({
 
         const formula_data = settingCustomColumns
             ? trimmedFormulaRows.filter((row) => row.label !== '' && row.formula !== '')
-            : null;
+            : [];
 
         onSave({
             name: trimmedName,
@@ -254,6 +252,7 @@ export function useLinkStepDialogViewModel({
             setting_async_mode,
             setting_independent_form,
             setting_forward_uploads,
+            setting_computed_columns: settingCustomColumns,
             formula_data,
         });
     };

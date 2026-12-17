@@ -243,10 +243,6 @@ export function addressesIncomplete(addresses: AddressEntry[]): boolean {
     return addresses.some((a) => !addressIsBlank(a) && !addressIsComplete(a));
 }
 
-export function avatarUrlToPhotoUrl(avatarUrl: string): string {
-    return avatarUrl.replace('/avatar/', '/photo/');
-}
-
 export function canShowIdCard(form: EmployeeFormData): boolean {
     return (
         !!form.phone.trim() &&
@@ -254,7 +250,7 @@ export function canShowIdCard(form: EmployeeFormData): boolean {
         !!form.blood_group &&
         !!form.name.trim() &&
         !!form.designation.trim() &&
-        !!form.avatar_url
+        !!form.photo_url
     );
 }
 
@@ -549,6 +545,7 @@ export const EMPTY_FORM: EmployeeFormData = {
     department: '',
     qualification: '',
     avatar_url: '',
+    photo_url: '',
     birth_date: '',
     blood_group: '',
     marital_status: '',

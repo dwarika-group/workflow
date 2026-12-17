@@ -19,7 +19,7 @@ Other things to know:
 - Use the search bar to find a device by name, MAC address, serial number, Wi-Fi network name or country.
 - The options menu on each card lists **Employees**, **Preview**, **Modify**, **Restore**, **Repair**, **Debug** and **Remove**.
 - The **System** entry from the **Records** guide is not listed here. It cannot be removed.
-- When no device has been added yet, the tab reads *Nothing here yet*.
+- When no device has been added yet, the tab reads _Nothing here yet_.
 
 ## 4.1 Pairing a New Device
 
@@ -36,12 +36,12 @@ Steps:
 4. Fill in the form.
 5. Tap **Save**.
 
-| Field | Rules |
-| --- | --- |
-| **Name** | 1 to 100 characters |
-| **Country** | The country where the device is. Its time zone sets the device's clock. Pre-selected to match the app's own time zone (India if there is no match). |
-| **Wi-Fi SSID** | Up to 100 characters. Pre-filled with the strongest Wi-Fi network the device can see. |
-| **Wi-Fi Password** | 5 to 300 characters. Has a show/hide toggle. |
+| Field              | Rules                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**           | 1 to 100 characters                                                                                                                                 |
+| **Country**        | The country where the device is. Its time zone sets the device's clock. Pre-selected to match the app's own time zone (India if there is no match). |
+| **Wi-Fi SSID**     | Up to 100 characters. Pre-filled with the strongest Wi-Fi network the device can see.                                                               |
+| **Wi-Fi Password** | 5 to 300 characters. Has a show/hide toggle.                                                                                                        |
 
 After you tap **Save**:
 
@@ -51,7 +51,7 @@ After you tap **Save**:
 - The device restarts to apply them.
 - Tap **Undo** to cancel. The form reopens with what you entered.
 
-If anything fails, the registration is rolled back. You see *Failed to connect to device*. If the device is already registered, you see *Device already exists.*
+If anything fails, the registration is rolled back. You see _Failed to connect to device_. If the device is already registered, you see _Device already exists._
 
 ## 4.2 Viewing and Modifying a Device
 
@@ -65,7 +65,7 @@ If anything fails, the registration is rolled back. You see *Failed to connect t
 
 1. Open the device's options menu and select **Modify**.
 2. Choose the device in your browser's Bluetooth picker.
-3. The app connects and checks the device's identity before it lets you edit. If it does not match, you see *Device ID did not match*. The device must be on and in range.
+3. The app connects and checks the device's identity before it lets you edit. If it does not match, you see _Device ID did not match_. The device must be on and in range.
 4. In the **Modify device** dialog, change the **Name**, **Country**, **Wi-Fi SSID** or **Wi-Fi Password**.
 5. Save. A **30-second undo window** opens.
 6. When the window ends, the new name and Wi-Fi details are sent to the device over Bluetooth. The record is updated on the server.
@@ -105,16 +105,16 @@ How they work:
 3. Each action asks you to confirm first. None of them can be undone.
 4. A live, terminal-style log of the Bluetooth exchange opens. You cannot close it until the action finishes.
 
-| Action | What it does |
-| --- | --- |
-| Repair | Reformats the device's SD card, sends the device's on-screen images again, and tries to recover employee records from the device's own backup |
-| Restore | Replaces the device's current employee list with data from the device's backup |
-| Remove | Resets the device to factory settings, then removes it from the system. This clears its Wi-Fi settings, employee list, stored punch data and fingerprints. |
+| Action  | What it does                                                                                                                                               |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repair  | Reformats the device's SD card, sends the device's on-screen images again, and tries to recover employee records from the device's own backup              |
+| Restore | Replaces the device's current employee list with data from the device's backup                                                                             |
+| Remove  | Resets the device to factory settings, then removes it from the system. This clears its Wi-Fi settings, employee list, stored punch data and fingerprints. |
 
 When an action finishes, the device restarts.
 
-- A successful run ends with a line such as *$ repair complete ✓*.
-- If something goes wrong, the log ends with *! error: …* instead. The device keeps its place in the list.
+- A successful run ends with a line such as _$ repair complete ✓_.
+- If something goes wrong, the log ends with _! error: …_ instead. The device keeps its place in the list.
 
 ## 4.5 Debug
 
@@ -122,11 +122,11 @@ When an action finishes, the device restarts.
 
 1. Open the device's options menu and select **Debug**.
 2. Choose the device in your browser's Bluetooth picker.
-3. The app connects and checks the device's identity before it opens the log. If it does not match, you see *Device ID did not match*. The device must be on and in range.
+3. The app connects and checks the device's identity before it opens the log. If it does not match, you see _Device ID did not match_. The device must be on and in range.
 4. The **Debug device** dialog opens. It first shows the device's most recent log lines, then each new line as it happens. Long lines wrap to fit the dialog.
 5. Close the dialog to stop. The app disconnects from the device.
 
 - Nothing on the device changes. It keeps recording attendance as usual.
 - The list shows the messages the device writes to its serial port, with a timestamp and log level.
-- If the device's firmware is older than this feature, the log says *! device firmware has no live logs, update it first*.
-- If the device switches off or goes out of range, the log ends with *! device disconnected*.
+- If the device's firmware is older than this feature, the log says _! device firmware has no live logs, update it first_.
+- If the device switches off or goes out of range, the log ends with _! device disconnected_.

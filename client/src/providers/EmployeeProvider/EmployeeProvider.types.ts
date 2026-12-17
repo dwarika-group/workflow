@@ -68,6 +68,7 @@ export interface Employee {
     name: string;
     designation?: string;
     avatar_url?: string;
+    photo_url?: string;
     activity?: EmployeeActivity;
     phone_code: string;
     phone: string;
@@ -103,6 +104,7 @@ export interface EmployeeFormData {
     department: string;
     qualification: Qualification | '';
     avatar_url: string;
+    photo_url: string;
     birth_date: string;
     blood_group: BloodGroup | '';
     marital_status: MaritalStatus | '';

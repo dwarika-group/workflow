@@ -21,7 +21,7 @@ describe('deleting a project', () => {
             select: { id: true },
         });
         const row = await prisma.chainlistRow.create({
-            data: { project_id: project.id, blueprint_id: bp.id, serial_number: 1, form_data: [] },
+            data: { project_id: project.id, blueprint_id: bp.id, serial_number: 1 },
             select: { id: true },
         });
 

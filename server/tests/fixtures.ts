@@ -1,5 +1,7 @@
 import { prisma } from 'config/database.config';
 import { stepSettingCreates } from 'util/settings.util';
+import { FORM_RECORD_SELECT, formRecordCreates, toFormData } from 'util/formRecord.util';
+import { toAttachmentRecord, toTaskAttachments, type TaskAttachment } from 'util/storage.util';
 
 const rnd = () => Math.random().toString(36).slice(2, 10);
 
@@ -163,7 +165,6 @@ export const createRow = async (
             project_id: projectId,
             blueprint_id: blueprintId,
             serial_number: 1,
-            form_data: [],
             tasks: {
                 create: stepIds.map((step_id, i) => {
                     const s = state(i);
@@ -190,3 +191,35 @@ export const taskStates = (rowId: string) =>
         select: { id: true, planned_at: true, completed_at: true, cancelled_at: true },
         orderBy: { step: { position: 'asc' } },
     });
+
+export const attachmentRows = (attachments: readonly TaskAttachment[]) => ({
+    create: attachments.map(toAttachmentRecord),
+});
+
+export const replaceAttachments = (attachments: readonly TaskAttachment[]) => ({
+    deleteMany: {},
+    ...attachmentRows(attachments),
+});
+
+export const taskAttachmentsOf = async (taskId: string) =>
+    toTaskAttachments(
+        await prisma.chainlistRowTaskAttachment.findMany({
+            where: { task_id: taskId },
+            orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+            select: { data: true, type: true },
+        }),
+    );
+
+export const formRecords = (formData: unknown) => formRecordCreates(formData);
+
+export const replaceFormRecords = (formData: unknown) => ({ deleteMany: {}, ...formRecordCreates(formData) });
+
+const formRecordsOf = (where: { row_id: string } | { link_id: string }) =>
+    prisma.chainlistFormRecord.findMany({ where, ...FORM_RECORD_SELECT });
+
+export const rowFormData = async (rowId: string) => toFormData(await formRecordsOf({ row_id: rowId }));
+
+export const linkFormData = async (taskId: string) => {
+    const link = await prisma.chainlistRowTaskLink.findUnique({ where: { row_task_id: taskId }, select: { id: true } });
+    return link ? toFormData(await formRecordsOf({ link_id: link.id })) : null;
+};

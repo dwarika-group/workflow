@@ -16,7 +16,10 @@ import {
 } from 'modules/pipelines/blueprints/blueprints.service';
 import { invalidateProject, updateProject } from 'modules/pipelines/projects/projects.service';
 import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
-import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
+import { createScope, createEmployee, createBlueprint, createProject, formRecords, rowFormData } from '../fixtures';
+import fs from 'node:fs/promises';
+import nodePath from 'node:path';
+import { resolveChainlistFile } from 'util/storage.util';
 
 let scope = createScope();
 let server: http.Server;
@@ -268,7 +271,7 @@ it('shows independent linked forms under their project in the mobile list and se
         setting_independent_form: true,
         setting_async_mode: false,
         color: null,
-        formula_data: null,
+        formula_data: [],
     } as const;
     const added = await addBlueprintStep(blueprintId, link as never);
     expect(added.affectedProjects[0]?.forms.map(({ blueprint_id }) => blueprint_id)).toContain(linked.id);
@@ -316,13 +319,13 @@ it('removes a form attachment through the blueprint URL and requires write acces
     const reader = await signin('form attachment reader', 'READ');
     const { projectId, blueprintId } = await projectFor('form attachment route', writer.employee.id);
     const filename = `${'9'.repeat(26)}.webp`;
-    const path = `/projects/${projectId}/blueprints/${blueprintId}/form/uploads/photo/${filename}`;
+    const path = `/projects/${projectId}/blueprints/${blueprintId}/types/photo/files/${filename}`;
     const row = await prisma.chainlistRow.create({
         data: {
             project_id: projectId,
             blueprint_id: blueprintId,
             serial_number: 1,
-            form_data: [{ label: 'Photos', type: 'photos', data: [`/api/v1/chainlists${path}/show`] }],
+            records: formRecords([{ label: 'Photos', type: 'photos', data: [{ type: 'photo', name: filename }] }]),
         },
     });
 
@@ -334,9 +337,7 @@ it('removes a form attachment through the blueprint URL and requires write acces
     expect(response.status).toBe(204);
     expect(await response.text()).toBe('');
     expect((await writer.call('DELETE', `${path}/remove`)).status).toBe(204);
-    expect(await prisma.chainlistRow.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({
-        form_data: [{ label: 'Photos', type: 'photos', data: [] }],
-    });
+    expect(await rowFormData(row.id)).toEqual([]);
 });
 
 it('applies decimal settings to Timeline and public form submissions', async () => {
@@ -472,13 +473,17 @@ it('checks whether responses are enabled before asking for a password', async ()
     const closedPage = await user.call('GET', `${path}/form/show`);
     expect(await closedPage.json()).toMatchObject({ data: { setting_external_form_enabled: false, form: [] } });
     expect((await user.call('POST', `${path}/form/create`, [{ label: 'Name', data: 'one' }])).status).toBe(403);
-    expect((await user.call('POST', `${path}/form/uploads/photo/create`)).status).toBe(403);
+    expect((await user.call('POST', `${path}/types/photo/create`)).status).toBe(403);
 
     await configure(true);
     const lockedPage = await user.call('GET', `${path}/form/show`);
     expect(lockedPage.status).toBe(401);
     expect(await lockedPage.json()).toMatchObject({ error: { form_password: 'required' } });
     expect((await user.call('GET', `${path}/form/show`, undefined, 'form-password')).status).toBe(200);
+    const lockedUpload = await user.call('POST', `${path}/types/photo/create`);
+    expect(lockedUpload.status).toBe(401);
+    expect(await lockedUpload.json()).toMatchObject({ error: { form_password: 'required' } });
+    expect((await user.call('POST', `${path}/types/photo/create`, undefined, 'form-password')).status).toBe(422);
 });
 
 it('rejects competing remarks and treats repeated Chainlist deletes as successful', async () => {
@@ -503,10 +508,81 @@ it('rejects competing remarks and treats repeated Chainlist deletes as successfu
     expect((await prisma.chainlistRowTask.findUniqueOrThrow({ where: { id: taskId } })).remarks).toBe('First device');
 
     const rowPath = `/timeline/projects/${projectId}/rows/${data.row.id}/remove`;
-    const filePath = `${taskPath}/uploads/photo/00000000000000000000000001.webp/remove`;
+    const filePath = `/projects/${projectId}/blueprints/${blueprintId}/steps/${stepId}/types/photo/files/00000000000000000000000001.webp/remove`;
     expect((await writer.call('DELETE', filePath)).status).toBe(204);
     expect((await writer.call('DELETE', rowPath)).status).toBe(204);
     expect((await writer.call('DELETE', rowPath)).status).toBe(204);
     expect((await writer.call('DELETE', filePath)).status).toBe(204);
     expect((await save('Removed task', 'First device')).status).toBe(404);
+});
+
+it('serves step files only through the blueprint that owns the step', async () => {
+    const reader = await signin('step file reader', 'READ');
+    const own = await projectFor('step file owner', reader.employee.id);
+    const other = await projectFor('step file other', reader.employee.id);
+    const [ownStep, otherStep] = await Promise.all(
+        [own.blueprintId, other.blueprintId].map((blueprint_id) =>
+            prisma.pipelineBlueprintStep.findFirstOrThrow({ where: { blueprint_id }, select: { id: true } }),
+        ),
+    );
+    const name = `${'7'.repeat(26)}.webp`;
+    const folder = { projectId: own.projectId, blueprintId: own.blueprintId, stepId: ownStep!.id };
+    const stored = resolveChainlistFile(folder, 'photo', name);
+    await fs.mkdir(nodePath.dirname(stored.path), { recursive: true });
+    await fs.writeFile(stored.path, 'step-photo');
+    try {
+        const base = `/projects/${own.projectId}/blueprints`;
+        const ownResponse = await reader.call(
+            'GET',
+            `${base}/${own.blueprintId}/steps/${ownStep!.id}/types/photo/files/${name}/show`,
+        );
+        expect(ownResponse.status).toBe(200);
+        expect(await ownResponse.text()).toBe('step-photo');
+        expect(
+            (
+                await reader.call(
+                    'GET',
+                    `${base}/${own.blueprintId}/steps/${otherStep!.id}/types/photo/files/${name}/show`,
+                )
+            ).status,
+        ).toBe(404);
+        expect(
+            (
+                await reader.call(
+                    'GET',
+                    `${base}/${other.blueprintId}/steps/${ownStep!.id}/types/photo/files/${name}/show`,
+                )
+            ).status,
+        ).toBe(404);
+        expect(
+            (
+                await reader.call(
+                    'GET',
+                    `${base}/${own.blueprintId}/steps/${ownStep!.id}/types/document/files/${name}/show`,
+                )
+            ).status,
+        ).toBe(404);
+    } finally {
+        await fs.rm(nodePath.join(nodePath.dirname(stored.path), '..', '..', '..'), { recursive: true, force: true });
+    }
+});
+
+it('rejects traversal in blueprint and step ids of file routes', async () => {
+    const reader = await signin('traversal reader', 'READ');
+    const { projectId, blueprintId } = await projectFor('traversal route', reader.employee.id);
+    const step = await prisma.pipelineBlueprintStep.findFirstOrThrow({ where: { blueprint_id: blueprintId } });
+    const name = `${'8'.repeat(26)}.webp`;
+    const base = `/projects/${projectId}/blueprints`;
+    for (const id of ['..%2F..', '%2E%2E', '..%5C..', 'a%2Fb']) {
+        const blueprintRoute = await reader.call('GET', `${base}/${id}/types/photo/files/${name}/show`);
+        expect([400, 404, 422]).toContain(blueprintRoute.status);
+        const stepRoute = await reader.call('GET', `${base}/${blueprintId}/steps/${id}/types/photo/files/${name}/show`);
+        expect([400, 404, 422]).toContain(stepRoute.status);
+        const stepBlueprintRoute = await reader.call(
+            'GET',
+            `${base}/${id}/steps/${step.id}/types/photo/files/${name}/show`,
+        );
+        expect([400, 404, 422]).toContain(stepBlueprintRoute.status);
+    }
+    expect((await reader.call('GET', `${base}/${blueprintId}/types/photo/files/..%2F..%2F.env/show`)).status).toBe(422);
 });

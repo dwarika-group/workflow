@@ -96,10 +96,10 @@ Just sign in again. Your data is safe. If sign-in says your account is deactivat
 
 Your session belongs to the device and browser where you signed in.
 
-| What you do | What happens |
-| --- | --- |
-| Sign in on another device | Your current session is not affected |
-| Sign out on one device | You stay signed in on other devices |
+| What you do                 | What happens                                   |
+| --------------------------- | ---------------------------------------------- |
+| Sign in on another device   | Your current session is not affected           |
+| Sign out on one device      | You stay signed in on other devices            |
 | Sign out in one browser tab | You are signed out of all tabs in that browser |
 
 Tabs of the same browser share one session.
@@ -152,17 +152,17 @@ It works again when that finishes. If you close or refresh the tab during that t
 
 Sign-in can fail for several reasons. This table helps you find the right section.
 
-| What you see | Section |
-| --- | --- |
-| **This number is not registered.** | 4.1 |
-| **Your account has been deactivated.** | 4.2 |
-| **Your OTP was expired.** | 4.3 |
-| **You have entered too many incorrect OTPs.** | 4.4 |
-| **You have requested too many OTPs recently.** | 4.5 |
-| No code arrives | 4.6 |
-| **The app cannot reach the server right now.** | 4.7 |
-| **Your device clock is 3 minutes behind.** (or **ahead**) | 4.8 |
-| **You have made too many requests recently.** | 4.9 |
+| What you see                                              | Section |
+| --------------------------------------------------------- | ------- |
+| **This number is not registered.**                        | 4.1     |
+| **Your account has been deactivated.**                    | 4.2     |
+| **Your OTP was expired.**                                 | 4.3     |
+| **You have entered too many incorrect OTPs.**             | 4.4     |
+| **You have requested too many OTPs recently.**            | 4.5     |
+| No code arrives                                           | 4.6     |
+| **The app cannot reach the server right now.**            | 4.7     |
+| **Your device clock is 3 minutes behind.** (or **ahead**) | 4.8     |
+| **You have made too many requests recently.**             | 4.9     |
 
 Some of these problems show a **Just a moment** window with a message and a countdown, such as **Trying again in 4:32.**
 
@@ -240,10 +240,10 @@ If the problem continues, contact your organization's IT support.
 
 The **Just a moment** window tells you what interrupted the connection. If a queued request cannot reach the server, the app keeps it and retries after reconnecting.
 
-| Message | What to do |
-| --- | --- |
-| **Please check your internet connection.** | Reconnect your device to the internet. |
-| **The server is currently unavailable.** | Wait for the app to retry. Contact your organization's IT support if it continues. |
+| Message                                        | What to do                                                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Please check your internet connection.**     | Reconnect your device to the internet.                                                                             |
+| **The server is currently unavailable.**       | Wait for the app to retry. Contact your organization's IT support if it continues.                                 |
 | **The app is updating and may need a reload.** | Give the update time to finish. Reload if the message stays. The restriction clears as soon as a request succeeds. |
 
 ## 4.8 Your Device's Clock Is Wrong
@@ -278,10 +278,10 @@ Your account includes a personal note. Use it for anything you want to keep clos
 
 ## 5.1 Opening the Note
 
-| Where you are | How to open it |
-| --- | --- |
+| Where you are           | How to open it                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Computer or wide window | Use the button at the far right of the top bar, beside your profile avatar. Its tooltip reads **Open note** (or **Close note** while the note is open). |
-| Phone or narrow window | Tap the **Open note** button at the far right of the top bar. |
+| Phone or narrow window  | Tap the **Open note** button at the far right of the top bar.                                                                                           |
 
 - On a computer, the note sits in a panel on the right. The app remembers whether you left it open or closed.
 - On a phone, the panel slides in over the page. Tap outside it to close it.
@@ -316,12 +316,12 @@ Formatting is explained in the Note guide.
 2. Open **Locking**, then **Auto Lock**.
 3. Select a setting. The app remembers it on this device.
 
-| Setting | When the lock warning starts |
-| --- | --- |
-| Disabled | Auto Lock is off. You can still lock manually. |
-| When Idle | After five minutes without activity on this device. |
-| When Offline | After 15 minutes without activity on this device. |
+| Setting       | When the lock warning starts                                     |
+| ------------- | ---------------------------------------------------------------- |
+| Disabled      | Auto Lock is off. You can still lock manually.                   |
+| When Idle     | After five minutes without activity on this device.              |
+| When Offline  | After 15 minutes without activity on this device.                |
 | Offline + 10m | Ten minutes after this device goes offline. This is the default. |
-| Offline + 40m | Forty minutes after this device goes offline. |
+| Offline + 40m | Forty minutes after this device goes offline.                    |
 
 The warning reads **Lock screen will be enabled**. Working in the app or coming back online dismisses it. **Undo** gives you more time. If this device has already passed its lock deadline when the app resumes, it can lock even while another device is active.

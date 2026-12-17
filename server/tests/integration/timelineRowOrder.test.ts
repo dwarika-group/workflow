@@ -3,7 +3,7 @@ import { prisma } from 'config/database.config';
 import { redis, scanKeys } from 'config/cache.config';
 import { stepSettingCreates } from 'util/settings.util';
 import { fetchTimelineRows, queryTimelineRows, removeRow } from 'modules/chainlists/timeline/timeline.service';
-import { createEmployee, createScope } from '../fixtures';
+import { createEmployee, createScope, formRecords } from '../fixtures';
 
 let scope = createScope();
 afterEach(async () => {
@@ -49,7 +49,7 @@ async function seedReceivings() {
                     project_id: project.id,
                     blueprint_id: receiving.id,
                     serial_number,
-                    form_data: [{ type: 'text', label: 'Delivery note', data: 'North warehouse' }],
+                    records: formRecords([{ type: 'text', label: 'Delivery note', data: 'North warehouse' }]),
                     created_at: new Date(created_at),
                 },
                 select: { id: true },

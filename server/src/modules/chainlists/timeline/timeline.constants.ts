@@ -1,3 +1,5 @@
+import { FORM_RECORD_SELECT } from 'util/formRecord.util';
+import { ATTACHMENT_RECORD_SELECT } from 'util/storage.util';
 import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { STEP_SELECT } from 'modules/pipelines/blueprints/blueprints.constants';
@@ -7,7 +9,7 @@ export const MAX_STEP_FILES = 10;
 export const MAX_LINK_HOPS = 50;
 export const MAX_ROWS_PER_PROJECT_BLUEPRINT = 100_000;
 
-export const BLUEPRINTS_LIST_KEY = 'chainlists:list:v5';
+export const BLUEPRINTS_LIST_KEY = 'chainlists:list:v6';
 
 export const TIMELINE_BLUEPRINT_REVISION_KEY = 'chainlists:timeline:blueprints:revision';
 export const TIMELINE_PROJECT_REVISION_KEY = (projectId: string): string => `chainlists:timeline:${projectId}:revision`;
@@ -20,7 +22,7 @@ export const TIMELINE_LIST_KEY = (
     blueprintRevision: string,
     projectRevision: string,
 ): string =>
-    `chainlists:timeline:${projectId}:list:v2:${blueprintId ?? 'all'}:${order}:${visibleBlueprintIds.join(',')}:${page}:${blueprintRevision}:${projectRevision}`;
+    `chainlists:timeline:${projectId}:list:v5:${blueprintId ?? 'all'}:${order}:${visibleBlueprintIds.join(',')}:${page}:${blueprintRevision}:${projectRevision}`;
 
 export const TIMELINE_SEARCH_KEY = (listKey: string, terms: readonly string[], peopleRevision: string): string =>
     `${listKey}:search:${SEARCH_CACHE_VERSION}:${peopleRevision}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
@@ -37,7 +39,7 @@ export const PUBLIC_FORM_METADATA_KEY = (
 export const PUBLIC_FORM_DEFINITION_KEY = (blueprintId: string, revision: string): string =>
     `chainlists:form:${blueprintId}:definition:${revision}`;
 
-export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}:v7`;
+export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}:v10`;
 
 export { REDIS_TTL, PAGE_SIZE };
 
@@ -95,9 +97,9 @@ export const TASK_SELECT = {
     planned_at: true,
     completed_at: true,
     cancelled_at: true,
-    attachments: true,
+    attachments: ATTACHMENT_RECORD_SELECT,
     remarks: true,
-    link: { select: { serial_number: true, form_data: true } },
+    link: { select: { serial_number: true, records: FORM_RECORD_SELECT } },
     doer_id: true,
     linked_row: { select: { id: true } },
 };
@@ -108,7 +110,7 @@ export const ROW_SELECT = {
     id: true,
     project_id: true,
     blueprint_id: true,
-    form_data: true,
+    records: FORM_RECORD_SELECT,
     serial_number: true,
     created_at: true,
     tasks: { select: TASK_SELECT, orderBy: { step: { position: 'asc' as const } } },

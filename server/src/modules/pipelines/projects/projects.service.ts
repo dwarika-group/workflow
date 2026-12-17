@@ -5,8 +5,7 @@ import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
 import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
-import { projectSearchFields } from 'util/pipelineSearch';
-import { TIMEZONE } from 'util/timezone.util';
+import { findProjectSearchIds } from 'modules/pipelines/pipelines.search';
 import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
 import { REDIS_TTL, PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from './projects.constants';
 import { invalidateBlueprint } from 'modules/pipelines/blueprints/blueprints.service';
@@ -46,8 +45,7 @@ import {
     findProjectsByIds,
     updateProjectRow,
 } from './projects.model';
-import { queueChainlistFileDeletions, formAttachmentUrls } from 'util/storage.util';
-import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
+import { queueChainlistProjectDeletion } from 'util/storage.util';
 
 export const invalidateProject = () =>
     redis.del(PROJECT_LIST_REVISION_KEY, REMINDER_CHAINLIST_REVISION, WORKSPACE_REVISION_KEY);
@@ -126,8 +124,11 @@ export const queryProjects = async (
         order,
         page,
         load: () => visibleProjects(isWrite, employeeId),
-        ids: (project) => [...project.doer_ids, ...project.doer_list],
-        fields: (row, findPerson) => projectSearchFields(row, TIMEZONE, findPerson),
+        findIds: (rows, terms) =>
+            findProjectSearchIds(
+                rows.map(({ id }) => id),
+                terms,
+            ),
     });
     return { projects: items, pagination };
 };
@@ -195,23 +196,10 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult | n
         invalidateProject(),
     ]);
 
-    const taskFileUrls = rows
-        .flatMap((row) => row.tasks.flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? []))
-        .filter((a) => a.type !== 'location')
-        .map((a) => a.url);
-    const formFileUrls = rows.flatMap(({ form_data, tasks }) => [
-        ...formAttachmentUrls(form_data),
-        ...tasks.flatMap(({ link }) => formAttachmentUrls(link?.form_data)),
-    ]);
-
     const affectedEmployees = await collectAnalyzeEmployeeIds(
         rows.flatMap(({ tasks }) => tasks.map((task) => ({ ...task, chosen_doer_id: task.doer_id }))),
     );
-    await Promise.all([
-        queueChainlistFileDeletions(id, 'steps', taskFileUrls),
-        queueChainlistFileDeletions(id, 'forms', formFileUrls),
-        ...affectedEmployees.map(invalidateAnalyze),
-    ]);
+    await Promise.all([queueChainlistProjectDeletion(id), ...affectedEmployees.map(invalidateAnalyze)]);
 
     const remaining = await countProjectsByBlueprint(existing.blueprint_id);
     await invalidateBlueprint();

@@ -27,7 +27,7 @@ import { PlannedTimelineDot } from 'features/chainlists/timeline/series/ProjectT
 import { useRowStartCardViewModel } from 'features/chainlists/timeline/series/RowStartCard.viewmodel';
 import { fieldsDragScrollSx, useFieldsScroll } from 'features/chainlists/timeline/series/useFieldsScroll';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
-import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
+import type { ChainlistFile, DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { WorkspaceTask } from './WorkspaceView.types';
 
 const SHORT_RESOLUTION_OPTIONS = RESOLUTION_OPTIONS.map(({ label, value }) => ({ label: label[0]!, value }));
@@ -42,8 +42,8 @@ interface WorkspaceTaskDetailsProps {
     stepNumber: number;
     onResolve: (taskId: string, resolution: PointResolution) => void;
     onUploadFiles: (taskId: string, files: File[]) => Promise<void>;
-    onDeleteAttachment: (taskId: string, url: string) => void;
-    onDeleteFormPhoto: (rowId: string, type: 'photo' | 'document', url: string) => void;
+    onDeleteAttachment: (taskId: string, file: ChainlistFile) => void;
+    onDeleteFormPhoto: (rowId: string, file: ChainlistFile) => void;
     onSaveRemarks: (taskId: string, value: string, expected: string) => void;
     onChooseDoer: (taskId: string, doerChoice: DoerChoice) => void;
     onRemoveRow: (rowId: string) => void;
@@ -86,6 +86,7 @@ export default function WorkspaceTaskDetails({
     const compactStatus = isCompact && uploadEnabled;
     const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
         projectId: task.project_id,
+        blueprintId: task.blueprint_id,
         rowId: task.row_id,
         fields: task.form_data,
         onDeleteFormPhoto: canWrite ? onDeleteFormPhoto : undefined,
@@ -110,6 +111,8 @@ export default function WorkspaceTaskDetails({
         openPreview: openStepPreview,
     } = useTaskAttachmentsViewModel({
         projectId: task.project_id,
+        blueprintId: task.blueprint_id,
+        stepId: task.step_id,
         taskId: task.id,
         attachments: task.attachments,
         onUpload: onUploadFiles,

@@ -1,8 +1,6 @@
 import { getCacheRevision } from 'config/cache.config';
 import { searchKeywords } from 'util/searchMatch';
-import { searchProjectedRecords } from 'util/searchProjection';
-import { workspaceSearchFields } from 'util/chainlistSearch';
-import { TIMEZONE } from 'util/timezone.util';
+import { findWorkspaceSearchIds } from './workspace.search';
 import type { Prisma } from '@prisma/client';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { emitWorkspaceTaskEvent } from 'modules/chainlists/chainlists.socket';
@@ -16,16 +14,9 @@ import {
     WORKSPACE_DOER_SEARCH_REVISION_KEY,
 } from './workspace.constants';
 import { WORKSPACE_TASK_KEY } from 'modules/chainlists/timeline/timeline.constants';
-import { isResolutionBlocked } from 'util/fileUpload.util';
 import { readStepSettings } from 'util/settings.util';
-import type { WorkspaceTaskRow } from './workspace.model';
 import type { WorkspaceTasksResult } from './workspace.types';
-import {
-    findChooseDoerCandidates,
-    findWorkspaceTasksForEmployee,
-    findWorkspaceTasksByIds,
-    findWorkspaceSearchDoers,
-} from './workspace.model';
+import { findChooseDoerCandidates, findWorkspaceTasksForEmployee, findWorkspaceTasksByIds } from './workspace.model';
 import {
     findPreviousStepState,
     findLastExecutedStepState,
@@ -73,33 +64,6 @@ const findChooseDoerTaskIds = async (
             return decider.doer_id ? decider.doer_id === employeeId : doerStepIds.has(decider.step_id);
         })
         .map((entry) => entry.candidate.id);
-};
-
-const getWorkspaceSearchFields = (t: WorkspaceTaskRow & { can_choose_doer: boolean }, doers?: string[]) => {
-    const hasAttachments = ((t.attachments as TaskAttachment[] | null) ?? []).length > 0;
-    const { setting_file_upload } = readStepSettings(t.step.settings);
-    const availableResolutions = [
-        ...(isResolutionBlocked(setting_file_upload, 'COMPLETED', hasAttachments) ? [] : ['Yes']),
-        ...(isResolutionBlocked(setting_file_upload, 'CANCELLED', hasAttachments) ? [] : ['No']),
-    ];
-    return workspaceSearchFields(
-        {
-            serial_number: t.row.serial_number,
-            form_data: t.row.form_data as Parameters<typeof workspaceSearchFields>[0]['form_data'],
-            step_name: t.step.name,
-            project_name: t.project.name,
-            blueprint_name: t.blueprint.name,
-            row_created_at: t.row.created_at,
-            planned_at: t.planned_at,
-            completed_at: t.completed_at,
-            remarks: t.remarks,
-            duration: t.step.duration,
-            chooseDoer: t.can_choose_doer,
-        },
-        TIMEZONE,
-        availableResolutions,
-        doers ?? [],
-    );
 };
 
 const compareWorkspaceOrder = (
@@ -183,23 +147,13 @@ export const queryWorkspaceTasks = async (
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
         rebuild: async () => {
-            const matched = await searchProjectedRecords(
-                `chainlists:workspace:${employeeId}`,
-                [workspaceRevision, revision],
+            const rows = await findWorkspaceRows(employeeId, order, true);
+            const matched = await findWorkspaceSearchIds(
+                rows.map(({ id }) => id),
+                rows.filter((row) => row.can_choose_doer).map(({ id }) => id),
                 term,
-                async () => {
-                    const rows = await findWorkspaceRows(employeeId, 'NEWEST', true);
-                    const doerTerms = rows.length
-                        ? await findWorkspaceSearchDoers(rows.map(({ id }) => id))
-                        : new Map();
-                    return rows.map((row) => ({
-                        record: { id: row.id, planned_at: row.planned_at?.getTime() ?? null },
-                        fields: getWorkspaceSearchFields(row, doerTerms.get(row.id)),
-                    }));
-                },
             );
-            matched.sort((a, b) => compareWorkspaceOrder(a, b, order));
-            return { ids: matched.map(({ id }) => id), rows: [] };
+            return { ids: rows.filter(({ id }) => matched.has(id)).map(({ id }) => id), rows: [] };
         },
         fetchMissing: (ids) => fetchScopedWorkspaceTasks(employeeId, ids),
         shape: (row) => ({ ...shapeWorkspaceTask(row), ...(row.can_choose_doer && { can_choose_doer: true }) }),

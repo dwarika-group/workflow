@@ -59,7 +59,7 @@ const avatarUpload = makeUpload('file', ALLOWED_TYPES, 'This image format is uns
 const documentUpload = makeUpload('file', ['application/pdf'], 'Only PDF files are allowed.', PDF_MAX_SIZE);
 
 export const attachmentUpload = (req: Request, res: Response, next: NextFunction) => {
-    const isAvatar = req.params.type === 'avatar';
+    const isAvatar = req.params.type === 'photo';
     (isAvatar ? avatarUpload : documentUpload)(req, res, next);
 };
 

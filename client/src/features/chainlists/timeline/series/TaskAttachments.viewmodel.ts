@@ -1,4 +1,5 @@
-import { chainlistAttachmentUrl } from 'utils/attachmentUrl';
+import { chainlistFileUrl, isChainlistFile } from 'utils/attachmentUrl';
+import type { ChainlistFile } from 'utils/attachmentUrl';
 import { useMemo, useState } from 'react';
 import { usePreviewSource } from 'providers/PreviewProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -11,21 +12,36 @@ const MAX_STEP_FILES = 10;
 
 interface UseTaskAttachmentsArgs {
     projectId: string;
+    blueprintId: string;
+    stepId: string;
     taskId: string;
     attachments: TaskAttachment[];
     onUpload: (taskId: string, files: File[]) => Promise<void>;
-    onDeleteAttachment?: (taskId: string, url: string) => void;
+    onDeleteAttachment?: (taskId: string, file: ChainlistFile) => void;
     removeDisabled?: boolean;
 }
 
-const fileAttachmentsOf = (attachments: TaskAttachment[]) => attachments.filter((a) => a.type !== 'location');
+interface StepFileLocation {
+    projectId: string;
+    blueprintId: string;
+    stepId: string;
+}
 
-const buildPreviewFiles = (projectId: string, attachments: TaskAttachment[]) => {
-    const location = attachments.find((a) => a.type === 'location');
+const fileAttachmentsOf = (attachments: TaskAttachment[]) => attachments.filter(isChainlistFile);
+
+const buildPreviewFiles = (location: StepFileLocation, attachments: TaskAttachment[]) => {
+    const place = attachments.find((a) => a.type === 'location');
     return [
-        ...(location ? [{ location: { lat: location.lat, lng: location.lng }, label: 'Location' }] : []),
+        ...(place
+            ? [
+                  {
+                      location: { lat: place.lat, lng: place.lng },
+                      label: [place.area, place.city].filter(Boolean).join(', ') || 'Location',
+                  },
+              ]
+            : []),
         ...fileAttachmentsOf(attachments).map((a, i) => ({
-            url: chainlistAttachmentUrl(projectId, 'steps', a.url),
+            url: chainlistFileUrl(location, a),
             type: a.type,
             label: `File ${i + 1}`,
         })),
@@ -34,6 +50,8 @@ const buildPreviewFiles = (projectId: string, attachments: TaskAttachment[]) => 
 
 export function useTaskAttachmentsViewModel({
     projectId,
+    blueprintId,
+    stepId,
     taskId,
     attachments,
     onUpload,
@@ -46,15 +64,18 @@ export function useTaskAttachmentsViewModel({
 
     const fileCount = fileAttachmentsOf(attachments).length;
     const atMax = fileCount >= MAX_STEP_FILES;
-    const previewFiles = useMemo(() => buildPreviewFiles(projectId, attachments), [projectId, attachments]);
+    const previewFiles = useMemo(
+        () => buildPreviewFiles({ projectId, blueprintId, stepId }, attachments),
+        [projectId, blueprintId, stepId, attachments],
+    );
     const openPreviewDialog = usePreviewSource(taskFilesPreviewKey(taskId), previewFiles, {
         onRemove:
             onDeleteAttachment &&
             ((file: PreviewFile) => {
                 const attachment = fileAttachmentsOf(attachments).find(
-                    ({ url }) => chainlistAttachmentUrl(projectId, 'steps', url) === file.url,
+                    (a) => chainlistFileUrl({ projectId, blueprintId, stepId }, a) === file.url,
                 );
-                if (attachment) onDeleteAttachment(taskId, attachment.url);
+                if (attachment) onDeleteAttachment(taskId, attachment);
             }),
         removeDisabled,
     });

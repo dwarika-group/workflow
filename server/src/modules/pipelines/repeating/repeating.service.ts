@@ -1,8 +1,7 @@
 import { BLUEPRINTS_LIST_REVISION_KEY } from 'modules/pipelines/blueprints/blueprints.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, singleFlight, getCacheRevision, REDIS_TTL } from 'config/cache.config';
-import { repeatingPipelineSearchFields } from 'util/pipelineSearch';
-import { TIMEZONE } from 'util/timezone.util';
+import { findRepeatingSearchIds } from 'modules/pipelines/pipelines.search';
 import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
 import { spawnRow, shapeNewRow } from 'modules/chainlists/timeline/timeline.service';
 import { refreshPublicForms } from 'modules/chainlists/chainlists.service';
@@ -85,8 +84,11 @@ export const queryRepeating = async (
         order,
         page,
         load: () => visibleRepeating(isWrite, employeeId),
-        ids: (row) => row.doer_ids,
-        fields: (row, person) => repeatingPipelineSearchFields(row, TIMEZONE, person),
+        findIds: (rows, terms) =>
+            findRepeatingSearchIds(
+                rows.map(({ id }) => id),
+                terms,
+            ),
     });
     return { repeating: items, pagination };
 };

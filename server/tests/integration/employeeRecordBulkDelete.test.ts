@@ -40,11 +40,11 @@ describe("updating an employee's record list", () => {
         employeeId = employee.id;
 
         const kept = await prisma.employeeRecord.create({
-            data: { employee_id: employee.id, name: 'Kept Record', number: '1', url: null },
+            data: { employee_id: employee.id, name: 'Kept Record', number: '1', type: 'DOCUMENT' },
             select: { id: true, name: true, number: true },
         });
 
-        const filename = `test-record-${rnd}.pdf`;
+        const filename = `${Date.now().toString().padStart(26, '0')}.pdf`;
         const dir = path.join(EMPLOYEES_DIR, employee.id, 'documents');
         fs.mkdirSync(dir, { recursive: true });
         const filePath = path.join(dir, filename);
@@ -56,7 +56,8 @@ describe("updating an employee's record list", () => {
                 employee_id: employee.id,
                 name: 'Removed Record',
                 number: '2',
-                url: `/api/v1/employees/${employee.id}/records/${filename}/show`,
+                type: 'DOCUMENT',
+                data: filename,
             },
             select: { id: true },
         });

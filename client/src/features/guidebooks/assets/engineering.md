@@ -6,13 +6,13 @@ The architecture separates client state, business rules, durable records, cached
 
 The app has four core tiers for everyday records. Counting the file bucket as a separate storage tier brings the total to five.
 
-| Tier | What it does |
-| --- | --- |
-| **Client** | The progressive web app built with React that you can open in a browser or install on your home screen. It shows forms and lists, remembers preferences, and uses IndexedDB for saved records and queued actions. Firebase Hosting serves the web app. |
-| **Server** | The Node.js and Express API on Fly.io. It checks who is making a request, applies the business rules, and returns the result. It also runs background jobs. |
-| **Redis** | A fast store the server uses for cached lists and reports, session state, rate limits, and queues for notifications and file deletions. |
-| **PostgreSQL** | The database on Neon. It keeps durable records such as tasks, employees, attendance punches, and daily Leaderboard points. The server uses Prisma to query it and migrations to change its structure. |
-| **Object storage** | Upstash Blob stores uploaded files such as form attachments and profile photos. The database keeps the information that connects a file to its record. The API checks access when serving protected files. |
+| Tier               | What it does                                                                                                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Client**         | The progressive web app built with React that you can open in a browser or install on your home screen. It shows forms and lists, remembers preferences, and uses IndexedDB for saved records and queued actions. Firebase Hosting serves the web app. |
+| **Server**         | The Node.js and Express API on Fly.io. It checks who is making a request, applies the business rules, and returns the result. It also runs background jobs.                                                                                            |
+| **Redis**          | A fast store the server uses for cached lists and reports, session state, rate limits, and queues for notifications and file deletions.                                                                                                                |
+| **PostgreSQL**     | The database on Neon. It keeps durable records such as tasks, employees, attendance punches, and daily Leaderboard points. The server uses Prisma to query it and migrations to change its structure.                                                  |
+| **Object storage** | Upstash Blob stores uploaded files such as form attachments and profile photos. The database keeps the information that connects a file to its record. The API checks access when serving protected files.                                             |
 
 The client talks to the server. The server chooses which stores it needs for each request. For example, opening a cached task list can use Redis, while recording a new task requires a database write. Uploading a file also involves the bucket.
 
@@ -28,12 +28,12 @@ The client follows **Model–View–ViewModel (MVVM)**. Models define data and t
 
 The backend follows **Model–View–Controller–Service (MVCS)**. Routes and middleware check access and validate the request. From there, each part has a specific job.
 
-| Part | What it does for a Checklist task |
-| --- | --- |
-| **Controller** | Receives the request, calls the service, and sends back the result. |
-| **Service** | Applies the assignment and due-date rules and coordinates the save and cache refresh. |
-| **Model** | Reads and writes the database using Prisma. |
-| **View** | Shapes database data into the response the app expects. |
+| Part           | What it does for a Checklist task                                                     |
+| -------------- | ------------------------------------------------------------------------------------- |
+| **Controller** | Receives the request, calls the service, and sends back the result.                   |
+| **Service**    | Applies the assignment and due-date rules and coordinates the save and cache refresh. |
+| **Model**      | Reads and writes the database using Prisma.                                           |
+| **View**       | Shapes database data into the response the app expects.                               |
 
 The backend is also feature-based. For example, Checklists has separate Unplanned, Repeating, and Delegated submodules. Both sides use **TypeScript** to catch mismatched data shapes and function calls during development. The server also checks incoming data at runtime with **Zod**, because an API request can come from any client.
 
@@ -53,10 +53,10 @@ Records in other modules refer to employees by ID. Those screens use the shared 
 
 An **index** gives PostgreSQL a faster way to find rows. The app uses several kinds.
 
-| Technique | Where it helps |
-| --- | --- |
-| **Primary and unique keys** | Find a record by ID and prevent duplicates. The Leaderboard allows one points row per employee per day. |
-| **Compound indexes** | Look up records by several fields together. Attendance can find records for one employee and device across a date range. |
+| Technique                     | Where it helps                                                                                                                         |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Primary and unique keys**   | Find a record by ID and prevent duplicates. The Leaderboard allows one points row per employee per day.                                |
+| **Compound indexes**          | Look up records by several fields together. Attendance can find records for one employee and device across a date range.               |
 | **Date and ordering indexes** | Narrow a report to a period or help return rows in order. Performance uses dates to find the task and attendance records for a report. |
 
 Search splits a query into words and keeps quoted phrases together. A record can match any term across its searchable fields. Employees and Timetables use the shared matcher on their local registries. Checklists matches terms in PostgreSQL and indexes task dates. Chainlists and Pipelines build searchable fields for the current access scope, then match terms in PostgreSQL using a trigram index. Redis stores recent search results. IndexedDB stores regular list pages for offline viewing.

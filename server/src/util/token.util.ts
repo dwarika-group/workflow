@@ -187,15 +187,17 @@ export const invalidatePermissions = async (userId: string): Promise<void> => {
     await redis.del(`perms:${userId}`);
 };
 
+export const USER_KEY = (userId: string): string => `user:${userId}:v3`;
+
 export const cacheUser = async (userId: string, data: AuthUser): Promise<void> => {
-    await redisRecord.set(`user:${userId}`, data, jitter(ACCESS_TTL_SECONDS));
+    await redisRecord.set(USER_KEY(userId), data, jitter(ACCESS_TTL_SECONDS));
 };
 
 export const getCachedUser = async (userId: string): Promise<AuthUser | null> => {
-    const raw = await redisRecord.get(`user:${userId}`);
+    const raw = await redisRecord.get(USER_KEY(userId));
     return raw ? JSON.parse(raw) : null;
 };
 
 export const invalidateUser = async (userId: string): Promise<void> => {
-    await redis.del(`user:${userId}`);
+    await redis.del(USER_KEY(userId));
 };

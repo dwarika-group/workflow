@@ -1,9 +1,10 @@
+import { FORM_RECORD_SELECT } from 'util/formRecord.util';
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
 import { stepSettingCreates } from 'util/settings.util';
 import { propagateStartCardToParents } from 'modules/chainlists/timeline/timeline.propagate';
 import { deleteTimelineRowWithReversal } from 'modules/chainlists/timeline/timeline.model';
-import { createScope } from '../fixtures';
+import { createScope, formRecords, linkFormData } from '../fixtures';
 
 let scope = createScope();
 afterEach(async () => {
@@ -50,7 +51,6 @@ async function seedPurchaseOrder() {
             project_id: project.id,
             blueprint_id: order.id,
             serial_number: 1,
-            form_data: [],
             tasks: {
                 create: [
                     { project_id: project.id, blueprint_id: order.id, step_id: linkStep.id, planned_at: new Date() },
@@ -63,25 +63,26 @@ async function seedPurchaseOrder() {
 
     const receive = async (value: number) => {
         const row = await prisma.chainlistRow.create({
-            data: { project_id: project.id, blueprint_id: receiving.id, serial_number: 1, form_data: qty(value) },
+            data: {
+                project_id: project.id,
+                blueprint_id: receiving.id,
+                serial_number: 1,
+                records: formRecords(qty(value)),
+            },
             select: {
                 id: true,
                 project_id: true,
                 blueprint_id: true,
                 serial_number: true,
-                form_data: true,
+                records: FORM_RECORD_SELECT,
             },
         });
-        await prisma.$transaction((tx) => propagateStartCardToParents(tx, row));
+        await prisma.$transaction((tx) => propagateStartCardToParents(tx, row, { copiedFiles: [], purgedFiles: [] }));
         return row;
     };
 
     const receivedTotal = async () => {
-        const task = await prisma.chainlistRowTask.findUnique({
-            where: { id: linkTaskId },
-            select: { link: { select: { form_data: true } } },
-        });
-        const field = (task?.link?.form_data as { label: string; data: string }[] | null)?.find(
+        const field = ((await linkFormData(linkTaskId)) as { label: string; data: string }[] | null)?.find(
             (f) => f.label === 'Received Qty',
         );
         return Number(field?.data ?? 0);

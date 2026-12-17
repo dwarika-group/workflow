@@ -267,8 +267,7 @@ const formulaArraySchema = z
     .refine((fields) => new Set(fields.map((f) => f.label)).size === fields.length, {
         message: 'Formula labels must be unique.',
     })
-    .nullable()
-    .default(null);
+    .default([]);
 
 const stepFormLinkPattern = /^https?:\/\/[^/?#]+\/form\/c[a-z0-9]{8,63}\/c[a-z0-9]{8,63}\/?(?:\?[^#]*)?$/i;
 const MAX_STEP_FORM_URL_CHARS = 300;
@@ -301,15 +300,14 @@ const normalStepFieldsSchema = z.object({
     setting_notify_doers: z.boolean().default(false),
     setting_choose_doer: z.boolean().default(false),
     setting_remarks: z.boolean().default(false),
-    setting_form_submit: z
+    setting_form_submit: z.boolean().default(false),
+    form_links: z
         .array(stepFormLinkSchema)
-        .min(1, 'Add at least one form link.')
         .max(MAX_FORM_FIELDS)
         .refine((links) => new Set(links.map(({ label }) => label)).size === links.length, {
             message: 'Form labels must be unique.',
         })
-        .nullable()
-        .default(null),
+        .default([]),
     setting_file_upload: z.enum(['DISABLED', 'OPTIONAL', 'BLOCK_YES', 'BLOCK_NO', 'BLOCK_BOTH']).default('DISABLED'),
     setting_record_location: z.boolean().default(false),
     setting_additional_duration: z.boolean().default(false),
@@ -330,6 +328,7 @@ const linkStepFieldsSchema = z.object({
     setting_async_mode: z.boolean().default(false),
     setting_independent_form: z.boolean().default(false),
     setting_forward_uploads: z.boolean().default(false),
+    setting_computed_columns: z.boolean().default(false),
     formula_data: formulaArraySchema,
 });
 
@@ -337,7 +336,7 @@ interface UtilityRuleFields {
     setting_utility_mode: boolean;
     duration?: number;
     setting_remarks: boolean;
-    setting_form_submit?: StepFormLink[] | null;
+    setting_form_submit: boolean;
     setting_file_upload: string;
 }
 
@@ -346,19 +345,27 @@ const hasStepDuration = (step: UtilityRuleFields): boolean => step.setting_utili
 const hasUtilityOutput = (step: UtilityRuleFields): boolean =>
     !step.setting_utility_mode ||
     step.setting_remarks ||
-    !!step.setting_form_submit?.length ||
+    step.setting_form_submit ||
     step.setting_file_upload !== 'DISABLED';
 
 const stepCreateSchema = z
     .discriminatedUnion('type', [normalStepFieldsSchema, linkStepFieldsSchema])
-    .refine(
-        (step) =>
-            step.type !== 'LINK' ||
-            step.setting_independent_form ||
-            !step.formula_data ||
-            step.formula_data.length === 0,
-        { message: 'Computed columns require Independent Form.', path: ['formula_data'] },
-    )
+    .refine((step) => step.type !== 'LINK' || step.setting_independent_form || !step.setting_computed_columns, {
+        message: 'Computed columns require Independent Form.',
+        path: ['setting_computed_columns'],
+    })
+    .refine((step) => step.type !== 'LINK' || step.setting_computed_columns || step.formula_data.length === 0, {
+        message: 'Turn on Computed Columns first.',
+        path: ['formula_data'],
+    })
+    .refine((step) => step.type !== 'STEP' || !step.setting_form_submit || step.form_links.length > 0, {
+        message: 'Add at least one form link.',
+        path: ['form_links'],
+    })
+    .refine((step) => step.type !== 'STEP' || step.setting_form_submit || step.form_links.length === 0, {
+        message: 'Turn on Form Submit first.',
+        path: ['form_links'],
+    })
     .refine((step) => step.type !== 'LINK' || !step.setting_independent_form || !step.setting_forward_uploads, {
         message: 'Turn off Independent Form to forward uploads.',
         path: ['setting_forward_uploads'],
@@ -415,6 +422,7 @@ const importDoerStepSchema = normalStepFieldsSchema
             .max(10, 'Max 10 doers per step.'),
         type: normalStepFieldsSchema.shape.type.removeDefault(),
         setting_form_submit: normalStepFieldsSchema.shape.setting_form_submit.removeDefault(),
+        form_links: normalStepFieldsSchema.shape.form_links.removeDefault(),
         setting_utility_mode: normalStepFieldsSchema.shape.setting_utility_mode.removeDefault(),
         setting_skip_action: normalStepFieldsSchema.shape.setting_skip_action.removeDefault(),
         setting_yes_jump_step_position: z.number().int().min(0).nullable(),
@@ -429,14 +437,22 @@ const importLinkStepSchema = linkStepFieldsSchema.omit({ link_blueprint_id: true
 
 const importStepSchema = z
     .discriminatedUnion('type', [importDoerStepSchema, importLinkStepSchema])
-    .refine(
-        (step) =>
-            step.type !== 'LINK' ||
-            step.setting_independent_form ||
-            !step.formula_data ||
-            step.formula_data.length === 0,
-        { message: 'Computed columns require Independent Form.', path: ['formula_data'] },
-    )
+    .refine((step) => step.type !== 'LINK' || step.setting_independent_form || !step.setting_computed_columns, {
+        message: 'Computed columns require Independent Form.',
+        path: ['setting_computed_columns'],
+    })
+    .refine((step) => step.type !== 'LINK' || step.setting_computed_columns || step.formula_data.length === 0, {
+        message: 'Turn on Computed Columns first.',
+        path: ['formula_data'],
+    })
+    .refine((step) => step.type !== 'STEP' || !step.setting_form_submit || step.form_links.length > 0, {
+        message: 'Add at least one form link.',
+        path: ['form_links'],
+    })
+    .refine((step) => step.type !== 'STEP' || step.setting_form_submit || step.form_links.length === 0, {
+        message: 'Turn on Form Submit first.',
+        path: ['form_links'],
+    })
     .refine((step) => step.type !== 'LINK' || !step.setting_independent_form || !step.setting_forward_uploads, {
         message: 'Turn off Independent Form to forward uploads.',
         path: ['setting_forward_uploads'],

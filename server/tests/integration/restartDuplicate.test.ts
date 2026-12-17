@@ -4,9 +4,9 @@ import path from 'path';
 import { prisma } from 'config/database.config';
 import { resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
 import { removeRow } from 'modules/chainlists/timeline/timeline.service';
-import { formAttachmentUrls, parseChainlistFilename } from 'util/storage.util';
+import { formAttachmentFiles } from 'util/storage.util';
 import { drainFileDeletions } from '../drainFileDeletions';
-import { createScope, pickEmployees, createBlueprint, createProject } from '../fixtures';
+import { createScope, pickEmployees, createBlueprint, createProject, formRecords, rowFormData } from '../fixtures';
 
 const CHAINLISTS_DIR = path.join(__dirname, '../../uploads/chainlists');
 
@@ -25,17 +25,17 @@ describe('RESTART_DUPLICATE', () => {
         const project = await createProject(scope, bp.id, 'dup-files');
 
         const filename = `${'0'.repeat(13)}${Date.now()}.webp`;
-        const dir = path.join(CHAINLISTS_DIR, project.id, 'forms/photos');
+        const dir = path.join(CHAINLISTS_DIR, project.id, bp.id, 'photos');
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, filename), 'fake image data');
-        const originalUrl = `photos/${filename}`;
+        createdFiles.push(path.join(dir, filename));
 
         const row = await prisma.chainlistRow.create({
             data: {
                 project_id: project.id,
                 blueprint_id: bp.id,
                 serial_number: 1,
-                form_data: [{ type: 'photos', label: 'Photos', data: [originalUrl] }],
+                records: formRecords([{ type: 'photos', label: 'Photos', data: [{ type: 'photo', name: filename }] }]),
                 tasks: {
                     create: [
                         {
@@ -54,16 +54,20 @@ describe('RESTART_DUPLICATE', () => {
 
         const rows = await prisma.chainlistRow.findMany({
             where: { project_id: project.id },
-            select: { id: true, form_data: true },
+            select: { id: true },
         });
         expect(rows).toHaveLength(2);
 
-        const urls = rows.map((r) => formAttachmentUrls(r.form_data)[0]!);
-        expect(new Set(urls).size).toBe(2);
-
-        const filenames = urls.map(parseChainlistFilename);
+        const filenames = await Promise.all(
+            rows.map(async (r) => formAttachmentFiles(await rowFormData(r.id))[0]!.name),
+        );
+        expect(new Set(filenames).size).toBe(2);
+        expect(filenames).toContain(filename);
         createdFiles.push(...filenames.map((f) => path.join(dir, f)));
-        for (const f of filenames) expect(fs.existsSync(path.join(dir, f))).toBe(true);
+        for (const f of filenames) {
+            expect(f).toMatch(/^\d{26}\.webp$/);
+            expect(fs.readFileSync(path.join(dir, f), 'utf8')).toBe('fake image data');
+        }
 
         await removeRow(rows[0]!.id);
         await drainFileDeletions();

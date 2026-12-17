@@ -5,7 +5,16 @@ import { prisma } from 'config/database.config';
 import { stepSettingCreates } from 'util/settings.util';
 import { fetchWorkspaceTasks, queryWorkspaceTasks } from 'modules/chainlists/workspace/workspace.service';
 import { updateEmployee } from 'modules/employees/employees.service';
-import { createBlueprint, createEmployee, createProject, createRow, createScope, pickEmployees } from '../fixtures';
+import {
+    createBlueprint,
+    createEmployee,
+    createProject,
+    createRow,
+    createScope,
+    pickEmployees,
+    formRecords,
+    replaceFormRecords,
+} from '../fixtures';
 
 let scope = createScope();
 afterEach(async () => {
@@ -60,7 +69,6 @@ describe('workspace choose-doer candidate authorization', () => {
                 project_id: project.id,
                 blueprint_id: bp.id,
                 serial_number: 1,
-                form_data: [],
                 tasks: {
                     create: [
                         {
@@ -124,7 +132,7 @@ it('loads all assigned blueprints and paginates shared phrase and date searches'
                         blueprint_id: blueprint.id,
                         serial_number: serial + 1,
                         created_at: day,
-                        form_data: [{ label: 'Shift', data: 'night shift', type: 'text' }],
+                        records: formRecords([{ label: 'Shift', data: 'night shift', type: 'text' }]),
                     },
                 }),
             ),
@@ -182,7 +190,7 @@ it('searches completed assignments by form answers, completion date and employee
         where: { id: row.id },
         data: {
             created_at: new Date('2031-05-02T08:00:00Z'),
-            form_data: [{ label: 'Route', type: 'text', data: 'north depot' }],
+            records: replaceFormRecords([{ label: 'Route', type: 'text', data: 'north depot' }]),
         },
     });
 

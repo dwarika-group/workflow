@@ -2,6 +2,7 @@ import type { CascadeRow, CascadeStep, CascadeTask, NewRowEvent } from './timeli
 import type { shapeBlueprint, shapeProject, shapeTask, shapeRow } from './timeline.view';
 import type { shapeStep } from 'modules/pipelines/blueprints/blueprints.view';
 import type { ProjectFormSettings } from 'util/settings.util';
+import type { ChainlistFile } from 'util/storage.util';
 
 export type {
     ProjectParam,
@@ -111,8 +112,7 @@ export interface TaskFileResult {
     project_id: string;
     task: ShapedTask;
 }
-export type TaskAttachment =
-    { type: 'photo'; url: string } | { type: 'document'; url: string } | { type: 'location'; lat: number; lng: number };
+export type { TaskAttachment } from 'util/storage.util';
 
 export type DoerChoice = { choice: 'DOER'; employee_id: string } | { choice: 'EVERYONE' } | { choice: 'SKIP' };
 

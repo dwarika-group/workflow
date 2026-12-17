@@ -46,13 +46,15 @@ describe('in-app form submission undo', () => {
     });
 });
 
-it('uploads a staged attachment only on commit and substitutes the server URL', async () => {
+it('uploads a staged attachment only on commit and substitutes the stored file', async () => {
     const enqueue = vi.fn((_options: EnqueueOptions) => () => {});
     const attachment = new File(['pdf'], 'receipt.pdf');
-    const values = [{ label: 'Attachments', data: ['blob:receipt', 'https://files.example.test/other.pdf'] }];
+    const stored = { type: 'document' as const, name: `${'1'.repeat(26)}.pdf` };
+    const uploaded = { type: 'document' as const, name: `${'2'.repeat(26)}.pdf` };
+    const values = [{ label: 'Attachments', data: ['blob:receipt', stored] }];
     const files = new Map([['blob:receipt', attachment]]);
     const submit = vi.fn();
-    const upload = vi.fn(async () => ['https://files.example.test/receipt.pdf']);
+    const upload = vi.fn(async () => [uploaded]);
     const restore = vi.fn();
     const fields = [{ type: 'documents' as const, label: 'Attachments' }];
     queueFormSubmission(
@@ -74,7 +76,7 @@ it('uploads a staged attachment only on commit and substitutes the server URL', 
     expect(submit).toHaveBeenCalledWith([
         {
             label: 'Attachments',
-            data: ['https://files.example.test/receipt.pdf', 'https://files.example.test/other.pdf'],
+            data: [uploaded, stored],
         },
     ]);
 });

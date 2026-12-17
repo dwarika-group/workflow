@@ -25,36 +25,6 @@ export const findWorkspaceTasksByIds = (ids: string[]): Promise<WorkspaceTaskRow
         select: WORKSPACE_TASK_SELECT,
     });
 
-const SEARCH_DOER_SELECT = { id: true, name: true, designation: true, department: true, deleted_at: true };
-
-export const findWorkspaceSearchDoers = async (taskIds: string[]) => {
-    const rows = await prisma.chainlistRowTask.findMany({
-        where: { id: { in: taskIds } },
-        select: {
-            id: true,
-            doer: { select: SEARCH_DOER_SELECT },
-            step: { select: { doers: { select: { doer: { select: SEARCH_DOER_SELECT } } } } },
-            project: { select: { doer_mode: true, doer_list: { select: { doer_id: true } } } },
-        },
-    });
-
-    return new Map(
-        rows.map(({ id, doer, step, project }) => {
-            const listedDoers = new Set(project.doer_list.map(({ doer_id }) => doer_id));
-            const assignees = doer ? [doer] : step.doers.map((assignment) => assignment.doer);
-            const terms = assignees
-                .filter(({ id: doerId, deleted_at }) => {
-                    if (deleted_at) return false;
-                    if (project.doer_mode === 'WHITELIST') return listedDoers.has(doerId);
-                    if (project.doer_mode === 'BLACKLIST') return !listedDoers.has(doerId);
-                    return true;
-                })
-                .flatMap(({ name, designation, department }) => [name, designation, department]);
-            return [id, terms];
-        }),
-    );
-};
-
 export const findChooseDoerCandidates = async (
     employeeId: string,
     extraWhere: Prisma.ChainlistRowTaskWhereInput = {},

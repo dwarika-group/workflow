@@ -1,3 +1,4 @@
+import { toFormLinks, toFormulaData } from 'util/stepRecord.util';
 import { isIndependentFormStep, readStepSettings } from 'util/settings.util';
 import type { StepRow, BlueprintRow } from './blueprints.model';
 
@@ -16,14 +17,16 @@ export const shapeStep = (s: StepRow) => {
         setting_notify_doers: settings.setting_notify_doers,
         setting_choose_doer: settings.setting_choose_doer,
         setting_remarks: settings.setting_remarks,
-        setting_form_submit: s.setting_form_submit,
+        setting_form_submit: settings.setting_form_submit,
+        form_links: toFormLinks(s.records),
         setting_file_upload: settings.setting_file_upload,
         setting_record_location: settings.setting_record_location,
         setting_additional_duration: settings.setting_additional_duration,
         setting_utility_mode: settings.setting_utility_mode,
         setting_independent_form: settings.setting_independent_form,
         setting_forward_uploads: settings.setting_forward_uploads,
-        formula_data: s.formula_data,
+        setting_computed_columns: settings.setting_computed_columns,
+        formula_data: toFormulaData(s.records),
         setting_yes_action: settings.setting_yes_action,
         setting_yes_jump_step_id: settings.setting_yes_jump_step_id,
         setting_no_action: settings.setting_no_action,

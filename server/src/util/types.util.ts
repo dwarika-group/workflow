@@ -30,7 +30,8 @@ export interface AuthUser extends PinMetadata {
     phone: string;
     phone_code?: string;
     designation: string;
-    avatar_url?: string;
+    avatar?: string;
+    photo?: string;
     note: string;
     is_owner: boolean;
     deleted_at?: Date | null;

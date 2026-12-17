@@ -1,4 +1,5 @@
-import { chainlistAttachmentUrl } from 'utils/attachmentUrl';
+import { blueprintFileUrl, stepFileUrl } from 'utils/attachmentUrl';
+import type { ChainlistFile } from 'utils/attachmentUrl';
 import type { StagedFormFiles } from 'components/Dialog/FormSubmitDialog/FormSubmitDialog.types';
 import {
     beginChainlistAction,
@@ -48,13 +49,14 @@ import {
 import { enqueueStepEdit } from 'features/chainlists/shared/utility/undoStepEdit';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { syncFileCache, primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
+import { formDataHasFile, isSameChainlistFile } from 'features/chainlists/shared/utility/chainlistFiles';
 import { queueFileRemoval } from 'features/chainlists/shared/utility/removedFiles';
 import { queueRowRemoval } from 'features/chainlists/shared/utility/removedRows';
 import { useRemovedFiles } from 'features/chainlists/shared/hooks/useRemovedFiles';
 import { useRemovedRows } from 'features/chainlists/shared/hooks/useRemovedRows';
 import { collectRowFileUrls } from 'features/chainlists/timeline/utility/rowAttachments';
 import { mergeLinkFormData, negateFormFields } from 'features/chainlists/timeline/utility/formulaFields';
-import { getCurrentCoordinates } from 'utils/geolocation';
+import { getCurrentPlace, type Place } from 'utils/geolocation';
 import { insertTimelineRow, sortTimelineRows } from 'features/chainlists/timeline/utility/rowOrder';
 import type { BlueprintRows, NewRowEvent, TaskPoint, TaskRow, TimelineViewModelInput } from './TimelineView.types';
 import type {
@@ -62,7 +64,6 @@ import type {
     PointResolution,
     RowFormField,
     RowFormFieldInput,
-    TaskAttachment,
 } from 'features/chainlists/shared/series/Task.types';
 import { useTimelineSelection } from './useTimelineSelection';
 import {
@@ -199,7 +200,7 @@ export function useTimelineViewModel({
                     const people = point.chosen_doer_id ? [point.chosen_doer_id] : (step?.doer_ids ?? []);
                     return [
                         ...(step ? stepSummarySearchFields(step) : []),
-                        ...formLinkLabelSearchFields(step?.setting_form_submit),
+                        ...formLinkLabelSearchFields(step?.form_links),
                         ...people.flatMap((id) => {
                             const employee = getEmployeeById(id);
                             return employee ? [employee.name, employee.designation, employee.department] : [];
@@ -366,7 +367,7 @@ export function useTimelineViewModel({
                         if (b.pagination.has_next) void cacheTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
                         else void reconcileCachedTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
                         primeFileCache(
-                            b.rows.flatMap((row) => collectRowFileUrls(projectId, row)),
+                            b.rows.flatMap((row) => collectRowFileUrls(projectId, b.blueprint_id, row)),
                             ownerId,
                         );
                     }
@@ -400,7 +401,7 @@ export function useTimelineViewModel({
                         if (b.pagination.has_next) void cacheTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
                         else void reconcileCachedTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
                         primeFileCache(
-                            b.rows.flatMap((row) => collectRowFileUrls(projectId, row)),
+                            b.rows.flatMap((row) => collectRowFileUrls(projectId, b.blueprint_id, row)),
                             ownerId,
                         );
                     }
@@ -461,7 +462,7 @@ export function useTimelineViewModel({
                 setRowsByProject((prev) => ({ ...prev, [projectId]: { ...prev[projectId], [blueprintId]: merged } }));
                 if (ownerId)
                     primeFileCache(
-                        result.rows.flatMap((row) => collectRowFileUrls(projectId, row)),
+                        result.rows.flatMap((row) => collectRowFileUrls(projectId, blueprintId, row)),
                         ownerId,
                     );
             }
@@ -533,7 +534,7 @@ export function useTimelineViewModel({
                 }
                 if (ownerIdRef.current) {
                     void cacheTimelineRow(ownerIdRef.current, project_id, blueprint_id, row);
-                    primeFileCache(collectRowFileUrls(project_id, row), ownerIdRef.current);
+                    primeFileCache(collectRowFileUrls(project_id, blueprint_id, row), ownerIdRef.current);
                 }
             },
 
@@ -583,8 +584,8 @@ export function useTimelineViewModel({
                     for (const { blueprintId, previous, row } of touched) {
                         void cacheTimelineRow(ownerId, project_id, blueprintId, row);
                         syncFileCache(
-                            collectRowFileUrls(project_id, previous),
-                            collectRowFileUrls(project_id, row),
+                            collectRowFileUrls(project_id, blueprintId, previous),
+                            collectRowFileUrls(project_id, blueprintId, row),
                             ownerId,
                         );
                     }
@@ -700,8 +701,8 @@ export function useTimelineViewModel({
                 if (ownerIdRef.current) {
                     void cacheTimelineRow(ownerIdRef.current, project_id, blueprint_id, row);
                     syncFileCache(
-                        previousRow && collectRowFileUrls(project_id, previousRow),
-                        collectRowFileUrls(project_id, row),
+                        previousRow && collectRowFileUrls(project_id, blueprint_id, previousRow),
+                        collectRowFileUrls(project_id, blueprint_id, row),
                         ownerIdRef.current,
                     );
                 }
@@ -733,7 +734,8 @@ export function useTimelineViewModel({
                 }
                 if (ownerIdRef.current) {
                     void removeCachedTimelineRow(ownerIdRef.current, id);
-                    if (removedRow) syncFileCache(collectRowFileUrls(project_id, removedRow), [], ownerIdRef.current);
+                    if (removedRow)
+                        syncFileCache(collectRowFileUrls(project_id, blueprint_id, removedRow), [], ownerIdRef.current);
                 }
             },
         },
@@ -793,7 +795,12 @@ export function useTimelineViewModel({
                 }
             }
         }
-        return withoutRemovedRowFiles(sortTimelineRows(shown, filters.order), removedFiles, selectedProject?.id ?? '');
+        return withoutRemovedRowFiles(
+            sortTimelineRows(shown, filters.order),
+            removedFiles,
+            selectedProject?.id ?? '',
+            selectedBlueprintId ?? '',
+        );
     }, [
         activeBucket,
         filters.order,
@@ -803,6 +810,7 @@ export function useTimelineViewModel({
         formPreviews,
         selectedProject,
         selectedBlueprint,
+        selectedBlueprintId,
         rowsByProject,
         searchQuery,
         searchContextFields,
@@ -1009,6 +1017,9 @@ export function useTimelineViewModel({
     const uploadTaskFiles = useCallback(
         async (taskId: string, files: File[]) => {
             if (!selectedProjectId || !selectedBlueprintId || files.length === 0) return;
+            const row = rows.find((candidate) => candidate.points.some((point) => point.id === taskId));
+            const point = row?.points.find((candidate) => candidate.id === taskId);
+            if (!row || !point) return;
             const ownerId = ownerIdRef.current;
             await enqueueStepEdit(
                 enqueue,
@@ -1017,8 +1028,13 @@ export function useTimelineViewModel({
                 'Files will be uploaded',
                 async () => {
                     const task = await ChainlistService.uploadTaskFilesGrouped(
-                        selectedProjectId,
-                        taskId,
+                        {
+                            projectId: selectedProjectId,
+                            blueprintId: point.blueprint_id,
+                            rowId: row.id,
+                            stepId: point.step_id,
+                            taskId,
+                        },
                         files,
                         ownerId,
                     );
@@ -1030,7 +1046,7 @@ export function useTimelineViewModel({
                 'Failed to upload files',
             );
         },
-        [selectedProjectId, selectedBlueprintId, enqueue, patchStepEdit],
+        [selectedProjectId, selectedBlueprintId, rows, enqueue, patchStepEdit],
     );
 
     const saveRemarks = useCallback(
@@ -1094,14 +1110,11 @@ export function useTimelineViewModel({
             const task = rowsByProject[projectId]?.[blueprintId]?.rows.find((r) => r.id === rowId)?.points[pointIndex];
             if (!task) return;
 
-            let lat: number | undefined;
-            let lng: number | undefined;
+            let place: Place | undefined;
             const step = steps.find((s) => s.id === task.step_id);
             if (step?.setting_record_location) {
                 try {
-                    const coords = await getCurrentCoordinates();
-                    lat = coords.lat;
-                    lng = coords.lng;
+                    place = await getCurrentPlace();
                 } catch (error) {
                     enqueue({ message: failureMessage(error, 'Failed to get your location') });
                     return;
@@ -1157,7 +1170,7 @@ export function useTimelineViewModel({
                         release();
                         return;
                     }
-                    return ChainlistService.resolveTask(projectId, task.id, resolution, lat, lng)
+                    return ChainlistService.resolveTask(projectId, task.id, resolution, place)
                         .then(
                             (result) => {
                                 pendingResolvesRef.current.delete(task.id);
@@ -1393,24 +1406,17 @@ export function useTimelineViewModel({
     );
 
     const deleteTaskAttachment = useCallback(
-        (taskId: string, url: string) => {
+        (taskId: string, file: ChainlistFile) => {
             if (!selectedProjectId) return;
             const projectId = selectedProjectId;
-            const target = rows
-                .flatMap((row) => row.points)
-                .find((point) => point.id === taskId)
-                ?.attachments.find(
-                    (a): a is Extract<TaskAttachment, { type: 'photo' | 'document' }> =>
-                        a.type !== 'location' && a.url === url,
-                );
-            if (!target) return;
+            const point = rows.flatMap((row) => row.points).find((p) => p.id === taskId);
+            if (!point || !point.attachments.some((a) => isSameChainlistFile(a, file))) return;
             queueFileRemoval({
                 ownerId: ownerIdRef.current,
                 targetId: taskId,
-                url: chainlistAttachmentUrl(projectId, 'steps', url),
-                type: target.type,
-                remove: () =>
-                    ChainlistService.removeTaskAttachment(projectId, taskId, target.type, url, ownerIdRef.current),
+                url: stepFileUrl(projectId, point.blueprint_id, point.step_id, file),
+                type: file.type,
+                remove: () => ChainlistService.removeTaskAttachment(projectId, point, file, ownerIdRef.current),
                 enqueue,
             });
         },
@@ -1418,22 +1424,18 @@ export function useTimelineViewModel({
     );
 
     const deleteFormPhoto = useCallback(
-        (rowId: string, type: 'photo' | 'document', url: string) => {
+        (rowId: string, file: ChainlistFile) => {
             if (!selectedProjectId || !selectedBlueprintId) return;
             const projectId = selectedProjectId;
             const blueprintId = selectedBlueprintId;
-            const formFieldType = type === 'document' ? 'documents' : 'photos';
-            const hasFile = rows
-                .find((row) => row.id === rowId)
-                ?.form_data.some((f) => f.type === formFieldType && Array.isArray(f.data) && f.data.includes(url));
-            if (!hasFile) return;
+            const row = rows.find((r) => r.id === rowId);
+            if (!row || !formDataHasFile(row.form_data, file)) return;
             queueFileRemoval({
                 ownerId: ownerIdRef.current,
                 targetId: rowId,
-                url: chainlistAttachmentUrl(projectId, 'forms', url),
-                type,
-                remove: () =>
-                    ChainlistService.removeFormAttachment(projectId, blueprintId, type, url, ownerIdRef.current),
+                url: blueprintFileUrl(projectId, blueprintId, file),
+                type: file.type,
+                remove: () => ChainlistService.removeFormAttachment(projectId, blueprintId, file, ownerIdRef.current),
                 enqueue,
             });
         },

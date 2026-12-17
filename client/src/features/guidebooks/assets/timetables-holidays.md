@@ -11,11 +11,11 @@ The Holidays tab lists public holidays from the current year and earlier. Each c
 - A holiday's name and date are fixed. Holidays cannot be added or removed.
 - But you can set the status for each one.
 
-| Status | Meaning |
-| --- | --- |
-| Open | Treated as a normal working day |
+| Status   | Meaning                              |
+| -------- | ------------------------------------ |
+| Open     | Treated as a normal working day      |
 | Half Day | Work takes place for part of the day |
-| Closed | A non-working day |
+| Closed   | A non-working day                    |
 
 This allows your organisation to decide which public holidays are observed and which are treated as regular working days.
 
@@ -49,9 +49,9 @@ A **30-second undo window** opens, exactly as on the Weeks tab.
 
 Press **Enter** to search. A record appears if any word or quoted phrase matches one of its searchable fields. Use double quotes for a phrase such as **"night shift"**. The sort arrow applies to both the list and search results. Holidays can be found by their name, status or date, including month number and year.
 
-| Choice | Result |
-| --- | --- |
-| **Newest** | Shows the latest holidays first |
+| Choice     | Result                            |
+| ---------- | --------------------------------- |
+| **Newest** | Shows the latest holidays first   |
 | **Oldest** | Shows the earliest holidays first |
 
 You can also search by holiday name, status, weekday or date.

@@ -75,10 +75,10 @@ export function useFormSettingsDialogViewModel({
     const link = publicFormLink(projectId, blueprintId);
     const apiBase = API_ORIGIN || window.location.origin;
     const endpoint = `${apiBase}/api/v1${basePath}/form/create`;
-    const uploadBaseUrl = `${apiBase}/api/v1${basePath}/form/uploads`;
+    const uploadBaseUrl = `${apiBase}/api/v1${basePath}/form`;
     const photoUploadEndpoint = `${uploadBaseUrl}/photo/create`;
     const documentUploadEndpoint = `${uploadBaseUrl}/document/create`;
-    const bodyJson = buildExamplePayload(form, `/api/v1${basePath}/form/uploads`);
+    const bodyJson = buildExamplePayload(form);
 
     const [copiedFields, setCopiedFields] = useState<ReadonlySet<string>>(new Set());
     const copyTimers = useRef(new Map<string, number | null>());

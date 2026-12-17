@@ -2,11 +2,11 @@
 
 The Pipelines section has three tabs. The app remembers the tab you used last.
 
-| Tab | What it is for |
-| --- | --- |
-| **Blueprints** | Design a reusable, ordered chain of steps. Attach a submission form to it. |
-| **Projects** | Create one or more live copies (instances) of a blueprint. Each project gets its own timeline of submissions in Chainlists. |
-| **Repeating** | Schedule a project to produce a new timeline entry by itself, again and again, at a chosen time of day. |
+| Tab            | What it is for                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Blueprints** | Design a reusable, ordered chain of steps. Attach a submission form to it.                                                  |
+| **Projects**   | Create one or more live copies (instances) of a blueprint. Each project gets its own timeline of submissions in Chainlists. |
+| **Repeating**  | Schedule a project to produce a new timeline entry by itself, again and again, at a chosen time of day.                     |
 
 **Search and order**
 
@@ -14,11 +14,11 @@ Type a search and press **Enter**. A record appears if any word or quoted phrase
 
 Use the arrow in the search bar to switch between **Ascending** and **Descending** by name. It works in the normal list and in search results. Scroll down to load more cards.
 
-| Tab | What search matches |
-| --- | --- |
+| Tab        | What search matches                                                        |
+| ---------- | -------------------------------------------------------------------------- |
 | Blueprints | Blueprint name, description, parent and step names, doer details and dates |
-| Projects | Project name, blueprint name, starting number, doer details and dates |
-| Repeating | Schedule name, project name, blueprint name, frequency and dates |
+| Projects   | Project name, blueprint name, starting number, doer details and dates      |
+| Repeating  | Schedule name, project name, blueprint name, frequency and dates           |
 
 Search for a doer by name, designation or department. Search dates by weekday, day of the month, month name or year.
 
@@ -45,9 +45,9 @@ You only see the blueprints, and the projects built on them, where you are a doe
 
 Tap the **+** button on the Blueprints tab to create one. You are asked for:
 
-| Field | Rule |
-| --- | --- |
-| **Name** | 1 to 100 characters |
+| Field           | Rule                                                                |
+| --------------- | ------------------------------------------------------------------- |
+| **Name**        | 1 to 100 characters                                                 |
 | **Description** | 10 to 300 characters. A short summary of what the blueprint is for. |
 
 Limits and starting state:
@@ -60,13 +60,13 @@ Tap a blueprint's card to expand it. You see the chain, laid out in a zigzag gri
 
 Open a blueprint's options menu to find these:
 
-| Option | What it does |
-| --- | --- |
-| **Modify** | Change the name and description |
-| **Form** | Edit the submission form (Chapter 5) |
+| Option      | What it does                             |
+| ----------- | ---------------------------------------- |
+| **Modify**  | Change the name and description          |
+| **Form**    | Edit the submission form (Chapter 5)     |
 | **Reorder** | Turn on reorder mode for its steps (3.1) |
-| **Export** | Download it (2.1) |
-| **Remove** | Delete it. You are asked to confirm. |
+| **Export**  | Download it (2.1)                        |
+| **Remove**  | Delete it. You are asked to confirm.     |
 
 A blueprint cannot be removed while:
 
@@ -103,9 +103,9 @@ Blueprint backups can include drafts with no steps. They preserve form settings,
 The import is rejected outright, with a message explaining why, if:
 
 - any blueprint in the file breaks a normal limit:
-  - name or description length;
-  - step count;
-  - step name length;
+    - name or description length;
+    - step count;
+    - step name length;
 - the total would pass **100 blueprints**;
 - a Link step's target cannot be found inside the same file;
 - a Link step would create a cycle;
@@ -122,24 +122,24 @@ Tap **Add step** at the end of the chain to add one. Up to **100 steps** per blu
 
 Each step has:
 
-| Field | Details |
-| --- | --- |
-| **Color** | An optional color from a numbered palette (**C-1** to **C-250**), or **Default**. It tints the step's number badge. Its only job is to help you tell steps apart at a glance. The numbers in a Link step's `TINT(N)` formulas (Chapter 4) use this same palette. |
-| **Doers** | One to **10** employees responsible for the step. At least one is required. |
-| **Step Name** | 10 to 100 characters. |
-| **Unit** and **Duration** | Set the step's deadline once it becomes active. See below. |
-| **Yes Action** / **No Action** | What happens once the step is resolved Yes or No. See below. |
+| Field                          | Details                                                                                                                                                                                                                                                          |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Color**                      | An optional color from a numbered palette (**C-1** to **C-250**), or **Default**. It tints the step's number badge. Its only job is to help you tell steps apart at a glance. The numbers in a Link step's `TINT(N)` formulas (Chapter 4) use this same palette. |
+| **Doers**                      | One to **10** employees responsible for the step. At least one is required.                                                                                                                                                                                      |
+| **Step Name**                  | 10 to 100 characters.                                                                                                                                                                                                                                            |
+| **Unit** and **Duration**      | Set the step's deadline once it becomes active. See below.                                                                                                                                                                                                       |
+| **Yes Action** / **No Action** | What happens once the step is resolved Yes or No. See below.                                                                                                                                                                                                     |
 
 **Unit and Duration**
 
 The deadline is worked out like this: deadline = start time + duration.
 
-| Unit | Duration goes up to |
-| --- | --- |
-| Minutes | 59 minutes |
-| Hours | 23 hours |
-| Days | 29 days |
-| Months | 12 months (a month counts as 30 days) |
+| Unit    | Duration goes up to                   |
+| ------- | ------------------------------------- |
+| Minutes | 59 minutes                            |
+| Hours   | 23 hours                              |
+| Days    | 29 days                               |
+| Months  | 12 months (a month counts as 30 days) |
 
 A new step starts at 1 hour.
 
@@ -157,14 +157,14 @@ These decide what happens once the step is resolved Yes or No.
 - With **Continue (Next)** or **Continue (Jump)**, the next step counts its time from when the skipped step was reached. The other actions plan from the moment of the skip.
 - Switching **Choose Doer** off, or moving the step to the first position, resets it to **Continue (Next)**.
 
-| Action | Effect |
-| --- | --- |
-| Continue (Next) | Advances the chain to the very next step. |
-| Continue (Jump) | Advances the chain to a specific later step instead of the next one. See below. |
-| Previous (Purge) | Sends the entry back to the previous actionable step and resets the steps in between. See below. |
-| Restart (Purge) | Restarts this submission at step 1 with the same serial number. It clears the progress, files, remarks and recorded location from every step in the submission. |
+| Action              | Effect                                                                                                                                                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Continue (Next)     | Advances the chain to the very next step.                                                                                                                                                                                                       |
+| Continue (Jump)     | Advances the chain to a specific later step instead of the next one. See below.                                                                                                                                                                 |
+| Previous (Purge)    | Sends the entry back to the previous actionable step and resets the steps in between. See below.                                                                                                                                                |
+| Restart (Purge)     | Restarts this submission at step 1 with the same serial number. It clears the progress, files, remarks and recorded location from every step in the submission.                                                                                 |
 | Restart (Duplicate) | Leaves this submission stopped. Starts a brand-new one from step 1 with the same form answers and the next serial number. It is refused if the project already holds the maximum number of entries for this blueprint (the **Projects** guide). |
-| Stop | The chain stops here. |
+| Stop                | The chain stops here.                                                                                                                                                                                                                           |
 
 **Previous (Purge)** goes one step back.
 
@@ -172,8 +172,8 @@ These decide what happens once the step is resolved Yes or No.
 - The previous step gets a fresh planned time, as if it had just been reached. Its doers are notified if **Notify Doers** is on.
 - If the previous step uses **Choose Doer**, its doer is cleared too, so a doer has to be picked again (or the step skipped). Planned times then count from the moment the entry was sent back.
 - What happens to this step depends on the previous step:
-  - previous step in **Async Mode**: this step gets a fresh planned time straight away;
-  - otherwise: this step waits until the previous step is resolved again.
+    - previous step in **Async Mode**: this step gets a fresh planned time straight away;
+    - otherwise: this step waits until the previous step is resolved again.
 - Utility steps are skipped when looking back. They run again on the way forward.
 - If the previous step is a Link step that waits for its linked entry, that entry is kept. If it has already finished, the link passes again at once and this step gets a fresh planned time.
 - It is greyed out on the first step. If a reorder moves this step to the first position, the action resets to the default (**Continue (Next)** for Yes, **Stop** for No).
@@ -186,25 +186,25 @@ These decide what happens once the step is resolved Yes or No.
 - A step that another step already jumps to is not offered either.
 - The option stays greyed out while no step qualifies.
 - The action quietly resets to Continue (Next), and the picker clears, if:
-  - a later reorder moves the chosen step to before this one;
-  - a later reorder makes it the very next step; or
-  - the chosen step is removed.
+    - a later reorder moves the chosen step to before this one;
+    - a later reorder makes it the very next step; or
+    - the chosen step is removed.
 
 **Settings:**
 
-| Setting | What it does |
-| --- | --- |
-| Utility Mode | Makes the step a **utility step**. It can collect remarks, open forms or accept files. It never blocks the chain. See below. |
-| Async Mode | Starts the next step immediately. It does not wait for this one to be resolved. |
-| Additional Duration | Adds the form's own duration field on top of this step's duration. |
-| Inherit Time | Starts counting from the previous step's planned time (its deadline). Normally it counts from when the previous step was actually resolved. Not available on the first step. |
-| Examine Timetable | Moves the deadline to the next time the doers are available, at their usual start time. |
-| Notify Doers | Sends a reminder message to every doer once the step becomes active. |
-| Choose Doer | Lets whoever did the previous step pick which of this step's doers does it, give it to all of them with **Everyone**, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
-| Record Location | Records the doer's GPS coordinates when they resolve the step. |
-| Doer Remarks | Lets doers leave a remark of up to 300 characters on the step. Other doers can read it. |
-| Form Submit | Adds one or more named form links to the Timeline step. |
-| File Upload | Lets doers attach files when completing the step. |
+| Setting             | What it does                                                                                                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Utility Mode        | Makes the step a **utility step**. It can collect remarks, open forms or accept files. It never blocks the chain. See below.                                                                                                                                       |
+| Async Mode          | Starts the next step immediately. It does not wait for this one to be resolved.                                                                                                                                                                                    |
+| Additional Duration | Adds the form's own duration field on top of this step's duration.                                                                                                                                                                                                 |
+| Inherit Time        | Starts counting from the previous step's planned time (its deadline). Normally it counts from when the previous step was actually resolved. Not available on the first step.                                                                                       |
+| Examine Timetable   | Moves the deadline to the next time the doers are available, at their usual start time.                                                                                                                                                                            |
+| Notify Doers        | Sends a reminder message to every doer once the step becomes active.                                                                                                                                                                                               |
+| Choose Doer         | Lets whoever did the previous step pick which of this step's doers does it, give it to all of them with **Everyone**, or skip the step. Without it, the step goes to all of them. Not available on the first step. What a skip does is set by the **Skip Action**. |
+| Record Location     | Records the doer's GPS coordinates when they resolve the step.                                                                                                                                                                                                     |
+| Doer Remarks        | Lets doers leave a remark of up to 300 characters on the step. Other doers can read it.                                                                                                                                                                            |
+| Form Submit         | Adds one or more named form links to the Timeline step.                                                                                                                                                                                                            |
+| File Upload         | Lets doers attach files when completing the step.                                                                                                                                                                                                                  |
 
 **Additional Duration**
 
@@ -228,10 +228,10 @@ These decide what happens once the step is resolved Yes or No.
 - The app starts sending the message as soon as the step becomes active. It includes the step name and row number, such as **Assigned: Purchasing of Depot: Check receipt: #31.** The email subject starts with **Task Assigned**.
 - On a Choose Doer step, it goes only to the chosen doer. Choosing **Everyone** notifies all of its doers who have **Task Reminders** enabled. Changing the assignment sends a fresh notification to the new assignee or assignees.
 - A doer is reminded only if all of these are true:
-  - **Task Reminders** is on in their employee settings;
-  - they are within their working hours;
-  - they are not on leave;
-  - the office is not closed that day.
+    - **Task Reminders** is on in their employee settings;
+    - they are within their working hours;
+    - they are not on leave;
+    - the office is not closed that day.
 - Doers with no working hours on record are not reminded.
 - Doers with no phone number on record are not reminded.
 
@@ -244,12 +244,12 @@ These decide what happens once the step is resolved Yes or No.
 
 Turning this on enables a **Type** picker.
 
-| Type | Effect |
-| --- | --- |
-| **Optional** | Nothing is blocked. |
-| **Block Yes** | Keeps the Yes Status option unavailable until at least one file is attached. |
-| **Block No** | Keeps the No Status option unavailable until at least one file is attached. |
-| **Block Both** | Keeps both Status options unavailable until at least one file is attached. |
+| Type           | Effect                                                                       |
+| -------------- | ---------------------------------------------------------------------------- |
+| **Optional**   | Nothing is blocked.                                                          |
+| **Block Yes**  | Keeps the Yes Status option unavailable until at least one file is attached. |
+| **Block No**   | Keeps the No Status option unavailable until at least one file is attached.  |
+| **Block Both** | Keeps both Status options unavailable until at least one file is attached.   |
 
 The blocked option unblocks automatically once a file is attached.
 
@@ -290,10 +290,10 @@ By default, dragging one step onto another **swaps** their positions.
 
 Each blueprint's options menu has its own **Reorder** switch. It is available while the blueprint's card is expanded.
 
-| Reorder switch | Dragging a step onto another step |
-| --- | --- |
-| Off (default) | **Swaps** the two steps. |
-| On | Switches to **insert/move** behavior. You can drop a step between two others. The dragged step lands just before the step you drop it on. |
+| Reorder switch | Dragging a step onto another step                                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Off (default)  | **Swaps** the two steps.                                                                                                                  |
+| On             | Switches to **insert/move** behavior. You can drop a step between two others. The dragged step lands just before the step you drop it on. |
 
 - Each blueprint remembers its own **Reorder** setting.
 - Only people with write access can drag steps.
@@ -313,11 +313,11 @@ Each step card shows:
 
 Open the card's **Options** menu to find these:
 
-| Option | What it does |
-| --- | --- |
+| Option      | What it does                                                      |
+| ----------- | ----------------------------------------------------------------- |
 | **Preview** | A read-only view of all the step's settings. Everyone can use it. |
-| **Modify** | Change the step. Needs write access. |
-| **Remove** | Remove the step. You are asked to confirm. Needs write access. |
+| **Modify**  | Change the step. Needs write access.                              |
+| **Remove**  | Remove the step. You are asked to confirm. Needs write access.    |
 
 You can add, edit, move and remove steps after starting projects from a blueprint. When you add or remove a step, your timeline updates during the Undo countdown. Choose **Undo** to restore the previous steps and their data.
 
@@ -331,15 +331,15 @@ A Link step chains one blueprint into another. It does this instead of running i
 
 To add one, long-press **Add step**. The **Add link step** dialog opens. It has:
 
-| Field | Details |
-| --- | --- |
-| **Color** | Same as any other step (Chapter 3). |
-| **Step Name** | 10 to 100 characters. |
-| **Blueprint** | The blueprint to spawn when the chain reaches this step. See below for which blueprints are offered. |
-| **Async Mode** | Off by default. Locked on while Independent Form is on. See below. |
-| **Independent Form** | Off by default. See below. |
-| **Forward Uploads** | Off by default. Copies files from earlier steps to the linked Start card. Only available while Independent Form is off. |
-| **Computed Columns** | Off by default. Only available while Independent Form is on. See 4.1. |
+| Field                | Details                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Color**            | Same as any other step (Chapter 3).                                                                                     |
+| **Step Name**        | 10 to 100 characters.                                                                                                   |
+| **Blueprint**        | The blueprint to spawn when the chain reaches this step. See below for which blueprints are offered.                    |
+| **Async Mode**       | Off by default. Locked on while Independent Form is on. See below.                                                      |
+| **Independent Form** | Off by default. See below.                                                                                              |
+| **Forward Uploads**  | Off by default. Copies files from earlier steps to the linked Start card. Only available while Independent Form is off. |
+| **Computed Columns** | Off by default. Only available while Independent Form is on. See 4.1.                                                   |
 
 **Which blueprints the Blueprint picker offers**
 
@@ -350,10 +350,10 @@ To add one, long-press **Add step**. The **Add link step** dialog opens. It has:
 
 **Async Mode on a Link step**
 
-| Setting | What happens |
-| --- | --- |
+| Setting       | What happens                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------- |
 | Off (default) | The parent chain waits for every step of the spawned chain to resolve before continuing. |
-| On | The linked chain is fired, and the parent advances immediately. |
+| On            | The linked chain is fired, and the parent advances immediately.                          |
 
 With Independent Form on, nothing is spawned, so the parent always moves on at once.
 
@@ -362,10 +362,10 @@ With Independent Form on, nothing is spawned, so the parent always moves on at o
 
 **Independent Form**
 
-| Setting | What happens |
-| --- | --- |
+| Setting       | What happens                                                            |
+| ------------- | ----------------------------------------------------------------------- |
 | Off (default) | The parent's Link card shows no field data from the spawned row at all. |
-| On | The target blueprint uses its own start form instead of the parent's. |
+| On            | The target blueprint uses its own start form instead of the parent's.   |
 
 When it is on:
 
@@ -420,21 +420,21 @@ Each row has a Label and a Formula.
 - Up to 300 characters.
 - Typed on a single line.
 - Written in a small calculator language.
-- It can store values in **variables** and run several statements joined with `&`. See *Variables and multiple statements* below.
+- It can store values in **variables** and run several statements joined with `&`. See _Variables and multiple statements_ below.
 - Section 4.2 has examples you can copy.
 
 These functions are available:
 
-| Function | Result |
-| --- | --- |
-| `HEAD("Field")` | The named field's value from this row's own Start Card form. |
-| `STEP("Field")` | The named field's value as it appears on this same Link step's card. That is the linked rows' data, with `number` fields summed across rows that share the serial number. It can also be another computed column on this same step, referenced by its Label. |
-| `STEP(N, "Field")` | The named field's value as it appears on a *different* Link step's card. That is the step at chain position `N` (the number on its step card). That step must itself be a Link step. It needs **Independent Form** on to have any field data to read. |
-| `HIDE("Field 1", "Field 2", ...)` | Not a value. It removes the named columns (raw or computed) from the Link card entirely. It must be the whole formula. A row using `HIDE` still needs some Label typed in to save, but the Label is discarded. |
-| `TINT(N)` | A colored bullet (●) in palette color `N`. `N` is one of the **C-N** numbers from the Color picker, 1 to 250 (Chapter 3). |
-| `TINT(N, expr)` | `expr`'s result in the chosen color. |
-| `TINT(TINT.E)`, `TINT(TINT.W)`, `TINT(TINT.S)` | A bullet in the current theme's error, warning or success color. |
-| `TINT(TINT.W, "Pending")` or `TINT.W("Pending")` | The word “Pending” in the current theme's warning color. |
+| Function                                         | Result                                                                                                                                                                                                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `HEAD("Field")`                                  | The named field's value from this row's own Start Card form.                                                                                                                                                                                                 |
+| `STEP("Field")`                                  | The named field's value as it appears on this same Link step's card. That is the linked rows' data, with `number` fields summed across rows that share the serial number. It can also be another computed column on this same step, referenced by its Label. |
+| `STEP(N, "Field")`                               | The named field's value as it appears on a _different_ Link step's card. That is the step at chain position `N` (the number on its step card). That step must itself be a Link step. It needs **Independent Form** on to have any field data to read.        |
+| `HIDE("Field 1", "Field 2", ...)`                | Not a value. It removes the named columns (raw or computed) from the Link card entirely. It must be the whole formula. A row using `HIDE` still needs some Label typed in to save, but the Label is discarded.                                               |
+| `TINT(N)`                                        | A colored bullet (●) in palette color `N`. `N` is one of the **C-N** numbers from the Color picker, 1 to 250 (Chapter 3).                                                                                                                                    |
+| `TINT(N, expr)`                                  | `expr`'s result in the chosen color.                                                                                                                                                                                                                         |
+| `TINT(TINT.E)`, `TINT(TINT.W)`, `TINT(TINT.S)`   | A bullet in the current theme's error, warning or success color.                                                                                                                                                                                             |
+| `TINT(TINT.W, "Pending")` or `TINT.W("Pending")` | The word “Pending” in the current theme's warning color.                                                                                                                                                                                                     |
 
 **Field names in formulas**
 
@@ -442,7 +442,7 @@ These functions are available:
 - `number` fields count as numbers. Every other kind of field is treated as text.
 - `HEAD` reads this blueprint's own form. `STEP` reads the linked blueprint's.
 - Validation checks this live as you type. It shows the problem under the row.
-- Examples of problems: *Unknown field "Qty".*, *Step 3 is not a link step.* or *Unknown color 300.*
+- Examples of problems: _Unknown field "Qty"._, _Step 3 is not a link step._ or _Unknown color 300._
 - The step cannot be saved while any row has a problem.
 
 **Expressions as arguments**
@@ -464,13 +464,13 @@ Validation still checks what it can against the real forms. But it cannot always
 
 **Operators**
 
-| Kind | What you can use |
-| --- | --- |
-| Arithmetic | `+ - * /` with `()` for grouping |
-| Joining text | `+` also joins text |
-| Text | Goes in double or single quotes |
-| Comparisons | `> < >= <= == !=` |
-| Statements | `&` ends one statement and starts the next |
+| Kind         | What you can use                           |
+| ------------ | ------------------------------------------ |
+| Arithmetic   | `+ - * /` with `()` for grouping           |
+| Joining text | `+` also joins text                        |
+| Text         | Goes in double or single quotes            |
+| Comparisons  | `> < >= <= == !=`                          |
+| Statements   | `&` ends one statement and starts the next |
 
 Rules for numbers and text:
 
@@ -511,10 +511,10 @@ What each part does:
 3. `TINT(X > 0 ? 22 : 96)` draws a bullet. It is red (**C-22**) while some quantity is still to arrive, and green (**C-96**) once nothing is left.
 4. `+ " " + X` adds a space and the value of `X`.
 
-| Total Qty | Received Qty | The column shows |
-| --- | --- | --- |
-| 100 | 40 | A red **C-22** bullet and **60** |
-| 100 | 100 | A green **C-96** bullet and **0** |
+| Total Qty | Received Qty | The column shows                  |
+| --------- | ------------ | --------------------------------- |
+| 100       | 40           | A red **C-22** bullet and **60**  |
+| 100       | 100          | A green **C-96** bullet and **0** |
 
 You can chain as many variables as you need:
 
@@ -530,19 +530,19 @@ Rules for variables:
 - Setting the same name again updates it. Each `=` sees the value from just before it.
 - A name is made of letters, digits and underscores. It cannot start with a digit.
 - A name cannot be `HEAD`, `STEP`, `TINT`, or `HIDE`.
-- The formula must end with a statement, not with `&`. A trailing `&` shows *Unexpected end token.*
-- A variable only exists inside its own formula. Using it in another computed column shows *Unknown variable "X".*
+- The formula must end with a statement, not with `&`. A trailing `&` shows _Unexpected end token._
+- A variable only exists inside its own formula. Using it in another computed column shows _Unknown variable "X"._
 
 ## 4.2 Formula Examples
 
 These examples use made-up fields. Swap in the Labels from your own forms.
 
-| Field | Where it is | Kind |
-| --- | --- | --- |
-| Total Qty | This blueprint's Start Card form | `number` |
-| Priority | This blueprint's Start Card form | `options` |
-| Received Qty | The linked blueprint's form | `number` |
-| Packed Qty | The Link step at position 4 | `number` |
+| Field        | Where it is                      | Kind      |
+| ------------ | -------------------------------- | --------- |
+| Total Qty    | This blueprint's Start Card form | `number`  |
+| Priority     | This blueprint's Start Card form | `options` |
+| Received Qty | The linked blueprint's form      | `number`  |
+| Packed Qty   | The Link step at position 4      | `number`  |
 
 Unless stated otherwise, the results are for 100 ordered and 30 received. Type each formula on one line.
 
@@ -650,9 +650,9 @@ Saving previews the changed form in open views during Undo. Pending controls unl
 
 The designer has two modes. You switch between them with the button at the top right.
 
-| Mode | What it does |
-| --- | --- |
-| **Edit** | Lays the fields out as cards you add, drag and configure. |
+| Mode        | What it does                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------------- |
+| **Edit**    | Lays the fields out as cards you add, drag and configure.                                                 |
 | **Preview** | Shows the form exactly as a doer or the public page would see it. Use it to check the form before saving. |
 
 The designer opens in **Preview**. The add, **Reorder** and **Import** buttons only work in **Edit**.
@@ -665,14 +665,14 @@ Use the five icon buttons at the left of the toolbar to append a new field.
 - Hover a button to see its name.
 - Each new field starts with a default label. You can change it in the field's settings.
 
-| Button | Field type | New field's label |
-| --- | --- | --- |
-| Text | `text` | Text Input 1 (then 2, 3, …) |
-| Number | `number` | Number Input 1 (then 2, 3, …) |
-| Options | `options` | Option Input 1 (then 2, 3, …) |
-| Location | `location` | Location 1 |
-| Photos | `photos` | Upload Photos |
-| Documents | `documents` | Upload Docs |
+| Button    | Field type  | New field's label             |
+| --------- | ----------- | ----------------------------- |
+| Text      | `text`      | Text Input 1 (then 2, 3, …)   |
+| Number    | `number`    | Number Input 1 (then 2, 3, …) |
+| Options   | `options`   | Option Input 1 (then 2, 3, …) |
+| Location  | `location`  | Location 1                    |
+| Photos    | `photos`    | Upload Photos                 |
+| Documents | `documents` | Upload Docs                   |
 
 A new `options` field starts with Apple, Banana and Cherry and can hold up to **100 choices**.
 
@@ -699,22 +699,22 @@ Every field has:
 
 More settings appear depending on the type:
 
-| Type | Extra settings |
-| --- | --- |
-| `text` | Hint Message, Min Length and Max Length (both required), Regular Expression, Error Message, Default Value |
-| `number` | Hint Message, Min Length and Max Length (both required), Min Value / Max Value, Default Value, Decimal |
-| `options` | The list of choices, Default Option |
-| `photos` / `documents` | Min Files / Max Files |
-| `duration` | Default Unit (Minutes, Hours, Days or Months) and Default Value only. See 5.4. |
+| Type                   | Extra settings                                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| `text`                 | Hint Message, Min Length and Max Length (both required), Regular Expression, Error Message, Default Value |
+| `number`               | Hint Message, Min Length and Max Length (both required), Min Value / Max Value, Default Value, Decimal    |
+| `options`              | The list of choices, Default Option                                                                       |
+| `photos` / `documents` | Min Files / Max Files                                                                                     |
+| `duration`             | Default Unit (Minutes, Hours, Days or Months) and Default Value only. See 5.4.                            |
 
 Limits on some of these settings:
 
-| Setting | Limit or meaning |
-| --- | --- |
-| Hint Message | Placeholder text. Up to 100 characters. |
-| Regular Expression | Optional. 1 to 300 characters when supplied. |
-| Error Message | Up to 200 characters. It is shown instead of the standard message whenever the field fails a check. A check fails when the field is left blank, is too short or too long, or does not match the pattern. |
-| The list of choices | Up to 20 choices, each 1 to 25 characters. Press **Enter** to add another. |
+| Setting             | Limit or meaning                                                                                                                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hint Message        | Placeholder text. Up to 100 characters.                                                                                                                                                                  |
+| Regular Expression  | Optional. 1 to 300 characters when supplied.                                                                                                                                                             |
+| Error Message       | Up to 200 characters. It is shown instead of the standard message whenever the field fails a check. A check fails when the field is left blank, is too short or too long, or does not match the pattern. |
+| The list of choices | Up to 20 choices, each 1 to 25 characters. Press **Enter** to add another.                                                                                                                               |
 
 **Number fields**
 
@@ -726,11 +726,11 @@ Limits on some of these settings:
 
 ## 5.3 Arranging Fields
 
-| Field types | Row rule |
-| --- | --- |
+| Field types                             | Row rule                                             |
+| --------------------------------------- | ---------------------------------------------------- |
 | `text`, `number`, `options`, `location` | Can be dragged into rows of up to **3** side by side |
-| `photos`, `documents`, `duration` | Always occupy a row by themselves |
-| `serial` | Starts out in a row of its own |
+| `photos`, `documents`, `duration`       | Always occupy a row by themselves                    |
+| `serial`                                | Starts out in a row of its own                       |
 
 None of these last four can be dragged into another row.
 
@@ -774,9 +774,9 @@ A blueprint automatically gains a required field named **Serial Number** (`seria
 
 The designer's toolbar has **Export** and **Import** buttons for reusing a form. On phones, the field tools sit on the first row and these controls sit on the second.
 
-| Button | What it does |
-| --- | --- |
-| **Export** | Downloads the current fields as a `.form.json` file. |
+| Button     | What it does                                                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Export** | Downloads the current fields as a `.form.json` file.                                                                                           |
 | **Import** | Available in **Edit** mode. Reads such a file and replaces the fields in the editor with its fields. Nothing is saved until you save the form. |
 
 The file must be a `.form.json` file with at least one field. It preserves the Location field’s label, row, required setting and selected location values.
@@ -787,7 +787,7 @@ To keep the result valid, an import:
 
 - keeps only the first field of each of these types: `location`, `photos` and `documents`;
 - keeps only the first 10 text, number, options or location fields;
-- renames a repeated label by adding a number (for example *Qty 1*);
+- renames a repeated label by adding a number (for example _Qty 1_);
 - spreads any row of more than 3 fields over new rows;
 - leaves this blueprint's automatic **Additional Duration** and **Serial Number** fields in place. It takes only a label or default from the file for them.
 

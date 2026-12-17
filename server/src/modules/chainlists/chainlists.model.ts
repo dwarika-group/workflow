@@ -101,3 +101,37 @@ export const findBlueprintDoerIds = async (rootBlueprintId: string): Promise<str
 
 export const findFamilyDoerIds = async (blueprintId: string): Promise<string[]> =>
     findDoerIdsInBlueprints(findReachableIds(buildFamilyGraph(await findLinkEdges()), blueprintId));
+
+export const findRowStepTaskId = async (
+    projectId: string,
+    blueprintId: string,
+    rowId: string,
+    stepId: string,
+): Promise<string | null> =>
+    (
+        await prisma.chainlistRowTask.findFirst({
+            where: { row_id: rowId, step_id: stepId, project_id: projectId, blueprint_id: blueprintId },
+            select: { id: true },
+        })
+    )?.id ?? null;
+
+export const findStepFileTaskId = async (
+    projectId: string,
+    blueprintId: string,
+    stepId: string,
+    filename: string,
+): Promise<string | null> =>
+    (
+        await prisma.chainlistRowTask.findFirst({
+            where: {
+                project_id: projectId,
+                blueprint_id: blueprintId,
+                step_id: stepId,
+                attachments: { some: { data: filename, type: { in: ['PHOTO', 'DOCUMENT'] } } },
+            },
+            select: { id: true },
+        })
+    )?.id ?? null;
+
+export const isBlueprintStep = async (blueprintId: string, stepId: string): Promise<boolean> =>
+    (await prisma.pipelineBlueprintStep.count({ where: { id: stepId, blueprint_id: blueprintId } })) > 0;

@@ -1,4 +1,3 @@
-import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
 import { alpha } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
 import { TIMEZONE } from 'utils/dayjs';
@@ -7,6 +6,7 @@ import { SPACING_UNIT_PX } from 'layouts/grid.model';
 import { formatDuration } from 'components/FormEngine/duration';
 import { SELECTABLE_TEXT_SELECTOR, selectableTextSx } from 'hooks/useSelectableText';
 import type { PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
+import { formTextValue } from 'features/chainlists/shared/utility/formValue';
 import type { TaskPoint, TaskRow } from './TimelineView.types';
 import type {
     ChainlistStep,
@@ -313,13 +313,19 @@ export const countActionablePoints = (
     return count;
 };
 
-export const deriveTextFields = (fields: RowFormField[]): RowFormField[] =>
+export interface RowTextField {
+    type: RowFormField['type'];
+    label: string;
+    data: string | string[];
+}
+
+export const deriveTextFields = (fields: RowFormField[]): RowTextField[] =>
     fields
         .filter((f) => f.type !== 'photos' && f.type !== 'documents')
         .map((f) =>
             f.type === 'duration'
                 ? { ...f, data: typeof f.data === 'string' && f.data ? formatDuration(Number(f.data)) : '' }
-                : f,
+                : { ...f, data: formTextValue(f.data) },
         );
 
 export const REMARKS_FIELD_WIDTH = 56;
@@ -365,13 +371,13 @@ export const getCardWidth = (step: {
     setting_file_upload: ChainlistFileUpload;
     setting_choose_doer: boolean;
     setting_remarks: boolean;
-    setting_form_submit?: StepFormLink[] | null;
+    setting_form_submit?: boolean;
     setting_record_location: boolean;
     setting_utility_mode?: boolean;
 }) => {
     if (step.type === 'LINK') return LINK_CARD_WIDTH;
 
-    const hasFormLinks = !!step.setting_form_submit?.length;
+    const hasFormLinks = !!step.setting_form_submit;
     const extraFieldWidths = [
         ...(step.setting_file_upload !== 'DISABLED'
             ? [UPLOAD_EXTRA_WIDTH]

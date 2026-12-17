@@ -3,7 +3,7 @@ import { prisma } from 'config/database.config';
 import { addTimelineRow, fetchPublicForm, requireAuthenticatedFormEntry } from 'modules/chainlists/chainlists.service';
 import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { iCreate, iFormUpdate, iImport } from 'modules/pipelines/blueprints/blueprints.validation';
-import { createScope, createBlueprint, createProject, pickEmployees } from '../fixtures';
+import { createScope, createBlueprint, createProject, pickEmployees, rowFormData } from '../fixtures';
 
 let scope = createScope();
 afterEach(async () => {
@@ -60,13 +60,11 @@ describe('Timeline form response limits', () => {
         const rows = await prisma.chainlistRow.findMany({
             where: { blueprint_id: blueprintId, project_id: projectId },
         });
-        expect(rows[0]).toMatchObject({
-            serial_number: 1,
-            form_data: [
-                { type: 'text', label: 'Location / Coordinates', data: '22.5726, 88.3639' },
-                { type: 'text', label: 'Location / Area', data: 'Park Street' },
-            ],
-        });
+        expect(rows[0]).toMatchObject({ serial_number: 1 });
+        expect(await rowFormData(rows[0]!.id)).toEqual([
+            { type: 'text', label: 'Location / Coordinates', data: '22.5726, 88.3639' },
+            { type: 'text', label: 'Location / Area', data: 'Park Street' },
+        ]);
         expect(await fetchPublicForm(projectId, blueprintId)).toMatchObject({
             response_limit_message: 'Form has reached its serial number limit.',
             form: [],

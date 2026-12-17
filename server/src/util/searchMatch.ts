@@ -25,8 +25,3 @@ const normalizeSearchFields = (fields: readonly unknown[]) => {
     }
     return { text_fields, exact_fields };
 };
-
-export const indexSearchFields = (fields: readonly unknown[]) => {
-    const normalized = normalizeSearchFields(fields);
-    return { ...normalized, search_text: [...normalized.text_fields, ...normalized.exact_fields].join('\u001f') };
-};

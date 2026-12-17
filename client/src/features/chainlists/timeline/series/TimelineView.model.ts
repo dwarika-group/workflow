@@ -14,6 +14,7 @@ import {
     zonedDateAtMinutes,
 } from 'utils/officeCalendar';
 import { withoutRemovedAttachments, withoutRemovedFormFiles } from 'features/chainlists/shared/utility/removedFiles';
+import { taskFileLocation } from 'features/chainlists/shared/utility/chainlistFiles';
 import type { TaskPoint, TaskRow } from './TimelineView.types';
 
 export const CHANGE_PROJECT_ITEM: OptionMenuItem = {
@@ -159,18 +160,27 @@ export const withoutRemovedRows = <Bucket extends { rows: TaskRow[] }>(
     return anyProjectChanged ? Object.fromEntries(nextProjects) : bucketsByProject;
 };
 
-export const withoutRemovedRowFiles = (rows: TaskRow[], removed: ReadonlySet<string>, projectId: string): TaskRow[] => {
+export const withoutRemovedRowFiles = (
+    rows: TaskRow[],
+    removed: ReadonlySet<string>,
+    projectId: string,
+    blueprintId: string,
+): TaskRow[] => {
     if (removed.size === 0) return rows;
     let changed = false;
     const next = rows.map((row) => {
         let pointsChanged = false;
         const points = row.points.map((point) => {
-            const attachments = withoutRemovedAttachments(point.attachments, removed, projectId);
+            const attachments = withoutRemovedAttachments(
+                point.attachments,
+                removed,
+                taskFileLocation(projectId, point),
+            );
             if (attachments === point.attachments) return point;
             pointsChanged = true;
             return { ...point, attachments };
         });
-        const formData = withoutRemovedFormFiles(row.form_data, removed, projectId);
+        const formData = withoutRemovedFormFiles(row.form_data, removed, { projectId, blueprintId });
         if (!pointsChanged && formData === row.form_data) return row;
         changed = true;
         return { ...row, form_data: formData, points: pointsChanged ? points : row.points };

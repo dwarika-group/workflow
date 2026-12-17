@@ -27,7 +27,8 @@ export interface SocketEmployee {
     permissions: Array<{ module: string; status: 'READ' | 'WRITE' }>;
     blood_group: string;
     email?: string;
-    avatar_url?: string | null;
+    avatar?: string | null;
+    photo?: string | null;
     activity?: EmployeeActivity;
 }
 
@@ -112,14 +113,16 @@ interface SocketChainlistStep {
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
     setting_remarks: boolean;
-    setting_form_submit: StepFormLink[] | null;
+    setting_form_submit: boolean;
+    form_links: StepFormLink[];
     setting_file_upload: 'DISABLED' | 'OPTIONAL' | 'BLOCK_YES' | 'BLOCK_NO' | 'BLOCK_BOTH';
     setting_record_location: boolean;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;
     setting_independent_form: boolean;
     setting_forward_uploads: boolean;
-    formula_data: { label: string; formula: string }[] | null;
+    setting_computed_columns: boolean;
+    formula_data: { label: string; formula: string }[];
     setting_yes_action:
         'CONTINUE_NEXT' | 'CONTINUE_JUMP' | 'PREVIOUS_PURGE' | 'RESTART_PURGE' | 'RESTART_DUPLICATE' | 'STOP';
     setting_yes_jump_step_id: string | null;
@@ -176,9 +179,11 @@ export interface SocketGrantedChainlistProject extends Omit<SocketChainlistProje
 }
 
 export interface SocketTaskAttachment {
-    url: string;
     type: 'photo' | 'document';
+    name: string;
 }
+
+export type SocketChainlistFormData = string | (string | SocketTaskAttachment)[];
 
 export interface SocketChainlistTask {
     id: string;
@@ -193,7 +198,7 @@ export interface SocketChainlistTask {
     chosen_doer_id: string | null;
     linked_row_id: string | null;
     link_serial_number: number | null;
-    link_form_data: (SocketChainlistFormField & { data: string | string[] })[] | null;
+    link_form_data: (SocketChainlistFormField & { data: SocketChainlistFormData })[] | null;
 }
 
 export interface SocketChainlistBackfillTask extends SocketChainlistTask {
@@ -215,7 +220,7 @@ export interface SocketWorkspaceTask {
     location: { lat: number; lng: number } | null;
     row_id: string;
     serial_number: number;
-    form_data: (SocketChainlistFormField & { data: string })[];
+    form_data: (SocketChainlistFormField & { data: SocketChainlistFormData })[];
     row_created_at: string;
     project_id: string;
     project_name: string;
@@ -227,7 +232,7 @@ export interface SocketWorkspaceTask {
 export interface SocketChainlistTimelineRow {
     id: string;
     serial_number: number;
-    form_data: (SocketChainlistFormField & { data: string })[];
+    form_data: (SocketChainlistFormField & { data: SocketChainlistFormData })[];
     created_at: string;
     repeating: { name: string; frequency: string } | null;
     points: SocketChainlistTask[];
@@ -252,6 +257,13 @@ interface SocketAttendanceRecord {
     created_at: string;
 }
 
+export interface SocketEmployeeRecord {
+    id: string;
+    name: string;
+    number: string;
+    url: string | null;
+}
+
 export interface ServerToClientEvents {
     'employees:pin:modify': (data: { locked_at: string } | PinRemoval) => void;
     'attendance:records:create': (data: { record: SocketAttendanceRecord }) => void;
@@ -261,6 +273,7 @@ export interface ServerToClientEvents {
     'employees:note:modify': (data: { content: string }) => void;
     'employees:create': (data: { employee: SocketEmployee; profile_changed?: boolean }) => void;
     'employees:modify': (data: { employee: SocketEmployee; profile_changed?: boolean }) => void;
+    'employees:records:modify': (data: { employee_id: string; records: SocketEmployeeRecord[] }) => void;
     'employees:activity': (data: { employees: EmployeeActivityUpdate[] }) => void;
     'employees:deactivate': (data: { id: string }) => void;
     'employees:reactivate': (data: { id: string }) => void;

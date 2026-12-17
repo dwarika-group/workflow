@@ -1,10 +1,11 @@
 import type { CacheAsideListResult } from 'util/list.util';
 import type { ListEmployeeRow } from './employees.model';
+import type { ShapedRecord } from './employees.record';
 import type {
     shapeEmployee,
     shapeListEmployee,
     shapeSocketEmployee,
-    shapeSocketEmployeeWithAvatar,
+    shapeSocketEmployeeWithImages,
 } from './employees.view';
 
 export type {
@@ -14,16 +15,16 @@ export type {
     UpdateBody,
     NoteBody,
     CheckBody,
-    AttachmentParam,
-    AttachmentType,
-    RecordParam,
+    RecordModifyParam,
+    RecordUploadBody,
     RecordFileParam,
+    EmployeeFileParam,
     SearchQuery,
 } from './employees.validation';
 
 export type ShapedEmployee = ReturnType<typeof shapeEmployee>;
 export type ShapedListEmployee = ReturnType<typeof shapeListEmployee<ListEmployeeRow>>;
-export type ShapedSocketEmployee = ReturnType<typeof shapeSocketEmployee | typeof shapeSocketEmployeeWithAvatar>;
+export type ShapedSocketEmployee = ReturnType<typeof shapeSocketEmployee | typeof shapeSocketEmployeeWithImages>;
 
 export interface EmployeeListResult {
     employees: ShapedListEmployee[];
@@ -35,15 +36,18 @@ export interface CheckResult {
 }
 
 export interface FileUploadResult {
-    url: string;
+    name: string;
     socketEmployee: ShapedSocketEmployee;
+    records: ShapedRecord[] | null;
 }
 
 export interface SocketOnlyResult {
     socketEmployee: ShapedSocketEmployee;
+    records: ShapedRecord[] | null;
 }
 
 export interface EmployeeMutationResult {
     employee: ShapedEmployee;
     socketEmployee: ShapedSocketEmployee;
+    records: ShapedRecord[] | null;
 }

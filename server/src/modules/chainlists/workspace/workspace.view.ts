@@ -1,3 +1,5 @@
+import { toFormDataJson } from 'util/formRecord.util';
+import { toTaskAttachments } from 'util/storage.util';
 import { readStepSettings } from 'util/settings.util';
 import type { WorkspaceTaskRow } from './workspace.model';
 
@@ -15,11 +17,11 @@ export const shapeWorkspaceTask = (t: WorkspaceTaskRow) => {
         setting_file_upload: settings.setting_file_upload,
         setting_remarks: settings.setting_remarks,
         setting_record_location: settings.setting_record_location,
-        attachments: t.attachments ?? [],
+        attachments: toTaskAttachments(t.attachments),
         remarks: t.remarks ?? null,
         row_id: t.row_id,
         serial_number: t.row.serial_number,
-        form_data: t.row.form_data ?? [],
+        form_data: toFormDataJson(t.row.records),
         row_created_at: t.row.created_at.toISOString(),
         project_id: t.project_id,
         project_name: t.project.name,

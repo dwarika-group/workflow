@@ -46,7 +46,12 @@ import { splitColorSegments } from 'utils/formula';
 import { useProjectTaskRowViewModel } from './ProjectTaskRow.viewmodel';
 import { fieldsDragScrollSx, useFieldsScroll } from './useFieldsScroll';
 import { useRemarksScroll } from './useRemarksScroll';
-import type { DoerChoice, PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';
+import type {
+    ChainlistFile,
+    DoerChoice,
+    PointResolution,
+    RowFormField,
+} from 'features/chainlists/shared/series/Task.types';
 import type { TaskPoint } from './TimelineView.types';
 
 const rotatedLinkProgressSx = {
@@ -371,7 +376,7 @@ const NormalCard = memo(function NormalCard({
     isStepSwapPending: boolean;
     onResolve: (resolution: PointResolution) => void;
     onUploadFiles: (taskId: string, files: File[]) => Promise<void>;
-    onDeleteAttachment: (taskId: string, url: string) => void;
+    onDeleteAttachment: (taskId: string, file: ChainlistFile) => void;
     onSaveRemarks: (taskId: string, value: string, expected: string) => void;
 }) {
     const traits = getStepTraits(step);
@@ -388,6 +393,8 @@ const NormalCard = memo(function NormalCard({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { uploading, atMax, previewLoading, handleFilesSelected, openPreview } = useTaskAttachmentsViewModel({
         projectId,
+        blueprintId: point.blueprint_id,
+        stepId: point.step_id,
         taskId: point.id,
         attachments: point.attachments,
         onUpload: onUploadFiles,
@@ -493,7 +500,7 @@ const NormalCard = memo(function NormalCard({
                             }}
                         />
                     </Box>
-                ) : step.setting_utility_mode && (!step.setting_form_submit?.length || traits.fileUpload) ? (
+                ) : step.setting_utility_mode && (!step.setting_form_submit || traits.fileUpload) ? (
                     <Box sx={{ width: TIMESTAMP_COLUMN_WIDTH, flexShrink: 0, minWidth: 0 }}>
                         <Typography variant="caption" component="p" sx={{ m: 0, textAlign: 'center' }} noWrap>
                             {`${fileCount} ${fileCount === 1 ? 'file' : 'files'}`}
@@ -517,7 +524,7 @@ const NormalCard = memo(function NormalCard({
                         />
                     </Box>
                 )}
-                {!!step.setting_form_submit?.length && (
+                {step.setting_form_submit && (
                     <StepFormLinks
                         links={formLinks}
                         disabled={writeDisabled || isStepSwapPending}
@@ -673,7 +680,7 @@ export default memo(function ProjectTaskRow({
                                         projectId={projectId}
                                         step={step}
                                         point={point}
-                                        formLinks={(step.setting_form_submit ?? []).flatMap(({ label, form }) => {
+                                        formLinks={step.form_links.flatMap(({ label, form }) => {
                                             const target = parseStepFormTarget(form);
                                             if (!target) return [];
                                             const url = resolveStepFormUrl(

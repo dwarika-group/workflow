@@ -1,3 +1,4 @@
+import { FORM_RECORD_SELECT } from 'util/formRecord.util';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { MAX_LINK_HOPS } from 'modules/chainlists/timeline/timeline.constants';
@@ -13,6 +14,7 @@ import {
     stepSettingUpserts,
 } from 'util/settings.util';
 import type { StepAction, StepFileUpload, StepSettings } from 'util/settings.util';
+import { toStepRecords } from 'util/stepRecord.util';
 import { BLUEPRINT_SELECT, STEP_SELECT } from './blueprints.constants';
 import type { FormulaField, StepFormLink } from './blueprints.validation';
 
@@ -31,14 +33,16 @@ export interface StepPayload {
     setting_notify_doers?: boolean;
     setting_choose_doer?: boolean;
     setting_remarks?: boolean;
-    setting_form_submit?: StepFormLink[] | null;
+    setting_form_submit?: boolean;
+    form_links?: StepFormLink[];
     setting_file_upload?: StepFileUpload;
     setting_record_location?: boolean;
     setting_additional_duration?: boolean;
     setting_utility_mode?: boolean;
     setting_independent_form?: boolean;
     setting_forward_uploads?: boolean;
-    formula_data?: FormulaField[] | null;
+    setting_computed_columns?: boolean;
+    formula_data?: FormulaField[];
     setting_yes_action?: StepAction;
     setting_yes_jump_step_id?: string | null;
     setting_no_action?: StepAction;
@@ -141,6 +145,12 @@ export const findLastStepPosition = (blueprintId: string) =>
         _max: { position: true },
     });
 
+const linkStepRecords = (payload: StepPayload) =>
+    toStepRecords(payload.setting_computed_columns ? payload.formula_data : [], []);
+
+const normalStepRecords = (payload: StepPayload) =>
+    toStepRecords([], payload.setting_form_submit ? payload.form_links : []);
+
 const normalStepSettings = (payload: StepPayload): Partial<StepSettings> => ({
     setting_async_mode: payload.setting_async_mode,
     setting_inherit_time: payload.setting_inherit_time,
@@ -148,6 +158,7 @@ const normalStepSettings = (payload: StepPayload): Partial<StepSettings> => ({
     setting_notify_doers: payload.setting_notify_doers,
     setting_choose_doer: payload.setting_choose_doer,
     setting_remarks: payload.setting_remarks,
+    setting_form_submit: payload.setting_form_submit,
     setting_record_location: payload.setting_record_location,
     setting_additional_duration: payload.setting_additional_duration,
     setting_utility_mode: payload.setting_utility_mode,
@@ -165,7 +176,7 @@ export const createStep = (
     payload: StepPayload & { blueprint_id: string; position: number },
     client: Prisma.TransactionClient | typeof prisma = prisma,
 ): Promise<StepRow> => {
-    const { blueprint_id, position, name, color, type, duration, doer_ids, formula_data, link_blueprint_id } = payload;
+    const { blueprint_id, position, name, color, type, duration, doer_ids, link_blueprint_id } = payload;
     return client.pipelineBlueprintStep.create({
         data:
             type === 'LINK'
@@ -182,9 +193,10 @@ export const createStep = (
                               setting_async_mode: payload.setting_async_mode,
                               setting_independent_form: payload.setting_independent_form,
                               setting_forward_uploads: payload.setting_forward_uploads,
+                              setting_computed_columns: payload.setting_computed_columns,
                           }),
                       },
-                      formula_data: formula_data ?? Prisma.DbNull,
+                      records: { create: linkStepRecords(payload) },
                   }
                 : {
                       blueprint_id,
@@ -193,8 +205,8 @@ export const createStep = (
                       color,
                       type,
                       duration: duration!,
-                      setting_form_submit: payload.setting_form_submit ?? Prisma.DbNull,
                       settings: { create: stepSettingCreates(normalStepSettings(payload)) },
+                      records: { create: normalStepRecords(payload) },
                       doers: { create: (doer_ids ?? []).map((doer_id) => ({ doer_id })) },
                   },
         select: STEP_SELECT,
@@ -325,7 +337,7 @@ export const updateStep = (
     payload: StepPayload,
     client: Prisma.TransactionClient | typeof prisma = prisma,
 ): Promise<StepRow> => {
-    const { name, color, type, duration, doer_ids, formula_data, link_blueprint_id } = payload;
+    const { name, color, type, duration, doer_ids, link_blueprint_id } = payload;
     return client.pipelineBlueprintStep.update({
         where: { id },
         data:
@@ -336,12 +348,13 @@ export const updateStep = (
                       type,
                       duration: 0,
                       link_blueprint_id,
-                      setting_form_submit: Prisma.DbNull,
                       settings: {
                           upsert: stepSettingUpserts(id, {
                               setting_async_mode: payload.setting_async_mode,
                               setting_independent_form: payload.setting_independent_form,
                               setting_forward_uploads: payload.setting_forward_uploads,
+                              setting_computed_columns: payload.setting_computed_columns,
+                              setting_form_submit: false,
                               setting_inherit_time: false,
                               setting_examine_timetable: false,
                               setting_notify_doers: false,
@@ -359,7 +372,7 @@ export const updateStep = (
                               setting_skip_jump_step_id: null,
                           }),
                       },
-                      formula_data: formula_data ?? Prisma.DbNull,
+                      records: { deleteMany: {}, create: linkStepRecords(payload) },
                       doers: { deleteMany: {} },
                   }
                 : {
@@ -367,18 +380,15 @@ export const updateStep = (
                       color,
                       type,
                       duration,
-                      setting_form_submit:
-                          payload.setting_form_submit === undefined
-                              ? undefined
-                              : (payload.setting_form_submit ?? Prisma.DbNull),
                       settings: {
                           upsert: stepSettingUpserts(id, {
                               ...normalStepSettings(payload),
                               setting_independent_form: false,
                               setting_forward_uploads: false,
+                              setting_computed_columns: false,
                           }),
                       },
-                      formula_data: Prisma.DbNull,
+                      records: { deleteMany: {}, create: normalStepRecords(payload) },
                       link_blueprint_id: null,
                       doers: { deleteMany: {}, create: (doer_ids ?? []).map((doer_id) => ({ doer_id })) },
                   },
@@ -405,15 +415,17 @@ export const updateStepAndSyncForm = async (
 export const findTaskAttachmentsByStep = (stepId: string) =>
     prisma.chainlistRowTask.findMany({
         where: { step_id: stepId },
-        select: { id: true, project_id: true, attachments: true, link: { select: { form_data: true } } },
+        select: { id: true, project_id: true },
     });
 
 const LINK_DESCENDANT_SELECT = {
     id: true,
     project_id: true,
     blueprint_id: true,
-    form_data: true,
-    tasks: { select: { id: true, attachments: true, link: { select: { form_data: true } } } },
+    records: FORM_RECORD_SELECT,
+    tasks: {
+        select: { id: true, step_id: true, attachments: true, link: { select: { records: FORM_RECORD_SELECT } } },
+    },
 };
 
 export type LinkedDescendantRow = Prisma.ChainlistRowGetPayload<{ select: typeof LINK_DESCENDANT_SELECT }>;

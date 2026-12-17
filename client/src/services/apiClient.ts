@@ -488,13 +488,10 @@ const apiRegistry = {
         update: { method: 'PATCH', path: '/employees/:id/modify' },
         deactivate: { method: 'DELETE', path: '/employees/:id/deactivate' },
         reactivate: { method: 'PATCH', path: '/employees/:id/reactivate' },
-        uploadAttachment: { method: 'PUT', path: '/employees/:id/upload/:type/modify' },
-        removeAttachment: { method: 'DELETE', path: '/employees/:id/upload/:type/remove' },
-        uploadRecordFile: { method: 'PUT', path: '/employees/:id/records/:recordId/upload' },
-        removeRecordFile: { method: 'DELETE', path: '/employees/:id/records/:recordId/upload' },
+        uploadRecordFile: { method: 'PUT', path: '/employees/:id/types/:type/files/:filename/modify' },
+        removeRecordFile: { method: 'DELETE', path: '/employees/:id/types/:type/files/:filename/remove' },
         checkUnique: { method: 'POST', path: '/employees/check' },
-        getAttachment: { method: 'GET', path: '/employees/:id/upload/:type/:filename/show' },
-        getRecordFile: { method: 'GET', path: '/employees/:id/records/:filename/show' },
+        getFile: { method: 'GET', path: '/employees/:id/types/:type/files/:filename/show' },
     },
     broadcast: {
         getList: { method: 'GET', path: '/broadcasts/list' },
@@ -553,12 +550,12 @@ const apiRegistry = {
         },
         formUpload: {
             method: 'POST',
-            path: '/chainlists/projects/:projectId/blueprints/:blueprintId/timeline/form/uploads/:type/create',
+            path: '/chainlists/projects/:projectId/blueprints/:blueprintId/types/:type/create',
             reconcileOnConflict: true,
         },
         formFileRemove: {
             method: 'DELETE',
-            path: '/chainlists/projects/:projectId/blueprints/:blueprintId/form/uploads/:type/:filename/remove',
+            path: '/chainlists/projects/:projectId/blueprints/:blueprintId/types/:type/files/:filename/remove',
             reconcileOnConflict: true,
         },
         taskAction: {
@@ -578,12 +575,12 @@ const apiRegistry = {
         },
         taskUpload: {
             method: 'POST',
-            path: '/chainlists/projects/:projectId/tasks/:taskId/uploads/:type/create',
+            path: '/chainlists/projects/:projectId/blueprints/:blueprintId/rows/:rowId/steps/:stepId/types/:type/create',
             reconcileOnConflict: true,
         },
         taskFileRemove: {
             method: 'DELETE',
-            path: '/chainlists/projects/:projectId/tasks/:taskId/uploads/:type/:filename/remove',
+            path: '/chainlists/projects/:projectId/blueprints/:blueprintId/steps/:stepId/types/:type/files/:filename/remove',
             reconcileOnConflict: true,
         },
         timelineOptions: { method: 'GET', path: '/chainlists/timeline/options' },
@@ -618,15 +615,7 @@ const apiRegistry = {
         },
         publicFormUpload: {
             method: 'POST',
-            path: '/chainlists/projects/:projectId/blueprints/:blueprintId/form/uploads/:type/create',
-        },
-        getFormAttachment: {
-            method: 'GET',
-            path: '/chainlists/projects/:projectId/blueprints/:blueprintId/form/uploads/:type/:filename/show',
-        },
-        getTaskAttachment: {
-            method: 'GET',
-            path: '/chainlists/projects/:projectId/tasks/:taskId/uploads/:type/:filename/show',
+            path: '/chainlists/projects/:projectId/blueprints/:blueprintId/types/:type/create',
         },
     },
     pipeline: {

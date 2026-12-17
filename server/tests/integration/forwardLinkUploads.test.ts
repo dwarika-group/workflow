@@ -2,48 +2,43 @@ import { drainFileDeletions } from '../drainFileDeletions';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomInt } from 'node:crypto';
-import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
 import {
-    addTaskAttachments,
     removeFormAttachment,
     removeTaskAttachment,
     resolveTaskSubmission,
 } from 'modules/chainlists/chainlists.service';
 import { removeRow } from 'modules/chainlists/timeline/timeline.service';
-import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 import { addBlueprintStep, importBlueprintFamily } from 'modules/pipelines/blueprints/blueprints.service';
 import { iImport, iStepCreate, iStepUpdate } from 'modules/pipelines/blueprints/blueprints.validation';
 import type { ImportBody } from 'modules/pipelines/blueprints/blueprints.validation';
+import { formAttachmentFiles, resolveChainlistFile } from 'util/storage.util';
+import type { ChainlistFolder } from 'util/storage.util';
 import {
-    chainlistFileReference,
-    formAttachmentUrls,
-    parseChainlistFilename,
-    resolveChainlistFile,
-} from 'util/storage.util';
-import { createBlueprint, createProject, createRow, createScope, pickEmployees } from '../fixtures';
+    createBlueprint,
+    createProject,
+    createRow,
+    createScope,
+    pickEmployees,
+    replaceAttachments,
+    replaceFormRecords,
+    rowFormData,
+} from '../fixtures';
+
+const CHAINLISTS_DIR = path.join(__dirname, '../../uploads/chainlists');
 
 let scope = createScope();
-const files = new Set<string>();
 
 afterEach(async () => {
-    const rows = await prisma.chainlistRow.findMany({ where: { project_id: { in: scope.projectIds } } });
-    for (const { project_id, url } of rows.flatMap((row) =>
-        formAttachmentUrls(row.form_data).map((url) => ({ project_id: row.project_id, url })),
-    )) {
-        const filename = parseChainlistFilename(url);
-        files.add(
-            resolveChainlistFile(project_id, 'forms', filename.endsWith('.pdf') ? 'document' : 'photo', filename).path,
-        );
-    }
-    await Promise.all([...files].map((file) => fs.rm(file, { force: true })));
-    files.clear();
+    await Promise.all(
+        scope.projectIds.map((id) => fs.rm(path.join(CHAINLISTS_DIR, id), { recursive: true, force: true })),
+    );
     await scope.cleanup();
     scope = createScope();
 });
 
-const linkSettings = { type: 'LINK', name: 'Forward uploads link step', color: null, formula_data: null } as const;
+const linkSettings = { type: 'LINK', name: 'Forward uploads link step', color: null } as const;
 const importForm = [{ type: 'text', label: 'Name', min: 1, max: 50, required: true }];
 
 const setup = async (forwardUploads: boolean, asyncMode: boolean) => {
@@ -74,22 +69,29 @@ const setup = async (forwardUploads: boolean, asyncMode: boolean) => {
         second: second!,
         action: action!,
         linkTask: linkTask!,
+        hostForm: { projectId: project.id, blueprintId: host.id },
+        targetForm: { projectId: project.id, blueprintId: target.id },
+        stepFolder: (stepId: string) => ({ projectId: project.id, blueprintId: host.id, stepId }),
     };
 };
 
-const store = async (projectId: string, category: 'forms' | 'steps', type: 'photo' | 'document', contents: string) => {
-    const name = `${randomInt(10 ** 13)
+const fileName = (type: 'photo' | 'document') =>
+    `${randomInt(10 ** 13)
         .toString()
         .padStart(13, '0')}${Date.now()}.${type === 'photo' ? 'webp' : 'pdf'}`;
-    const { path: file } = resolveChainlistFile(projectId, category, type, name);
+
+const store = async (folder: ChainlistFolder, type: 'photo' | 'document', contents: string) => {
+    const name = fileName(type);
+    const { path: file } = resolveChainlistFile(folder, type, name);
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, contents);
-    files.add(file);
-    return { name, file };
+    return { type, name, file };
 };
 
-const taskUploadUrl = (projectId: string, taskId: string, type: 'photo' | 'document', filename: string) =>
-    `/api/v1/chainlists/projects/${projectId}/tasks/${taskId}/uploads/${type}/${filename}/show`;
+const readStored = (folder: ChainlistFolder, type: 'photo' | 'document', name: string) =>
+    fs.readFile(resolveChainlistFile(folder, type, name).path, 'utf8');
+
+const missing = (file: string) => expect(fs.access(file)).rejects.toMatchObject({ code: 'ENOENT' });
 
 describe('Forward Uploads on a Link step', () => {
     it.each([
@@ -99,143 +101,129 @@ describe('Forward Uploads on a Link step', () => {
     ])(
         'spawns the child with forwarding=$forwardUploads and async=$asyncMode',
         async ({ forwardUploads, asyncMode }) => {
-            const { employee, target, project, row, first, second, action, linkTask } = await setup(
-                forwardUploads,
-                asyncMode,
-            );
-            const photo = await store(project.id, 'steps', 'photo', 'step photo');
-            const document = await store(project.id, 'steps', 'document', 'step document');
-            const inherited = await store(project.id, 'forms', 'photo', 'start form photo');
-            const photoUrl = taskUploadUrl(project.id, first.id, 'photo', photo.name);
-            const documentUrl = taskUploadUrl(project.id, second.id, 'document', document.name);
-            const inheritedUrl = chainlistFileReference('photo', inherited.name);
+            const {
+                employee,
+                target,
+                project,
+                row,
+                first,
+                second,
+                action,
+                linkTask,
+                hostForm,
+                targetForm,
+                stepFolder,
+            } = await setup(forwardUploads, asyncMode);
+            const photo = await store(stepFolder(first.step_id), 'photo', 'step photo');
+            const document = await store(stepFolder(second.step_id), 'document', 'step document');
+            const inherited = await store(hostForm, 'photo', 'start form photo');
             const startForm = [
                 { type: 'text', label: 'Name', data: 'Start form text' },
-                { type: 'photos', label: 'Start form photos', data: [inheritedUrl] },
+                { type: 'photos', label: 'Start form photos', data: [{ type: 'photo', name: inherited.name }] },
             ];
-            await prisma.chainlistRow.update({ where: { id: row.id }, data: { form_data: startForm } });
+            await prisma.chainlistRow.update({
+                where: { id: row.id },
+                data: { records: replaceFormRecords(startForm) },
+            });
             await prisma.chainlistRowTask.update({
                 where: { id: first.id },
                 data: {
-                    attachments: [
-                        { type: 'photo', url: photoUrl },
-                        { type: 'location', lat: 1, lng: 2 },
-                    ],
+                    attachments: replaceAttachments([
+                        { type: 'photo', name: photo.name },
+                        { type: 'location', lat: 1, lng: 2, city: '', area: '' },
+                    ]),
                 },
             });
             await prisma.chainlistRowTask.update({
                 where: { id: second.id },
-                data: { attachments: [{ type: 'document', url: documentUrl }] },
+                data: { attachments: replaceAttachments([{ type: 'document', name: document.name }]) },
             });
 
             const result = await resolveTaskSubmission(action.id, 'COMPLETED', employee.id);
             const child = await prisma.chainlistRow.findUniqueOrThrow({ where: { row_task_id: linkTask.id } });
+            const childForm = await rowFormData(child.id);
             expect(child.blueprint_id).toBe(target.id);
-            expect(result.newRows.map(({ row }) => row.form_data)).toEqual([child.form_data]);
+            expect(result.newRows.map(({ row }) => row.form_data)).toEqual([childForm]);
+            expect(await readStored(targetForm, 'photo', inherited.name)).toBe('start form photo');
             if (!forwardUploads) {
-                expect(child.form_data).toEqual(startForm);
+                expect(childForm).toEqual(startForm);
                 return;
             }
 
-            const urls = formAttachmentUrls(child.form_data);
-            expect(urls).toHaveLength(3);
-            const [, childPhotoUrl, childDocumentUrl] = urls;
-            expect(child.form_data).toEqual([
+            expect(childForm).toEqual([
                 ...startForm,
-                { type: 'photos', label: 'Forwarded photos', data: [childPhotoUrl] },
-                { type: 'documents', label: 'Forwarded documents', data: [childDocumentUrl] },
+                { type: 'photos', label: 'Forwarded photos', data: [{ type: 'photo', name: photo.name }] },
+                { type: 'documents', label: 'Forwarded documents', data: [{ type: 'document', name: document.name }] },
             ]);
-            for (const [type, url, source, contents] of [
-                ['photo', childPhotoUrl!, photo, 'step photo'],
-                ['document', childDocumentUrl!, document, 'step document'],
-            ] as const) {
-                const filename = parseChainlistFilename(url);
-                expect(filename).not.toBe(source.name);
-                expect(url).toBe(chainlistFileReference(type, filename));
-                expect(await fs.readFile(resolveChainlistFile(project.id, 'forms', type, filename).path, 'utf8')).toBe(
-                    contents,
-                );
-            }
+            expect(await readStored(targetForm, 'photo', photo.name)).toBe('step photo');
+            expect(await readStored(targetForm, 'document', document.name)).toBe('step document');
 
-            await removeTaskAttachment(project.id, first.id, 'photo', parseChainlistFilename(photoUrl));
-            await prisma.pipelineBlueprintStepSetting.update({
-                where: { step_id_name: { step_id: first.step_id, name: 'FILE_UPLOAD' } },
-                data: { status_enum: 'OPTIONAL' },
-            });
-            const buffer = await sharp({ create: { width: 1, height: 1, channels: 3, background: 'blue' } })
-                .webp()
-                .toBuffer();
-            const replacement = await addTaskAttachments(
-                first.id,
-                [{ buffer } as Express.Multer.File],
-                'photo',
-                employee.id,
-            );
-            const replacementPhoto = (replacement.task.attachments as TaskAttachment[]).find(
-                (attachment) => attachment.type === 'photo',
-            )!;
-            const replacementFile = resolveChainlistFile(
-                project.id,
-                'steps',
-                'photo',
-                parseChainlistFilename(replacementPhoto.url),
-            );
-            files.add(replacementFile.path);
-            expect(await prisma.chainlistRow.findUnique({ where: { id: child.id } })).toMatchObject({
-                form_data: child.form_data,
-            });
+            await removeTaskAttachment(project.id, first.id, 'photo', photo.name);
+            await drainFileDeletions();
+            await missing(photo.file);
+            expect(await readStored(targetForm, 'photo', photo.name)).toBe('step photo');
+            expect(await rowFormData(child.id)).toEqual(childForm);
 
             await removeRow(row.id);
             expect(await prisma.chainlistRow.findUnique({ where: { id: row.id } })).toBeNull();
             expect(await prisma.chainlistRow.findUnique({ where: { id: child.id } })).toMatchObject({
                 row_task_id: null,
-                form_data: child.form_data,
             });
+            expect(await rowFormData(child.id)).toEqual(childForm);
             await drainFileDeletions();
-            await expect(fs.access(replacementFile.path)).rejects.toMatchObject({ code: 'ENOENT' });
-            await expect(fs.access(document.file)).rejects.toMatchObject({ code: 'ENOENT' });
-            const copiedPhoto = resolveChainlistFile(
-                project.id,
-                'forms',
-                'photo',
-                parseChainlistFilename(childPhotoUrl!),
-            );
-            const copiedDocument = resolveChainlistFile(
-                project.id,
-                'forms',
-                'document',
-                parseChainlistFilename(childDocumentUrl!),
-            );
-            expect(await fs.readFile(copiedPhoto.path, 'utf8')).toBe('step photo');
-            expect(await fs.readFile(copiedDocument.path, 'utf8')).toBe('step document');
-            const [updated] = await removeFormAttachment(
-                project.id,
-                target.id,
-                'photo',
-                parseChainlistFilename(childPhotoUrl!),
-            );
-            expect(formAttachmentUrls(updated!.form_data)).toEqual([inheritedUrl, childDocumentUrl]);
+            await missing(document.file);
+            await missing(inherited.file);
+            expect(await readStored(targetForm, 'document', document.name)).toBe('step document');
+            expect(await readStored(targetForm, 'photo', inherited.name)).toBe('start form photo');
+
+            const [updated] = await removeFormAttachment(project.id, target.id, 'photo', photo.name);
+            expect(formAttachmentFiles(updated!.form_data)).toEqual([
+                { type: 'photo', name: inherited.name },
+                { type: 'document', name: document.name },
+            ]);
             await drainFileDeletions();
-            await expect(fs.access(copiedPhoto.path)).rejects.toMatchObject({ code: 'ENOENT' });
-            expect(await fs.readFile(inherited.file, 'utf8')).toBe('start form photo');
+            await missing(resolveChainlistFile(targetForm, 'photo', photo.name).path);
+            expect(await readStored(targetForm, 'photo', inherited.name)).toBe('start form photo');
         },
     );
 
+    it('keeps the parent copy when the linked child row is deleted', async () => {
+        const { employee, row, action, linkTask, hostForm, targetForm } = await setup(false, false);
+        const inherited = await store(hostForm, 'document', 'parent document');
+        await prisma.chainlistRow.update({
+            where: { id: row.id },
+            data: {
+                records: replaceFormRecords([
+                    { type: 'documents', label: 'Files', data: [{ type: 'document', name: inherited.name }] },
+                ]),
+            },
+        });
+
+        await resolveTaskSubmission(action.id, 'COMPLETED', employee.id);
+        const child = await prisma.chainlistRow.findUniqueOrThrow({ where: { row_task_id: linkTask.id } });
+        const childCopy = resolveChainlistFile(targetForm, 'document', inherited.name).path;
+        expect(childCopy).not.toBe(inherited.file);
+        expect(await fs.readFile(childCopy, 'utf8')).toBe('parent document');
+
+        await removeRow(child.id);
+        await drainFileDeletions();
+
+        await missing(childCopy);
+        expect(await fs.readFile(inherited.file, 'utf8')).toBe('parent document');
+    });
+
     it('rolls back the link and removes partial copies when a source file is missing', async () => {
-        const { employee, project, first, action, linkTask } = await setup(true, false);
-        const photo = await store(project.id, 'steps', 'photo', 'step photo');
-        const missing = await store(project.id, 'steps', 'photo', 'deleted photo');
-        await fs.rm(missing.file);
-        const formDir = path.dirname(resolveChainlistFile(project.id, 'forms', 'photo', photo.name).path);
+        const { employee, first, action, linkTask, targetForm, stepFolder } = await setup(true, false);
+        const photo = await store(stepFolder(first.step_id), 'photo', 'step photo');
+        const absent = await store(stepFolder(first.step_id), 'photo', 'deleted photo');
+        await fs.rm(absent.file);
+        const formDir = path.dirname(resolveChainlistFile(targetForm, 'photo', photo.name).path);
         await fs.mkdir(formDir, { recursive: true });
         const before = (await fs.readdir(formDir)).sort();
         await prisma.chainlistRowTask.update({
             where: { id: first.id },
             data: {
-                attachments: [photo, missing].map(({ name }) => ({
-                    type: 'photo',
-                    url: taskUploadUrl(project.id, first.id, 'photo', name),
-                })),
+                attachments: replaceAttachments([photo, absent].map(({ name }) => ({ type: 'photo' as const, name }))),
             },
         });
 
@@ -292,7 +280,8 @@ describe('Forward Uploads on a Link step', () => {
                         name: 'Imported regular step',
                         duration: 30,
                         doer_phones: [phone],
-                        setting_form_submit: null,
+                        setting_form_submit: false,
+                        form_links: [],
                         setting_utility_mode: false,
                         setting_skip_action: 'CONTINUE_NEXT',
                         setting_yes_jump_step_position: null,

@@ -44,7 +44,6 @@ describe('concurrent task resolution', () => {
                 project_id: project.id,
                 blueprint_id: bp.id,
                 serial_number: 1,
-                form_data: [],
                 tasks: {
                     create: [
                         {
@@ -134,7 +133,6 @@ describe('concurrent doer assignment', () => {
                 project_id: project.id,
                 blueprint_id: bp.id,
                 serial_number: 1,
-                form_data: [],
                 tasks: {
                     create: [
                         {

@@ -14,8 +14,10 @@ import {
 import { INCORRECT_PASSWORD, isPasswordRejection, presentPublicForm, publicFormNamesOf } from './PublicFormPage.model';
 import type { PublicFormData, PublicFormNames, PublicFormResult, StateMessage } from './PublicFormPage.model';
 import { carriedFieldIndexes, hasFormSchemaChanged, isCarriedValueValid } from 'components/FormEngine/formSchema';
+import type { ChainlistFile } from 'utils/attachmentUrl';
 
 type FieldValue = string | string[];
+type FieldData = string | (string | ChainlistFile)[];
 type LoadState = 'ready' | 'message' | 'password';
 
 const defaultFieldValue = (field: FormFieldConfig): FieldValue => (field.type === 'serial' ? '' : defaultValue(field));
@@ -45,11 +47,15 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
     const hasLoadedRef = useRef(false);
     const hasSubmittedRef = useRef(false);
     const pendingFilesRef = useRef<Record<string, Map<string, File>>>({});
+    const uploadedFilesRef = useRef(new Map<string, ChainlistFile>());
     const passwordRef = useRef<string | null>(null);
     const socketRef = useRef<Socket | null>(null);
 
     const revokePendingFor = useCallback((label: string) => {
-        pendingFilesRef.current[label]?.forEach((_file, url) => URL.revokeObjectURL(url));
+        pendingFilesRef.current[label]?.forEach((_file, url) => {
+            URL.revokeObjectURL(url);
+            uploadedFilesRef.current.delete(url);
+        });
         delete pendingFilesRef.current[label];
     }, []);
 
@@ -202,6 +208,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         if (map?.has(url)) {
             URL.revokeObjectURL(url);
             map.delete(url);
+            uploadedFilesRef.current.delete(url);
         }
         setPreviewUrls((prev) => {
             if (!(url in prev)) return prev;
@@ -261,20 +268,23 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
 
         setSubmitting(true);
         const uploadResults = await Promise.all(
-            fields.map(async (field, index) => {
+            fields.map(async (field, index): Promise<{ value: FieldData; error: string; locked?: true }> => {
                 const current = values[index];
                 if (!Array.isArray(current)) return { value: current, error: '' };
                 const map = pendingFilesRef.current[field.label];
                 if (!map || map.size === 0) return { value: current, error: '' };
+                const uploaded = uploadedFilesRef.current;
+                const resolve = () => current.map((u) => uploaded.get(u) ?? u);
 
                 const isDocument = field.type === 'documents';
                 const type = isDocument ? 'document' : 'photo';
-                const pendingUrls = current.filter((u) => map.has(u));
+                const pendingUrls = current.filter((u) => map.has(u) && !uploaded.has(u));
+                if (pendingUrls.length === 0) return { value: resolve(), error: '' };
                 const files = pendingUrls.map((u) => map.get(u)!);
                 try {
                     const formData = new FormData();
                     files.forEach((file) => formData.append('files', file));
-                    const res = await apiUpload<{ urls: string[] }>(
+                    const res = await apiUpload<{ files: ChainlistFile[] }>(
                         ApiEndpoint.chainlist.publicFormUpload,
                         formData,
                         { projectId, blueprintId, type },
@@ -285,9 +295,9 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
                     if (!res.success || !res.data) {
                         throwOnFailure(res, `Failed to upload ${isDocument ? 'documents' : 'photos'}`);
                     }
-                    let cursor = 0;
-                    const nextValue = current.map((u) => (map.has(u) ? res.data!.urls[cursor++]! : u));
-                    return { value: nextValue, error: '' };
+                    if (res.data.files.length !== pendingUrls.length) throw new Error('Files could not be uploaded.');
+                    pendingUrls.forEach((u, i) => uploaded.set(u, res.data!.files[i]!));
+                    return { value: resolve(), error: '' };
                 } catch (error) {
                     return {
                         value: current,
@@ -312,8 +322,6 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
         }
 
         const resolvedValues = uploadResults.map((r) => r.value);
-        fields.forEach((field) => revokePendingFor(field.label));
-        setValues(resolvedValues);
 
         const items = fields.map((field, i) => ({ label: field.label, data: resolvedValues[i] }));
         const res = await api.post<{ row: { serial_number: number } }>(
@@ -333,6 +341,7 @@ export function usePublicFormPageViewModel(projectId: string, blueprintId: strin
             return;
         }
         hasSubmittedRef.current = true;
+        fields.forEach((field) => revokePendingFor(field.label));
         setMessage({
             variant: 'success',
             title: 'Submitted',

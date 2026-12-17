@@ -3,6 +3,7 @@ import { prisma } from 'config/database.config';
 import { importBlueprintFamily } from 'modules/pipelines/blueprints/blueprints.service';
 import { iImport } from 'modules/pipelines/blueprints/blueprints.validation';
 import { withStepSettings } from 'util/settings.util';
+import { STEP_RECORD_SELECT, toFormLinks, toFormulaData } from 'util/stepRecord.util';
 import { createScope, pickEmployees } from '../fixtures';
 
 let scope = createScope();
@@ -16,7 +17,8 @@ const rnd = () => Math.random().toString(36).slice(2, 10);
 
 const normalSettings = {
     setting_utility_mode: false,
-    setting_form_submit: null,
+    setting_form_submit: false,
+    form_links: [],
     setting_skip_action: 'CONTINUE_NEXT',
     setting_yes_jump_step_position: null,
     setting_no_jump_step_position: null,
@@ -94,6 +96,7 @@ const importFile = (phone: string, tag: string) => [
                 setting_async_mode: true,
                 setting_independent_form: true,
                 setting_forward_uploads: false,
+                setting_computed_columns: true,
                 formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
             },
         ],
@@ -188,7 +191,7 @@ describe('blueprint import', () => {
             await prisma.pipelineBlueprintStep.findMany({
                 where: { blueprint_id: main!.id },
                 orderBy: { position: 'asc' },
-                include: { settings: true },
+                include: { settings: true, records: STEP_RECORD_SELECT },
             })
         ).map(withStepSettings);
         const idAt = (position: number) => steps[position]!.id;
@@ -200,7 +203,11 @@ describe('blueprint import', () => {
                 if (key.endsWith('_jump_step_position')) {
                     const jumpKey = key.replace('_jump_step_position', '_jump_step_id') as keyof typeof stored;
                     expect(stored[jumpKey], `${position}.${key}`).toBe(value === null ? null : idAt(value as number));
-                } else if (key.startsWith('setting_') || key === 'formula_data') {
+                } else if (key === 'formula_data') {
+                    expect(toFormulaData(stored.records), `${position}.${key}`).toEqual(value);
+                } else if (key === 'form_links') {
+                    expect(toFormLinks(stored.records), `${position}.${key}`).toEqual(value);
+                } else if (key.startsWith('setting_')) {
                     expect(stored[key as keyof typeof stored], `${position}.${key}`).toEqual(value);
                 }
             }

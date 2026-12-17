@@ -57,6 +57,7 @@ import {
 import type { EmployeeDialogProps, TabId } from './EmployeeDialog.types';
 import { failureMessage } from 'services/apiClient';
 import { useEmployeeIdCard } from './useEmployeeIdCard';
+import { employeeFileName } from 'utils/attachmentUrl';
 
 export function useEmployeeDialogViewModel({
     isOpen,
@@ -80,12 +81,12 @@ export function useEmployeeDialogViewModel({
     const [previewRecordId, setPreviewRecordId] = useState<string | null>(null);
     const [form, setForm] = useState<EmployeeFormData>(EMPTY_FORM);
     const [selectedTab, setActiveTab] = useState<TabId>('general');
-    const [idCardForm, setIdCardForm] = useState<EmployeeFormData | null>(null);
-    const idCard = useEmployeeIdCard(idCardForm, ownerId);
+    const [idCardOpened, setIdCardOpened] = useState(false);
     const showIdCard = isView && canShowIdCard(form);
+    const idCard = useEmployeeIdCard(idCardOpened && showIdCard ? form : null, frozenEmployeeId, ownerId);
     const activeTab = useFrozenWhileOpen(selectedTab === 'id-card' && !showIdCard ? 'general' : selectedTab, isOpen);
     const clearIdCard = () => {
-        if (!isOpen) setIdCardForm(null);
+        if (!isOpen) setIdCardOpened(false);
     };
     const [errors, setErrors] = useState({
         name: false,
@@ -208,7 +209,7 @@ export function useEmployeeDialogViewModel({
     }, [activeTab]);
 
     const handleTabChange = (tab: TabId) => {
-        if (tab === 'id-card' && showIdCard) setIdCardForm((snapshot) => snapshot ?? form);
+        if (tab === 'id-card' && showIdCard) setIdCardOpened(true);
         if (!isView) {
             if (tab === 'records' && recordsRowsApi.rows.length === 0) recordsRowsApi.addRow();
             if (tab === 'account' && accountsRowsApi.rows.length === 0) accountsRowsApi.addRow();
@@ -382,14 +383,22 @@ export function useEmployeeDialogViewModel({
                 break_duration: emp.break_duration ?? prev.break_duration,
                 permissions: emp.permissions ?? prev.permissions,
                 avatar_url: emp.avatar_url !== undefined ? emp.avatar_url : prev.avatar_url,
+                photo_url: emp.photo_url !== undefined ? emp.photo_url : prev.photo_url,
             }));
+            if (emp.records) recordsRowsApi.setRows(emp.records);
             void EmployeeService.getEmployee(employeeId)
                 .then((full) => {
                     if (!isOpenRef.current) return;
-                    setForm((prev) => ({ ...prev, ...toFormData(full) }));
+                    const data = { ...EMPTY_FORM, ...toFormData(full) };
+                    setForm((prev) => ({ ...prev, ...data }));
+                    recordsRowsApi.setRows(data.records);
+                    accountsRowsApi.setRows(data.accounts);
+                    membersRowsApi.setRows(data.members);
+                    addressesRowsApi.setRows(data.addresses);
                 })
                 .catch(() => {});
         });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, employeeId, frozenMode, subscribeEmployeeUpdated]);
 
     const set = <K extends keyof EmployeeFormData>(field: K, value: EmployeeFormData[K]) =>
@@ -447,29 +456,42 @@ export function useEmployeeDialogViewModel({
         const previousUrl = form.avatar_url;
         const previousInitialUrl = initialFormRef.current.avatar_url;
         const previousListUrl = getEmployeeById(frozenEmployeeId)?.avatar_url;
-        set('avatar_url', '');
-        initialFormRef.current = { ...initialFormRef.current, avatar_url: '' };
-        patchEmployee(frozenEmployeeId, { avatar_url: '' });
+        const previousPhotoUrl = form.photo_url;
+        const previousListPhotoUrl = getEmployeeById(frozenEmployeeId)?.photo_url;
+        setForm((prev) => ({ ...prev, avatar_url: '', photo_url: '' }));
+        initialFormRef.current = { ...initialFormRef.current, avatar_url: '', photo_url: '' };
+        patchEmployee(frozenEmployeeId, { avatar_url: '', photo_url: '' });
+        const restoreAvatar = () => {
+            setForm((prev) => ({ ...prev, avatar_url: previousUrl, photo_url: previousPhotoUrl }));
+            initialFormRef.current = {
+                ...initialFormRef.current,
+                avatar_url: previousInitialUrl,
+                photo_url: previousPhotoUrl,
+            };
+            patchEmployee(frozenEmployeeId, { avatar_url: previousListUrl, photo_url: previousListPhotoUrl });
+        };
 
         enqueue({
             message: 'Photo will be removed',
             undo: true,
             onCommit: () =>
-                EmployeeService.removeEmployeeAttachment(frozenEmployeeId, 'avatar')
-                    .then(() => evictProtectedBlob(previousUrl, ownerId))
+                EmployeeService.removeEmployeePhoto(
+                    frozenEmployeeId,
+                    employeeFileName(previousUrl) ? previousUrl : previousListUrl,
+                )
+                    .then(() => {
+                        evictProtectedBlob(previousUrl, ownerId);
+                        evictProtectedBlob(previousPhotoUrl, ownerId);
+                    })
                     .catch((error: unknown) => {
-                        set('avatar_url', previousUrl);
-                        initialFormRef.current = { ...initialFormRef.current, avatar_url: previousInitialUrl };
-                        patchEmployee(frozenEmployeeId, { avatar_url: previousListUrl });
+                        restoreAvatar();
                         enqueue({
                             message: failureMessage(error, 'Failed to remove photo'),
                             immediate: true,
                         });
                     }),
             onUndo: () => {
-                set('avatar_url', previousUrl);
-                initialFormRef.current = { ...initialFormRef.current, avatar_url: previousInitialUrl };
-                patchEmployee(frozenEmployeeId, { avatar_url: previousListUrl });
+                restoreAvatar();
             },
         });
     };
@@ -501,7 +523,7 @@ export function useEmployeeDialogViewModel({
         }
         const recordId = entry.id;
         setRecordUploading((prev) => ({ ...prev, [index]: true }));
-        EmployeeService.uploadEmployeeRecordFile(employeeId, recordId, file)
+        EmployeeService.uploadEmployeeRecordFile(employeeId, recordId, file, entry.url)
             .then((url) => {
                 recordsRowsApi.setRows((prev) => prev.map((d) => (d.id === recordId ? { ...d, url } : d)));
                 initialFormRef.current = {
@@ -540,7 +562,7 @@ export function useEmployeeDialogViewModel({
             message: 'Record will be removed',
             undo: true,
             onCommit: () =>
-                EmployeeService.removeEmployeeRecordFile(employeeId!, recordId)
+                EmployeeService.removeEmployeeRecordFile(employeeId!, previousUrl)
                     .then(() => evictProtectedBlob(previousUrl, ownerId))
                     .catch((error: unknown) => {
                         restore();

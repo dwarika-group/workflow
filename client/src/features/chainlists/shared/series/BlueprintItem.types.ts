@@ -25,14 +25,16 @@ export interface ChainlistStep {
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
     setting_remarks: boolean;
-    setting_form_submit: StepFormLink[] | null;
+    setting_form_submit: boolean;
+    form_links: StepFormLink[];
     setting_file_upload: ChainlistFileUpload;
     setting_record_location: boolean;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;
     setting_independent_form: boolean;
     setting_forward_uploads: boolean;
-    formula_data: FormulaField[] | null;
+    setting_computed_columns: boolean;
+    formula_data: FormulaField[];
     setting_yes_action: ChainlistStepAction;
     setting_yes_jump_step_id: string | null;
     setting_no_action: ChainlistStepAction;

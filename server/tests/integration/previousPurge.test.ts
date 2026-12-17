@@ -8,7 +8,18 @@ import { prisma } from 'config/database.config';
 import { assignTaskDoer, resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
 import { addBlueprintStep, reorderBlueprintSteps } from 'modules/pipelines/blueprints/blueprints.service';
 import { withStepSettings } from 'util/settings.util';
-import { createScope, createBlueprint, createProject, createRow, pickEmployees, taskStates } from '../fixtures';
+import type { TaskAttachment } from 'util/storage.util';
+import {
+    createScope,
+    createBlueprint,
+    createProject,
+    createRow,
+    pickEmployees,
+    replaceAttachments,
+    taskAttachmentsOf,
+    taskStates,
+    formRecords,
+} from '../fixtures';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -141,37 +152,37 @@ describe('Previous (Purge)', () => {
         );
         const row = await startRow(blueprint, 'previous utility', 3);
         const metadata = await Promise.all(
-            row.tasks.map(async ({ id }, index) => {
+            row.tasks.map(async ({ id, step_id }, index) => {
                 const type = index % 2 === 0 ? 'photo' : 'document';
                 const filename = `${String(randomInt(1e13)).padStart(13, '0')}${Date.now()}.${type === 'photo' ? 'webp' : 'pdf'}`;
                 const filePath = path.join(
                     __dirname,
                     '../../uploads/chainlists',
                     row.project_id,
-                    'steps',
+                    blueprint.id,
+                    step_id,
                     type === 'photo' ? 'photos' : 'documents',
                     filename,
                 );
                 createdFiles.push(filePath);
                 fs.mkdirSync(path.dirname(filePath), { recursive: true });
                 fs.writeFileSync(filePath, 'step upload');
-                const data = {
-                    attachments: [
-                        { type, url: `${type === 'photo' ? 'photos' : 'documents'}/${filename}` },
-                        { type: 'location', lat: 22.57, lng: 88.36 },
-                    ],
-                    remarks: 'first attempt',
-                };
+                const attachments: TaskAttachment[] = [
+                    { type, name: filename },
+                    { type: 'location', lat: 22.57, lng: 88.36, city: 'Kolkata', area: 'Salt Lake' },
+                ];
+                const data = { remarks: 'first attempt' };
                 await prisma.chainlistRowTask.update({
                     where: { id },
                     data: {
                         ...data,
+                        attachments: replaceAttachments(attachments),
                         doer_id: doer!.id,
                         returned_at: ago(5 * HOUR),
                         ...(index === 2 ? { completed_at: null, cancelled_at: ago(2 * HOUR) } : {}),
                     },
                 });
-                return { id, filePath, data };
+                return { id, filePath, data, attachments };
             }),
         );
 
@@ -184,13 +195,12 @@ describe('Previous (Purge)', () => {
         expect(current).toMatchObject({ planned_at: null, completed_at: null });
 
         await drainFileDeletions();
-        for (const [index, { id, filePath, data }] of metadata.entries()) {
+        for (const [index, { id, filePath, data, attachments }] of metadata.entries()) {
             const affected = index >= 1 && index <= 3;
             const task = await prisma.chainlistRowTask.findUniqueOrThrow({
                 where: { id },
                 select: {
                     remarks: true,
-                    attachments: true,
                     doer_id: true,
                     returned_at: true,
                     completed_at: true,
@@ -200,7 +210,6 @@ describe('Previous (Purge)', () => {
             if (affected) {
                 expect(task).toEqual({
                     remarks: null,
-                    attachments: [],
                     doer_id: null,
                     returned_at: null,
                     completed_at: null,
@@ -209,6 +218,7 @@ describe('Previous (Purge)', () => {
             } else {
                 expect(task).toMatchObject({ ...data, doer_id: doer!.id, returned_at: expect.any(Date) });
             }
+            expect(await taskAttachmentsOf(id)).toEqual(affected ? [] : attachments);
             expect(fs.existsSync(filePath)).toBe(!affected);
         }
     });
@@ -228,25 +238,35 @@ describe('Previous (Purge)', () => {
             where: { id: row.id },
             select: { project_id: true },
         });
-        const formUploads = ['snapshot', 'child'].map(() => {
-            const filename = `${String(randomInt(1e13)).padStart(13, '0')}${Date.now()}.pdf`;
+        const writeUpload = (folder: string[], filename: string) => {
             const filePath = path.join(
                 __dirname,
                 '../../uploads/chainlists',
                 childProject.project_id,
-                'forms/documents',
+                ...folder,
+                'documents',
                 filename,
             );
             createdFiles.push(filePath);
             fs.mkdirSync(path.dirname(filePath), { recursive: true });
             fs.writeFileSync(filePath, 'form upload');
-            return { filePath, url: `documents/${filename}` };
+            return filePath;
+        };
+        const formUploads = ['snapshot', 'child'].map(() => {
+            const filename = `${String(randomInt(1e13)).padStart(13, '0')}${Date.now()}.pdf`;
+            return {
+                filePath: writeUpload([parent.id, parent.steps[0]!.id], filename),
+                file: { type: 'document', name: filename },
+            };
         });
         const [snapshot, shared] = formUploads;
+        const childCopy = writeUpload([child.id], shared!.file.name);
         await prisma.chainlistRowTaskLink.create({
             data: {
                 row_task_id: row.tasks[0]!.id,
-                form_data: [{ type: 'documents', label: 'Link files', data: [snapshot!.url, shared!.url] }],
+                records: formRecords([
+                    { type: 'documents', label: 'Link files', data: [snapshot!.file, shared!.file] },
+                ]),
             },
         });
         await prisma.chainlistRow.create({
@@ -254,7 +274,7 @@ describe('Previous (Purge)', () => {
                 project_id: childProject.project_id,
                 blueprint_id: child.id,
                 serial_number: 1,
-                form_data: [{ type: 'documents', label: 'Child file', data: [shared!.url] }],
+                records: formRecords([{ type: 'documents', label: 'Child file', data: [shared!.file] }]),
                 row_task_id: row.tasks[0]!.id,
                 tasks: {
                     create: [
@@ -280,7 +300,8 @@ describe('Previous (Purge)', () => {
         expect(await prisma.chainlistRowTaskLink.findUnique({ where: { row_task_id: row.tasks[0]!.id } })).toBeNull();
         await drainFileDeletions();
         expect(fs.existsSync(snapshot!.filePath)).toBe(false);
-        expect(fs.existsSync(shared!.filePath)).toBe(true);
+        expect(fs.existsSync(shared!.filePath)).toBe(false);
+        expect(fs.existsSync(childCopy)).toBe(true);
     });
 
     it('clears the doer of a Choose Doer step so it has to be chosen again', async () => {

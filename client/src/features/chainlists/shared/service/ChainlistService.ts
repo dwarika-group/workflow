@@ -1,11 +1,12 @@
-import { chainlistAttachmentUrl } from 'utils/attachmentUrl';
-import { chainlistFilenameFromUrl } from 'utils/chainlistFilename';
+import type { Place } from 'utils/geolocation';
+import { blueprintFileUrl, stepFileUrl } from 'utils/attachmentUrl';
+import type { ChainlistFile } from 'utils/attachmentUrl';
 import { api, apiCall, apiUpload, endpointPath, ApiEndpoint, throwOnFailure, operationQueue } from 'services/apiClient';
 import { formPasswordHeaders } from 'features/chainlists/shared/utility/formPassword';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { cacheProtectedBlob, evictProtectedBlob } from 'hooks/useProtectedFile';
 import type { TaskRow, NewRowEvent } from 'features/chainlists/timeline/series/TimelineView.types';
-import type { TaskAttachment, PointResolution, DoerChoice } from 'features/chainlists/shared/series/Task.types';
+import type { PointResolution, DoerChoice } from 'features/chainlists/shared/series/Task.types';
 
 type AttachmentType = 'photo' | 'document';
 
@@ -20,7 +21,7 @@ interface TaskFilesResponse {
 }
 
 interface FormUploadResponse {
-    urls: string[];
+    files: ChainlistFile[];
 }
 
 const inferAttachmentType = (file: File): AttachmentType => (file.type === 'application/pdf' ? 'document' : 'photo');
@@ -50,7 +51,7 @@ export const ChainlistService = {
         type: AttachmentType,
         ownerId?: string | null,
         password: string | null = null,
-    ): Promise<string[] | null> {
+    ): Promise<ChainlistFile[] | null> {
         const form = new FormData();
         files.forEach((file) => form.append('files', file));
         const res = await apiUpload<FormUploadResponse>(
@@ -68,39 +69,35 @@ export const ChainlistService = {
         )
             return null;
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to upload files');
-        res.data.urls.forEach((url, i) =>
-            cacheProtectedBlob(chainlistAttachmentUrl(projectId, 'forms', url), files[i], ownerId),
+        res.data.files.forEach((file, i) =>
+            cacheProtectedBlob(blueprintFileUrl(projectId, blueprintId, file), files[i], ownerId),
         );
-        return res.data.urls;
+        return res.data.files;
     },
 
     async removeFormAttachment(
         projectId: string,
         blueprintId: string,
-        type: AttachmentType,
-        url: string,
+        file: ChainlistFile,
         ownerId?: string | null,
     ): Promise<void> {
-        const filename = chainlistFilenameFromUrl(url);
-        if (!filename) throw new Error('Invalid attachment URL.');
         await operationQueue.runOrQueue(ApiEndpoint.chainlist.formFileRemove, undefined, {
             projectId,
             blueprintId,
-            type,
-            filename,
+            type: file.type,
+            filename: file.name,
         });
-        evictProtectedBlob(chainlistAttachmentUrl(projectId, 'forms', url), ownerId);
+        evictProtectedBlob(blueprintFileUrl(projectId, blueprintId, file), ownerId);
     },
 
     async resolveTask(
         projectId: string,
         taskId: string,
         resolution: PointResolution,
-        lat?: number,
-        lng?: number,
+        place?: Place,
     ): Promise<TaskResolveResponse | null> {
         const res = await apiCall<TaskResolveResponse>(ApiEndpoint.chainlist.taskAction, {
-            body: { resolution, lat, lng },
+            body: { resolution, ...place },
             params: { projectId, taskId },
             queueOnOffline: true,
         });
@@ -151,17 +148,19 @@ export const ChainlistService = {
     },
 
     async addTaskAttachments(
-        projectId: string,
-        taskId: string,
+        location: StepFileLocation,
         files: File[],
         type: AttachmentType,
         ownerId?: string | null,
     ): Promise<TaskRow['points'][number] | null> {
+        const { projectId, blueprintId, rowId, stepId, taskId } = location;
         const form = new FormData();
         files.forEach((file) => form.append('files', file));
         const res = await apiUpload<TaskFilesResponse>(ApiEndpoint.chainlist.taskUpload, form, {
             projectId,
-            taskId,
+            blueprintId,
+            rowId,
+            stepId,
             type,
         });
         if (
@@ -169,20 +168,22 @@ export const ChainlistService = {
         )
             return null;
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to upload files');
-        const uploaded = res.data.task.attachments.filter(
-            (a): a is Extract<TaskAttachment, { type: 'photo' | 'document' }> => a.type === type,
-        );
+        const task = res.data.task;
+        const uploaded = task.attachments.filter((a): a is ChainlistFile => a.type === type);
         uploaded
             .slice(-files.length)
             .forEach((attachment, i) =>
-                cacheProtectedBlob(chainlistAttachmentUrl(projectId, 'steps', attachment.url), files[i], ownerId),
+                cacheProtectedBlob(
+                    stepFileUrl(projectId, task.blueprint_id, task.step_id, attachment),
+                    files[i],
+                    ownerId,
+                ),
             );
-        return res.data.task;
+        return task;
     },
 
     async uploadTaskFilesGrouped(
-        projectId: string,
-        taskId: string,
+        location: StepFileLocation,
         files: File[],
         ownerId?: string | null,
     ): Promise<TaskRow['points'][number] | null> {
@@ -190,7 +191,7 @@ export const ChainlistService = {
         if (!groups.length) throw new Error('No files provided');
         let task: TaskRow['points'][number] | null = null;
         for (const group of groups) {
-            task = await ChainlistService.addTaskAttachments(projectId, taskId, group.files, group.type, ownerId);
+            task = await ChainlistService.addTaskAttachments(location, group.files, group.type, ownerId);
             if (!task) return null;
         }
         return task;
@@ -198,21 +199,28 @@ export const ChainlistService = {
 
     async removeTaskAttachment(
         projectId: string,
-        taskId: string,
-        type: AttachmentType,
-        url: string,
+        task: { id: string; blueprint_id: string; step_id: string },
+        file: ChainlistFile,
         ownerId?: string | null,
     ): Promise<void> {
-        const filename = chainlistFilenameFromUrl(url);
-        if (!filename) throw new Error('Invalid attachment URL.');
         await operationQueue.runOrQueue(ApiEndpoint.chainlist.taskFileRemove, undefined, {
             projectId,
-            taskId,
-            type,
-            filename,
+            blueprintId: task.blueprint_id,
+            stepId: task.step_id,
+            taskId: task.id,
+            type: file.type,
+            filename: file.name,
         });
-        evictProtectedBlob(chainlistAttachmentUrl(projectId, 'steps', url), ownerId);
+        evictProtectedBlob(stepFileUrl(projectId, task.blueprint_id, task.step_id, file), ownerId);
     },
 };
 
 export { inferAttachmentType };
+
+export interface StepFileLocation {
+    projectId: string;
+    blueprintId: string;
+    rowId: string;
+    stepId: string;
+    taskId: string;
+}

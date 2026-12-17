@@ -52,6 +52,8 @@ export const STEP_FLAG_KEYS = {
     UTILITY_MODE: 'setting_utility_mode',
     INDEPENDENT_FORM: 'setting_independent_form',
     FORWARD_UPLOADS: 'setting_forward_uploads',
+    COMPUTED_COLUMNS: 'setting_computed_columns',
+    FORM_SUBMIT: 'setting_form_submit',
 } as const satisfies Record<StepFlagName, string>;
 
 export const STEP_FLAG_NAMES = Object.keys(STEP_FLAG_KEYS) as StepFlagName[];

@@ -13,7 +13,7 @@ With Read or Write access, you can add entries for yourself and edit or withdraw
 Each card shows the employee, the note, the date and the status: **Leave**, **Half Day** or **On Duty**.
 
 - This tab shows your own entries. Press **Enter** to search. A record appears if any word or quoted phrase matches one of its searchable fields. Use double quotes for a phrase such as **"night shift"**. The sort arrow applies to both the list and search results. Search by note, status, date, month name or number, or year.
-- When there is nothing to show, the tab reads *Nothing here yet*.
+- When there is nothing to show, the tab reads _Nothing here yet_.
 
 ## 3.2 Creating a Leave
 
@@ -31,11 +31,11 @@ The form has:
 
 You can add up to 30 dates per submission. The spare empty row is ignored when you save.
 
-| Status | Meaning |
-| --- | --- |
-| Leave | The employee is fully absent |
-| Half Day | The employee is present for part of the day only |
-| On Duty | The employee is working on a day the office is closed. Unlike Leave and Half Day, it is not removed when that date is later marked as closed |
+| Status   | Meaning                                                                                                                                      |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Leave    | The employee is fully absent                                                                                                                 |
+| Half Day | The employee is present for part of the day only                                                                                             |
+| On Duty  | The employee is working on a day the office is closed. Unlike Leave and Half Day, it is not removed when that date is later marked as closed |
 
 You can create leave in the previous, current or next calendar month. An existing **Leave** blocks all three statuses for that day. **Half Day** can be paired with **On Duty**, and there can be several **On Duty** entries on the same day if their notes differ. A fully closed day accepts **On Duty**.
 

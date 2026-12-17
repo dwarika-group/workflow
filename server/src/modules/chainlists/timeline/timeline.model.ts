@@ -1,10 +1,23 @@
+import {
+    FORM_RECORD_SELECT,
+    formRecordCreates,
+    toFormDataJson,
+    type FormRecord,
+    writeFormRecords,
+} from 'util/formRecord.util';
 import { findProjectFormSetting, lockFormTarget } from 'modules/pipelines/projects/formSettings.model';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { err } from 'util/errors.util';
 import { formResponseLimitMessage } from 'modules/chainlists/formResponseLimits';
 import logger from 'util/logger.util';
-import { queueChainlistFileDeletions } from 'util/storage.util';
+import {
+    ATTACHMENT_RECORD_SELECT,
+    queueChainlistFileDeletions,
+    toAttachmentRecord,
+    toTaskAttachments,
+    type AttachmentRecord,
+} from 'util/storage.util';
 import { BLUEPRINT_SELECT, CHAIN_STEP_SELECT, PROJECT_SELECT, TASK_SELECT, ROW_SELECT } from './timeline.constants';
 import {
     createLinkState,
@@ -22,7 +35,6 @@ import {
     STEP_SETTING_TYPE,
     stepFlagIs,
     stepJumpsTo,
-    readStepSettings,
     withBlueprintStepSettings,
     withTaskStepSettings,
 } from 'util/settings.util';
@@ -36,28 +48,19 @@ export type RowRow = Prisma.ChainlistRowGetPayload<{ select: typeof ROW_SELECT }
 
 const dedupeTasks = (tasks: TaskRow[]): TaskRow[] => [...new Map(tasks.map((t) => [t.id, t])).values()];
 
-const withCascadeTransaction = async <T>(
-    projectId: string,
-    run: (tx: Prisma.TransactionClient, state: CascadeState) => Promise<T>,
-) => {
+const withCascadeTransaction = async <T>(run: (tx: Prisma.TransactionClient, state: CascadeState) => Promise<T>) => {
     const state = createLinkState();
     let result: T;
     try {
         result = await prisma.$transaction((tx) => run(tx, state));
     } catch (error) {
-        await queueChainlistFileDeletions(projectId, 'forms', state.copiedFormFiles).catch((cleanupError: unknown) => {
-            logger.error(`[Storage] Failed to clean up forwarded uploads: ${String(cleanupError)}`);
+        await queueChainlistFileDeletions(state.copiedFiles).catch((cleanupError: unknown) => {
+            logger.error(`[Storage] Failed to clean up copied files: ${String(cleanupError)}`);
         });
         throw error;
     }
-    await Promise.allSettled([
-        queueChainlistFileDeletions(projectId, 'steps', state.purgedTaskFileUrls),
-        queueChainlistFileDeletions(projectId, 'forms', state.purgedFormFileUrls),
-    ]).then((outcomes) => {
-        for (const outcome of outcomes) {
-            if (outcome.status === 'rejected')
-                logger.error(`[Storage] Could not finish purge file cleanup: ${String(outcome.reason)}`);
-        }
+    await queueChainlistFileDeletions(state.purgedFiles).catch((cleanupError: unknown) => {
+        logger.error(`[Storage] Could not finish purge file cleanup: ${String(cleanupError)}`);
     });
     return result;
 };
@@ -92,17 +95,6 @@ export const findStepDoerIds = (stepIds: string[]) =>
         where: { id: { in: stepIds } },
         select: { id: true, doers: { select: { doer_id: true } } },
     });
-
-export const findTimelineSearchSteps = (ids: string[]) =>
-    prisma.pipelineBlueprintStep
-        .findMany({ where: { id: { in: ids } }, select: { ...CHAIN_STEP_SELECT, setting_form_submit: true } })
-        .then((steps) =>
-            steps.map((step) => ({
-                ...step,
-                ...readStepSettings(step.settings),
-                doer_ids: step.doers.map(({ doer_id }) => doer_id),
-            })),
-        );
 
 export const isEmployeeStepDoer = (stepId: string, employeeId: string): Promise<boolean> =>
     prisma.pipelineBlueprintStepDoer
@@ -272,12 +264,6 @@ export const findTimelinePage = async (
     return { rows, pagination: { current_page, total_pages, has_next: current_page < total_pages } };
 };
 
-export const findTimelineSearchEmployees = (ids: string[]) =>
-    prisma.employee.findMany({
-        where: { id: { in: ids }, deleted_at: null },
-        select: { id: true, name: true, designation: true, department: true },
-    });
-
 export const createMissingTasks = async (
     tasks: Prisma.ChainlistRowTaskCreateManyInput[],
 ): Promise<(TaskRow & { row_id: string; project_id: string })[]> => {
@@ -311,7 +297,7 @@ export const createTimelineRowWithCascade = ({
     serialNumberOverride = null,
     submissionMode,
 }: CreateRowWithCascadeInput) =>
-    withCascadeTransaction(project_id, async (tx, state) => {
+    withCascadeTransaction(async (tx, state) => {
         await lockFormTarget(tx, project_id, blueprint_id);
         const current = await tx.pipelineProject.findUnique({
             where: { id: project_id },
@@ -358,7 +344,7 @@ export const createTimelineRowWithCascade = ({
             data: {
                 project_id,
                 blueprint_id,
-                form_data: formData as Prisma.InputJsonValue,
+                records: formRecordCreates(formData),
                 serial_number: serialNumber,
                 tasks: {
                     create: steps.map((step, i) => ({
@@ -373,7 +359,7 @@ export const createTimelineRowWithCascade = ({
         });
 
         state.updated.push(row.tasks[0]!);
-        state.updated.push(...(await propagateStartCardToParents(tx, row)));
+        state.updated.push(...(await propagateStartCardToParents(tx, row, state)));
 
         await activateStep(
             tx,
@@ -385,6 +371,7 @@ export const createTimelineRowWithCascade = ({
                 plannedAt,
                 projectId: project_id,
                 projectName: project_name,
+                blueprintId: blueprint_id,
                 blueprintName: blueprint_name,
                 formData,
                 serialNumber,
@@ -415,7 +402,7 @@ const readLockedTask = async (tx: Prisma.TransactionClient, id: string) => {
     return tx.chainlistRowTask.findUnique({
         where: { id },
         select: {
-            attachments: true,
+            attachments: ATTACHMENT_RECORD_SELECT,
             completed_at: true,
             cancelled_at: true,
             planned_at: true,
@@ -425,8 +412,33 @@ const readLockedTask = async (tx: Prisma.TransactionClient, id: string) => {
     });
 };
 
-const attachmentsOf = (task: { attachments: Prisma.JsonValue }): TaskAttachment[] =>
-    (task.attachments as TaskAttachment[] | null) ?? [];
+const attachmentsOf = (task: { attachments: AttachmentRecord[] }): TaskAttachment[] =>
+    toTaskAttachments(task.attachments);
+
+const attachmentKey = (attachment: TaskAttachment) => {
+    const { type, data } = toAttachmentRecord(attachment);
+    return `${type}:${data}`;
+};
+
+const writeAttachments = async (
+    tx: Prisma.TransactionClient,
+    taskId: string,
+    current: TaskAttachment[],
+    next: TaskAttachment[],
+) => {
+    const nextKeys = new Set(next.map(attachmentKey));
+    const currentKeys = new Set(current.map(attachmentKey));
+    const removed = current.filter((attachment) => !nextKeys.has(attachmentKey(attachment))).map(toAttachmentRecord);
+    const added = next.filter((attachment) => !currentKeys.has(attachmentKey(attachment))).map(toAttachmentRecord);
+    if (removed.length > 0) {
+        await tx.chainlistRowTaskAttachment.deleteMany({ where: { task_id: taskId, OR: removed } });
+    }
+    if (added.length > 0) {
+        await tx.chainlistRowTaskAttachment.createMany({
+            data: added.map((record) => ({ task_id: taskId, ...record })),
+        });
+    }
+};
 
 export const changeFormAttachmentRows = (
     projectId: string,
@@ -435,22 +447,27 @@ export const changeFormAttachmentRows = (
     change: (formData: Prisma.JsonValue) => Prisma.JsonValue | undefined,
 ): Promise<RowRow[]> =>
     prisma.$transaction(async (tx) => {
-        const matches = await tx.$queryRaw<{ id: string; form_data: Prisma.JsonValue }[]>`
-            SELECT id, form_data
-            FROM "ChainlistRow"
-            WHERE project_id = ${projectId} AND blueprint_id = ${blueprintId}
-              AND strpos(form_data::text, ${filename}) > 0
-            ORDER BY id
+        const matches = await tx.$queryRaw<{ id: string }[]>`
+            SELECT r.id
+            FROM "ChainlistRow" r
+            WHERE r.project_id = ${projectId} AND r.blueprint_id = ${blueprintId}
+              AND EXISTS (
+                  SELECT 1 FROM "ChainlistFormRecord" f
+                  WHERE f.row_id = r.id AND f.data = ${filename} AND f.type IN ('PHOTO', 'DOCUMENT')
+              )
+            ORDER BY r.id
             FOR UPDATE
         `;
         const rows: RowRow[] = [];
-        for (const { id, form_data } of matches) {
-            const next = change(form_data);
+        for (const { id } of matches) {
+            const records = await tx.chainlistFormRecord.findMany({ where: { row_id: id }, ...FORM_RECORD_SELECT });
+            const next = change(toFormDataJson(records));
             if (next === undefined) continue;
+            await writeFormRecords(tx, { row_id: id }, records, next);
             rows.push(
                 await tx.chainlistRow.update({
                     where: { id },
-                    data: { form_data: next as Prisma.InputJsonValue },
+                    data: { updated_at: new Date() },
                     select: ROW_SELECT,
                 }),
             );
@@ -472,10 +489,10 @@ export const findTaskForResolve = (id: string) =>
                 completed_at: true,
                 cancelled_at: true,
                 doer_id: true,
-                attachments: true,
+                attachments: ATTACHMENT_RECORD_SELECT,
                 project: { select: { name: true } },
                 blueprint: { select: { name: true } },
-                row: { select: { form_data: true, serial_number: true } },
+                row: { select: { records: FORM_RECORD_SELECT, serial_number: true } },
                 step: {
                     select: {
                         position: true,
@@ -494,8 +511,9 @@ export const findTaskForFileUpload = (id: string) =>
             select: {
                 id: true,
                 project_id: true,
+                blueprint_id: true,
                 step_id: true,
-                attachments: true,
+                attachments: ATTACHMENT_RECORD_SELECT,
                 doer_id: true,
                 planned_at: true,
                 step: { select: { settings: SETTING_ROWS_SELECT } },
@@ -510,12 +528,14 @@ export const changeTaskAttachments = (
     prisma.$transaction(async (tx) => {
         const locked = await readLockedTask(tx, id);
         if (!locked) return null;
-        const next = change(attachmentsOf(locked));
+        const current = attachmentsOf(locked);
+        const next = change(current);
+        if (next !== undefined) await writeAttachments(tx, id, current, next);
         const task =
             next !== undefined
                 ? await tx.chainlistRowTask.update({
                       where: { id },
-                      data: { attachments: next as unknown as Prisma.InputJsonValue },
+                      data: { updated_at: new Date() },
                       select: TASK_SELECT,
                   })
                 : await tx.chainlistRowTask.findUniqueOrThrow({ where: { id }, select: TASK_SELECT });
@@ -530,15 +550,15 @@ export const findRowForRemove = (id: string) =>
             project_id: true,
             blueprint_id: true,
             serial_number: true,
-            form_data: true,
+            records: FORM_RECORD_SELECT,
             tasks: {
                 select: {
                     id: true,
-                    attachments: true,
+                    attachments: ATTACHMENT_RECORD_SELECT,
                     doer_id: true,
                     step_id: true,
                     planned_at: true,
-                    link: { select: { form_data: true } },
+                    link: { select: { records: FORM_RECORD_SELECT } },
                 },
             },
         },
@@ -549,14 +569,14 @@ export const deleteTimelineRowWithReversal = (row: {
     project_id: string;
     blueprint_id: string;
     serial_number: number;
-    form_data: Prisma.JsonValue;
+    records: readonly FormRecord[];
 }): Promise<PropagatedTask[] | null> =>
-    prisma.$transaction(async (tx) => {
+    withCascadeTransaction(async (tx, state) => {
         const [locked] = await tx.$queryRaw<{ id: string }[]>`
             SELECT id FROM "ChainlistRow" WHERE id = ${row.id} FOR UPDATE
         `;
         if (!locked) return null;
-        const updated = await reverseStartCardFromParents(tx, row);
+        const updated = await reverseStartCardFromParents(tx, row, state);
         await tx.chainlistRow.delete({ where: { id: row.id } });
         return updated;
     });
@@ -600,19 +620,18 @@ export const resolveTaskWithCascade = (
     expectedDoerId: string | null,
     settleAttachments: (attachments: TaskAttachment[]) => TaskAttachment[] | undefined,
 ) =>
-    withCascadeTransaction(ctx.projectId!, async (tx, state) => {
+    withCascadeTransaction(async (tx, state) => {
         const locked = await readLockedTask(tx, id);
         if (!locked || locked.completed_at || locked.cancelled_at) throw err('Task has already been resolved.', 409);
         if (!locked.planned_at || locked.doer_id !== expectedDoerId) throw err('Task assignment has changed.', 409);
-        const attachments = settleAttachments(attachmentsOf(locked));
+        const current = attachmentsOf(locked);
+        const attachments = settleAttachments(current);
         const result = await tx.chainlistRowTask.updateMany({
             where: { id, completed_at: null, cancelled_at: null },
-            data: {
-                [field]: at,
-                ...(attachments ? { attachments: attachments as unknown as Prisma.InputJsonValue } : {}),
-            },
+            data: { [field]: at },
         });
         if (result.count === 0) throw err('Task has already been resolved.', 409);
+        if (attachments) await writeAttachments(tx, id, current, attachments);
         const task = await tx.chainlistRowTask.findUniqueOrThrow({ where: { id }, select: TASK_SELECT });
         if (ctx.stepAsyncMode) {
             state.updated.push(task);
@@ -661,7 +680,7 @@ export const findTaskForChooseDoer = (id: string) =>
                 returned_at: true,
                 project: { select: { name: true } },
                 blueprint: { select: { name: true } },
-                row: { select: { form_data: true, serial_number: true } },
+                row: { select: { records: FORM_RECORD_SELECT, serial_number: true } },
                 step: {
                     select: CHAIN_STEP_SELECT,
                 },
@@ -747,7 +766,7 @@ export const resolveTaskDoerChoice = (
     ctx: CascadeContext,
     expected: { planned_at: Date | null; doer_id: string | null },
 ) =>
-    withCascadeTransaction(ctx.projectId!, async (tx, state) => {
+    withCascadeTransaction(async (tx, state) => {
         const task = await readLockedTask(tx, id);
         if (!task || task.completed_at || task.cancelled_at) throw err('Task has already been resolved.', 409);
         if (task.planned_at?.getTime() !== expected.planned_at?.getTime() || task.doer_id !== expected.doer_id) {

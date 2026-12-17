@@ -1,11 +1,9 @@
 import { getCacheRevision, jitter, REDIS_TTL, singleFlight } from 'config/cache.config';
-import { prisma } from 'config/database.config';
 import { redisRecord } from 'config/redisRecord.config';
 import { CHECKLIST_PEOPLE_SEARCH_REVISION } from 'modules/checklists/checklists.constants';
 import { searchKeywords } from 'util/searchMatch';
 import { paginateRows } from 'util/list.util';
-import { sortPipelineNames, type PipelineSearchPerson } from 'util/pipelineSearch';
-import { searchProjectedRecords } from 'util/searchProjection';
+import { sortPipelineNames } from 'util/pipelineSearch';
 import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
 
 export type PipelineOrder = 'NEWEST' | 'OLDEST';
@@ -32,8 +30,7 @@ export async function searchPipelineRows<T extends Row>({
     order,
     page,
     load,
-    ids,
-    fields,
+    findIds,
     cacheNamespace = 'pipelines',
     scopeByEmployee = false,
     byName = false,
@@ -48,14 +45,13 @@ export async function searchPipelineRows<T extends Row>({
     order: PipelineOrder;
     page: number;
     load: () => Promise<T[]>;
-    ids?: (row: T) => string[];
-    fields: (row: T, findPerson: (id: string) => PipelineSearchPerson | undefined) => readonly unknown[];
+    findIds: (rows: T[], terms: readonly string[]) => Promise<Set<string>>;
 }) {
     const terms = searchKeywords(q);
     if (!terms.length) return paginatePipelineRows<T>([], page, order);
 
     const revisions = await Promise.all(
-        (ids ? [...revisionKeys, CHECKLIST_PEOPLE_SEARCH_REVISION] : revisionKeys).map((key) => getCacheRevision(key)),
+        [...revisionKeys, CHECKLIST_PEOPLE_SEARCH_REVISION].map((key) => getCacheRevision(key)),
     );
     const role = isWrite ? 'write' : 'read';
     const scope = !isWrite || scopeByEmployee ? `${role}:${employeeId}` : role;
@@ -64,23 +60,9 @@ export async function searchPipelineRows<T extends Row>({
     const rows = cached
         ? (JSON.parse(cached) as T[])
         : await singleFlight(key, async () => {
-              const matched = await searchProjectedRecords(
-                  `${cacheNamespace}:${revisionKeys[0]}:${scope}`,
-                  revisions,
-                  terms,
-                  async () => {
-                      const rows = await load();
-                      const employeeIds = ids ? [...new Set(rows.flatMap(ids))] : [];
-                      const people = employeeIds.length
-                          ? await prisma.employee.findMany({
-                                where: { id: { in: employeeIds } },
-                                select: { id: true, name: true, designation: true, department: true },
-                            })
-                          : [];
-                      const byId = new Map(people.map((person) => [person.id, person]));
-                      return rows.map((record) => ({ record, fields: fields(record, (id) => byId.get(id)) }));
-                  },
-              );
+              const rows = await load();
+              const matchedIds = await findIds(rows, terms);
+              const matched = rows.filter(({ id }) => matchedIds.has(id));
               await redisRecord.set(key, matched, jitter(REDIS_TTL));
               return matched;
           });

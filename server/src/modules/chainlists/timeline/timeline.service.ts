@@ -6,15 +6,7 @@ import { redisRecord } from 'config/redisRecord.config';
 import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { searchKeywords } from 'util/searchMatch';
-import { searchProjectedRecords } from 'util/searchProjection';
-import {
-    chainlistTimestampSearchFields,
-    formResponseSearchFields,
-    formLinkLabelSearchFields,
-    serialSearchFields,
-    stepSummarySearchFields,
-} from 'util/chainlistSearch';
-import { TIMEZONE } from 'util/timezone.util';
+import { findTimelineSearchRows } from './timeline.search';
 import { PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
 import { paginateRows } from 'util/list.util';
 import {
@@ -30,7 +22,7 @@ import {
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
 } from './timeline.constants';
 import { err } from 'util/errors.util';
-import { queueChainlistFileDeletions, formAttachmentUrls } from 'util/storage.util';
+import { queueChainlistFileDeletions, rowStoredFiles } from 'util/storage.util';
 import { FREQUENCY_LABEL } from 'util/repeating.util';
 import { buildLinkGraph, isReachable, findReachableIds } from './timeline.reachability';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
@@ -49,7 +41,6 @@ import type {
     BlueprintListResult,
     TimelineOptionsResult,
     TimelineRowsResult,
-    TaskAttachment,
 } from './timeline.types';
 import {
     createMissingTasks,
@@ -58,14 +49,12 @@ import {
     findBlueprints,
     findBlueprintsSteps,
     findLinkEdges,
-    findTimelineSearchEmployees,
     findPreviousStepState,
     findProjectBase,
     findRowForRemove,
     isProjectAccessible,
     findProjects,
     findStepDoerIds,
-    findTimelineSearchSteps,
     findTimelineRowsByProject,
     findTimelinePage,
     countProjectBlueprintRows,
@@ -186,14 +175,7 @@ export const removeRow = async (
     if (!row) return null;
     if (projectId && row.project_id !== projectId) throw err('Row could not be found.', 404);
 
-    const formUrls = [
-        ...formAttachmentUrls(row.form_data),
-        ...row.tasks.flatMap(({ link }) => formAttachmentUrls(link?.form_data)),
-    ];
-    const taskFileUrls = row.tasks
-        .flatMap((t) => (t.attachments as TaskAttachment[] | null) ?? [])
-        .filter((a) => a.type !== 'location')
-        .map((a) => a.url);
+    const files = rowStoredFiles(row);
     const taskIds = row.tasks.map((t) => t.id);
 
     const affectedEmployees = await collectAnalyzeEmployeeIds(
@@ -209,8 +191,7 @@ export const removeRow = async (
         ...affectedEmployees.map(invalidateAnalyze),
         redis.del(REMINDER_CHAINLIST_REVISION),
         invalidateTimeline(row.project_id),
-        queueChainlistFileDeletions(row.project_id, 'forms', formUrls),
-        queueChainlistFileDeletions(row.project_id, 'steps', taskFileUrls),
+        queueChainlistFileDeletions(files),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
         invalidateWorkspaceCaches([row.blueprint_id]),
     ]);
@@ -355,35 +336,6 @@ const buildTimelineRows = async (
     return { blueprints };
 };
 
-const timelineSearchFields = (
-    row: RowRow,
-    steps: ReadonlyMap<string, Awaited<ReturnType<typeof findTimelineSearchSteps>>[number]>,
-    people: ReadonlyMap<string, string[]>,
-) => [
-    ...serialSearchFields(row.serial_number),
-    row.project.name,
-    row.project.blueprint.name,
-    row.blueprint.name,
-    ...formResponseSearchFields(row.form_data as FormDataEntry[] | null),
-    ...chainlistTimestampSearchFields(row.created_at, TIMEZONE),
-    ...row.tasks.flatMap((task) => {
-        const step = steps.get(task.step_id);
-        return [
-            ...chainlistTimestampSearchFields(task.planned_at, TIMEZONE),
-            ...chainlistTimestampSearchFields(task.completed_at, TIMEZONE),
-            ...chainlistTimestampSearchFields(task.cancelled_at, TIMEZONE),
-            ...formResponseSearchFields(task.link?.form_data as FormDataEntry[] | null),
-            ...(task.link?.serial_number != null ? serialSearchFields(task.link.serial_number) : []),
-            task.remarks,
-            ...(step ? stepSummarySearchFields(step) : []),
-            ...formLinkLabelSearchFields(step?.setting_form_submit),
-            task.completed_at ? ['Yes', 'Completed'] : task.cancelled_at ? ['No', 'Cancelled'] : [],
-            task.cancelled_at && !task.planned_at ? 'Skipped' : undefined,
-            ...(task.doer_id ? [task.doer_id] : (step?.doer_ids ?? [])).flatMap((id) => people.get(id) ?? []),
-        ];
-    }),
-];
-
 export const queryTimelineRows = async (
     projectId: string,
     q: string,
@@ -413,41 +365,12 @@ export const queryTimelineRows = async (
     );
     const peopleRevision = await getCacheRevision(WORKSPACE_DOER_SEARCH_REVISION_KEY);
     return cacheTimelineRows(TIMELINE_SEARCH_KEY(listKey, term, peopleRevision), targetPage, async () => {
-        const matching = await searchProjectedRecords(
-            `chainlists:timeline:${projectId}:${[...blueprintIds].sort().join(':')}`,
-            [blueprintRevision, projectRevision, peopleRevision],
-            term,
-            async () => {
-                const allRows = await findTimelineRowsByProject(projectId, blueprintIds);
-                const tasks = allRows.flatMap((row) => row.tasks);
-                const steps = await findTimelineSearchSteps([...new Set(tasks.map((task) => task.step_id))]);
-                const byStep = new Map(steps.map((step) => [step.id, step]));
-                const employeeIds = [
-                    ...new Set([
-                        ...tasks.flatMap((task) => (task.doer_id ? [task.doer_id] : [])),
-                        ...steps.flatMap((step) => step.doer_ids),
-                    ]),
-                ];
-                const employees = await findTimelineSearchEmployees(employeeIds);
-                const people = new Map(
-                    employees.map(({ id, name, designation, department }) => [id, [name, designation, department]]),
-                );
-                return allRows.map((row, newestIndex) => ({
-                    record: { id: row.id, blueprint_id: row.blueprint_id, newestIndex },
-                    fields: timelineSearchFields(row, byStep, people),
-                }));
-            },
-        );
-        const direction = order === 'OLDEST' ? -1 : 1;
+        const matching = await findTimelineSearchRows(projectId, blueprintIds, term, order);
         const rowsByBlueprint = new Map<string, typeof matching>(blueprintIds.map((id) => [id, []]));
         for (const row of matching) rowsByBlueprint.get(row.blueprint_id)?.push(row);
         const pages = blueprintIds.map((id) => ({
             blueprint_id: id,
-            ...paginateRows(
-                (rowsByBlueprint.get(id) ?? []).sort((a, b) => direction * (a.newestIndex - b.newestIndex)),
-                targetPage,
-                (row) => row.id,
-            ),
+            ...paginateRows(rowsByBlueprint.get(id) ?? [], targetPage, (row) => row.id),
         }));
         const ids = pages.flatMap(({ items }) => items);
         const rows = ids.length ? await findTimelineRowsByProject(projectId, blueprintIds, { id: { in: ids } }) : [];

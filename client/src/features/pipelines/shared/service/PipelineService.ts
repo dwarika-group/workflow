@@ -44,7 +44,8 @@ interface NormalStepPayload {
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
     setting_remarks: boolean;
-    setting_form_submit: StepFormLink[] | null;
+    setting_form_submit: boolean;
+    form_links: StepFormLink[];
     setting_file_upload: PipelineFileUpload;
     setting_additional_duration: boolean;
     setting_utility_mode: boolean;
@@ -64,7 +65,8 @@ interface LinkStepPayload {
     setting_async_mode: boolean;
     setting_independent_form: boolean;
     setting_forward_uploads: boolean;
-    formula_data: FormulaField[] | null;
+    setting_computed_columns: boolean;
+    formula_data: FormulaField[];
 }
 
 type StepPayload = NormalStepPayload | LinkStepPayload;

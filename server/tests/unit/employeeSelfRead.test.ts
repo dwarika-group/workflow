@@ -8,10 +8,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 const mocks = vi.hoisted(() => ({
     show: vi.fn((req: Request, res: Response) => res.json({ id: req.params.employee_id })),
     search: vi.fn((_req: Request, res: Response) => res.json({ employees: [] })),
-    getAttachment: vi.fn((req: Request, res: Response) =>
+    getEmployeeFile: vi.fn((req: Request, res: Response) =>
         res.json({ id: req.params.employee_id, type: req.params.type }),
     ),
-    getRecordFile: vi.fn((req: Request, res: Response) => res.json({ id: req.params.employee_id })),
     update: vi.fn((_req: Request, res: Response) => res.sendStatus(200)),
     updateNote: vi.fn((_req: Request, res: Response) => res.sendStatus(200)),
     permissionCheck: vi.fn(),
@@ -29,10 +28,9 @@ vi.mock('modules/employees/employees.controller', () => ({
     updateNote: mocks.updateNote,
     uploadAttachment: mocks.update,
     removeAttachment: mocks.update,
-    getAttachment: mocks.getAttachment,
     uploadRecordFile: mocks.update,
     removeRecordFile: mocks.update,
-    getRecordFile: mocks.getRecordFile,
+    getEmployeeFile: mocks.getEmployeeFile,
     check: mocks.update,
 }));
 vi.mock('middleware/token.middleware', () => ({
@@ -168,8 +166,8 @@ describe('employee self read permissions', () => {
     });
 
     describe.each([
-        ['photo', `upload/photo/${fileName}.webp/show`],
-        ['record file', `records/${fileName}.pdf/show`],
+        ['photo', `types/photo/files/${fileName}.webp/show`],
+        ['record file', `types/document/files/${fileName}.pdf/show`],
     ])('%s read permissions', (_type, path) => {
         it('reads the signed-in employee file without employee module permission', async () => {
             const response = await fetch(`${origin}/${selfId}/${path}`, { headers: { 'X-Employee-Id': selfId } });
@@ -180,8 +178,7 @@ describe('employee self read permissions', () => {
         it('denies another employee file without READ permission', async () => {
             const response = await fetch(`${origin}/${otherId}/${path}`, { headers: { 'X-Employee-Id': selfId } });
             expect(response.status).toBe(403);
-            expect(mocks.getAttachment).not.toHaveBeenCalled();
-            expect(mocks.getRecordFile).not.toHaveBeenCalled();
+            expect(mocks.getEmployeeFile).not.toHaveBeenCalled();
             expect(mocks.permissionCheck).toHaveBeenCalledExactlyOnceWith('EMPLOYEES', 'READ', selfId);
         });
 
@@ -196,8 +193,7 @@ describe('employee self read permissions', () => {
         it('still requires authentication', async () => {
             const response = await fetch(`${origin}/${selfId}/${path}`);
             expect(response.status).toBe(401);
-            expect(mocks.getAttachment).not.toHaveBeenCalled();
-            expect(mocks.getRecordFile).not.toHaveBeenCalled();
+            expect(mocks.getEmployeeFile).not.toHaveBeenCalled();
         });
 
         it('validates the filename before allowing a self read', async () => {
@@ -206,14 +202,13 @@ describe('employee self read permissions', () => {
                 headers: { 'X-Employee-Id': selfId },
             });
             expect(response.status).toBe(422);
-            expect(mocks.getAttachment).not.toHaveBeenCalled();
-            expect(mocks.getRecordFile).not.toHaveBeenCalled();
+            expect(mocks.getEmployeeFile).not.toHaveBeenCalled();
             expect(mocks.permissionCheck).not.toHaveBeenCalled();
         });
     });
 
     it('preserves authenticated access to another employee avatar without module permission', async () => {
-        const response = await fetch(`${origin}/${otherId}/upload/avatar/${fileName}.webp/show`, {
+        const response = await fetch(`${origin}/${otherId}/types/avatar/files/${fileName}.webp/show`, {
             headers: { 'X-Employee-Id': selfId },
         });
         expect(response.status).toBe(200);

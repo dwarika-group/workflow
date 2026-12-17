@@ -65,7 +65,7 @@ describe('pipeline setting rows', () => {
         const blueprint = await createBlueprint(scope, 'rows add', [{}], doer!.id);
         const first = await addBlueprintStep(blueprint.id, stepBody(doer!.id));
         const stored = await rows(first.step.id);
-        expect(Object.keys(stored)).toHaveLength(15);
+        expect(Object.keys(stored)).toHaveLength(17);
         expect(stored).toMatchObject({
             ASYNC_MODE: true,
             INHERIT_TIME: true,
@@ -75,6 +75,8 @@ describe('pipeline setting rows', () => {
             UTILITY_MODE: false,
             INDEPENDENT_FORM: false,
             FORWARD_UPLOADS: false,
+            COMPUTED_COLUMNS: false,
+            FORM_SUBMIT: false,
         });
         expect(await values(first.step.id)).toEqual({
             FILE_UPLOAD: { status_enum: 'DISABLED', step_jump_id: null },
@@ -96,14 +98,14 @@ describe('pipeline setting rows', () => {
             stepBody(doer!.id, { setting_async_mode: false, setting_remarks: false, setting_record_location: true }),
         );
         const after = await rows(first.step.id);
-        expect(Object.keys(after)).toHaveLength(15);
+        expect(Object.keys(after)).toHaveLength(17);
         expect(after).toMatchObject({ ASYNC_MODE: false, REMARKS: false, RECORD_LOCATION: true, INHERIT_TIME: true });
         expect(modified.step).toMatchObject({
             setting_async_mode: false,
             setting_remarks: false,
             setting_record_location: true,
         });
-        expect(await prisma.pipelineBlueprintStepSetting.count({ where: { step_id: first.step.id } })).toBe(15);
+        expect(await prisma.pipelineBlueprintStepSetting.count({ where: { step_id: first.step.id } })).toBe(17);
     });
 
     it('keeps file upload, the actions and the jump target in the enum and step_jump_id columns', async () => {
@@ -325,7 +327,7 @@ describe('pipeline setting rows', () => {
         const [doer] = await pickEmployees(1);
         const blueprint = await createBlueprint(scope, 'rows cascade', [{}], doer!.id);
         const added = await addBlueprintStep(blueprint.id, stepBody(doer!.id));
-        expect(await prisma.pipelineBlueprintStepSetting.count({ where: { step_id: added.step.id } })).toBe(15);
+        expect(await prisma.pipelineBlueprintStepSetting.count({ where: { step_id: added.step.id } })).toBe(17);
         await prisma.pipelineBlueprintStep.delete({ where: { id: added.step.id } });
         expect(await prisma.pipelineBlueprintStepSetting.count({ where: { step_id: added.step.id } })).toBe(0);
     });

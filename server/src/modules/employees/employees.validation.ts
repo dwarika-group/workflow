@@ -333,31 +333,51 @@ const checkSchema = z.object({
 });
 export const iCheck: ValidationSchema = { schema: checkSchema, type: 'body' };
 
-const ATTACHMENT_TYPES = ['avatar'] as const;
-const attachmentParamSchema = z.object({
-    employee_id: z.string().cuid(),
-    type: z.enum(ATTACHMENT_TYPES),
-});
-export const iAttachmentParam: ValidationSchema = { schema: attachmentParamSchema, type: 'params' };
+const employeeFileParamSchema = z.discriminatedUnion('type', [
+    z.object({
+        employee_id: z.string().cuid(),
+        type: z.enum(['avatar', 'photo']),
+        filename: z.string().regex(/^\d{26}\.webp$/),
+    }),
+    z.object({
+        employee_id: z.string().cuid(),
+        type: z.literal('document'),
+        filename: z.string().regex(/^\d{26}\.pdf$/),
+    }),
+]);
+export const iEmployeeFileParam: ValidationSchema = { schema: employeeFileParamSchema, type: 'params' };
 
-const READ_ATTACHMENT_TYPES = ['avatar', 'photo'] as const;
-const readAttachmentParamSchema = z.object({
-    employee_id: z.string().cuid(),
-    type: z.enum(READ_ATTACHMENT_TYPES),
-    filename: z.string().regex(/^\d{26}\.webp$/),
-});
-export const iReadAttachmentParam: ValidationSchema = { schema: readAttachmentParamSchema, type: 'params' };
+export const NEW_FILE = 'new';
 
-const recordParamSchema = z.object({
-    employee_id: z.string().cuid(),
-    record_id: z.string().cuid(),
-});
-export const iRecordParam: ValidationSchema = { schema: recordParamSchema, type: 'params' };
+const recordModifyParamSchema = z.discriminatedUnion('type', [
+    z.object({
+        employee_id: z.string().cuid(),
+        type: z.literal('photo'),
+        filename: z.union([z.literal(NEW_FILE), z.string().regex(/^\d{26}\.webp$/)]),
+    }),
+    z.object({
+        employee_id: z.string().cuid(),
+        type: z.literal('document'),
+        filename: z.union([z.literal(NEW_FILE), z.string().regex(/^\d{26}\.pdf$/)]),
+    }),
+]);
+export const iRecordModifyParam: ValidationSchema = { schema: recordModifyParamSchema, type: 'params' };
 
-const recordFileParamSchema = z.object({
-    employee_id: z.string().cuid(),
-    filename: z.string().regex(/^\d{26}\.pdf$/),
-});
+const recordUploadSchema = z.object({ record_id: z.string().cuid().optional() });
+export const iRecordUpload: ValidationSchema = { schema: recordUploadSchema, type: 'body' };
+
+const recordFileParamSchema = z.discriminatedUnion('type', [
+    z.object({
+        employee_id: z.string().cuid(),
+        type: z.literal('photo'),
+        filename: z.string().regex(/^\d{26}\.webp$/),
+    }),
+    z.object({
+        employee_id: z.string().cuid(),
+        type: z.literal('document'),
+        filename: z.string().regex(/^\d{26}\.pdf$/),
+    }),
+]);
 export const iRecordFileParam: ValidationSchema = { schema: recordFileParamSchema, type: 'params' };
 
 const searchSchema = z.object({
@@ -374,10 +394,10 @@ export type CreateBody = z.infer<typeof createSchema>;
 export type UpdateBody = z.infer<typeof updateSchema>;
 export type NoteBody = z.infer<typeof noteSchema>;
 export type CheckBody = z.infer<typeof checkSchema>;
-export type AttachmentParam = z.infer<typeof attachmentParamSchema>;
-export type AttachmentType = AttachmentParam['type'];
-export type RecordParam = z.infer<typeof recordParamSchema>;
+export type RecordModifyParam = z.infer<typeof recordModifyParamSchema>;
+export type RecordUploadBody = z.infer<typeof recordUploadSchema>;
 export type RecordFileParam = z.infer<typeof recordFileParamSchema>;
+export type EmployeeFileParam = z.infer<typeof employeeFileParamSchema>;
 export type SearchQuery = z.infer<typeof searchSchema>;
 
 const listSchema = z.object({

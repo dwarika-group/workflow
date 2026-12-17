@@ -388,11 +388,12 @@ describe('utility step blueprint writes', () => {
         const blueprint = await createBlueprint(scope, 'utility form link', [{}], doer!.id);
         const project = await createProject(scope, blueprint.id, 'utility form link');
         const form = `${clientOrigin()}/form/${project.id}/${blueprint.id}?Name=HEAD%28%22Item%22%29`;
-        const setting_form_submit = [{ label: 'Submit feedback', form }];
+        const form_links = [{ label: 'Submit feedback', form }];
         const payload = blueprintStepPayload(doer!.id, {
             setting_remarks: false,
             setting_file_upload: 'DISABLED',
-            setting_form_submit,
+            setting_form_submit: true,
+            form_links,
         }) as StepPayload;
         expect(iStepCreate.schema.safeParse(payload).success).toBe(true);
         for (const invalid of [
@@ -401,17 +402,21 @@ describe('utility step blueprint writes', () => {
             [{ label: 'Submit feedback', form: form + 'x'.repeat(300) }],
             [{ label: 'Submit feedback', form: form.replace(clientOrigin(), 'https://other.example') }],
         ]) {
-            expect(iStepCreate.schema.safeParse({ ...payload, setting_form_submit: invalid }).success).toBe(false);
+            expect(iStepCreate.schema.safeParse({ ...payload, form_links: invalid }).success).toBe(false);
         }
+        expect(iStepCreate.schema.safeParse({ ...payload, setting_form_submit: false }).success).toBe(false);
 
         const added = await addBlueprintStep(blueprint.id, payload);
-        expect(added.step.setting_form_submit).toEqual(setting_form_submit);
+        expect(added.step.setting_form_submit).toBe(true);
+        expect(added.step.form_links).toEqual(form_links);
         const modified = await modifyBlueprintStep(added.step.id, {
             ...payload,
             setting_remarks: true,
-            setting_form_submit: null,
+            setting_form_submit: false,
+            form_links: [],
         });
-        expect(modified.step.setting_form_submit).toBeNull();
+        expect(modified.step.setting_form_submit).toBe(false);
+        expect(modified.step.form_links).toEqual([]);
     });
 
     it('switches an existing step to utility mode and back', async () => {

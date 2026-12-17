@@ -2,10 +2,10 @@
 
 If you installed the app from Chrome, close it before clearing the cache.
 
-| Device | Where to open the controls |
-| --- | --- |
-| Computer | Open Chrome’s three-dot menu and select **Delete browsing data**. |
-| Android | In Chrome, select **Delete browsing data**, then **More options**. |
+| Device         | Where to open the controls                                          |
+| -------------- | ------------------------------------------------------------------- |
+| Computer       | Open Chrome’s three-dot menu and select **Delete browsing data**.   |
+| Android        | In Chrome, select **Delete browsing data**, then **More options**.  |
 | iPhone or iPad | In Chrome, select **Delete Browsing Data**, then **Browsing Data**. |
 
 1. Set **Time range** to **All time**.

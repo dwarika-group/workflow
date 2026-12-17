@@ -9,6 +9,7 @@ export function fromFormData(data: EmployeeFormData, id: string): Employee {
         designation: data.designation || undefined,
         department: data.department || undefined,
         avatar_url: data.avatar_url || undefined,
+        photo_url: data.photo_url || undefined,
         phone: data.phone,
         permissions: data.permissions,
         gender: data.gender || undefined,

@@ -1,6 +1,7 @@
 import { locationResponseColumns } from '@shared/form-location';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { RowFormField, RowFormFieldInput } from 'features/chainlists/shared/series/Task.types';
+import { formTextValue } from 'features/chainlists/shared/utility/formValue';
 import { FREQUENCY_LABEL } from 'components/Picker/FrequencyPicker/FrequencyPicker.model';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
@@ -37,7 +38,7 @@ export function previewFormRow(
     const formData = items.flatMap((item): RowFormField[] => {
         const field = fields.get(item.label);
         if (field?.type === 'serial') return [];
-        if (field?.type === 'location') return locationResponseColumns(field, item.data);
+        if (field?.type === 'location') return locationResponseColumns(field, formTextValue(item.data));
         return [{ ...item, type: field?.type ?? 'text' }];
     });
     const serialNumber = typeof serial === 'string' && /^\d+$/.test(serial) ? Number(serial) : nextSerial;

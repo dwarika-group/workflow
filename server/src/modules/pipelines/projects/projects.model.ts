@@ -1,3 +1,5 @@
+import { FORM_RECORD_SELECT } from 'util/formRecord.util';
+import { ATTACHMENT_RECORD_SELECT } from 'util/storage.util';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { PROJECT_SELECT } from './projects.constants';
@@ -60,15 +62,15 @@ export const findProjectFilesForDelete = (projectId: string, client: Client = pr
         select: {
             id: true,
             blueprint_id: true,
-            form_data: true,
+            records: FORM_RECORD_SELECT,
             tasks: {
                 select: {
                     id: true,
-                    attachments: true,
+                    attachments: ATTACHMENT_RECORD_SELECT,
                     doer_id: true,
                     step_id: true,
                     planned_at: true,
-                    link: { select: { form_data: true } },
+                    link: { select: { records: FORM_RECORD_SELECT } },
                 },
             },
         },

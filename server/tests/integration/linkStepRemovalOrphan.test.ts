@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
 import { stepSettingCreates } from 'util/settings.util';
 import { removeBlueprintStep } from 'modules/pipelines/blueprints/blueprints.service';
-import { createScope, pickEmployees } from '../fixtures';
+import { attachmentRows, createScope, pickEmployees } from '../fixtures';
 
 let scope = createScope();
 afterEach(async () => {
@@ -60,7 +60,6 @@ describe('removing a LINK step', () => {
                 project_id: project.id,
                 blueprint_id: parent.id,
                 serial_number: 1,
-                form_data: [],
                 tasks: {
                     create: [
                         {
@@ -81,7 +80,6 @@ describe('removing a LINK step', () => {
                 project_id: project.id,
                 blueprint_id: child.id,
                 serial_number: 1,
-                form_data: [],
                 row_task_id: linkTaskId,
                 tasks: {
                     create: [
@@ -90,9 +88,7 @@ describe('removing a LINK step', () => {
                             blueprint_id: child.id,
                             step_id: childStep.id,
                             planned_at: new Date(),
-                            attachments: [
-                                { type: 'photo', url: '/api/v1/chainlists/task/fake/upload/photo/fake123.webp/show' },
-                            ],
+                            attachments: attachmentRows([{ type: 'photo', name: '00000000000000000000000123.webp' }]),
                         },
                     ],
                 },

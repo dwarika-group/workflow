@@ -4,6 +4,7 @@ import type { ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
 import { employeePresence } from 'util/activity.util';
 import { shapePinMetadata } from 'util/pin.util';
+import { imageNames, documentRecords } from './employees.record';
 
 interface PermissionRow {
     name: ModuleName;
@@ -38,9 +39,9 @@ export const shapeEmployee = (e: DetailEmployeeRowWithDeleted) => {
         setting_generate_attendance: readSetting(settings, EMPLOYEE_SETTING_TYPE.GENERATE_ATTENDANCE),
         setting_task_reminders: readSetting(settings, EMPLOYEE_SETTING_TYPE.TASK_REMINDERS, true),
         is_deleted: deleted_at != null,
-        ...compact(optional),
+        ...compact({ ...optional, ...imageNames(records) }),
         birth_date,
-        records,
+        records: documentRecords(records),
         members,
         addresses,
         accounts,
@@ -61,6 +62,7 @@ export const shapeListEmployee = <
         activities?: { created_at: Date }[];
         pin_hash?: string | null;
         locked_at?: Date | null;
+        records?: { name: string | null; data: string | null; type: 'PHOTO' | 'DOCUMENT' }[];
     },
 >({
     id,
@@ -70,6 +72,7 @@ export const shapeListEmployee = <
     activities,
     pin_hash,
     locked_at,
+    records,
     ...rest
 }: T) => ({
     id,
@@ -77,7 +80,7 @@ export const shapeListEmployee = <
     ...shapePinMetadata({ pin_hash, locked_at }),
     is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
     is_deleted: deleted_at != null,
-    ...compact(rest),
+    ...compact({ ...rest, ...(records ? imageNames(records) : {}) }),
     permissions: (permissions ?? []).map((p) => ({
         module: p.name,
         status: p.status,
@@ -99,7 +102,6 @@ interface SocketEmployeeInput {
     blood_group?: string | null;
     designation?: string;
     department?: string;
-    avatar_url?: string | null;
     start_time?: string;
     working_hours?: number;
     break_duration?: number;
@@ -132,7 +134,7 @@ export const shapeSocketEmployee = (emp: SocketEmployeeInput) =>
         permissions: emp.permissions ?? [],
     });
 
-export const shapeSocketEmployeeWithAvatar = (emp: SocketEmployeeInput) => ({
+export const shapeSocketEmployeeWithImages = (emp: SocketEmployeeInput, images: ReturnType<typeof imageNames>) => ({
     ...shapeSocketEmployee(emp),
-    avatar_url: emp.avatar_url ?? null,
+    ...images,
 });

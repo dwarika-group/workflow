@@ -41,13 +41,15 @@ const step = (blueprint: string, position: number, overrides: Partial<PipelineSt
     setting_choose_doer: false,
     setting_file_upload: 'DISABLED',
     setting_remarks: false,
-    setting_form_submit: null,
+    setting_form_submit: false,
+    form_links: [],
     setting_record_location: false,
     setting_additional_duration: false,
     setting_utility_mode: false,
     setting_independent_form: false,
     setting_forward_uploads: false,
-    formula_data: null,
+    setting_computed_columns: false,
+    formula_data: [],
     setting_yes_action: 'CONTINUE_NEXT',
     setting_yes_jump_step_id: null,
     setting_no_action: 'STOP',
@@ -123,6 +125,7 @@ const main = blueprint(
             duration: 0,
             setting_async_mode: true,
             setting_independent_form: true,
+            setting_computed_columns: true,
             formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
             link_blueprint: { id: 'target', name: 'Export settings target' },
             doer_ids: [],
@@ -141,7 +144,9 @@ const target = blueprint(
 );
 
 const settingKeys = (s: PipelineStep) =>
-    Object.keys(s).filter((key) => key.startsWith('setting_') || key === 'formula_data') as (keyof PipelineStep)[];
+    Object.keys(s).filter(
+        (key) => key.startsWith('setting_') || key === 'formula_data' || key === 'form_links',
+    ) as (keyof PipelineStep)[];
 
 describe('blueprint export', () => {
     it('round-trips a draft blueprint and its form with location and 100 options', async () => {
@@ -235,6 +240,7 @@ describe('blueprint export', () => {
                     if (
                         key === 'setting_independent_form' ||
                         key === 'setting_forward_uploads' ||
+                        key === 'setting_computed_columns' ||
                         key === 'formula_data'
                     )
                         continue;
@@ -261,6 +267,7 @@ describe('blueprint export', () => {
             setting_async_mode: true,
             setting_independent_form: true,
             setting_forward_uploads: false,
+            setting_computed_columns: true,
             formula_data: [{ label: 'Doubled', formula: 'Quantity * 2' }],
         });
     });

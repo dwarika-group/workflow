@@ -104,10 +104,10 @@ It has a strip you can scroll sideways. Next to it is a rotated counter. What th
 
 With Independent Form **off**:
 
-| Part        | What it shows                                                                                   |
-| ----------- | ----------------------------------------------------------------------------------------------- |
+| Part        | What it shows                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------------- |
 | **Counter** | A `done/total` fraction. It counts how many of the spawned row’s own steps are finished or skipped. |
-| **Strip**   | Shows no field data. Always reads "No response yet."                                            |
+| **Strip**   | Shows no field data. Always reads "No response yet."                                                |
 
 A linked workflow’s progress includes skipped steps in the completed count. The progress card stays highlighted until every counted step is complete.
 
@@ -135,10 +135,10 @@ Also:
 
 **The step-chain header** at the top shows each step's:
 
-| Part            | What it shows                                                                                                                                                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Number and name | The step's number and name                                                                                                                                                                                                          |
-| Duration chip   | The duration. For Link steps it shows a **Sync** or **Async** chip. For utility steps it shows **Async**.                                                                                                                           |
+| Part            | What it shows                                                                                                                                                                                                                                                                                         |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Number and name | The step's number and name                                                                                                                                                                                                                                                                            |
+| Duration chip   | The duration. For Link steps it shows a **Sync** or **Async** chip. For utility steps it shows **Async**.                                                                                                                                                                                             |
 | Doers chip      | The first doer's name plus "+ N others" (you come first if you are one of them). **Unassigned** when the step has no doers. **System** for a Link step. Hover to see each doer’s name, designation, photo and activity status. Names and designations longer than 25 characters end with an ellipsis. |
 
 ## 3.2 Reading a Resolved Step

@@ -11,8 +11,11 @@ const LEASE_MS = 120_000;
 export interface FileDeletion {
     key: string;
     path: string;
-    formFilename?: string;
+    filename?: string;
     projectId?: string;
+    blueprintId?: string;
+    stepId?: string | null;
+    prefix?: boolean;
 }
 
 export interface FileDeletionJob extends FileDeletion {
@@ -37,9 +40,19 @@ export const enqueueFileDeletions = async (files: readonly FileDeletion[]): Prom
         // Two removal events for a shared file can arrive while its first job is leased.
         await redis.zadd(
             QUEUE,
-            ...batch.flatMap(({ key, path, formFilename, projectId }) => [
+            ...batch.flatMap(({ key, path, filename, projectId, blueprintId, stepId, prefix }) => [
                 now,
-                JSON.stringify({ id: randomUUID(), backend, key, path, formFilename, projectId }),
+                JSON.stringify({
+                    id: randomUUID(),
+                    backend,
+                    key,
+                    path,
+                    filename,
+                    projectId,
+                    blueprintId,
+                    stepId,
+                    prefix,
+                }),
             ]),
         );
         listeners.forEach((listener) => listener());

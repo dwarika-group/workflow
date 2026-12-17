@@ -10,8 +10,7 @@ type UploadedFile = Express.Multer.File;
 
 const EMPLOYEES_DIR = path.join(__dirname, '../../../uploads/employees');
 
-export type ReadAttachmentType = 'avatar' | 'photo';
-type EmployeeFolder = ReadAttachmentType | 'documents';
+export type EmployeeFolder = 'avatar' | 'photo' | 'documents';
 
 const EMPLOYEE_CONTENT_TYPE: Record<EmployeeFolder, string> = {
     avatar: 'image/webp',
@@ -33,22 +32,16 @@ const generateFilename = (ext: string): string => {
     return `${random}${millis}.${ext}`;
 };
 
-const parseFilename = (url: string, ext: string): string => {
-    const match = url.match(new RegExp(`([^/]+\\.${ext})(?:/show)?(?:\\?.*)?$`));
-    if (!match) throw new Error('Provided file URL is invalid.');
-    return match[1]!;
+const AVATAR_NAME = /^\d{26}\.webp$/;
+const RECORD_NAME = /^\d{26}\.pdf$/;
+
+const EMPLOYEE_ID = /^[a-z0-9_-]+$/i;
+
+export const resolveEmployeeFile = (employeeId: string, folder: EmployeeFolder, filename: string): StoredFile => {
+    const name = folder === 'documents' ? RECORD_NAME : AVATAR_NAME;
+    if (!EMPLOYEE_ID.test(employeeId) || !name.test(filename)) throw err('File could not be found.', 404);
+    return employeeFile(employeeId, folder, filename);
 };
-
-const safeFilename = (filename: string, ext: 'webp' | 'pdf'): string => {
-    if (!new RegExp(`^\\d{26}\\.${ext}$`).test(filename)) throw err('File could not be found.', 404);
-    return filename;
-};
-
-export const resolveAttachmentFile = (employeeId: string, type: ReadAttachmentType, filename: string): StoredFile =>
-    employeeFile(employeeId, type, safeFilename(filename, 'webp'));
-
-export const resolveEmployeeRecordFile = (employeeId: string, filename: string): StoredFile =>
-    employeeFile(employeeId, 'documents', safeFilename(filename, 'pdf'));
 
 const processImage = (buffer: Buffer): Promise<Buffer> =>
     sharp(buffer).rotate().resize(128, 128, { fit: 'cover', position: 'centre' }).webp({ quality: 85 }).toBuffer();
@@ -65,31 +58,28 @@ export const uploadAvatar = async (file: UploadedFile, employeeId: string): Prom
         putStoredFile(employeeFile(employeeId, 'photo', filename), photo),
     ]);
 
-    return `photos/${filename}`;
+    return filename;
 };
 
-export const queueAvatarDeletion = async (employeeId: string, url: string): Promise<void> => {
-    const filename = parseFilename(url, 'webp');
-    await enqueueFileDeletions([
-        employeeFile(employeeId, 'avatar', filename),
-        employeeFile(employeeId, 'photo', filename),
-    ]);
+export const queueAvatarDeletion = async (employeeId: string, name: string): Promise<void> => {
+    if (!AVATAR_NAME.test(name)) {
+        logger.warn(`[Storage] Could not queue an invalid avatar name for employee ${employeeId}.`);
+        return;
+    }
+    await enqueueFileDeletions([employeeFile(employeeId, 'avatar', name), employeeFile(employeeId, 'photo', name)]);
 };
 
 export const saveEmployeeRecordFile = async (file: UploadedFile, employeeId: string): Promise<string> => {
     const filename = generateFilename('pdf');
     await putStoredFile(employeeFile(employeeId, 'documents', filename), file.buffer);
-    return `documents/${filename}`;
+    return filename;
 };
 
-export const queueEmployeeRecordFileDeletions = (employeeId: string, urls: string[]): Promise<void> =>
+export const queueEmployeeRecordFileDeletions = (employeeId: string, names: string[]): Promise<void> =>
     enqueueFileDeletions(
-        urls.flatMap((url) => {
-            try {
-                return [employeeFile(employeeId, 'documents', parseFilename(url, 'pdf'))];
-            } catch {
-                logger.warn(`[Storage] Could not queue an invalid record attachment URL for employee ${employeeId}.`);
-                return [];
-            }
+        names.flatMap((name) => {
+            if (RECORD_NAME.test(name)) return [employeeFile(employeeId, 'documents', name)];
+            logger.warn(`[Storage] Could not queue an invalid record file name for employee ${employeeId}.`);
+            return [];
         }),
     );

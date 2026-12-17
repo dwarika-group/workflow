@@ -96,7 +96,7 @@ describe('OTP replacement and quotas', () => {
             await expect(issueOtp(phone)).resolves.toHaveProperty('expiresAt');
             expect(sendsTo(phone)).toBe(2);
         } finally {
-            await redis.del(`refresh:${employeeId}:${device}`, `user:${employeeId}`, `perms:${employeeId}`);
+            await redis.del(`refresh:${employeeId}:${device}`, `user:${employeeId}:v3`, `perms:${employeeId}`);
         }
     });
 

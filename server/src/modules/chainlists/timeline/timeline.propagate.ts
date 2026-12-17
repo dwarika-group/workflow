@@ -1,5 +1,9 @@
+import { FORM_RECORD_SELECT, toFormDataJson, writeFormRecords, type FormRecord } from 'util/formRecord.util';
 import type { Prisma } from '@prisma/client';
 import { INDEPENDENT_FORM_ROWS_SELECT, STEP_SETTING_TYPE, isIndependentFormStep, stepFlagIs } from 'util/settings.util';
+import { copyChainlistFiles, formAttachmentFiles, locateChainlistFiles } from 'util/storage.util';
+import { formRecordFiles } from 'util/formRecord.util';
+import type { ChainlistFile, ChainlistFolder, LocatedChainlistFile } from 'util/storage.util';
 import { TASK_SELECT } from './timeline.constants';
 
 type Client = Prisma.TransactionClient;
@@ -9,7 +13,12 @@ export type PropagatedTask = Prisma.ChainlistRowTaskGetPayload<{ select: typeof 
 interface FormDataItem {
     type: string;
     label: string;
-    data: string | string[];
+    data: string | string[] | ChainlistFile[];
+}
+
+export interface SnapshotFileChanges {
+    copiedFiles: LocatedChainlistFile[];
+    purgedFiles: LocatedChainlistFile[];
 }
 
 export interface StartCardSnapshot {
@@ -17,7 +26,7 @@ export interface StartCardSnapshot {
     project_id: string;
     blueprint_id: string;
     serial_number: number;
-    form_data: Prisma.JsonValue;
+    records: readonly FormRecord[];
 }
 
 const asFormDataItems = (value: Prisma.JsonValue | null | undefined): FormDataItem[] =>
@@ -33,6 +42,7 @@ const mergeStartCardFormData = (
     const byLabel = new Map(asFormDataItems(existing).map((item) => [item.label, item]));
 
     for (const item of asFormDataItems(incoming)) {
+        if (item.type === 'serial') continue;
         const current = byLabel.get(item.label);
 
         if (item.type === 'number') {
@@ -57,7 +67,13 @@ const negateNumberFields = (items: FormDataItem[]): FormDataItem[] =>
         item.type === 'number' ? { ...item, data: String(-(numberFromFormData(item.data) || 0)) } : item,
     );
 
-const PARENT_TASK_SELECT = { id: true, step_id: true, link: { select: { form_data: true } } };
+const PARENT_TASK_SELECT = {
+    id: true,
+    project_id: true,
+    blueprint_id: true,
+    step_id: true,
+    link: { select: { id: true, records: FORM_RECORD_SELECT } },
+};
 type ParentTask = Prisma.ChainlistRowTaskGetPayload<{ select: typeof PARENT_TASK_SELECT }>;
 
 const findParentTasksByStep = async (
@@ -85,19 +101,57 @@ const findParentTasksByStep = async (
     return byStep;
 };
 
-const writeParentLinkFormData = (tx: Client, taskId: string, formData: Prisma.InputJsonValue) =>
-    tx.chainlistRowTask.update({
-        where: { id: taskId },
-        data: { link: { upsert: { create: { form_data: formData }, update: { form_data: formData } } } },
+const syncSnapshotFiles = async (
+    source: ChainlistFolder,
+    parentTask: ParentTask,
+    nextFormData: FormDataItem[],
+    changes: SnapshotFileChanges,
+): Promise<void> => {
+    const target = {
+        projectId: parentTask.project_id,
+        blueprintId: parentTask.blueprint_id,
+        stepId: parentTask.step_id,
+    };
+    const previous = formRecordFiles(parentTask.link?.records);
+    const next = formAttachmentFiles(nextFormData);
+    const previousNames = new Set(previous.map(({ name }) => name));
+    const nextNames = new Set(next.map(({ name }) => name));
+    const gained = next.filter(({ name }) => !previousNames.has(name));
+    const dropped = previous.filter(({ name }) => !nextNames.has(name));
+    if (gained.length > 0) await copyChainlistFiles(source, target, gained, changes.copiedFiles);
+    changes.purgedFiles.push(...locateChainlistFiles(target, dropped));
+};
+
+const writeParentLinkFormData = async (
+    tx: Client,
+    source: ChainlistFolder,
+    parentTask: ParentTask,
+    nextFormData: FormDataItem[],
+    changes: SnapshotFileChanges,
+) => {
+    await syncSnapshotFiles(source, parentTask, nextFormData, changes);
+    const link =
+        parentTask.link ??
+        (await tx.chainlistRowTaskLink.create({
+            data: { row_task_id: parentTask.id },
+            select: { id: true, records: FORM_RECORD_SELECT },
+        }));
+    await writeFormRecords(tx, { link_id: link.id }, link.records, nextFormData);
+    return tx.chainlistRowTask.update({
+        where: { id: parentTask.id },
+        data: { updated_at: new Date() },
         select: TASK_SELECT,
     });
+};
 
 const propagateDelta = async (
     tx: Client,
+    source: ChainlistFolder,
     blueprintId: string,
     projectId: string,
     serialNumber: number,
     delta: FormDataItem[],
+    changes: SnapshotFileChanges,
 ): Promise<PropagatedTask[]> => {
     const linkSteps = await tx.pipelineBlueprintStep.findMany({
         where: {
@@ -118,21 +172,23 @@ const propagateDelta = async (
 
         for (const parentTask of parentTasks) {
             const nextFormData = mergeStartCardFormData(
-                parentTask.link?.form_data ?? null,
+                toFormDataJson(parentTask.link?.records),
                 delta as unknown as Prisma.JsonValue,
             );
-            const formData = nextFormData as unknown as Prisma.InputJsonValue;
-
-            updated.push(await writeParentLinkFormData(tx, parentTask.id, formData));
+            updated.push(await writeParentLinkFormData(tx, source, parentTask, nextFormData, changes));
         }
 
-        updated.push(...(await propagateDelta(tx, step.blueprint_id, projectId, serialNumber, delta)));
+        updated.push(...(await propagateDelta(tx, source, step.blueprint_id, projectId, serialNumber, delta, changes)));
     }
 
     return updated;
 };
 
-export const propagateStartCardToParents = async (tx: Client, row: StartCardSnapshot): Promise<PropagatedTask[]> => {
+export const propagateStartCardToParents = async (
+    tx: Client,
+    row: StartCardSnapshot,
+    changes: SnapshotFileChanges,
+): Promise<PropagatedTask[]> => {
     const linkStepRows = await tx.pipelineBlueprintStep.findMany({
         where: { type: 'LINK', link_blueprint_id: row.blueprint_id },
         select: { id: true, blueprint_id: true, settings: INDEPENDENT_FORM_ROWS_SELECT },
@@ -144,7 +200,8 @@ export const propagateStartCardToParents = async (tx: Client, row: StartCardSnap
     }));
     if (linkSteps.length === 0) return [];
 
-    const delta = asFormDataItems(row.form_data);
+    const delta = asFormDataItems(toFormDataJson(row.records));
+    const source = { projectId: row.project_id, blueprintId: row.blueprint_id };
     const updated: PropagatedTask[] = [];
     const tasksByStep = await findParentTasksByStep(tx, linkSteps, row.project_id, row.serial_number);
 
@@ -154,15 +211,23 @@ export const propagateStartCardToParents = async (tx: Client, row: StartCardSnap
 
         for (const parentTask of parentTasks) {
             const nextFormData = step.setting_independent_form
-                ? mergeStartCardFormData(parentTask.link?.form_data ?? null, row.form_data)
+                ? mergeStartCardFormData(toFormDataJson(parentTask.link?.records), toFormDataJson(row.records))
                 : [];
-            const formData = nextFormData as unknown as Prisma.InputJsonValue;
-
-            updated.push(await writeParentLinkFormData(tx, parentTask.id, formData));
+            updated.push(await writeParentLinkFormData(tx, source, parentTask, nextFormData, changes));
         }
 
         if (step.setting_independent_form) {
-            updated.push(...(await propagateDelta(tx, step.blueprint_id, row.project_id, row.serial_number, delta)));
+            updated.push(
+                ...(await propagateDelta(
+                    tx,
+                    source,
+                    step.blueprint_id,
+                    row.project_id,
+                    row.serial_number,
+                    delta,
+                    changes,
+                )),
+            );
         }
     }
 
@@ -171,8 +236,10 @@ export const propagateStartCardToParents = async (tx: Client, row: StartCardSnap
 
 export const reverseStartCardFromParents = (
     tx: Client,
-    row: Pick<StartCardSnapshot, 'project_id' | 'blueprint_id' | 'serial_number' | 'form_data'>,
+    row: Pick<StartCardSnapshot, 'project_id' | 'blueprint_id' | 'serial_number' | 'records'>,
+    changes: SnapshotFileChanges,
 ): Promise<PropagatedTask[]> => {
-    const delta = negateNumberFields(asFormDataItems(row.form_data));
-    return propagateDelta(tx, row.blueprint_id, row.project_id, row.serial_number, delta);
+    const delta = negateNumberFields(asFormDataItems(toFormDataJson(row.records)));
+    const source = { projectId: row.project_id, blueprintId: row.blueprint_id };
+    return propagateDelta(tx, source, row.blueprint_id, row.project_id, row.serial_number, delta, changes);
 };

@@ -1,3 +1,5 @@
+import { FORM_RECORD_SELECT } from 'util/formRecord.util';
+import { ATTACHMENT_RECORD_SELECT } from 'util/storage.util';
 import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { SETTING_ROWS_SELECT } from 'util/settings.util';
@@ -21,7 +23,7 @@ export const WORKSPACE_TASK_SELECT = {
     planned_at: true,
     completed_at: true,
     doer_id: true,
-    attachments: true,
+    attachments: ATTACHMENT_RECORD_SELECT,
     remarks: true,
     step: {
         select: {
@@ -31,7 +33,7 @@ export const WORKSPACE_TASK_SELECT = {
             settings: SETTING_ROWS_SELECT,
         },
     },
-    row: { select: { form_data: true, serial_number: true, created_at: true } },
+    row: { select: { records: FORM_RECORD_SELECT, serial_number: true, created_at: true } },
     project: { select: { name: true } },
     blueprint: { select: { name: true } },
 };

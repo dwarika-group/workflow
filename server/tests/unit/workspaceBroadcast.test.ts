@@ -53,7 +53,7 @@ describe('announcing new Workspace tasks', () => {
     it('skips a task whose row was removed while it was being read, and still announces the rest', async () => {
         reads.tasks = [
             task('removed', null),
-            task('kept', { serial_number: 7, form_data: [], created_at: new Date('2026-11-04T08:00:00Z') }),
+            task('kept', { serial_number: 7, records: [], created_at: new Date('2026-11-04T08:00:00Z') }),
         ];
 
         await expect(broadcastNewWorkspaceTasks(['removed', 'kept'])).resolves.toBeUndefined();

@@ -7,14 +7,7 @@ import { EMPLOYEE_SETTING_TYPE, readSetting } from './types.util';
 import { cachePermissions, cacheUser, getCachedPermissions, getCachedUser } from './token.util';
 import { employeePresence, LATEST_ACTIVITY_SELECT } from './activity.util';
 import { shapePinMetadata } from './pin.util';
-
-export const EMPLOYEE_SELECT = {
-    id: true,
-    name: true,
-    avatar_url: true,
-    department: true,
-    designation: true,
-};
+import { PHOTO_RECORD_SELECT, imageNames } from 'modules/employees/employees.record';
 
 interface DbUser {
     created_at?: Date;
@@ -26,7 +19,7 @@ interface DbUser {
     phone: string;
     phone_code?: string;
     designation: string;
-    avatar_url: string | null;
+    records: { name: string | null; data: string | null; type: 'PHOTO' | 'DOCUMENT' }[];
     settings: { name: string; status: boolean }[];
     note: Prisma.JsonValue;
     deleted_at: Date | null;
@@ -40,7 +33,7 @@ export const buildUserShape = (dbUser: DbUser): AuthUser =>
             phone: dbUser.phone,
             phone_code: dbUser.phone_code,
             designation: dbUser.designation,
-            avatar_url: dbUser.avatar_url ?? undefined,
+            ...imageNames(dbUser.records),
             note:
                 typeof dbUser.note === 'string' ? dbUser.note : dbUser.note === null ? '' : JSON.stringify(dbUser.note),
             is_owner: readSetting(dbUser.settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
@@ -52,14 +45,7 @@ export const buildUserShape = (dbUser: DbUser): AuthUser =>
 
 export const resolveUser = async (userId: string): Promise<AuthUser | null> => {
     const cached = await getCachedUser(userId);
-    if (
-        cached &&
-        typeof cached.phone_code === 'string' &&
-        !('pin_enabled' in cached) &&
-        !('pin_updated_at' in cached) &&
-        (cached.locked_at === undefined || typeof cached.locked_at === 'string')
-    )
-        return cached;
+    if (cached) return cached;
 
     const user = await singleFlight(`user:${userId}`, async () => {
         const dbUser = await prisma.employee.findUnique({
@@ -73,7 +59,7 @@ export const resolveUser = async (userId: string): Promise<AuthUser | null> => {
                 phone: true,
                 phone_code: true,
                 designation: true,
-                avatar_url: true,
+                records: PHOTO_RECORD_SELECT,
                 settings: { where: { name: EMPLOYEE_SETTING_TYPE.IS_OWNER }, select: { name: true, status: true } },
                 note: true,
                 deleted_at: true,

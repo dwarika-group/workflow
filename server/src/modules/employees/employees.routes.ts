@@ -15,12 +15,9 @@ import {
     deactivate,
     reactivate,
     updateNote,
-    uploadAttachment,
-    removeAttachment,
-    getAttachment,
+    getEmployeeFile,
     uploadRecordFile,
     removeRecordFile,
-    getRecordFile,
     check,
 } from './employees.controller';
 import {
@@ -29,9 +26,9 @@ import {
     iEmployeeParam,
     iNote,
     iCheck,
-    iAttachmentParam,
-    iReadAttachmentParam,
-    iRecordParam,
+    iEmployeeFileParam,
+    iRecordModifyParam,
+    iRecordUpload,
     iRecordFileParam,
     iSearch,
     iList,
@@ -50,15 +47,13 @@ router.get('/me/show', showSessionEmployee);
 
 router.get('/:employee_id/show', show, [validate(iEmployeeParam), ownOrRead]);
 
-router.get('/:employee_id/upload/:type/:filename/show', getAttachment, [
-    validate(iReadAttachmentParam),
+router.get('/search', search, [permit('EMPLOYEES', 'READ'), validate(iSearch)]);
+
+router.get('/:employee_id/types/:type/files/:filename/show', getEmployeeFile, [
+    validate(iEmployeeFileParam),
     (req: Request, res: Response, next: NextFunction) =>
         req.params.type === 'avatar' ? next() : ownOrRead(req, res, next),
 ]);
-
-router.get('/:employee_id/records/:filename/show', getRecordFile, [validate(iRecordFileParam), ownOrRead]);
-
-router.get('/search', search, [permit('EMPLOYEES', 'READ'), validate(iSearch)]);
 
 router.use(
     group('/me', (r) => {
@@ -79,16 +74,13 @@ router.use(
         r.patch('/:employee_id/reactivate', reactivate, [validate(iEmployeeParam)]);
 
         r.use(
-            group('/:employee_id/upload/:type', (r2) => {
-                r2.put('/modify', uploadAttachment, [validate(iAttachmentParam), attachmentUpload]);
-                r2.delete('/remove', removeAttachment, [validate(iAttachmentParam)]);
-            }),
-        );
-
-        r.use(
-            group('/:employee_id/records/:record_id', (r2) => {
-                r2.put('/upload', uploadRecordFile, [validate(iRecordParam), attachmentUpload]);
-                r2.delete('/upload', removeRecordFile, [validate(iRecordParam)]);
+            group('/:employee_id/types/:type/files', (r2) => {
+                r2.put('/:filename/modify', uploadRecordFile, [
+                    validate(iRecordModifyParam),
+                    attachmentUpload,
+                    validate(iRecordUpload),
+                ]);
+                r2.delete('/:filename/remove', removeRecordFile, [validate(iRecordFileParam)]);
             }),
         );
     }),

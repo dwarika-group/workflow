@@ -4,10 +4,10 @@ Use **Sent** to review announcements that have gone out and manage broadcasts th
 
 The Broadcasts section has two tabs: **Scheduled** and **Sent**.
 
-| Tab | What it shows |
-| --- | --- |
+| Tab           | What it shows                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Scheduled** | Messages waiting for their scheduled time or for the Undo countdown to end. Repeating messages wait here until they go out for the first time. |
-| **Sent** | Messages that have gone out. A repeating message stays here after its first send until you stop it (3.4). |
+| **Sent**      | Messages that have gone out. A repeating message stays here after its first send until you stop it (3.4).                                      |
 
 The list waits for current data on first load, so old or duplicate cards do not appear briefly. The list includes broadcasts from any year. Use search to find a particular year (Chapter 4). The Scheduled tab shows a badge when the list contains broadcasts waiting to go out.
 
@@ -25,18 +25,18 @@ Each card shows:
 - It reads **Sending soon** while a send-right-away broadcast is still in its undo window.
 - Hover over it to see which timezone the time is in.
 
-**The recipients chip** reads **Everyone** or a count such as *3 recipients*. A repeating broadcast also shows its frequency, such as **Weekly**.
+**The recipients chip** reads **Everyone** or a count such as _3 recipients_. A repeating broadcast also shows its frequency, such as **Weekly**.
 
 Use **Preview** (3.1) to read the full message.
 
-The lists update live. When anyone writes, sends, withdraws or discontinues a broadcast, your screen changes without a refresh. An empty tab reads **Nothing here yet**. With write access, it also says *Tap + to create a broadcast*.
+The lists update live. When anyone writes, sends, withdraws or discontinues a broadcast, your screen changes without a refresh. An empty tab reads **Nothing here yet**. With write access, it also says _Tap + to create a broadcast_.
 
 Who can do what:
 
-| Action | Access needed |
-| --- | --- |
-| View both tabs, search, preview any message | Read access |
-| Write, resend, withdraw or discontinue a broadcast | Write access |
+| Action                                             | Access needed |
+| -------------------------------------------------- | ------------- |
+| View both tabs, search, preview any message        | Read access   |
+| Write, resend, withdraw or discontinue a broadcast | Write access  |
 
 Everyone with access to Broadcasts sees every broadcast in the list, not only the ones they wrote or received. Anyone with write access can withdraw or discontinue any of them.
 
@@ -65,12 +65,12 @@ Resend works on both tabs and needs write access.
 
 ## 3.4 Discontinue
 
-A repeating broadcast shows **Discontinue** in its options menu instead of Withdraw. Confirm with **Yes** in the dialog (*Do you really want to discontinue this rule?*).
+A repeating broadcast shows **Discontinue** in its options menu instead of Withdraw. Confirm with **Yes** in the dialog (_Do you really want to discontinue this rule?_).
 
-| If the broadcast | What happens |
-| --- | --- |
-| Was already sent at least once | A **30-second undo window** opens with the notice *Broadcast will be discontinued*. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
-| Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the *Broadcast will be withdrawn* notice. |
+| If the broadcast                             | What happens                                                                                                                                                                                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Was already sent at least once               | A **30-second undo window** opens with the notice _Broadcast will be discontinued_. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
+| Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the _Broadcast will be withdrawn_ notice.                                                                                                                             |
 
 # Chapter 4 — Searching and Sorting
 

@@ -8,6 +8,7 @@ import {
     addTaskAttachments,
     createRowForForm,
     requireAuthenticatedFormEntry,
+    removeStepAttachment,
     resolveTaskSubmission,
     uploadPublicFormFiles,
 } from 'modules/chainlists/chainlists.service';
@@ -15,7 +16,15 @@ import { removeRow } from 'modules/chainlists/timeline/timeline.service';
 import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { updateForm } from 'modules/pipelines/blueprints/blueprints.service';
 import { deleteProject } from 'modules/pipelines/projects/projects.service';
-import { createBlueprint, createProject, createScope, pickEmployees } from '../fixtures';
+import { formAttachmentFiles, taskAttachmentFiles } from 'util/storage.util';
+import {
+    createBlueprint,
+    createProject,
+    createScope,
+    pickEmployees,
+    taskAttachmentsOf,
+    rowFormData,
+} from '../fixtures';
 
 const bucket = vi.hoisted(() => {
     const keys = new Set<string>();
@@ -31,9 +40,11 @@ const bucket = vi.hoisted(() => {
             keys.add(to);
             return Promise.resolve({});
         },
-        del: (key: string) => {
-            if (refuse.has(key)) return Promise.reject(new Error('storage refused'));
-            keys.delete(key);
+        del: (target: string | { prefix: string }) => {
+            const matches =
+                typeof target === 'string' ? [target] : [...keys].filter((key) => key.startsWith(target.prefix));
+            if (matches.some((key) => refuse.has(key))) return Promise.reject(new Error('storage refused'));
+            matches.forEach((key) => keys.delete(key));
             return Promise.resolve();
         },
     };
@@ -104,31 +115,41 @@ const setUpProject = async (label: string) => {
 };
 
 const addEntryWithFiles = async ({ employee, blueprint, project }: Awaited<ReturnType<typeof setUpProject>>) => {
-    const photos = await uploadPublicFormFiles(project.id, [await photo(), await photo()], 'photo');
-    const documents = await uploadPublicFormFiles(project.id, [pdf()], 'document');
-    expect(photos.urls).toEqual([
-        expect.stringMatching(/^photos\/\d{26}\.webp$/),
-        expect.stringMatching(/^photos\/\d{26}\.webp$/),
+    const photos = await uploadPublicFormFiles(project.id, blueprint.id, [await photo(), await photo()], 'photo');
+    const documents = await uploadPublicFormFiles(project.id, blueprint.id, [pdf()], 'document');
+    expect(photos.files).toEqual([
+        { type: 'photo', name: expect.stringMatching(/^\d{26}\.webp$/) },
+        { type: 'photo', name: expect.stringMatching(/^\d{26}\.webp$/) },
     ]);
-    expect(documents.urls).toEqual([expect.stringMatching(/^documents\/\d{26}\.pdf$/)]);
+    expect(documents.files).toEqual([{ type: 'document', name: expect.stringMatching(/^\d{26}\.pdf$/) }]);
     const form = await requireAuthenticatedFormEntry(project.id, blueprint.id, null);
     const { row } = await createRowForForm(form, [
         { label: 'Name', data: 'Entry with files' },
-        { label: 'Photos', data: photos.urls },
-        { label: 'Documents', data: documents.urls },
+        { label: 'Photos', data: photos.files },
+        { label: 'Documents', data: documents.files },
+    ]);
+    expect(row.form_data).toEqual([
+        { type: 'text', label: 'Name', data: 'Entry with files' },
+        { type: 'photos', label: 'Photos', data: photos.files },
+        { type: 'documents', label: 'Documents', data: documents.files },
     ]);
     const taskId = row.points[0]!.id;
     await addTaskAttachments(taskId, [await photo()], 'photo', employee.id);
     const { task } = await addTaskAttachments(taskId, [pdf()], 'document', employee.id);
     expect(task.attachments).toEqual([
-        { type: 'photo', url: expect.stringMatching(/^photos\/\d{26}\.webp$/) },
-        { type: 'document', url: expect.stringMatching(/^documents\/\d{26}\.pdf$/) },
+        { type: 'photo', name: expect.stringMatching(/^\d{26}\.webp$/) },
+        { type: 'document', name: expect.stringMatching(/^\d{26}\.pdf$/) },
     ]);
+    const folder = (file: { type: string; name: string }) => `${file.type}s/${file.name}`;
     expect([...bucket.keys]).toEqual(
         expect.arrayContaining([
-            ...[...photos.urls, ...documents.urls].map((ref) => `chainlists/${project.id}/forms/${ref}`),
+            ...[...photos.files, ...documents.files].map(
+                (file) => `chainlists/${project.id}/${blueprint.id}/${folder(file)}`,
+            ),
             ...(task.attachments as TaskAttachment[]).flatMap((file) =>
-                file.type === 'location' ? [] : [`chainlists/${project.id}/steps/${file.url}`],
+                file.type === 'location'
+                    ? []
+                    : [`chainlists/${project.id}/${blueprint.id}/${task.step_id}/${folder(file)}`],
             ),
         ]),
     );
@@ -189,9 +210,24 @@ describe('deleting removes uploaded files from storage', () => {
         });
         await addTaskAttachments(childRow.tasks[0]!.id, [await photo()], 'photo', employee!.id);
 
+        const linkedFiles = formAttachmentFiles(linked.form_data);
+        for (const file of linkedFiles) {
+            expect(bucket.keys).toContain(`chainlists/${project.id}/${child.id}/${file.type}s/${file.name}`);
+        }
+
         const duplicated = await addEntryWithFiles(context);
         await resolveTaskSubmission(duplicated.points[0]!.id, 'CANCELLED', employee!.id);
-        expect(bucket.keys.size).toBeGreaterThan(11);
+        const copies = await prisma.chainlistRow.findMany({
+            where: { project_id: project.id, blueprint_id: parent.id, id: { notIn: [linked.id, duplicated.id] } },
+            select: { id: true },
+        });
+        expect(copies).toHaveLength(1);
+        const duplicatedNames = formAttachmentFiles(duplicated.form_data).map(({ name }) => name);
+        for (const file of formAttachmentFiles(await rowFormData(copies[0]!.id))) {
+            expect(duplicatedNames).not.toContain(file.name);
+            expect(bucket.keys).toContain(`chainlists/${project.id}/${parent.id}/${file.type}s/${file.name}`);
+        }
+        expect(bucket.keys.size).toBe(17);
 
         await deleteProject(project.id);
         await drainFileDeletions();
@@ -202,21 +238,11 @@ describe('deleting removes uploaded files from storage', () => {
     it('keeps deleting the other files when one stored entry is not a file address', async () => {
         const context = await setUpProject('file-bad-entry');
         const row = await addEntryWithFiles(context);
-        const stored = await prisma.chainlistRow.findUniqueOrThrow({
-            where: { id: row.id },
-            select: { form_data: true },
-        });
-        const formData = stored.form_data as { type: string; label: string; data: string | string[] }[];
-        await prisma.chainlistRow.update({
-            where: { id: row.id },
-            data: {
-                form_data: formData.map((f) =>
-                    f.type === 'photos' ? { ...f, data: ['not-a-file', ...(f.data as string[])] } : f,
-                ),
-            },
+        await prisma.chainlistFormRecord.create({
+            data: { row_id: row.id, name: 'Photos', data: 'not-a-file', type: 'PHOTO' },
         });
 
-        await expect(deleteProject(context.project.id)).resolves.toBeDefined();
+        await expect(removeRow(row.id)).resolves.toBeDefined();
         await drainFileDeletions();
 
         expect([...bucket.keys]).toEqual([]);
@@ -228,7 +254,7 @@ describe('deleting removes uploaded files from storage', () => {
         const refused = [...bucket.keys][0]!;
         bucket.refuse.add(refused);
 
-        await expect(deleteProject(context.project.id)).resolves.toBeDefined();
+        await expect(removeRow(row.id)).resolves.toBeDefined();
         await drainFileDeletions();
 
         expect([...bucket.keys]).toEqual([refused]);
@@ -241,5 +267,32 @@ describe('deleting removes uploaded files from storage', () => {
             clock.mockRestore();
         }
         expect([...bucket.keys]).toEqual([]);
+    });
+});
+
+describe('removing a step file by its step and name', () => {
+    it('finds the task that holds the file and ignores unknown names', async () => {
+        const context = await setUpProject('file-cleanup-step-remove');
+        const row = await addEntryWithFiles(context);
+        const other = await addEntryWithFiles(context);
+        const { project, blueprint } = context;
+        const task = await prisma.chainlistRowTask.findUniqueOrThrow({
+            where: { id: row.points[0]!.id },
+            select: { step_id: true, attachments: true },
+        });
+        const [photo] = taskAttachmentFiles(task.attachments);
+        const location = { projectId: project.id, blueprintId: blueprint.id, stepId: task.step_id };
+
+        expect(await removeStepAttachment(location, 'photo', '99999999999999999999999999.webp')).toBeNull();
+        const removed = await removeStepAttachment(location, 'photo', photo!.name);
+        expect(removed?.changed).toBe(true);
+        expect(removed?.task.attachments).not.toContainEqual(photo);
+        expect(await removeStepAttachment(location, 'photo', photo!.name)).toBeNull();
+
+        expect(await taskAttachmentsOf(other.points[0]!.id)).toHaveLength(2);
+        await drainFileDeletions();
+        expect(bucket.keys.has(`chainlists/${project.id}/${blueprint.id}/${task.step_id}/photos/${photo!.name}`)).toBe(
+            false,
+        );
     });
 });

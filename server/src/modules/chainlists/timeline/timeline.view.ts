@@ -1,4 +1,6 @@
+import { toFormDataJson } from 'util/formRecord.util';
 import type { Prisma } from '@prisma/client';
+import { toTaskAttachments } from 'util/storage.util';
 import type { BlueprintRow, ProjectRow, TaskRow, RowRow } from './timeline.model';
 
 import { shapeStep } from 'modules/pipelines/blueprints/blueprints.view';
@@ -43,18 +45,18 @@ export const shapeTask = (t: TaskRow) => ({
     planned_at: t.planned_at,
     resolution: t.completed_at ? 'COMPLETED' : t.cancelled_at ? 'CANCELLED' : null,
     resolved_at: t.completed_at ?? t.cancelled_at ?? null,
-    attachments: t.attachments ?? [],
+    attachments: toTaskAttachments(t.attachments),
     remarks: t.remarks ?? null,
     chosen_doer_id: t.doer_id ?? null,
     linked_row_id: t.linked_row?.id ?? null,
     link_serial_number: t.link?.serial_number ?? null,
-    link_form_data: (t.link?.form_data as Prisma.JsonValue | null) ?? null,
+    link_form_data: t.link ? toFormDataJson(t.link.records) : null,
 });
 
 export const shapeRow = (r: RowRow) => ({
     id: r.id,
     serial_number: r.serial_number,
-    form_data: r.form_data ?? [],
+    form_data: toFormDataJson(r.records),
     created_at: r.created_at,
     points: (r.tasks ?? []).map(shapeTask),
 });

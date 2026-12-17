@@ -6,7 +6,7 @@ import { ContentCard } from 'components';
 import { useWorkspaceTaskExpanded } from './WorkspaceTaskItem.viewmodel';
 import WorkspaceTaskDetails from './WorkspaceTaskDetails';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
-import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
+import type { ChainlistFile, DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { WorkspaceTask } from './WorkspaceView.types';
 import { isTemporaryRowId } from 'features/chainlists/shared/utility/removedRows';
 
@@ -22,8 +22,8 @@ interface WorkspaceTaskItemProps {
     index: number;
     onResolve: (taskId: string, resolution: PointResolution) => void;
     onUploadFiles: (taskId: string, files: File[]) => Promise<void>;
-    onDeleteAttachment: (taskId: string, url: string) => void;
-    onDeleteFormPhoto: (rowId: string, type: 'photo' | 'document', url: string) => void;
+    onDeleteAttachment: (taskId: string, file: ChainlistFile) => void;
+    onDeleteFormPhoto: (rowId: string, file: ChainlistFile) => void;
     onSaveRemarks: (taskId: string, value: string, expected: string) => void;
     onChooseDoer: (taskId: string, doerChoice: DoerChoice) => void;
     onRemoveRow: (rowId: string) => void;

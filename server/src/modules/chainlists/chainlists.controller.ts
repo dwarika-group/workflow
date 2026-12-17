@@ -10,9 +10,9 @@ import type {
     ProjectBlueprintParam,
     FormUploadBlueprintParam,
     TaskParam,
-    TaskAttachmentParam,
-    FormAttachmentFileParam,
-    TaskAttachmentFileParam,
+    StepUploadParam,
+    BlueprintFileParam,
+    StepFileParam,
     TaskResolveBody,
     TaskChooseDoerBody,
     TaskRemarksBody,
@@ -27,8 +27,9 @@ import {
     resolveTaskSubmission,
     assignTaskDoer,
     updateTaskRemarks,
-    addTaskAttachments,
-    removeTaskAttachment,
+    addStepAttachments,
+    removeStepAttachment,
+    requireBlueprintStep,
 } from './chainlists.service';
 
 export const getPublicForm = async (req: Request, res: Response) => {
@@ -65,16 +66,21 @@ export const getInternalForm = async (_req: Request, res: Response) => {
 };
 
 export const uploadPublicFormFilesController = async (req: Request, res: Response) => {
-    const { project_id, type } = req.params as unknown as FormUploadBlueprintParam;
-    const { urls } = await uploadPublicFormFiles(project_id, req.files as Express.Multer.File[] | undefined, type);
+    const { project_id, blueprint_id, type } = req.params as unknown as FormUploadBlueprintParam;
+    const { files } = await uploadPublicFormFiles(
+        project_id,
+        blueprint_id,
+        req.files as Express.Multer.File[] | undefined,
+        type,
+    );
     return sendSuccess(res)
         .message(type === 'document' ? 'Documents uploaded.' : 'Photos uploaded.')
-        .data({ urls })
+        .data({ files })
         .send();
 };
 
 export const removeFormAttachmentController = async (req: Request, res: Response) => {
-    const { project_id, blueprint_id, type, filename } = req.params as unknown as FormAttachmentFileParam;
+    const { project_id, blueprint_id, type, filename } = req.params as unknown as BlueprintFileParam;
     const rows = await removeFormAttachment(project_id, blueprint_id, type, filename);
     for (const row of rows) {
         void emitChainlistProjectEvent(project_id, 'chainlists:timeline:row:modify', { project_id, blueprint_id, row });
@@ -84,13 +90,12 @@ export const removeFormAttachmentController = async (req: Request, res: Response
 
 export const resolveTask = async (req: Request, res: Response) => {
     const { task_id } = req.params as unknown as TaskParam;
-    const { resolution, lat, lng } = req.body as TaskResolveBody;
+    const { resolution, lat, lng, city, area } = req.body as TaskResolveBody;
     const { project_id, tasks, newRows, modifiedRow } = await resolveTaskSubmission(
         task_id,
         resolution,
         req.user!.id,
-        lat,
-        lng,
+        lat !== undefined && lng !== undefined ? { lat, lng, city, area } : undefined,
     );
     emitNewRows(newRows);
     if (tasks.length > 0)
@@ -121,9 +126,9 @@ export const updateTaskRemarksController = async (req: Request, res: Response) =
 };
 
 export const addTaskAttachmentsController = async (req: Request, res: Response) => {
-    const { task_id, type } = req.params as unknown as TaskAttachmentParam;
-    const { project_id, task } = await addTaskAttachments(
-        task_id,
+    const { project_id: projectId, blueprint_id, row_id, step_id, type } = req.params as unknown as StepUploadParam;
+    const { project_id, task } = await addStepAttachments(
+        { projectId, blueprintId: blueprint_id, rowId: row_id, stepId: step_id },
         req.files as Express.Multer.File[] | undefined,
         type,
         req.user!.id,
@@ -136,8 +141,12 @@ export const addTaskAttachmentsController = async (req: Request, res: Response) 
 };
 
 export const removeTaskAttachmentController = async (req: Request, res: Response) => {
-    const { project_id, task_id, type, filename } = req.params as unknown as TaskAttachmentFileParam;
-    const result = await removeTaskAttachment(project_id, task_id, type, filename);
+    const { project_id, blueprint_id, step_id, type, filename } = req.params as unknown as StepFileParam;
+    const result = await removeStepAttachment(
+        { projectId: project_id, blueprintId: blueprint_id, stepId: step_id },
+        type,
+        filename,
+    );
     if (result?.changed) {
         void emitChainlistProjectEvent(project_id, 'chainlists:timeline:task:resolve', {
             project_id,
@@ -147,13 +156,19 @@ export const removeTaskAttachmentController = async (req: Request, res: Response
     return res.status(204).end();
 };
 
-export const showChainlistAttachment = (req: Request, res: Response) => {
-    const { project_id, type, filename, category, task_id } = req.params as unknown as FormAttachmentFileParam & {
-        category?: 'forms' | 'steps';
-        task_id?: string;
-    };
+export const showBlueprintFile = (req: Request, res: Response) => {
+    const { project_id, blueprint_id, type, filename } = req.params as unknown as BlueprintFileParam;
     return sendStoredFile(
         res,
-        resolveChainlistFile(project_id, category ?? (task_id ? 'steps' : 'forms'), type, filename),
+        resolveChainlistFile({ projectId: project_id, blueprintId: blueprint_id }, type, filename),
+    );
+};
+
+export const showStepFile = async (req: Request, res: Response) => {
+    const { project_id, blueprint_id, step_id, type, filename } = req.params as unknown as StepFileParam;
+    await requireBlueprintStep(blueprint_id, step_id);
+    return sendStoredFile(
+        res,
+        resolveChainlistFile({ projectId: project_id, blueprintId: blueprint_id, stepId: step_id }, type, filename),
     );
 };

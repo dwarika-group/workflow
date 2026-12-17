@@ -47,6 +47,7 @@ If the step has **Doer Remarks** turned on, its card has a remarks box. It reads
 - Click outside the box to save. Use **Undo** to restore the previous remark.
 
 Doer tooltips use the same timetable as the Checklist employee picker. They dim employees outside duty hours, on full leave, or affected by a full office closure, holiday, or weekly day off.
+
 - Everyone else sees it read-only.
 
 **Location**

@@ -129,7 +129,7 @@ const linkPayload = (childId: string, independent: boolean) =>
         link_blueprint_id: childId,
         setting_async_mode: false,
         setting_independent_form: independent,
-        formula_data: null,
+        formula_data: [],
     }) as never;
 
 const textField = (label: string) => ({ label, type: 'text' as const, min: 1, max: 50, required: true });

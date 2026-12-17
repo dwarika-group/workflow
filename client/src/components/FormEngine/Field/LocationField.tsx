@@ -3,11 +3,9 @@ import { InputAdornment, TextField } from '@mui/material';
 import MyLocationIcon from '@mui/icons-material/MyLocationTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import { TooltipButton } from 'components';
-import { getCurrentCoordinates } from 'utils/geolocation';
+import { getCurrentCoordinates, getPlaceNames, type PlaceNames } from 'utils/geolocation';
 import { DEFAULT_LOCATION_PARTS } from '@shared/form-location';
 import type { FormFieldConfig, FieldValue } from '../FormEngine.types';
-
-type LocationNames = { city?: string; locality?: string };
 
 export function LocationField({
     field,
@@ -33,25 +31,16 @@ export function LocationField({
         try {
             const { lat, lng } = await getCurrentCoordinates();
             const parts = field.location_parts ?? DEFAULT_LOCATION_PARTS;
-            let names: LocationNames = {};
+            let names: PlaceNames = { city: '', area: '' };
             if (parts.area || parts.city) {
-                const query = new URLSearchParams({
-                    latitude: String(lat),
-                    longitude: String(lng),
-                    localityLanguage: 'en',
-                });
-                const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${query}`, {
-                    signal: AbortSignal.timeout(10000),
-                });
-                if (!response.ok) throw new Error('Location details are not available.');
-                names = (await response.json()) as LocationNames;
-                if ((parts.city && !names.city) || (parts.area && !names.locality))
+                names = await getPlaceNames({ lat, lng });
+                if ((parts.city && !names.city) || (parts.area && !names.area))
                     throw new Error('Location details are not available.');
             }
             onChange([
                 parts.coordinates ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : '',
-                parts.city ? (names.city?.slice(0, 100) ?? '') : '',
-                parts.area ? (names.locality?.slice(0, 100) ?? '') : '',
+                parts.city ? names.city : '',
+                parts.area ? names.area : '',
             ]);
         } catch (failure) {
             setCaptureError(

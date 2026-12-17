@@ -15,6 +15,7 @@ import {
     createProject,
     createRow,
     taskStates,
+    replaceAttachments,
 } from '../fixtures';
 
 const CHAINLISTS_DIR = path.join(__dirname, '../../uploads/chainlists');
@@ -126,7 +127,6 @@ describe('RESTART_PURGE', () => {
                 project_id: project.id,
                 blueprint_id: child.id,
                 serial_number: 1,
-                form_data: [],
                 row_task_id: linkTask.id,
                 tasks: {
                     create: child.steps.map((s, i) => ({
@@ -179,7 +179,6 @@ describe('RESTART_PURGE', () => {
                 project_id: project.id,
                 blueprint_id: child.id,
                 serial_number: 1,
-                form_data: [],
                 row_task_id: parentRow.tasks[1]!.id,
                 tasks: {
                     create: child.steps.map((s, i) => ({
@@ -218,13 +217,14 @@ describe('RESTART_PURGE', () => {
         );
 
         const files = await Promise.all(
-            row.tasks.map(async ({ id }, index) => {
+            row.tasks.map(async ({ id, step_id }, index) => {
                 const type = index % 2 === 0 ? 'photo' : 'document';
                 const filename = `${String(randomInt(1e13)).padStart(13, '0')}${Date.now()}.${type === 'photo' ? 'webp' : 'pdf'}`;
                 const filePath = path.join(
                     CHAINLISTS_DIR,
                     project.id,
-                    'steps',
+                    bp.id,
+                    step_id,
                     type === 'photo' ? 'photos' : 'documents',
                     filename,
                 );
@@ -238,10 +238,10 @@ describe('RESTART_PURGE', () => {
                         doer_id: emp!.id,
                         returned_at: new Date(now - 5000),
                         ...(index === 3 ? { cancelled_at: new Date(now - 5000) } : {}),
-                        attachments: [
-                            { type, url: `${type === 'photo' ? 'photos' : 'documents'}/${filename}` },
-                            { type: 'location', lat: 22.57, lng: 88.36 },
-                        ],
+                        attachments: replaceAttachments([
+                            { type, name: filename },
+                            { type: 'location', lat: 22.57, lng: 88.36, city: 'Kolkata', area: 'Salt Lake' },
+                        ]),
                     },
                 });
                 return filePath;
@@ -264,7 +264,7 @@ describe('RESTART_PURGE', () => {
         expect(restarted).toEqual(
             bp.steps.map(() => ({
                 remarks: null,
-                attachments: null,
+                attachments: [],
                 doer_id: null,
                 returned_at: null,
                 completed_at: null,

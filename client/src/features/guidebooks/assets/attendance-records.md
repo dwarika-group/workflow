@@ -2,21 +2,21 @@
 
 Attendance has three tabs.
 
-| Tab | What it does |
-| --- | --- |
-| **Records** (everyone) | Shows the daily check-in and check-out history of an employee for one month. It also shows how each date is classed: worked, on leave, closed or absent. |
-| **Leaves** (everyone) | Shows your own leave entries. The data is shared with Timetables, so leaves created here also appear there. |
-| **Devices** (only employees with write access to Attendance) | Manage the Bluetooth fingerprint devices that record check-ins. See the **Devices** guide. |
+| Tab                                                          | What it does                                                                                                                                             |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Records** (everyone)                                       | Shows the daily check-in and check-out history of an employee for one month. It also shows how each date is classed: worked, on leave, closed or absent. |
+| **Leaves** (everyone)                                        | Shows your own leave entries. The data is shared with Timetables, so leaves created here also appear there.                                              |
+| **Devices** (only employees with write access to Attendance) | Manage the Bluetooth fingerprint devices that record check-ins. See the **Devices** guide.                                                               |
 
 The app remembers the tab you used last and opens it next time.
 
 What you can do depends on your access:
 
-| With write access | Without write access |
-| --- | --- |
+| With write access            | Without write access       |
+| ---------------------------- | -------------------------- |
 | View records of any employee | View only your own records |
-| Manage your own leaves | Manage your own leaves |
-| Manage devices | Cannot see the Devices tab |
+| Manage your own leaves       | Manage your own leaves     |
+| Manage devices               | Cannot see the Devices tab |
 
 Both access levels can add their own leaves and change or withdraw their own entries dated today or later. See the **Leaves** guide.
 
@@ -67,13 +67,13 @@ A report covers one device at a time. You see only the punches made on the devic
 
 When a date has a status, an **i** badge appears at its top right. Hover over the date or badge to see the status and reason. On a touch screen, press and hold the date.
 
-| Color | Meaning | Hover text |
-| --- | --- | --- |
-| Red | Full closure — a closure, holiday or weekly day off set to **Closed** | *Closed: Diwali* or *Closed: Sunday* |
-| Blue | Half closure — a closure, holiday or weekly day set to **Half Day** | *Half Day: Office party* or *Half Day: Saturday* |
-| Amber | The employee's full-day leave, or an unexplained absence (2.4) | *Leave: Family emergency*, or *Leave: Absent* |
-| Green | The employee's half-day leave | *Half Day: Dentist appointment* |
-| Teal | The employee is on duty | *On Duty: Client visit* |
+| Color | Meaning                                                               | Hover text                                       |
+| ----- | --------------------------------------------------------------------- | ------------------------------------------------ |
+| Red   | Full closure — a closure, holiday or weekly day off set to **Closed** | _Closed: Diwali_ or _Closed: Sunday_             |
+| Blue  | Half closure — a closure, holiday or weekly day set to **Half Day**   | _Half Day: Office party_ or _Half Day: Saturday_ |
+| Amber | The employee's full-day leave, or an unexplained absence (2.4)        | _Leave: Family emergency_, or _Leave: Absent_    |
+| Green | The employee's half-day leave                                         | _Half Day: Dentist appointment_                  |
+| Teal  | The employee is on duty                                               | _On Duty: Client visit_                          |
 
 About the reason:
 
@@ -110,8 +110,8 @@ The **Overview** card summarizes the whole month.
 
 The ring reads **attended / office days**:
 
-- *attended* is the number of dates with at least one punch.
-- *office days* is every date of the month except full closures.
+- _attended_ is the number of dates with at least one punch.
+- _office days_ is every date of the month except full closures.
 - The ring is green only at 100%, when every office day was attended. Otherwise it is red.
 - Dates that have not happened yet still count as office days. So a month in progress stays red until its last office day is attended.
 
@@ -129,12 +129,12 @@ Each count matches the dates with that status in the list below. Unexplained abs
 
 The **Activity** card shows the selected device's averages for the month.
 
-| Figure | What it shows |
-| --- | --- |
-| Arrival Hours | The average time of the day's first punch, on a 24-hour clock |
-| Checkout Hours | The average time of the day's last punch |
-| Work Hours | The average time between the first and last punch, minus breaks — for example *7h 30m* |
-| Break Hours | The average time spent away between the punches in the middle of the day — for example *45m* |
+| Figure         | What it shows                                                                                |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| Arrival Hours  | The average time of the day's first punch, on a 24-hour clock                                |
+| Checkout Hours | The average time of the day's last punch                                                     |
+| Work Hours     | The average time between the first and last punch, minus breaks — for example _7h 30m_       |
+| Break Hours    | The average time spent away between the punches in the middle of the day — for example _45m_ |
 
 How the averages work:
 
@@ -168,8 +168,8 @@ What is in the file:
 
 How each day is written:
 
-| The day has | What the row shows |
-| --- | --- |
-| Punches only | The times appear in the check-in and check-out columns. **Remark** is blank. |
-| Leave, closure, holiday or week-off with no punches | The status appears in **Remark** and the time columns are blank. Examples include *Leave: Absent* (an unexplained absence), *Closed: Diwali*, *Closed: Sunday* and *Half Day: Saturday*. |
-| Punches and a status | The row shows both the times and the **Remark**. |
+| The day has                                         | What the row shows                                                                                                                                                                       |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Punches only                                        | The times appear in the check-in and check-out columns. **Remark** is blank.                                                                                                             |
+| Leave, closure, holiday or week-off with no punches | The status appears in **Remark** and the time columns are blank. Examples include _Leave: Absent_ (an unexplained absence), _Closed: Diwali_, _Closed: Sunday_ and _Half Day: Saturday_. |
+| Punches and a status                                | The row shows both the times and the **Remark**.                                                                                                                                         |

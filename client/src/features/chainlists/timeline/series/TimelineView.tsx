@@ -204,6 +204,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                         <RowGate unit={START_UNIT} fallback={<FutureCard cardWidth="100%" />}>
                             <RowStartCard
                                 projectId={selectedProjectId!}
+                                blueprintId={selectedBlueprintId ?? ''}
                                 row_id={row.id}
                                 serial_number={row.serial_number}
                                 fields={row.form_data}
@@ -226,6 +227,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         [
             bindItem,
             selectedProjectId,
+            selectedBlueprintId,
             startCardFieldsWidth,
             canWrite,
             deleteFormPhoto,

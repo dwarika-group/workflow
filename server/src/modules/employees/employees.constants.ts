@@ -2,12 +2,13 @@ import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { LATEST_ACTIVITY_SELECT } from 'util/activity.util';
+import { PHOTO_RECORD_SELECT } from './employees.record';
 
 export const IDS_KEY = (year?: number) => `employees:list:${year ?? 'throughout'}`;
 export const IDS_PATTERN = 'employees:list:*';
-export const REGISTRY_EMPLOYEE_KEY = (id: string) => `employees:registry:${id}`;
-export const EMPLOYEE_KEY = (id: string): string => `employees:${id}:v5`;
-export const DETAIL_KEY = (id: string): string => `employees:detail:${id}:v5`;
+export const REGISTRY_EMPLOYEE_KEY = (id: string) => `employees:registry:${id}:v3`;
+export const EMPLOYEE_KEY = (id: string): string => `employees:${id}:v7`;
+export const DETAIL_KEY = (id: string): string => `employees:detail:${id}:v7`;
 export { REDIS_TTL, PAGE_SIZE };
 
 const BASIC_SELECT = {
@@ -17,7 +18,7 @@ const BASIC_SELECT = {
     id: true,
     settings: { where: { name: EMPLOYEE_SETTING_TYPE.IS_OWNER }, select: { name: true, status: true } },
     deleted_at: true,
-    avatar_url: true,
+    records: PHOTO_RECORD_SELECT,
     name: true,
     phone_code: true,
     phone: true,
@@ -51,7 +52,10 @@ export const DETAIL_SELECT = {
     nationality: true,
     religion: true,
     marital_status: true,
-    records: { orderBy: { id: 'asc' as const }, select: { id: true, name: true, number: true, url: true } },
+    records: {
+        orderBy: [{ created_at: 'desc' as const }, { id: 'asc' as const }],
+        select: { id: true, name: true, number: true, data: true, type: true },
+    },
     members: {
         select: {
             type: true,

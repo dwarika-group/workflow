@@ -34,7 +34,8 @@ export interface BlueprintExportNormalStep {
     setting_notify_doers: boolean;
     setting_choose_doer: boolean;
     setting_remarks: boolean;
-    setting_form_submit: StepFormLink[] | null;
+    setting_form_submit: boolean;
+    form_links: StepFormLink[];
     setting_file_upload: PipelineFileUpload;
     setting_record_location: boolean;
     setting_additional_duration: boolean;
@@ -55,7 +56,8 @@ export interface BlueprintExportLinkStep {
     setting_async_mode: boolean;
     setting_independent_form: boolean;
     setting_forward_uploads: boolean;
-    formula_data: FormulaField[] | null;
+    setting_computed_columns: boolean;
+    formula_data: FormulaField[];
 }
 
 export type BlueprintExportStep = BlueprintExportNormalStep | BlueprintExportLinkStep;
@@ -116,6 +118,7 @@ export function buildBlueprintExport(
                               setting_async_mode: s.setting_async_mode,
                               setting_independent_form: s.setting_independent_form,
                               setting_forward_uploads: s.setting_forward_uploads,
+                              setting_computed_columns: s.setting_computed_columns,
                               formula_data: s.formula_data,
                           }
                         : {
@@ -131,6 +134,7 @@ export function buildBlueprintExport(
                               setting_choose_doer: s.setting_choose_doer,
                               setting_remarks: s.setting_remarks,
                               setting_form_submit: s.setting_form_submit,
+                              form_links: s.form_links,
                               setting_file_upload: s.setting_file_upload,
                               setting_record_location: s.setting_record_location,
                               setting_additional_duration: s.setting_additional_duration,
@@ -192,8 +196,12 @@ export async function parseBlueprintImportFile(file: File): Promise<BlueprintExp
                           typeof step.setting_skip_action === 'string' &&
                           (step.setting_skip_jump_step_position === null ||
                               Number.isInteger(step.setting_skip_jump_step_position)) &&
-                          (step.setting_form_submit === null || Array.isArray(step.setting_form_submit))
-                        : step?.type === 'LINK' && typeof step.setting_forward_uploads === 'boolean',
+                          typeof step.setting_form_submit === 'boolean' &&
+                          Array.isArray(step.form_links)
+                        : step?.type === 'LINK' &&
+                          typeof step.setting_forward_uploads === 'boolean' &&
+                          typeof step.setting_computed_columns === 'boolean' &&
+                          Array.isArray(step.formula_data),
                 ),
         )
     ) {
@@ -310,6 +318,12 @@ export function validateBlueprintImport(
                 if (step.setting_independent_form && step.setting_forward_uploads) {
                     errors.push(`${prefix}: turn off Independent Form to forward uploads.`);
                 }
+                if (step.setting_computed_columns && !step.setting_independent_form) {
+                    errors.push(`${prefix}: computed columns require Independent Form.`);
+                }
+                if (!step.setting_computed_columns && step.formula_data.length > 0) {
+                    errors.push(`${prefix}: turn on Computed Columns first.`);
+                }
                 if (!Number.isInteger(step.link_index) || step.link_index < 0 || step.link_index >= items.length) {
                     errors.push(`${prefix}: invalid link reference.`);
                     return;
@@ -324,7 +338,7 @@ export function validateBlueprintImport(
                 }
                 addEdge(index, step.link_index);
             } else {
-                if (!validateStepFormLinks(step.setting_form_submit)) {
+                if (step.setting_form_submit ? !validateStepFormLinks(step.form_links) : step.form_links.length > 0) {
                     errors.push(`${prefix}: invalid form links.`);
                 }
                 if (!step.setting_utility_mode && (!Number.isInteger(step.duration) || step.duration < 1)) {
@@ -390,13 +404,15 @@ export function buildOptimisticSteps(
                 setting_notify_doers: false,
                 setting_choose_doer: false,
                 setting_remarks: false,
-                setting_form_submit: null,
+                setting_form_submit: false,
+                form_links: [],
                 setting_file_upload: 'DISABLED',
                 setting_record_location: false,
                 setting_additional_duration: false,
                 setting_utility_mode: false,
                 setting_independent_form: step.setting_independent_form,
                 setting_forward_uploads: !step.setting_independent_form && step.setting_forward_uploads,
+                setting_computed_columns: step.setting_independent_form && step.setting_computed_columns,
                 formula_data: step.formula_data,
                 setting_yes_action: 'CONTINUE_NEXT',
                 setting_yes_jump_step_id: null,
@@ -437,13 +453,15 @@ export function buildOptimisticSteps(
             setting_choose_doer: step.setting_choose_doer,
             setting_remarks: step.setting_remarks,
             setting_form_submit: step.setting_form_submit,
+            form_links: step.form_links,
             setting_file_upload: step.setting_file_upload,
             setting_record_location: step.setting_record_location,
             setting_additional_duration: step.setting_additional_duration,
             setting_utility_mode: step.setting_utility_mode,
             setting_independent_form: false,
             setting_forward_uploads: false,
-            formula_data: null,
+            setting_computed_columns: false,
+            formula_data: [],
             setting_yes_action:
                 step.setting_yes_action === 'CONTINUE_JUMP' && !yesJumpStepId
                     ? 'CONTINUE_NEXT'

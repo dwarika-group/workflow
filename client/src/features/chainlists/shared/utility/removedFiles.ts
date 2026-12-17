@@ -1,4 +1,6 @@
-import { chainlistAttachmentUrl } from 'utils/attachmentUrl';
+import { chainlistFileUrl, isChainlistFile } from 'utils/attachmentUrl';
+import type { ChainlistFileLocation } from './chainlistFiles';
+import { isFormFileField } from './chainlistFiles';
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 import type { RowFormField, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
 import { beginChainlistAction } from './pendingPipelineChanges';
@@ -42,23 +44,21 @@ export function subscribeRemovedFiles(listener: Listener): () => void {
 export const withoutRemovedAttachments = (
     attachments: TaskAttachment[],
     removed: ReadonlySet<string>,
-    projectId: string,
+    location: ChainlistFileLocation,
 ): TaskAttachment[] => {
-    const kept = attachments.filter(
-        (a) => a.type === 'location' || !removed.has(chainlistAttachmentUrl(projectId, 'steps', a.url)),
-    );
+    const kept = attachments.filter((a) => !isChainlistFile(a) || !removed.has(chainlistFileUrl(location, a)));
     return kept.length === attachments.length ? attachments : kept;
 };
 
 export const withoutRemovedFormFiles = (
     formData: RowFormField[],
     removed: ReadonlySet<string>,
-    projectId: string,
+    location: ChainlistFileLocation,
 ): RowFormField[] => {
     let changed = false;
     const next = formData.map((field) => {
-        if ((field.type !== 'photos' && field.type !== 'documents') || !Array.isArray(field.data)) return field;
-        const kept = field.data.filter((url) => !removed.has(chainlistAttachmentUrl(projectId, 'forms', url)));
+        if (!isFormFileField(field) || !Array.isArray(field.data)) return field;
+        const kept = field.data.filter((value) => !removed.has(chainlistFileUrl(location, value)));
         if (kept.length === field.data.length) return field;
         changed = true;
         return { ...field, data: kept };

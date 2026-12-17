@@ -4,6 +4,11 @@ import { FORM_TEXT_MAX_CHARS } from 'modules/pipelines/blueprints/blueprints.con
 
 const attachmentFilename = z.string().regex(/^\d{26}\.(webp|pdf)$/);
 
+const chainlistFileSchema = z
+    .object({ type: z.enum(['photo', 'document']), name: attachmentFilename })
+    .strict()
+    .refine(({ type, name }) => name.endsWith(type === 'photo' ? '.webp' : '.pdf'));
+
 const projectParamSchema = z.object({ project_id: z.string().cuid() });
 export const iProjectParam: ValidationSchema = { schema: projectParamSchema, type: 'params' };
 
@@ -17,23 +22,16 @@ const formUploadBlueprintParamSchema = z.object({
 });
 export const iFormUploadBlueprintParam: ValidationSchema = { schema: formUploadBlueprintParamSchema, type: 'params' };
 
-const formAttachmentBlueprintFileParamSchema = z.object({
+const blueprintFileParamSchema = z.object({
     project_id: z.string().cuid(),
     blueprint_id: z.string().cuid(),
     type: z.enum(['photo', 'document']),
     filename: attachmentFilename,
 });
-export const iFormAttachmentBlueprintFileParam: ValidationSchema = {
-    schema: formAttachmentBlueprintFileParamSchema,
-    type: 'params',
-};
+export const iBlueprintFileParam: ValidationSchema = { schema: blueprintFileParamSchema, type: 'params' };
 
-export const iProjectAttachmentFileParam: ValidationSchema = {
-    schema: formAttachmentBlueprintFileParamSchema
-        .omit({ blueprint_id: true })
-        .extend({ category: z.enum(['forms', 'steps']) }),
-    type: 'params',
-};
+const stepFileParamSchema = blueprintFileParamSchema.extend({ step_id: z.string().cuid() });
+export const iStepFileParam: ValidationSchema = { schema: stepFileParamSchema, type: 'params' };
 
 export const FORM_NON_TEXT_MAX_CHARS = 25;
 
@@ -41,7 +39,11 @@ export const formDataSchema = z
     .array(
         z.object({
             label: z.string().min(1).max(50),
-            data: z.union([z.string().max(FORM_TEXT_MAX_CHARS), z.array(z.string().max(500)).max(20)]),
+            data: z.union([
+                z.string().max(FORM_TEXT_MAX_CHARS),
+                z.array(z.string().max(500)).max(20),
+                z.array(chainlistFileSchema).max(20),
+            ]),
         }),
     )
     .min(1)
@@ -54,22 +56,21 @@ export const iRowParam: ValidationSchema = { schema: rowParamSchema, type: 'para
 const taskParamSchema = z.object({ project_id: z.string().cuid(), task_id: z.string().cuid() });
 export const iTaskParam: ValidationSchema = { schema: taskParamSchema, type: 'params' };
 
-const taskAttachmentParamSchema = z.object({
+const stepUploadParamSchema = z.object({
     project_id: z.string().cuid(),
-    task_id: z.string().cuid(),
+    blueprint_id: z.string().cuid(),
+    row_id: z.string().cuid(),
+    step_id: z.string().cuid(),
     type: z.enum(['photo', 'document']),
 });
-export const iTaskAttachmentParam: ValidationSchema = { schema: taskAttachmentParamSchema, type: 'params' };
-
-const taskAttachmentFileParamSchema = taskAttachmentParamSchema.extend({
-    filename: attachmentFilename,
-});
-export const iTaskAttachmentFileParam: ValidationSchema = { schema: taskAttachmentFileParamSchema, type: 'params' };
+export const iStepUploadParam: ValidationSchema = { schema: stepUploadParamSchema, type: 'params' };
 
 const taskResolveSchema = z.object({
     resolution: z.enum(['COMPLETED', 'CANCELLED']),
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional(),
+    city: z.string().max(100).optional(),
+    area: z.string().max(100).optional(),
 });
 export const iTaskResolve: ValidationSchema = { schema: taskResolveSchema, type: 'body' };
 
@@ -86,13 +87,13 @@ export const iTaskRemarks: ValidationSchema = { schema: taskRemarksSchema, type:
 export type ProjectParam = z.infer<typeof projectParamSchema>;
 export type ProjectBlueprintParam = z.infer<typeof projectBlueprintParamSchema>;
 export type FormUploadBlueprintParam = z.infer<typeof formUploadBlueprintParamSchema>;
-export type FormAttachmentFileParam = z.infer<typeof formAttachmentBlueprintFileParamSchema>;
+export type BlueprintFileParam = z.infer<typeof blueprintFileParamSchema>;
+export type StepFileParam = z.infer<typeof stepFileParamSchema>;
 export type FormDataEntry = z.infer<typeof formDataSchema>[number];
 export type PublicRowCreateBody = z.infer<typeof formDataSchema>;
 export type RowParam = z.infer<typeof rowParamSchema>;
 export type TaskParam = z.infer<typeof taskParamSchema>;
-export type TaskAttachmentParam = z.infer<typeof taskAttachmentParamSchema>;
-export type TaskAttachmentFileParam = z.infer<typeof taskAttachmentFileParamSchema>;
+export type StepUploadParam = z.infer<typeof stepUploadParamSchema>;
 export type TaskResolveBody = z.infer<typeof taskResolveSchema>;
 export type TaskChooseDoerBody = z.infer<typeof taskChooseDoerSchema>;
 export type TaskRemarksBody = z.infer<typeof taskRemarksSchema>;

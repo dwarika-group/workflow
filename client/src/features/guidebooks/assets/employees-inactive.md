@@ -13,7 +13,7 @@ Inactive employees keep their history and contact details. They cannot sign in a
 2. Tap the options menu on an inactive employee card and select **Reactivate** (needs Write access).
 3. Confirm with **Yes**.
 4. The employee moves back to the Active tab at once.
-5. A **30-second undo window** opens (*Employee will be reactivated*).
+5. A **30-second undo window** opens (_Employee will be reactivated_).
 
 They can sign in again with their previous permissions. Their old sessions ended at deactivation. Performance includes their earlier Leaderboard points once they return.
 

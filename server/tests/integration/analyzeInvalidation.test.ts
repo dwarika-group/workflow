@@ -32,7 +32,7 @@ const baseStepPayload = {
     setting_record_location: false,
     setting_additional_duration: false,
     setting_independent_form: false,
-    formula_data: null,
+    formula_data: [],
     setting_yes_action: 'STOP' as const,
     setting_yes_jump_step_id: null,
     setting_no_action: 'STOP' as const,
@@ -70,7 +70,6 @@ describe('analyze cache invalidation', () => {
                 project_id: project.id,
                 blueprint_id: bp.id,
                 serial_number: 1,
-                form_data: [],
                 tasks: {
                     create: [
                         {

@@ -2,10 +2,10 @@ Use **Forms** in Chainlists to find and open project forms from the bottom navig
 
 ## Access
 
-| Chainlists access | When a form appears |
-| --- | --- |
-| Read | You are a doer in the project’s blueprint family and the project allows you. |
-| Write | The project allows you, even when you are not a step doer. |
+| Chainlists access | When a form appears                                                          |
+| ----------------- | ---------------------------------------------------------------------------- |
+| Read              | You are a doer in the project’s blueprint family and the project allows you. |
+| Write             | The project allows you, even when you are not a step doer.                   |
 
 A project can have a main form and additional independent forms. Each card shows its project and blueprint names. Scroll to load more forms. The form must accept internal responses before anyone can submit. A password or response limit still applies when configured.
 

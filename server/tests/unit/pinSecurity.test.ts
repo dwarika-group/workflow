@@ -36,7 +36,7 @@ vi.mock('config/database.config', () => ({
                           ...fake.employee,
                           name: 'Employee',
                           designation: 'Tester',
-                          avatar_url: null,
+                          records: [],
                           settings: [],
                           note: null,
                       }
@@ -279,7 +279,7 @@ describe('PIN validation and storage', () => {
         expect(fake.employee!.pin_hash).not.toBe('0000');
         await expect(matchesPin('0000', fake.employee!.pin_hash!)).resolves.toBe(true);
         expect(fake.deletedKeys).toEqual(
-            expect.arrayContaining(['user:self', 'employees:self:v5', 'employees:detail:self:v5']),
+            expect.arrayContaining(['user:self:v3', 'employees:self:v7', 'employees:detail:self:v7']),
         );
         await expect(setupPin('self', 'device', '9999', 'x'.repeat(43))).rejects.toMatchObject({ code: 409 });
     });
@@ -300,7 +300,7 @@ describe('PIN validation and storage', () => {
     });
 
     it('reads fresh metadata and exposes no hash in auth, list, or employee socket payloads', async () => {
-        fake.values.set('user:self', JSON.stringify({ pin_enabled: false, locked_at: null }));
+        fake.values.set('user:self:v3', JSON.stringify({ pin_enabled: false, locked_at: null }));
         await expect(pinStatus('self')).resolves.toEqual({
             locked_at: initialVersion.toISOString(),
         });
@@ -309,7 +309,7 @@ describe('PIN validation and storage', () => {
             name: 'Employee',
             designation: 'Tester',
             settings: [],
-            avatar_url: null,
+            records: [],
             note: null,
         };
         for (const shaped of [shapeListEmployee(employee), shapeSocketEmployee(employee), buildUserShape(employee)]) {
@@ -539,7 +539,7 @@ describe('authenticated self PIN HTTP routes', () => {
         vi.stubEnv('JWT_ACCESS_SECRET', 'pin-route-access-secret');
         vi.stubEnv('JWT_REFRESH_SECRET', 'pin-route-refresh-secret');
         fake.values.set(
-            'user:self',
+            'user:self:v3',
             JSON.stringify({
                 id: 'self',
                 name: 'Employee',
@@ -636,7 +636,7 @@ describe('authenticated self PIN HTTP routes', () => {
     it('rejects revoke for a deactivated employee through the access middleware', async () => {
         const { access, refresh } = revokeTokens();
         fake.employee!.deleted_at = now;
-        fake.values.delete('user:self');
+        fake.values.delete('user:self:v3');
         const { response } = await request(
             '/token/revoke',
             {},

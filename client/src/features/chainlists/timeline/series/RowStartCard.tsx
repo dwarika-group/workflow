@@ -21,6 +21,7 @@ const rotatedSerialSx = {
 
 export default memo(function RowStartCard({
     projectId,
+    blueprintId,
     row_id: rowId,
     serial_number: serialNumber,
     fields,
@@ -33,6 +34,7 @@ export default memo(function RowStartCard({
     const { fieldsScrollProps } = useFieldsScroll();
     const { textFields, hasAttachments, previewLoading, openPreview } = useRowStartCardViewModel({
         projectId,
+        blueprintId,
         rowId,
         fields,
         onDeleteFormPhoto,

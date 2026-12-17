@@ -6,12 +6,16 @@ import {
     invalidateTimeline,
     invalidateWorkspace,
 } from 'modules/chainlists/chainlists.cache';
-import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
-import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { findProjectSearchIds } from 'modules/pipelines/pipelines.search';
-import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
-import { REDIS_TTL, PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from './projects.constants';
+import {
+    invalidatePipelineCaches,
+    invalidatePipelineSearchesOf,
+    loadPipelineList,
+    paginatePipelineRows,
+    searchPipelineRows,
+    type PipelineOrder,
+} from 'modules/pipelines/pipelines.list';
 import { invalidateBlueprint } from 'modules/pipelines/blueprints/blueprints.service';
 import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
 import { refreshPublicForms, syncProjectAccessOnDoerListChange } from 'modules/chainlists/chainlists.service';
@@ -31,7 +35,6 @@ import type {
     RemoveProjectResult,
 } from './projects.types';
 import { findRepeatingByProjectId } from 'modules/pipelines/repeating/repeating.model';
-import { REPEATING_LIST_REVISION_KEY } from 'modules/pipelines/repeating/repeating.constants';
 import { shapeRepeating } from 'modules/pipelines/repeating/repeating.view';
 import type { ShapedRepeating } from 'modules/pipelines/repeating/repeating.types';
 import {
@@ -49,7 +52,8 @@ import { queueChainlistProjectDeletion } from 'util/storage.util';
 
 export const invalidateProject = () =>
     Promise.all([
-        redis.del(PROJECT_LIST_REVISION_KEY),
+        invalidatePipelineCaches('projects'),
+        invalidatePipelineSearchesOf('blueprints'),
         invalidateChainlistProjects(),
         invalidateWorkspace(),
         invalidateAllDisputes(),
@@ -85,21 +89,8 @@ export const updateProjectFormSetting = async (
     return { project: shaped, setting };
 };
 
-const loadProjects = async (): Promise<ShapedProject[]> => {
-    const revision = await getCacheRevision(PROJECT_LIST_REVISION_KEY);
-    const key = PROJECT_LIST_KEY(revision);
-    const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as ShapedProject[];
-
-    return singleFlight(key, async () => {
-        const projects = await shapeProjectsWithForms(await findProjects({}, 'NEWEST'));
-        await redisRecord.set(key, projects, jitter(REDIS_TTL));
-        return projects;
-    });
-};
-
 const visibleProjects = async (isWrite: boolean, employeeId: string | null): Promise<ShapedProject[]> => {
-    const projects = await loadProjects();
+    const projects = await shapeProjectsWithForms(await findProjects({}, 'NEWEST'));
     return projects.filter((project) => canReadPipelineRecord(isWrite, employeeId, project.doer_ids));
 };
 
@@ -109,7 +100,10 @@ export const fetchProjects = async (
     employeeId: string | null = null,
     order: PipelineOrder = 'NEWEST',
 ): Promise<ProjectSearchResult> => {
-    const { items, pagination } = paginatePipelineRows(await visibleProjects(isWrite, employeeId), page, order, true);
+    const projects = await loadPipelineList('projects', 'list', isWrite, employeeId, () =>
+        visibleProjects(isWrite, employeeId),
+    );
+    const { items, pagination } = paginatePipelineRows(projects, page, order, true);
     return { projects: items, pagination };
 };
 
@@ -122,7 +116,7 @@ export const queryProjects = async (
 ): Promise<ProjectSearchResult> => {
     const { items, pagination } = await searchPipelineRows({
         byName: true,
-        revisionKeys: [PROJECT_LIST_REVISION_KEY],
+        submodule: 'projects',
         isWrite,
         employeeId,
         q,
@@ -173,7 +167,7 @@ export const updateProject = async (
         doer_mode,
         doer_list: { deleteMany: {}, create: doer_ids.map((doer_id) => ({ doer_id })) },
     });
-    await Promise.all([redis.del(REPEATING_LIST_REVISION_KEY), invalidateTimeline(id), invalidateProject()]);
+    await Promise.all([invalidatePipelineCaches('repeating'), invalidateTimeline(id), invalidateProject()]);
     await refreshPublicForms({ projectIds: [id] });
     await syncProjectAccessOnDoerListChange(id, existing.blueprint_id, previousMode, previousList, doer_mode, doer_ids);
     const affectedRepeating = (await findRepeatingByProjectId(id)).map(shapeRepeating);
@@ -193,7 +187,7 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult | n
         return deleted.count > 0 ? rows : null;
     });
     if (!rows) return null;
-    await Promise.all([redis.del(REPEATING_LIST_REVISION_KEY), invalidateTimeline(id), invalidateProject()]);
+    await Promise.all([invalidatePipelineCaches('repeating'), invalidateTimeline(id), invalidateProject()]);
 
     const affectedEmployees = await collectAnalyzeEmployeeIds(
         rows.flatMap(({ tasks }) => tasks.map((task) => ({ ...task, chosen_doer_id: task.doer_id }))),

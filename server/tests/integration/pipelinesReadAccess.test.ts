@@ -4,10 +4,8 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import cookie from 'cookie';
 import { prisma } from 'config/database.config';
-import { PAGE_SIZE, redis } from 'config/cache.config';
-import { BLUEPRINTS_LIST_KEY, BLUEPRINTS_LIST_REVISION_KEY } from 'modules/pipelines/blueprints/blueprints.constants';
-import { REPEATING_LIST_KEY, REPEATING_LIST_REVISION_KEY } from 'modules/pipelines/repeating/repeating.constants';
-import { PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
+import { dropByPattern, PAGE_SIZE, redis } from 'config/cache.config';
+import { PIPELINE_LIST_KEY } from 'modules/pipelines/pipelines.list';
 import { generateTokens } from 'util/token.util';
 import pipelines from 'modules/pipelines/pipelines.routes';
 import { errorHandler } from 'middleware/error.middleware';
@@ -45,7 +43,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-    await redis.del(BLUEPRINTS_LIST_REVISION_KEY, REPEATING_LIST_REVISION_KEY, PROJECT_LIST_REVISION_KEY);
+    await dropByPattern('v1:pipelines:*');
 });
 
 afterEach(async () => {
@@ -266,30 +264,30 @@ describe('Pipelines lists in read mode', () => {
         }
     });
 
-    it('shares cache data across pipeline reads and refreshes it after changes', async () => {
+    it('caches pipeline reads per access and drops them after changes', async () => {
         const writer = await signin('pipeline cache writer', 'WRITE');
         const reader = await signin('pipeline cache reader', 'READ');
         const { blueprint, project, repeating } = await scheduleFor('cached pipeline', reader.employee.id);
         const hidden = await scheduleFor('cached hidden pipeline', writer.employee.id);
 
         await writer.call('GET', '/blueprints/list');
-        const blueprintRevision = await redis.get(BLUEPRINTS_LIST_REVISION_KEY);
-        expect(await redis.exists(`${BLUEPRINTS_LIST_KEY}:${blueprintRevision}`)).toBe(1);
+        const blueprintsKey = PIPELINE_LIST_KEY('blueprints', 'list', true, writer.employee.id);
+        expect(await redis.exists(blueprintsKey)).toBe(1);
         const blueprints = await listed(await reader.call('GET', '/blueprints/search?q=cached'), 'blueprints');
         expect(ids(blueprints)).toEqual([blueprint.id]);
 
         const projects = await listed(await reader.call('GET', '/projects/list'), 'projects');
-        const projectRevision = (await redis.get(PROJECT_LIST_REVISION_KEY))!;
-        expect(await redis.exists(PROJECT_LIST_KEY(projectRevision))).toBe(1);
+        const projectsKey = PIPELINE_LIST_KEY('projects', 'list', false, reader.employee.id);
+        expect(await redis.exists(projectsKey)).toBe(1);
         expect(ids(projects)).toEqual([project.id]);
         expect(ids(await listed(await reader.call('GET', '/projects/search?q=cached'), 'projects'))).toEqual([
             project.id,
         ]);
-        expect(await redis.get(PROJECT_LIST_REVISION_KEY)).toBe(projectRevision);
+        expect(await redis.exists(projectsKey)).toBe(1);
 
         await writer.call('GET', '/repeating/list');
-        const repeatingRevision = await redis.get(REPEATING_LIST_REVISION_KEY);
-        expect(await redis.exists(`${REPEATING_LIST_KEY}:${repeatingRevision}:${blueprintRevision}`)).toBe(1);
+        const repeatingKey = PIPELINE_LIST_KEY('repeating', 'list', true, writer.employee.id);
+        expect(await redis.exists(repeatingKey)).toBe(1);
         const schedules = await listed(await reader.call('GET', '/repeating/search?q=schedule'), 'repeating');
         expect(ids(schedules)).toEqual([repeating.id]);
         expect(ids(schedules)).not.toContain(hidden.repeating.id);
@@ -302,9 +300,7 @@ describe('Pipelines lists in read mode', () => {
                 })
             ).status,
         ).toBe(200);
-        expect(await redis.get(BLUEPRINTS_LIST_REVISION_KEY)).toBeNull();
-        expect(await redis.get(REPEATING_LIST_REVISION_KEY)).toBeNull();
-        expect(await redis.get(PROJECT_LIST_REVISION_KEY)).toBeNull();
+        expect(await redis.exists(blueprintsKey, repeatingKey, projectsKey)).toBe(0);
         expect(emitToUsers).toHaveBeenCalledWith(
             expect.arrayContaining([reader.employee.id, writer.employee.id]),
             'pipelines:blueprint:modify',

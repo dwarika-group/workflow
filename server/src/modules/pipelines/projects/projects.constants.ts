@@ -1,9 +1,6 @@
-import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
+import { PAGE_SIZE } from 'config/cache.config';
 
-export const PROJECT_LIST_REVISION_KEY = 'pipelines:projects:list:revision:v4';
-export const PROJECT_LIST_KEY = (revision: string): string => `pipelines:projects:list:forms:${revision}`;
-
-export { REDIS_TTL, PAGE_SIZE };
+export { PAGE_SIZE };
 
 export const PROJECT_SELECT = {
     id: true,

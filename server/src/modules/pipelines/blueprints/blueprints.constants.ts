@@ -1,4 +1,3 @@
-import { REDIS_TTL } from 'config/cache.config';
 import { INDEPENDENT_FORM_ROWS_SELECT, SETTING_ROWS_SELECT } from 'util/settings.util';
 import { STEP_RECORD_SELECT } from 'util/stepRecord.util';
 
@@ -27,11 +26,6 @@ export const UTILITY_STEP_FIXED_FIELDS = {
     setting_no_action: 'STOP',
     setting_skip_action: 'CONTINUE_NEXT',
 } as const;
-
-export const BLUEPRINTS_LIST_KEY = 'pipelines:blueprints:list:v6';
-export const BLUEPRINTS_LIST_REVISION_KEY = 'pipelines:blueprints:list:revision';
-
-export { REDIS_TTL };
 
 export const STEP_SELECT = {
     id: true,

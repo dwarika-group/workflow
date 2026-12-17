@@ -1,8 +1,11 @@
-import { BLUEPRINTS_LIST_REVISION_KEY } from 'modules/pipelines/blueprints/blueprints.constants';
-import { redisRecord } from 'config/redisRecord.config';
-import { redis, jitter, singleFlight, getCacheRevision, REDIS_TTL } from 'config/cache.config';
 import { findRepeatingSearchIds } from 'modules/pipelines/pipelines.search';
-import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
+import {
+    invalidatePipelineCaches,
+    loadPipelineList,
+    paginatePipelineRows,
+    searchPipelineRows,
+    type PipelineOrder,
+} from 'modules/pipelines/pipelines.list';
 import { spawnRow, shapeNewRow } from 'modules/chainlists/timeline/timeline.service';
 import { refreshPublicForms } from 'modules/chainlists/chainlists.service';
 import { err } from 'util/errors.util';
@@ -29,24 +32,9 @@ import {
 } from './repeating.model';
 import { shapeRepeating } from './repeating.view';
 import { canReadPipelineRecord } from '../pipelines.access';
-import { REPEATING_LIST_KEY, REPEATING_LIST_REVISION_KEY } from './repeating.constants';
-
-const loadRepeating = async (): Promise<ShapedRepeating[]> => {
-    const revision = await getCacheRevision(REPEATING_LIST_REVISION_KEY);
-    const blueprintRevision = await getCacheRevision(BLUEPRINTS_LIST_REVISION_KEY);
-    const key = `${REPEATING_LIST_KEY}:${revision}:${blueprintRevision}`;
-    const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as ShapedRepeating[];
-
-    return singleFlight(key, async () => {
-        const repeating = (await findRepeating()).map(shapeRepeating);
-        await redisRecord.set(key, repeating, jitter(REDIS_TTL));
-        return repeating;
-    });
-};
 
 const visibleRepeating = async (isWrite: boolean, employeeId: string | null): Promise<ShapedRepeating[]> => {
-    const rows = await loadRepeating();
+    const rows = (await findRepeating()).map(shapeRepeating);
     return rows.filter((row) => canReadPipelineRecord(isWrite, employeeId, row.doer_ids));
 };
 
@@ -56,7 +44,9 @@ export const fetchRepeating = async (
     employeeId: string | null = null,
     order: PipelineOrder = 'NEWEST',
 ): Promise<RepeatingListResult> => {
-    const rows = await visibleRepeating(isWrite, employeeId);
+    const rows = await loadPipelineList('repeating', 'list', isWrite, employeeId, () =>
+        visibleRepeating(isWrite, employeeId),
+    );
     const { items, pagination } = paginatePipelineRows(rows, page, order);
     return { repeating: items, pagination };
 };
@@ -65,8 +55,7 @@ export const verifyRepeatingLimit = async (
     projectId: string,
     frequency: RepeatingRow['frequency'],
 ): Promise<RepeatingLimitResult> => {
-    const repeating = await loadRepeating();
-    return { limit_reached: repeating.some((row) => row.project.id === projectId && row.frequency === frequency) };
+    return { limit_reached: (await countRepeating(projectId, frequency)) >= 1 };
 };
 
 export const queryRepeating = async (
@@ -77,7 +66,7 @@ export const queryRepeating = async (
     employeeId: string | null,
 ): Promise<RepeatingListResult> => {
     const { items, pagination } = await searchPipelineRows({
-        revisionKeys: [REPEATING_LIST_REVISION_KEY, BLUEPRINTS_LIST_REVISION_KEY],
+        submodule: 'repeating',
         isWrite,
         employeeId,
         q,
@@ -121,7 +110,7 @@ export const scheduleRepeating = async ({
     }
 
     const repeating = await createRepeating({ blueprint_id, project_id, name, frequency, starts_at });
-    await redis.del(REPEATING_LIST_REVISION_KEY);
+    await invalidatePipelineCaches('repeating');
 
     const dueDates = getDueDates(repeating.starts_at, repeating.frequency, null, { preserveTime: true });
     const rowEvents = [];
@@ -144,7 +133,7 @@ export const scheduleRepeating = async ({
 export const endRepeating = async (id: string): Promise<ShapedRepeating | null> => {
     const repeating = await findRepeatingForDiscontinue(id);
     if (!repeating || (await deleteRepeating(id)).count === 0) return null;
-    await redis.del(REPEATING_LIST_REVISION_KEY);
+    await invalidatePipelineCaches('repeating');
     return shapeRepeating(repeating);
 };
 

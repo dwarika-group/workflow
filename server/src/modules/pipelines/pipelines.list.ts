@@ -1,9 +1,8 @@
-import { getCacheRevision } from 'config/cache.config';
 import { dropCachedPattern, readCached } from 'util/cacheBuild.util';
 import { searchKeywords } from 'util/searchMatch';
 import { paginateRows } from 'util/list.util';
 import { sortPipelineNames } from 'util/pipelineSearch';
-import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
+import { encodeSearchCacheTerm } from 'util/search.util';
 
 export type PipelineOrder = 'NEWEST' | 'OLDEST';
 
@@ -21,10 +20,45 @@ export function sortPipelineRows<T extends Row>(rows: readonly T[], order: Pipel
 export const paginatePipelineRows = <T extends Row>(rows: T[], page: number, order: PipelineOrder, byName = false) =>
     paginateRows(byName ? sortPipelineNames(rows, order) : sortPipelineRows(rows, order), page, (row) => row);
 
-export const invalidatePipelineSearches = (): Promise<void> => dropCachedPattern('pipelines:search:*');
+type PipelineSubmodule = 'blueprints' | 'projects' | 'repeating';
+
+const accessScope = (isWrite: boolean, employeeId: string | null) => (isWrite ? 'write' : `read:${employeeId}`);
+
+export const PIPELINE_LIST_KEY = (
+    submodule: PipelineSubmodule,
+    route: 'list' | 'options',
+    isWrite: boolean,
+    employeeId: string | null,
+): string => `v1:pipelines:${submodule}:${route}:${accessScope(isWrite, employeeId)}`;
+
+export const PIPELINE_SEARCH_KEY = (
+    submodule: PipelineSubmodule,
+    isWrite: boolean,
+    employeeId: string | null,
+    terms: readonly string[],
+): string =>
+    `v1:pipelines:${submodule}:search:${accessScope(isWrite, employeeId)}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+
+export const loadPipelineList = <T>(
+    submodule: PipelineSubmodule,
+    route: 'list' | 'options',
+    isWrite: boolean,
+    employeeId: string | null,
+    load: () => Promise<T[]>,
+): Promise<T[]> => readCached(PIPELINE_LIST_KEY(submodule, route, isWrite, employeeId), load);
+
+export const invalidatePipelineCaches = async (submodule: PipelineSubmodule): Promise<void> => {
+    await dropCachedPattern(`v1:pipelines:${submodule}:*`);
+};
+
+export const invalidatePipelineSearchesOf = async (submodule: PipelineSubmodule): Promise<void> => {
+    await dropCachedPattern(`v1:pipelines:${submodule}:search:*`);
+};
+
+export const invalidatePipelineSearches = (): Promise<void> => dropCachedPattern('v1:pipelines:*:search:*');
 
 export async function searchPipelineRows<T extends Row>({
-    revisionKeys,
+    submodule,
     isWrite,
     employeeId,
     q,
@@ -32,13 +66,9 @@ export async function searchPipelineRows<T extends Row>({
     page,
     load,
     findIds,
-    cacheNamespace = 'pipelines',
-    scopeByEmployee = false,
     byName = false,
 }: {
-    revisionKeys: string[];
-    cacheNamespace?: string;
-    scopeByEmployee?: boolean;
+    submodule: PipelineSubmodule;
     byName?: boolean;
     isWrite: boolean;
     employeeId: string | null;
@@ -51,11 +81,7 @@ export async function searchPipelineRows<T extends Row>({
     const terms = searchKeywords(q);
     if (!terms.length) return paginatePipelineRows<T>([], page, order);
 
-    const revisions = await Promise.all(revisionKeys.map((key) => getCacheRevision(key)));
-    const role = isWrite ? 'write' : 'read';
-    const scope = !isWrite || scopeByEmployee ? `${role}:${employeeId}` : role;
-    const key = `${cacheNamespace}:search:${SEARCH_CACHE_VERSION}:${revisionKeys[0]}:${scope}:${revisions.join(':')}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
-    const rows = await readCached(key, async () => {
+    const rows = await readCached(PIPELINE_SEARCH_KEY(submodule, isWrite, employeeId, terms), async () => {
         const rows = await load();
         const matchedIds = await findIds(rows, terms);
         return rows.filter(({ id }) => matchedIds.has(id));

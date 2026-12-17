@@ -7,26 +7,22 @@ import {
     invalidateWorkspace,
     invalidateWorkspaceTasks,
 } from 'modules/chainlists/chainlists.cache';
-import { redisRecord } from 'config/redisRecord.config';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { findBlueprintSearchIds } from 'modules/pipelines/pipelines.search';
-import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
 import {
-    REDIS_TTL,
-    MAX_BLUEPRINTS,
-    MAX_STEPS_PER_BLUEPRINT,
-    BLUEPRINTS_LIST_KEY,
-    BLUEPRINTS_LIST_REVISION_KEY,
-    UTILITY_STEP_FIXED_FIELDS,
-} from './blueprints.constants';
-import { PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
+    invalidatePipelineCaches,
+    invalidatePipelineSearchesOf,
+    loadPipelineList,
+    paginatePipelineRows,
+    searchPipelineRows,
+    type PipelineOrder,
+} from 'modules/pipelines/pipelines.list';
+import { MAX_BLUEPRINTS, MAX_STEPS_PER_BLUEPRINT, UTILITY_STEP_FIXED_FIELDS } from './blueprints.constants';
 import { findProjectsByIds } from 'modules/pipelines/projects/projects.model';
 import { findRepeatingByBlueprintId } from 'modules/pipelines/repeating/repeating.model';
 import { shapeRepeating } from 'modules/pipelines/repeating/repeating.view';
 import type { ShapedRepeating } from 'modules/pipelines/repeating/repeating.types';
-import { REPEATING_LIST_REVISION_KEY } from 'modules/pipelines/repeating/repeating.constants';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import type { ShapedProject } from 'modules/pipelines/projects/projects.types';
 import { findByPhones } from 'modules/employees/employees.model';
@@ -155,7 +151,8 @@ const layerDepths = (directedGraph: Map<string, string[]>, roots: string[]): Map
 
 export const invalidateBlueprint = () =>
     Promise.all([
-        redis.del(BLUEPRINTS_LIST_KEY, BLUEPRINTS_LIST_REVISION_KEY),
+        invalidatePipelineCaches('blueprints'),
+        invalidatePipelineCaches('repeating'),
         invalidateChainlistBlueprints(),
         invalidateWorkspace(),
         invalidateAllDisputes(),
@@ -164,7 +161,12 @@ export const invalidateBlueprint = () =>
 const IMPORT_TRANSACTION_OPTIONS = { timeout: 120_000, maxWait: 10_000 };
 
 const invalidateProjectCaches = () =>
-    Promise.all([redis.del(PROJECT_LIST_REVISION_KEY), invalidateChainlistProjects(), invalidateAllDisputes()]);
+    Promise.all([
+        invalidatePipelineCaches('projects'),
+        invalidatePipelineSearchesOf('blueprints'),
+        invalidateChainlistProjects(),
+        invalidateAllDisputes(),
+    ]);
 
 const invalidateWorkspaceCaches = (): Promise<void> => invalidateWorkspace();
 
@@ -308,25 +310,13 @@ const isPositionConflict = (e: unknown): boolean =>
     e.code === 'P2002' &&
     (e.meta?.target as string[] | undefined)?.includes?.('position') === true;
 
-const loadBlueprints = async (): Promise<ShapedBlueprint[]> => {
-    const revision = await getCacheRevision(BLUEPRINTS_LIST_REVISION_KEY);
-    const key = `${BLUEPRINTS_LIST_KEY}:${revision}`;
-    const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as ShapedBlueprint[];
-
-    return singleFlight(key, async () => {
-        const rows = await findBlueprints({}, 'NEWEST');
-        const shaped = rows.map(shapeBlueprint);
-        await redisRecord.set(key, shaped, jitter(REDIS_TTL));
-        return shaped;
-    });
-};
-
 const visibleBlueprints = async (isWrite: boolean, employeeId: string | null) =>
-    filterBlueprintsForAccess(await loadBlueprints(), isWrite, employeeId);
+    filterBlueprintsForAccess((await findBlueprints({}, 'NEWEST')).map(shapeBlueprint), isWrite, employeeId);
 
 export const listBlueprintOptions = async (isWrite: boolean, employeeId: string) => ({
-    blueprints: await visibleBlueprints(isWrite, employeeId),
+    blueprints: await loadPipelineList('blueprints', 'options', isWrite, employeeId, () =>
+        visibleBlueprints(isWrite, employeeId),
+    ),
 });
 
 export const listBlueprints = async (
@@ -335,7 +325,10 @@ export const listBlueprints = async (
     isWrite: boolean,
     employeeId: string,
 ): Promise<BlueprintListResult> => {
-    const { items, pagination } = paginatePipelineRows(await visibleBlueprints(isWrite, employeeId), page, order, true);
+    const blueprints = await loadPipelineList('blueprints', 'list', isWrite, employeeId, () =>
+        visibleBlueprints(isWrite, employeeId),
+    );
+    const { items, pagination } = paginatePipelineRows(blueprints, page, order, true);
     return { blueprints: items, pagination };
 };
 
@@ -348,7 +341,7 @@ export const searchBlueprints = async (
 ): Promise<BlueprintSearchResult> => {
     const { items, pagination } = await searchPipelineRows({
         byName: true,
-        revisionKeys: [BLUEPRINTS_LIST_REVISION_KEY, PROJECT_LIST_REVISION_KEY],
+        submodule: 'blueprints',
         isWrite,
         employeeId,
         q,
@@ -676,7 +669,7 @@ export const update = async (
     if (!existing) throw err('Blueprint could not be found.', 404);
 
     const blueprint = await updateBlueprint(id, { name, description });
-    await redis.del(REPEATING_LIST_REVISION_KEY);
+    await invalidatePipelineCaches('repeating');
     const taskIds = await findTaskIdsByBlueprint(id);
     await Promise.all([
         invalidateBlueprint(),

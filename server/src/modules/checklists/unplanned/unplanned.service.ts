@@ -1,5 +1,4 @@
-import { UNPLANNED_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
-import { fetchFilteredTaskList, searchChecklistTasks } from 'modules/checklists/checklists.cache';
+import { fetchChecklistList, searchChecklistTasks } from 'modules/checklists/checklists.cache';
 import { findUnplannedTaskIds } from './unplanned.model';
 import { shapeUnplanned } from './unplanned.view';
 import type { UnplannedListResult, UnplannedSearchResult, SearchQuery } from './unplanned.types';
@@ -9,8 +8,9 @@ export const fetchUnplanned = (
     page = 1,
     order: SearchQuery['order'] = 'OLDEST',
 ): Promise<UnplannedListResult> =>
-    fetchFilteredTaskList(
-        UNPLANNED_LIST_REVISION_KEY(employeeId),
+    fetchChecklistList(
+        'unplanned',
+        employeeId,
         page,
         order,
         () => findUnplannedTaskIds(employeeId, order),

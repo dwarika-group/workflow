@@ -1,10 +1,9 @@
 import { toZonedUTCDay } from 'util/timezone.util';
-import { redis } from 'config/cache.config';
 import { err } from 'util/errors.util';
-import { UNPLANNED_LIST_REVISION_KEY, DELEGATED_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
 import {
-    fetchFilteredTaskList,
+    fetchChecklistList,
     searchChecklistTasks,
+    invalidateChecklistList,
     invalidateChecklistTasks,
     invalidateEmployeeChecklistSearch,
     refreshTaskCache,
@@ -14,7 +13,6 @@ import { findDelegatedTaskIds } from './delegated.model';
 import { shapeDelegated } from './delegated.view';
 import { shapeUnplanned } from 'modules/checklists/unplanned/unplanned.view';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
-import { REMINDER_CHECKLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { notifyChecklistTasks } from 'modules/checklists/checklists.notify';
 import type {
     DelegatedListResult,
@@ -29,8 +27,9 @@ export const fetchDelegated = (
     page = 1,
     order: SearchQuery['order'] = 'OLDEST',
 ): Promise<DelegatedListResult> =>
-    fetchFilteredTaskList(
-        DELEGATED_LIST_REVISION_KEY(employeeId),
+    fetchChecklistList(
+        'delegated',
+        employeeId,
         page,
         order,
         () => findDelegatedTaskIds(employeeId, order),
@@ -63,13 +62,12 @@ export const verifyTask = async (id: string, employeeId: string): Promise<Verify
     if (count === 0) throw err('Task is already verified.', 409);
 
     await Promise.all([
-        redis.del(DELEGATED_LIST_REVISION_KEY(employeeId)),
-        redis.del(UNPLANNED_LIST_REVISION_KEY(task.doer_id)),
+        invalidateChecklistList('delegated', employeeId),
+        invalidateChecklistList('unplanned', task.doer_id),
         invalidateChecklistTasks([id]),
         invalidateEmployeeChecklistSearch(employeeId),
         invalidateEmployeeChecklistSearch(task.doer_id),
         invalidateAnalyze(task.doer_id),
-        redis.del(REMINDER_CHECKLIST_TASKS_REVISION(task.doer_id)),
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
@@ -104,12 +102,11 @@ export const requestRevision = async (
     if (count === 0) throw err('Task no longer awaits verification.', 409);
 
     await Promise.all([
-        redis.del(UNPLANNED_LIST_REVISION_KEY(task.doer_id)),
+        invalidateChecklistList('unplanned', task.doer_id),
         invalidateChecklistTasks([id]),
         invalidateEmployeeChecklistSearch(task.doer_id),
         invalidateEmployeeChecklistSearch(employeeId),
         invalidateAnalyze(task.doer_id),
-        redis.del(REMINDER_CHECKLIST_TASKS_REVISION(task.doer_id)),
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 

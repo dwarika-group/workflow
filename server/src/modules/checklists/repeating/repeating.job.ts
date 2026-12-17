@@ -1,10 +1,11 @@
 import { prisma } from 'config/database.config';
-import { redis } from 'config/cache.config';
 import { emitChecklistEvent } from 'modules/checklists/checklists.socket';
-import { REPEATING_LIST_REVISION_KEY } from 'modules/checklists/checklists.constants';
-import { invalidateEmployeeChecklistSearch, refreshTaskCache } from 'modules/checklists/checklists.cache';
+import {
+    invalidateChecklistList,
+    invalidateEmployeeChecklistSearch,
+    refreshTaskCache,
+} from 'modules/checklists/checklists.cache';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
-import { REMINDER_CHECKLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import logger from 'util/logger.util';
 import { scheduleDailyAtMidnight } from 'job/manager.job';
 import { createCalendar } from 'util/office.util';
@@ -85,10 +86,9 @@ export const run = async (): Promise<void> => {
 
             const { task, remarks } = result;
             await Promise.all([
-                redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id)),
+                invalidateChecklistList('repeating', rule.doer_id),
                 invalidateEmployeeChecklistSearch(rule.doer_id),
                 invalidateAnalyze(rule.doer_id),
-                redis.del(REMINDER_CHECKLIST_TASKS_REVISION(rule.doer_id)),
             ]);
             await refreshTaskCache(task.id);
             await emitChecklistEvent(rule.doer_id, rule.doer_id, 'checklists:create', {

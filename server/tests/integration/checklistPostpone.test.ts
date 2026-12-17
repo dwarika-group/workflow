@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from 'config/database.config';
-import { redis } from 'config/cache.config';
 import { redisRecord } from 'config/redisRecord.config';
-import { TASK_CACHE_KEY, TASK_REVISION_KEY } from 'modules/checklists/checklists.constants';
+import { TASK_ITEM_KEY } from 'modules/checklists/checklists.constants';
 import { fetchUnplanned, searchUnplanned } from 'modules/checklists/unplanned/unplanned.service';
 import { postponeTask, updateTaskRemarks, withdrawTask } from 'modules/checklists/checklists.service';
 import { iRemarks, iRevision } from 'modules/checklists/checklists.validation';
@@ -98,7 +97,7 @@ describe('postponing a checklist task', () => {
         const search = () => searchUnplanned(doer.id, 'postponement');
         expect((await search()).tasks[0]).not.toHaveProperty('remarks');
         await updateTaskRemarks(id, doer.id, 'Doer note');
-        const cached = await redisRecord.get(TASK_CACHE_KEY(id, await redis.get(TASK_REVISION_KEY(id))));
+        const cached = await redisRecord.get(TASK_ITEM_KEY(id));
         expect(JSON.parse(cached ?? 'null')).toMatchObject({ remarks: 'Doer note' });
         expect((await search()).tasks[0]?.remarks).toBe('Doer note');
         expect((await fetchUnplanned(doer.id)).tasks[0]?.remarks).toBe('Doer note');

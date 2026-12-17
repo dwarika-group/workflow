@@ -1,15 +1,10 @@
-import { redisRecord } from 'config/redisRecord.config';
-import { getCacheRevision, redis, jitter, singleFlight } from 'config/cache.config';
+import { readCached, dropCached } from 'util/cacheBuild.util';
 import { err } from 'util/errors.util';
+import { BLUEPRINT_LIST_KEY } from './repeating.constants';
 import {
-    REDIS_TTL,
-    REPEATING_LIST_REVISION_KEY,
-    UNPLANNED_LIST_REVISION_KEY,
-} from 'modules/checklists/checklists.constants';
-import { BLUEPRINT_LIST_KEY, BLUEPRINT_LIST_REVISION_KEY, BLUEPRINT_RULE_KEY } from './repeating.constants';
-import {
-    fetchFilteredTaskList,
+    fetchChecklistList,
     searchChecklistTasks,
+    invalidateChecklistList,
     invalidateEmployeeChecklistSearch,
     invalidateChecklistTasks,
 } from 'modules/checklists/checklists.cache';
@@ -23,7 +18,6 @@ import {
 import { shapeBlueprint, shapeRepeatingTask } from './repeating.view';
 import { lockChecklistDoer, runTransaction } from 'modules/checklists/checklists.model';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
-import { REMINDER_CHECKLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import type {
     RepeatingListResult,
     RepeatingSearchResult,
@@ -37,8 +31,9 @@ export const fetchRepeating = (
     page = 1,
     order: SearchQuery['order'] = 'OLDEST',
 ): Promise<RepeatingListResult> =>
-    fetchFilteredTaskList(
-        REPEATING_LIST_REVISION_KEY(employeeId),
+    fetchChecklistList(
+        'repeating',
+        employeeId,
         page,
         order,
         () => findRepeatingTaskIds(employeeId, order),
@@ -63,10 +58,7 @@ export const updateRepeatingRemarks = async (id: string, employeeId: string, rem
         await updateBlueprintRemarks(id, remarks, tx);
     });
 
-    await Promise.all([
-        redis.del(BLUEPRINT_RULE_KEY(id), BLUEPRINT_LIST_REVISION_KEY(employeeId)),
-        invalidateEmployeeChecklistSearch(employeeId),
-    ]);
+    await Promise.all([dropCached([BLUEPRINT_LIST_KEY(employeeId)]), invalidateEmployeeChecklistSearch(employeeId)]);
 };
 
 export const endRepeating = async (id: string, employeeId: string): Promise<DiscontinueResult | null> => {
@@ -83,30 +75,22 @@ export const endRepeating = async (id: string, employeeId: string): Promise<Disc
     const { rule, taskIds } = result;
     await invalidateChecklistTasks(taskIds);
     await Promise.all([
-        redis.del(REPEATING_LIST_REVISION_KEY(rule.doer_id), UNPLANNED_LIST_REVISION_KEY(rule.doer_id)),
-        redis.del(BLUEPRINT_LIST_REVISION_KEY(rule.doer_id)),
-        redis.del(BLUEPRINT_RULE_KEY(rule.id)),
+        invalidateChecklistList('repeating', rule.doer_id),
+        invalidateChecklistList('unplanned', rule.doer_id),
+        dropCached([BLUEPRINT_LIST_KEY(rule.doer_id)]),
         invalidateEmployeeChecklistSearch(rule.doer_id),
         invalidateAnalyze(rule.doer_id),
-        redis.del(REMINDER_CHECKLIST_TASKS_REVISION(rule.doer_id)),
     ]);
 
     return { repeating_id: rule.id, doer_id: rule.doer_id };
 };
 
-export const fetchBlueprintOptions = async (employeeId: string): Promise<BlueprintListResult> => {
-    const revision = await getCacheRevision(BLUEPRINT_LIST_REVISION_KEY(employeeId));
-    const cacheKey = BLUEPRINT_LIST_KEY(employeeId, revision);
-    const cached = await redisRecord.get(cacheKey);
-    if (cached) return JSON.parse(cached) as BlueprintListResult;
-
-    return singleFlight(cacheKey, async () => {
+export const fetchBlueprintOptions = (employeeId: string): Promise<BlueprintListResult> =>
+    readCached(BLUEPRINT_LIST_KEY(employeeId), async () => {
         const result: BlueprintListResult = {};
         for (const row of await findActiveBlueprints(employeeId)) {
             const rule = shapeBlueprint(row);
             (result[rule.frequency] ??= []).push(rule);
         }
-        await redisRecord.set(cacheKey, result, jitter(REDIS_TTL));
         return result;
     });
-};

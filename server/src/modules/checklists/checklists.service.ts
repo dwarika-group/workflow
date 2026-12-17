@@ -1,6 +1,5 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { redis } from 'config/cache.config';
 import { notifyChecklistTasks } from './checklists.notify';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import {
@@ -11,13 +10,8 @@ import {
     toZonedUTCDay,
 } from 'util/timezone.util';
 import { err } from 'util/errors.util';
-import {
-    UNPLANNED_LIST_REVISION_KEY,
-    DELEGATED_LIST_REVISION_KEY,
-    REPEATING_LIST_REVISION_KEY,
-} from './checklists.constants';
-import { REMINDER_CHECKLIST_TASKS_REVISION } from './reminder.constants';
-import { BLUEPRINT_LIST_REVISION_KEY } from './repeating/repeating.constants';
+import { BLUEPRINT_LIST_KEY } from './repeating/repeating.constants';
+import { dropCached } from 'util/cacheBuild.util';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import {
     runTransaction,
@@ -30,7 +24,12 @@ import {
     deleteTask,
     createSingleTask,
 } from './checklists.model';
-import { invalidateChecklistTasks, invalidateEmployeeChecklistSearch, refreshTaskCache } from './checklists.cache';
+import {
+    invalidateChecklistList,
+    invalidateChecklistTasks,
+    invalidateEmployeeChecklistSearch,
+    refreshTaskCache,
+} from './checklists.cache';
 import { shapeCreatedTask } from './checklists.view';
 import {
     countActiveBlueprints,
@@ -231,7 +230,6 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
     const delegatedIds = new Set<string>();
     const employeeIds = new Set<string>();
     const analyzeEmployeeIds = new Set<string>();
-    const reminderDoerIds = new Set<string>();
 
     for (const r of results) {
         if (r.type === 'recurring') {
@@ -247,19 +245,16 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
         }
         if (r.analyzeDoerId) {
             analyzeEmployeeIds.add(r.analyzeDoerId);
-            reminderDoerIds.add(r.analyzeDoerId);
         }
     }
 
     await Promise.all([
-        ...[...repeatingIds].map((id) => redis.del(REPEATING_LIST_REVISION_KEY(id), BLUEPRINT_LIST_REVISION_KEY(id))),
-        ...[...unplannedIds].map((id) => redis.del(UNPLANNED_LIST_REVISION_KEY(id))),
-        ...[...delegatedIds].map((id) => redis.del(DELEGATED_LIST_REVISION_KEY(id))),
+        ...[...repeatingIds].map((id) => invalidateChecklistList('repeating', id)),
+        dropCached([...repeatingIds].map(BLUEPRINT_LIST_KEY)),
+        ...[...unplannedIds].map((id) => invalidateChecklistList('unplanned', id)),
+        ...[...delegatedIds].map((id) => invalidateChecklistList('delegated', id)),
         ...[...employeeIds].map((id) => invalidateEmployeeChecklistSearch(id)),
         ...[...analyzeEmployeeIds].map((id) => invalidateAnalyze(id)),
-        reminderDoerIds.size > 0
-            ? redis.del(...[...reminderDoerIds].map(REMINDER_CHECKLIST_TASKS_REVISION))
-            : Promise.resolve(),
     ]);
 
     await notifyChecklistTasks(
@@ -291,13 +286,12 @@ export const completeTask = async (id: string, employeeId: string): Promise<Comp
     if (count === 0) throw err('Task has already been resolved.', 409);
 
     await Promise.all([
-        redis.del(UNPLANNED_LIST_REVISION_KEY(employeeId)),
-        ...(task.repeating_id ? [redis.del(REPEATING_LIST_REVISION_KEY(employeeId))] : []),
+        invalidateChecklistList('unplanned', employeeId),
+        ...(task.repeating_id ? [invalidateChecklistList('repeating', employeeId)] : []),
         invalidateChecklistTasks([id]),
         invalidateEmployeeChecklistSearch(employeeId),
         ...(task.assigner_id !== employeeId ? [invalidateEmployeeChecklistSearch(task.assigner_id)] : []),
         invalidateAnalyze(employeeId),
-        redis.del(REMINDER_CHECKLIST_TASKS_REVISION(employeeId)),
         ...(!isSelf ? [invalidateAnalyze(task.assigner_id)] : []),
     ]);
 
@@ -311,14 +305,13 @@ const dropAssignedTaskCaches = (
     id: string,
 ) =>
     Promise.all([
-        redis.del(UNPLANNED_LIST_REVISION_KEY(task.doer_id)),
-        redis.del(DELEGATED_LIST_REVISION_KEY(employeeId)),
-        ...(task.repeating_id ? [redis.del(REPEATING_LIST_REVISION_KEY(task.doer_id))] : []),
+        invalidateChecklistList('unplanned', task.doer_id),
+        invalidateChecklistList('delegated', employeeId),
+        ...(task.repeating_id ? [invalidateChecklistList('repeating', task.doer_id)] : []),
         invalidateChecklistTasks([id]),
         invalidateEmployeeChecklistSearch(task.doer_id),
         invalidateEmployeeChecklistSearch(employeeId),
         invalidateAnalyze(task.doer_id),
-        redis.del(REMINDER_CHECKLIST_TASKS_REVISION(task.doer_id)),
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 

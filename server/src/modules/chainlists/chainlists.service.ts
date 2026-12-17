@@ -6,7 +6,6 @@ import { locationResponseColumns, validLocationResponse } from 'util/formLocatio
 import { formResponseLimitMessage } from './formResponseLimits';
 import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
-import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
@@ -179,12 +178,6 @@ interface RawCascadeResult {
     modifiedRow: NewRowEvent | null;
 }
 
-const invalidatePurgedReminderCounts = async (action: CascadeContext['yesAction']): Promise<void> => {
-    if (action === 'PREVIOUS_PURGE' || action === 'RESTART_PURGE') {
-        await redis.del(REMINDER_CHAINLIST_REVISION);
-    }
-};
-
 const finalizeCascadeResult = async (
     projectId: string,
     { tasks, notifications, newRows, modifiedRow }: RawCascadeResult,
@@ -210,9 +203,6 @@ const finalizeCascadeResult = async (
     const affectedDoerIds = [...new Set([...analyzeEmployeeIds, ...previousDoerIds])];
     await Promise.all([
         ...affectedDoerIds.map(invalidateAnalyze),
-        affectedDoerIds.length > 0
-            ? redis.del(...affectedDoerIds.map(REMINDER_CHAINLIST_TASKS_REVISION))
-            : Promise.resolve(),
         invalidateWorkspaceCaches(analyzeCandidates.map((t) => t.blueprint_id)),
         broadcastNewWorkspaceTasks(newlyPlannedTaskIds),
         analyzeCandidates.length > 0
@@ -763,9 +753,6 @@ export const resolveTaskSubmission = async (
             : undefined;
     });
 
-    const action = resolution === 'COMPLETED' ? ctx.yesAction : ctx.noAction;
-    if (!ctx.stepAsyncMode) await invalidatePurgedReminderCounts(action);
-
     return finalizeCascadeResult(existing.project_id, cascadeResult);
 };
 
@@ -816,9 +803,6 @@ export const assignTaskDoer = async (
         serialNumber: existing.row.serial_number,
     };
     const cascadeResult = await resolveTaskDoerChoice(taskId, doerChoice, ctx, existing);
-    if (doerChoice.choice === 'SKIP' && !existing.step.setting_async_mode) {
-        await invalidatePurgedReminderCounts(existing.step.setting_skip_action);
-    }
 
     const { previousDoerId, wasAssigned } = cascadeResult;
     const previousDoerIds = !wasAssigned

@@ -1,6 +1,5 @@
 import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
-import { REMINDER_CALENDAR_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, REDIS_TTL } from 'config/cache.config';
 import { toZonedUTCDay, toZonedDateKey } from 'util/timezone.util';
 
@@ -157,9 +156,8 @@ export const isHolidayOrWeekClosed = async (date: Date): Promise<{ closed: boole
     return { closed: false, reason: null };
 };
 
-export const invalidateOffice = (): Promise<number> => redis.del(OFFICE_KEY, REMINDER_CALENDAR_REVISION);
-export const invalidateLeave = (employeeId: string): Promise<number> =>
-    redis.del(LEAVE_KEY(employeeId), REMINDER_CALENDAR_REVISION);
+export const invalidateOffice = (): Promise<number> => redis.del(OFFICE_KEY);
+export const invalidateLeave = (employeeId: string): Promise<number> => redis.del(LEAVE_KEY(employeeId));
 export const invalidateSchedule = (employeeId: string): Promise<number> => redis.del(SCHEDULE_KEY(employeeId));
 
 export interface HalfDays {

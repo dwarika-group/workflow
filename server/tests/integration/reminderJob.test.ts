@@ -1,15 +1,8 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { redis } from 'config/cache.config';
-import {
-    REMINDER_CHAINLIST_TASKS_REVISION,
-    REMINDER_CHECKLIST_TASKS_REVISION,
-    REMINDER_EMPLOYEES_REVISION,
-} from 'modules/checklists/reminder.constants';
 import { completeTask, createTasks } from 'modules/checklists/checklists.service';
-import { loadPendingReminderCount } from 'modules/checklists/reminder.cache';
+import { loadPendingReminderCount } from 'modules/checklists/reminder.model';
 import { resolveTaskSubmission } from 'modules/chainlists/chainlists.service';
 import { updateProject } from 'modules/pipelines/projects/projects.service';
-import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { notifyDoers } from 'modules/chainlists/timeline/timeline.notify';
 import { prisma } from 'config/database.config';
 import { buildReminderMessage, isReminderHour, nextReminderAt, run } from 'modules/checklists/reminder.job';
@@ -48,7 +41,6 @@ let checklistTaskIds: string[] = [];
 
 beforeEach(async () => {
     vi.setSystemTime(atZoned(9, 0));
-    await redis.del(REMINDER_EMPLOYEES_REVISION);
 });
 
 afterEach(async () => {
@@ -295,12 +287,11 @@ describe('task notifications', () => {
         expect(sent.some((item) => item.phone === phone)).toBe(false);
     });
 
-    it('invalidates Chainlist counts after resolving a step or changing project access', async () => {
+    it('counts Chainlist steps after resolving a step or changing project access', async () => {
         const employee = await createEmployee(scope, 'reminder cache access');
         const { project, row } = await giveActiveStep(employee.id, 'reminder cache project');
         await giveChecklistTask(employee.id);
         expect(await loadPendingReminderCount(employee.id)).toBe(2);
-        const checklistRevision = await redis.get(REMINDER_CHECKLIST_TASKS_REVISION(employee.id));
 
         await updateProject(project.id, {
             name: 'Reminder cache project',
@@ -315,19 +306,6 @@ describe('task notifications', () => {
         expect(await loadPendingReminderCount(employee.id)).toBe(2);
         await resolveTaskSubmission(row.tasks[1]!.id, 'COMPLETED', employee.id);
         expect(await loadPendingReminderCount(employee.id)).toBe(1);
-        expect(await redis.get(REMINDER_CHECKLIST_TASKS_REVISION(employee.id))).toBe(checklistRevision);
-    });
-
-    it('preserves both reminder caches when only Performance needs refreshing', async () => {
-        const employee = await createEmployee(scope, 'reminder cache independence');
-        expect(await loadPendingReminderCount(employee.id)).toBe(0);
-        const keys = [REMINDER_CHECKLIST_TASKS_REVISION(employee.id), REMINDER_CHAINLIST_TASKS_REVISION(employee.id)];
-        const revisions = await redis.mget(...keys);
-        expect(revisions.every(Boolean)).toBe(true);
-
-        await invalidateAnalyze(employee.id);
-
-        expect(await redis.mget(...keys)).toEqual(revisions);
     });
 
     it('notifies only the enabled delegated doer and includes the full checklist task name', async () => {

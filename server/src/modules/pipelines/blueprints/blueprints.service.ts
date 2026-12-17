@@ -22,7 +22,6 @@ import { findRepeatingByBlueprintId } from 'modules/pipelines/repeating/repeatin
 import { shapeRepeating } from 'modules/pipelines/repeating/repeating.view';
 import type { ShapedRepeating } from 'modules/pipelines/repeating/repeating.types';
 import { REPEATING_LIST_REVISION_KEY } from 'modules/pipelines/repeating/repeating.constants';
-import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import type { ShapedProject } from 'modules/pipelines/projects/projects.types';
 import { findByPhones } from 'modules/employees/employees.model';
@@ -157,7 +156,6 @@ export const invalidateBlueprint = () =>
             BLUEPRINTS_LIST_REVISION_KEY,
             TIMELINE_BLUEPRINT_REVISION_KEY,
             WORKSPACE_REVISION_KEY,
-            REMINDER_CHAINLIST_REVISION,
         ),
         invalidateAllDisputes(),
     ]);

@@ -23,7 +23,7 @@ import {
 import { BROADCAST_PEOPLE_SEARCH_REVISION } from 'modules/broadcasts/broadcasts.constants';
 import { invalidateLeaveIds } from 'modules/timetables/leaves/leaves.service';
 import { CHECKLIST_PEOPLE_SEARCH_REVISION } from 'modules/checklists/checklists.constants';
-import { REMINDER_EMPLOYEES_REVISION } from 'modules/checklists/reminder.constants';
+import { invalidateChecklistSearches } from 'modules/checklists/checklists.cache';
 import { invalidateSchedule } from 'util/office.util';
 import { invalidateEmployeeSummary } from 'modules/attendance/records/records.service';
 import { invalidateLeaderboardEmployees } from 'modules/performance/leaderboard/leaderboard.service';
@@ -235,12 +235,7 @@ export const createEmployee = async (
             ...(addressCreates.length > 0 ? { addresses: { create: addressCreates } } : {}),
             ...(accountCreates.length > 0 ? { accounts: { create: accountCreates } } : {}),
         } as Prisma.EmployeeUncheckedCreateInput);
-        await Promise.all([
-            invalidateIds(),
-            dropSearchCache(),
-            redis.del(REMINDER_EMPLOYEES_REVISION),
-            invalidateLeaderboardEmployees(),
-        ]);
+        await Promise.all([invalidateIds(), dropSearchCache(), invalidateLeaderboardEmployees()]);
         const shaped = shapeEmployee(employee);
         return {
             employee: shaped,
@@ -357,13 +352,13 @@ export const updateEmployee = async (
                 : []),
             invalidateLeaveIds(),
             invalidateSchedule(id),
-            redis.del(REMINDER_EMPLOYEES_REVISION),
             dropSearchCache(),
             ...(employee.name !== exists.name ||
             employee.designation !== exists.designation ||
             employee.department !== exists.department
                 ? [
                       redis.del(CHECKLIST_PEOPLE_SEARCH_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY),
+                      invalidateChecklistSearches(),
                       invalidatePerformanceSearches(),
                   ]
                 : []),
@@ -396,7 +391,7 @@ export const deactivateEmployee = async (id: string): Promise<void> => {
         revokeAllRefreshTokens(id),
         invalidateUser(id),
         invalidateSchedule(id),
-        redis.del(REMINDER_EMPLOYEES_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY),
+        redis.del(WORKSPACE_DOER_SEARCH_REVISION_KEY),
         invalidateLeaderboardEmployees(),
         dropSearchCache(),
     ]);
@@ -414,7 +409,7 @@ export const restore = async (id: string): Promise<void> => {
         invalidateEmployee(id),
         invalidateUser(id),
         dropSearchCache(),
-        redis.del(REMINDER_EMPLOYEES_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY),
+        redis.del(WORKSPACE_DOER_SEARCH_REVISION_KEY),
         invalidateLeaderboardEmployees(),
     ]);
 };

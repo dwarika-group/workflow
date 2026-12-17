@@ -4,7 +4,6 @@ import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
-import { REMINDER_CHAINLIST_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { findProjectSearchIds } from 'modules/pipelines/pipelines.search';
 import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
@@ -49,10 +48,7 @@ import {
 import { queueChainlistProjectDeletion } from 'util/storage.util';
 
 export const invalidateProject = () =>
-    Promise.all([
-        redis.del(PROJECT_LIST_REVISION_KEY, REMINDER_CHAINLIST_REVISION, WORKSPACE_REVISION_KEY),
-        invalidateAllDisputes(),
-    ]);
+    Promise.all([redis.del(PROJECT_LIST_REVISION_KEY, WORKSPACE_REVISION_KEY), invalidateAllDisputes()]);
 
 export const emitProjectChange = async (action: 'create' | 'modify', project: ShapedProject) => {
     const [pipeline, chainlists, [row]] = await Promise.all([

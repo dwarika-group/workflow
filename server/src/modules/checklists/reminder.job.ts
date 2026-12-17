@@ -1,12 +1,10 @@
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { notificationSubject } from 'util/notificationSubject.util';
-import { cachedNotificationCheck } from 'util/notificationCache.util';
 import logger from 'util/logger.util';
 import { scheduleByDeadline } from 'job/manager.job';
 import { createCalendar, dutyHoursToday, loadHalfDays } from 'util/office.util';
 import { toZonedUTCDay, isWithinWorkingHours, zonedDateParts, fromZonedWallClock } from 'util/timezone.util';
-import { loadPendingReminderCount, loadReminderEmployees } from './reminder.cache';
-import { REMINDER_CALENDAR_REVISION } from './reminder.constants';
+import { loadPendingReminderCount, loadReminderEmployees } from './reminder.model';
 
 const REMINDER_INTERVAL_HOURS = 3;
 const HOUR_MS = 60 * 60 * 1000;
@@ -40,15 +38,7 @@ export const run = async (now = new Date()): Promise<void> => {
         return;
     }
 
-    const { officeHalfDay, halfDayLeaveIds } = await cachedNotificationCheck(
-        `checklists:reminders:calendar:${today.toISOString()}`,
-        [REMINDER_CALENDAR_REVISION],
-        async () => {
-            const halfDays = await loadHalfDays(today);
-            return { officeHalfDay: halfDays.officeHalfDay, halfDayLeaveIds: [...halfDays.halfDayLeaveIds] };
-        },
-    );
-    const halfDays = { officeHalfDay, halfDayLeaveIds: new Set(halfDayLeaveIds) };
+    const halfDays = await loadHalfDays(today);
 
     for (const schedule of employees) {
         try {

@@ -1,8 +1,5 @@
-export const BLUEPRINT_LIST_REVISION_KEY = (employeeId: string): string =>
-    `checklists:blueprints:list:revision:${employeeId}`;
-export const BLUEPRINT_LIST_KEY = (employeeId: string, revision: string): string =>
-    `checklists:blueprints:list:${employeeId}:by-frequency:${revision}`;
-export const BLUEPRINT_RULE_KEY = (id: string): string => `checklists:blueprints:${id}:with-doer`;
+export const BLUEPRINT_LIST_KEY = (employeeId: string): string =>
+    `v1:checklists:repeating:blueprint-list:${employeeId}`;
 
 export const RECURRING_LIST_SELECT = {
     id: true,

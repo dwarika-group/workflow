@@ -1,28 +1,29 @@
-import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
+import { encodeSearchCacheTerm } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
+import type { ChecklistSearchKind } from './checklists.search';
 
-export const UNPLANNED_LIST_REVISION_KEY = (employeeId: string): string =>
-    `checklists:list:unplanned:${employeeId}:revision`;
-export const DELEGATED_LIST_REVISION_KEY = (employeeId: string): string =>
-    `checklists:list:delegated:${employeeId}:revision`;
-export const REPEATING_LIST_REVISION_KEY = (employeeId: string): string =>
-    `checklists:list:repeating:${employeeId}:revision`;
+export const CHECKLIST_LIST_ORDERS = ['NEWEST', 'OLDEST'] as const;
 
-export const TASK_CACHE_KEY = (taskId: string, revision: string | null) =>
-    `checklists:tasks:v9:${taskId}:${revision ?? 'initial'}`;
-export const TASK_REVISION_KEY = (taskId: string) => `checklists:tasks:v9:revision:${taskId}`;
+export const CHECKLIST_LIST_KEY = (kind: ChecklistSearchKind, employeeId: string, order: string): string =>
+    `v1:checklists:${kind}:list:${employeeId}:${order}`;
+
+export const CHECKLIST_SEARCH_KEY = (
+    kind: ChecklistSearchKind,
+    employeeId: string,
+    order: string,
+    today: string,
+    taskId: string | undefined,
+    terms: readonly string[],
+): string =>
+    `v1:checklists:${kind}:search:${employeeId}:${order}:${today}:${taskId ?? 'all'}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+
+export const CHECKLIST_EMPLOYEE_SEARCH_PATTERN = (employeeId: string): string =>
+    `v1:checklists:*:search:${employeeId}:*`;
+export const CHECKLIST_SEARCH_PATTERN = 'v1:checklists:*:search:*';
+
+export const TASK_ITEM_KEY = (taskId: string): string => `v1:checklists:tasks:item:${taskId}`;
 
 export const CHECKLIST_PEOPLE_SEARCH_REVISION = 'checklists:search-people:revision';
-export const SEARCH_IDS_KEY = (
-    employeeId: string,
-    type: string,
-    term: readonly string[],
-    order: string,
-    revision: string,
-    taskId?: string,
-): string =>
-    `checklists:search:${employeeId}:${SEARCH_CACHE_VERSION}:${type}:${order}:${revision}:${taskId ?? 'all'}:${encodeSearchCacheTerm(JSON.stringify(term))}`;
-export const CHECKLIST_TASK_SEARCH_REVISION = (employeeId: string) => `checklists:search:${employeeId}:revision`;
 
 export const SEARCH_TASK_SELECT = {
     id: true,

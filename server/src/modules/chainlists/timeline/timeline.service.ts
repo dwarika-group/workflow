@@ -3,7 +3,6 @@ import {
     WORKSPACE_REVISION_KEY,
 } from 'modules/chainlists/workspace/workspace.constants';
 import { redisRecord } from 'config/redisRecord.config';
-import { REMINDER_CHAINLIST_REVISION, REMINDER_CHAINLIST_TASKS_REVISION } from 'modules/checklists/reminder.constants';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
 import { searchKeywords } from 'util/searchMatch';
 import { findTimelineSearchRows } from './timeline.search';
@@ -189,7 +188,6 @@ export const removeRow = async (
 
     await Promise.all([
         ...affectedEmployees.map(invalidateAnalyze),
-        redis.del(REMINDER_CHAINLIST_REVISION),
         invalidateTimeline(row.project_id),
         queueChainlistFileDeletions(files),
         taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
@@ -450,9 +448,6 @@ export const spawnRow = async (
     const analyzeEmployeeIds = await collectAnalyzeEmployeeIds(analyzeCandidates);
     await Promise.all([
         ...analyzeEmployeeIds.map((id) => invalidateAnalyze(id)),
-        analyzeEmployeeIds.length > 0
-            ? redis.del(...analyzeEmployeeIds.map(REMINDER_CHAINLIST_TASKS_REVISION))
-            : Promise.resolve(),
         invalidateWorkspaceCaches(analyzeCandidates.map((t) => t.blueprint_id)),
     ]);
 

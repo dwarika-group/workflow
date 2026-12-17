@@ -10,8 +10,7 @@ import {
     toZonedUTCDay,
 } from 'util/timezone.util';
 import { err } from 'util/errors.util';
-import { BLUEPRINT_LIST_KEY } from './repeating/repeating.constants';
-import { dropCached } from 'util/cacheBuild.util';
+import { invalidateBlueprintList } from './repeating/repeating.cache';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import {
     runTransaction,
@@ -250,7 +249,7 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
 
     await Promise.all([
         ...[...repeatingIds].map((id) => invalidateChecklistList('repeating', id)),
-        dropCached([...repeatingIds].map(BLUEPRINT_LIST_KEY)),
+        invalidateBlueprintList([...repeatingIds]),
         ...[...unplannedIds].map((id) => invalidateChecklistList('unplanned', id)),
         ...[...delegatedIds].map((id) => invalidateChecklistList('delegated', id)),
         ...[...employeeIds].map((id) => invalidateEmployeeChecklistSearch(id)),

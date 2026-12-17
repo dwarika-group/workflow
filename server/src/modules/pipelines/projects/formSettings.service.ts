@@ -40,7 +40,7 @@ export const setProjectFormSetting = async (
     const { forms } = findProjectForms(project.blueprint_id, blueprints);
     if (!forms.some(({ id }) => id === blueprintId)) throw err('Form could not be found.', 404);
     const updated = await upsertProjectFormSetting(projectId, blueprintId, settings);
-    await invalidateProject();
+    await invalidateProject([projectId]);
     await broadcastPublicFormUpdate(projectId, blueprintId);
     return publicFormSettings(updated);
 };

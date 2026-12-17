@@ -11,8 +11,7 @@ import { findProjectSearchIds } from 'modules/pipelines/pipelines.search';
 import {
     invalidatePipelineCaches,
     invalidatePipelineSearchesOf,
-    loadPipelineList,
-    paginatePipelineRows,
+    listPipelineRows,
     searchPipelineRows,
     type PipelineOrder,
 } from 'modules/pipelines/pipelines.list';
@@ -50,9 +49,9 @@ import {
 } from './projects.model';
 import { queueChainlistProjectDeletion } from 'util/storage.util';
 
-export const invalidateProject = () =>
+export const invalidateProject = (projectIds?: string[]) =>
     Promise.all([
-        invalidatePipelineCaches('projects'),
+        invalidatePipelineCaches('projects', projectIds),
         invalidatePipelineSearchesOf('blueprints'),
         invalidateChainlistProjects(),
         invalidateWorkspace(),
@@ -70,7 +69,7 @@ export const emitProjectChange = async (action: 'create' | 'modify', project: Sh
 };
 
 export const broadcastProjectUpdate = async (id: string): Promise<void> => {
-    await invalidateProject();
+    await invalidateProject([id]);
     const [project] = await shapeProjectsWithForms(await findProjectsByIds([id]));
     if (project) await emitProjectChange('modify', project);
 };
@@ -89,10 +88,14 @@ export const updateProjectFormSetting = async (
     return { project: shaped, setting };
 };
 
-const visibleProjects = async (isWrite: boolean, employeeId: string | null): Promise<ShapedProject[]> => {
-    const projects = await shapeProjectsWithForms(await findProjects({}, 'NEWEST'));
-    return projects.filter((project) => canReadPipelineRecord(isWrite, employeeId, project.doer_ids));
-};
+const projectSource = (isWrite: boolean, employeeId: string | null) => ({
+    submodule: 'projects' as const,
+    load: async (): Promise<ShapedProject[]> =>
+        (await shapeProjectsWithForms(await findProjects({}, 'NEWEST'))).filter((project) =>
+            canReadPipelineRecord(isWrite, employeeId, project.doer_ids),
+        ),
+    loadByIds: async (ids: string[]): Promise<ShapedProject[]> => shapeProjectsWithForms(await findProjectsByIds(ids)),
+});
 
 export const fetchProjects = async (
     page: number = 1,
@@ -100,10 +103,13 @@ export const fetchProjects = async (
     employeeId: string | null = null,
     order: PipelineOrder = 'NEWEST',
 ): Promise<ProjectSearchResult> => {
-    const projects = await loadPipelineList('projects', 'list', isWrite, employeeId, () =>
-        visibleProjects(isWrite, employeeId),
-    );
-    const { items, pagination } = paginatePipelineRows(projects, page, order, true);
+    const { items, pagination } = await listPipelineRows(projectSource(isWrite, employeeId), {
+        isWrite,
+        employeeId,
+        page,
+        order,
+        byName: true,
+    });
     return { projects: items, pagination };
 };
 
@@ -114,21 +120,16 @@ export const queryProjects = async (
     isWrite: boolean,
     employeeId: string | null,
 ): Promise<ProjectSearchResult> => {
-    const { items, pagination } = await searchPipelineRows({
-        byName: true,
-        submodule: 'projects',
-        isWrite,
-        employeeId,
+    const { items, pagination } = await searchPipelineRows(
+        projectSource(isWrite, employeeId),
+        { isWrite, employeeId, page, order, byName: true },
         q,
-        order,
-        page,
-        load: () => visibleProjects(isWrite, employeeId),
-        findIds: (rows, terms) =>
+        (rows, terms) =>
             findProjectSearchIds(
                 rows.map(({ id }) => id),
                 terms,
             ),
-    });
+    );
     return { projects: items, pagination };
 };
 
@@ -148,7 +149,7 @@ export const createProjects = async (items: ProjectCreateItem[]): Promise<Shaped
         })),
     );
 
-    await Promise.all([invalidateProject(), ...blueprintIds.map(() => invalidateBlueprint())]);
+    await Promise.all([invalidateProject([]), invalidateBlueprint(blueprintIds)]);
     return shapeProjectsWithForms(projects);
 };
 
@@ -167,7 +168,13 @@ export const updateProject = async (
         doer_mode,
         doer_list: { deleteMany: {}, create: doer_ids.map((doer_id) => ({ doer_id })) },
     });
-    await Promise.all([invalidatePipelineCaches('repeating'), invalidateTimeline(id), invalidateProject()]);
+    const repeatingIds = (await findRepeatingByProjectId(id)).map((r) => r.id);
+    await Promise.all([
+        invalidatePipelineCaches('repeating', repeatingIds),
+        invalidatePipelineCaches('blueprints', [existing.blueprint_id]),
+        invalidateTimeline(id),
+        invalidateProject([id]),
+    ]);
     await refreshPublicForms({ projectIds: [id] });
     await syncProjectAccessOnDoerListChange(id, existing.blueprint_id, previousMode, previousList, doer_mode, doer_ids);
     const affectedRepeating = (await findRepeatingByProjectId(id)).map(shapeRepeating);
@@ -187,7 +194,11 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult | n
         return deleted.count > 0 ? rows : null;
     });
     if (!rows) return null;
-    await Promise.all([invalidatePipelineCaches('repeating'), invalidateTimeline(id), invalidateProject()]);
+    await Promise.all([
+        invalidatePipelineCaches('repeating', removedRepeatingIds),
+        invalidateTimeline(id),
+        invalidateProject([id]),
+    ]);
 
     const affectedEmployees = await collectAnalyzeEmployeeIds(
         rows.flatMap(({ tasks }) => tasks.map((task) => ({ ...task, chosen_doer_id: task.doer_id }))),
@@ -195,7 +206,7 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult | n
     await Promise.all([queueChainlistProjectDeletion(id), ...affectedEmployees.map(invalidateAnalyze)]);
 
     const remaining = await countProjectsByBlueprint(existing.blueprint_id);
-    await invalidateBlueprint();
+    await invalidateBlueprint([existing.blueprint_id]);
     await refreshPublicForms({ projectIds: [id] });
     return {
         blueprint_id: existing.blueprint_id,

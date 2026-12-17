@@ -1,8 +1,7 @@
 import { findRepeatingSearchIds } from 'modules/pipelines/pipelines.search';
 import {
     invalidatePipelineCaches,
-    loadPipelineList,
-    paginatePipelineRows,
+    listPipelineRows,
     searchPipelineRows,
     type PipelineOrder,
 } from 'modules/pipelines/pipelines.list';
@@ -27,16 +26,21 @@ import {
     findDueRepeating,
     findProjectForRepeating,
     findRepeating,
+    findRepeatingByIds,
     findRepeatingForDiscontinue,
     touchRepeating,
 } from './repeating.model';
 import { shapeRepeating } from './repeating.view';
 import { canReadPipelineRecord } from '../pipelines.access';
 
-const visibleRepeating = async (isWrite: boolean, employeeId: string | null): Promise<ShapedRepeating[]> => {
-    const rows = (await findRepeating()).map(shapeRepeating);
-    return rows.filter((row) => canReadPipelineRecord(isWrite, employeeId, row.doer_ids));
-};
+const repeatingSource = (isWrite: boolean, employeeId: string | null) => ({
+    submodule: 'repeating' as const,
+    load: async (): Promise<ShapedRepeating[]> =>
+        (await findRepeating())
+            .map(shapeRepeating)
+            .filter((row) => canReadPipelineRecord(isWrite, employeeId, row.doer_ids)),
+    loadByIds: async (ids: string[]): Promise<ShapedRepeating[]> => (await findRepeatingByIds(ids)).map(shapeRepeating),
+});
 
 export const fetchRepeating = async (
     page: number = 1,
@@ -44,10 +48,12 @@ export const fetchRepeating = async (
     employeeId: string | null = null,
     order: PipelineOrder = 'NEWEST',
 ): Promise<RepeatingListResult> => {
-    const rows = await loadPipelineList('repeating', 'list', isWrite, employeeId, () =>
-        visibleRepeating(isWrite, employeeId),
-    );
-    const { items, pagination } = paginatePipelineRows(rows, page, order);
+    const { items, pagination } = await listPipelineRows(repeatingSource(isWrite, employeeId), {
+        isWrite,
+        employeeId,
+        page,
+        order,
+    });
     return { repeating: items, pagination };
 };
 
@@ -65,20 +71,16 @@ export const queryRepeating = async (
     isWrite: boolean,
     employeeId: string | null,
 ): Promise<RepeatingListResult> => {
-    const { items, pagination } = await searchPipelineRows({
-        submodule: 'repeating',
-        isWrite,
-        employeeId,
+    const { items, pagination } = await searchPipelineRows(
+        repeatingSource(isWrite, employeeId),
+        { isWrite, employeeId, page, order },
         q,
-        order,
-        page,
-        load: () => visibleRepeating(isWrite, employeeId),
-        findIds: (rows, terms) =>
+        (rows, terms) =>
             findRepeatingSearchIds(
                 rows.map(({ id }) => id),
                 terms,
             ),
-    });
+    );
     return { repeating: items, pagination };
 };
 
@@ -110,7 +112,7 @@ export const scheduleRepeating = async ({
     }
 
     const repeating = await createRepeating({ blueprint_id, project_id, name, frequency, starts_at });
-    await invalidatePipelineCaches('repeating');
+    await invalidatePipelineCaches('repeating', []);
 
     const dueDates = getDueDates(repeating.starts_at, repeating.frequency, null, { preserveTime: true });
     const rowEvents = [];
@@ -133,7 +135,7 @@ export const scheduleRepeating = async ({
 export const endRepeating = async (id: string): Promise<ShapedRepeating | null> => {
     const repeating = await findRepeatingForDiscontinue(id);
     if (!repeating || (await deleteRepeating(id)).count === 0) return null;
-    await invalidatePipelineCaches('repeating');
+    await invalidatePipelineCaches('repeating', [id]);
     return shapeRepeating(repeating);
 };
 

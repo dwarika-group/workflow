@@ -1,6 +1,11 @@
-import { readCached, dropCached } from 'util/cacheBuild.util';
 import { err } from 'util/errors.util';
-import { BLUEPRINT_LIST_KEY } from './repeating.constants';
+import {
+    getCachedBlueprints,
+    invalidateBlueprintItems,
+    invalidateBlueprintList,
+    loadBlueprintOptionIds,
+    refreshBlueprintCache,
+} from './repeating.cache';
 import {
     fetchChecklistList,
     searchChecklistTasks,
@@ -13,9 +18,8 @@ import {
     findBlueprintForMutation,
     updateBlueprintRemarks,
     deleteBlueprintWithTasks,
-    findActiveBlueprints,
 } from './repeating.model';
-import { shapeBlueprint, shapeRepeatingTask } from './repeating.view';
+import { shapeRepeatingTask } from './repeating.view';
 import { lockChecklistDoer, runTransaction } from 'modules/checklists/checklists.model';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import type {
@@ -58,7 +62,7 @@ export const updateRepeatingRemarks = async (id: string, employeeId: string, rem
         await updateBlueprintRemarks(id, remarks, tx);
     });
 
-    await Promise.all([dropCached([BLUEPRINT_LIST_KEY(employeeId)]), invalidateEmployeeChecklistSearch(employeeId)]);
+    await Promise.all([refreshBlueprintCache(id), invalidateEmployeeChecklistSearch(employeeId)]);
 };
 
 export const endRepeating = async (id: string, employeeId: string): Promise<DiscontinueResult | null> => {
@@ -77,7 +81,8 @@ export const endRepeating = async (id: string, employeeId: string): Promise<Disc
     await Promise.all([
         invalidateChecklistList('repeating', rule.doer_id),
         invalidateChecklistList('unplanned', rule.doer_id),
-        dropCached([BLUEPRINT_LIST_KEY(rule.doer_id)]),
+        invalidateBlueprintList([rule.doer_id]),
+        invalidateBlueprintItems([rule.id]),
         invalidateEmployeeChecklistSearch(rule.doer_id),
         invalidateAnalyze(rule.doer_id),
     ]);
@@ -85,12 +90,10 @@ export const endRepeating = async (id: string, employeeId: string): Promise<Disc
     return { repeating_id: rule.id, doer_id: rule.doer_id };
 };
 
-export const fetchBlueprintOptions = (employeeId: string): Promise<BlueprintListResult> =>
-    readCached(BLUEPRINT_LIST_KEY(employeeId), async () => {
-        const result: BlueprintListResult = {};
-        for (const row of await findActiveBlueprints(employeeId)) {
-            const rule = shapeBlueprint(row);
-            (result[rule.frequency] ??= []).push(rule);
-        }
-        return result;
-    });
+export const fetchBlueprintOptions = async (employeeId: string): Promise<BlueprintListResult> => {
+    const result: BlueprintListResult = {};
+    for (const rule of await getCachedBlueprints(await loadBlueprintOptionIds(employeeId))) {
+        (result[rule.frequency] ??= []).push(rule);
+    }
+    return result;
+};

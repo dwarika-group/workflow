@@ -36,6 +36,17 @@ export const findRepeating = (): Promise<RepeatingRow[]> =>
         orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
     });
 
+export const findRepeatingByIds = (ids: string[]): Promise<RepeatingRow[]> =>
+    prisma.pipelineRepeating.findMany({ where: { id: { in: ids } }, select: REPEATING_SELECT });
+
+export const findRepeatingIdsByBlueprintIds = async (blueprintIds: string[]): Promise<string[]> =>
+    (
+        await prisma.pipelineRepeating.findMany({
+            where: { blueprint_id: { in: blueprintIds } },
+            select: { id: true },
+        })
+    ).map(({ id }) => id);
+
 export const findRepeatingForDiscontinue = (id: string) =>
     prisma.pipelineRepeating.findUnique({
         where: { id },

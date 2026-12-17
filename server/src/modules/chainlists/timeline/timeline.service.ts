@@ -1,14 +1,15 @@
-import { readCached } from 'util/cacheBuild.util';
+import { dropCached, readCached } from 'util/cacheBuild.util';
+import { readTimelinePage } from './timeline.cache';
 import { invalidateTimeline, invalidateWorkspace, invalidateWorkspaceTasks } from 'modules/chainlists/chainlists.cache';
 import { searchKeywords } from 'util/searchMatch';
 import { findTimelineSearchRows } from './timeline.search';
 import { paginateRows } from 'util/list.util';
 import {
     PAGE_SIZE,
+    TIMELINE_ITEM_KEY,
     TIMELINE_OPTIONS_KEY,
     TIMELINE_LIST_KEY,
     TIMELINE_SEARCH_KEY,
-    TIMELINE_LIST_TTL,
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
 } from './timeline.constants';
 import { err } from 'util/errors.util';
@@ -158,6 +159,7 @@ export const removeRow = async (
     await Promise.all([
         ...affectedEmployees.map(invalidateAnalyze),
         invalidateTimeline(row.project_id),
+        dropCached([TIMELINE_ITEM_KEY(row.id)]),
         queueChainlistFileDeletions(files),
         invalidateWorkspaceTasks(taskIds),
         invalidateWorkspaceCaches([row.blueprint_id]),
@@ -262,10 +264,7 @@ export const fetchTimelineRows = async (
     );
 };
 
-const cacheTimelineRows = (key: string, targetPage: number, load: () => Promise<TimelineRowsResult>) =>
-    readCached(key, load, TIMELINE_LIST_TTL, (result) =>
-        result.blueprints.every(({ pagination }) => pagination.current_page === targetPage),
-    );
+const cacheTimelineRows = readTimelinePage;
 
 const buildTimelineRows = async (
     projectId: string,

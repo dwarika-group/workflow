@@ -55,7 +55,7 @@ export interface ResolvedProject extends ProjectFormSettings {
     };
 }
 
-interface Pagination {
+export interface Pagination {
     current_page: number;
     total_pages: number;
     has_next: boolean;

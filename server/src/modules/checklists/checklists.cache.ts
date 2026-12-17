@@ -5,7 +5,7 @@ import { dropCached, dropCachedPattern, readCached, settleCached, trackCached } 
 import { paginate } from 'util/search.util';
 import { searchKeywords } from 'util/searchMatch';
 import { findChecklistSearchIds, type ChecklistSearchKind } from './checklists.search';
-import { findBlueprintsByIds } from './repeating/repeating.model';
+import { getCachedBlueprints } from './repeating/repeating.cache';
 import { EMPTY_PAGE } from 'util/list.util';
 import {
     REDIS_TTL,
@@ -54,9 +54,7 @@ export const getPageTasks = async (pageIds: string[]): Promise<(TaskRow | null)[
 
     const tasks = pageIds.map((id) => tasksById.get(id) ?? null);
     const blueprintIds = [...new Set(tasks.flatMap((task) => (task?.repeating_id ? [task.repeating_id] : [])))];
-    const blueprints = new Map(
-        (blueprintIds.length ? await findBlueprintsByIds(blueprintIds) : []).map((rule) => [rule.id, rule]),
-    );
+    const blueprints = new Map((await getCachedBlueprints(blueprintIds)).map((rule) => [rule.id, rule]));
     return tasks.map((task) =>
         task?.repeating_id ? { ...task, remarks: blueprints.get(task.repeating_id)?.remarks ?? null } : task,
     );

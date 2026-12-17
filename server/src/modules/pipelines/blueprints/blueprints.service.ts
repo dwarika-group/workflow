@@ -13,14 +13,17 @@ import { findBlueprintSearchIds } from 'modules/pipelines/pipelines.search';
 import {
     invalidatePipelineCaches,
     invalidatePipelineSearchesOf,
-    loadPipelineList,
-    paginatePipelineRows,
+    listPipelineOptions,
+    listPipelineRows,
     searchPipelineRows,
     type PipelineOrder,
 } from 'modules/pipelines/pipelines.list';
 import { MAX_BLUEPRINTS, MAX_STEPS_PER_BLUEPRINT, UTILITY_STEP_FIXED_FIELDS } from './blueprints.constants';
 import { findProjectsByIds } from 'modules/pipelines/projects/projects.model';
-import { findRepeatingByBlueprintId } from 'modules/pipelines/repeating/repeating.model';
+import {
+    findRepeatingByBlueprintId,
+    findRepeatingIdsByBlueprintIds,
+} from 'modules/pipelines/repeating/repeating.model';
 import { shapeRepeating } from 'modules/pipelines/repeating/repeating.view';
 import type { ShapedRepeating } from 'modules/pipelines/repeating/repeating.types';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
@@ -149,10 +152,12 @@ const layerDepths = (directedGraph: Map<string, string[]>, roots: string[]): Map
     return depth;
 };
 
-export const invalidateBlueprint = () =>
+export const invalidateBlueprint = (blueprintIds?: string[]) =>
     Promise.all([
-        invalidatePipelineCaches('blueprints'),
-        invalidatePipelineCaches('repeating'),
+        invalidatePipelineCaches('blueprints', blueprintIds),
+        blueprintIds
+            ? findRepeatingIdsByBlueprintIds(blueprintIds).then((ids) => invalidatePipelineCaches('repeating', ids))
+            : invalidatePipelineCaches('repeating'),
         invalidateChainlistBlueprints(),
         invalidateWorkspace(),
         invalidateAllDisputes(),
@@ -310,13 +315,28 @@ const isPositionConflict = (e: unknown): boolean =>
     e.code === 'P2002' &&
     (e.meta?.target as string[] | undefined)?.includes?.('position') === true;
 
-const visibleBlueprints = async (isWrite: boolean, employeeId: string | null) =>
-    filterBlueprintsForAccess((await findBlueprints({}, 'NEWEST')).map(shapeBlueprint), isWrite, employeeId);
+const withProjectNames = async (blueprints: ShapedBlueprint[]) => {
+    if (!blueprints.length) return [];
+    const names = new Map<string, string[]>();
+    for (const project of await findBlueprintProjectNames(blueprints.map(({ id }) => id))) {
+        const existing = names.get(project.blueprint_id);
+        if (existing) existing.push(project.name);
+        else names.set(project.blueprint_id, [project.name]);
+    }
+    return blueprints.map((blueprint) => ({ ...blueprint, project_names: names.get(blueprint.id) ?? [] }));
+};
+
+const blueprintSource = (isWrite: boolean, employeeId: string | null) => ({
+    submodule: 'blueprints' as const,
+    load: async () =>
+        withProjectNames(
+            filterBlueprintsForAccess((await findBlueprints({}, 'NEWEST')).map(shapeBlueprint), isWrite, employeeId),
+        ),
+    loadByIds: async (ids: string[]) => withProjectNames((await findBlueprintsByIds(ids)).map(shapeBlueprint)),
+});
 
 export const listBlueprintOptions = async (isWrite: boolean, employeeId: string) => ({
-    blueprints: await loadPipelineList('blueprints', 'options', isWrite, employeeId, () =>
-        visibleBlueprints(isWrite, employeeId),
-    ),
+    blueprints: await listPipelineOptions(blueprintSource(isWrite, employeeId), isWrite, employeeId),
 });
 
 export const listBlueprints = async (
@@ -325,10 +345,13 @@ export const listBlueprints = async (
     isWrite: boolean,
     employeeId: string,
 ): Promise<BlueprintListResult> => {
-    const blueprints = await loadPipelineList('blueprints', 'list', isWrite, employeeId, () =>
-        visibleBlueprints(isWrite, employeeId),
-    );
-    const { items, pagination } = paginatePipelineRows(blueprints, page, order, true);
+    const { items, pagination } = await listPipelineRows(blueprintSource(isWrite, employeeId), {
+        isWrite,
+        employeeId,
+        page,
+        order,
+        byName: true,
+    });
     return { blueprints: items, pagination };
 };
 
@@ -339,31 +362,16 @@ export const searchBlueprints = async (
     isWrite: boolean,
     employeeId: string | null,
 ): Promise<BlueprintSearchResult> => {
-    const { items, pagination } = await searchPipelineRows({
-        byName: true,
-        submodule: 'blueprints',
-        isWrite,
-        employeeId,
+    const { items, pagination } = await searchPipelineRows(
+        blueprintSource(isWrite, employeeId),
+        { isWrite, employeeId, page, order, byName: true },
         q,
-        order,
-        page,
-        load: async () => {
-            const blueprints = await visibleBlueprints(isWrite, employeeId);
-            if (!blueprints.length) return [];
-            const names = new Map<string, string[]>();
-            for (const project of await findBlueprintProjectNames(blueprints.map(({ id }) => id))) {
-                const existing = names.get(project.blueprint_id);
-                if (existing) existing.push(project.name);
-                else names.set(project.blueprint_id, [project.name]);
-            }
-            return blueprints.map((blueprint) => ({ ...blueprint, project_names: names.get(blueprint.id) ?? [] }));
-        },
-        findIds: (rows, terms) =>
+        (rows, terms) =>
             findBlueprintSearchIds(
                 rows.map(({ id }) => id),
                 terms,
             ),
-    });
+    );
     return { blueprints: items, pagination };
 };
 
@@ -669,7 +677,6 @@ export const update = async (
     if (!existing) throw err('Blueprint could not be found.', 404);
 
     const blueprint = await updateBlueprint(id, { name, description });
-    await invalidatePipelineCaches('repeating');
     const taskIds = await findTaskIdsByBlueprint(id);
     await Promise.all([
         invalidateBlueprint(),
@@ -743,7 +750,7 @@ export const updateForm = async (id: string, { form }: FormUpdateBody): Promise<
     }
 
     const blueprint = shapeBlueprint(await updateBlueprint(id, { form }));
-    await Promise.all([invalidateBlueprint(), invalidateProjectCaches()]);
+    await Promise.all([invalidateBlueprint([id]), invalidateProjectCaches()]);
     await emitBlueprintSchema(blueprint);
     await refreshPublicForms({ blueprintIds: [id], schemaBlueprintIds: [id] });
     return blueprint;
@@ -1181,6 +1188,6 @@ export const reorderBlueprintSteps = async (
 
     if (affectedIds.length === 0) return { blueprint_id: blueprintId, steps: [] };
     const affectedSteps = await findFullStepsByIds(affectedIds);
-    await invalidateBlueprint();
+    await invalidateBlueprint([blueprintId]);
     return { blueprint_id: blueprintId, steps: affectedSteps.map(shapeStep) };
 };

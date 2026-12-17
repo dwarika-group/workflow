@@ -30,7 +30,9 @@ export const TIMELINE_PROJECT_PATTERNS = (projectId: string): string[] => [
     `v1:chainlists:timeline:list:${projectId}:*`,
     `v1:chainlists:timeline:search:${projectId}:*`,
 ];
-export const TIMELINE_LIST_TTL = 60;
+
+export const TIMELINE_ITEM_KEY = (rowId: string): string => `v1:chainlists:timeline:item:${rowId}`;
+export const TIMELINE_SEARCH_PATTERN = (projectId: string): string => `v1:chainlists:timeline:search:${projectId}:*`;
 
 export const PUBLIC_FORM_METADATA_KEY = (projectId: string, blueprintId: string): string =>
     `v1:chainlists:form:metadata:${projectId}:${blueprintId}`;

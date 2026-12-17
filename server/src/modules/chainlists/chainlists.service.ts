@@ -6,6 +6,7 @@ import { locationResponseColumns, validLocationResponse } from 'util/formLocatio
 import { formResponseLimitMessage } from './formResponseLimits';
 import { readCached } from 'util/cacheBuild.util';
 import { invalidateWorkspaceTaskDetails, invalidateWorkspaceTasks } from './chainlists.cache';
+import { refreshTimelineRows, refreshTimelineTaskRows } from './timeline/timeline.cache';
 import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
 import logger from 'util/logger.util';
@@ -802,7 +803,10 @@ export const updateTaskRemarks = async (
     if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
 
     const task = await saveTaskRemarks(taskId, remarks.trim() || null, expectedRemarks, existing.doer_id);
-    await Promise.all([invalidateWorkspaceTaskDetails([taskId]), invalidateTimeline(existing.project_id)]);
+    await Promise.all([
+        invalidateWorkspaceTaskDetails([taskId]),
+        refreshTimelineTaskRows(existing.project_id, [taskId]),
+    ]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
 
@@ -841,7 +845,10 @@ export const addTaskAttachments = async (
         throw e;
     }
 
-    await Promise.all([invalidateWorkspaceTaskDetails([taskId]), invalidateTimeline(existing.project_id)]);
+    await Promise.all([
+        invalidateWorkspaceTaskDetails([taskId]),
+        refreshTimelineTaskRows(existing.project_id, [taskId]),
+    ]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
 
@@ -885,7 +892,7 @@ export const removeTaskAttachment = async (
     const { task, changed } = result;
     await Promise.all([
         invalidateWorkspaceTaskDetails([taskId]),
-        changed && invalidateTimeline(existing.project_id),
+        changed && refreshTimelineTaskRows(existing.project_id, [taskId]),
         changed &&
             queueChainlistFileDeletions([
                 {
@@ -926,7 +933,10 @@ export const removeFormAttachment = async (
     if (rows.length === 0) return [];
     await Promise.all([
         invalidateWorkspaceTaskDetails(rows.flatMap(({ tasks }) => tasks.map(({ id }) => id))),
-        invalidateTimeline(projectId),
+        refreshTimelineRows(
+            projectId,
+            rows.map(({ id }) => id),
+        ),
         queueChainlistFileDeletions([{ projectId, blueprintId, type, name: filename }]),
     ]);
     return rows.map(shapeRow);

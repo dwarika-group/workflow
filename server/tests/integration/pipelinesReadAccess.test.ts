@@ -5,7 +5,7 @@ import express from 'express';
 import cookie from 'cookie';
 import { prisma } from 'config/database.config';
 import { dropByPattern, PAGE_SIZE, redis } from 'config/cache.config';
-import { PIPELINE_LIST_KEY } from 'modules/pipelines/pipelines.list';
+import { PIPELINE_ITEM_KEY, PIPELINE_LIST_KEY } from 'modules/pipelines/pipelines.list';
 import { generateTokens } from 'util/token.util';
 import pipelines from 'modules/pipelines/pipelines.routes';
 import { errorHandler } from 'middleware/error.middleware';
@@ -271,14 +271,18 @@ describe('Pipelines lists in read mode', () => {
         const hidden = await scheduleFor('cached hidden pipeline', writer.employee.id);
 
         await writer.call('GET', '/blueprints/list');
-        const blueprintsKey = PIPELINE_LIST_KEY('blueprints', 'list', true, writer.employee.id);
+        const blueprintsKey = PIPELINE_LIST_KEY('blueprints', true, writer.employee.id, 'NEWEST');
         expect(await redis.exists(blueprintsKey)).toBe(1);
+        const blueprintItemKey = PIPELINE_ITEM_KEY('blueprints', blueprint.id);
+        expect(await redis.exists(blueprintItemKey)).toBe(1);
         const blueprints = await listed(await reader.call('GET', '/blueprints/search?q=cached'), 'blueprints');
         expect(ids(blueprints)).toEqual([blueprint.id]);
 
         const projects = await listed(await reader.call('GET', '/projects/list'), 'projects');
-        const projectsKey = PIPELINE_LIST_KEY('projects', 'list', false, reader.employee.id);
+        const projectsKey = PIPELINE_LIST_KEY('projects', false, reader.employee.id, 'NEWEST');
         expect(await redis.exists(projectsKey)).toBe(1);
+        const projectItemKey = PIPELINE_ITEM_KEY('projects', project.id);
+        expect(await redis.exists(projectItemKey)).toBe(1);
         expect(ids(projects)).toEqual([project.id]);
         expect(ids(await listed(await reader.call('GET', '/projects/search?q=cached'), 'projects'))).toEqual([
             project.id,
@@ -286,8 +290,10 @@ describe('Pipelines lists in read mode', () => {
         expect(await redis.exists(projectsKey)).toBe(1);
 
         await writer.call('GET', '/repeating/list');
-        const repeatingKey = PIPELINE_LIST_KEY('repeating', 'list', true, writer.employee.id);
+        const repeatingKey = PIPELINE_LIST_KEY('repeating', true, writer.employee.id, 'NEWEST');
         expect(await redis.exists(repeatingKey)).toBe(1);
+        const repeatingItemKey = PIPELINE_ITEM_KEY('repeating', repeating.id);
+        expect(await redis.exists(repeatingItemKey)).toBe(1);
         const schedules = await listed(await reader.call('GET', '/repeating/search?q=schedule'), 'repeating');
         expect(ids(schedules)).toEqual([repeating.id]);
         expect(ids(schedules)).not.toContain(hidden.repeating.id);
@@ -300,7 +306,16 @@ describe('Pipelines lists in read mode', () => {
                 })
             ).status,
         ).toBe(200);
-        expect(await redis.exists(blueprintsKey, repeatingKey, projectsKey)).toBe(0);
+        expect(
+            await redis.exists(
+                blueprintsKey,
+                repeatingKey,
+                projectsKey,
+                blueprintItemKey,
+                projectItemKey,
+                repeatingItemKey,
+            ),
+        ).toBe(0);
         expect(emitToUsers).toHaveBeenCalledWith(
             expect.arrayContaining([reader.employee.id, writer.employee.id]),
             'pipelines:blueprint:modify',

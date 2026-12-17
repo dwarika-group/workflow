@@ -243,6 +243,17 @@ export const findTimelineRowsByProject = (
         orderBy: rowOrderBy(order),
     });
 
+export const findTimelineRowsByIds = (ids: string[]): Promise<RowRow[]> =>
+    prisma.chainlistRow.findMany({ where: { id: { in: ids } }, select: ROW_SELECT });
+
+export const findTimelineRowIdsByTaskIds = async (taskIds: string[]): Promise<string[]> => [
+    ...new Set(
+        (await prisma.chainlistRowTask.findMany({ where: { id: { in: taskIds } }, select: { row_id: true } })).map(
+            ({ row_id }) => row_id,
+        ),
+    ),
+];
+
 export const findTimelinePage = async (
     projectId: string,
     blueprintId: string,

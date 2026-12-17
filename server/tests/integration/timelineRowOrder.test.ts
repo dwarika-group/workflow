@@ -93,8 +93,18 @@ describe('timeline row order', () => {
         const initialSearch = await queryTimelineRows(s.projectId, ' #1 ', s.receivingId);
         const [listKey] = await scanKeys(`v1:chainlists:timeline:list:${s.projectId}:*`);
         const [searchKey] = await scanKeys(`v1:chainlists:timeline:search:${s.projectId}:*`);
-        expect(JSON.parse((await redis.get(listKey!))!).data).toEqual(JSON.parse(JSON.stringify(initial)));
-        expect(JSON.parse((await redis.get(searchKey!))!).data).toEqual(JSON.parse(JSON.stringify(initialSearch)));
+        const rowIds = (result: typeof initial) =>
+            result.blueprints.map(({ blueprint_id, rows, pagination }) => ({
+                blueprint_id,
+                row_ids: rows.map(({ id }) => id),
+                pagination,
+            }));
+        expect(JSON.parse((await redis.get(listKey!))!).data.blueprints).toEqual(rowIds(initial));
+        expect(JSON.parse((await redis.get(searchKey!))!).data.blueprints).toEqual(rowIds(initialSearch));
+        const [firstRow] = initial.blueprints[0]!.rows;
+        expect(JSON.parse((await redis.get(`v1:chainlists:timeline:item:${firstRow!.id}`))!).data).toEqual(
+            JSON.parse(JSON.stringify(firstRow)),
+        );
         const outsider = await createEmployee(scope, 'timeline cache outsider');
         await expect(fetchTimelineRows(s.projectId, s.receivingId, 1, false, outsider.id)).rejects.toMatchObject({
             code: 403,

@@ -76,6 +76,7 @@ export const uploadPublicFormFilesController = async (req: Request, res: Respons
     return sendSuccess(res)
         .message(type === 'document' ? 'Documents uploaded.' : 'Photos uploaded.')
         .data({ files })
+        .code(201)
         .send();
 };
 
@@ -137,6 +138,7 @@ export const addTaskAttachmentsController = async (req: Request, res: Response) 
     return sendSuccess(res)
         .message(type === 'document' ? 'Documents uploaded.' : 'Photos uploaded.')
         .data({ task })
+        .code(201)
         .send();
 };
 

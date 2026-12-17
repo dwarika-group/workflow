@@ -363,9 +363,9 @@ it('applies decimal settings to Timeline and public form submissions', async () 
             body: JSON.stringify([{ label: field.label, data }]),
         });
 
-    expect((await timeline('2.76')).status).toBe(400);
+    expect((await timeline('2.76')).status).toBe(422);
     expect((await timeline('2.75')).status).toBe(201);
-    expect((await publicForm('-0.51')).status).toBe(400);
+    expect((await publicForm('-0.51')).status).toBe(422);
     expect((await publicForm('-0.5')).status).toBe(201);
     expect(await rowCount(projectId)).toBe(2);
 });
@@ -399,8 +399,8 @@ it('enforces the configured text length up to 100 in Timeline and public form su
     expect((await timeline(101)).status).toBe(422);
     expect((await publicForm(101)).status).toBe(422);
     await setLimit(40);
-    expect((await timeline(41)).status).toBe(400);
-    expect((await publicForm(41)).status).toBe(400);
+    expect((await timeline(41)).status).toBe(422);
+    expect((await publicForm(41)).status).toBe(422);
     expect(await rowCount(projectId)).toBe(2);
 });
 

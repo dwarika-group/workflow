@@ -173,7 +173,7 @@ describe('Pipelines lists in read mode', () => {
         expect(modified.status).toBe(200);
         expect((await writer.call('POST', `${path}/create`, payload)).status).toBe(409);
         expect((await writer.call('POST', `${path}/create`, { ...payload, link_blueprint_id: host.id })).status).toBe(
-            400,
+            422,
         );
 
         const updatedForm = await writer.call('PUT', `/blueprints/${target.id}/form/modify`, {

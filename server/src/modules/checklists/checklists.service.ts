@@ -137,7 +137,7 @@ const createOne = async (
         }
 
         const blueprintCount = await countActiveBlueprints(doer_id, frequency, tx);
-        if (blueprintCount >= 100) throw err('Repeating task limit reached.', 422);
+        if (blueprintCount >= 100) throw err('Repeating task limit reached.', 409);
 
         const rule = await createBlueprintRule(
             { doer_id, name, priority, frequency, starts_at, executed_at: resumeFrom ?? new Date() },

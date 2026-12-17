@@ -825,7 +825,7 @@ interface StoredOp {
 export interface OperationReconciliation {
     endpoint: ApiEndpoint;
     params?: Record<string, string>;
-    status: 204 | 409;
+    status: 204 | 404 | 409;
     optimisticIds?: string[];
 }
 
@@ -865,7 +865,9 @@ class OperationQueueManager {
 
     reconcile(op: Pick<StoredOp, 'endpoint' | 'params' | 'optimisticIds'>, result: ApiResponse): boolean {
         const status = result.httpStatus;
-        if (!resolveEndpoint(op.endpoint).reconcileOnConflict || (status !== 204 && status !== 409)) return false;
+        if (!resolveEndpoint(op.endpoint).reconcileOnConflict || (status !== 204 && status !== 404 && status !== 409)) {
+            return false;
+        }
         const event: OperationReconciliation = {
             endpoint: op.endpoint,
             params: op.params,

@@ -579,7 +579,7 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
         }
     }
 
-    if (failures.length > 0) throw err(failures[0]!, 400);
+    if (failures.length > 0) throw err(failures[0]!, 422);
 
     const locationsWithoutResponse = form
         .filter((field) => field.type === 'location' && !seenLabels.has(field.label))
@@ -743,7 +743,7 @@ export const assignTaskDoer = async (
     if (!existing.step.setting_choose_doer) throw err('Choose Doer not enabled.', 409);
     if (existing.completed_at || existing.cancelled_at) throw err('Task has already been resolved.', 409);
     if (doerChoice.choice === 'DOER' && !existing.step.doers.some((d) => d.doer_id === doerChoice.employee_id)) {
-        throw err('Not a doer of step.', 400);
+        throw err('Not a doer of step.', 422);
     }
 
     const [previous, lastExecuted] = await Promise.all([
@@ -885,7 +885,7 @@ export const removeTaskAttachment = async (
     const result = await changeTaskAttachments(taskId, (attachments) => {
         const target = attachments.find((a): a is ChainlistFile => a.type !== 'location' && a.name === filename);
         if (!target) return undefined;
-        if (target.type !== type) throw err('File type does not match.', 400);
+        if (target.type !== type) throw err('File type does not match.', 422);
         return attachments.filter((a) => a.type === 'location' || a.name !== filename);
     });
     if (!result) return null;

@@ -499,8 +499,8 @@ export const importBlueprintFamily = async (rawItems: ImportBody): Promise<Shape
     items.forEach((item, index) => {
         item.steps.forEach((step) => {
             if (step.type !== 'LINK') return;
-            if (step.link_index === index) throw err('Cannot link blueprint to itself.', 400);
-            if (step.link_index >= items.length) throw err('Invalid link reference in payload.', 400);
+            if (step.link_index === index) throw err('Cannot link blueprint to itself.', 422);
+            if (step.link_index >= items.length) throw err('Invalid link reference in payload.', 422);
             const from = String(index);
             const to = String(step.link_index);
             if (localGraph.get(from)?.includes(to) || isReachable(localGraph, to, from)) {
@@ -761,7 +761,7 @@ const validateLinkTarget = async (
     linkBlueprintId: string,
     excludeStepId: string | null = null,
 ): Promise<void> => {
-    if (linkBlueprintId === blueprintId) throw err('Cannot link blueprint to itself.', 400);
+    if (linkBlueprintId === blueprintId) throw err('Cannot link blueprint to itself.', 422);
     if (!(await blueprintExists(linkBlueprintId))) throw err('Linked blueprint was not found.', 404);
 
     const rawEdges = await findLinkEdges(excludeStepId ?? undefined);
@@ -1152,7 +1152,7 @@ export const reorderBlueprintSteps = async (
     expectedStepIds: string[],
     mode: 'swap' | 'move',
 ): Promise<SwapStepsResult> => {
-    if (stepAId === stepBId) throw err('Choose two different steps.', 400);
+    if (stepAId === stepBId) throw err('Choose two different steps.', 422);
 
     const affectedIds = await prisma.$transaction(async (tx) => {
         const steps = await lockStepPositions(blueprintId, tx);

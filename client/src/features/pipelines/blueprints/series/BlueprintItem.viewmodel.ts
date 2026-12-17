@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
 import { getRememberedExpanded, rememberExpanded } from 'utils/expandedMemory';
-import { getCachedBlueprintExpanded, setCachedBlueprintExpanded } from './Blueprint.cache';
+import { getBlueprintExpanded, setBlueprintExpanded } from './Blueprint.cache';
 
 const SCOPE = 'blueprint';
 
@@ -15,7 +15,7 @@ export function useBlueprintExpanded(blueprintId: string) {
     useEffect(() => {
         if (!employeeId || getRememberedExpanded(employeeId, SCOPE, blueprintId) !== undefined) return;
         let cancelled = false;
-        getCachedBlueprintExpanded(employeeId, blueprintId).then((value) => {
+        getBlueprintExpanded(employeeId, blueprintId).then((value) => {
             rememberExpanded(employeeId, SCOPE, blueprintId, value);
             if (!cancelled) setLoaded(value);
         });
@@ -28,7 +28,7 @@ export function useBlueprintExpanded(blueprintId: string) {
         setLoaded(next);
         if (employeeId) {
             rememberExpanded(employeeId, SCOPE, blueprintId, next);
-            void setCachedBlueprintExpanded(employeeId, blueprintId, next);
+            void setBlueprintExpanded(employeeId, blueprintId, next);
         }
     };
 
@@ -39,7 +39,7 @@ export function carryBlueprintExpanded(ownerId: string, tempId: string, blueprin
     const expanded = getRememberedExpanded(ownerId, SCOPE, tempId);
     if (expanded === undefined) return;
     rememberExpanded(ownerId, SCOPE, blueprintId, expanded);
-    void setCachedBlueprintExpanded(ownerId, blueprintId, expanded);
+    void setBlueprintExpanded(ownerId, blueprintId, expanded);
 }
 
 export function useBlueprintItemViewModel(

@@ -19,19 +19,13 @@ import {
     serialSearchFields,
     stepSummarySearchFields,
 } from '@shared/chainlist-search';
-import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
-import {
-    getCachedTimelineRows,
-    cacheTimelineRows,
-    cacheTimelineRow,
-    patchCachedTimelinePoint,
-    removeCachedTimelineRow,
-    reconcileCachedTimelineRows,
-} from './TimelineView.cache';
-import type { CachedTimelineRow } from './TimelineView.cache';
+import { useStoredList } from 'hooks/useStoredList';
+import { TIMELINE_ROWS_STORE, updateTimelineRows } from './TimelineView.cache';
+import type { StoredTimelineRow } from './TimelineView.cache';
 import { useToastContext } from 'providers/ToastProvider';
 import { usePreviewActions } from 'providers/PreviewProvider';
 import { getLinkedRowProgress, rowFilesPreviewKey } from './ProjectTaskRow.model';
@@ -73,7 +67,7 @@ import {
     withoutRemovedRows,
 } from './TimelineView.model';
 import type { OfficeCalendarInput } from 'utils/officeCalendar';
-import { mergeById } from 'utils/pagination';
+import { jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
 import { ApiEndpoint, failureMessage } from 'services/apiClient';
 
 interface RowsBucket {
@@ -83,6 +77,74 @@ interface RowsBucket {
 }
 
 type BucketsByProject = Record<string, Record<string, RowsBucket>>;
+
+type PagesByProject = Record<string, Record<string, Omit<RowsBucket, 'rows'>>>;
+
+const toBuckets = (
+    records: StoredTimelineRow[],
+    pages: PagesByProject,
+    order: TimelineViewModelInput['filters']['order'],
+): BucketsByProject => {
+    const buckets: BucketsByProject = {};
+    for (const [projectId, blueprintPages] of Object.entries(pages)) {
+        for (const [blueprintId, { page, hasNext }] of Object.entries(blueprintPages)) {
+            (buckets[projectId] ??= {})[blueprintId] = { rows: [], page, hasNext };
+        }
+    }
+    for (const { project_id, blueprint_id, row } of records) {
+        const project = (buckets[project_id] ??= {});
+        (project[blueprint_id] ??= { rows: [], page: 1, hasNext: false }).rows.push(row);
+    }
+    for (const project of Object.values(buckets)) {
+        for (const bucket of Object.values(project)) bucket.rows = sortTimelineRows(bucket.rows, order);
+    }
+    return buckets;
+};
+
+const toRecords = (buckets: BucketsByProject, previous: StoredTimelineRow[]): StoredTimelineRow[] => {
+    const previousById = new Map(previous.map((record) => [record.id, record]));
+    return Object.entries(buckets).flatMap(([project_id, project]) =>
+        Object.entries(project).flatMap(([blueprint_id, bucket]) =>
+            bucket.rows.map((row) => {
+                const existing = previousById.get(row.id);
+                return existing &&
+                    existing.row === row &&
+                    existing.project_id === project_id &&
+                    existing.blueprint_id === blueprint_id
+                    ? existing
+                    : { id: row.id, project_id, blueprint_id, row };
+            }),
+        ),
+    );
+};
+
+const pagesOf = (buckets: BucketsByProject): PagesByProject =>
+    Object.fromEntries(
+        Object.entries(buckets).map(([projectId, project]) => [
+            projectId,
+            Object.fromEntries(
+                Object.entries(project).map(([blueprintId, { page, hasNext }]) => [blueprintId, { page, hasNext }]),
+            ),
+        ]),
+    );
+
+const replaceProjectRows = (
+    previous: BucketsByProject,
+    projectId: string,
+    blueprints: BlueprintRows[],
+): BucketsByProject => ({
+    ...previous,
+    [projectId]: Object.fromEntries(
+        blueprints.map((b) => [
+            b.blueprint_id,
+            {
+                rows: replaceByIdStable(previous[projectId]?.[b.blueprint_id]?.rows ?? [], b.rows, jsonEqual),
+                page: b.pagination.current_page,
+                hasNext: b.pagination.has_next,
+            },
+        ]),
+    ),
+});
 
 const EMPTY_ROWS: TaskRow[] = [];
 
@@ -250,7 +312,13 @@ export function useTimelineViewModel({
     };
     const closeFormSubmitDialog = () => setFormSubmitDialogOpen(false);
 
-    const [storedRowsByProject, setRowsByProject] = useState<BucketsByProject>({});
+    const storedRows = useStoredList<StoredTimelineRow>(currentEmployeeId, TIMELINE_ROWS_STORE);
+    const [pages, setPages] = useState<PagesByProject>({});
+    const pagesRef = useRef(pages);
+    const storedRowsByProject = useMemo(
+        () => toBuckets(storedRows, pages, filters.order),
+        [storedRows, pages, filters.order],
+    );
     const removedRows = useRemovedRows();
     const rowsByProject = useMemo(
         () => withoutRemovedRows(storedRowsByProject, removedRows),
@@ -281,17 +349,21 @@ export function useTimelineViewModel({
     useEffect(() => {
         ownerIdRef.current = currentEmployeeId;
     }, [currentEmployeeId]);
-    const cachedRowsRef = useRef<CachedTimelineRow[]>([]);
-    useEffect(() => {
-        if (!currentEmployeeId) return;
-        let cancelled = false;
-        getCachedTimelineRows(currentEmployeeId).then((cached) => {
-            if (!cancelled) cachedRowsRef.current = cached;
+    const updateRows = useCallback((update: (previous: BucketsByProject) => BucketsByProject) => {
+        const ownerId = ownerIdRef.current;
+        if (!ownerId) return Promise.resolve();
+        let changed = false;
+        return updateTimelineRows(ownerId, (records) => {
+            const previous = toBuckets(records, pagesRef.current, filtersRef.current.order);
+            const next = update(previous);
+            if (next === previous) return records;
+            changed = true;
+            pagesRef.current = pagesOf(next);
+            return toRecords(next, records);
+        }).then(() => {
+            if (changed) setPages(pagesRef.current);
         });
-        return () => {
-            cancelled = true;
-        };
-    }, [currentEmployeeId]);
+    }, []);
 
     useEffect(() => {
         setSearchResults(null);
@@ -341,31 +413,14 @@ export function useTimelineViewModel({
         const projectId = selectedProject.id;
         fetchedProjectIdsRef.current.add(projectId);
         const revision = mutationRevisions.current.get(projectId);
-        const cachedForProject = cachedRowsRef.current.filter((c) => c.project_id === projectId);
-        if (cachedForProject.length > 0) {
-            const cachedBuckets: Record<string, RowsBucket> = {};
-            for (const c of cachedForProject) {
-                const bucket = cachedBuckets[c.blueprint_id] ?? { rows: [], page: 1, hasNext: false };
-                bucket.rows.push(c.row);
-                cachedBuckets[c.blueprint_id] = bucket;
-            }
-            for (const bucket of Object.values(cachedBuckets)) {
-                bucket.rows = sortTimelineRows(bucket.rows, filters.order);
-            }
-            startTransition(() =>
-                setRowsByProject((prev) => (prev[projectId] ? prev : { ...prev, [projectId]: cachedBuckets })),
-            );
-        }
         ChainlistTimelineService.listRows(projectId, filters.order)
             .then((blueprints) => {
                 if (filtersRef.current.order !== filters.order || mutationRevisions.current.get(projectId) !== revision)
                     return;
-                startTransition(() => setRowsByProject((prev) => ({ ...prev, [projectId]: toBucketMap(blueprints) })));
+                void updateRows((prev) => replaceProjectRows(prev, projectId, blueprints));
                 if (ownerIdRef.current) {
                     const ownerId = ownerIdRef.current;
                     for (const b of blueprints) {
-                        if (b.pagination.has_next) void cacheTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
-                        else void reconcileCachedTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
                         primeFileCache(
                             b.rows.flatMap((row) => collectRowFileUrls(projectId, b.blueprint_id, row)),
                             ownerId,
@@ -394,12 +449,10 @@ export function useTimelineViewModel({
             .then((blueprints) => {
                 if (filtersRef.current.order !== filters.order || mutationRevisions.current.get(projectId) !== revision)
                     return;
-                startTransition(() => setRowsByProject((prev) => ({ ...prev, [projectId]: toBucketMap(blueprints) })));
+                void updateRows((prev) => replaceProjectRows(prev, projectId, blueprints));
                 if (ownerIdRef.current) {
                     const ownerId = ownerIdRef.current;
                     for (const b of blueprints) {
-                        if (b.pagination.has_next) void cacheTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
-                        else void reconcileCachedTimelineRows(ownerId, projectId, b.blueprint_id, b.rows);
                         primeFileCache(
                             b.rows.flatMap((row) => collectRowFileUrls(projectId, b.blueprint_id, row)),
                             ownerId,
@@ -456,10 +509,19 @@ export function useTimelineViewModel({
                 filtersRef.current.order !== filters.order
             )
                 return;
-            if (!searchQuery && ownerId) void cacheTimelineRows(ownerId, projectId, blueprintId, result.rows);
             if (searchQuery) setSearchResults((prev) => (prev ? { ...prev, [blueprintId]: merged } : prev));
             else {
-                setRowsByProject((prev) => ({ ...prev, [projectId]: { ...prev[projectId], [blueprintId]: merged } }));
+                void updateRows((prev) => ({
+                    ...prev,
+                    [projectId]: {
+                        ...prev[projectId],
+                        [blueprintId]: {
+                            rows: mergeById(prev[projectId]?.[blueprintId]?.rows ?? [], result.rows),
+                            page: result.pagination.current_page,
+                            hasNext: result.pagination.has_next,
+                        },
+                    },
+                }));
                 if (ownerId)
                     primeFileCache(
                         result.rows.flatMap((row) => collectRowFileUrls(projectId, blueprintId, row)),
@@ -491,8 +553,7 @@ export function useTimelineViewModel({
                 if (!projectId) return;
                 mutationRevisions.current.set(projectId, (mutationRevisions.current.get(projectId) ?? 0) + 1);
                 if (rowId && endpoint === ApiEndpoint.chainlist.timelineRowRemove && status === 204) {
-                    if (ownerIdRef.current) void removeCachedTimelineRow(ownerIdRef.current, rowId);
-                    setRowsByProject((previous) => {
+                    void updateRows((previous) => {
                         const buckets = previous[projectId];
                         if (!buckets) return previous;
                         return {
@@ -515,7 +576,7 @@ export function useTimelineViewModel({
             },
             'chainlists:timeline:row:create': ({ project_id, blueprint_id, row }) => {
                 if (!fetchedProjectIdsRef.current.has(project_id)) return;
-                setRowsByProject((prev) =>
+                void updateRows((prev) =>
                     applyRowUpsert(prev, { project_id, blueprint_id, row }, filtersRef.current.order),
                 );
                 if (project_id === selectedProjectIdRef.current) {
@@ -533,7 +594,6 @@ export function useTimelineViewModel({
                     );
                 }
                 if (ownerIdRef.current) {
-                    void cacheTimelineRow(ownerIdRef.current, project_id, blueprint_id, row);
                     primeFileCache(collectRowFileUrls(project_id, blueprint_id, row), ownerIdRef.current);
                 }
             },
@@ -569,33 +629,32 @@ export function useTimelineViewModel({
                             },
                         ]),
                     );
-                if (fetchedProjectIdsRef.current.has(project_id)) {
-                    setRowsByProject((prev) => {
-                        const buckets = prev[project_id];
-                        if (!buckets) return prev;
-                        return { ...prev, [project_id]: patchBuckets(buckets) };
-                    });
-                }
-                if (project_id === selectedProjectIdRef.current) {
-                    setSearchResults((prev) => (prev ? patchBuckets(prev) : prev));
-                }
-                if (!optimistic && ownerIdRef.current) {
+                const syncFiles = () => {
                     const ownerId = ownerIdRef.current;
+                    if (optimistic || !ownerId) return;
                     for (const { blueprintId, previous, row } of touched) {
-                        void cacheTimelineRow(ownerId, project_id, blueprintId, row);
                         syncFileCache(
                             collectRowFileUrls(project_id, blueprintId, previous),
                             collectRowFileUrls(project_id, blueprintId, row),
                             ownerId,
                         );
                     }
+                };
+                if (fetchedProjectIdsRef.current.has(project_id)) {
+                    void updateRows((prev) => {
+                        const buckets = prev[project_id];
+                        if (!buckets) return prev;
+                        return { ...prev, [project_id]: patchBuckets(buckets) };
+                    }).then(syncFiles);
+                }
+                if (project_id === selectedProjectIdRef.current) {
+                    setSearchResults((prev) => (prev ? patchBuckets(prev) : prev));
                 }
             },
 
             'pipelines:step:create': ({ blueprint_id, tasks }) => {
                 if (tasks.length === 0) return;
-                const touched: { projectId: string; row: TaskRow }[] = [];
-                setRowsByProject((prev) => {
+                void updateRows((prev) => {
                     let changed = false;
                     const next = { ...prev };
                     for (const task of tasks) {
@@ -609,7 +668,6 @@ export function useTimelineViewModel({
                         const updatedRows = [...bucket.rows];
                         updatedRows[rowIndex] = { ...row, points: [...row.points, task] };
                         next[task.project_id] = { ...buckets, [blueprint_id]: { ...bucket, rows: updatedRows } };
-                        touched.push({ projectId: task.project_id, row: updatedRows[rowIndex] });
                         changed = true;
                     }
                     return changed ? next : prev;
@@ -629,27 +687,20 @@ export function useTimelineViewModel({
                     });
                     return changed ? { ...prev, [blueprint_id]: { ...bucket, rows: updatedRows } } : prev;
                 });
-                if (ownerIdRef.current) {
-                    const ownerId = ownerIdRef.current;
-                    for (const { projectId, row } of touched)
-                        void cacheTimelineRow(ownerId, projectId, blueprint_id, row);
-                }
             },
 
             'pipelines:step:remove': ({ blueprint_id, id }) => {
-                const touched: { projectId: string; row: TaskRow }[] = [];
-                setRowsByProject((prev) => {
+                void updateRows((prev) => {
                     let changed = false;
                     const next = { ...prev };
                     for (const [projectId, buckets] of Object.entries(next)) {
                         const bucket = buckets[blueprint_id];
                         if (!bucket || !bucket.rows.some((row) => row.points.some((p) => p.step_id === id))) continue;
-                        const updatedRows = bucket.rows.map((row) => {
-                            if (!row.points.some((p) => p.step_id === id)) return row;
-                            const updated = { ...row, points: row.points.filter((p) => p.step_id !== id) };
-                            touched.push({ projectId, row: updated });
-                            return updated;
-                        });
+                        const updatedRows = bucket.rows.map((row) =>
+                            row.points.some((p) => p.step_id === id)
+                                ? { ...row, points: row.points.filter((p) => p.step_id !== id) }
+                                : row,
+                        );
                         next[projectId] = { ...buckets, [blueprint_id]: { ...bucket, rows: updatedRows } };
                         changed = true;
                     }
@@ -670,19 +721,22 @@ export function useTimelineViewModel({
                         },
                     };
                 });
-                if (ownerIdRef.current) {
-                    const ownerId = ownerIdRef.current;
-                    for (const { projectId, row } of touched)
-                        void cacheTimelineRow(ownerId, projectId, blueprint_id, row);
-                }
             },
 
             'chainlists:timeline:row:modify': ({ project_id, blueprint_id, row }) => {
                 if (!fetchedProjectIdsRef.current.has(project_id)) return;
                 let previousRow: TaskRow | undefined;
-                setRowsByProject((prev) => {
+                void updateRows((prev) => {
                     previousRow = prev[project_id]?.[blueprint_id]?.rows.find((r) => r.id === row.id);
                     return applyRowUpsert(prev, { project_id, blueprint_id, row }, filtersRef.current.order);
+                }).then(() => {
+                    const ownerId = ownerIdRef.current;
+                    if (!ownerId) return;
+                    syncFileCache(
+                        previousRow && collectRowFileUrls(project_id, blueprint_id, previousRow),
+                        collectRowFileUrls(project_id, blueprint_id, row),
+                        ownerId,
+                    );
                 });
                 if (project_id === selectedProjectIdRef.current) {
                     setSearchResults((prev) =>
@@ -698,20 +752,12 @@ export function useTimelineViewModel({
                             : prev,
                     );
                 }
-                if (ownerIdRef.current) {
-                    void cacheTimelineRow(ownerIdRef.current, project_id, blueprint_id, row);
-                    syncFileCache(
-                        previousRow && collectRowFileUrls(project_id, blueprint_id, previousRow),
-                        collectRowFileUrls(project_id, blueprint_id, row),
-                        ownerIdRef.current,
-                    );
-                }
             },
 
             'chainlists:timeline:row:remove': ({ project_id, blueprint_id, id }) => {
                 if (!fetchedProjectIdsRef.current.has(project_id)) return;
                 let removedRow: TaskRow | undefined;
-                setRowsByProject((prev) => {
+                void updateRows((prev) => {
                     const buckets = prev[project_id];
                     const bucket = buckets?.[blueprint_id];
                     if (!bucket) return prev;
@@ -723,6 +769,10 @@ export function useTimelineViewModel({
                             [blueprint_id]: { ...bucket, rows: bucket.rows.filter((r) => r.id !== id) },
                         },
                     };
+                }).then(() => {
+                    const ownerId = ownerIdRef.current;
+                    if (ownerId && removedRow)
+                        syncFileCache(collectRowFileUrls(project_id, blueprint_id, removedRow), [], ownerId);
                 });
                 if (project_id === selectedProjectIdRef.current) {
                     setSearchResults((prev) => {
@@ -732,14 +782,9 @@ export function useTimelineViewModel({
                         return { ...prev, [blueprint_id]: { ...bucket, rows: bucket.rows.filter((r) => r.id !== id) } };
                     });
                 }
-                if (ownerIdRef.current) {
-                    void removeCachedTimelineRow(ownerIdRef.current, id);
-                    if (removedRow)
-                        syncFileCache(collectRowFileUrls(project_id, blueprint_id, removedRow), [], ownerIdRef.current);
-                }
             },
         },
-        [searchQuery, searchContextFields],
+        [searchQuery, searchContextFields, updateRows],
     );
 
     const activeBucket = selectedBlueprintId
@@ -830,7 +875,7 @@ export function useTimelineViewModel({
                     project_id: projectId,
                     blueprint_id: blueprintId,
                 });
-                setRowsByProject((prev) => {
+                void updateRows((prev) => {
                     const buckets = prev[projectId];
                     const bucket = buckets?.[blueprintId];
                     if (!bucket) return prev;
@@ -843,7 +888,6 @@ export function useTimelineViewModel({
                     };
                 });
                 clearRowPending(tempId);
-                if (ownerIdRef.current) void removeCachedTimelineRow(ownerIdRef.current, tempId);
             };
 
             const tempId = `temp_row_${Date.now()}`;
@@ -858,7 +902,7 @@ export function useTimelineViewModel({
             );
             const nextSerial = optimisticRow.serial_number;
 
-            setRowsByProject((prev) =>
+            void updateRows((prev) =>
                 applyRowUpsert(
                     prev,
                     { project_id: projectId, blueprint_id: blueprintId, row: optimisticRow },
@@ -866,7 +910,6 @@ export function useTimelineViewModel({
                 ),
             );
             markRowPending(tempId);
-            if (ownerIdRef.current) void cacheTimelineRow(ownerIdRef.current, projectId, blueprintId, optimisticRow);
             socket.emitLocal('chainlists:timeline:row:create', {
                 project_id: projectId,
                 blueprint_id: blueprintId,
@@ -905,7 +948,7 @@ export function useTimelineViewModel({
                 confirm: (row: TaskRow) => {
                     clearRowPending(tempId);
                     rekeyPreview(rowFilesPreviewKey(tempId), rowFilesPreviewKey(row.id));
-                    setRowsByProject((prev) =>
+                    void updateRows((prev) =>
                         replaceTempRow(
                             prev,
                             { project_id: projectId, blueprint_id: blueprintId, row },
@@ -927,7 +970,6 @@ export function useTimelineViewModel({
                                 : prev,
                         );
                     }
-                    if (ownerIdRef.current) void removeCachedTimelineRow(ownerIdRef.current, tempId);
                     socket.emitLocal('chainlists:timeline:row:remove', {
                         id: tempId,
                         project_id: projectId,
@@ -950,6 +992,7 @@ export function useTimelineViewModel({
             clearRowPending,
             selectedProjectIdRef,
             rekeyPreview,
+            updateRows,
         ],
     );
 
@@ -978,7 +1021,6 @@ export function useTimelineViewModel({
             blueprintId: string,
             taskId: string,
             changes: Partial<TaskPoint>,
-            persist = true,
             expectedRemarks?: string | null,
         ) => {
             const apply = (bucket: RowsBucket) => ({
@@ -997,7 +1039,7 @@ export function useTimelineViewModel({
                         : row,
                 ),
             });
-            setRowsByProject((previous) => {
+            void updateRows((previous) => {
                 const bucket = previous[projectId]?.[blueprintId];
                 if (!bucket) return previous;
                 return { ...previous, [projectId]: { ...previous[projectId], [blueprintId]: apply(bucket) } };
@@ -1007,11 +1049,8 @@ export function useTimelineViewModel({
                     previous?.[blueprintId] ? { ...previous, [blueprintId]: apply(previous[blueprintId]) } : previous,
                 );
             }
-            if (persist && ownerIdRef.current) {
-                void patchCachedTimelinePoint(ownerIdRef.current, projectId, blueprintId, taskId, changes);
-            }
         },
-        [selectedProjectIdRef],
+        [selectedProjectIdRef, updateRows],
     );
 
     const uploadTaskFiles = useCallback(
@@ -1071,15 +1110,8 @@ export function useTimelineViewModel({
                 },
                 'Failed to save remarks',
                 () =>
-                    patchStepEdit(
-                        selectedProjectId,
-                        selectedBlueprintId,
-                        taskId,
-                        { remarks: existing.remarks },
-                        false,
-                        next,
-                    ),
-                () => patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: next }, false),
+                    patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: existing.remarks }, next),
+                () => patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: next }),
             );
         },
         [selectedProjectId, selectedBlueprintId, activeBucket, enqueue, patchStepEdit],
@@ -1125,7 +1157,7 @@ export function useTimelineViewModel({
             if (!release) return;
             const previousTask = task;
             const applyResolution = (nextResolution: PointResolution | null) =>
-                setRowsByProject((prev) => {
+                void updateRows((prev) => {
                     const buckets = prev[projectId];
                     const bucket = buckets?.[blueprintId];
                     if (!bucket) return prev;
@@ -1176,22 +1208,21 @@ export function useTimelineViewModel({
                                 pendingResolvesRef.current.delete(task.id);
                                 if (!result) return;
                                 const { tasks, newRows, modifiedRow } = result;
-                                let updatedRow: TaskRow | undefined;
-                                setRowsByProject((prev) => {
+                                void updateRows((prev) => {
                                     const buckets = prev[projectId];
                                     const bucket = buckets?.[blueprintId];
                                     let next = prev;
                                     if (bucket) {
-                                        const updatedRows = bucket.rows.map((row) => {
-                                            if (row.id !== rowId) return row;
-                                            updatedRow = {
-                                                ...row,
-                                                points: row.points.map(
-                                                    (point) => tasks.find((t) => t.id === point.id) ?? point,
-                                                ),
-                                            };
-                                            return updatedRow;
-                                        });
+                                        const updatedRows = bucket.rows.map((row) =>
+                                            row.id !== rowId
+                                                ? row
+                                                : {
+                                                      ...row,
+                                                      points: row.points.map(
+                                                          (point) => tasks.find((t) => t.id === point.id) ?? point,
+                                                      ),
+                                                  },
+                                        );
                                         next = {
                                             ...prev,
                                             [projectId]: {
@@ -1205,26 +1236,6 @@ export function useTimelineViewModel({
                                     if (modifiedRow) next = applyRowUpsert(next, modifiedRow, filtersRef.current.order);
                                     return next;
                                 });
-                                if (ownerIdRef.current) {
-                                    const ownerId = ownerIdRef.current;
-                                    if (updatedRow) void cacheTimelineRow(ownerId, projectId, blueprintId, updatedRow);
-                                    for (const newRow of newRows) {
-                                        void cacheTimelineRow(
-                                            ownerId,
-                                            newRow.project_id,
-                                            newRow.blueprint_id,
-                                            newRow.row,
-                                        );
-                                    }
-                                    if (modifiedRow) {
-                                        void cacheTimelineRow(
-                                            ownerId,
-                                            modifiedRow.project_id,
-                                            modifiedRow.blueprint_id,
-                                            modifiedRow.row,
-                                        );
-                                    }
-                                }
                             },
                             (error: unknown) => {
                                 pendingResolvesRef.current.delete(task.id);
@@ -1247,7 +1258,7 @@ export function useTimelineViewModel({
             });
             pendingResolve.settle = dismiss;
         },
-        [selectedProjectId, selectedBlueprintId, rowsByProject, steps, enqueue],
+        [selectedProjectId, selectedBlueprintId, rowsByProject, steps, enqueue, updateRows],
     );
 
     const chooseDoer = useCallback(
@@ -1292,7 +1303,7 @@ export function useTimelineViewModel({
                     const bucket = buckets[blueprintId];
                     return bucket ? { ...buckets, [blueprintId]: patchBucket(bucket) } : buckets;
                 };
-                setRowsByProject((prev) =>
+                void updateRows((prev) =>
                     prev[projectId] ? { ...prev, [projectId]: patchBuckets(prev[projectId]!) } : prev,
                 );
                 if (selectedProjectIdRef.current === projectId)
@@ -1341,37 +1352,13 @@ export function useTimelineViewModel({
                                 const updatedTasks = new Map(tasks.map((item) => [item.id, item]));
                                 const patch = (point: TaskPoint) => updatedTasks.get(point.id) ?? point;
                                 patchRowPoints(patch);
-                                setRowsByProject((prev) => {
+                                void updateRows((prev) => {
                                     let next = prev;
                                     for (const newRow of newRows)
                                         next = applyRowUpsert(next, newRow, filtersRef.current.order);
                                     if (modifiedRow) next = applyRowUpsert(next, modifiedRow, filtersRef.current.order);
                                     return next;
                                 });
-                                if (ownerIdRef.current) {
-                                    const ownerId = ownerIdRef.current;
-                                    if (tasks.length && modifiedRow?.row.id !== rowId)
-                                        void cacheTimelineRow(ownerId, projectId, blueprintId, {
-                                            ...row,
-                                            points: row.points.map(patch),
-                                        });
-                                    for (const newRow of newRows) {
-                                        void cacheTimelineRow(
-                                            ownerId,
-                                            newRow.project_id,
-                                            newRow.blueprint_id,
-                                            newRow.row,
-                                        );
-                                    }
-                                    if (modifiedRow) {
-                                        void cacheTimelineRow(
-                                            ownerId,
-                                            modifiedRow.project_id,
-                                            modifiedRow.blueprint_id,
-                                            modifiedRow.row,
-                                        );
-                                    }
-                                }
                             },
                             (error: unknown) => {
                                 clearDoerChoicePending(task.id);
@@ -1402,6 +1389,7 @@ export function useTimelineViewModel({
             markDoerChoicePending,
             clearDoerChoicePending,
             enqueue,
+            updateRows,
         ],
     );
 

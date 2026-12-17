@@ -1,55 +1,46 @@
-import { getRecord, mergeRecords } from 'services/indexedDb';
+import {
+    deleteRecords,
+    getAllRecords,
+    getRecord,
+    putRecord,
+    readStoredList,
+    updateStoredList,
+} from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
-import { createEntityCache } from 'services/entityCache';
 import type { PipelineBlueprintData } from './BlueprintItem.types';
 
-const BLUEPRINT_STORE: IndexedDbStore = 'DataPipelineBlueprints';
+export const PIPELINE_BLUEPRINTS_STORE: IndexedDbStore = 'ListPipelineBlueprints';
+const BLUEPRINT_EXPANSION_STORE: IndexedDbStore = 'SystemBlueprintExpansion';
 
-type BlueprintRecord = Omit<PipelineBlueprintData, 'created_at' | 'updated_at'> & {
-    blueprint_created_at: string;
-    blueprint_updated_at: string;
-    is_expanded?: boolean;
+interface BlueprintExpansionRecord {
+    id: string;
+    is_expanded: boolean;
     created_at: number;
     updated_at: number;
-};
+}
 
-const blueprintCache = createEntityCache<PipelineBlueprintData, BlueprintRecord>({
-    store: BLUEPRINT_STORE,
-    toRecord: (blueprint) => {
-        const { created_at, updated_at, ...rest } = blueprint;
-        return { ...rest, blueprint_created_at: created_at, blueprint_updated_at: updated_at };
-    },
-    fromRecord: ({
-        created_at: _created_at,
-        updated_at: _updated_at,
-        blueprint_created_at,
-        blueprint_updated_at,
-        is_expanded: _is_expanded,
-        ...rest
-    }) =>
-        ({
-            ...rest,
-            created_at: blueprint_created_at,
-            updated_at: blueprint_updated_at,
-        }) as PipelineBlueprintData,
-    filter: (r) => r.name !== undefined,
-});
+export const updatePipelineBlueprints = (
+    employeeId: string,
+    update: (blueprints: PipelineBlueprintData[]) => PipelineBlueprintData[],
+) => updateStoredList<PipelineBlueprintData>(employeeId, PIPELINE_BLUEPRINTS_STORE, update);
 
-export const getCachedBlueprints = blueprintCache.getAll;
-export const cacheBlueprints = blueprintCache.cacheAll;
-export const cacheBlueprint = blueprintCache.cacheOne;
-export const removeCachedBlueprint = blueprintCache.remove;
-export const reconcileCachedBlueprints = blueprintCache.reconcile;
-
-export async function getCachedBlueprintExpanded(ownerId: string, blueprintId: string): Promise<boolean> {
-    const record = await getRecord<BlueprintRecord>(ownerId, BLUEPRINT_STORE, blueprintId);
+export async function getBlueprintExpanded(ownerId: string, blueprintId: string): Promise<boolean> {
+    const record = await getRecord<BlueprintExpansionRecord>(ownerId, BLUEPRINT_EXPANSION_STORE, blueprintId);
     return record?.is_expanded ?? false;
 }
 
-export async function setCachedBlueprintExpanded(
-    ownerId: string,
-    blueprintId: string,
-    expanded: boolean,
-): Promise<void> {
-    await mergeRecords<BlueprintRecord>(ownerId, BLUEPRINT_STORE, [{ id: blueprintId, is_expanded: expanded }]);
+export const setBlueprintExpanded = (ownerId: string, blueprintId: string, expanded: boolean) =>
+    putRecord<BlueprintExpansionRecord>(ownerId, BLUEPRINT_EXPANSION_STORE, { id: blueprintId, is_expanded: expanded });
+
+export async function pruneBlueprintExpansion(ownerId: string): Promise<void> {
+    const [blueprints, expansions] = await Promise.all([
+        readStoredList<PipelineBlueprintData>(ownerId, PIPELINE_BLUEPRINTS_STORE),
+        getAllRecords<BlueprintExpansionRecord>(ownerId, BLUEPRINT_EXPANSION_STORE),
+    ]);
+    const listed = new Set(blueprints.map(({ id }) => id));
+    await deleteRecords(
+        ownerId,
+        BLUEPRINT_EXPANSION_STORE,
+        expansions.filter(({ id }) => !listed.has(id)).map(({ id }) => id),
+    );
 }

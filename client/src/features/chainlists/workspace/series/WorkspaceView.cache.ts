@@ -1,46 +1,44 @@
-import { getRecord, patchMatchingRecords } from 'services/indexedDb';
+import {
+    deleteRecords,
+    getAllRecords,
+    getRecord,
+    putRecord,
+    readStoredList,
+    updateStoredList,
+} from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
-import { createEntityCache } from 'services/entityCache';
 import type { WorkspaceTask } from './WorkspaceView.types';
 
-const WORKSPACE_STORE: IndexedDbStore = 'DataChainlistWorkspace';
+export const WORKSPACE_STORE: IndexedDbStore = 'ListChainlistWorkspace';
+const WORKSPACE_EXPANSION_STORE: IndexedDbStore = 'SystemWorkspaceExpansion';
 
-type WorkspaceTaskRecord = WorkspaceTask & {
-    is_expanded?: boolean;
+interface WorkspaceExpansionRecord {
+    id: string;
+    is_expanded: boolean;
     created_at: number;
     updated_at: number;
-};
+}
 
-const workspaceCache = createEntityCache<WorkspaceTask, WorkspaceTaskRecord>({
-    store: WORKSPACE_STORE,
-    toRecord: (task) => task,
-    fromRecord: ({ created_at: _created_at, updated_at: _updated_at, is_expanded: _is_expanded, ...task }) =>
-        task as WorkspaceTask,
-});
+export const updateWorkspaceTasks = (employeeId: string, update: (tasks: WorkspaceTask[]) => WorkspaceTask[]) =>
+    updateStoredList<WorkspaceTask>(employeeId, WORKSPACE_STORE, update);
 
-export const getCachedWorkspaceTasks = async (ownerId: string) =>
-    (await workspaceCache.getAll(ownerId)).filter((task) => task.blueprint_id && task.step_id);
-export const cacheWorkspaceTasks = workspaceCache.cacheAll;
-export const cacheWorkspaceTask = workspaceCache.cacheOne;
-export const removeCachedWorkspaceTask = workspaceCache.remove;
-export const removeCachedWorkspaceTasks = workspaceCache.removeMany;
-
-export async function getCachedWorkspaceTaskExpanded(ownerId: string, taskId: string): Promise<boolean> {
-    const record = await getRecord<WorkspaceTaskRecord>(ownerId, WORKSPACE_STORE, taskId);
+export async function getWorkspaceTaskExpanded(ownerId: string, taskId: string): Promise<boolean> {
+    const record = await getRecord<WorkspaceExpansionRecord>(ownerId, WORKSPACE_EXPANSION_STORE, taskId);
     return record?.is_expanded ?? false;
 }
 
-export async function setCachedWorkspaceTaskExpanded(
-    ownerId: string,
-    taskId: string,
-    expanded: boolean,
-): Promise<void> {
-    await patchMatchingRecords<WorkspaceTaskRecord>(ownerId, WORKSPACE_STORE, (task) => task.id === taskId, {
-        is_expanded: expanded,
-    });
+export const setWorkspaceTaskExpanded = (ownerId: string, taskId: string, expanded: boolean) =>
+    putRecord<WorkspaceExpansionRecord>(ownerId, WORKSPACE_EXPANSION_STORE, { id: taskId, is_expanded: expanded });
+
+export async function pruneWorkspaceExpansion(ownerId: string): Promise<void> {
+    const [tasks, expansions] = await Promise.all([
+        readStoredList<WorkspaceTask>(ownerId, WORKSPACE_STORE),
+        getAllRecords<WorkspaceExpansionRecord>(ownerId, WORKSPACE_EXPANSION_STORE),
+    ]);
+    const listed = new Set(tasks.map(({ id }) => id));
+    await deleteRecords(
+        ownerId,
+        WORKSPACE_EXPANSION_STORE,
+        expansions.filter(({ id }) => !listed.has(id)).map(({ id }) => id),
+    );
 }
-
-export const reconcileCachedWorkspaceTasks = workspaceCache.reconcile;
-
-export const patchCachedWorkspaceTask = (ownerId: string, id: string, changes: Partial<WorkspaceTask>) =>
-    patchMatchingRecords<WorkspaceTaskRecord>(ownerId, WORKSPACE_STORE, (task) => task.id === id, changes);

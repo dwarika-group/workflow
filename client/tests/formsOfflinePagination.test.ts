@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto';
 import { expect, it, vi } from 'vitest';
 import { reloadFormsPages } from 'features/chainlists/forms/series/FormsView.service';
-import { readFormsCache, writeFormsCache } from 'features/chainlists/forms/series/FormsView.cache';
+import { FORMS_STORE, updateFormCards } from 'features/chainlists/forms/series/FormsView.cache';
+import { readStoredList } from 'services/indexedDb';
+import { jsonEqual, replaceByIdStable } from 'utils/pagination';
 import type { FormsPage } from 'features/chainlists/forms/series/FormsView.types';
 
 const page = (number: number, ids: string[], total = 3): FormsPage => ({
@@ -45,15 +47,15 @@ it('drops stale pages after shrink and abandons a superseded refresh', async () 
     expect(superseded).toBeNull();
 });
 
-it('persists all refreshed pages as the regular list snapshot', async () => {
+it('stores every refreshed card and drops cards no longer listed', async () => {
     const owner = 'forms-cache-owner';
-    const order = 'read:NEWEST';
+    await updateFormCards(owner, () => page(1, ['gone', 'a']).items);
     const snapshot = await reloadFormsPages(
         async (number) => (number === 1 ? page(1, ['a', 'b']) : page(2, ['c', 'd'])),
         2,
         () => true,
     );
     expect(snapshot).not.toBeNull();
-    await writeFormsCache(owner, order, snapshot!);
-    expect(await readFormsCache(owner, order)).toMatchObject(page(2, ['a', 'b', 'c', 'd']));
+    await updateFormCards(owner, (cards) => replaceByIdStable(cards, snapshot!.items, jsonEqual));
+    expect((await readStoredList(owner, FORMS_STORE)).map(({ id }) => id).sort()).toEqual(['a', 'b', 'c', 'd']);
 });

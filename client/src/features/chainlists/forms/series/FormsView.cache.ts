@@ -1,13 +1,8 @@
-import { getRecord, mergeRecords } from 'services/indexedDb';
-import type { FormsPage } from './FormsView.types';
+import { updateStoredList } from 'services/indexedDb';
+import type { IndexedDbStore } from 'services/indexedDb';
+import type { FormCard } from './FormsView.types';
 
-interface FormsCacheRecord extends FormsPage {
-    id: string;
-    created_at: number;
-    updated_at: number;
-}
+export const FORMS_STORE: IndexedDbStore = 'ListChainlistForms';
 
-export const readFormsCache = (ownerId: string, id: string) =>
-    getRecord<FormsCacheRecord>(ownerId, 'DataChainlistForms', id);
-export const writeFormsCache = (ownerId: string, id: string, result: FormsPage) =>
-    mergeRecords<FormsCacheRecord>(ownerId, 'DataChainlistForms', [{ id, ...result }]);
+export const updateFormCards = (employeeId: string, update: (cards: FormCard[]) => FormCard[]) =>
+    updateStoredList<FormCard>(employeeId, FORMS_STORE, update);

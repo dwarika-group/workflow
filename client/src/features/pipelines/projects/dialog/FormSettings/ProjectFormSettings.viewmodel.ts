@@ -5,7 +5,9 @@ import { useToastContext } from 'providers/ToastProvider';
 import { useIdSet } from 'hooks/useIdSet';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { ApiEndpoint, failureMessage, throwOnFailure } from 'services/apiClient';
-import { getCachedTimelineRows } from 'features/chainlists/timeline/series/TimelineView.cache';
+import { TIMELINE_ROWS_STORE } from 'features/chainlists/timeline/series/TimelineView.cache';
+import type { StoredTimelineRow } from 'features/chainlists/timeline/series/TimelineView.cache';
+import { readStoredList } from 'services/indexedDb';
 import { pipelinePreviewStore } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import type { FormSettingDraft } from './FormSettingsDialog.types';
 import { socket } from 'services/socketClient';
@@ -30,7 +32,7 @@ export function useProjectFormSettings(canWrite: boolean, writeLocked: boolean) 
     useEffect(() => {
         if (!open || !projectId || !ownerId) return;
         let active = true;
-        void getCachedTimelineRows(ownerId).then((rows) => {
+        void readStoredList<StoredTimelineRow>(ownerId, TIMELINE_ROWS_STORE).then((rows) => {
             if (!active) return;
             const current: Record<string, number> = {};
             for (const { project_id, blueprint_id, row } of rows) {

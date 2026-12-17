@@ -1,75 +1,117 @@
 import { STORAGE_KEY_PREFIX } from 'config/storage';
-import { normalizeStoredFrequencyRecord } from 'utils/storedFrequency';
 
 export type IndexedDbStore =
     | 'SystemQueue'
     | 'SystemSearchHistory'
-    | 'DataChainlistTimeline'
     | 'SystemSearchFilter'
+    | 'SystemFileBlobs'
+    | 'SystemTimelineTabs'
+    | 'SystemWorkspaceExpansion'
+    | 'SystemBlueprintExpansion'
     | 'DataEmployees'
     | 'DataTimetableLeave'
     | 'DataTimetableClosure'
     | 'DataTimetableHoliday'
     | 'DataTimetableWeek'
     | 'DataBroadcasts'
-    | 'DataChecklistUnplanned'
-    | 'DataChecklistRepeating'
-    | 'DataChecklistDelegated'
     | 'DataAttendanceRecords'
     | 'DataAttendanceDevices'
-    | 'DataPipelineBlueprints'
-    | 'DataPipelineProjectCatalog'
-    | 'DataPipelineRepeating'
     | 'DataPerformanceAnalyze'
     | 'DataPerformanceLeaderboard'
     | 'DataPerformanceDisputes'
     | 'DataPerformanceDiscredits'
-    | 'DataChainlistWorkspace'
-    | 'DataChainlistForms'
-    | 'DataChainlistBlueprints'
-    | 'DataChainlistProjectOptions'
-    | 'SystemFileBlobs';
+    | 'ListChecklistUnplanned'
+    | 'ListChecklistRepeating'
+    | 'ListChecklistDelegated'
+    | 'ListChainlistTimeline'
+    | 'ListChainlistWorkspace'
+    | 'ListChainlistForms'
+    | 'ListChainlistBlueprints'
+    | 'ListChainlistProjects'
+    | 'ListPipelineBlueprints'
+    | 'ListPipelineProjects'
+    | 'ListPipelineRepeating';
 
 const STORES: IndexedDbStore[] = [
     'SystemQueue',
     'SystemSearchHistory',
-    'DataChainlistTimeline',
     'SystemSearchFilter',
+    'SystemFileBlobs',
+    'SystemTimelineTabs',
+    'SystemWorkspaceExpansion',
+    'SystemBlueprintExpansion',
     'DataEmployees',
     'DataTimetableLeave',
     'DataTimetableClosure',
     'DataTimetableHoliday',
     'DataTimetableWeek',
     'DataBroadcasts',
-    'DataChecklistUnplanned',
-    'DataChecklistRepeating',
-    'DataChecklistDelegated',
     'DataAttendanceRecords',
     'DataAttendanceDevices',
-    'DataPipelineBlueprints',
-    'DataPipelineProjectCatalog',
-    'DataPipelineRepeating',
     'DataPerformanceAnalyze',
     'DataPerformanceLeaderboard',
     'DataPerformanceDisputes',
     'DataPerformanceDiscredits',
-    'DataChainlistWorkspace',
-    'DataChainlistForms',
-    'DataChainlistBlueprints',
-    'DataChainlistProjectOptions',
-    'SystemFileBlobs',
+    'ListChecklistUnplanned',
+    'ListChecklistRepeating',
+    'ListChecklistDelegated',
+    'ListChainlistTimeline',
+    'ListChainlistWorkspace',
+    'ListChainlistForms',
+    'ListChainlistBlueprints',
+    'ListChainlistProjects',
+    'ListPipelineBlueprints',
+    'ListPipelineProjects',
+    'ListPipelineRepeating',
 ];
 
 const dbCache = new Map<string, Promise<IDBDatabase>>();
+
+const LIST_STORES = STORES.filter((store) => store.startsWith('List'));
+
+const storeListeners = new Map<string, Set<() => void>>();
+const listenerKey = (employeeId: string, store: IndexedDbStore) => `${employeeId}\u0000${store}`;
+
+export function subscribeStore(employeeId: string, store: IndexedDbStore, listener: () => void): () => void {
+    const key = listenerKey(employeeId, store);
+    const listeners = storeListeners.get(key) ?? new Set();
+    listeners.add(listener);
+    storeListeners.set(key, listeners);
+    return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) storeListeners.delete(key);
+    };
+}
+
+const notifyStore = (employeeId: string, store: IndexedDbStore) => {
+    storeListeners.get(listenerKey(employeeId, store))?.forEach((listener) => listener());
+};
+
+const transactionDone = (tx: IDBTransaction) =>
+    new Promise<void>((resolve) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
+    });
+
+const purgeTempRecords = (db: IDBDatabase) => {
+    const tx = db.transaction(LIST_STORES, 'readwrite');
+    LIST_STORES.forEach((store) => {
+        const request = tx.objectStore(store).openCursor(IDBKeyRange.bound('temp_', 'temp_\uffff'));
+        request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor) return;
+            cursor.delete();
+            cursor.continue();
+        };
+    });
+    return transactionDone(tx).then(() => db);
+};
 
 function openAtVersion(employeeId: string, version?: number): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
         const request = indexedDB.open(`${STORAGE_KEY_PREFIX}:${employeeId}`, version);
         request.onupgradeneeded = () => {
-            // Discard project caches that could contain passwords during the schema upgrade.
-            for (const store of ['DataChainlistProjects', 'DataPipelineProjects']) {
-                if (request.result.objectStoreNames.contains(store)) request.result.deleteObjectStore(store);
-            }
             STORES.forEach((store) => {
                 if (!request.result.objectStoreNames.contains(store)) {
                     request.result.createObjectStore(store, { keyPath: 'id' });
@@ -92,24 +134,20 @@ function openDatabase(employeeId: string): Promise<IDBDatabase> {
     const cached = dbCache.get(employeeId);
     if (cached) return cached;
 
-    const opened = openAtVersion(employeeId).then((db) => {
-        const missingStore = STORES.some((store) => !db.objectStoreNames.contains(store));
-        if (!missingStore) return db;
-        const nextVersion = db.version + 1;
-        db.close();
-        return openAtVersion(employeeId, nextVersion);
-    });
+    const opened = openAtVersion(employeeId)
+        .then((db) => {
+            const missingStore = STORES.some((store) => !db.objectStoreNames.contains(store));
+            if (!missingStore) return db;
+            const nextVersion = db.version + 1;
+            db.close();
+            return openAtVersion(employeeId, nextVersion);
+        })
+        .then(purgeTempRecords);
     dbCache.set(employeeId, opened);
     return opened;
 }
 
-const cacheableRecord = (store: IndexedDbStore, id: unknown): boolean =>
-    typeof id !== 'string' ||
-    !id.startsWith('temp_') ||
-    !/^Data(?:Checklist|Chainlist|Performance|Pipeline)/.test(store);
-
 export async function getRecord<T>(employeeId: string, store: IndexedDbStore, id: string): Promise<T | undefined> {
-    if (!cacheableRecord(store, id)) return undefined;
     try {
         const request = (await openDatabase(employeeId)).transaction(store, 'readonly').objectStore(store).get(id);
         return await new Promise<T | undefined>((resolve) => {
@@ -121,17 +159,12 @@ export async function getRecord<T>(employeeId: string, store: IndexedDbStore, id
     }
 }
 
-const FREQUENCY_STORES = new Set<IndexedDbStore>(['DataBroadcasts', 'DataPipelineRepeating']);
-
 export async function getAllRecords<T>(employeeId: string, store: IndexedDbStore): Promise<T[]> {
     try {
         const request = (await openDatabase(employeeId)).transaction(store, 'readonly').objectStore(store).getAll();
         return await new Promise<T[]>((resolve) => {
             request.onsuccess = () => {
-                const records = ((request.result as Array<T & { id?: string }> | undefined) ?? []).filter(({ id }) =>
-                    cacheableRecord(store, id),
-                );
-                resolve(FREQUENCY_STORES.has(store) ? records.map(normalizeStoredFrequencyRecord) : records);
+                resolve((request.result as T[] | undefined) ?? []);
             };
             request.onerror = () => resolve([]);
         });
@@ -145,20 +178,17 @@ export async function putRecord<T extends { id: string; created_at: number; upda
     store: IndexedDbStore,
     record: Omit<T, 'created_at' | 'updated_at'>,
 ): Promise<void> {
-    if (!cacheableRecord(store, record.id)) return;
     try {
         const existing = await getRecord<T>(employeeId, store, record.id);
         const now = Date.now();
         const stamped = { ...record, created_at: existing?.created_at ?? now, updated_at: now } as T;
         const tx = (await openDatabase(employeeId)).transaction(store, 'readwrite');
         tx.objectStore(store).put(stamped);
-        await new Promise<void>((resolve) => {
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
-        });
+        await transactionDone(tx);
     } catch {
         return;
     }
+    notifyStore(employeeId, store);
 }
 
 // Replace older pending saves atomically, including writes from a second tab.
@@ -210,29 +240,25 @@ export async function mergeRecords<T extends { id: string; created_at: number; u
         const tx = db.transaction(store, 'readwrite');
         const objectStore = tx.objectStore(store);
         const now = Date.now();
-        records
-            .filter(({ id }) => cacheableRecord(store, id))
-            .forEach((record) => {
-                const getRequest = objectStore.get(record.id);
-                getRequest.onsuccess = () => {
-                    const existing = getRequest.result as T | undefined;
-                    if (existing && insertOnly) return;
-                    const merged = {
-                        ...existing,
-                        ...record,
-                        created_at: existing?.created_at ?? now,
-                        updated_at: now,
-                    } as T;
-                    objectStore.put(merged);
-                };
-            });
-        await new Promise<void>((resolve) => {
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
+        records.forEach((record) => {
+            const getRequest = objectStore.get(record.id);
+            getRequest.onsuccess = () => {
+                const existing = getRequest.result as T | undefined;
+                if (existing && insertOnly) return;
+                const merged = {
+                    ...existing,
+                    ...record,
+                    created_at: existing?.created_at ?? now,
+                    updated_at: now,
+                } as T;
+                objectStore.put(merged);
+            };
         });
+        await transactionDone(tx);
     } catch {
         return;
     }
+    notifyStore(employeeId, store);
 }
 
 export async function patchMatchingRecords<T extends { updated_at: number }>(
@@ -253,13 +279,11 @@ export async function patchMatchingRecords<T extends { updated_at: number }>(
             if (matches(record)) cursor.update({ ...record, ...changes, updated_at: now });
             cursor.continue();
         };
-        await new Promise<void>((resolve) => {
-            tx.oncomplete = () => resolve();
-            tx.onabort = () => resolve();
-        });
+        await transactionDone(tx);
     } catch {
         return;
     }
+    notifyStore(employeeId, store);
 }
 
 export async function reconcileRecords<T extends { id: string; created_at: number; updated_at: number }>(
@@ -273,14 +297,14 @@ export async function reconcileRecords<T extends { id: string; created_at: numbe
         const tx = db.transaction(store, 'readwrite');
         const objectStore = tx.objectStore(store);
         const now = Date.now();
-        const confirmed = records.filter(({ id }) => cacheableRecord(store, id));
+        const confirmed = records;
         const incoming = new Set(confirmed.map((record) => record.id));
 
         const existingRequest = objectStore.getAll();
         existingRequest.onsuccess = () => {
             for (const existing of existingRequest.result as T[]) {
                 if (incoming.has(existing.id)) continue;
-                if (cacheableRecord(store, existing.id) && !isInScope(existing)) continue;
+                if (!isInScope(existing)) continue;
                 objectStore.delete(existing.id);
             }
             confirmed.forEach((record) => {
@@ -297,13 +321,11 @@ export async function reconcileRecords<T extends { id: string; created_at: numbe
             });
         };
 
-        await new Promise<void>((resolve) => {
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
-        });
+        await transactionDone(tx);
     } catch {
         return;
     }
+    notifyStore(employeeId, store);
 }
 
 export async function deleteRecords(employeeId: string, store: IndexedDbStore, ids: string[]): Promise<void> {
@@ -311,24 +333,51 @@ export async function deleteRecords(employeeId: string, store: IndexedDbStore, i
     try {
         const tx = (await openDatabase(employeeId)).transaction(store, 'readwrite');
         ids.forEach((id) => tx.objectStore(store).delete(id));
-        await new Promise<void>((resolve) => {
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
-        });
+        await transactionDone(tx);
     } catch {
         return;
     }
+    notifyStore(employeeId, store);
 }
 
 export async function clearStore(employeeId: string, store: IndexedDbStore): Promise<void> {
     try {
         const tx = (await openDatabase(employeeId)).transaction(store, 'readwrite');
         tx.objectStore(store).clear();
-        await new Promise<void>((resolve) => {
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
-        });
+        await transactionDone(tx);
     } catch {
         return;
     }
+    notifyStore(employeeId, store);
+}
+
+export const readStoredList = <T extends { id: string }>(employeeId: string, store: IndexedDbStore) =>
+    getAllRecords<T>(employeeId, store);
+
+export async function updateStoredList<T extends { id: string }>(
+    employeeId: string,
+    store: IndexedDbStore,
+    update: (records: T[]) => T[],
+): Promise<void> {
+    try {
+        const tx = (await openDatabase(employeeId)).transaction(store, 'readwrite');
+        const objectStore = tx.objectStore(store);
+        const request = objectStore.getAll();
+        request.onsuccess = () => {
+            const current = (request.result as T[] | undefined) ?? [];
+            const next = update(current);
+            const unchanged = new Set(current);
+            const kept = new Set(next.map(({ id }) => id));
+            current.forEach(({ id }) => {
+                if (!kept.has(id)) objectStore.delete(id);
+            });
+            next.forEach((record) => {
+                if (!unchanged.has(record)) objectStore.put(record);
+            });
+        };
+        await transactionDone(tx);
+    } catch {
+        return;
+    }
+    notifyStore(employeeId, store);
 }

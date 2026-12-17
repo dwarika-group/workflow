@@ -1,29 +1,48 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { sortPipelineNames } from '@shared/pipeline-search';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthContext, useHasWriteAccess } from 'providers/AuthProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
-import { mergeById } from 'utils/pagination';
+import { useStoredList } from 'hooks/useStoredList';
+import { jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
+import type { PaginationMeta } from 'utils/pagination';
 import { failureMessage } from 'services/apiClient';
-import { readFormsCache, writeFormsCache } from './FormsView.cache';
+import { FORMS_STORE, updateFormCards } from './FormsView.cache';
 import { fetchForms, reloadFormsPages } from './FormsView.service';
-import type { FormsPage } from './FormsView.types';
+import type { FormCard, FormsPage } from './FormsView.types';
+
+const FIRST_PAGE: PaginationMeta = { current_page: 1, total_pages: 1, has_next: false };
 
 export function useFormsViewModel(active: boolean, order: SearchFilters['order']) {
     const { user } = useAuthContext();
     const ownerId = user?.id;
     const write = useHasWriteAccess('CHAINLISTS');
     const { enqueue } = useToastContext();
-    const cacheKey = `${write ? 'write' : 'read'}:name:${order}`;
     const [query, setQuery] = useState('');
     const [revision, refresh] = useState(0);
     const socketRevision = useSocketReconnectTick();
-    const [snapshot, setSnapshot] = useState<{ key: string; result: FormsPage } | null>(null);
+    const storedCards = useStoredList<FormCard>(ownerId ?? null, FORMS_STORE);
+    const listKey = `${ownerId ?? ''}:${write ? 'write' : 'read'}:${order}`;
+    const searchKey = `${listKey}:${query}`;
+    const [listPage, setListPage] = useState<{ key: string; pagination: PaginationMeta } | null>(null);
+    const [searchSnapshot, setSearchSnapshot] = useState<{ key: string; result: FormsPage } | null>(null);
     const request = useRef<symbol | null>(null);
-    const latestSnapshot = useRef(snapshot);
-    const key = `${ownerId ?? ''}:${cacheKey}:${query}`;
-    const result = snapshot?.key === key ? snapshot.result : null;
+    const latest = useRef({ listPage, searchSnapshot });
+    useEffect(() => {
+        latest.current = { listPage, searchSnapshot };
+    }, [listPage, searchSnapshot]);
+
+    const listPagination = listPage?.key === listKey ? listPage.pagination : null;
+    const listItems = useMemo(() => sortPipelineNames(storedCards, order), [storedCards, order]);
+    const result: FormsPage | null = query
+        ? searchSnapshot?.key === searchKey
+            ? searchSnapshot.result
+            : null
+        : listPagination || listItems.length
+          ? { items: listItems, pagination: listPagination ?? FIRST_PAGE }
+          : null;
 
     const resetSearch = useCallback(() => setQuery(''), []);
     const search = useCallback(
@@ -35,15 +54,30 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
         [query],
     );
 
-    const saveSnapshot = useCallback(
-        async (next: FormsPage, token: symbol) => {
+    const updateCards = useCallback(
+        (update: (cards: FormCard[]) => FormCard[]) => (ownerId ? updateFormCards(ownerId, update) : Promise.resolve()),
+        [ownerId],
+    );
+
+    const saveResult = useCallback(
+        async (next: FormsPage, token: symbol, append: boolean) => {
             if (request.current !== token) return;
-            const current = { key, result: next };
-            latestSnapshot.current = current;
-            setSnapshot(current);
-            if (!query && ownerId) await writeFormsCache(ownerId, cacheKey, next);
+            if (query) {
+                setSearchSnapshot((current) => ({
+                    key: searchKey,
+                    result:
+                        append && current?.key === searchKey
+                            ? { ...next, items: mergeById(current.result.items, next.items) }
+                            : next,
+                }));
+                return;
+            }
+            await updateCards((cards) =>
+                append ? mergeById(cards, next.items) : replaceByIdStable(cards, next.items, jsonEqual),
+            );
+            setListPage({ key: listKey, pagination: next.pagination });
         },
-        [key, query, ownerId, cacheKey],
+        [query, searchKey, listKey, updateCards],
     );
 
     const requestFailed = useCallback(
@@ -59,22 +93,16 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
         const token = Symbol();
         request.current = token;
         const isCurrent = () => request.current === token;
-        const reload = async () => {
-            let current = latestSnapshot.current;
-            if (current?.key !== key && !query) {
-                const cached = await readFormsCache(ownerId, cacheKey);
-                if (!isCurrent()) return;
-                if (cached) {
-                    current = { key, result: cached };
-                    latestSnapshot.current = current;
-                    setSnapshot(current);
-                }
-            }
-            const throughPage = current?.key === key ? current.result.pagination.current_page : 1;
-            const next = await reloadFormsPages((page) => fetchForms(order, page, query), throughPage, isCurrent);
-            if (next) await saveSnapshot(next, token);
-        };
-        void reload()
+        const { listPage: page, searchSnapshot: snapshot } = latest.current;
+        const throughPage = query
+            ? snapshot?.key === searchKey
+                ? snapshot.result.pagination.current_page
+                : 1
+            : page?.key === listKey
+              ? page.pagination.current_page
+              : 1;
+        void reloadFormsPages((page) => fetchForms(order, page, query), throughPage, isCurrent)
+            .then((next) => (next ? saveResult(next, token, false) : undefined))
             .catch((error: unknown) => requestFailed(error, token))
             .finally(() => {
                 if (isCurrent()) request.current = null;
@@ -82,7 +110,7 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
         return () => {
             if (isCurrent()) request.current = null;
         };
-    }, [active, ownerId, cacheKey, key, order, query, revision, socketRevision, saveSnapshot, requestFailed]);
+    }, [active, ownerId, listKey, searchKey, order, query, revision, socketRevision, saveResult, requestFailed]);
 
     const loadMore = async () => {
         if (!active || request.current || !result?.pagination.has_next) return;
@@ -90,7 +118,7 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
         request.current = token;
         try {
             const next = await fetchForms(order, result.pagination.current_page + 1, query);
-            await saveSnapshot({ ...next, items: mergeById(result.items, next.items) }, token);
+            await saveResult(next, token, true);
         } catch (error) {
             requestFailed(error, token);
         } finally {
@@ -100,21 +128,17 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
 
     const removeProject = (id: string) => {
         request.current = null;
-        const current = latestSnapshot.current;
-        if (current) {
-            const next = {
-                ...current,
-                result: {
-                    ...current.result,
-                    items: current.result.items.filter(({ project_id }) => project_id !== id),
+        void updateCards((cards) => cards.filter(({ project_id }) => project_id !== id));
+        setSearchSnapshot(
+            (current) =>
+                current && {
+                    ...current,
+                    result: {
+                        ...current.result,
+                        items: current.result.items.filter(({ project_id }) => project_id !== id),
+                    },
                 },
-            };
-            latestSnapshot.current = next;
-            setSnapshot(next);
-            if (ownerId && current.key === `${ownerId}:${cacheKey}:`) {
-                void writeFormsCache(ownerId, cacheKey, next.result);
-            }
-        }
+        );
         refresh((value) => value + 1);
     };
 
@@ -141,7 +165,7 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
                 if (change.kind === 'schema') refresh((value) => value + 1);
             },
         },
-        [ownerId, query, cacheKey],
+        [ownerId, query, updateCards],
     );
 
     return {

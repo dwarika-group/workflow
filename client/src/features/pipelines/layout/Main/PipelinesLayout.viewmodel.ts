@@ -18,21 +18,14 @@ import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import { socket } from 'services/socketClient';
 import { useContentDialogServerErrors } from 'components';
-import { applyPageResult, mergeById } from 'utils/pagination';
+import { mergeById } from 'utils/pagination';
 import {
-    getCachedBlueprints,
-    cacheBlueprint,
-    cacheBlueprints,
-    removeCachedBlueprint,
-    reconcileCachedBlueprints,
+    PIPELINE_BLUEPRINTS_STORE,
+    pruneBlueprintExpansion,
+    updatePipelineBlueprints,
 } from 'features/pipelines/blueprints/series/Blueprint.cache';
-import {
-    getCachedProjects,
-    cacheProjects,
-    cacheProject,
-    removeCachedProject,
-    reconcileCachedProjects,
-} from 'features/pipelines/projects/series/Project.cache';
+import { PIPELINE_PROJECTS_STORE, updatePipelineProjects } from 'features/pipelines/projects/series/Project.cache';
+import { useStoredList } from 'hooks/useStoredList';
 import type { Employee } from 'providers/EmployeeProvider';
 import type {
     PipelineBlueprintData,
@@ -118,10 +111,12 @@ export function usePipelinesLayoutViewModel() {
             ({ endpoint, params, status }) => {
                 if (status === 204) {
                     if (endpoint === ApiEndpoint.pipeline.removeBlueprint && params?.blueprintId) {
-                        void removeCachedBlueprint(user.id, params.blueprintId);
+                        void updatePipelineBlueprints(user.id, (prev) =>
+                            prev.filter(({ id }) => id !== params.blueprintId),
+                        );
                     }
                     if (endpoint === ApiEndpoint.pipeline.removeProject && params?.id) {
-                        void removeCachedProject(user.id, params.id);
+                        void updatePipelineProjects(user.id, (prev) => prev.filter(({ id }) => id !== params.id));
                     }
                 }
                 setReconciliationTick((current) => current + 1);
@@ -134,8 +129,16 @@ export function usePipelinesLayoutViewModel() {
     useEffect(() => {
         ownerIdRef.current = user?.id ?? null;
     }, [user?.id]);
-    const hasFreshBlueprintsRef = useRef(false);
-    const hasFreshProjectsRef = useRef(false);
+    const updateBlueprints = useCallback(
+        (update: (blueprints: PipelineBlueprintData[]) => PipelineBlueprintData[]) =>
+            ownerIdRef.current ? updatePipelineBlueprints(ownerIdRef.current, update) : Promise.resolve(),
+        [],
+    );
+    const updateProjects = useCallback(
+        (update: (projects: PipelineProjectData[]) => PipelineProjectData[]) =>
+            ownerIdRef.current ? updatePipelineProjects(ownerIdRef.current, update) : Promise.resolve(),
+        [],
+    );
 
     const scoped = useScopedStorage();
     const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.pipeline, TABS[0].id)));
@@ -145,7 +148,8 @@ export function usePipelinesLayoutViewModel() {
         scoped.set(ScopedKey.tab.pipeline, id);
     };
 
-    const [storedBlueprints, setBlueprints] = useState<PipelineBlueprintData[]>([]);
+    const blueprintRecords = useStoredList<PipelineBlueprintData>(user?.id ?? null, PIPELINE_BLUEPRINTS_STORE);
+    const storedBlueprints = useMemo(() => sortNewestFirst(blueprintRecords), [blueprintRecords]);
     const [pendingProjectsByBlueprint, setPendingProjectsByBlueprint] = useState<Record<string, Set<string>>>({});
     const blueprints = useMemo(
         () =>
@@ -250,7 +254,8 @@ export function usePipelinesLayoutViewModel() {
     const [linkStepDialogNumber, setLinkStepDialogNumber] = useState(1);
     const linkStepDialogServerErrors = useContentDialogServerErrors();
 
-    const [storedProjects, setProjects] = useState<PipelineProjectData[]>([]);
+    const projectRecords = useStoredList<PipelineProjectData>(user?.id ?? null, PIPELINE_PROJECTS_STORE);
+    const storedProjects = useMemo(() => sortNewestFirst(projectRecords), [projectRecords]);
     const projects = useMemo(() => withLiveProjectForms(storedProjects, blueprints), [storedProjects, blueprints]);
     const [projectsPage, setProjectsPage] = useState(1);
     const [projectsHasNext, setProjectsHasNext] = useState(false);
@@ -305,32 +310,6 @@ export function usePipelinesLayoutViewModel() {
         enqueue,
     });
     const { searchRepeating, openCreateRepeating, forgetRepeatingOfProject } = pipelinesRepeating;
-
-    useEffect(() => {
-        if (!ownerIdRef.current) return;
-        let cancelled = false;
-        getCachedBlueprints(ownerIdRef.current).then((cached) => {
-            if (cancelled || hasFreshBlueprintsRef.current || cached.length === 0) return;
-            const ordered = sortNewestFirst(cached);
-            startTransition(() => setBlueprints(ordered));
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [user?.id]);
-
-    useEffect(() => {
-        if (!ownerIdRef.current) return;
-        let cancelled = false;
-        getCachedProjects(ownerIdRef.current).then((cached) => {
-            if (cancelled || hasFreshProjectsRef.current || cached.length === 0) return;
-            const ordered = sortNewestFirst(cached);
-            startTransition(() => setProjects(ordered));
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [user?.id]);
 
     const handleExportBlueprint = async (id: string) => {
         try {
@@ -388,7 +367,7 @@ export function usePipelinesLayoutViewModel() {
                 blueprint,
             })),
         );
-        setBlueprints((prev) => [...optimisticBlueprints, ...prev]);
+        void updateBlueprints((prev) => [...optimisticBlueprints, ...prev]);
         tempIds.forEach((tempId) => markPending(tempId));
         pendingTempIdsRef.current.push(...tempIds);
 
@@ -396,7 +375,7 @@ export function usePipelinesLayoutViewModel() {
             finishPreview();
             pendingTempIdsRef.current = pendingTempIdsRef.current.filter((t) => !tempIds.includes(t));
             tempIds.forEach((tempId) => clearPending(tempId));
-            setBlueprints((prev) => prev.filter((b) => !tempIds.includes(b.id)));
+            void updateBlueprints((prev) => prev.filter((b) => !tempIds.includes(b.id)));
         };
 
         enqueue({
@@ -409,7 +388,7 @@ export function usePipelinesLayoutViewModel() {
                         finishPreview();
                         pendingTempIdsRef.current = pendingTempIdsRef.current.filter((t) => !tempIds.includes(t));
                         tempIds.forEach((tempId) => clearPending(tempId));
-                        setBlueprints((prev) => {
+                        void updateBlueprints((prev) => {
                             prev.forEach((b) => {
                                 const match = tempIds.includes(b.id) && created.find((c) => c.name === b.name);
                                 if (match && ownerIdRef.current)
@@ -488,21 +467,16 @@ export function usePipelinesLayoutViewModel() {
         PipelineService.getBlueprintOptions()
             .then((list) => {
                 if (revision !== blueprintOptionsRevision.current || ownerIdRef.current !== owner) return;
-                hasFreshBlueprintsRef.current = true;
                 seedBlueprintSearch(list);
-                const ordered = sortNewestFirst(list);
-                startTransition(() =>
-                    setBlueprints((prev) =>
-                        replaceWithPendingItems(prev, ordered, pendingPipelineItemIds(owner, 'blueprint')),
-                    ),
-                );
-                if (ownerIdRef.current) void reconcileCachedBlueprints(ownerIdRef.current, list);
+                void updateBlueprints((prev) =>
+                    replaceWithPendingItems(prev, list, pendingPipelineItemIds(owner, 'blueprint')),
+                ).then(() => (owner ? pruneBlueprintExpansion(owner) : undefined));
             })
             .catch((error) => {
                 if (revision === blueprintOptionsRevision.current)
                     enqueue({ message: failureMessage(error, 'Failed to load blueprints') });
             });
-    }, [page, enqueue, reconnectTick, reconciliationTick, seedBlueprintSearch]);
+    }, [page, enqueue, reconnectTick, reconciliationTick, seedBlueprintSearch, updateBlueprints]);
 
     const loadBlueprintPage = useCallback(
         async (nextPage: number, active: () => boolean) => {
@@ -516,10 +490,9 @@ export function usePipelinesLayoutViewModel() {
                 hasNext: result.pagination.has_next,
                 ids: new Set([...(nextPage === 1 ? [] : (prev?.ids ?? [])), ...ids]),
             }));
-            setBlueprints((prev) => mergeById(result.blueprints, prev));
-            if (owner && !hasFreshBlueprintsRef.current) void cacheBlueprints(owner, result.blueprints);
+            void updateBlueprints((prev) => mergeById(result.blueprints, prev));
         },
-        [filters.order, seedBlueprintSearch],
+        [filters.order, seedBlueprintSearch, updateBlueprints],
     );
 
     useEffect(() => {
@@ -557,19 +530,12 @@ export function usePipelinesLayoutViewModel() {
         PipelineService.getProjects(1, filters.order)
             .then((result) => {
                 if (!active || ownerIdRef.current !== owner) return;
-                hasFreshProjectsRef.current = true;
                 seedProjectSearch(result.projects);
-                startTransition(() => {
-                    setProjects((prev) =>
-                        replaceWithPendingItems(prev, result.projects, pendingPipelineItemIds(owner, 'project')),
-                    );
-                    setProjectsPage(result.pagination.current_page);
-                    setProjectsHasNext(result.pagination.has_next);
-                });
-                if (owner) {
-                    if (result.pagination.has_next) void cacheProjects(owner, result.projects);
-                    else void reconcileCachedProjects(owner, result.projects);
-                }
+                void updateProjects((prev) =>
+                    replaceWithPendingItems(prev, result.projects, pendingPipelineItemIds(owner, 'project')),
+                );
+                setProjectsPage(result.pagination.current_page);
+                setProjectsHasNext(result.pagination.has_next);
             })
             .catch((error) => {
                 if (active) enqueue({ message: failureMessage(error, 'Failed to load projects') });
@@ -577,7 +543,7 @@ export function usePipelinesLayoutViewModel() {
         return () => {
             active = false;
         };
-    }, [page, enqueue, reconnectTick, reconciliationTick, filters.order, seedProjectSearch]);
+    }, [page, enqueue, reconnectTick, reconciliationTick, filters.order, seedProjectSearch, updateProjects]);
 
     const handleLoadMoreProjects = async () => {
         if (!projectsHasNext) return;
@@ -585,8 +551,9 @@ export function usePipelinesLayoutViewModel() {
         const result = await PipelineService.getProjects(projectsPage + 1, filters.order);
         if (ownerIdRef.current !== owner || currentListIdentity.current !== filters.order) return;
         seedProjectSearch(result.projects);
-        applyPageResult(setProjects, setProjectsPage, setProjectsHasNext, result.projects, result.pagination, 'append');
-        if (owner) void cacheProjects(owner, result.projects);
+        void updateProjects((prev) => mergeById(prev, result.projects));
+        setProjectsPage(result.pagination.current_page);
+        setProjectsHasNext(result.pagination.has_next);
     };
 
     const markProjectPending = (projectId: string, blueprintId: string) => {
@@ -613,20 +580,18 @@ export function usePipelinesLayoutViewModel() {
     const applyBlueprintUpdate = (blueprint: SocketChainlistBlueprint) => {
         const owner = ownerIdRef.current;
         if (!hasWriteAccessRef.current && !blueprint.steps.some((step) => step.doer_ids.includes(owner ?? ''))) {
-            setBlueprints((prev) => prev.filter((b) => b.id !== blueprint.id));
+            void updateBlueprints((prev) => prev.filter((b) => b.id !== blueprint.id));
             blueprintSearch.updateItems((items) => items.filter((b) => b.id !== blueprint.id));
-            if (owner) void removeCachedBlueprint(owner, blueprint.id);
             return;
         }
         const withPendingSteps = (existing: PipelineBlueprintData): PipelineBlueprintData => {
             const pendingSteps = existing.steps.filter((s) => s.id.startsWith('temp_step_'));
             return pendingSteps.length > 0 ? { ...blueprint, steps: [...blueprint.steps, ...pendingSteps] } : blueprint;
         };
-        setBlueprints((prev) =>
+        void updateBlueprints((prev) =>
             prev.map((b) => {
                 if (b.id !== blueprint.id) return b;
                 const next = withPendingSteps(b);
-                if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                 return next;
             }),
         );
@@ -637,8 +602,7 @@ export function usePipelinesLayoutViewModel() {
             !blueprintsRef.current.some((b) => b.id === blueprint.id)
         ) {
             setLiveBlueprintIds((prev) => new Set([...prev, blueprint.id]));
-            setBlueprints((prev) => (prev.some((b) => b.id === blueprint.id) ? prev : [...prev, blueprint]));
-            if (owner) void cacheBlueprint(owner, blueprint);
+            void updateBlueprints((prev) => (prev.some((b) => b.id === blueprint.id) ? prev : [...prev, blueprint]));
         }
     };
 
@@ -651,17 +615,13 @@ export function usePipelinesLayoutViewModel() {
                     return;
                 setLiveBlueprintIds((prev) => new Set([...prev, blueprint.id]));
                 const pendingTempIds = pendingTempIdsRef.current;
-                setBlueprints((prev) => {
+                void updateBlueprints((prev) => {
                     if (prev.some((b) => b.id === blueprint.id)) return prev;
                     const temp = prev.find((b) => pendingTempIds.includes(b.id) && b.name === blueprint.name);
                     if (!temp) return [blueprint, ...prev];
-                    if (ownerIdRef.current) {
-                        carryBlueprintExpanded(ownerIdRef.current, temp.id, blueprint.id);
-                        void removeCachedBlueprint(ownerIdRef.current, temp.id);
-                    }
+                    if (ownerIdRef.current) carryBlueprintExpanded(ownerIdRef.current, temp.id, blueprint.id);
                     return prev.map((b) => (b.id === temp.id ? blueprint : b));
                 });
-                if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, blueprint);
             },
 
             'pipelines:blueprint:modify': ({ blueprint }) => applyBlueprintUpdate(blueprint),
@@ -670,13 +630,12 @@ export function usePipelinesLayoutViewModel() {
             },
 
             'pipelines:blueprint:remove': ({ id }) => {
-                setBlueprints((prev) => prev.filter((b) => b.id !== id));
+                void updateBlueprints((prev) => prev.filter((b) => b.id !== id));
                 blueprintSearch.updateItems((items) => items.filter((b) => b.id !== id));
-                if (ownerIdRef.current) void removeCachedBlueprint(ownerIdRef.current, id);
             },
 
             'pipelines:step:create': ({ blueprint_id, step, replacesId }) => {
-                setBlueprints((prev) =>
+                void updateBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== blueprint_id || b.steps.some((s) => s.id === step.id)) return b;
                         const temp = b.steps.find(
@@ -688,52 +647,47 @@ export function usePipelinesLayoutViewModel() {
                             ...b,
                             steps: temp ? b.steps.map((s) => (s.id === temp.id ? step : s)) : [...b.steps, step],
                         };
-                        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                         return next;
                     }),
                 );
             },
 
             'pipelines:step:modify': ({ blueprint_id, step }) => {
-                setBlueprints((prev) =>
+                void updateBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== blueprint_id) return b;
                         const next = { ...b, steps: b.steps.map((s) => (s.id === step.id ? step : s)) };
-                        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                         return next;
                     }),
                 );
             },
 
             'pipelines:step:remove': ({ blueprint_id, id }) => {
-                setBlueprints((prev) =>
+                void updateBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== blueprint_id) return b;
                         const next = { ...b, steps: b.steps.filter((s) => s.id !== id) };
-                        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                         return next;
                     }),
                 );
             },
 
             'pipelines:step:swap': ({ blueprint_id, steps }) => {
-                setBlueprints((prev) =>
+                void updateBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== blueprint_id) return b;
                         const merged = b.steps.map((s) => steps.find((u) => u.id === s.id) ?? s);
                         const next = { ...b, steps: merged.sort((a, c) => a.position - c.position) };
-                        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                         return next;
                     }),
                 );
             },
 
             'pipelines:project:create': ({ project }) => {
-                setBlueprints((prev) =>
+                void updateBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== project.blueprint.id) return b;
                         const next = { ...b, has_projects: true };
-                        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                         return next;
                     }),
                 );
@@ -743,7 +697,7 @@ export function usePipelinesLayoutViewModel() {
                 if (!projectsFetchedRef.current) return;
                 if (!hasWriteAccessRef.current && !project.doer_ids.includes(ownerIdRef.current ?? '')) return;
                 const pendingTempIds = pendingProjectTempIdsRef.current;
-                setProjects((prev) => {
+                void updateProjects((prev) => {
                     if (prev.some((p) => p.id === project.id)) return prev;
                     const temp = prev.find(
                         (p) =>
@@ -752,33 +706,28 @@ export function usePipelinesLayoutViewModel() {
                             p.blueprint.id === project.blueprint.id,
                     );
                     if (!temp) return [project, ...prev];
-                    if (ownerIdRef.current) void removeCachedProject(ownerIdRef.current, temp.id);
                     return prev.map((p) => (p.id === temp.id ? project : p));
                 });
-                if (ownerIdRef.current) void cacheProject(ownerIdRef.current, project);
             },
 
             'pipelines:project:modify': ({ project }) => {
-                setProjects((prev) => mergeById(prev, [project]));
+                void updateProjects((prev) => mergeById(prev, [project]));
                 projectSearch.updateItems((items) => mergeById(items, [project]));
-                if (ownerIdRef.current) void cacheProject(ownerIdRef.current, project);
             },
 
             'pipelines:project:remove': ({ id, blueprint_id, has_projects }) => {
-                setProjects((prev) => prev.filter((p) => p.id !== id));
+                void updateProjects((prev) => prev.filter((p) => p.id !== id));
                 projectSearch.updateItems((items) => items.filter((p) => p.id !== id));
-                setBlueprints((prev) =>
+                void updateBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== blueprint_id) return b;
                         const next = { ...b, has_projects };
-                        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                         return next;
                     }),
                 );
                 blueprintSearch.updateItems((items) =>
                     items.map((b) => (b.id === blueprint_id ? { ...b, has_projects } : b)),
                 );
-                if (ownerIdRef.current) void removeCachedProject(ownerIdRef.current, id);
             },
         },
         [],
@@ -872,7 +821,7 @@ export function usePipelinesLayoutViewModel() {
             if (!previous) return;
 
             const merged = { ...previous, ...payload, updated_at: new Date().toISOString() };
-            setBlueprints((prev) => prev.map((b) => (b.id === id ? merged : b)));
+            void updateBlueprints((prev) => prev.map((b) => (b.id === id ? merged : b)));
             const finishPreview = pipelinePreviewStore.stage(user?.id, { kind: 'blueprint', id, patch: payload });
             setBlueprintDialogOpen(false);
             setModifyingBlueprintId(null);
@@ -895,7 +844,7 @@ export function usePipelinesLayoutViewModel() {
                                 clearPending(id);
                                 return;
                             }
-                            setBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
+                            void updateBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
                             finishPreview();
                             clearPending(id);
                             blueprintDialogServerErrors.captureFailure(err);
@@ -908,7 +857,7 @@ export function usePipelinesLayoutViewModel() {
                     );
                 },
                 onUndo: () => {
-                    setBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
+                    void updateBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
                     finishPreview();
                     clearPending(id);
                 },
@@ -942,12 +891,11 @@ export function usePipelinesLayoutViewModel() {
             id: optimistic.id,
             blueprint: optimistic,
         });
-        setBlueprints((prev) => [optimistic, ...prev]);
+        void updateBlueprints((prev) => [optimistic, ...prev]);
         markPending(tempId);
         pendingTempIdsRef.current.push(tempId);
         setBlueprintDialogOpen(false);
         setBlueprintDialogData(null);
-        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, optimistic);
 
         enqueue({
             message: 'Blueprint will be created',
@@ -957,7 +905,7 @@ export function usePipelinesLayoutViewModel() {
                     (blueprint) => {
                         pendingTempIdsRef.current = pendingTempIdsRef.current.filter((t) => t !== tempId);
                         if (ownerIdRef.current) carryBlueprintExpanded(ownerIdRef.current, tempId, blueprint.id);
-                        setBlueprints((prev) =>
+                        void updateBlueprints((prev) =>
                             prev.some((b) => b.id === blueprint.id)
                                 ? prev.filter((b) => b.id !== tempId)
                                 : prev.some((b) => b.id === tempId)
@@ -967,17 +915,12 @@ export function usePipelinesLayoutViewModel() {
                         socket.emitLocal('pipelines:blueprint:create', { blueprint });
                         finishPreview();
                         clearPending(tempId);
-                        if (ownerIdRef.current) {
-                            void removeCachedBlueprint(ownerIdRef.current, tempId);
-                            void cacheBlueprint(ownerIdRef.current, blueprint);
-                        }
                     },
                     (err) => {
                         finishPreview();
                         pendingTempIdsRef.current = pendingTempIdsRef.current.filter((t) => t !== tempId);
-                        setBlueprints((prev) => prev.filter((b) => b.id !== tempId));
+                        void updateBlueprints((prev) => prev.filter((b) => b.id !== tempId));
                         clearPending(tempId);
-                        if (ownerIdRef.current) void removeCachedBlueprint(ownerIdRef.current, tempId);
                         if (err instanceof PipelineConflict) return;
                         blueprintDialogServerErrors.captureFailure(err);
                         enqueue({
@@ -990,9 +933,8 @@ export function usePipelinesLayoutViewModel() {
             onUndo: () => {
                 finishPreview();
                 pendingTempIdsRef.current = pendingTempIdsRef.current.filter((t) => t !== tempId);
-                setBlueprints((prev) => prev.filter((b) => b.id !== tempId));
+                void updateBlueprints((prev) => prev.filter((b) => b.id !== tempId));
                 clearPending(tempId);
-                if (ownerIdRef.current) void removeCachedBlueprint(ownerIdRef.current, tempId);
             },
             restore: () => {
                 setBlueprintDialogData(payload);
@@ -1007,11 +949,11 @@ export function usePipelinesLayoutViewModel() {
         const target = blueprints.find((b) => b.id === id);
         if (!target) return;
 
-        setBlueprints((prev) => prev.filter((b) => b.id !== id));
+        void updateBlueprints((prev) => prev.filter((b) => b.id !== id));
         const searched = blueprintSearchResults?.some((b) => b.id === id);
         blueprintSearch.updateItems((items) => items.filter((b) => b.id !== id));
         const restoreBlueprint = () => {
-            setBlueprints((prev) => mergeById(prev, [target]));
+            void updateBlueprints((prev) => mergeById(prev, [target]));
             if (searched) blueprintSearch.updateItems((items) => mergeById(items, [target]));
         };
         const finishPreview = pipelinePreviewStore.stage(user?.id, { kind: 'blueprint', id, patch: null });
@@ -1060,7 +1002,7 @@ export function usePipelinesLayoutViewModel() {
         if (!id || !previous) return;
 
         const merged = { ...previous, form, updated_at: new Date().toISOString() };
-        setBlueprints((prev) => prev.map((b) => (b.id === id ? merged : b)));
+        void updateBlueprints((prev) => prev.map((b) => (b.id === id ? merged : b)));
         const finishPreview = pipelinePreviewStore.stage(user?.id, { kind: 'blueprint', id, patch: { form } });
         setFormDialogOpen(false);
         setModifyingFormBlueprintId(null);
@@ -1082,7 +1024,7 @@ export function usePipelinesLayoutViewModel() {
                             clearFormPending(id);
                             return;
                         }
-                        setBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
+                        void updateBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
                         finishPreview();
                         clearFormPending(id);
                         enqueue({
@@ -1093,7 +1035,7 @@ export function usePipelinesLayoutViewModel() {
                     },
                 ),
             onUndo: () => {
-                setBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
+                void updateBlueprints((prev) => prev.map((b) => (b.id === id ? previous : b)));
                 finishPreview();
                 clearFormPending(id);
             },
@@ -1120,7 +1062,7 @@ export function usePipelinesLayoutViewModel() {
             updated_at: new Date().toISOString(),
         };
         const updateProject = (project: PipelineProjectData) => {
-            setProjects((prev) => prev.map((p) => (p.id === id ? project : p)));
+            void updateProjects((prev) => prev.map((p) => (p.id === id ? project : p)));
             projectSearch.updateItems((items) => items.map((p) => (p.id === id ? project : p)));
         };
         updateProject(merged);
@@ -1219,14 +1161,13 @@ export function usePipelinesLayoutViewModel() {
                 project: { ...project, form_settings: {} },
             })),
         );
-        setProjects((prev) => [...optimistic, ...prev]);
+        void updateProjects((prev) => [...optimistic, ...prev]);
         tempIds.forEach((tempId) => {
             markPending(tempId);
             markProjectPending(tempId, blueprint.id);
             pendingProjectTempIdsRef.current.push(tempId);
         });
         setProjectDialogOpen(false);
-        if (ownerIdRef.current) void cacheProjects(ownerIdRef.current, optimistic);
 
         enqueue({
             message: `${optimistic.length === 1 ? 'Project' : 'Projects'} will be created`,
@@ -1247,7 +1188,7 @@ export function usePipelinesLayoutViewModel() {
                                 (t) => t !== tempId,
                             );
                         });
-                        setProjects((prev) =>
+                        void updateProjects((prev) =>
                             createdProjects.reduce(
                                 (next, project, i) =>
                                     next.some((p) => p.id === project.id)
@@ -1262,10 +1203,6 @@ export function usePipelinesLayoutViewModel() {
                             clearPending(tempId);
                             clearProjectPending(tempId, blueprint.id);
                         });
-                        if (ownerIdRef.current) {
-                            tempIds.forEach((tempId) => void removeCachedProject(ownerIdRef.current!, tempId));
-                            void cacheProjects(ownerIdRef.current, createdProjects);
-                        }
                     },
                     (err) => {
                         finishPreview();
@@ -1274,13 +1211,11 @@ export function usePipelinesLayoutViewModel() {
                                 (t) => t !== tempId,
                             );
                         });
-                        setProjects((prev) => prev.filter((p) => !tempIds.includes(p.id)));
+                        void updateProjects((prev) => prev.filter((p) => !tempIds.includes(p.id)));
                         tempIds.forEach((tempId) => {
                             clearPending(tempId);
                             clearProjectPending(tempId, blueprint.id);
                         });
-                        if (ownerIdRef.current)
-                            tempIds.forEach((tempId) => void removeCachedProject(ownerIdRef.current!, tempId));
                         if (err instanceof PipelineConflict) return;
                         projectDialogServerErrors.captureFailure(err);
                         enqueue({
@@ -1296,13 +1231,11 @@ export function usePipelinesLayoutViewModel() {
                 tempIds.forEach((tempId) => {
                     pendingProjectTempIdsRef.current = pendingProjectTempIdsRef.current.filter((t) => t !== tempId);
                 });
-                setProjects((prev) => prev.filter((p) => !tempIds.includes(p.id)));
+                void updateProjects((prev) => prev.filter((p) => !tempIds.includes(p.id)));
                 tempIds.forEach((tempId) => {
                     clearPending(tempId);
                     clearProjectPending(tempId, blueprint.id);
                 });
-                if (ownerIdRef.current)
-                    tempIds.forEach((tempId) => void removeCachedProject(ownerIdRef.current!, tempId));
             },
             restore: () => {
                 setProjectDialogCreateData({ blueprint_id: payload.blueprint_id, rows: payload.rows });
@@ -1320,19 +1253,23 @@ export function usePipelinesLayoutViewModel() {
         const blueprintId = target.blueprint.id;
         const wasLastProject = !projects.some((p) => p.id !== id && p.blueprint.id === blueprintId);
 
-        setProjects((prev) => prev.filter((p) => p.id !== id));
+        void updateProjects((prev) => prev.filter((p) => p.id !== id));
         projectSearch.updateItems((items) => items.filter((p) => p.id !== id));
         if (wasLastProject)
-            setBlueprints((prev) => prev.map((b) => (b.id === blueprintId ? { ...b, has_projects: false } : b)));
+            void updateBlueprints((prev) =>
+                prev.map((b) => (b.id === blueprintId ? { ...b, has_projects: false } : b)),
+            );
         const finishPreview = pipelinePreviewStore.stage(user?.id, { kind: 'project', id, patch: null });
         markPending(id);
         markProjectPending(id, blueprintId);
 
         const restore = () => {
-            if (listed) setProjects((prev) => mergeById(prev, [target]));
+            if (listed) void updateProjects((prev) => mergeById(prev, [target]));
             if (searched) projectSearch.updateItems((items) => mergeById(items, [target]));
             if (wasLastProject)
-                setBlueprints((prev) => prev.map((b) => (b.id === blueprintId ? { ...b, has_projects: true } : b)));
+                void updateBlueprints((prev) =>
+                    prev.map((b) => (b.id === blueprintId ? { ...b, has_projects: true } : b)),
+                );
             finishPreview();
         };
 
@@ -1479,7 +1416,7 @@ export function usePipelinesLayoutViewModel() {
     };
 
     const settleTempStep = (blueprintId: string, tempId: string, step: PipelineStep) =>
-        setBlueprints((prev) =>
+        void updateBlueprints((prev) =>
             prev.map((b) => {
                 if (b.id !== blueprintId) return b;
                 const steps = b.steps.some((s) => s.id === step.id)
@@ -1488,7 +1425,6 @@ export function usePipelinesLayoutViewModel() {
                       ? b.steps.map((s) => (s.id === tempId ? step : s))
                       : [...b.steps, step];
                 const next = { ...b, steps };
-                if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                 return next;
             }),
         );
@@ -1554,7 +1490,7 @@ export function usePipelinesLayoutViewModel() {
                 doer_ids: payload.doers.map((d) => d.id),
             };
 
-            setBlueprints((prev) =>
+            void updateBlueprints((prev) =>
                 prev.map((b) =>
                     b.id !== blueprintId
                         ? b
@@ -1581,7 +1517,7 @@ export function usePipelinesLayoutViewModel() {
                 onCommit: () => {
                     return PipelineService.modifyStep(blueprintId, stepId, body).then(
                         (step) => {
-                            setBlueprints((prev) =>
+                            void updateBlueprints((prev) =>
                                 prev.map((b) =>
                                     b.id !== blueprintId
                                         ? b
@@ -1604,7 +1540,7 @@ export function usePipelinesLayoutViewModel() {
                                 clearPending(stepId);
                                 return;
                             }
-                            setBlueprints((prev) =>
+                            void updateBlueprints((prev) =>
                                 prev.map((b) =>
                                     b.id !== blueprintId
                                         ? b
@@ -1626,7 +1562,7 @@ export function usePipelinesLayoutViewModel() {
                     );
                 },
                 onUndo: () => {
-                    setBlueprints((prev) =>
+                    void updateBlueprints((prev) =>
                         prev.map((b) =>
                             b.id !== blueprintId
                                 ? b
@@ -1690,11 +1626,10 @@ export function usePipelinesLayoutViewModel() {
             updated_at: new Date().toISOString(),
         };
 
-        setBlueprints((prev) =>
+        void updateBlueprints((prev) =>
             prev.map((b) => {
                 if (b.id !== blueprintId) return b;
                 const next = { ...b, steps: [...b.steps, optimistic] };
-                if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                 return next;
             }),
         );
@@ -1720,11 +1655,10 @@ export function usePipelinesLayoutViewModel() {
                         clearPending(tempId);
                     },
                     (err) => {
-                        setBlueprints((prev) =>
+                        void updateBlueprints((prev) =>
                             prev.map((b) => {
                                 if (b.id !== blueprintId) return b;
                                 const next = { ...b, steps: b.steps.filter((s) => s.id !== tempId) };
-                                if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                                 return next;
                             }),
                         );
@@ -1740,11 +1674,10 @@ export function usePipelinesLayoutViewModel() {
                     },
                 ),
             onUndo: () => {
-                setBlueprints((prev) =>
+                void updateBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== blueprintId) return b;
                         const next = { ...b, steps: b.steps.filter((s) => s.id !== tempId) };
-                        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                         return next;
                     }),
                 );
@@ -1796,7 +1729,7 @@ export function usePipelinesLayoutViewModel() {
                 formula_data: payload.formula_data,
             };
 
-            setBlueprints((prev) =>
+            void updateBlueprints((prev) =>
                 prev.map((b) =>
                     b.id !== blueprintId
                         ? b
@@ -1823,7 +1756,7 @@ export function usePipelinesLayoutViewModel() {
                 onCommit: () => {
                     return PipelineService.modifyStep(blueprintId, stepId, body).then(
                         (step) => {
-                            setBlueprints((prev) =>
+                            void updateBlueprints((prev) =>
                                 prev.map((b) =>
                                     b.id !== blueprintId
                                         ? b
@@ -1846,7 +1779,7 @@ export function usePipelinesLayoutViewModel() {
                                 clearPending(stepId);
                                 return;
                             }
-                            setBlueprints((prev) =>
+                            void updateBlueprints((prev) =>
                                 prev.map((b) =>
                                     b.id !== blueprintId
                                         ? b
@@ -1868,7 +1801,7 @@ export function usePipelinesLayoutViewModel() {
                     );
                 },
                 onUndo: () => {
-                    setBlueprints((prev) =>
+                    void updateBlueprints((prev) =>
                         prev.map((b) =>
                             b.id !== blueprintId
                                 ? b
@@ -1932,11 +1865,10 @@ export function usePipelinesLayoutViewModel() {
             updated_at: new Date().toISOString(),
         };
 
-        setBlueprints((prev) =>
+        void updateBlueprints((prev) =>
             prev.map((b) => {
                 if (b.id !== blueprintId) return b;
                 const next = { ...b, steps: [...b.steps, optimistic] };
-                if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                 return next;
             }),
         );
@@ -1962,11 +1894,10 @@ export function usePipelinesLayoutViewModel() {
                         clearPending(tempId);
                     },
                     (err) => {
-                        setBlueprints((prev) =>
+                        void updateBlueprints((prev) =>
                             prev.map((b) => {
                                 if (b.id !== blueprintId) return b;
                                 const next = { ...b, steps: b.steps.filter((s) => s.id !== tempId) };
-                                if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                                 return next;
                             }),
                         );
@@ -1982,11 +1913,10 @@ export function usePipelinesLayoutViewModel() {
                     },
                 ),
             onUndo: () => {
-                setBlueprints((prev) =>
+                void updateBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== blueprintId) return b;
                         const next = { ...b, steps: b.steps.filter((s) => s.id !== tempId) };
-                        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, next);
                         return next;
                     }),
                 );
@@ -2008,7 +1938,7 @@ export function usePipelinesLayoutViewModel() {
         const target = blueprint?.steps.find((s) => s.id === stepId);
         if (!blueprint || !target) return;
 
-        setBlueprints((prev) =>
+        void updateBlueprints((prev) =>
             prev.map((b) =>
                 b.id !== blueprintId
                     ? b
@@ -2027,7 +1957,7 @@ export function usePipelinesLayoutViewModel() {
         markPending(stepId, [target.link_blueprint?.id]);
 
         const restoreStep = () => {
-            setBlueprints((prev) =>
+            void updateBlueprints((prev) =>
                 prev.map((b) =>
                     b.id !== blueprintId
                         ? b
@@ -2092,7 +2022,7 @@ export function usePipelinesLayoutViewModel() {
                     .sort((a, c) => a.position - c.position);
 
             const swappedSteps = swapPositions([stepA, stepB]);
-            setBlueprints((prev) =>
+            void updateBlueprints((prev) =>
                 prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: swapPositions(b.steps) })),
             );
             const finishPreview = pipelinePreviewStore.stage(
@@ -2126,7 +2056,7 @@ export function usePipelinesLayoutViewModel() {
                                 clearPending(stepBId);
                                 return;
                             }
-                            setBlueprints((prev) =>
+                            void updateBlueprints((prev) =>
                                 prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: previousSteps })),
                             );
                             finishPreview();
@@ -2140,7 +2070,7 @@ export function usePipelinesLayoutViewModel() {
                     );
                 },
                 onUndo: () => {
-                    setBlueprints((prev) =>
+                    void updateBlueprints((prev) =>
                         prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: previousSteps })),
                     );
                     finishPreview();
@@ -2149,7 +2079,7 @@ export function usePipelinesLayoutViewModel() {
                 },
             });
         },
-        [blueprints, enqueue, markPending, clearPending],
+        [blueprints, enqueue, markPending, clearPending, updateBlueprints],
     );
 
     const handleMoveSteps = useCallback(
@@ -2184,7 +2114,7 @@ export function usePipelinesLayoutViewModel() {
 
             const changedNextSteps = nextSteps.filter((s) => changedIds.includes(s.id));
 
-            setBlueprints((prev) => prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: nextSteps })));
+            void updateBlueprints((prev) => prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: nextSteps })));
             const finishPreview = pipelinePreviewStore.stage(
                 ownerIdRef.current,
                 ...changedNextSteps.map((step) => ({ kind: 'step' as const, blueprintId, id: step.id, step })),
@@ -2210,7 +2140,7 @@ export function usePipelinesLayoutViewModel() {
                                 changedIds.forEach(clearPending);
                                 return;
                             }
-                            setBlueprints((prev) =>
+                            void updateBlueprints((prev) =>
                                 prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: previousSteps })),
                             );
                             finishPreview();
@@ -2223,7 +2153,7 @@ export function usePipelinesLayoutViewModel() {
                     );
                 },
                 onUndo: () => {
-                    setBlueprints((prev) =>
+                    void updateBlueprints((prev) =>
                         prev.map((b) => (b.id !== blueprintId ? b : { ...b, steps: previousSteps })),
                     );
                     finishPreview();
@@ -2231,7 +2161,7 @@ export function usePipelinesLayoutViewModel() {
                 },
             });
         },
-        [blueprints, enqueue, markPending, clearPending],
+        [blueprints, enqueue, markPending, clearPending, updateBlueprints],
     );
 
     const blueprintOptions = useMemo(

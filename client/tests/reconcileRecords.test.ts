@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
-import { getAllRecords, mergeRecords, putRecord, reconcileRecords } from 'services/indexedDb';
+import { getAllRecords, mergeRecords, reconcileRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
 import {
     cacheTimetableItem,
@@ -166,19 +166,4 @@ it('reconciles the timetable registry across years, including a missed withdrawa
     const cached = await getCachedTimetable(OWNER, 'closure');
     expect(cached).toHaveLength(2);
     expect(cached).toEqual(expect.arrayContaining([closure, future]));
-});
-
-it('never restores undo previews from the entity stores', async () => {
-    const stores = [
-        'DataChecklistRepeating',
-        'DataChainlistTimeline',
-        'DataPerformanceDiscredits',
-        'DataPipelineRepeating',
-    ] as const;
-    for (const store of stores) {
-        await putRecord<Row>(OWNER, store, { id: 'temp_put' });
-        await mergeRecords<Row>(OWNER, store, [{ id: 'temp_merge' }]);
-        await reconcileRecords<Row>(OWNER, store, [{ id: 'confirmed' }, { id: 'temp_snapshot' }]);
-        expect((await getAllRecords<Row>(OWNER, store)).map(({ id }) => id)).toEqual(['confirmed']);
-    }
 });

@@ -11,7 +11,7 @@ import {
     previewRepeatingRow,
 } from 'features/chainlists/shared/utility/repeatPreview';
 import { projectExcludesEmployee } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
-import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import { mergeById, jsonEqual, replaceByIdStable } from 'utils/pagination';
 import type { PaginationMeta } from 'utils/pagination';
@@ -45,15 +45,8 @@ import {
     matchesWorkspaceSearch,
     withoutRemovedTaskFiles,
 } from './WorkspaceView.model';
-import {
-    getCachedWorkspaceTasks,
-    cacheWorkspaceTasks,
-    cacheWorkspaceTask,
-    removeCachedWorkspaceTask,
-    removeCachedWorkspaceTasks,
-    patchCachedWorkspaceTask,
-    reconcileCachedWorkspaceTasks,
-} from './WorkspaceView.cache';
+import { WORKSPACE_STORE, pruneWorkspaceExpansion, updateWorkspaceTasks } from './WorkspaceView.cache';
+import { useStoredList } from 'hooks/useStoredList';
 import type { WorkspaceTask } from './WorkspaceView.types';
 import { ApiEndpoint, failureMessage } from 'services/apiClient';
 
@@ -94,7 +87,16 @@ export function useWorkspaceViewModel({
     const employeeId = user?.id ?? null;
     const { enqueue } = useToastContext();
     const { getEmployeeById } = useEmployeeContext();
-    const [list, setList] = useState<TasksBucket | null>(null);
+    const storedTasks = useStoredList<WorkspaceTask>(employeeId, WORKSPACE_STORE);
+    const [listPage, setListPage] = useState<Omit<TasksBucket, 'tasks'> | null>(null);
+    const listPageRef = useRef(listPage);
+    const list = useMemo<TasksBucket | null>(
+        () =>
+            listPage || storedTasks.length
+                ? { tasks: storedTasks, page: listPage?.page ?? 1, hasNext: listPage?.hasNext ?? false }
+                : null,
+        [listPage, storedTasks],
+    );
     const [optimisticResolutions, setOptimisticResolutions] = useState<ReadonlySet<string>>(() => new Set());
     const [searchResults, setSearchResults] = useState<TasksBucket | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
@@ -124,16 +126,23 @@ export function useWorkspaceViewModel({
         blueprintsRef.current = blueprints;
     }, [blueprints]);
 
-    useEffect(() => {
-        if (!employeeId) return;
-        let cancelled = false;
-        void getCachedWorkspaceTasks(employeeId).then((tasks) => {
-            if (!cancelled && tasks.length) setList((previous) => previous ?? { tasks, page: 1, hasNext: false });
+    const updateList = useCallback((update: (bucket: TasksBucket | null) => TasksBucket | null) => {
+        const ownerId = ownerIdRef.current;
+        if (!ownerId) return Promise.resolve();
+        let changed = false;
+        return updateWorkspaceTasks(ownerId, (tasks) => {
+            const page = listPageRef.current;
+            const previous =
+                page || tasks.length ? { tasks, page: page?.page ?? 1, hasNext: page?.hasNext ?? false } : null;
+            const next = update(previous);
+            if (next === previous) return tasks;
+            changed = true;
+            listPageRef.current = next && { page: next.page, hasNext: next.hasNext };
+            return next?.tasks ?? [];
+        }).then(() => {
+            if (changed) setListPage(listPageRef.current);
         });
-        return () => {
-            cancelled = true;
-        };
-    }, [employeeId]);
+    }, []);
 
     const reconnectTick = useSocketReconnectTick();
     useEffect(() => {
@@ -146,19 +155,15 @@ export function useWorkspaceViewModel({
             .then((result) => {
                 if (listRequest.current !== request || ownerIdRef.current !== employeeId) return;
                 const tasks = mergeById(result.tasks, [...arrivals.values()]);
-                startTransition(() =>
-                    setList((previous) => ({
-                        ...toBucket(result),
-                        tasks: replaceByIdStable(
-                            previous?.tasks ?? EMPTY_TASKS,
-                            includeTemporaryTasks(tasks, previous),
-                            jsonEqual,
-                        ),
-                    })),
-                );
+                void updateList((previous) => ({
+                    ...toBucket(result),
+                    tasks: replaceByIdStable(
+                        previous?.tasks ?? EMPTY_TASKS,
+                        includeTemporaryTasks(tasks, previous),
+                        jsonEqual,
+                    ),
+                })).then(() => pruneWorkspaceExpansion(employeeId));
                 const confirmed = tasks.filter((task) => !isTemporaryRowId(task.row_id));
-                if (result.pagination.has_next) void cacheWorkspaceTasks(employeeId, confirmed);
-                else void reconcileCachedWorkspaceTasks(employeeId, confirmed);
                 primeFileCache(
                     confirmed.flatMap((task) => collectTaskFileUrls(task.project_id, task)),
                     employeeId,
@@ -174,7 +179,7 @@ export function useWorkspaceViewModel({
         return () => {
             if (listRequest.current === request) listRequest.current = null;
         };
-    }, [page, employeeId, filters.order, reconnectTick, workspaceRevision, enqueue]);
+    }, [page, employeeId, filters.order, reconnectTick, workspaceRevision, enqueue, updateList]);
 
     const loadSearch = useCallback(
         (query: string, order: SearchFilters['order']) => {
@@ -242,9 +247,8 @@ export function useWorkspaceViewModel({
                 };
             if (searchQuery) setSearchResults(append);
             else {
-                setList(append);
+                void updateList(append);
                 if (ownerId) {
-                    void cacheWorkspaceTasks(ownerId, result.tasks);
                     primeFileCache(
                         result.tasks.flatMap((task) => collectTaskFileUrls(task.project_id, task)),
                         ownerId,
@@ -262,34 +266,18 @@ export function useWorkspaceViewModel({
     const patchTasks = (matches: (task: WorkspaceTask) => boolean, patch: (task: WorkspaceTask) => WorkspaceTask) => {
         const apply = (bucket: TasksBucket | null) =>
             bucket && { ...bucket, tasks: bucket.tasks.map((task) => (matches(task) ? patch(task) : task)) };
-        setList(apply);
+        void updateList(apply);
         setSearchResults(apply);
-        const ownerId = ownerIdRef.current;
-        if (ownerId)
-            void getCachedWorkspaceTasks(ownerId).then((tasks) => {
-                for (const task of tasks)
-                    if (matches(task)) void patchCachedWorkspaceTask(ownerId, task.id, patch(task));
-            });
     };
 
-    const dropTasks = (matches: (task: WorkspaceTask) => boolean, cachedIds?: string[]) => {
+    const dropTasks = (matches: (task: WorkspaceTask) => boolean) => {
         const remove = (bucket: TasksBucket | null) =>
             bucket && { ...bucket, tasks: bucket.tasks.filter((task) => !matches(task)) };
-        setList(remove);
+        void updateList(remove);
         setSearchResults(remove);
         for (const arrivals of [listArrivals.current, searchArrivals.current]) {
             for (const [id, task] of arrivals ?? []) if (matches(task)) arrivals?.delete(id);
         }
-        const ownerId = ownerIdRef.current;
-        if (!ownerId) return;
-        if (cachedIds) void removeCachedWorkspaceTasks(ownerId, cachedIds);
-        else
-            void getCachedWorkspaceTasks(ownerId).then((tasks) => {
-                void removeCachedWorkspaceTasks(
-                    ownerId,
-                    tasks.filter(matches).map(({ id }) => id),
-                );
-            });
     };
 
     const searchPeopleFields = useCallback(
@@ -345,7 +333,7 @@ export function useWorkspaceViewModel({
                         .map((t) => t.id),
                 );
 
-                dropTasks((task) => resolvedTaskIds.has(task.id), [...resolvedTaskIds]);
+                dropTasks((task) => resolvedTaskIds.has(task.id));
 
                 invalidateWorkspace();
                 const stillActiveById = new Map(tasks.filter((t) => !resolvedTaskIds.has(t.id)).map((t) => [t.id, t]));
@@ -390,7 +378,7 @@ export function useWorkspaceViewModel({
                 const upsert = (bucket: TasksBucket | null) =>
                     bucket && { ...bucket, tasks: mergeById(bucket.tasks, [task]) };
                 listArrivals.current?.set(task.id, task);
-                setList(upsert);
+                void updateList(upsert);
                 const query = searchQueryRef.current;
                 const step = blueprint?.steps.find(({ id }) => id === task.step_id);
                 if (query && matchesWorkspaceSearch(task, query, searchPeopleFields(task, step?.doer_ids))) {
@@ -399,7 +387,6 @@ export function useWorkspaceViewModel({
                 }
 
                 if (!temporary) {
-                    void cacheWorkspaceTask(employeeId, task);
                     primeFileCache(collectTaskFileUrls(task.project_id, task), employeeId);
                     if ((!list && !listArrivals.current) || (query && !searchResults && !searchArrivals.current)) {
                         invalidateWorkspace();
@@ -441,7 +428,7 @@ export function useWorkspaceViewModel({
             },
             'chainlists:project:modify': invalidateWorkspace,
         },
-        [blueprints, projects, employeeId, getEmployeeById, list, searchResults],
+        [blueprints, projects, employeeId, getEmployeeById, list, searchResults, updateList],
     );
 
     const removedFiles = useRemovedFiles();
@@ -579,14 +566,17 @@ export function useWorkspaceViewModel({
     ]);
     const tasksHasNextPage = activeBucket?.hasNext ?? false;
 
-    const updateBucket = useCallback((inSearch: string, apply: (bucket: TasksBucket) => TasksBucket) => {
-        setList((current) => (current ? apply(current) : current));
-        if (inSearch && searchQueryRef.current === inSearch)
-            setSearchResults((current) => (current ? apply(current) : current));
-    }, []);
+    const updateBucket = useCallback(
+        (inSearch: string, apply: (bucket: TasksBucket) => TasksBucket) => {
+            void updateList((current) => (current ? apply(current) : current));
+            if (inSearch && searchQueryRef.current === inSearch)
+                setSearchResults((current) => (current ? apply(current) : current));
+        },
+        [updateList],
+    );
 
     const patchActiveTask = useCallback(
-        (taskId: string, changes: Partial<WorkspaceTask>, persist = true, expectedRemarks?: string | null) => {
+        (taskId: string, changes: Partial<WorkspaceTask>, expectedRemarks?: string | null) => {
             updateBucket(searchQuery, (bucket) => ({
                 ...bucket,
                 tasks: bucket.tasks.map((task) =>
@@ -595,7 +585,6 @@ export function useWorkspaceViewModel({
                         : task,
                 ),
             }));
-            if (persist && ownerIdRef.current) void patchCachedWorkspaceTask(ownerIdRef.current, taskId, changes);
         },
         [searchQuery, updateBucket],
     );
@@ -607,13 +596,9 @@ export function useWorkspaceViewModel({
             const removeTask = (b: TasksBucket) => ({ ...b, tasks: b.tasks.filter((t) => t.id !== task.id) });
             const restoreTask = (b: TasksBucket) =>
                 b.tasks.some((t) => t.id === task.id) ? b : { ...b, tasks: [task, ...b.tasks] };
-            const restore = () => {
-                updateBucket(searchQuery, restoreTask);
-                if (!searchQuery && ownerIdRef.current) void cacheWorkspaceTask(ownerIdRef.current, task);
-            };
+            const restore = () => updateBucket(searchQuery, restoreTask);
 
             updateBucket(searchQuery, removeTask);
-            if (ownerIdRef.current) void removeCachedWorkspaceTask(ownerIdRef.current, task.id);
 
             enqueue({
                 message: 'Step will be updated',
@@ -763,8 +748,8 @@ export function useWorkspaceViewModel({
                     if (task) patchActiveTask(taskId, { remarks: task.remarks });
                 },
                 'Failed to save remarks',
-                () => patchActiveTask(taskId, { remarks: existing.remarks }, false, next),
-                () => patchActiveTask(taskId, { remarks: next }, false),
+                () => patchActiveTask(taskId, { remarks: existing.remarks }, next),
+                () => patchActiveTask(taskId, { remarks: next }),
             );
         },
         [activeBucket, enqueue, patchActiveTask],

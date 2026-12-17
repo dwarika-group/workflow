@@ -10,12 +10,8 @@ import {
     restoreById,
     restoreSearchedTask,
 } from 'features/checklists/layout/Main/ChecklistLayout.model';
-import {
-    cacheChecklistItems,
-    cacheRepeatingRemarks,
-    getCachedChecklist,
-    reconcileCachedChecklist,
-} from 'features/checklists/layout/Main/ChecklistLayout.cache';
+import { CHECKLIST_STORE, updateChecklist } from 'features/checklists/layout/Main/ChecklistLayout.cache';
+import { readStoredList } from 'services/indexedDb';
 import type { SearchResults } from 'features/checklists/layout/Main/ChecklistLayout.types';
 import type { TaskItemData } from 'features/checklists/series/Main/ChecklistItem.types';
 
@@ -88,52 +84,38 @@ describe('checklist order after a live assignment', () => {
     });
 });
 
-describe('Checklist list cache', () => {
-    it('only loads entries with a doer and a supported repeating frequency', async () => {
-        const owner = 'checklist-current-shape';
-        const repeating = { ...task('current'), kind: 'repeating', frequency: 'SEMIANNUALLY' } as TaskItemData;
-        const unsupported = { ...repeating, id: 'unsupported', frequency: 'HALF_YEARLY' } as unknown as TaskItemData;
-        await cacheChecklistItems(owner, 'repeating', [repeating, unsupported]);
-        await cacheChecklistItems(owner, 'unplanned', [
-            { ...task('missing-doer'), kind: 'unplanned', assigner_id: owner, doer_id: '' },
-        ]);
-        expect((await getCachedChecklist(owner, 'repeating')).map(({ id }) => id)).toEqual(['current']);
-        expect(await getCachedChecklist(owner, 'unplanned')).toEqual([]);
-    });
-
+describe('Checklist list store', () => {
     it.each(['unplanned', 'repeating', 'delegated'] as const)(
-        'clears an omitted remark when a fresh %s page arrives',
+        'replaces a %s task whole when a fresh page arrives',
         async (kind) => {
-            const owner = 'checklist-cache-test';
+            const owner = `checklist-store-${kind}`;
             const row = { ...task('a'), kind, ...(kind === 'repeating' && { frequency: 'DAILY' }) } as TaskItemData;
-
-            await cacheChecklistItems(owner, kind, [{ ...row, remarks: 'old remark' }]);
-            await cacheChecklistItems(owner, kind, [row]);
-            expect(await getCachedChecklist(owner, kind)).toEqual([{ ...row, remarks: null }]);
-
-            await cacheChecklistItems(owner, kind, [{ ...row, remarks: 'another remark' }]);
-            await reconcileCachedChecklist(owner, kind, [row], new Set());
-            expect(await getCachedChecklist(owner, kind)).toEqual([{ ...row, remarks: null }]);
+            const { remarks: _remarks, ...withoutRemarks } = row;
+            await updateChecklist(owner, kind, () => [{ ...row, remarks: 'old remark' }] as never);
+            await updateChecklist(owner, kind, (tasks) =>
+                replaceChecklistPage(tasks, [withoutRemarks as never], new Set(), []),
+            );
+            expect(await readStoredList(owner, CHECKLIST_STORE[kind])).toEqual([withoutRemarks]);
         },
     );
-});
 
-it('updates cached occurrences of the same repeating blueprint only', async () => {
-    const owner = 'checklist-repeating-remarks-test';
-    const rows = ['rule-a', 'rule-a', 'rule-b'].map((repeating_id, index) => ({
-        ...task(`item-${index}`),
-        kind: 'repeating' as const,
-        repeating_id,
-        remarks: 'Previous',
-        frequency: 'DAILY' as const,
-    }));
-    await cacheChecklistItems(owner, 'repeating', rows);
-    await cacheRepeatingRemarks(owner, 'rule-a', 'Shared');
-    expect((await getCachedChecklist(owner, 'repeating')).map(({ remarks }) => remarks)).toEqual([
-        'Shared',
-        'Shared',
-        'Previous',
-    ]);
+    it('keeps pending temp tasks and arrivals but drops tasks missing from a fresh page', async () => {
+        const owner = 'checklist-store-page';
+        const rows = ['kept', 'stale', 'arrived', 'temp_1'].map((id) => ({
+            ...task(id),
+            kind: 'unplanned' as const,
+            assigner_id: 'me',
+        }));
+        await updateChecklist(owner, 'unplanned', () => rows);
+        await updateChecklist(owner, 'unplanned', (tasks) =>
+            replaceChecklistPage(tasks, [rows[0]], new Set(['arrived']), ['temp_1']),
+        );
+        expect((await readStoredList(owner, CHECKLIST_STORE.unplanned)).map(({ id }) => id).sort()).toEqual([
+            'arrived',
+            'kept',
+            'temp_1',
+        ]);
+    });
 });
 
 describe('synchronizing remarks in an open dialog', () => {

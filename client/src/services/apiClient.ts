@@ -8,7 +8,6 @@ import {
     updateQueuedFailure,
 } from 'services/indexedDb';
 import { newCuid } from 'utils/cuid';
-import { normalizeStoredFrequencyRecord } from 'utils/storedFrequency';
 import { hasRecentForegroundIntent } from './foregroundActivity';
 import { API_ORIGIN, apiUrl } from 'services/apiOrigin';
 
@@ -1003,12 +1002,8 @@ class OperationQueueManager {
     private async execute(
         op: Pick<StoredOp, 'endpoint' | 'body' | 'params' | 'query' | 'includeAuth'>,
     ): Promise<ApiResponse> {
-        let body = op.body;
-        if (op.endpoint === ApiEndpoint.broadcast.create || op.endpoint === ApiEndpoint.pipeline.createRepeating) {
-            body = normalizeStoredFrequencyRecord(body);
-        }
         return apiCall(op.endpoint, {
-            body,
+            body: op.body,
             params: op.params,
             query: op.query,
             includeAuth: op.includeAuth,

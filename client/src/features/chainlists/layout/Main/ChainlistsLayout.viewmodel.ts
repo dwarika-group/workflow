@@ -8,10 +8,7 @@ import {
     keepChainlistSlots,
     restoreChainlistSlots,
 } from 'features/chainlists/shared/utility/slots';
-import {
-    removeCachedTimeline,
-    removeCachedTimelinesExcept,
-} from 'features/chainlists/timeline/series/TimelineView.cache';
+import { removeStoredTimelines } from 'features/chainlists/timeline/series/TimelineView.cache';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useHasWriteAccess, useModuleMode, useAuthContext } from 'providers/AuthProvider';
@@ -28,15 +25,12 @@ import type { WorkspaceSlotHandle, WorkspaceSlotState } from 'features/chainlist
 import { usePipelinePreviews } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import { ChainlistTimelineService } from 'features/chainlists/shared/service/ChainlistTimelineService';
 import {
-    getCachedBlueprints,
-    cacheBlueprint,
-    removeCachedBlueprint,
-    getCachedProjects,
-    cacheProject,
-    removeCachedProject,
-    reconcileCachedBlueprints,
-    reconcileCachedProjects,
+    CHAINLIST_BLUEPRINTS_STORE,
+    CHAINLIST_PROJECTS_STORE,
+    updateChainlistBlueprints,
+    updateChainlistProjects,
 } from './ChainlistsLayout.cache';
+import { useStoredList } from 'hooks/useStoredList';
 import { readTabId } from 'utils/tabs';
 import {
     buildTabs,
@@ -112,9 +106,10 @@ export function useChainlistsLayoutViewModel() {
         }
     }, [isDesktop, isTimelineTab, tab, slotOrder.length, setTab]);
 
-    const [confirmedBlueprints, setBlueprints] = useState<ChainlistBlueprintData[]>([]);
+    const confirmedBlueprints = useStoredList<ChainlistBlueprintData>(currentEmployeeId, CHAINLIST_BLUEPRINTS_STORE);
     const [hasFreshBlueprints, setHasFreshBlueprints] = useState(false);
-    const [confirmedProjects, setProjects] = useState<ChainlistProjectData[]>([]);
+    const listedProjectIdsRef = useRef<ReadonlySet<string>>(new Set());
+    const confirmedProjects = useStoredList<ChainlistProjectData>(currentEmployeeId, CHAINLIST_PROJECTS_STORE);
     const { blueprints, projects, pendingIds } = usePipelinePreviews(
         confirmedBlueprints,
         confirmedProjects,
@@ -124,35 +119,20 @@ export function useChainlistsLayoutViewModel() {
     const optionsRevision = useRef(0);
     const [pipelineReconciliation, setPipelineReconciliation] = useState(0);
     const ownerIdRef = useRef(currentEmployeeId);
-    const hasFreshBlueprintsRef = useRef(false);
-    const hasFreshProjectsRef = useRef(false);
     useEffect(() => {
         ownerIdRef.current = currentEmployeeId;
     }, [currentEmployeeId]);
 
-    useEffect(() => {
-        if (!currentEmployeeId) return;
-        let cancelled = false;
-        getCachedBlueprints(currentEmployeeId).then((cached) => {
-            if (cancelled || hasFreshBlueprintsRef.current || cached.length === 0) return;
-            startTransition(() => setBlueprints((prev) => mergeById(prev, cached)));
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [currentEmployeeId]);
-
-    useEffect(() => {
-        if (!currentEmployeeId) return;
-        let cancelled = false;
-        getCachedProjects(currentEmployeeId).then((cached) => {
-            if (cancelled || hasFreshProjectsRef.current || cached.length === 0) return;
-            startTransition(() => setProjects((prev) => mergeById(prev, cached)));
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [currentEmployeeId]);
+    const updateBlueprints = useCallback(
+        (update: (blueprints: ChainlistBlueprintData[]) => ChainlistBlueprintData[]) =>
+            ownerIdRef.current ? updateChainlistBlueprints(ownerIdRef.current, update) : Promise.resolve(),
+        [],
+    );
+    const updateProjects = useCallback(
+        (update: (projects: ChainlistProjectData[]) => ChainlistProjectData[]) =>
+            ownerIdRef.current ? updateChainlistProjects(ownerIdRef.current, update) : Promise.resolve(),
+        [],
+    );
 
     const [slotStates, setSlotStates] = useState<Record<number, TimelineSlotState>>({});
     const timelineHandleRefs = useRef<(TimelineSlotHandle | null)[]>([]);
@@ -257,15 +237,15 @@ export function useChainlistsLayoutViewModel() {
     }, [isDesktop, closeSlots]);
 
     useEffect(() => {
-        if (!hasFreshProjectsRef.current) return;
-        const confirmedIds = new Set(confirmedProjects.map(({ id }) => id));
+        if (!hasFreshBlueprints) return;
+        const confirmedIds = new Set([...confirmedProjects.map(({ id }) => id), ...listedProjectIdsRef.current]);
         const unavailable = slotOrder.filter((index) => {
             const state = slotStates[index];
             const projectId = state ? state.selectedProjectId : initialProjectIdsRef.current[index];
             return !!projectId && !confirmedIds.has(projectId) && !pendingIds.has(projectId);
         });
         closeSlots(unavailable);
-    }, [confirmedProjects, slotOrder, slotStates, pendingIds, closeSlots]);
+    }, [hasFreshBlueprints, confirmedProjects, slotOrder, slotStates, pendingIds, closeSlots]);
 
     useEffect(() => {
         if (!isDesktop || slotOrderRef.current !== slotOrder) return;
@@ -373,30 +353,36 @@ export function useChainlistsLayoutViewModel() {
         };
         loadOptions()
             .then(({ blueprints, projects }) => {
-                hasFreshBlueprintsRef.current = true;
-                hasFreshProjectsRef.current = true;
-                startTransition(() => {
-                    setBlueprints((prev) => replaceByIdStable(prev, blueprints, jsonEqual));
-                    setHasFreshBlueprints(true);
-                    setProjects((prev) => replaceByIdStable(prev, projects, jsonEqual));
-                });
+                const listed = new Set(projects.map((p) => p.id));
+                listedProjectIdsRef.current = listed;
+                void Promise.all([
+                    updateBlueprints((prev) => replaceByIdStable(prev, blueprints, jsonEqual)),
+                    updateProjects((prev) => replaceByIdStable(prev, projects, jsonEqual)),
+                ]).then(() => setHasFreshBlueprints(true));
                 if (ownerIdRef.current) {
-                    void reconcileCachedBlueprints(ownerIdRef.current, blueprints);
-                    void reconcileCachedProjects(ownerIdRef.current, projects);
-                    void removeCachedTimelinesExcept(ownerIdRef.current, new Set(projects.map((p) => p.id)));
+                    void removeStoredTimelines(ownerIdRef.current, (projectId) => !listed.has(projectId));
                 }
             })
             .catch((error) => {
                 fetchedRef.current = false;
                 enqueue({ message: failureMessage(error, 'Failed to load timeline options') });
             });
-    }, [page, enqueue, reconnectTick, currentEmployeeId, hasWriteAccess, pipelineReconciliation]);
+    }, [
+        page,
+        enqueue,
+        reconnectTick,
+        currentEmployeeId,
+        hasWriteAccess,
+        pipelineReconciliation,
+        updateBlueprints,
+        updateProjects,
+    ]);
 
     const removeProjectAndSlot = (id: string, slotIndex?: number) => {
-        setProjects((prev) => prev.filter((p) => p.id !== id));
+        listedProjectIdsRef.current = new Set([...listedProjectIdsRef.current].filter((listed) => listed !== id));
+        void updateProjects((prev) => prev.filter((p) => p.id !== id));
         if (ownerIdRef.current) {
-            void removeCachedProject(ownerIdRef.current, id);
-            void removeCachedTimeline(ownerIdRef.current, id);
+            void removeStoredTimelines(ownerIdRef.current, (projectId) => projectId === id);
             forgetChainlistProject(ownerIdRef.current, id);
         }
 
@@ -412,14 +398,12 @@ export function useChainlistsLayoutViewModel() {
 
     const applyBlueprintUpdate = (blueprint: SocketChainlistBlueprint) => {
         optionsRevision.current++;
-        setBlueprints((prev) => prev.map((b) => (b.id === blueprint.id ? blueprint : b)));
-        if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, blueprint);
+        void updateBlueprints((prev) => prev.map((b) => (b.id === blueprint.id ? blueprint : b)));
     };
 
     const upsertProjectFromSocket = (project: ChainlistProjectData) => {
         optionsRevision.current++;
-        setProjects((previous) => mergeById(previous, [project]));
-        if (ownerIdRef.current) void cacheProject(ownerIdRef.current, project);
+        void updateProjects((previous) => mergeById(previous, [project]));
     };
 
     useSocketEvents(
@@ -427,8 +411,9 @@ export function useChainlistsLayoutViewModel() {
             'pipelines:blueprint:create': ({ blueprint }) => {
                 optionsRevision.current++;
                 if (!fetchedRef.current) return;
-                setBlueprints((prev) => (prev.some((b) => b.id === blueprint.id) ? prev : [blueprint, ...prev]));
-                if (ownerIdRef.current) void cacheBlueprint(ownerIdRef.current, blueprint);
+                void updateBlueprints((prev) =>
+                    prev.some((b) => b.id === blueprint.id) ? prev : [blueprint, ...prev],
+                );
             },
 
             'pipelines:blueprint:modify': ({ blueprint }) => applyBlueprintUpdate(blueprint),
@@ -438,61 +423,45 @@ export function useChainlistsLayoutViewModel() {
 
             'pipelines:blueprint:remove': ({ id }) => {
                 optionsRevision.current++;
-                setBlueprints((prev) => prev.filter((b) => b.id !== id));
-                if (ownerIdRef.current) void removeCachedBlueprint(ownerIdRef.current, id);
+                void updateBlueprints((prev) => prev.filter((b) => b.id !== id));
             },
 
             'pipelines:step:create': ({ blueprint_id, step }) => {
                 optionsRevision.current++;
-                let updatedBlueprint: ChainlistBlueprintData | undefined;
-                setBlueprints((prev) =>
-                    prev.map((b) => {
-                        if (b.id !== blueprint_id || b.steps.some((s) => s.id === step.id)) return b;
-                        updatedBlueprint = { ...b, steps: [...b.steps, step].sort((a, b) => a.position - b.position) };
-                        return updatedBlueprint;
-                    }),
+                void updateBlueprints((prev) =>
+                    prev.map((b) =>
+                        b.id !== blueprint_id || b.steps.some((s) => s.id === step.id)
+                            ? b
+                            : { ...b, steps: [...b.steps, step].sort((a, b) => a.position - b.position) },
+                    ),
                 );
-                if (ownerIdRef.current && updatedBlueprint) void cacheBlueprint(ownerIdRef.current, updatedBlueprint);
             },
 
             'pipelines:step:modify': ({ blueprint_id, step }) => {
                 optionsRevision.current++;
-                let updatedBlueprint: ChainlistBlueprintData | undefined;
-                setBlueprints((prev) =>
-                    prev.map((b) => {
-                        if (b.id !== blueprint_id) return b;
-                        updatedBlueprint = { ...b, steps: b.steps.map((s) => (s.id === step.id ? step : s)) };
-                        return updatedBlueprint;
-                    }),
+                void updateBlueprints((prev) =>
+                    prev.map((b) =>
+                        b.id !== blueprint_id ? b : { ...b, steps: b.steps.map((s) => (s.id === step.id ? step : s)) },
+                    ),
                 );
-                if (ownerIdRef.current && updatedBlueprint) void cacheBlueprint(ownerIdRef.current, updatedBlueprint);
             },
 
             'pipelines:step:remove': ({ blueprint_id, id }) => {
                 optionsRevision.current++;
-                let updatedBlueprint: ChainlistBlueprintData | undefined;
-                setBlueprints((prev) =>
-                    prev.map((b) => {
-                        if (b.id !== blueprint_id) return b;
-                        updatedBlueprint = { ...b, steps: b.steps.filter((s) => s.id !== id) };
-                        return updatedBlueprint;
-                    }),
+                void updateBlueprints((prev) =>
+                    prev.map((b) => (b.id !== blueprint_id ? b : { ...b, steps: b.steps.filter((s) => s.id !== id) })),
                 );
-                if (ownerIdRef.current && updatedBlueprint) void cacheBlueprint(ownerIdRef.current, updatedBlueprint);
             },
 
             'pipelines:step:swap': ({ blueprint_id, steps }) => {
                 optionsRevision.current++;
-                let updatedBlueprint: ChainlistBlueprintData | undefined;
-                setBlueprints((prev) =>
+                void updateBlueprints((prev) =>
                     prev.map((b) => {
                         if (b.id !== blueprint_id) return b;
                         const merged = b.steps.map((s) => steps.find((u) => u.id === s.id) ?? s);
-                        updatedBlueprint = { ...b, steps: merged.sort((a, c) => a.position - c.position) };
-                        return updatedBlueprint;
+                        return { ...b, steps: merged.sort((a, c) => a.position - c.position) };
                     }),
                 );
-                if (ownerIdRef.current && updatedBlueprint) void cacheBlueprint(ownerIdRef.current, updatedBlueprint);
             },
 
             'chainlists:project:create': ({ project }) => upsertProjectFromSocket(project),
@@ -508,10 +477,10 @@ export function useChainlistsLayoutViewModel() {
                 serial_number_limit,
                 date_limit,
             }) => {
-                setProjects((prev) =>
+                void updateProjects((prev) =>
                     prev.map((p) => {
                         if (p.id !== project_id) return p;
-                        const updatedProject = {
+                        return {
                             ...p,
                             ...(blueprint_id === p.blueprint.id && {
                                 setting_internal_form_enabled,
@@ -528,8 +497,6 @@ export function useChainlistsLayoutViewModel() {
                                 },
                             },
                         };
-                        if (ownerIdRef.current) void cacheProject(ownerIdRef.current, updatedProject);
-                        return updatedProject;
                     }),
                 );
             },
@@ -541,8 +508,7 @@ export function useChainlistsLayoutViewModel() {
 
             'chainlists:project:access:granted': ({ project }) => {
                 optionsRevision.current++;
-                setProjects((prev) => (prev.some((p) => p.id === project.id) ? prev : [project, ...prev]));
-                if (ownerIdRef.current) void cacheProject(ownerIdRef.current, project);
+                void updateProjects((prev) => (prev.some((p) => p.id === project.id) ? prev : [project, ...prev]));
             },
 
             'chainlists:project:access:revoked': ({ id }) => {

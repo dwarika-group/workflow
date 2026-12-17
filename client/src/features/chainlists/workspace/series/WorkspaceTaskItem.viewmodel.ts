@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
 import { getRememberedExpanded, rememberExpanded } from 'utils/expandedMemory';
-import { getCachedWorkspaceTaskExpanded, setCachedWorkspaceTaskExpanded } from './WorkspaceView.cache';
+import { getWorkspaceTaskExpanded, setWorkspaceTaskExpanded } from './WorkspaceView.cache';
 
 const SCOPE = 'workspace-task';
 
@@ -14,7 +14,7 @@ export function useWorkspaceTaskExpanded(taskId: string, persistExpansion: boole
     useEffect(() => {
         if (!employeeId || getRememberedExpanded(employeeId, SCOPE, taskId) !== undefined) return;
         let cancelled = false;
-        getCachedWorkspaceTaskExpanded(employeeId, taskId).then((value) => {
+        getWorkspaceTaskExpanded(employeeId, taskId).then((value) => {
             rememberExpanded(employeeId, SCOPE, taskId, value);
             if (!cancelled) setLoaded(value);
         });
@@ -27,7 +27,7 @@ export function useWorkspaceTaskExpanded(taskId: string, persistExpansion: boole
         setLoaded(next);
         if (employeeId) {
             rememberExpanded(employeeId, SCOPE, taskId, next);
-            if (persistExpansion) void setCachedWorkspaceTaskExpanded(employeeId, taskId, next);
+            if (persistExpansion) void setWorkspaceTaskExpanded(employeeId, taskId, next);
         }
     };
 

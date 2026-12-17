@@ -5,6 +5,7 @@ import { fromZonedWallClock } from 'util/timezone.util';
 
 const PRIOR_DAYS = 10;
 const PRIOR_POINTS_PER_DAY = 5;
+const TOP_POINTS = 10;
 
 interface RankedEmployee {
     employee_id: string;
@@ -16,7 +17,9 @@ interface RankedEmployee {
 export const findLeaderboard = (limit: number) =>
     prisma.$queryRaw<RankedEmployee[]>`
         WITH totals AS (
-            SELECT employee_id, SUM(points) AS points, COUNT(*) AS days
+            SELECT employee_id,
+                SUM(points - (${TOP_POINTS} - points) * (${TOP_POINTS} + 1 - points) / 2) AS points,
+                COUNT(*) AS days
             FROM "PerformanceLeaderboard"
             GROUP BY employee_id
         ), scores AS (

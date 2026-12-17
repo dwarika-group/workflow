@@ -4,10 +4,10 @@ import { findLeaderboard } from './leaderboard.model';
 
 const configuredLimit = Number(process.env.LEADERBOARD_MAX);
 const LEADERBOARD_MAX = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
-const REVISION_KEY = 'performance:leaderboard:smoothed:scale-100000:revision';
+const REVISION_KEY = 'performance:leaderboard:weighted:scale-100000:revision';
 
 const listKey = (revision: string) =>
-    `performance:leaderboard:list:smoothed:scale-100000:${LEADERBOARD_MAX}:${revision}`;
+    `performance:leaderboard:list:weighted:scale-100000:${LEADERBOARD_MAX}:${revision}`;
 
 export const invalidateLeaderboard = async () => {
     const revision = await redis.getdel(REVISION_KEY);

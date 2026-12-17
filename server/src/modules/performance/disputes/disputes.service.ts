@@ -1,6 +1,3 @@
-import { getCacheRevision } from 'config/cache.config';
-import { PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
-import { TIMELINE_BLUEPRINT_REVISION_KEY } from 'modules/chainlists/timeline/timeline.constants';
 import { prisma } from 'config/database.config';
 import { emitPerformanceEvent } from 'modules/performance/performance.socket';
 import { err } from 'util/errors.util';
@@ -34,14 +31,10 @@ export const listDisputes = async (
     const end = toZonedUTCDay(to, PERFORMANCE_TIME_ZONE);
     if (start > end) throw err('The end date must be on or after the start date.', 422);
     const terms = q === undefined ? undefined : searchKeywords(q);
-    const metadata = await Promise.all([
-        getCacheRevision(PROJECT_LIST_REVISION_KEY),
-        getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY),
-    ]);
     const { items, pagination } = await loadPerformanceList(
         'disputes',
         employeeId,
-        `${start.toISOString()}:${end.toISOString()}:${metadata.join(':')}${terms ? ':include-completed' : ''}`,
+        `${start.toISOString().slice(0, 10)}:${end.toISOString().slice(0, 10)}`,
         order,
         page,
         terms,

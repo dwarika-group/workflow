@@ -1,3 +1,4 @@
+import { invalidateAllDisputes } from 'modules/performance/performance.list';
 import { collectAnalyzeEmployeeIds } from 'modules/chainlists/timeline/timeline.service';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
@@ -48,7 +49,10 @@ import {
 import { queueChainlistProjectDeletion } from 'util/storage.util';
 
 export const invalidateProject = () =>
-    redis.del(PROJECT_LIST_REVISION_KEY, REMINDER_CHAINLIST_REVISION, WORKSPACE_REVISION_KEY);
+    Promise.all([
+        redis.del(PROJECT_LIST_REVISION_KEY, REMINDER_CHAINLIST_REVISION, WORKSPACE_REVISION_KEY),
+        invalidateAllDisputes(),
+    ]);
 
 export const emitProjectChange = async (action: 'create' | 'modify', project: ShapedProject) => {
     const [pipeline, chainlists, [row]] = await Promise.all([

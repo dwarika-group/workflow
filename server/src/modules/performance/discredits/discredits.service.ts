@@ -12,14 +12,8 @@ import {
 } from './discredits.model';
 
 const load = async (deducteeId: string, page: number, order: SearchQuery['order'], terms?: readonly string[]) => {
-    const { items, pagination } = await loadPerformanceList(
-        'discredits',
-        deducteeId,
-        'with-deductor',
-        order,
-        page,
-        terms,
-        () => (terms?.length === 0 ? Promise.resolve([]) : findDiscredits(deducteeId, order, terms)),
+    const { items, pagination } = await loadPerformanceList('discredits', deducteeId, null, order, page, terms, () =>
+        terms?.length === 0 ? Promise.resolve([]) : findDiscredits(deducteeId, order, terms),
     );
     return { discredits: items, pagination };
 };

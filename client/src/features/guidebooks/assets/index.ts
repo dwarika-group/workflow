@@ -80,7 +80,7 @@ const guides: GuideDefinition[] = [
         title: 'Performance',
         description:
             'Review an employee’s score and attendance. See received and delegated tasks, spot late work and record any discredits.',
-        date: '14-12-2026',
+        date: '17-12-2026',
         type: 'others',
         permission: 'PERFORMANCE',
     },
@@ -127,7 +127,7 @@ const guides: GuideDefinition[] = [
             'Submit project forms from Chainlists, manage form access from Pipelines, and find completed steps in Workspace search.',
         date: '19-12-2026',
         file: 'release-7.md',
-        changes: 53,
+        changes: 54,
         type: 'changelog',
     },
     {

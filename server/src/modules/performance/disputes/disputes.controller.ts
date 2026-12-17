@@ -4,7 +4,7 @@ import { err } from 'util/errors.util';
 import type { EmployeeParam, Query, SearchQuery } from './disputes.validation';
 import { listDisputes } from './disputes.service';
 
-export const show = async (req: Request, res: Response) => {
+export const list = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;
     if (!req.isWrite && id !== req.user!.id) {
         throw err('Only your own performance allowed.', 403);

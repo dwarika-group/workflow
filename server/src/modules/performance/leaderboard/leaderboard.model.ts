@@ -6,6 +6,7 @@ import { fromZonedWallClock } from 'util/timezone.util';
 const PRIOR_DAYS = 10;
 const PRIOR_POINTS_PER_DAY = 5;
 const TOP_POINTS = 10;
+const SCORE_SCALE = 100;
 
 interface RankedEmployee {
     employee_id: string;
@@ -18,8 +19,8 @@ export const findLeaderboard = (limit: number) =>
     prisma.$queryRaw<RankedEmployee[]>`
         WITH totals AS (
             SELECT employee_id,
-                SUM(points - (${TOP_POINTS} - points) * (${TOP_POINTS} + 1 - points) / 2) AS points,
-                COUNT(*) AS days
+                SUM(points * (${TOP_POINTS} + 1 - points)) AS points,
+                SUM(${TOP_POINTS} + 1 - points) AS days
             FROM "PerformanceLeaderboard"
             GROUP BY employee_id
         ), scores AS (
@@ -31,7 +32,7 @@ export const findLeaderboard = (limit: number) =>
             WHERE active.deleted_at IS NULL
         )
         SELECT employee_id, numerator::int, denominator::int,
-            ROUND(100000 * numerator::numeric / denominator)::int AS "rankScore"
+            ROUND(${SCORE_SCALE} * numerator::numeric / denominator)::int AS "rankScore"
         FROM scores
         ORDER BY numerator::numeric / denominator DESC, employee_id ASC
         LIMIT ${limit}

@@ -1,29 +1,47 @@
-import { getCacheRevision, jitter, redis, REDIS_TTL, singleFlight } from 'config/cache.config';
+import { jitter, redis, REDIS_TTL } from 'config/cache.config';
 import { redisRecord } from 'config/redisRecord.config';
 import { findLeaderboard } from './leaderboard.model';
 
 const configuredLimit = Number(process.env.LEADERBOARD_MAX);
 const LEADERBOARD_MAX = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
-const REVISION_KEY = 'performance:leaderboard:weighted:scale-100000:revision';
+const LIST_KEY = `performance:leaderboard:list:v1:${LEADERBOARD_MAX}`;
 
-const listKey = (revision: string) =>
-    `performance:leaderboard:list:weighted:scale-100000:${LEADERBOARD_MAX}:${revision}`;
+export const rankLeaderboard = (rows: Awaited<ReturnType<typeof findLeaderboard>>) => {
+    let rank = 0;
+    return rows.map(({ employee_id, rankScore, numerator, denominator }, index) => {
+        const previous = rows[index - 1];
+        if (
+            !previous ||
+            BigInt(numerator) * BigInt(previous.denominator) !== BigInt(previous.numerator) * BigInt(denominator)
+        ) {
+            rank += 1;
+        }
+        return { employee_id, rank, rankScore };
+    });
+};
+
+type LeaderboardList = ReturnType<typeof rankLeaderboard>;
+
+let building: Promise<LeaderboardList> | null = null;
 
 export const invalidateLeaderboard = async () => {
-    const revision = await redis.getdel(REVISION_KEY);
-    if (revision) await redis.del(listKey(revision));
+    await redis.del(LIST_KEY);
+    if (!building) return;
+    await building.catch(() => {});
+    await redis.del(LIST_KEY);
 };
 export const invalidateLeaderboardEmployees = invalidateLeaderboard;
 
-export const listLeaderboard = async () => {
-    const revision = await getCacheRevision(REVISION_KEY);
-    const key = listKey(revision);
-    const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as Awaited<ReturnType<typeof findLeaderboard>>;
+export const listLeaderboard = async (): Promise<LeaderboardList> => {
+    const cached = await redisRecord.get(LIST_KEY);
+    if (cached) return JSON.parse(cached) as LeaderboardList;
 
-    return singleFlight(key, async () => {
-        const rows = await findLeaderboard(LEADERBOARD_MAX);
-        await redisRecord.set(key, rows, jitter(REDIS_TTL));
-        return rows;
+    building ??= (async () => {
+        const list = rankLeaderboard(await findLeaderboard(LEADERBOARD_MAX));
+        await redisRecord.set(LIST_KEY, list, jitter(REDIS_TTL));
+        return list;
+    })().finally(() => {
+        building = null;
     });
+    return building;
 };

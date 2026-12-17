@@ -1,3 +1,4 @@
+import { invalidateAllDisputes } from 'modules/performance/performance.list';
 import { canReadPipelineRecord } from '../pipelines.access';
 import { shapeProjectsWithForms } from 'modules/pipelines/projects/formSettings.service';
 import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
@@ -150,17 +151,20 @@ const layerDepths = (directedGraph: Map<string, string[]>, roots: string[]): Map
 };
 
 export const invalidateBlueprint = () =>
-    redis.del(
-        BLUEPRINTS_LIST_KEY,
-        BLUEPRINTS_LIST_REVISION_KEY,
-        TIMELINE_BLUEPRINT_REVISION_KEY,
-        WORKSPACE_REVISION_KEY,
-        REMINDER_CHAINLIST_REVISION,
-    );
+    Promise.all([
+        redis.del(
+            BLUEPRINTS_LIST_KEY,
+            BLUEPRINTS_LIST_REVISION_KEY,
+            TIMELINE_BLUEPRINT_REVISION_KEY,
+            WORKSPACE_REVISION_KEY,
+            REMINDER_CHAINLIST_REVISION,
+        ),
+        invalidateAllDisputes(),
+    ]);
 
 const IMPORT_TRANSACTION_OPTIONS = { timeout: 120_000, maxWait: 10_000 };
 
-const invalidateProjectCaches = () => redis.del(PROJECT_LIST_REVISION_KEY);
+const invalidateProjectCaches = () => Promise.all([redis.del(PROJECT_LIST_REVISION_KEY), invalidateAllDisputes()]);
 
 const invalidateWorkspaceCaches = async (): Promise<void> => {
     await redis.del(WORKSPACE_REVISION_KEY);

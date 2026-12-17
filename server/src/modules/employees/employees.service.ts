@@ -1,3 +1,4 @@
+import { invalidatePerformanceSearches } from 'modules/performance/performance.list';
 import { pinStatus } from 'modules/authenticate/pin/pin.service';
 import { buildYearWhere, searchKeywords } from 'util/search.util';
 import { WORKSPACE_DOER_SEARCH_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
@@ -361,7 +362,10 @@ export const updateEmployee = async (
             ...(employee.name !== exists.name ||
             employee.designation !== exists.designation ||
             employee.department !== exists.department
-                ? [redis.del(CHECKLIST_PEOPLE_SEARCH_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY)]
+                ? [
+                      redis.del(CHECKLIST_PEOPLE_SEARCH_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY),
+                      invalidatePerformanceSearches(),
+                  ]
                 : []),
             invalidateEmployeeSummary(id),
             invalidateAnalyze(id),

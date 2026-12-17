@@ -1,23 +1,14 @@
-import {
-    WORKSPACE_DOER_SEARCH_REVISION_KEY,
-    WORKSPACE_REVISION_KEY,
-} from 'modules/chainlists/workspace/workspace.constants';
-import { redisRecord } from 'config/redisRecord.config';
-import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
+import { readCached } from 'util/cacheBuild.util';
+import { invalidateTimeline, invalidateWorkspace, invalidateWorkspaceTasks } from 'modules/chainlists/chainlists.cache';
 import { searchKeywords } from 'util/searchMatch';
 import { findTimelineSearchRows } from './timeline.search';
-import { PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
 import { paginateRows } from 'util/list.util';
 import {
-    REDIS_TTL,
     PAGE_SIZE,
-    BLUEPRINTS_LIST_KEY,
-    TIMELINE_BLUEPRINT_REVISION_KEY,
-    TIMELINE_PROJECT_REVISION_KEY,
+    TIMELINE_OPTIONS_KEY,
     TIMELINE_LIST_KEY,
     TIMELINE_SEARCH_KEY,
     TIMELINE_LIST_TTL,
-    WORKSPACE_TASK_KEY,
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
 } from './timeline.constants';
 import { err } from 'util/errors.util';
@@ -60,43 +51,21 @@ import {
 } from './timeline.model';
 import { shapeBlueprint, shapeProject, shapeRow, shapeTask } from './timeline.view';
 
-export const list = async (): Promise<BlueprintListResult> => {
-    const key = `${BLUEPRINTS_LIST_KEY}:${await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY)}`;
-    const cached = await redisRecord.get(key);
-    if (cached) return { blueprints: JSON.parse(cached) as ShapedBlueprint[] };
+export const list = async (): Promise<BlueprintListResult> => ({
+    blueprints: (await findBlueprints({}, 'NEWEST')).map(shapeBlueprint),
+});
 
-    const blueprints = await singleFlight(key, async () => {
-        const rows = await findBlueprints({}, 'NEWEST');
-        const shaped = rows.map(shapeBlueprint);
-        await redisRecord.set(key, shaped, jitter(REDIS_TTL));
-        return shaped;
-    });
-
-    return { blueprints };
-};
-
-export const fetchTimelineOptions = async (
+export const fetchTimelineOptions = (
     isWrite: boolean = true,
     employeeId: string | null = null,
-): Promise<TimelineOptionsResult> => {
-    const loadProjects = async () => {
-        const [projectRevision, blueprintRevision] = await Promise.all([
-            getCacheRevision(PROJECT_LIST_REVISION_KEY),
-            getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY),
+): Promise<TimelineOptionsResult> =>
+    readCached(TIMELINE_OPTIONS_KEY(isWrite, employeeId), async () => {
+        const [{ blueprints }, rows] = await Promise.all([
+            list(),
+            projectOptionsWhere(isWrite, employeeId).then((where) => findProjects(where, 'NEWEST')),
         ]);
-        const key = `chainlists:timeline:options:access:v3:${isWrite ? 'write' : 'read'}:${employeeId}:${projectRevision}:${blueprintRevision}`;
-        const cached = await redisRecord.get(key);
-        if (cached) return JSON.parse(cached) as ShapedProject[];
-        return singleFlight(key, async () => {
-            const rows = await findProjects(await projectOptionsWhere(isWrite, employeeId), 'NEWEST');
-            const projects = rows.map(shapeProject);
-            await redisRecord.set(key, projects, jitter(REDIS_TTL));
-            return projects;
-        });
-    };
-    const [{ blueprints }, projects] = await Promise.all([list(), loadProjects()]);
-    return { blueprints, projects };
-};
+        return { blueprints, projects: rows.map(shapeProject) };
+    });
 
 export type PreviousStepState = Awaited<ReturnType<typeof findPreviousStepState>>;
 
@@ -161,10 +130,10 @@ export const collectAnalyzeEmployeeIds = async (
 
 export const invalidateWorkspaceCaches = async (blueprintIds: string[]): Promise<void> => {
     if (blueprintIds.length === 0) return;
-    await redis.del(WORKSPACE_REVISION_KEY);
+    await invalidateWorkspace();
 };
 
-export const invalidateTimeline = (projectId: string) => redis.del(TIMELINE_PROJECT_REVISION_KEY(projectId));
+export { invalidateTimeline };
 
 export const removeRow = async (
     id: string,
@@ -190,7 +159,7 @@ export const removeRow = async (
         ...affectedEmployees.map(invalidateAnalyze),
         invalidateTimeline(row.project_id),
         queueChainlistFileDeletions(files),
-        taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
+        invalidateWorkspaceTasks(taskIds),
         invalidateWorkspaceCaches([row.blueprint_id]),
     ]);
 
@@ -283,36 +252,20 @@ export const fetchTimelineRows = async (
     employeeId: string | null = null,
     order: string = 'NEWEST',
 ): Promise<TimelineRowsResult> => {
-    const blueprintRevision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
     const blueprintIds = await resolveVisibleBlueprintIds(projectId, blueprintId, isWrite, employeeId);
     if (blueprintIds.length === 0) return { blueprints: [] };
 
-    const projectRevision = await getCacheRevision(TIMELINE_PROJECT_REVISION_KEY(projectId));
     const targetPage = blueprintId ? page : 1;
-    const key = TIMELINE_LIST_KEY(
-        projectId,
-        blueprintId,
-        order,
-        [...blueprintIds].sort(),
-        targetPage,
-        blueprintRevision,
-        projectRevision,
+    const filters = { projectId, blueprintId, order, visibleBlueprintIds: [...blueprintIds].sort(), page: targetPage };
+    return cacheTimelineRows(TIMELINE_LIST_KEY(filters), targetPage, () =>
+        buildTimelineRows(projectId, blueprintIds, targetPage, order),
     );
-    return cacheTimelineRows(key, targetPage, () => buildTimelineRows(projectId, blueprintIds, targetPage, order));
 };
 
-const cacheTimelineRows = async (key: string, targetPage: number, load: () => Promise<TimelineRowsResult>) => {
-    const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as TimelineRowsResult;
-
-    return singleFlight(key, async () => {
-        const result = await load();
-        if (result.blueprints.every(({ pagination }) => pagination.current_page === targetPage)) {
-            await redisRecord.set(key, result, jitter(TIMELINE_LIST_TTL));
-        }
-        return result;
-    });
-};
+const cacheTimelineRows = (key: string, targetPage: number, load: () => Promise<TimelineRowsResult>) =>
+    readCached(key, load, TIMELINE_LIST_TTL, (result) =>
+        result.blueprints.every(({ pagination }) => pagination.current_page === targetPage),
+    );
 
 const buildTimelineRows = async (
     projectId: string,
@@ -346,23 +299,12 @@ export const queryTimelineRows = async (
     const term = searchKeywords(q);
     if (!term.length) return { blueprints: [] };
 
-    const blueprintRevision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
     const blueprintIds = await resolveVisibleBlueprintIds(projectId, blueprintId, isWrite, employeeId);
     if (blueprintIds.length === 0) return { blueprints: [] };
 
-    const projectRevision = await getCacheRevision(TIMELINE_PROJECT_REVISION_KEY(projectId));
     const targetPage = blueprintId ? page : 1;
-    const listKey = TIMELINE_LIST_KEY(
-        projectId,
-        blueprintId,
-        order,
-        [...blueprintIds].sort(),
-        targetPage,
-        blueprintRevision,
-        projectRevision,
-    );
-    const peopleRevision = await getCacheRevision(WORKSPACE_DOER_SEARCH_REVISION_KEY);
-    return cacheTimelineRows(TIMELINE_SEARCH_KEY(listKey, term, peopleRevision), targetPage, async () => {
+    const filters = { projectId, blueprintId, order, visibleBlueprintIds: [...blueprintIds].sort(), page: targetPage };
+    return cacheTimelineRows(TIMELINE_SEARCH_KEY(filters, term), targetPage, async () => {
         const matching = await findTimelineSearchRows(projectId, blueprintIds, term, order);
         const rowsByBlueprint = new Map<string, typeof matching>(blueprintIds.map((id) => [id, []]));
         for (const row of matching) rowsByBlueprint.get(row.blueprint_id)?.push(row);

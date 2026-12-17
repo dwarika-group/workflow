@@ -1,7 +1,7 @@
 import { invalidatePerformanceSearches } from 'modules/performance/performance.list';
 import { pinStatus } from 'modules/authenticate/pin/pin.service';
 import { buildYearWhere, searchKeywords } from 'util/search.util';
-import { WORKSPACE_DOER_SEARCH_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
+import { invalidateChainlistPeopleSearches } from 'modules/chainlists/chainlists.cache';
 import { redisRecord } from 'config/redisRecord.config';
 import { Prisma, type EmployeeMemberType } from '@prisma/client';
 import { MODULES, type AuthUser, type ModuleName } from 'util/types.util';
@@ -22,7 +22,7 @@ import {
 } from './employees.constants';
 import { BROADCAST_PEOPLE_SEARCH_REVISION } from 'modules/broadcasts/broadcasts.constants';
 import { invalidateLeaveIds } from 'modules/timetables/leaves/leaves.service';
-import { CHECKLIST_PEOPLE_SEARCH_REVISION } from 'modules/checklists/checklists.constants';
+import { invalidatePipelineSearches } from 'modules/pipelines/pipelines.list';
 import { invalidateChecklistSearches } from 'modules/checklists/checklists.cache';
 import { invalidateSchedule } from 'util/office.util';
 import { invalidateEmployeeSummary } from 'modules/attendance/records/records.service';
@@ -357,7 +357,8 @@ export const updateEmployee = async (
             employee.designation !== exists.designation ||
             employee.department !== exists.department
                 ? [
-                      redis.del(CHECKLIST_PEOPLE_SEARCH_REVISION, WORKSPACE_DOER_SEARCH_REVISION_KEY),
+                      invalidateChainlistPeopleSearches(),
+                      invalidatePipelineSearches(),
                       invalidateChecklistSearches(),
                       invalidatePerformanceSearches(),
                   ]
@@ -391,7 +392,7 @@ export const deactivateEmployee = async (id: string): Promise<void> => {
         revokeAllRefreshTokens(id),
         invalidateUser(id),
         invalidateSchedule(id),
-        redis.del(WORKSPACE_DOER_SEARCH_REVISION_KEY),
+        invalidateChainlistPeopleSearches(),
         invalidateLeaderboardEmployees(),
         dropSearchCache(),
     ]);
@@ -409,7 +410,7 @@ export const restore = async (id: string): Promise<void> => {
         invalidateEmployee(id),
         invalidateUser(id),
         dropSearchCache(),
-        redis.del(WORKSPACE_DOER_SEARCH_REVISION_KEY),
+        invalidateChainlistPeopleSearches(),
         invalidateLeaderboardEmployees(),
     ]);
 };

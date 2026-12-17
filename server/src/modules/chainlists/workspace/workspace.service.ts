@@ -1,4 +1,3 @@
-import { getCacheRevision } from 'config/cache.config';
 import { searchKeywords } from 'util/searchMatch';
 import { findWorkspaceSearchIds } from './workspace.search';
 import type { Prisma } from '@prisma/client';
@@ -8,12 +7,10 @@ import logger from 'util/logger.util';
 import {
     REDIS_TTL,
     PAGE_SIZE,
-    WORKSPACE_LIST_IDS_KEY,
-    WORKSPACE_REVISION_KEY,
-    WORKSPACE_SEARCH_IDS_KEY,
-    WORKSPACE_DOER_SEARCH_REVISION_KEY,
+    WORKSPACE_ITEM_KEY,
+    WORKSPACE_LIST_KEY,
+    WORKSPACE_SEARCH_KEY,
 } from './workspace.constants';
-import { WORKSPACE_TASK_KEY } from 'modules/chainlists/timeline/timeline.constants';
 import { readStepSettings } from 'util/settings.util';
 import type { WorkspaceTasksResult } from './workspace.types';
 import { findChooseDoerCandidates, findWorkspaceTasksForEmployee, findWorkspaceTasksByIds } from './workspace.model';
@@ -110,11 +107,9 @@ export const fetchWorkspaceTasks = async (
     page: number = 1,
     order: string = 'NEWEST',
 ): Promise<WorkspaceTasksResult> => {
-    const workspaceRevision = await getCacheRevision(WORKSPACE_REVISION_KEY);
-
     const { items, pagination } = await cacheAsideList({
-        idsKey: WORKSPACE_LIST_IDS_KEY(employeeId, order, workspaceRevision),
-        itemKey: (id) => `${WORKSPACE_TASK_KEY(id)}:${employeeId}:${workspaceRevision}`,
+        idsKey: WORKSPACE_LIST_KEY(employeeId, order),
+        itemKey: (id) => WORKSPACE_ITEM_KEY(id, employeeId),
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
@@ -137,12 +132,9 @@ export const queryWorkspaceTasks = async (
 ): Promise<WorkspaceTasksResult> => {
     const term = searchKeywords(q);
     if (!term.length) return { tasks: [], pagination: EMPTY_PAGE };
-    const workspaceRevision = await getCacheRevision(WORKSPACE_REVISION_KEY);
-
-    const revision = await getCacheRevision(WORKSPACE_DOER_SEARCH_REVISION_KEY);
     const { items, pagination } = await cacheAsideList({
-        idsKey: WORKSPACE_SEARCH_IDS_KEY(WORKSPACE_LIST_IDS_KEY(employeeId, order, workspaceRevision), term, revision),
-        itemKey: (id) => `${WORKSPACE_TASK_KEY(id)}:${employeeId}:${workspaceRevision}`,
+        idsKey: WORKSPACE_SEARCH_KEY(employeeId, order, term),
+        itemKey: (id) => WORKSPACE_ITEM_KEY(id, employeeId),
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,

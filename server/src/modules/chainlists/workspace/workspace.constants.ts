@@ -1,16 +1,15 @@
 import { FORM_RECORD_SELECT } from 'util/formRecord.util';
 import { ATTACHMENT_RECORD_SELECT } from 'util/storage.util';
-import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
+import { encodeSearchCacheTerm } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { SETTING_ROWS_SELECT } from 'util/settings.util';
 
-export const WORKSPACE_REVISION_KEY = 'chainlists:workspace:revision';
-export const WORKSPACE_DOER_SEARCH_REVISION_KEY = 'chainlists:search-people:revision';
-
-export const WORKSPACE_LIST_IDS_KEY = (employeeId: string, order: string, revision: string): string =>
-    `chainlists:workspace:list:${employeeId}:${order}:${revision}`;
-export const WORKSPACE_SEARCH_IDS_KEY = (listKey: string, terms: readonly string[], revision: string): string =>
-    `${listKey}:search:${SEARCH_CACHE_VERSION}:${encodeSearchCacheTerm(JSON.stringify(terms))}:${revision}`;
+export const WORKSPACE_LIST_KEY = (employeeId: string, order: string): string =>
+    `v1:chainlists:workspace:list:${employeeId}:${order}`;
+export const WORKSPACE_SEARCH_KEY = (employeeId: string, order: string, terms: readonly string[]): string =>
+    `v1:chainlists:workspace:search:${employeeId}:${order}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+export const WORKSPACE_ITEM_KEY = (taskId: string, employeeId: string): string =>
+    `v1:chainlists:workspace:item:${taskId}:${employeeId}`;
 
 export { REDIS_TTL, PAGE_SIZE };
 

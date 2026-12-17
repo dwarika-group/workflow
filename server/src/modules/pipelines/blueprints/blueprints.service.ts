@@ -1,7 +1,12 @@
 import { invalidateAllDisputes } from 'modules/performance/performance.list';
 import { canReadPipelineRecord } from '../pipelines.access';
 import { shapeProjectsWithForms } from 'modules/pipelines/projects/formSettings.service';
-import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
+import {
+    invalidateChainlistBlueprints,
+    invalidateChainlistProjects,
+    invalidateWorkspace,
+    invalidateWorkspaceTasks,
+} from 'modules/chainlists/chainlists.cache';
 import { redisRecord } from 'config/redisRecord.config';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
@@ -25,7 +30,6 @@ import { REPEATING_LIST_REVISION_KEY } from 'modules/pipelines/repeating/repeati
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import type { ShapedProject } from 'modules/pipelines/projects/projects.types';
 import { findByPhones } from 'modules/employees/employees.model';
-import { TIMELINE_BLUEPRINT_REVISION_KEY, WORKSPACE_TASK_KEY } from 'modules/chainlists/timeline/timeline.constants';
 import { emitBlueprintSchema } from '../pipelines.socket';
 import { refreshPublicForms, refreshPublicFormsForBlueprints } from 'modules/chainlists/chainlists.service';
 import { err } from 'util/errors.util';
@@ -151,22 +155,18 @@ const layerDepths = (directedGraph: Map<string, string[]>, roots: string[]): Map
 
 export const invalidateBlueprint = () =>
     Promise.all([
-        redis.del(
-            BLUEPRINTS_LIST_KEY,
-            BLUEPRINTS_LIST_REVISION_KEY,
-            TIMELINE_BLUEPRINT_REVISION_KEY,
-            WORKSPACE_REVISION_KEY,
-        ),
+        redis.del(BLUEPRINTS_LIST_KEY, BLUEPRINTS_LIST_REVISION_KEY),
+        invalidateChainlistBlueprints(),
+        invalidateWorkspace(),
         invalidateAllDisputes(),
     ]);
 
 const IMPORT_TRANSACTION_OPTIONS = { timeout: 120_000, maxWait: 10_000 };
 
-const invalidateProjectCaches = () => Promise.all([redis.del(PROJECT_LIST_REVISION_KEY), invalidateAllDisputes()]);
+const invalidateProjectCaches = () =>
+    Promise.all([redis.del(PROJECT_LIST_REVISION_KEY), invalidateChainlistProjects(), invalidateAllDisputes()]);
 
-const invalidateWorkspaceCaches = async (): Promise<void> => {
-    await redis.del(WORKSPACE_REVISION_KEY);
-};
+const invalidateWorkspaceCaches = (): Promise<void> => invalidateWorkspace();
 
 const filterBlueprintsForAccess = (
     blueprints: ShapedBlueprint[],
@@ -682,7 +682,7 @@ export const update = async (
         invalidateBlueprint(),
         invalidateProjectCaches(),
         invalidateWorkspaceCaches(),
-        taskIds.length > 0 ? redis.del(...taskIds.map((taskId) => WORKSPACE_TASK_KEY(taskId))) : Promise.resolve(),
+        invalidateWorkspaceTasks(taskIds),
     ]);
     await refreshPublicFormsForBlueprints([id]);
     const [affectedProjects, repeating] = await Promise.all([

@@ -15,21 +15,31 @@ export const trackCached = (keys: readonly string[], build: Promise<unknown>): v
         });
 };
 
-export const buildCached = <T>(key: string, load: () => Promise<T>, ttl = REDIS_TTL): Promise<T> => {
+export const buildCached = <T>(
+    key: string,
+    load: () => Promise<T>,
+    ttl = REDIS_TTL,
+    shouldStore: (value: T) => boolean = () => true,
+): Promise<T> => {
     const pending = building.get(key) as Promise<T> | undefined;
     if (pending) return pending;
     const build = (async () => {
         const value = await load();
-        await redisRecord.set(key, value, jitter(ttl));
+        if (shouldStore(value)) await redisRecord.set(key, value, jitter(ttl));
         return value;
     })();
     trackCached([key], build);
     return build;
 };
 
-export const readCached = async <T>(key: string, load: () => Promise<T>, ttl = REDIS_TTL): Promise<T> => {
+export const readCached = async <T>(
+    key: string,
+    load: () => Promise<T>,
+    ttl = REDIS_TTL,
+    shouldStore?: (value: T) => boolean,
+): Promise<T> => {
     const cached = await redisRecord.get(key);
-    return cached !== null ? (JSON.parse(cached) as T) : buildCached(key, load, ttl);
+    return cached !== null ? (JSON.parse(cached) as T) : buildCached(key, load, ttl, shouldStore);
 };
 
 const pendingBuilds = (match: (key: string) => boolean) =>

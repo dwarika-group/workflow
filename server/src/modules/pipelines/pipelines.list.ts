@@ -1,6 +1,5 @@
-import { getCacheRevision, jitter, REDIS_TTL, singleFlight } from 'config/cache.config';
-import { redisRecord } from 'config/redisRecord.config';
-import { CHECKLIST_PEOPLE_SEARCH_REVISION } from 'modules/checklists/checklists.constants';
+import { getCacheRevision } from 'config/cache.config';
+import { dropCachedPattern, readCached } from 'util/cacheBuild.util';
 import { searchKeywords } from 'util/searchMatch';
 import { paginateRows } from 'util/list.util';
 import { sortPipelineNames } from 'util/pipelineSearch';
@@ -21,6 +20,8 @@ export function sortPipelineRows<T extends Row>(rows: readonly T[], order: Pipel
 
 export const paginatePipelineRows = <T extends Row>(rows: T[], page: number, order: PipelineOrder, byName = false) =>
     paginateRows(byName ? sortPipelineNames(rows, order) : sortPipelineRows(rows, order), page, (row) => row);
+
+export const invalidatePipelineSearches = (): Promise<void> => dropCachedPattern('pipelines:search:*');
 
 export async function searchPipelineRows<T extends Row>({
     revisionKeys,
@@ -50,21 +51,14 @@ export async function searchPipelineRows<T extends Row>({
     const terms = searchKeywords(q);
     if (!terms.length) return paginatePipelineRows<T>([], page, order);
 
-    const revisions = await Promise.all(
-        [...revisionKeys, CHECKLIST_PEOPLE_SEARCH_REVISION].map((key) => getCacheRevision(key)),
-    );
+    const revisions = await Promise.all(revisionKeys.map((key) => getCacheRevision(key)));
     const role = isWrite ? 'write' : 'read';
     const scope = !isWrite || scopeByEmployee ? `${role}:${employeeId}` : role;
     const key = `${cacheNamespace}:search:${SEARCH_CACHE_VERSION}:${revisionKeys[0]}:${scope}:${revisions.join(':')}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
-    const cached = await redisRecord.get(key);
-    const rows = cached
-        ? (JSON.parse(cached) as T[])
-        : await singleFlight(key, async () => {
-              const rows = await load();
-              const matchedIds = await findIds(rows, terms);
-              const matched = rows.filter(({ id }) => matchedIds.has(id));
-              await redisRecord.set(key, matched, jitter(REDIS_TTL));
-              return matched;
-          });
+    const rows = await readCached(key, async () => {
+        const rows = await load();
+        const matchedIds = await findIds(rows, terms);
+        return rows.filter(({ id }) => matchedIds.has(id));
+    });
     return paginatePipelineRows(rows, page, order, byName);
 }

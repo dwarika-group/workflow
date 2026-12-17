@@ -1,7 +1,11 @@
 import { invalidateAllDisputes } from 'modules/performance/performance.list';
 import { collectAnalyzeEmployeeIds } from 'modules/chainlists/timeline/timeline.service';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
-import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
+import {
+    invalidateChainlistProjects,
+    invalidateTimeline,
+    invalidateWorkspace,
+} from 'modules/chainlists/chainlists.cache';
 import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
 import { redis, jitter, singleFlight, getCacheRevision } from 'config/cache.config';
@@ -10,10 +14,6 @@ import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'mo
 import { REDIS_TTL, PROJECT_LIST_KEY, PROJECT_LIST_REVISION_KEY } from './projects.constants';
 import { invalidateBlueprint } from 'modules/pipelines/blueprints/blueprints.service';
 import type { LinkEdge } from 'modules/chainlists/timeline/timeline.reachability';
-import {
-    PUBLIC_FORM_PROJECTS_REVISION_KEY,
-    TIMELINE_PROJECT_REVISION_KEY,
-} from 'modules/chainlists/timeline/timeline.constants';
 import { refreshPublicForms, syncProjectAccessOnDoerListChange } from 'modules/chainlists/chainlists.service';
 import { emitToUsers } from 'core/emitter';
 import { chainlistProjectRecipients } from 'modules/chainlists/chainlists.socket';
@@ -48,7 +48,12 @@ import {
 import { queueChainlistProjectDeletion } from 'util/storage.util';
 
 export const invalidateProject = () =>
-    Promise.all([redis.del(PROJECT_LIST_REVISION_KEY, WORKSPACE_REVISION_KEY), invalidateAllDisputes()]);
+    Promise.all([
+        redis.del(PROJECT_LIST_REVISION_KEY),
+        invalidateChainlistProjects(),
+        invalidateWorkspace(),
+        invalidateAllDisputes(),
+    ]);
 
 export const emitProjectChange = async (action: 'create' | 'modify', project: ShapedProject) => {
     const [pipeline, chainlists, [row]] = await Promise.all([
@@ -168,10 +173,7 @@ export const updateProject = async (
         doer_mode,
         doer_list: { deleteMany: {}, create: doer_ids.map((doer_id) => ({ doer_id })) },
     });
-    await Promise.all([
-        redis.del(REPEATING_LIST_REVISION_KEY, PUBLIC_FORM_PROJECTS_REVISION_KEY, TIMELINE_PROJECT_REVISION_KEY(id)),
-        invalidateProject(),
-    ]);
+    await Promise.all([redis.del(REPEATING_LIST_REVISION_KEY), invalidateTimeline(id), invalidateProject()]);
     await refreshPublicForms({ projectIds: [id] });
     await syncProjectAccessOnDoerListChange(id, existing.blueprint_id, previousMode, previousList, doer_mode, doer_ids);
     const affectedRepeating = (await findRepeatingByProjectId(id)).map(shapeRepeating);
@@ -191,10 +193,7 @@ export const deleteProject = async (id: string): Promise<RemoveProjectResult | n
         return deleted.count > 0 ? rows : null;
     });
     if (!rows) return null;
-    await Promise.all([
-        redis.del(REPEATING_LIST_REVISION_KEY, TIMELINE_PROJECT_REVISION_KEY(id), PUBLIC_FORM_PROJECTS_REVISION_KEY),
-        invalidateProject(),
-    ]);
+    await Promise.all([redis.del(REPEATING_LIST_REVISION_KEY), invalidateTimeline(id), invalidateProject()]);
 
     const affectedEmployees = await collectAnalyzeEmployeeIds(
         rows.flatMap(({ tasks }) => tasks.map((task) => ({ ...task, chosen_doer_id: task.doer_id }))),

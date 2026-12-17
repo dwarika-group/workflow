@@ -23,8 +23,6 @@ export const CHECKLIST_SEARCH_PATTERN = 'v1:checklists:*:search:*';
 
 export const TASK_ITEM_KEY = (taskId: string): string => `v1:checklists:tasks:item:${taskId}`;
 
-export const CHECKLIST_PEOPLE_SEARCH_REVISION = 'checklists:search-people:revision';
-
 export const SEARCH_TASK_SELECT = {
     id: true,
     repeating_id: true,

@@ -13,12 +13,7 @@ import {
 } from 'core/socket';
 import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
-import {
-    PUBLIC_FORM_DEFINITION_KEY,
-    PUBLIC_FORM_METADATA_KEY,
-    PUBLIC_FORM_PROJECTS_REVISION_KEY,
-    TIMELINE_BLUEPRINT_REVISION_KEY,
-} from 'modules/chainlists/timeline/timeline.constants';
+import { PUBLIC_FORM_DEFINITION_KEY, PUBLIC_FORM_METADATA_KEY } from 'modules/chainlists/timeline/timeline.constants';
 import {
     addTimelineRow,
     createRowForForm,
@@ -311,17 +306,15 @@ describe('what live forms are told', () => {
         const { projectId, blueprintId, room } = await setupProject();
 
         const initial = await fetchPublicForm(projectId, blueprintId);
-        const revision = (await redis.get(TIMELINE_BLUEPRINT_REVISION_KEY))!;
-        const formKey = PUBLIC_FORM_DEFINITION_KEY(blueprintId, revision);
+        const formKey = PUBLIC_FORM_DEFINITION_KEY(blueprintId);
+        const metadataKey = PUBLIC_FORM_METADATA_KEY(projectId, blueprintId);
         expect(JSON.parse((await redis.get(formKey))!)).toEqual({
             id: formKey,
             data: initial.form,
             created_at: expect.any(String),
             updated_at: expect.any(String),
         });
-        const projectRevision = (await redis.get(PUBLIC_FORM_PROJECTS_REVISION_KEY))!;
-        const metadata = await redis.get(PUBLIC_FORM_METADATA_KEY(projectId, blueprintId, projectRevision, revision));
-        expect(JSON.parse(metadata!).data).toEqual({
+        expect(JSON.parse((await redis.get(metadataKey))!).data).toEqual({
             project_name: initial.project_name,
             blueprint_name: initial.blueprint_name,
             blueprint_id: blueprintId,
@@ -350,7 +343,7 @@ describe('what live forms are told', () => {
         } finally {
             authenticatedBroadcast.mockRestore();
         }
-        expect(await redis.get(TIMELINE_BLUEPRINT_REVISION_KEY)).not.toBe(revision);
+        expect(JSON.parse((await redis.get(formKey)) ?? 'null')?.data ?? null).not.toEqual(initial.form);
         expect(lastForm(room)?.form?.map((f) => f.label)).toEqual(['Name', 'Email']);
 
         await updateBlueprint(blueprintId, {
@@ -360,7 +353,9 @@ describe('what live forms are told', () => {
         expect(lastForm(room)).toMatchObject({ blueprint_name: 'Test live blueprint renamed' });
 
         await updateProject(projectId, { name: 'Test live project renamed', doer_mode: 'EVERYONE', doer_ids: [] });
-        expect(await redis.get(PUBLIC_FORM_PROJECTS_REVISION_KEY)).not.toBe(projectRevision);
+        expect(JSON.parse((await redis.get(metadataKey)) ?? 'null')?.data?.project_name ?? null).not.toBe(
+            initial.project_name,
+        );
         expect(lastForm(room)).toMatchObject({ project_name: 'Test live project renamed' });
         expect(await fetchPublicForm(projectId, blueprintId)).toMatchObject({
             project_name: 'Test live project renamed',

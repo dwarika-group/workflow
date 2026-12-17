@@ -1,23 +1,16 @@
 import { findProjectForms } from 'util/projectForms';
 import { computeEffectiveDoerIds } from 'modules/chainlists/chainlists.model';
-import { getCacheRevision, jitter, REDIS_TTL, singleFlight } from 'config/cache.config';
-import { redisRecord } from 'config/redisRecord.config';
-import { TIMELINE_BLUEPRINT_REVISION_KEY } from 'modules/chainlists/timeline/timeline.constants';
-import { PROJECT_LIST_REVISION_KEY } from 'modules/pipelines/projects/projects.constants';
-import { paginatePipelineRows, searchPipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
+import { readCached } from 'util/cacheBuild.util';
+import { searchKeywords } from 'util/searchMatch';
+import { paginatePipelineRows, type PipelineOrder } from 'modules/pipelines/pipelines.list';
 import { findFormCardSearchIds } from 'modules/pipelines/pipelines.search';
 import { findFormProjects, loadFormBlueprints } from './forms.model';
 import { shapeFormCard } from './forms.view';
+import { FORMS_LIST_KEY, FORMS_SEARCH_KEY } from './forms.constants';
 
 type FormCard = ReturnType<typeof shapeFormCard>;
-const revisionKeys = [PROJECT_LIST_REVISION_KEY, TIMELINE_BLUEPRINT_REVISION_KEY];
-
-const loadForms = async (employeeId: string, isWrite: boolean) => {
-    const revisions = await Promise.all(revisionKeys.map((key) => getCacheRevision(key)));
-    const key = `chainlists:forms:list:access:${isWrite ? 'write' : 'read'}:${employeeId}:${revisions.join(':')}`;
-    const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as FormCard[];
-    return singleFlight(key, async () => {
+const loadForms = (employeeId: string, isWrite: boolean): Promise<FormCard[]> =>
+    readCached(FORMS_LIST_KEY(isWrite, employeeId), async () => {
         const [projects, blueprints] = await Promise.all([findFormProjects(employeeId, isWrite), loadFormBlueprints()]);
         const cards = projects.flatMap((project) => {
             const { family, forms } = findProjectForms(project.blueprint_id, blueprints);
@@ -30,25 +23,25 @@ const loadForms = async (employeeId: string, isWrite: boolean) => {
             );
             return forms.map((blueprint) => shapeFormCard(project, blueprint, [...allowed]));
         });
-        await redisRecord.set(key, cards, jitter(REDIS_TTL));
         return cards;
     });
-};
 
 export const listForms = async (employeeId: string, isWrite: boolean, page: number, order: PipelineOrder) =>
     paginatePipelineRows(await loadForms(employeeId, isWrite), page, order, true);
 
-export const searchForms = (employeeId: string, isWrite: boolean, q: string, page: number, order: PipelineOrder) =>
-    searchPipelineRows({
-        byName: true,
-        revisionKeys,
-        employeeId,
-        isWrite,
-        q,
-        page,
-        order,
-        load: () => loadForms(employeeId, isWrite),
-        findIds: findFormCardSearchIds,
-        cacheNamespace: 'chainlists:forms:access',
-        scopeByEmployee: true,
+export const searchForms = async (
+    employeeId: string,
+    isWrite: boolean,
+    q: string,
+    page: number,
+    order: PipelineOrder,
+) => {
+    const terms = searchKeywords(q);
+    if (!terms.length) return paginatePipelineRows<FormCard>([], page, order, true);
+    const rows = await readCached(FORMS_SEARCH_KEY(isWrite, employeeId, terms), async () => {
+        const cards = await loadForms(employeeId, isWrite);
+        const matchedIds = await findFormCardSearchIds(cards, terms);
+        return cards.filter(({ id }) => matchedIds.has(id));
     });
+    return paginatePipelineRows(rows, page, order, true);
+};

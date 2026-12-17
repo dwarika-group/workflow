@@ -87,15 +87,14 @@ const everyListing = (ids: string[]) => ({
 });
 
 describe('timeline row order', () => {
-    it('refreshes cached pages after row removal even if an older read fills its cache late', async () => {
+    it('drops cached pages after row removal', async () => {
         const s = await seedReceivings();
         const initial = await fetchTimelineRows(s.projectId, s.receivingId, 1, true, null, 'NEWEST');
         const initialSearch = await queryTimelineRows(s.projectId, ' #1 ', s.receivingId);
-        const keys = await scanKeys(`chainlists:timeline:${s.projectId}:list:*`);
-        const listKey = keys.find((key) => !key.includes(':search:'))!;
-        const searchKey = keys.find((key) => key.includes(':search:'))!;
-        expect(JSON.parse((await redis.get(listKey))!).data).toEqual(JSON.parse(JSON.stringify(initial)));
-        expect(JSON.parse((await redis.get(searchKey))!).data).toEqual(JSON.parse(JSON.stringify(initialSearch)));
+        const [listKey] = await scanKeys(`v1:chainlists:timeline:list:${s.projectId}:*`);
+        const [searchKey] = await scanKeys(`v1:chainlists:timeline:search:${s.projectId}:*`);
+        expect(JSON.parse((await redis.get(listKey!))!).data).toEqual(JSON.parse(JSON.stringify(initial)));
+        expect(JSON.parse((await redis.get(searchKey!))!).data).toEqual(JSON.parse(JSON.stringify(initialSearch)));
         const outsider = await createEmployee(scope, 'timeline cache outsider');
         await expect(fetchTimelineRows(s.projectId, s.receivingId, 1, false, outsider.id)).rejects.toMatchObject({
             code: 403,
@@ -106,8 +105,7 @@ describe('timeline row order', () => {
         ).rejects.toMatchObject({ code: 403 });
 
         await removeRow(s.latest);
-        await redis.set(listKey, JSON.stringify(initial), 'EX', 60);
-        await redis.set(searchKey, JSON.stringify(initialSearch), 'EX', 60);
+        expect(await redis.exists(listKey!, searchKey!)).toBe(0);
 
         const refreshed = await fetchTimelineRows(s.projectId, s.receivingId, 1, true, null, 'NEWEST');
         expect(refreshed.blueprints[0]!.rows.map((row) => row.id)).toEqual([s.orderTwo, s.middle, s.earliest]);

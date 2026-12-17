@@ -4,9 +4,8 @@ import { prisma } from 'config/database.config';
 import { projectFormFields } from 'util/projectFormFields';
 import { locationResponseColumns, validLocationResponse } from 'util/formLocation';
 import { formResponseLimitMessage } from './formResponseLimits';
-import { WORKSPACE_REVISION_KEY } from 'modules/chainlists/workspace/workspace.constants';
-import { redisRecord } from 'config/redisRecord.config';
-import { redis, getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config/cache.config';
+import { readCached } from 'util/cacheBuild.util';
+import { invalidateWorkspaceTaskDetails, invalidateWorkspaceTasks } from './chainlists.cache';
 import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
 import logger from 'util/logger.util';
@@ -79,13 +78,10 @@ import {
 import { findProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import type { TaskRow } from './timeline/timeline.model';
 import {
-    WORKSPACE_TASK_KEY,
     MAX_STEP_FILES,
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
-    TIMELINE_BLUEPRINT_REVISION_KEY,
     PUBLIC_FORM_DEFINITION_KEY,
     PUBLIC_FORM_METADATA_KEY,
-    PUBLIC_FORM_PROJECTS_REVISION_KEY,
 } from './timeline/timeline.constants';
 import type {
     ProjectFormSettings,
@@ -205,9 +201,7 @@ const finalizeCascadeResult = async (
         ...affectedDoerIds.map(invalidateAnalyze),
         invalidateWorkspaceCaches(analyzeCandidates.map((t) => t.blueprint_id)),
         broadcastNewWorkspaceTasks(newlyPlannedTaskIds),
-        analyzeCandidates.length > 0
-            ? redis.del(...analyzeCandidates.map((t) => WORKSPACE_TASK_KEY(t.id)))
-            : Promise.resolve(),
+        invalidateWorkspaceTasks(analyzeCandidates.map((t) => t.id)),
     ]);
 
     return {
@@ -221,32 +215,17 @@ const finalizeCascadeResult = async (
 
 const formNotFound = () => err('Form was not found in our system.', 404);
 
-const loadPublicFormDefinition = async (blueprintId: string): Promise<Prisma.JsonValue> => {
-    const revision = await getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY);
-    const key = PUBLIC_FORM_DEFINITION_KEY(blueprintId, revision);
-    const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as Prisma.JsonValue;
-
-    return singleFlight(key, async () => {
+const loadPublicFormDefinition = (blueprintId: string): Promise<Prisma.JsonValue> =>
+    readCached(PUBLIC_FORM_DEFINITION_KEY(blueprintId), async () => {
         const definition = await findPublicFormDefinition(blueprintId);
         if (!definition) throw formNotFound();
-        await redisRecord.set(key, definition.form, jitter(REDIS_TTL));
         return definition.form;
     });
-};
 
 type PublicFormMetadata = PublicFormNames & { blueprint_id: string; isRoot: boolean };
 
-const loadPublicFormMetadata = async (projectId: string, blueprintId: string): Promise<PublicFormMetadata> => {
-    const [projectRevision, blueprintRevision] = await Promise.all([
-        getCacheRevision(PUBLIC_FORM_PROJECTS_REVISION_KEY),
-        getCacheRevision(TIMELINE_BLUEPRINT_REVISION_KEY),
-    ]);
-    const key = PUBLIC_FORM_METADATA_KEY(projectId, blueprintId, projectRevision, blueprintRevision);
-    const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as PublicFormMetadata;
-
-    return singleFlight(key, async () => {
+const loadPublicFormMetadata = (projectId: string, blueprintId: string): Promise<PublicFormMetadata> =>
+    readCached(PUBLIC_FORM_METADATA_KEY(projectId, blueprintId), async () => {
         const project = await findPublicFormData(projectId);
         if (!project) throw formNotFound();
 
@@ -261,16 +240,13 @@ const loadPublicFormMetadata = async (projectId: string, blueprintId: string): P
             targetName = child.name;
         }
 
-        const metadata = {
+        return {
             project_name: project.name,
             blueprint_id: blueprintId,
             blueprint_name: targetName,
             isRoot,
         };
-        await redisRecord.set(key, metadata, jitter(REDIS_TTL));
-        return metadata;
     });
-};
 
 const loadPublicForm = async (
     projectId: string,
@@ -826,10 +802,7 @@ export const updateTaskRemarks = async (
     if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
 
     const task = await saveTaskRemarks(taskId, remarks.trim() || null, expectedRemarks, existing.doer_id);
-    await Promise.all([
-        redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
-        invalidateTimeline(existing.project_id),
-    ]);
+    await Promise.all([invalidateWorkspaceTaskDetails([taskId]), invalidateTimeline(existing.project_id)]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
 
@@ -868,10 +841,7 @@ export const addTaskAttachments = async (
         throw e;
     }
 
-    await Promise.all([
-        redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
-        invalidateTimeline(existing.project_id),
-    ]);
+    await Promise.all([invalidateWorkspaceTaskDetails([taskId]), invalidateTimeline(existing.project_id)]);
     return { project_id: existing.project_id, task: shapeTask(task) };
 };
 
@@ -914,7 +884,7 @@ export const removeTaskAttachment = async (
     if (!result) return null;
     const { task, changed } = result;
     await Promise.all([
-        redis.del(WORKSPACE_TASK_KEY(taskId), WORKSPACE_REVISION_KEY),
+        invalidateWorkspaceTaskDetails([taskId]),
         changed && invalidateTimeline(existing.project_id),
         changed &&
             queueChainlistFileDeletions([
@@ -954,9 +924,8 @@ export const removeFormAttachment = async (
         return removed ? (next as Prisma.JsonValue) : undefined;
     });
     if (rows.length === 0) return [];
-    const taskKeys = rows.flatMap(({ tasks }) => tasks.map(({ id }) => WORKSPACE_TASK_KEY(id)));
     await Promise.all([
-        redis.del(WORKSPACE_REVISION_KEY, ...taskKeys),
+        invalidateWorkspaceTaskDetails(rows.flatMap(({ tasks }) => tasks.map(({ id }) => id))),
         invalidateTimeline(projectId),
         queueChainlistFileDeletions([{ projectId, blueprintId, type, name: filename }]),
     ]);

@@ -1,6 +1,6 @@
 import { FORM_RECORD_SELECT } from 'util/formRecord.util';
 import { ATTACHMENT_RECORD_SELECT } from 'util/storage.util';
-import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
+import { encodeSearchCacheTerm } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { STEP_SELECT } from 'modules/pipelines/blueprints/blueprints.constants';
 import { INDEPENDENT_FORM_ROWS_SELECT, SETTING_ROWS_SELECT } from 'util/settings.util';
@@ -9,37 +9,35 @@ export const MAX_STEP_FILES = 10;
 export const MAX_LINK_HOPS = 50;
 export const MAX_ROWS_PER_PROJECT_BLUEPRINT = 100_000;
 
-export const BLUEPRINTS_LIST_KEY = 'chainlists:list:v6';
+type TimelineListFilters = {
+    projectId: string;
+    blueprintId: string | undefined;
+    order: string;
+    visibleBlueprintIds: readonly string[];
+    page: number;
+};
 
-export const TIMELINE_BLUEPRINT_REVISION_KEY = 'chainlists:timeline:blueprints:revision';
-export const TIMELINE_PROJECT_REVISION_KEY = (projectId: string): string => `chainlists:timeline:${projectId}:revision`;
-export const TIMELINE_LIST_KEY = (
-    projectId: string,
-    blueprintId: string | undefined,
-    order: string,
-    visibleBlueprintIds: readonly string[],
-    page: number,
-    blueprintRevision: string,
-    projectRevision: string,
-): string =>
-    `chainlists:timeline:${projectId}:list:v5:${blueprintId ?? 'all'}:${order}:${visibleBlueprintIds.join(',')}:${page}:${blueprintRevision}:${projectRevision}`;
+const timelineFilters = ({ projectId, blueprintId, order, visibleBlueprintIds, page }: TimelineListFilters) =>
+    `${projectId}:${blueprintId ?? 'all'}:${order}:${visibleBlueprintIds.join(',')}:${page}`;
 
-export const TIMELINE_SEARCH_KEY = (listKey: string, terms: readonly string[], peopleRevision: string): string =>
-    `${listKey}:search:${SEARCH_CACHE_VERSION}:${peopleRevision}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+export const TIMELINE_OPTIONS_KEY = (isWrite: boolean, employeeId: string | null): string =>
+    `v1:chainlists:timeline:options:${isWrite ? 'write' : 'read'}:${employeeId}`;
+export const TIMELINE_LIST_KEY = (filters: TimelineListFilters): string =>
+    `v1:chainlists:timeline:list:${timelineFilters(filters)}`;
+export const TIMELINE_SEARCH_KEY = (filters: TimelineListFilters, terms: readonly string[]): string =>
+    `v1:chainlists:timeline:search:${timelineFilters(filters)}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+export const TIMELINE_PROJECT_PATTERNS = (projectId: string): string[] => [
+    `v1:chainlists:timeline:list:${projectId}:*`,
+    `v1:chainlists:timeline:search:${projectId}:*`,
+];
 export const TIMELINE_LIST_TTL = 60;
 
-export const PUBLIC_FORM_PROJECTS_REVISION_KEY = 'chainlists:form:projects:revision:v2';
-export const PUBLIC_FORM_METADATA_KEY = (
-    projectId: string,
-    blueprintId: string,
-    projectRevision: string,
-    blueprintRevision: string,
-): string => `chainlists:form:project:${projectId}:metadata:${blueprintId}:${projectRevision}:${blueprintRevision}`;
+export const PUBLIC_FORM_METADATA_KEY = (projectId: string, blueprintId: string): string =>
+    `v1:chainlists:form:metadata:${projectId}:${blueprintId}`;
+export const PUBLIC_FORM_DEFINITION_KEY = (blueprintId: string): string =>
+    `v1:chainlists:form:definition:${blueprintId}`;
 
-export const PUBLIC_FORM_DEFINITION_KEY = (blueprintId: string, revision: string): string =>
-    `chainlists:form:${blueprintId}:definition:${revision}`;
-
-export const WORKSPACE_TASK_KEY = (id: string): string => `chainlists:workspace:task:${id}:v10`;
+export const WORKSPACE_ITEM_PATTERN = (taskId: string): string => `v1:chainlists:workspace:item:${taskId}:*`;
 
 export { REDIS_TTL, PAGE_SIZE };
 

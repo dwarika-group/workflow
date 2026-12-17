@@ -16,6 +16,7 @@
         "db:deploy": "tsx prisma/prisma.run.ts prisma migrate deploy --config prisma/prisma.config.ts",
         "files:move": "node dist/scripts/moveChainlistFiles.js",
         "files:queue": "node dist/scripts/convertFileDeletions.js",
+        "files:clean": "node dist/scripts/moveChainlistFiles.js --delete-legacy",
         "cache:drop": "node dist/scripts/dropModuleCaches.js",
         "release": "npm run files:move && npm run db:deploy && npm run files:queue",
         "db:migrate": "tsx prisma/prisma.run.ts prisma migrate dev --config prisma/prisma.config.ts",

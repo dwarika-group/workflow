@@ -194,6 +194,12 @@ jobs:
               env:
                   FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_API_TOKEN', inputs.prefix)] }}
 
+            - name: Delete the old copies of moved Chainlist files
+              working-directory: server
+              run: flyctl ssh console --config "$FLY_CONFIG" -C "sh -c 'cd /app && npm run files:clean'"
+              env:
+                  FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_API_TOKEN', inputs.prefix)] }}
+
             - name: Drop the Checklists, Chainlists, Pipelines and Employees caches once
               working-directory: server
               run: flyctl ssh console --config "$FLY_CONFIG" -C "sh -c 'cd /app && npm run cache:drop'"

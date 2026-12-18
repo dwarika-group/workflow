@@ -1,15 +1,9 @@
-import { redis, dropByPattern } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { invalidateUser } from 'util/token.util';
 import { shapePinMetadata } from 'util/pin.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
-import {
-    DETAIL_KEY,
-    EMPLOYEE_KEY,
-    REGISTRY_EMPLOYEE_KEY,
-    SEARCH_ALL_PATTERN,
-} from 'modules/employees/employees.constants';
+import { refreshEmployeeCache } from 'modules/employees/employees.cache';
 import { formatOtpMessage, issueCode, verify } from '../otp/otp.store';
 import { findPinEmployee, updatePinEmployee } from './pin.model';
 import { clearPinAttempts, consumeProof, issueProof, otpScope, pinAttemptsError, reservePinAttempt } from './pin.store';
@@ -42,12 +36,7 @@ const savePin = async (employee: Awaited<ReturnType<typeof readEmployee>>, pinHa
     const updatedAt = new Date(Math.max(Date.now(), (employee.locked_at?.getTime() ?? 0) + 1));
     const result = await updatePinEmployee(employee.id, employee.pin_hash, employee.locked_at, pinHash, updatedAt);
     if (result.count !== 1) throw err('Your PIN changed. Please try again.', 409);
-    await Promise.all([
-        invalidateUser(employee.id),
-        redis.del(EMPLOYEE_KEY(employee.id), DETAIL_KEY(employee.id), REGISTRY_EMPLOYEE_KEY(employee.id)),
-        dropByPattern(SEARCH_ALL_PATTERN),
-        clearPinAttempts(employee.id),
-    ]);
+    await Promise.all([invalidateUser(employee.id), refreshEmployeeCache(employee.id), clearPinAttempts(employee.id)]);
     return updatedAt.toISOString();
 };
 

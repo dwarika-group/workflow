@@ -1,12 +1,14 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
+import { readStoredList } from 'services/indexedDb';
 import {
-    cacheEmployee,
-    cacheEmployees,
-    cacheEmployeeActivities,
-    getCachedEmployees,
-    reconcileCachedEmployees,
+    EMPLOYEES_STORE,
+    fromStoredEmployee,
+    orderEmployees,
+    updateStoredEmployees,
+    type StoredEmployee,
 } from 'providers/EmployeeProvider/EmployeeProvider.cache';
+import { applyEmployeeActivities } from 'providers/EmployeeProvider/employeePresence';
 import type { Employee } from 'providers/EmployeeProvider';
 import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 
@@ -21,39 +23,57 @@ const employee = (activity = older): Employee => ({
     activity,
 });
 
-describe('cached employee presence', () => {
-    it('ignores activity for unknown employees instead of creating incomplete cached profiles', async () => {
-        await cacheEmployeeActivities('presence-no-stubs', [{ id: 'unknown', activity: recent }]);
-        expect(await getCachedEmployees('presence-no-stubs')).toEqual([]);
+const stored = async (owner: string) =>
+    (await readStoredList<StoredEmployee>(owner, EMPLOYEES_STORE)).map(fromStoredEmployee);
+
+const patch = (owner: string, fields: Partial<Employee>) =>
+    updateStoredEmployees(owner, (list) => list.map((item) => (item.id === 'a' ? { ...item, ...fields } : item)));
+
+describe('stored employee presence', () => {
+    it('ignores activity for unknown employees instead of creating incomplete profiles', async () => {
+        await updateStoredEmployees('presence-no-stubs', (list) =>
+            applyEmployeeActivities(list, [{ id: 'unknown', activity: recent }]),
+        );
+        expect(await stored('presence-no-stubs')).toEqual([]);
     });
 
     it('updates known employees and keeps their profile fields', async () => {
         const owner = 'presence-known';
-        await cacheEmployees(owner, [employee()]);
-        await cacheEmployeeActivities(owner, [{ id: 'a', activity: recent }]);
-        expect(await getCachedEmployees(owner)).toEqual([employee(recent)]);
+        await updateStoredEmployees(owner, () => [employee()]);
+        await updateStoredEmployees(owner, (list) => applyEmployeeActivities(list, [{ id: 'a', activity: recent }]));
+        expect(await stored(owner)).toEqual([employee(recent)]);
     });
 
-    it('preserves socket activity across delayed list, detail and partial profile cache writes', async () => {
+    it('preserves socket activity across delayed list, detail and partial profile writes', async () => {
         const owner = 'presence-delayed';
-        await cacheEmployees(owner, [employee()]);
-        const writes = [
-            cacheEmployeeActivities(owner, [{ id: 'a', activity: recent }]),
-            reconcileCachedEmployees(owner, [{ ...employee(), name: 'Updated name' }]),
-            cacheEmployee(owner, { id: 'a', activity: older, designation: 'Engineer' }),
-            cacheEmployee(owner, { id: 'a', phone: '9876543210' }),
-        ];
-        await Promise.all(writes);
-        expect(await getCachedEmployees(owner)).toEqual([
+        await updateStoredEmployees(owner, () => [employee()]);
+        await Promise.all([
+            updateStoredEmployees(owner, (list) => applyEmployeeActivities(list, [{ id: 'a', activity: recent }])),
+            updateStoredEmployees(owner, () => [{ ...employee(), name: 'Updated name' }]),
+            patch(owner, { activity: older, designation: 'Engineer' }),
+            patch(owner, { phone: '9876543210' }),
+        ]);
+        expect(await stored(owner)).toEqual([
             { ...employee(recent), name: 'Updated name', designation: 'Engineer', phone: '9876543210' },
         ]);
     });
 
-    it('keeps different signed-in users caches separate', async () => {
-        await cacheEmployees('presence-owner-a', [employee()]);
-        await cacheEmployees('presence-owner-b', [employee()]);
-        await cacheEmployeeActivities('presence-owner-a', [{ id: 'a', activity: recent }]);
-        expect((await getCachedEmployees('presence-owner-a'))[0]!.activity).toEqual(recent);
-        expect((await getCachedEmployees('presence-owner-b'))[0]!.activity).toEqual(older);
+    it('keeps different signed-in users stores separate', async () => {
+        await updateStoredEmployees('presence-owner-a', () => [employee()]);
+        await updateStoredEmployees('presence-owner-b', () => [employee()]);
+        await updateStoredEmployees('presence-owner-a', (list) =>
+            applyEmployeeActivities(list, [{ id: 'a', activity: recent }]),
+        );
+        expect((await stored('presence-owner-a'))[0]!.activity).toEqual(recent);
+        expect((await stored('presence-owner-b'))[0]!.activity).toEqual(older);
+    });
+
+    it('orders by registration with pending employees last', () => {
+        const list = orderEmployees([
+            { ...employee(), id: 'temp_1', is_pending: true },
+            { ...employee(), id: 'b', registered_on: '2026-02-01' },
+            { ...employee(), id: 'c', registered_on: '2026-01-01' },
+        ]);
+        expect(list.map(({ id }) => id)).toEqual(['c', 'b', 'temp_1']);
     });
 });

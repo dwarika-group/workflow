@@ -6,19 +6,18 @@ import { redisRecord } from 'config/redisRecord.config';
 import { Prisma, type EmployeeMemberType } from '@prisma/client';
 import { MODULES, type AuthUser, type ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
-import { redis, jitter, singleFlight, dropByPattern } from 'config/cache.config';
+import { redis } from 'config/cache.config';
+import { dropCached, dropCachedPattern, readCached } from 'util/cacheBuild.util';
 import { err } from 'util/errors.util';
 import { cacheAsideList, EMPTY_PAGE, paginateRows } from 'util/list.util';
 import {
-    IDS_KEY,
-    IDS_PATTERN,
-    REGISTRY_EMPLOYEE_KEY,
-    EMPLOYEE_KEY,
-    DETAIL_KEY,
+    EMPLOYEES_LIST_KEY,
+    EMPLOYEES_LIST_PATTERN,
+    EMPLOYEE_ITEM_KEY,
+    EMPLOYEE_DETAIL_KEY,
     REDIS_TTL,
     PAGE_SIZE,
-    SEARCH_IDS_KEY,
-    SEARCH_ALL_PATTERN,
+    EMPLOYEES_SEARCH_KEY,
 } from './employees.constants';
 import { BROADCAST_PEOPLE_SEARCH_REVISION } from 'modules/broadcasts/broadcasts.constants';
 import { invalidateLeaveIds } from 'modules/timetables/leaves/leaves.service';
@@ -34,6 +33,7 @@ import type { MemberEntry } from './employees.member';
 import type { AddressEntry } from './employees.address';
 import type { AccountEntry } from './employees.account';
 import type { SearchEmployeeRow } from './employees.model';
+import { refreshEmployeeCache } from './employees.cache';
 import type {
     PermissionInput,
     CreateBody,
@@ -59,7 +59,6 @@ import {
     deactivateEmployeeRow,
     findAllForList,
     findRegistryByIds,
-    findByIdsForSearch,
     findConflicts,
     findDetailById,
     findDocumentRecord,
@@ -77,7 +76,13 @@ import {
     clearDocumentRecordFile,
     updateNoteRow,
 } from './employees.model';
-import { shapeEmployee, shapeListEmployee, shapeSocketEmployee, shapeSocketEmployeeWithImages } from './employees.view';
+import {
+    shapeEmployee,
+    shapeListEmployee,
+    shapeSocketEmployee,
+    shapeSocketEmployeeWithImages,
+    withoutPrivateFields,
+} from './employees.view';
 import { withLatestEmployeeActivity } from './employees.activity';
 import { matchesEmployeePresence, matchesEmployeeSearch, searchesEmployeePresence } from './employees.search';
 
@@ -132,23 +137,15 @@ const nonEmptyAccount = (e: AccountEntry) =>
 const asList = <T>(raw: Record<string, unknown>, field: string, isValid: (e: T) => boolean): T[] =>
     ((raw[field] as T[] | undefined) ?? []).filter(isValid);
 
+const MISSING_EMPLOYEE = 'Employee no longer exists.';
+
 const throwIfDuplicate = (e: unknown): never => {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         const fields = Array.isArray(e.meta?.target) ? e.meta.target : [];
-        const dupErr = Object.assign(new Error('Values already in use.'), {
-            code: 409,
-            error: { fields },
-        });
-        throw dupErr;
+        throw Object.assign(new Error('Values already in use.'), { code: 409, error: { fields } });
     }
-    throw err;
-};
-
-const invalidateIds = () => dropByPattern(IDS_PATTERN);
-const invalidateEmployee = (id: string) =>
-    Promise.all([redis.del(EMPLOYEE_KEY(id), DETAIL_KEY(id), REGISTRY_EMPLOYEE_KEY(id))]);
-const dropSearchCache = async (): Promise<void> => {
-    await dropByPattern(SEARCH_ALL_PATTERN);
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025') throw err(MISSING_EMPLOYEE, 409);
+    throw e;
 };
 
 export const readSessionEmployee = async (user: AuthUser) => {
@@ -159,8 +156,8 @@ export const readSessionEmployee = async (user: AuthUser) => {
 
 export const listEmployees = async (page: number = 1, year?: number) => {
     const { items, pagination } = await cacheAsideList({
-        idsKey: IDS_KEY(year),
-        itemKey: REGISTRY_EMPLOYEE_KEY,
+        idsKey: EMPLOYEES_LIST_KEY(year),
+        itemKey: EMPLOYEE_ITEM_KEY,
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
@@ -176,20 +173,13 @@ export const listEmployees = async (page: number = 1, year?: number) => {
 };
 
 export const read = async (id: string): Promise<ShapedEmployee> => {
-    const cached = await redisRecord.get(DETAIL_KEY(id));
-    if (cached) {
-        const [employee] = await withLatestEmployeeActivity([JSON.parse(cached) as ShapedEmployee]);
-        return employee!;
-    }
-
-    return singleFlight(DETAIL_KEY(id), async () => {
+    const shaped = await readCached(EMPLOYEE_DETAIL_KEY(id), async () => {
         const employee = await findDetailById(id);
         if (!employee) throw err('Employee could not be found.', 404);
-
-        const shaped = shapeEmployee(employee);
-        await redisRecord.set(DETAIL_KEY(id), shaped, jitter(REDIS_TTL));
-        return shaped;
+        return shapeEmployee(employee);
     });
+    const [employee] = await withLatestEmployeeActivity([shaped]);
+    return employee!;
 };
 
 export const createEmployee = async (
@@ -235,7 +225,11 @@ export const createEmployee = async (
             ...(addressCreates.length > 0 ? { addresses: { create: addressCreates } } : {}),
             ...(accountCreates.length > 0 ? { accounts: { create: accountCreates } } : {}),
         } as Prisma.EmployeeUncheckedCreateInput);
-        await Promise.all([invalidateIds(), dropSearchCache(), invalidateLeaderboard()]);
+        await Promise.all([
+            dropCachedPattern(EMPLOYEES_LIST_PATTERN),
+            refreshEmployeeCache(employee.id),
+            invalidateLeaderboard(),
+        ]);
         const shaped = shapeEmployee(employee);
         return {
             employee: shaped,
@@ -254,7 +248,7 @@ export const updateEmployee = async (
 ): Promise<EmployeeMutationResult> => {
     const exists = await findForUpdateCheck(id);
 
-    if (!exists) throw err('Employee could not be found.', 404);
+    if (!exists) throw err(MISSING_EMPLOYEE, 409);
     if (exists.deleted_at) throw err('Employee account is deactivated.', 409);
     const existingIsOwner = readSetting(exists.settings, EMPLOYEE_SETTING_TYPE.IS_OWNER);
 
@@ -268,7 +262,7 @@ export const updateEmployee = async (
             if (!actingIsOwner) throw err('Only owners can change ownership.', 403);
             if (existingIsOwner && !nextIsOwner) {
                 const otherOwners = await countOtherOwners(id);
-                if (otherOwners === 0) throw err('Cannot remove last owner.', 403);
+                if (otherOwners === 0) throw err('Cannot remove last owner.', 409);
             }
         }
     }
@@ -340,7 +334,7 @@ export const updateEmployee = async (
             await queueEmployeeRecordFileDeletions(id, removedRecordNames);
         }
         await Promise.all([
-            invalidateEmployee(id),
+            refreshEmployeeCache(id),
             invalidatePermissions(id),
             invalidateUser(id),
             ...(employee.name !== exists.name ||
@@ -352,7 +346,6 @@ export const updateEmployee = async (
                 : []),
             invalidateLeaveIds(),
             invalidateSchedule(id),
-            dropSearchCache(),
             ...(employee.name !== exists.name ||
             employee.designation !== exists.designation ||
             employee.department !== exists.department
@@ -377,39 +370,32 @@ export const updateEmployee = async (
     }
 };
 
-export const deactivateEmployee = async (id: string): Promise<void> => {
+export const deactivateEmployee = async (id: string): Promise<boolean> => {
     const exists = await findForUpdateCheck(id);
-
-    if (!exists) throw err('Employee could not be found.', 404);
+    if (!exists || exists.deleted_at) return false;
     if (readSetting(exists.settings, EMPLOYEE_SETTING_TYPE.IS_OWNER))
-        throw err('Cannot deactivate primary account.', 403);
-    if (exists.deleted_at) throw err('Employee is already deactivated.', 409);
-
-    await deactivateEmployeeRow(id);
+        throw err('Cannot deactivate primary account.', 409);
+    if (!(await deactivateEmployeeRow(id))) return false;
 
     await Promise.all([
-        invalidateEmployee(id),
+        refreshEmployeeCache(id),
         revokeAllRefreshTokens(id),
         invalidateUser(id),
         invalidateSchedule(id),
         invalidateChainlistPeopleSearches(),
         invalidateLeaderboard(),
-        dropSearchCache(),
     ]);
+    return true;
 };
 
 export const restore = async (id: string): Promise<void> => {
     const exists = await findForRestoreCheck(id);
-
-    if (!exists) throw err('Employee could not be found.', 404);
-    if (!exists.deleted_at) throw err('Employee is already active.', 409);
-
-    await restoreEmployeeRow(id);
+    if (!exists) throw err(MISSING_EMPLOYEE, 409);
+    if (!(await restoreEmployeeRow(id))) throw err('Employee is already active.', 409);
 
     await Promise.all([
-        invalidateEmployee(id),
+        refreshEmployeeCache(id),
         invalidateUser(id),
-        dropSearchCache(),
         invalidateChainlistPeopleSearches(),
         invalidateLeaderboard(),
     ]);
@@ -417,17 +403,17 @@ export const restore = async (id: string): Promise<void> => {
 
 const invalidateAvatarCaches = (id: string) =>
     Promise.all([
-        invalidateEmployee(id),
+        refreshEmployeeCache(id),
         invalidateUser(id),
         invalidateLeaveIds(),
         invalidateEmployeeSummary(id),
         invalidateAnalyze(id),
     ]);
 
-const removePhoto = async (id: string, name: string): Promise<SocketOnlyResult> => {
-    const { employee, removed } = await removePhotoRecords(id, name);
-    if (removed) await queueAvatarDeletion(id, name);
-    await invalidateAvatarCaches(id);
+const removePhoto = async (id: string, name: string): Promise<SocketOnlyResult | null> => {
+    const employee = await removePhotoRecords(id, name);
+    if (!employee) return null;
+    await Promise.all([queueAvatarDeletion(id, name), invalidateAvatarCaches(id)]);
     return { socketEmployee: shapeSocketEmployeeWithImages(employee, imageNames(employee.records)), records: null };
 };
 
@@ -438,9 +424,9 @@ const uploadPhoto = async (
 ): Promise<FileUploadResult> => {
     const name = await uploadAvatar(file, id);
     const replaced = await replacePhotoRecords(id, name, current);
-    if (!replaced) {
+    if (replaced.status !== 'saved') {
         await queueAvatarDeletion(id, name);
-        throw err('Photo was already changed.', 409);
+        throw err(replaced.status === 'stale' ? 'Photo was already changed.' : MISSING_EMPLOYEE, 409);
     }
     const { employee, previous } = replaced;
     await Promise.all(previous.map((previousName) => queueAvatarDeletion(id, previousName)));
@@ -489,27 +475,27 @@ const uploadDocument = async (
     current: string | null,
 ): Promise<FileUploadResult> => {
     const record = recordId ? await findDocumentRecord(employeeId, recordId) : null;
-    if (!record) throw err('Record could not be found.', 404);
+    if (!record) throw err('Record no longer exists.', 409);
     const name = await saveEmployeeRecordFile(file, employeeId);
     const saved = await setDocumentRecordFile(employeeId, record.id, name, current);
     if (saved.status !== 'saved') {
         await queueEmployeeRecordFileDeletions(employeeId, [name]);
-        throw saved.status === 'stale' ? err('File was already changed.', 409) : err('Record could not be found.', 404);
+        throw err(saved.status === 'stale' ? 'File was already changed.' : 'Record no longer exists.', 409);
     }
     const { employee, previous } = saved;
     if (previous && previous !== name) await queueEmployeeRecordFileDeletions(employeeId, [previous]);
-    await redis.del(DETAIL_KEY(employeeId));
+    await dropCached([EMPLOYEE_DETAIL_KEY(employeeId)]);
     return { name, socketEmployee: shapeSocketEmployee(employee), records: await documentRecordsOf(employeeId) };
 };
 
-const removeDocument = async (employeeId: string, name: string): Promise<SocketOnlyResult> => {
-    const { employee, removed } = await clearDocumentRecordFile(employeeId, name);
-    if (removed) await queueEmployeeRecordFileDeletions(employeeId, [name]);
-    await redis.del(DETAIL_KEY(employeeId));
-    return {
-        socketEmployee: shapeSocketEmployee(employee),
-        records: removed ? await documentRecordsOf(employeeId) : null,
-    };
+const removeDocument = async (employeeId: string, name: string): Promise<SocketOnlyResult | null> => {
+    const employee = await clearDocumentRecordFile(employeeId, name);
+    if (!employee) return null;
+    await Promise.all([
+        queueEmployeeRecordFileDeletions(employeeId, [name]),
+        dropCached([EMPLOYEE_DETAIL_KEY(employeeId)]),
+    ]);
+    return { socketEmployee: shapeSocketEmployee(employee), records: await documentRecordsOf(employeeId) };
 };
 
 export const uploadEmployeeRecordFile = (
@@ -525,10 +511,8 @@ export const removeEmployeeRecordFile = (
     employeeId: string,
     type: EmployeeFileType,
     name: string,
-): Promise<SocketOnlyResult> => (type === 'photo' ? removePhoto(employeeId, name) : removeDocument(employeeId, name));
-
-const shapeSearchEmployee = ({ birth_date, marital_status, religion, nationality, ...employee }: SearchEmployeeRow) =>
-    shapeListEmployee(employee);
+): Promise<SocketOnlyResult | null> =>
+    type === 'photo' ? removePhoto(employeeId, name) : removeDocument(employeeId, name);
 
 export const searchEmployees = async (
     q: string,
@@ -546,8 +530,8 @@ export const searchEmployees = async (
     let candidates: Promise<SearchEmployeeRow[]> | undefined;
     const load = (keywords: readonly string[] | null, currentPage: number, pageSize: number) =>
         cacheAsideList({
-            idsKey: SEARCH_IDS_KEY(JSON.stringify(keywords), status, order),
-            itemKey: EMPLOYEE_KEY,
+            idsKey: EMPLOYEES_SEARCH_KEY(keywords, status, order),
+            itemKey: EMPLOYEE_ITEM_KEY,
             page: currentPage,
             pageSize,
             ttl: REDIS_TTL,
@@ -556,13 +540,13 @@ export const searchEmployees = async (
                 const rows = keywords ? all.filter((employee) => matchesEmployeeSearch(employee, keywords)) : all;
                 return { ids: rows.map(({ id }) => id), rows };
             },
-            fetchMissing: findByIdsForSearch,
-            shape: shapeSearchEmployee,
+            fetchMissing: findRegistryByIds,
+            shape: shapeListEmployee,
         });
 
     if (!searchesEmployeePresence(terms)) {
         const { items, pagination } = await load(terms, page, PAGE_SIZE);
-        return { employees: await withLatestEmployeeActivity(items), pagination };
+        return { employees: (await withLatestEmployeeActivity(items)).map(withoutPrivateFields), pagination };
     }
 
     // Keep the static matches cached and evaluate expiring presence against the current snapshots.
@@ -576,5 +560,5 @@ export const searchEmployees = async (
         ({ id, activity }) => staticIds.has(id) || matchesEmployeePresence(terms, activity.status),
     );
     const currentPage = paginateRows(filtered, page, (employee) => employee);
-    return { employees: currentPage.items, pagination: currentPage.pagination };
+    return { employees: currentPage.items.map(withoutPrivateFields), pagination: currentPage.pagination };
 };

@@ -221,7 +221,7 @@ export function useEmployeeLayoutViewModel() {
             if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
         };
         if (dialogTarget.mode === 'create') {
-            const id = String(Date.now());
+            const id = `temp_${Date.now()}`;
             const employee = {
                 ...fromFormData(data, id),
                 ...(avatarPreviewUrl ? { avatar_url: avatarPreviewUrl } : {}),

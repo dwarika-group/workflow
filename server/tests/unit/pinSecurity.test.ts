@@ -25,6 +25,7 @@ const fake = vi.hoisted(() => ({
     writes: vi.fn(),
     emitToUser: vi.fn(),
     emitToAll: vi.fn(),
+    refreshEmployeeCache: vi.fn(async () => undefined),
 }));
 
 vi.mock('config/database.config', () => ({
@@ -171,6 +172,7 @@ vi.mock('util/notification.util', () => ({
     },
     toWhatsappNumber: (code: string, phone: string) => `${code}${phone}`,
 }));
+vi.mock('modules/employees/employees.cache', () => ({ refreshEmployeeCache: fake.refreshEmployeeCache }));
 vi.mock('core/emitter', () => ({ emitToUser: fake.emitToUser, emitToAll: fake.emitToAll }));
 vi.mock('util/logger.util', () => ({ default: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
@@ -278,9 +280,8 @@ describe('PIN validation and storage', () => {
         });
         expect(fake.employee!.pin_hash).not.toBe('0000');
         await expect(matchesPin('0000', fake.employee!.pin_hash!)).resolves.toBe(true);
-        expect(fake.deletedKeys).toEqual(
-            expect.arrayContaining(['user:self:v3', 'employees:self:v7', 'employees:detail:self:v7']),
-        );
+        expect(fake.deletedKeys).toEqual(expect.arrayContaining(['user:self:v3']));
+        expect(fake.refreshEmployeeCache).toHaveBeenCalledWith('self');
         await expect(setupPin('self', 'device', '9999', 'x'.repeat(43))).rejects.toMatchObject({ code: 409 });
     });
 

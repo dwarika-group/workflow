@@ -7,7 +7,7 @@ import { DISPUTES_STORE, scopedDisputes, storeDisputes } from 'features/performa
 import type { StoredDispute } from 'features/performance/disputes/Disputes.cache';
 import type { IndexedDbStore } from 'services/indexedDb';
 
-const STORE: IndexedDbStore = 'DataEmployees';
+const STORE: IndexedDbStore = 'DataBroadcasts';
 
 interface Item {
     id: string;

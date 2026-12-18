@@ -16,6 +16,7 @@ const DETAIL_SELECT_WITH_DELETED = { ...DETAIL_SELECT, deleted_at: true };
 export type ListEmployeeRow = Prisma.EmployeeGetPayload<{ select: typeof LIST_SELECT }>;
 export type DetailEmployeeRowWithDeleted = Prisma.EmployeeGetPayload<{ select: typeof DETAIL_SELECT_WITH_DELETED }>;
 export type AvatarEmployeeRow = Prisma.EmployeeGetPayload<{ select: typeof AVATAR_SELECT }>;
+export type RegistryEmployeeRow = Prisma.EmployeeGetPayload<{ select: typeof REGISTRY_SELECT }>;
 export type SearchEmployeeRow = Prisma.EmployeeGetPayload<{ select: typeof SEARCH_LIST_SELECT }>;
 
 export const findAllForList = (where: Prisma.EmployeeWhereInput) =>
@@ -73,16 +74,18 @@ export const updateEmployeeDetail = (
 ): Promise<DetailEmployeeRowWithDeleted> =>
     prisma.employee.update({ where: { id }, data, select: { ...DETAIL_SELECT_WITH_DELETED } });
 
-export const deactivateEmployeeRow = (id: string) =>
-    prisma.employee.update({ where: { id }, data: { deleted_at: new Date() } });
+export const deactivateEmployeeRow = async (id: string): Promise<boolean> =>
+    (await prisma.employee.updateMany({ where: { id, deleted_at: null }, data: { deleted_at: new Date() } })).count > 0;
 
 export const findForRestoreCheck = (id: string) =>
     prisma.employee.findUnique({ where: { id }, select: { id: true, deleted_at: true } });
 
-export const restoreEmployeeRow = (id: string) => prisma.employee.update({ where: { id }, data: { deleted_at: null } });
+export const restoreEmployeeRow = async (id: string): Promise<boolean> =>
+    (await prisma.employee.updateMany({ where: { id, deleted_at: { not: null } }, data: { deleted_at: null } })).count >
+    0;
 
-const lockEmployee = (tx: Prisma.TransactionClient, id: string) =>
-    tx.$queryRaw`SELECT 1 FROM "Employee" WHERE id = ${id} FOR UPDATE`;
+const lockEmployee = async (tx: Prisma.TransactionClient, id: string): Promise<boolean> =>
+    (await tx.$queryRaw<unknown[]>`SELECT 1 FROM "Employee" WHERE id = ${id} FOR UPDATE`).length > 0;
 
 const imageRecordNames = async (tx: Prisma.TransactionClient, employeeId: string) => [
     ...new Set(
@@ -101,11 +104,11 @@ export const replacePhotoRecords = (
     employeeId: string,
     name: string,
     current: string | null,
-): Promise<{ employee: AvatarEmployeeRow; previous: string[] } | null> =>
+): Promise<{ status: 'missing' | 'stale' } | { status: 'saved'; employee: AvatarEmployeeRow; previous: string[] }> =>
     prisma.$transaction(async (tx) => {
-        await lockEmployee(tx, employeeId);
+        if (!(await lockEmployee(tx, employeeId))) return { status: 'missing' as const };
         const previous = await imageRecordNames(tx, employeeId);
-        if (current === null ? previous.length > 0 : !previous.includes(current)) return null;
+        if (current === null ? previous.length > 0 : !previous.includes(current)) return { status: 'stale' as const };
         await tx.employeeRecord.deleteMany({
             where: { employee_id: employeeId, type: 'PHOTO' },
         });
@@ -118,20 +121,21 @@ export const replacePhotoRecords = (
             })),
         });
         const employee = await tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: AVATAR_SELECT });
-        return { employee, previous: previous.filter((previousName) => previousName !== name) };
+        return {
+            status: 'saved' as const,
+            employee,
+            previous: previous.filter((previousName) => previousName !== name),
+        };
     });
 
-export const removePhotoRecords = (
-    employeeId: string,
-    name: string,
-): Promise<{ employee: AvatarEmployeeRow; removed: boolean }> =>
+export const removePhotoRecords = (employeeId: string, name: string): Promise<AvatarEmployeeRow | null> =>
     prisma.$transaction(async (tx) => {
-        await lockEmployee(tx, employeeId);
+        if (!(await lockEmployee(tx, employeeId))) return null;
         const { count } = await tx.employeeRecord.deleteMany({
             where: { employee_id: employeeId, type: 'PHOTO', data: name },
         });
-        const employee = await tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: AVATAR_SELECT });
-        return { employee, removed: count > 0 };
+        if (count === 0) return null;
+        return tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: AVATAR_SELECT });
     });
 
 const noteForStorage = (content: string) =>
@@ -170,7 +174,7 @@ export const setDocumentRecordFile = (
     current: string | null,
 ): Promise<{ status: 'missing' | 'stale' } | { status: 'saved'; employee: ListEmployeeRow; previous: string | null }> =>
     prisma.$transaction(async (tx) => {
-        await lockEmployee(tx, employeeId);
+        if (!(await lockEmployee(tx, employeeId))) return { status: 'missing' as const };
         const record = await tx.employeeRecord.findFirst({
             where: { id: recordId, employee_id: employeeId, type: 'DOCUMENT' },
             select: { data: true },
@@ -182,18 +186,15 @@ export const setDocumentRecordFile = (
         return { status: 'saved' as const, employee, previous: record.data };
     });
 
-export const clearDocumentRecordFile = (
-    employeeId: string,
-    name: string,
-): Promise<{ employee: ListEmployeeRow; removed: boolean }> =>
+export const clearDocumentRecordFile = (employeeId: string, name: string): Promise<ListEmployeeRow | null> =>
     prisma.$transaction(async (tx) => {
-        await lockEmployee(tx, employeeId);
+        if (!(await lockEmployee(tx, employeeId))) return null;
         const { count } = await tx.employeeRecord.updateMany({
             where: { employee_id: employeeId, type: 'DOCUMENT', data: name },
             data: { data: null },
         });
-        const employee = await tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: LIST_SELECT });
-        return { employee, removed: count > 0 };
+        if (count === 0) return null;
+        return tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: LIST_SELECT });
     });
 
 export const findForSearch = (where: Prisma.EmployeeWhereInput, order: string): Promise<SearchEmployeeRow[]> =>
@@ -202,6 +203,3 @@ export const findForSearch = (where: Prisma.EmployeeWhereInput, order: string): 
         select: SEARCH_LIST_SELECT,
         orderBy: { created_at: order === 'OLDEST' ? 'asc' : 'desc' },
     });
-
-export const findByIdsForSearch = (ids: string[]): Promise<SearchEmployeeRow[]> =>
-    prisma.employee.findMany({ where: { id: { in: ids } }, select: SEARCH_LIST_SELECT });

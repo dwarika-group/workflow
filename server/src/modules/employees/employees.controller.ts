@@ -14,6 +14,7 @@ import {
     removeEmployeeRecordFile,
 } from './employees.service';
 import { resolveEmployeeFile } from './employees.storage';
+import { withoutPrivateFields } from './employees.view';
 import { sendSuccess } from 'util/response.util';
 import { sendStoredFile } from 'util/file.util';
 import { resolvePermissions } from 'util/user.util';
@@ -44,11 +45,8 @@ export const list = async (req: Request, res: Response) => {
     const result = await listEmployees(page, year);
     const permissions = await resolvePermissions(req.user!.id);
     if (permissions.some(({ module }) => module === 'EMPLOYEES')) return sendSuccess(res).data(result).send();
-    const employees = result.employees.map(
-        ({ birth_date, nationality, religion, marital_status, ...employee }) => employee,
-    );
     return sendSuccess(res)
-        .data({ ...result, employees })
+        .data({ ...result, employees: result.employees.map(withoutPrivateFields) })
         .send();
 };
 
@@ -81,10 +79,11 @@ export const update = async (req: Request, res: Response) => {
 
 export const deactivate = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;
-    await deactivateEmployee(id);
-    emitToAll('employees:deactivate', { id });
-    emitToUser(id, 'employees:session:invalidate', {});
-    return sendSuccess(res).message('Employee deactivated.').send();
+    if (await deactivateEmployee(id)) {
+        emitToAll('employees:deactivate', { id });
+        emitToUser(id, 'employees:session:invalidate', {});
+    }
+    return res.status(204).end();
 };
 
 export const reactivate = async (req: Request, res: Response) => {
@@ -114,7 +113,7 @@ export const getEmployeeFile = (req: Request, res: Response) => {
 
 export const uploadRecordFile = async (req: Request, res: Response) => {
     if (!req.file) {
-        throw Object.assign(new Error('No file was provided here.'), { code: 400 });
+        throw Object.assign(new Error('No file was provided here.'), { code: 422 });
     }
     const { employee_id: id, type, filename } = req.params as unknown as RecordModifyParam;
     const { record_id: recordId } = req.body as RecordUploadBody;
@@ -127,8 +126,10 @@ export const uploadRecordFile = async (req: Request, res: Response) => {
 
 export const removeRecordFile = async (req: Request, res: Response) => {
     const { employee_id: id, type, filename } = req.params as unknown as RecordFileParam;
-    const { socketEmployee, records } = await removeEmployeeRecordFile(id, type, filename);
-    emitToAll('employees:modify', { employee: socketEmployee });
-    await emitEmployeeRecords(id, records);
-    return sendSuccess(res).message('File removed.').send();
+    const removed = await removeEmployeeRecordFile(id, type, filename);
+    if (removed) {
+        emitToAll('employees:modify', { employee: removed.socketEmployee });
+        await emitEmployeeRecords(id, removed.records);
+    }
+    return res.status(204).end();
 };

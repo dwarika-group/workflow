@@ -1,55 +1,35 @@
-import { createEntityCache } from 'services/entityCache';
+import { updateStoredList } from 'services/indexedDb';
+import type { IndexedDbStore } from 'services/indexedDb';
+import { jsonEqual } from 'utils/pagination';
 import type { Employee } from './EmployeeProvider.types';
-import { applyEmployeeActivities, latestEmployeeActivity, preserveEmployeeActivities } from './employeePresence';
-import type { EmployeeActivityUpdate } from './employeePresence';
+import { latestEmployeeActivity } from './employeePresence';
 
-type EmployeeRecord = Employee & { created_at: number; updated_at: number };
+export const EMPLOYEES_STORE: IndexedDbStore = 'ListEmployees';
 
-const employeeCache = createEntityCache<Employee, EmployeeRecord>({
-    store: 'DataEmployees',
-    toRecord: (employee) => employee,
-    fromRecord: ({ created_at: _created_at, updated_at: _updated_at, ...employee }) => employee,
-});
+export type StoredEmployee = Employee & { created_at: number; updated_at: number };
 
-// Serialize employee cache writes so late HTTP responses cannot undo socket activity.
-let pendingWrite: Promise<void> = Promise.resolve();
-const write = (operation: () => Promise<void>): Promise<void> => {
-    pendingWrite = pendingWrite.then(operation, operation);
-    return pendingWrite;
+export const fromStoredEmployee = ({ created_at: _created_at, updated_at: _updated_at, ...employee }: StoredEmployee) =>
+    employee as Employee;
+
+const toStoredEmployee = (employee: Employee, existing: StoredEmployee | undefined, now: number): StoredEmployee => {
+    const next = { ...employee, activity: latestEmployeeActivity(existing?.activity, employee.activity) };
+    if (existing && jsonEqual(fromStoredEmployee(existing), next)) return existing;
+    return { ...next, created_at: existing?.created_at ?? now, updated_at: now };
 };
 
-export const getCachedEmployees = (ownerId: string): Promise<Employee[]> =>
-    pendingWrite.then(() => employeeCache.getAll(ownerId));
-
-export const cacheEmployees = (ownerId: string, employees: Employee[]): Promise<void> =>
-    write(async () => {
-        const cached = await employeeCache.getAll(ownerId);
-        await employeeCache.cacheAll(ownerId, preserveEmployeeActivities(cached, employees));
+export const updateStoredEmployees = (ownerId: string, update: (employees: Employee[]) => Employee[]) =>
+    updateStoredList<StoredEmployee>(ownerId, EMPLOYEES_STORE, (records) => {
+        const byId = new Map(records.map((record) => [record.id, record]));
+        const now = Date.now();
+        return update(records.map(fromStoredEmployee)).map((employee) =>
+            toStoredEmployee(employee, byId.get(employee.id), now),
+        );
     });
 
-export const cacheEmployee = (ownerId: string, employee: Partial<Employee> & { id: string }): Promise<void> =>
-    write(async () => {
-        const cached = (await employeeCache.getAll(ownerId)).find((item) => item.id === employee.id);
-        await employeeCache.cacheOne(ownerId, {
-            ...employee,
-            activity: latestEmployeeActivity(cached?.activity, employee.activity),
-        });
-    });
-
-export const reconcileCachedEmployees = (ownerId: string, employees: Employee[]): Promise<void> =>
-    write(async () => {
-        const cached = await employeeCache.getAll(ownerId);
-        await employeeCache.reconcile(ownerId, preserveEmployeeActivities(cached, employees));
-    });
-
-export const cacheEmployeeActivities = (ownerId: string, updates: EmployeeActivityUpdate[]): Promise<void> =>
-    write(async () => {
-        const cached = await employeeCache.getAll(ownerId);
-        const next = applyEmployeeActivities(cached, updates);
-        // Presence snapshots do not contain enough data to create employee records.
-        if (next !== cached)
-            await employeeCache.cacheAll(
-                ownerId,
-                next.filter((employee, i) => employee !== cached[i]),
-            );
-    });
+export const orderEmployees = (employees: Employee[]): Employee[] =>
+    [...employees].sort(
+        (a, b) =>
+            Number(!!a.is_pending) - Number(!!b.is_pending) ||
+            (a.registered_on ?? '').localeCompare(b.registered_on ?? '') ||
+            a.id.localeCompare(b.id),
+    );

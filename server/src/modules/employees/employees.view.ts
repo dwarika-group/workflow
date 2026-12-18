@@ -110,6 +110,16 @@ interface SocketEmployeeInput {
     permissions?: PermissionRow[] | null;
 }
 
+export const withoutPrivateFields = <
+    T extends { birth_date?: unknown; nationality?: unknown; religion?: unknown; marital_status?: unknown },
+>({
+    birth_date,
+    nationality,
+    religion,
+    marital_status,
+    ...employee
+}: T): Omit<T, 'birth_date' | 'nationality' | 'religion' | 'marital_status'> => employee;
+
 export const shapeSocketEmployee = (emp: SocketEmployeeInput) =>
     shapeListEmployee({
         id: emp.id,

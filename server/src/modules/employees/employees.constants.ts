@@ -1,14 +1,13 @@
-import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
+import { encodeSearchCacheTerm } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { LATEST_ACTIVITY_SELECT } from 'util/activity.util';
 import { PHOTO_RECORD_SELECT } from './employees.record';
 
-export const IDS_KEY = (year?: number) => `employees:list:${year ?? 'throughout'}`;
-export const IDS_PATTERN = 'employees:list:*';
-export const REGISTRY_EMPLOYEE_KEY = (id: string) => `employees:registry:${id}:v3`;
-export const EMPLOYEE_KEY = (id: string): string => `employees:${id}:v7`;
-export const DETAIL_KEY = (id: string): string => `employees:detail:${id}:v7`;
+export const EMPLOYEES_LIST_KEY = (year?: number): string => `v1:employees:list:${year ?? 'throughout'}`;
+export const EMPLOYEES_LIST_PATTERN = 'v1:employees:list:*';
+export const EMPLOYEE_ITEM_KEY = (id: string): string => `v1:employees:item:${id}`;
+export const EMPLOYEE_DETAIL_KEY = (id: string): string => `v1:employees:detail:${id}`;
 export { REDIS_TTL, PAGE_SIZE };
 
 const BASIC_SELECT = {
@@ -88,9 +87,9 @@ export const DETAIL_SELECT = {
     permissions: { select: { name: true, status: true } },
 };
 
-export const SEARCH_IDS_KEY = (term: string, status: string, order: string): string =>
-    `employees:search:${status}:${order}:${encodeSearchCacheTerm(term)}:${SEARCH_CACHE_VERSION}`;
-export const SEARCH_ALL_PATTERN = 'employees:search:*';
+export const EMPLOYEES_SEARCH_KEY = (terms: readonly string[] | null, status: string, order: string): string =>
+    `v1:employees:search:${status}:${order}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+export const EMPLOYEES_SEARCH_PATTERN = 'v1:employees:search:*';
 
 export const SEARCH_LIST_SELECT = {
     ...LIST_SELECT,

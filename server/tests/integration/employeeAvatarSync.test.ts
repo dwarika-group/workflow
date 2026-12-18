@@ -117,7 +117,7 @@ describe('employee photo sync', () => {
         expect(fs.existsSync(path.join(EMPLOYEES_DIR, id, 'photo', uploaded.name))).toBe(false);
 
         const removed = await removeEmployeeRecordFile(id, 'photo', replaced.name);
-        expect(removed.socketEmployee).toMatchObject({ id, avatar: null, photo: null });
+        expect(removed?.socketEmployee).toMatchObject({ id, avatar: null, photo: null });
         expect(await readAvatarName(id)).toBeNull();
     });
 
@@ -130,8 +130,7 @@ describe('employee photo sync', () => {
             '00000000000000000000000001.webp',
         );
 
-        const stale = await removeEmployeeRecordFile(id, 'photo', '00000000000000000000000001.webp');
-        expect(stale.socketEmployee).toMatchObject({ id, avatar: current.name, photo: current.name });
+        expect(await removeEmployeeRecordFile(id, 'photo', '00000000000000000000000001.webp')).toBeNull();
         expect(await readAvatarName(id)).toBe(current.name);
     });
 
@@ -212,6 +211,6 @@ describe('employee photo sync', () => {
 
     it('refuses a document upload without a record', async () => {
         const id = await createEmployee();
-        await expect(uploadEmployeeRecordFile(id, 'document', pdfFile(), null)).rejects.toMatchObject({ code: 404 });
+        await expect(uploadEmployeeRecordFile(id, 'document', pdfFile(), null)).rejects.toMatchObject({ code: 409 });
     });
 });

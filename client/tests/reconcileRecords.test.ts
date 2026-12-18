@@ -8,7 +8,7 @@ import {
     reconcileCachedTimetable,
 } from 'providers/CalendarProvider/CalendarProvider.cache';
 
-const STORE: IndexedDbStore = 'DataEmployees';
+const STORE: IndexedDbStore = 'ListEmployees';
 const OWNER = 'owner-1';
 
 interface Row {

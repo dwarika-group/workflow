@@ -10,7 +10,7 @@ let scope = createScope();
 afterEach(async () => {
     vi.useRealTimers();
     await prisma.employeePermission.deleteMany({ where: { employee_id: { in: scope.employeeIds } } });
-    await dropByPattern('employees:search:*');
+    await dropByPattern('v1:employees:search:*');
     await scope.cleanup();
     scope = createScope();
 });

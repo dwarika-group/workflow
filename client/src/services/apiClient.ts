@@ -486,7 +486,7 @@ const apiRegistry = {
         create: { method: 'POST', path: '/employees/create' },
         update: { method: 'PATCH', path: '/employees/:id/modify' },
         deactivate: { method: 'DELETE', path: '/employees/:id/deactivate' },
-        reactivate: { method: 'PATCH', path: '/employees/:id/reactivate' },
+        reactivate: { method: 'PATCH', path: '/employees/:id/reactivate', reconcileOnConflict: true },
         uploadRecordFile: { method: 'PUT', path: '/employees/:id/types/:type/files/:filename/modify' },
         removeRecordFile: { method: 'DELETE', path: '/employees/:id/types/:type/files/:filename/remove' },
         checkUnique: { method: 'POST', path: '/employees/check' },

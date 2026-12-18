@@ -48,7 +48,7 @@ describe('PIN API requests', () => {
     it('sends the single-use proof to the matching reset or removal endpoint', async () => {
         await PinService.reset('0456', '0456', 'reset-proof');
         fake.apiCall.mockResolvedValueOnce({ success: true, message: 'PIN removed successfully.' });
-        await expect(PinService.remove('remove-proof')).resolves.toBe('PIN removed successfully.');
+        await expect(PinService.remove('remove-proof')).resolves.toBeUndefined();
         expect(fake.apiCall.mock.calls).toEqual([
             ['pinReset', { body: { pin: { entry_1: 456, entry_2: 456 }, verification: 'reset-proof' } }],
             ['pinRemove', { body: { verification: 'remove-proof' } }],

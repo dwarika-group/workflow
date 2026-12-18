@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { redis } from 'config/cache.config';
 import { err } from 'util/errors.util';
+import { OTP_KEYS } from 'modules/authenticate/authenticate.constants';
 
 const OTP_TTL = 300;
 export const formatOtpMessage = (purpose: string, code: string) =>
@@ -9,14 +10,6 @@ const MAX_ATTEMPTS = 3;
 const MAX_REQUESTS = 3;
 
 export const LOGIN_OTP_SCOPE = (phone: string) => `login:${phone}`;
-
-const otpKeys = (scope: string, limitScope: string) => [
-    `v1:authenticate:otp:item:${scope}`,
-    `v1:authenticate:otp:attempts:${limitScope}`,
-    `v1:authenticate:otp:block:${limitScope}`,
-    `v1:authenticate:otp:requests:${limitScope}`,
-    `v1:authenticate:otp:recent:${scope}`,
-];
 
 // Check the budget and replace the active code and its metadata in one operation.
 const ISSUE = `
@@ -67,7 +60,7 @@ const attemptsError = (releaseAt: number) => err('Too many incorrect OTPs.', 429
 export async function issueCode(scope: string, version: string | null = null, limitScope: string = scope) {
     const now = Math.floor(Date.now() / 1000);
     const code = crypto.randomInt(10_000);
-    const keys = otpKeys(scope, limitScope);
+    const keys = OTP_KEYS(scope, limitScope);
     const [status, value] = (await redis.eval(
         ISSUE,
         keys.length,
@@ -82,8 +75,13 @@ export async function issueCode(scope: string, version: string | null = null, li
     return { code: String(value), expiresAt: now + OTP_TTL };
 }
 
-export async function verify(scope: string, input: string, limitScope: string = scope): Promise<string | null> {
-    const keys = otpKeys(scope, limitScope);
+export async function verify(
+    scope: string,
+    input: string,
+    limitScope: string = scope,
+    failureCode = 401,
+): Promise<string | null> {
+    const keys = OTP_KEYS(scope, limitScope);
     const [status, value] = (await redis.eval(
         VERIFY,
         keys.length,
@@ -94,7 +92,7 @@ export async function verify(scope: string, input: string, limitScope: string = 
         MAX_ATTEMPTS,
     )) as [number, string | number | undefined];
     if (status === 0) throw attemptsError(Number(value));
-    if (status === 1) throw err('Your OTP code has expired.', 401, { expired: true });
-    if (status === 2) throw err('Incorrect OTP, try again.', 401);
+    if (status === 1) throw err('Your OTP code has expired.', failureCode, { expired: true });
+    if (status === 2) throw err('Incorrect OTP, try again.', failureCode);
     return JSON.parse(String(value)) as string | null;
 }

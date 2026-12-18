@@ -17,7 +17,7 @@ afterEach(async () => {
     scope = createScope();
 });
 
-const NOT_ACCEPTING = 'Form not accepting responses.';
+const NOT_ACCEPTING = 'Form is not accepting responses.';
 
 const setupProject = async () => {
     const [doer] = await pickEmployees(1);

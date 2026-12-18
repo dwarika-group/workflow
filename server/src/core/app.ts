@@ -35,7 +35,6 @@ app.use(
             'X-Device-Id',
             'X-Form-Password',
         ],
-        exposedHeaders: ['X-RateLimit-Reset'],
         maxAge: 7200,
     }),
 );

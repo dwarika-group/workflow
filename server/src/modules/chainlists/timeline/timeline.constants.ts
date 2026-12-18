@@ -20,8 +20,14 @@ type TimelineListFilters = {
 const timelineFilters = ({ projectId, blueprintId, order, visibleBlueprintIds, page }: TimelineListFilters) =>
     `${projectId}:${blueprintId ?? 'all'}:${order}:${visibleBlueprintIds.join(',')}:${page}`;
 
-export const TIMELINE_OPTIONS_KEY = (isWrite: boolean, employeeId: string | null): string =>
-    `v1:chainlists:timeline:options:${isWrite ? 'write' : 'read'}:${employeeId}`;
+export const TIMELINE_OPTIONS_BLUEPRINTS_KEY = 'v1:chainlists:timeline:options:blueprints';
+export const TIMELINE_OPTIONS_PROJECTS_KEY = (isWrite: boolean, employeeId: string | null): string =>
+    `v1:chainlists:timeline:options:projects:${isWrite ? 'write' : 'read'}:${employeeId}`;
+export const TIMELINE_OPTIONS_PROJECTS_PATTERN = 'v1:chainlists:timeline:options:projects:*';
+export const TIMELINE_BLUEPRINT_ITEM_KEY = (id: string): string => `v1:chainlists:timeline:item:blueprint:${id}`;
+export const TIMELINE_BLUEPRINT_ITEMS_PATTERN = 'v1:chainlists:timeline:item:blueprint:*';
+export const TIMELINE_PROJECT_ITEM_KEY = (id: string): string => `v1:chainlists:timeline:item:project:${id}`;
+export const TIMELINE_PROJECT_ITEMS_PATTERN = 'v1:chainlists:timeline:item:project:*';
 export const TIMELINE_LIST_KEY = (filters: TimelineListFilters): string =>
     `v1:chainlists:timeline:list:${timelineFilters(filters)}`;
 export const TIMELINE_SEARCH_KEY = (filters: TimelineListFilters, terms: readonly string[]): string =>
@@ -31,13 +37,10 @@ export const TIMELINE_PROJECT_PATTERNS = (projectId: string): string[] => [
     `v1:chainlists:timeline:search:${projectId}:*`,
 ];
 
-export const TIMELINE_ITEM_KEY = (rowId: string): string => `v1:chainlists:timeline:item:${rowId}`;
+export const TIMELINE_ITEM_KEY = (rowId: string): string => `v1:chainlists:timeline:item:row:${rowId}`;
 export const TIMELINE_SEARCH_PATTERN = (projectId: string): string => `v1:chainlists:timeline:search:${projectId}:*`;
-
-export const PUBLIC_FORM_METADATA_KEY = (projectId: string, blueprintId: string): string =>
-    `v1:chainlists:form:metadata:${projectId}:${blueprintId}`;
-export const PUBLIC_FORM_DEFINITION_KEY = (blueprintId: string): string =>
-    `v1:chainlists:form:definition:${blueprintId}`;
+export const TIMELINE_PATTERN = 'v1:chainlists:timeline:*';
+export const TIMELINE_SEARCHES_PATTERN = 'v1:chainlists:timeline:search:*';
 
 export const WORKSPACE_ITEM_PATTERN = (taskId: string): string => `v1:chainlists:workspace:item:${taskId}:*`;
 

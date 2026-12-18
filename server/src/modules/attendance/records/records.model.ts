@@ -5,6 +5,9 @@ import { LIST_SELECT, LIST_SELECT_WITH_DEVICE } from './records.constants';
 export type AttendanceRow = Prisma.AttendanceGetPayload<{ select: typeof LIST_SELECT }>;
 export type AttendanceRowWithDevice = Prisma.AttendanceGetPayload<{ select: typeof LIST_SELECT_WITH_DEVICE }>;
 
+export const findAttendanceByIds = (ids: string[]): Promise<AttendanceRowWithDevice[]> =>
+    prisma.attendance.findMany({ where: { id: { in: ids } }, select: LIST_SELECT_WITH_DEVICE });
+
 export const findAttendanceInRange = (employeeId: string, start: Date, end: Date): Promise<AttendanceRowWithDevice[]> =>
     prisma.attendance.findMany({
         where: { employee_id: employeeId, checked_at: { gte: start, lte: end } },

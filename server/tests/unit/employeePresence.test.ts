@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import express from 'express';
 import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeRedisRecord } from 'config/redisRecord.config';
 
 const mocks = vi.hoisted(() => ({
     findMany: vi.fn(),
@@ -36,11 +37,19 @@ vi.mock('config/cache.config', () => ({
             mocks.activityCache.set(key, value);
             return 'OK';
         },
-        eval: async (_script: string, _count: number, key: string, activityAt: number) => {
-            const current = JSON.parse(mocks.activityCache.get(key) ?? '{}') as { activityAt?: number };
-            const latest = Math.max(current.activityAt ?? 0, activityAt);
-            mocks.activityCache.set(key, JSON.stringify({ activityAt: latest }));
-            return latest;
+        eval: async (
+            _script: string,
+            _count: number,
+            key: string,
+            activityAt: number,
+            _ttl: number,
+            record: string,
+        ) => {
+            const current = JSON.parse(mocks.activityCache.get(key) ?? '{}') as { data?: { activityAt?: number } };
+            const latest = current.data?.activityAt;
+            if (latest !== undefined && latest >= activityAt) return latest;
+            mocks.activityCache.set(key, record);
+            return activityAt;
         },
         del: mocks.cacheDel,
     },
@@ -59,8 +68,8 @@ vi.mock('util/list.util', async (original) => ({
 }));
 vi.mock('util/token.util', () => ({
     rotateAccessToken: () => 'access-token',
-    getCachedPermissions: async () => [{ module: 'EMPLOYEES', status: 'WRITE' }],
-    getCachedUser: mocks.getCachedUser,
+    readCachedPermissions: async () => [{ module: 'EMPLOYEES', status: 'WRITE' }],
+    readCachedUser: mocks.getCachedUser,
     invalidateUser: mocks.invalidateUser,
     cookieValues: () => ['access-token'],
     verifyAccess: async () => ({ id: 'recent', device: 'device', type: 'access' }),
@@ -190,7 +199,7 @@ describe('employee presence data', () => {
         ];
         const pagination = { current_page: 1, total_pages: 1, has_next: false };
         mocks.cacheAsideList.mockResolvedValue({ items, pagination });
-        mocks.cachedGet.mockResolvedValue(JSON.stringify(items[1]));
+        mocks.cachedGet.mockImplementation(async (key: string) => encodeRedisRecord(key, items[1]));
 
         for (const result of [await listEmployees(), await searchEmployees('recent')]) {
             expect(result).toEqual({ employees: [expected[1], expected[0]], pagination });

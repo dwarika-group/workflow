@@ -6,6 +6,7 @@ import { queueChainlistFileDeletions } from 'util/storage.util';
 import { enqueueFileDeletions } from 'util/fileDeletionQueue.util';
 import { redis } from 'config/cache.config';
 import { DELETION_QUEUE, REFERENCE_SQL, convertFileDeletions } from '../../src/scripts/convertFileDeletions';
+import { moveRedisKeys } from '../../src/scripts/moveRedisKeys';
 import { removeRow } from 'modules/chainlists/timeline/timeline.service';
 import { createScope, createEmployee, createBlueprint, createProject, formRecords, rowFormData } from '../fixtures';
 
@@ -158,6 +159,7 @@ describe('form files shared by linked entries', () => {
             (await prisma.$queryRawUnsafe<unknown[]>(REFERENCE_SQL, filename, projectId)).length > 0;
         expect(await convertFileDeletions(redis, isReferenced)).toEqual({ jobs: 2, dropped: 1, rewritten: 1 });
         expect(await convertFileDeletions(redis, isReferenced)).toEqual({ jobs: 0, dropped: 0, rewritten: 0 });
+        await moveRedisKeys(redis, true);
 
         await drainFileDeletions();
         expect(deleted).not.toContain(usedKey);

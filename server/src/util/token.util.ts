@@ -1,8 +1,15 @@
-import { redisRecord } from 'config/redisRecord.config';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import { redis, jitter, dropByPattern } from 'config/cache.config';
+import { redis, dropByPattern } from 'config/cache.config';
 import type { AuthUser, JwtPayload, Permission } from './types.util';
+import {
+    BLACKLISTED_TOKEN_KEY,
+    PERMISSIONS_KEY,
+    REFRESH_TOKEN_KEY,
+    REFRESH_TOKENS_PATTERN,
+    USER_KEY,
+} from 'modules/authenticate/authenticate.constants';
+import { dropCached, readCached, storeCached } from './cacheBuild.util';
 
 const TTL_UNIT_SECONDS: Record<string, number> = {
     s: 1,
@@ -39,13 +46,6 @@ const JWT_ERRORS: Record<string, string> = {
     JsonWebTokenError: 'This token is invalid.',
 };
 
-export const REFRESH_TOKEN_KEY = (userId: string, device: string) =>
-    `v1:authenticate:token:refresh:${userId}:${device}`;
-export const REFRESH_TOKENS_PATTERN = (userId: string) => `v1:authenticate:token:refresh:${userId}:*`;
-export const BLACKLISTED_TOKEN_KEY = (hash: string) => `v1:authenticate:token:blacklist:${hash}`;
-export const PERMISSIONS_KEY = (userId: string) => `v1:authenticate:permissions:item:${userId}`;
-export const USER_KEY = (userId: string) => `v1:authenticate:user:item:${userId}`;
-
 const encode = (payload: object, secret: string, expiresIn: number): string => jwt.sign(payload, secret, { expiresIn });
 
 const decode = (token: string): JwtPayload | null => jwt.decode(token) as JwtPayload | null;
@@ -74,14 +74,14 @@ export const generateTokens = async (
     return { access_token, refresh_token };
 };
 
-export const rotateAccessToken = (device: string, user: Pick<AuthUser, 'id'>, refresh?: JwtPayload): string =>
+export const rotateAccessToken = (device: string, user: Pick<AuthUser, 'id'>, refresh: JwtPayload): string =>
     encode(
         {
             id: user.id,
             device,
             type: 'access',
-            session_id: refresh?.session_id ?? (refresh?.iat === undefined ? undefined : String(refresh.iat)),
-            session_expires_at: refresh?.session_expires_at ?? refresh?.exp,
+            session_id: refresh.session_id,
+            session_expires_at: refresh.session_expires_at,
         },
         process.env.JWT_ACCESS_SECRET as string,
         ACCESS_TTL_SECONDS,
@@ -122,7 +122,7 @@ const decodeToken = (token: string, secret: string, type: 'access' | 'refresh'):
         throw error;
     }
 
-    if (decoded.type !== type) {
+    if (decoded.type !== type || !decoded.session_id) {
         throw Object.assign(new Error('This token is invalid.'), { code: 401 });
     }
 
@@ -156,8 +156,7 @@ export const isCurrentSession = async (access: JwtPayload): Promise<boolean> => 
     const stored = await redis.get(REFRESH_TOKEN_KEY(access.id, access.device));
     const refresh = stored ? decode(stored) : null;
     if (!refresh?.exp || refresh.exp <= Date.now() / 1000) return false;
-    const session = refresh.session_id ?? String(refresh.iat);
-    return access.session_id ? access.session_id === session : !refresh.session_id;
+    return access.session_id === refresh.session_id;
 };
 
 export const blacklistAccessToken = async (token: string): Promise<void> => {
@@ -181,28 +180,18 @@ export const revokeAllRefreshTokens = async (userId: string): Promise<void> => {
 
 const PERMS_CACHE_TTL = 24 * 60 * 60;
 
-export const cachePermissions = async (userId: string, permissions: Permission[]): Promise<void> => {
-    await redisRecord.set(PERMISSIONS_KEY(userId), permissions, jitter(PERMS_CACHE_TTL));
-};
+export const cachePermissions = (userId: string, permissions: Permission[]): Promise<void> =>
+    storeCached(PERMISSIONS_KEY(userId), permissions, PERMS_CACHE_TTL);
 
-export const getCachedPermissions = async (userId: string): Promise<Permission[] | null> => {
-    const raw = await redisRecord.get(PERMISSIONS_KEY(userId));
-    return raw ? JSON.parse(raw) : null;
-};
+export const readCachedPermissions = (userId: string, load: () => Promise<Permission[]>): Promise<Permission[]> =>
+    readCached(PERMISSIONS_KEY(userId), load, PERMS_CACHE_TTL);
 
-export const invalidatePermissions = async (userId: string): Promise<void> => {
-    await redis.del(PERMISSIONS_KEY(userId));
-};
+export const invalidatePermissions = (userId: string): Promise<void> => dropCached([PERMISSIONS_KEY(userId)]);
 
-export const cacheUser = async (userId: string, data: AuthUser): Promise<void> => {
-    await redisRecord.set(USER_KEY(userId), data, jitter(ACCESS_TTL_SECONDS));
-};
+export const cacheUser = (userId: string, data: AuthUser): Promise<void> =>
+    storeCached(USER_KEY(userId), data, ACCESS_TTL_SECONDS);
 
-export const getCachedUser = async (userId: string): Promise<AuthUser | null> => {
-    const raw = await redisRecord.get(USER_KEY(userId));
-    return raw ? JSON.parse(raw) : null;
-};
+export const readCachedUser = (userId: string, load: () => Promise<AuthUser | null>): Promise<AuthUser | null> =>
+    readCached(USER_KEY(userId), load, ACCESS_TTL_SECONDS, (user) => user !== null);
 
-export const invalidateUser = async (userId: string): Promise<void> => {
-    await redis.del(USER_KEY(userId));
-};
+export const invalidateUser = (userId: string): Promise<void> => dropCached([USER_KEY(userId)]);

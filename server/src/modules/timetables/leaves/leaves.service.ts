@@ -1,8 +1,7 @@
-import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { dropCachedPattern } from 'util/cacheBuild.util';
-import { dropCachedItems, storeCachedItems } from 'modules/timetables/timetables.cache';
+import { dropCachedItems, storeCachedItems } from 'util/cacheItems.util';
 import { invalidateLeave, createCalendar } from 'util/office.util';
 import {
     fromZonedWallClock,
@@ -58,16 +57,7 @@ export const fetchLeaves = async (
         idsKey: LEAVES_LIST_KEY(order, year),
         itemKey: LEAVE_ITEM_KEY,
         page,
-        pageSize: PAGE_SIZE,
-        ttl: REDIS_TTL,
-        rebuild: async () => {
-            const rows = await findLeavesForList(order, year);
-
-            return {
-                ids: rows.map((l) => l.id),
-                rows,
-            };
-        },
+        rebuild: () => findLeavesForList(order, year),
         fetchMissing: findLeavesByIds,
         shape: shapeLeave,
     });

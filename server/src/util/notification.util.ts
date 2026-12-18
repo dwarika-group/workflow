@@ -35,8 +35,8 @@ const MAX_FAILURES = 5;
 const QUEUE_TTL_SECONDS = 24 * 60 * 60;
 
 const KEY_PREFIX: Record<NotificationChannel, { urgent: string; regular: string }> = {
-    phone: { urgent: 'notifications:phone:urgent:', regular: 'notifications:phone:data:' },
-    email: { urgent: 'notifications:email:urgent:', regular: 'notifications:email:data:' },
+    phone: { urgent: 'v1:notifications:phone:urgent:', regular: 'v1:notifications:phone:regular:' },
+    email: { urgent: 'v1:notifications:email:urgent:', regular: 'v1:notifications:email:regular:' },
 };
 
 const urgentWaiting: Record<NotificationChannel, boolean> = { phone: false, email: false };

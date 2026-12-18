@@ -229,14 +229,13 @@ export function PinProvider({
                 const result = await PinService.verifyOtp(currentFlow.action, code);
                 if (!mounted.current || metadataRevision.current !== revision) return;
                 if (currentFlow.action === 'REMOVE') {
-                    const message = await PinService.remove(result.verification);
+                    await PinService.remove(result.verification);
                     if (!mounted.current) return;
                     if (metadataRevision.current !== revision && metadataRef.current.locked_at) {
                         setFlow(null);
                         throw new Error('Your PIN changed on another device. Enter the current PIN.');
                     }
                     unlock({});
-                    if (message) enqueue({ message, immediate: true });
                 } else
                     setFlow({
                         stage: 'setup',
@@ -257,7 +256,7 @@ export function PinProvider({
                 if (confirmPin === undefined) throw new Error('Re-enter your PIN.');
                 const result = await PinService.reset(code, confirmPin, currentFlow.verification);
                 next = result.metadata;
-                if (currentFlow.action !== 'FORGOT') message = result.message;
+                if (currentFlow.action === 'CHANGE') message = result.message;
             } else {
                 next = await PinService.verify(code);
             }

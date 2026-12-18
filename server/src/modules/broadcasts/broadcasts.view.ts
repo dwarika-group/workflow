@@ -1,3 +1,4 @@
+import type { RecurringFrequency } from '@prisma/client';
 import type { BroadcastRow } from './broadcasts.model';
 
 interface BroadcastDetail {
@@ -7,7 +8,7 @@ interface BroadcastDetail {
     cc_family: boolean;
     scheduled_at?: Date;
     executed_at?: Date;
-    frequency?: string;
+    frequency?: RecurringFrequency;
     created_at: Date;
 }
 

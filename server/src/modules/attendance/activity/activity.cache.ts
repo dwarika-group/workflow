@@ -1,11 +1,10 @@
 import { encodeRedisRecord, redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, REDIS_TTL } from 'config/cache.config';
 import { findLatestEmployeeActivities } from './activity.model';
+import { ACTIVITY_ITEM_KEY, INTERACTION_ITEM_KEY } from './activity.constants';
 
-const interactionKey = (employeeId: string) => `v1:attendance:interaction:item:${employeeId}`;
 const INTERACTION_INTERVAL_MS = 120_000;
 const PRESENCE_TTL = Math.max(REDIS_TTL, 15 * 60);
-const activityKey = (employeeId: string) => `v1:attendance:activity:item:${employeeId}`;
 
 interface ActivitySnapshot {
     activityAt?: number;
@@ -27,7 +26,7 @@ return incoming
 `;
 
 export const cacheLatestActivity = async (employeeId: string, createdAt: Date): Promise<Date> => {
-    const key = activityKey(employeeId);
+    const key = ACTIVITY_ITEM_KEY(employeeId);
     const activityAt = createdAt.getTime();
     const latest = await redis.eval(
         updateLatestScript,
@@ -42,12 +41,12 @@ export const cacheLatestActivity = async (employeeId: string, createdAt: Date): 
 };
 
 export const readRecentActivity = async (employeeId: string): Promise<number | undefined> => {
-    const value = await redisRecord.get(activityKey(employeeId));
+    const value = await redisRecord.get(ACTIVITY_ITEM_KEY(employeeId));
     return value ? (JSON.parse(value) as ActivitySnapshot).activityAt : undefined;
 };
 
 export const cacheInteraction = async (employeeId: string, now: number, force = false): Promise<boolean> => {
-    const key = interactionKey(employeeId);
+    const key = INTERACTION_ITEM_KEY(employeeId);
     const latest = await redis.eval(
         updateLatestScript,
         1,
@@ -61,14 +60,14 @@ export const cacheInteraction = async (employeeId: string, now: number, force = 
 };
 
 export const readInteraction = async (employeeId: string): Promise<number | undefined> => {
-    const value = await redisRecord.get(interactionKey(employeeId));
+    const value = await redisRecord.get(INTERACTION_ITEM_KEY(employeeId));
     return value ? (JSON.parse(value) as ActivitySnapshot).activityAt : undefined;
 };
 
 const loadApiActivitySnapshots = async (ids: string[]): Promise<Map<string, ActivitySnapshot>> => {
     if (ids.length === 0) return new Map();
 
-    const values = await redisRecord.mget(...ids.map(activityKey));
+    const values = await redisRecord.mget(...ids.map(ACTIVITY_ITEM_KEY));
     const snapshots = new Map<string, ActivitySnapshot>();
     const missingIds = ids.filter((id, index) => {
         const value = values[index];
@@ -87,7 +86,7 @@ const loadApiActivitySnapshots = async (ids: string[]): Promise<Map<string, Acti
                 return;
             }
             const snapshot = { createdAt: created_at?.getTime() };
-            const key = activityKey(id);
+            const key = ACTIVITY_ITEM_KEY(id);
             const written = await redisRecord.set(key, snapshot, jitter(REDIS_TTL), 'NX');
             const newer = written ? null : await redisRecord.get(key);
             snapshots.set(id, newer ? (JSON.parse(newer) as ActivitySnapshot) : snapshot);
@@ -100,7 +99,7 @@ export const loadActivitySnapshots = async (ids: string[]): Promise<Map<string, 
     if (ids.length === 0) return new Map();
     const [snapshots, interactions] = await Promise.all([
         loadApiActivitySnapshots(ids),
-        redisRecord.mget(...ids.map(interactionKey)),
+        redisRecord.mget(...ids.map(INTERACTION_ITEM_KEY)),
     ]);
     interactions.forEach((value, index) => {
         if (!value) return;

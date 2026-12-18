@@ -161,6 +161,9 @@ vi.mock('config/cache.config', () => {
         singleFlight: (_key: string, perform: () => unknown) => perform(),
         jitter: (seconds: number) => seconds,
         dropByPattern: vi.fn(async () => undefined),
+        dropKeys: async (keys: string[]) => {
+            if (keys.length) await del(...keys);
+        },
         REDIS_TTL: 60,
         PAGE_SIZE: 10,
     };
@@ -175,6 +178,7 @@ vi.mock('modules/employees/employees.cache', () => ({ refreshEmployeeCache: fake
 vi.mock('core/emitter', () => ({ emitToUser: fake.emitToUser, emitToAll: fake.emitToAll }));
 vi.mock('util/logger.util', () => ({ default: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
+import { encodeRedisRecord } from 'config/redisRecord.config';
 import { hashPin, matchesPin } from 'modules/authenticate/pin/pin.crypto';
 import { iPin, iReset } from 'modules/authenticate/pin/pin.validation';
 import type { PinAction } from 'modules/authenticate/pin/pin.validation';
@@ -300,7 +304,10 @@ describe('PIN validation and storage', () => {
     });
 
     it('reads fresh metadata and exposes no hash in auth, list, or employee socket payloads', async () => {
-        fake.values.set('v1:authenticate:user:item:self', JSON.stringify({ pin_enabled: false, locked_at: null }));
+        fake.values.set(
+            'v1:authenticate:user:item:self',
+            encodeRedisRecord('v1:authenticate:user:item:self', { pin_enabled: false, locked_at: null }),
+        );
         await expect(pinStatus('self')).resolves.toEqual({
             locked_at: initialVersion.toISOString(),
         });
@@ -471,11 +478,11 @@ describe('self PIN controller', () => {
             status: vi.fn().mockReturnThis(),
             json: vi.fn().mockReturnThis(),
         };
-        const proof = await proofFor('RESET');
+        const proof = await proofFor('RESET', 'device:session');
         await resetController(
             {
                 user: { id: 'self' },
-                decoded: { device: 'device' },
+                decoded: { device: 'device', session_id: 'session' },
                 body: { employee_id: 'someone-else', pin: { entry_1: 0, entry_2: 0 }, verification: proof },
             } as unknown as Request,
             response as unknown as Response,
@@ -545,7 +552,7 @@ describe('authenticated self PIN HTTP routes', () => {
         vi.stubEnv('JWT_REFRESH_SECRET', 'pin-route-refresh-secret');
         fake.values.set(
             'v1:authenticate:user:item:self',
-            JSON.stringify({
+            encodeRedisRecord('v1:authenticate:user:item:self', {
                 id: 'self',
                 name: 'Employee',
                 phone: '7000000000',
@@ -558,7 +565,10 @@ describe('authenticated self PIN HTTP routes', () => {
                 activity: { status: 'OFFLINE', expires_at: null },
             }),
         );
-        fake.values.set('v1:authenticate:permissions:item:self', JSON.stringify([]));
+        fake.values.set(
+            'v1:authenticate:permissions:item:self',
+            encodeRedisRecord('v1:authenticate:permissions:item:self', []),
+        );
     });
 
     const request = async (
@@ -574,7 +584,7 @@ describe('authenticated self PIN HTTP routes', () => {
         const method = options.method ?? (body ? 'POST' : 'GET');
         const type = route === '/token/refresh' ? 'refresh' : 'access';
         const token = jwt.sign(
-            { id: 'self', device: 'device', type },
+            { id: 'self', device: 'device', type, session_id: 'session', session_expires_at: 4102444800 },
             process.env[type === 'refresh' ? 'JWT_REFRESH_SECRET' : 'JWT_ACCESS_SECRET']!,
         );
         if (type === 'refresh') fake.values.set('v1:authenticate:token:refresh:self:device', token);
@@ -750,7 +760,7 @@ describe('authenticated self PIN HTTP routes', () => {
         expect(versions.every((version, index) => index === 0 || version > versions[index - 1]!)).toBe(true);
         expect(fake.employee!.id).toBe('self');
         expect(fake.employee!.pin_hash).toBeNull();
-        expect(fake.values.get('v1:authenticate:permissions:item:self')).toBe('[]');
+        expect(fake.values.has('v1:authenticate:permissions:item:self')).toBe(true);
         expect(fake.emitToAll).not.toHaveBeenCalled();
     });
 

@@ -1,12 +1,8 @@
-import { redisRecord } from 'config/redisRecord.config';
 import { prisma } from 'config/database.config';
-import { redis, jitter, REDIS_TTL } from 'config/cache.config';
 import { toZonedUTCDay, toZonedDateKey } from 'util/timezone.util';
-
-const OFFICE_KEY = 'office:data';
-const LEAVE_KEY = (employeeId: string) => `office:leaves:${employeeId}`;
-const SCHEDULE_KEY = (employeeId: string) => `employee:schedule:${employeeId}`;
-const TTL = REDIS_TTL;
+import { dropCached, readCached } from 'util/cacheBuild.util';
+import { LEAVE_CALENDAR_KEY, OFFICE_CALENDAR_KEY } from 'modules/timetables/timetables.constants';
+import { EMPLOYEE_SCHEDULE_KEY } from 'modules/employees/employees.constants';
 
 const toDateStr = (d: string | number | Date) => new Date(d).toISOString().slice(0, 10);
 
@@ -15,13 +11,12 @@ interface OfficeData {
     closedDateReasons: Map<string, string>;
 }
 
-const loadOfficeData = async (): Promise<OfficeData> => {
-    const cached = await redisRecord.get(OFFICE_KEY);
-    if (cached) {
-        const { weekdays, dates } = JSON.parse(cached);
-        return { closedWeekdays: new Set(weekdays), closedDateReasons: new Map(dates) };
-    }
+interface StoredOfficeData {
+    weekdays: number[];
+    dates: [string, string][];
+}
 
+const buildOfficeData = async (): Promise<StoredOfficeData> => {
     const [weeks, holidays, closures] = await Promise.all([
         prisma.timetableWeek.findMany({ select: { day: true, status: true } }),
         prisma.timetableHoliday.findMany({
@@ -42,24 +37,24 @@ const loadOfficeData = async (): Promise<OfficeData> => {
         if (c.status === 'CLOSED') closedDateReasons.set(toDateStr(c.date), c.note);
     }
 
-    await redisRecord.set(OFFICE_KEY, { weekdays: [...closedWeekdays], dates: [...closedDateReasons] }, jitter(TTL));
-
-    return { closedWeekdays, closedDateReasons };
+    return { weekdays: [...closedWeekdays], dates: [...closedDateReasons] };
 };
 
-const loadEmployeeLeaves = async (employeeId: string): Promise<Set<string>> => {
-    const cached = await redisRecord.get(LEAVE_KEY(employeeId));
-    if (cached) return new Set(JSON.parse(cached));
-
-    const leaves = await prisma.timetableLeave.findMany({
-        where: { employee_id: employeeId, status: 'LEAVE' },
-        select: { date: true },
-    });
-
-    const dates = new Set(leaves.map((l) => toDateStr(l.date)));
-    await redisRecord.set(LEAVE_KEY(employeeId), [...dates], jitter(TTL));
-    return dates;
+const loadOfficeData = async (): Promise<OfficeData> => {
+    const { weekdays, dates } = await readCached(OFFICE_CALENDAR_KEY, buildOfficeData);
+    return { closedWeekdays: new Set(weekdays), closedDateReasons: new Map(dates) };
 };
+
+const loadEmployeeLeaves = async (employeeId: string): Promise<Set<string>> =>
+    new Set(
+        await readCached(LEAVE_CALENDAR_KEY(employeeId), async () => {
+            const leaves = await prisma.timetableLeave.findMany({
+                where: { employee_id: employeeId, status: 'LEAVE' },
+                select: { date: true },
+            });
+            return [...new Set(leaves.map((l) => toDateStr(l.date)))];
+        }),
+    );
 
 export interface Calendar {
     isOfficeClosed: (date: string | number | Date) => boolean;
@@ -115,28 +110,24 @@ export interface EmployeeSchedule {
     working_hours: number | null;
 }
 
-export const loadSchedule = async (employeeId: string): Promise<EmployeeSchedule | null> => {
-    const cached = await redisRecord.get(SCHEDULE_KEY(employeeId));
-    if (cached) return JSON.parse(cached);
-
-    const row = await prisma.employee.findFirst({
-        where: { id: employeeId, deleted_at: null },
-        select: {
-            name: true,
-            phone_code: true,
-            phone: true,
-            email: true,
-            start_time: true,
-            working_hours: true,
-        },
-    });
-    if (!row) return null;
-
-    const emp: EmployeeSchedule = { ...row };
-
-    await redisRecord.set(SCHEDULE_KEY(employeeId), emp, jitter(TTL));
-    return emp;
-};
+export const loadSchedule = (employeeId: string): Promise<EmployeeSchedule | null> =>
+    readCached(
+        EMPLOYEE_SCHEDULE_KEY(employeeId),
+        (): Promise<EmployeeSchedule | null> =>
+            prisma.employee.findFirst({
+                where: { id: employeeId, deleted_at: null },
+                select: {
+                    name: true,
+                    phone_code: true,
+                    phone: true,
+                    email: true,
+                    start_time: true,
+                    working_hours: true,
+                },
+            }),
+        undefined,
+        (schedule) => schedule !== null,
+    );
 
 export const isHolidayOrWeekClosed = async (date: Date): Promise<{ closed: boolean; reason: string | null }> => {
     const weekday = date.getUTCDay();
@@ -156,9 +147,10 @@ export const isHolidayOrWeekClosed = async (date: Date): Promise<{ closed: boole
     return { closed: false, reason: null };
 };
 
-export const invalidateOffice = (): Promise<number> => redis.del(OFFICE_KEY);
-export const invalidateLeave = (employeeId: string): Promise<number> => redis.del(LEAVE_KEY(employeeId));
-export const invalidateSchedule = (employeeId: string): Promise<number> => redis.del(SCHEDULE_KEY(employeeId));
+export const invalidateOffice = (): Promise<void> => dropCached([OFFICE_CALENDAR_KEY]);
+export const invalidateLeave = (employeeId: string): Promise<void> => dropCached([LEAVE_CALENDAR_KEY(employeeId)]);
+export const invalidateSchedule = (employeeId: string): Promise<void> =>
+    dropCached([EMPLOYEE_SCHEDULE_KEY(employeeId)]);
 
 export interface HalfDays {
     officeHalfDay: boolean;

@@ -121,7 +121,11 @@ export const uploadRecordFile = async (req: Request, res: Response) => {
     const { name, socketEmployee, records } = await uploadEmployeeRecordFile(id, type, req.file, current, recordId);
     emitToAll('employees:modify', { employee: socketEmployee });
     await emitEmployeeRecords(id, records);
-    return sendSuccess(res).message('File uploaded.').data({ name }).send();
+    return sendSuccess(res)
+        .message('File uploaded.')
+        .data({ name })
+        .code(current ? 200 : 201)
+        .send();
 };
 
 export const removeRecordFile = async (req: Request, res: Response) => {

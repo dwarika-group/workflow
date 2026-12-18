@@ -206,9 +206,9 @@ jobs:
               env:
                   FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_API_TOKEN', inputs.prefix)] }}
 
-            - name: Move the remaining login token keys and delete the old ones
+            - name: Move the remaining file deletion keys and delete the old ones
               working-directory: server
-              run: flyctl ssh console --config "$FLY_CONFIG" -C "sh -c 'cd /app && npm run auth:keys:clean'"
+              run: flyctl ssh console --config "$FLY_CONFIG" -C "sh -c 'cd /app && npm run redis:keys:clean'"
               env:
                   FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_API_TOKEN', inputs.prefix)] }}
 

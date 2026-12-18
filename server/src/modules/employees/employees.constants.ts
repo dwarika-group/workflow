@@ -7,7 +7,12 @@ import { PHOTO_RECORD_SELECT } from './employees.record';
 export const EMPLOYEES_LIST_KEY = (year?: number): string => `v1:employees:list:${year ?? 'throughout'}`;
 export const EMPLOYEES_LIST_PATTERN = 'v1:employees:list:*';
 export const EMPLOYEE_ITEM_KEY = (id: string): string => `v1:employees:item:${id}`;
-export const EMPLOYEE_DETAIL_KEY = (id: string): string => `v1:employees:detail:${id}`;
+export const BIRTHDAY_WISHED_KEY = (employeeId: string, dateKey: string): string =>
+    `v1:employees:birthday:wished:${employeeId}:${dateKey}`;
+export const BIRTHDAY_ASSIGNMENTS_KEY = (dateKey: string): string => `v1:employees:birthday:assignments:${dateKey}`;
+export const BIRTHDAY_GREETINGS_KEY = (dateKey: string): string => `v1:employees:birthday:greetings:${dateKey}`;
+export const EMPLOYEE_SCHEDULE_KEY = (id: string): string => `v1:employees:item:schedule:${id}`;
+export const EMPLOYEE_DETAIL_KEY = (id: string): string => `v1:employees:item:detail:${id}`;
 export { REDIS_TTL, PAGE_SIZE };
 
 const BASIC_SELECT = {

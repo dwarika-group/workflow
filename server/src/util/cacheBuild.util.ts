@@ -52,6 +52,11 @@ export const settleCached = async (keys: readonly string[]): Promise<void> => {
     await Promise.all(pendingBuilds((key) => wanted.has(key)));
 };
 
+export const storeCached = async (key: string, value: unknown, ttl = REDIS_TTL): Promise<void> => {
+    await settleCached([key]);
+    await redisRecord.set(key, value, jitter(ttl));
+};
+
 export const dropCached = async (keys: readonly string[]): Promise<void> => {
     if (!keys.length) return;
     await dropKeys([...keys]);

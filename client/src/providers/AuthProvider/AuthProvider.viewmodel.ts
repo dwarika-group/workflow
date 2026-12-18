@@ -19,36 +19,26 @@ interface RestrictionRecord {
 type Restrictions = Partial<Record<RestrictionType, RestrictionRecord>>;
 type Storage = ReturnType<typeof useLocalStorage>;
 
+const RESTRICTION_TYPES: readonly string[] = ['quota', 'clock_skew', ...Object.keys(AVAILABILITY_MESSAGES)];
+
 function readRestrictions(storage: Storage): Restrictions {
     try {
-        type StoredRestriction = Omit<RestrictionRecord, 'type'> & { type: RestrictionType | 'session_limit' };
-        const raw = JSON.parse(storage.get(LocalKey.auth.restrict, 'null')) as
-            Record<string, StoredRestriction> | StoredRestriction | null;
+        const raw = JSON.parse(storage.get(LocalKey.auth.restrict, 'null')) as Restrictions | null;
         if (!raw || typeof raw !== 'object') return {};
-        const records =
-            typeof raw.type === 'string'
-                ? [raw as StoredRestriction]
-                : Object.values(raw as Record<string, StoredRestriction>);
         const now = Date.now();
         const active: Restrictions = {};
-        for (const record of records) {
+        for (const record of Object.values(raw)) {
             if (
                 record &&
-                ['quota', 'session_limit', 'clock_skew', ...Object.keys(AVAILABILITY_MESSAGES)].includes(record.type) &&
+                RESTRICTION_TYPES.includes(record.type) &&
                 typeof record.message === 'string' &&
                 Number.isFinite(record.releaseAt) &&
                 record.releaseAt > now
             ) {
-                let type = record.type === 'session_limit' ? 'quota' : record.type;
-                if (type === 'server_down' && record.message === AVAILABILITY_MESSAGES.app_updating)
-                    type = 'app_updating';
-                if (type === 'server_down' && record.message === 'The app cannot reach the server right now.')
-                    type = 'internet_down';
-                const releaseAt = Math.min(record.releaseAt, now + DEFAULT_COUNTDOWN_MS);
+                const { type } = record;
                 const message =
                     type === 'quota' || type === 'clock_skew' ? record.message : AVAILABILITY_MESSAGES[type];
-                const existing = active[type];
-                if (!existing || releaseAt > existing.releaseAt) active[type] = { type, releaseAt, message };
+                active[type] = { type, releaseAt: Math.min(record.releaseAt, now + DEFAULT_COUNTDOWN_MS), message };
             }
         }
         return active;

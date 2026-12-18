@@ -13,7 +13,7 @@ import {
 } from 'core/socket';
 import { prisma } from 'config/database.config';
 import { redis } from 'config/cache.config';
-import { PUBLIC_FORM_DEFINITION_KEY, PUBLIC_FORM_METADATA_KEY } from 'modules/chainlists/timeline/timeline.constants';
+import { PUBLIC_FORM_DEFINITION_KEY, PUBLIC_FORM_METADATA_KEY } from 'modules/chainlists/forms/forms.constants';
 import {
     addTimelineRow,
     createRowForForm,

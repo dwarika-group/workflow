@@ -1,15 +1,11 @@
 import { toZonedDateKey } from 'util/timezone.util';
-import { redisRecord } from 'config/redisRecord.config';
-import { jitter } from 'config/cache.config';
-import { dropCached, dropCachedPattern, readCached, settleCached, trackCached } from 'util/cacheBuild.util';
-import { paginate } from 'util/search.util';
+import { dropCached, dropCachedPattern } from 'util/cacheBuild.util';
+import { dropCachedItems, refreshCachedItems } from 'util/cacheItems.util';
 import { searchKeywords } from 'util/searchMatch';
 import { findChecklistSearchIds, type ChecklistSearchKind } from './checklists.search';
 import { getCachedBlueprints } from './repeating/repeating.cache';
-import { EMPTY_PAGE } from 'util/list.util';
+import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import {
-    REDIS_TTL,
-    PAGE_SIZE,
     CHECKLIST_LIST_KEY,
     CHECKLIST_LIST_ORDERS,
     CHECKLIST_SEARCH_KEY,
@@ -17,50 +13,24 @@ import {
     CHECKLIST_EMPLOYEE_SEARCH_PATTERN,
     TASK_ITEM_KEY,
 } from './checklists.constants';
-import { findTaskById, findTasksByIds } from './checklists.model';
+import { findTasksByIds } from './checklists.model';
 import type { TaskRow } from './checklists.model';
 import type { TaskListResult } from './checklists.types';
 
-const cacheTask = (task: TaskRow) => redisRecord.set(TASK_ITEM_KEY(task.id), task, jitter(REDIS_TTL));
+const asTask = (task: TaskRow) => task;
 
-export const refreshTaskCache = async (id: string): Promise<TaskRow | null> => {
-    await settleCached([TASK_ITEM_KEY(id)]);
-    const task = await findTaskById(id);
-    if (task) await cacheTask(task);
-    return task;
-};
+export const refreshTaskCache = async (id: string): Promise<TaskRow | null> =>
+    (await refreshCachedItems(TASK_ITEM_KEY, [id], findTasksByIds, asTask))[0] ?? null;
 
-const loadMissingTasks = async (ids: string[]): Promise<TaskRow[]> => {
-    const rows = await findTasksByIds(ids);
-    await Promise.all(rows.map(cacheTask));
-    return rows;
-};
-
-export const getPageTasks = async (pageIds: string[]): Promise<(TaskRow | null)[]> => {
-    if (pageIds.length === 0) return [];
-
-    const cached = await redisRecord.mget(...pageIds.map(TASK_ITEM_KEY));
-    const tasksById = new Map<string, TaskRow>();
-    cached.forEach((value, index) => {
-        if (value) tasksById.set(pageIds[index]!, JSON.parse(value) as TaskRow);
-    });
-
-    const missingIds = pageIds.filter((id) => !tasksById.has(id));
-    if (missingIds.length) {
-        const load = loadMissingTasks(missingIds);
-        trackCached(missingIds.map(TASK_ITEM_KEY), load);
-        for (const row of await load) tasksById.set(row.id, row);
-    }
-
-    const tasks = pageIds.map((id) => tasksById.get(id) ?? null);
-    const blueprintIds = [...new Set(tasks.flatMap((task) => (task?.repeating_id ? [task.repeating_id] : [])))];
+const withBlueprintRemarks = async (tasks: TaskRow[]): Promise<TaskRow[]> => {
+    const blueprintIds = [...new Set(tasks.flatMap((task) => (task.repeating_id ? [task.repeating_id] : [])))];
     const blueprints = new Map((await getCachedBlueprints(blueprintIds)).map((rule) => [rule.id, rule]));
     return tasks.map((task) =>
-        task?.repeating_id ? { ...task, remarks: blueprints.get(task.repeating_id)?.remarks ?? null } : task,
+        task.repeating_id ? { ...task, remarks: blueprints.get(task.repeating_id)?.remarks ?? null } : task,
     );
 };
 
-export const invalidateChecklistTasks = (ids: readonly string[]): Promise<void> => dropCached(ids.map(TASK_ITEM_KEY));
+export const invalidateChecklistTasks = (ids: readonly string[]): Promise<void> => dropCachedItems(TASK_ITEM_KEY, ids);
 
 export const invalidateChecklistList = (kind: ChecklistSearchKind, employeeId: string): Promise<void> =>
     dropCached(CHECKLIST_LIST_ORDERS.map((order) => CHECKLIST_LIST_KEY(kind, employeeId, order)));
@@ -70,20 +40,21 @@ export const invalidateEmployeeChecklistSearch = (employeeId: string): Promise<v
 
 export const invalidateChecklistSearches = (): Promise<void> => dropCachedPattern(CHECKLIST_SEARCH_PATTERN);
 
-const shapePage = <Shaped>(rawTasks: (TaskRow | null)[], shape: (t: TaskRow) => Shaped): Shaped[] =>
-    rawTasks.map((t) => (t ? shape(t) : null)).filter((t): t is Shaped => t !== null);
-
 const fetchCachedTaskList = async <Shaped>(
     cacheKey: string,
     page: number,
     findIds: () => Promise<string[]>,
     shape: (t: TaskRow) => Shaped,
 ): Promise<TaskListResult<Shaped>> => {
-    const ids = await readCached(cacheKey, findIds);
-    const { pageIds, safePage, total_pages } = paginate(ids, page, PAGE_SIZE);
-    const tasks = shapePage(await getPageTasks(pageIds), shape);
-
-    return { tasks, pagination: { current_page: safePage, total_pages, has_next: safePage < total_pages } };
+    const { items, pagination } = await cacheAsideList<TaskRow, TaskRow>({
+        idsKey: cacheKey,
+        itemKey: TASK_ITEM_KEY,
+        page,
+        rebuild: async () => ({ ids: await findIds() }),
+        fetchMissing: findTasksByIds,
+        shape: asTask,
+    });
+    return { tasks: (await withBlueprintRemarks(items)).map(shape), pagination };
 };
 
 export const fetchChecklistList = <Shaped>(

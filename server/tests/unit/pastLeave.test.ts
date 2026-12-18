@@ -39,6 +39,7 @@ vi.mock('util/cacheBuild.util', () => ({
         if (keys.length) mocks.cacheDelete(keys);
     },
     dropCachedPattern: mocks.dropByPattern,
+    settleCached: async () => {},
 }));
 vi.mock('util/office.util', () => ({
     invalidateLeave: mocks.invalidateLeave,

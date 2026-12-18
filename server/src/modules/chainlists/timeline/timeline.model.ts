@@ -615,7 +615,7 @@ export const saveTaskRemarks = (
 ): Promise<TaskRow> =>
     prisma.$transaction(async (tx) => {
         const current = await readLockedTask(tx, id);
-        if (!current) throw err('Task could not be found.', 404);
+        if (!current) throw err('Task no longer exists.', 409);
         if (current.doer_id !== expectedDoerId) throw err('Task assignment has changed.', 409);
         if (current.remarks === remarks)
             return tx.chainlistRowTask.findUniqueOrThrow({ where: { id }, select: TASK_SELECT });

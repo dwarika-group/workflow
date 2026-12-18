@@ -10,7 +10,7 @@ export const BROADCASTS_SEARCH_KEY = (tab: SearchQuery['tab'], order: Order, ter
     `v1:broadcasts:search:${tab}:${order}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
 export const BROADCASTS_SEARCH_PATTERN = 'v1:broadcasts:search:*';
 export const BROADCAST_ITEM_KEY = (id: string): string => `v1:broadcasts:item:${id}`;
-export const BROADCASTS_SCHEDULE_KEY = 'v1:broadcasts:schedule';
+export const BROADCASTS_SCHEDULE_KEY = 'v1:broadcasts:list:schedule';
 
 export const LIST_SELECT = {
     id: true,

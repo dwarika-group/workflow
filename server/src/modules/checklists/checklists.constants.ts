@@ -21,7 +21,7 @@ export const CHECKLIST_EMPLOYEE_SEARCH_PATTERN = (employeeId: string): string =>
     `v1:checklists:*:search:${employeeId}:*`;
 export const CHECKLIST_SEARCH_PATTERN = 'v1:checklists:*:search:*';
 
-export const TASK_ITEM_KEY = (taskId: string): string => `v1:checklists:tasks:item:${taskId}`;
+export const TASK_ITEM_KEY = (taskId: string): string => `v1:checklists:item:${taskId}`;
 
 export const SEARCH_TASK_SELECT = {
     id: true,

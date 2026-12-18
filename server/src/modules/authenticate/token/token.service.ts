@@ -6,7 +6,7 @@ import { blacklistAccessToken, revokeRefreshToken, rotateAccessToken } from 'uti
 export const refreshAccessToken = async (
     device: string,
     user: AuthUser,
-    refresh?: JwtPayload,
+    refresh: JwtPayload,
 ): Promise<RefreshTokenResult> => {
     const access_token = rotateAccessToken(device, user, refresh);
     const permissions = await resolvePermissions(user.id);

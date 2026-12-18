@@ -1,13 +1,16 @@
-import { dropCached, readCached } from 'util/cacheBuild.util';
+import { dropCachedItems } from 'util/cacheItems.util';
 import { readTimelinePage } from './timeline.cache';
 import { invalidateTimeline, invalidateWorkspace, invalidateWorkspaceTasks } from 'modules/chainlists/chainlists.cache';
 import { searchKeywords } from 'util/searchMatch';
 import { findTimelineSearchRows } from './timeline.search';
-import { paginateRows } from 'util/list.util';
+import { cacheAsideItems, paginateRows } from 'util/list.util';
 import {
     PAGE_SIZE,
     TIMELINE_ITEM_KEY,
-    TIMELINE_OPTIONS_KEY,
+    TIMELINE_BLUEPRINT_ITEM_KEY,
+    TIMELINE_OPTIONS_BLUEPRINTS_KEY,
+    TIMELINE_OPTIONS_PROJECTS_KEY,
+    TIMELINE_PROJECT_ITEM_KEY,
     TIMELINE_LIST_KEY,
     TIMELINE_SEARCH_KEY,
     MAX_ROWS_PER_PROJECT_BLUEPRINT,
@@ -15,7 +18,7 @@ import {
 import { err } from 'util/errors.util';
 import { queueChainlistFileDeletions, rowStoredFiles } from 'util/storage.util';
 import { FREQUENCY_LABEL } from 'util/repeating.util';
-import { buildLinkGraph, isReachable, findReachableIds } from './timeline.reachability';
+import { buildLinkGraph, findReachableIds } from './timeline.reachability';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { findAccessibleBlueprintIds, projectOptionsWhere } from 'modules/chainlists/chainlists.model';
 import { notifyDoers } from './timeline.notify';
@@ -23,8 +26,6 @@ import logger from 'util/logger.util';
 import type { CascadeNotification, NewRowEvent } from './timeline.cascade';
 import type { RowRow, TaskRow } from './timeline.model';
 import type {
-    ShapedBlueprint,
-    ShapedProject,
     ShapedNewRow,
     SpawnRowResult,
     SpawnRowProject,
@@ -52,21 +53,33 @@ import {
 } from './timeline.model';
 import { shapeBlueprint, shapeProject, shapeRow, shapeTask } from './timeline.view';
 
-export const list = async (): Promise<BlueprintListResult> => ({
-    blueprints: (await findBlueprints({}, 'NEWEST')).map(shapeBlueprint),
-});
+const loadOptionBlueprints = () =>
+    cacheAsideItems({
+        idsKey: TIMELINE_OPTIONS_BLUEPRINTS_KEY,
+        itemKey: TIMELINE_BLUEPRINT_ITEM_KEY,
+        rebuild: () => findBlueprints({}, 'NEWEST'),
+        fetchMissing: (ids) => findBlueprints({ id: { in: ids } }, 'NEWEST'),
+        shape: shapeBlueprint,
+    });
 
-export const fetchTimelineOptions = (
+const loadOptionProjects = (isWrite: boolean, employeeId: string | null) =>
+    cacheAsideItems({
+        idsKey: TIMELINE_OPTIONS_PROJECTS_KEY(isWrite, employeeId),
+        itemKey: TIMELINE_PROJECT_ITEM_KEY,
+        rebuild: async () => findProjects(await projectOptionsWhere(isWrite, employeeId), 'NEWEST'),
+        fetchMissing: (ids) => findProjects({ id: { in: ids } }, 'NEWEST'),
+        shape: shapeProject,
+    });
+
+export const list = async (): Promise<BlueprintListResult> => ({ blueprints: await loadOptionBlueprints() });
+
+export const fetchTimelineOptions = async (
     isWrite: boolean = true,
     employeeId: string | null = null,
-): Promise<TimelineOptionsResult> =>
-    readCached(TIMELINE_OPTIONS_KEY(isWrite, employeeId), async () => {
-        const [{ blueprints }, rows] = await Promise.all([
-            list(),
-            projectOptionsWhere(isWrite, employeeId).then((where) => findProjects(where, 'NEWEST')),
-        ]);
-        return { blueprints, projects: rows.map(shapeProject) };
-    });
+): Promise<TimelineOptionsResult> => {
+    const [blueprints, projects] = await Promise.all([loadOptionBlueprints(), loadOptionProjects(isWrite, employeeId)]);
+    return { blueprints, projects };
+};
 
 export type PreviousStepState = Awaited<ReturnType<typeof findPreviousStepState>>;
 
@@ -142,7 +155,7 @@ export const removeRow = async (
 ): Promise<{ project_id: string; blueprint_id: string; updatedTasks: TaskRow[] } | null> => {
     const row = await findRowForRemove(id);
     if (!row) return null;
-    if (projectId && row.project_id !== projectId) throw err('Row could not be found.', 404);
+    if (projectId && row.project_id !== projectId) throw err('Row no longer exists.', 409);
 
     const files = rowStoredFiles(row);
     const taskIds = row.tasks.map((t) => t.id);
@@ -159,7 +172,7 @@ export const removeRow = async (
     await Promise.all([
         ...affectedEmployees.map(invalidateAnalyze),
         invalidateTimeline(row.project_id),
-        dropCached([TIMELINE_ITEM_KEY(row.id)]),
+        dropCachedItems(TIMELINE_ITEM_KEY, [row.id]),
         queueChainlistFileDeletions(files),
         invalidateWorkspaceTasks(taskIds),
         invalidateWorkspaceCaches([row.blueprint_id]),

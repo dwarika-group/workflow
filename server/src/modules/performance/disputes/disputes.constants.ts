@@ -10,7 +10,10 @@ export const DISPUTES_SEARCH_KEY = (
     terms: readonly string[],
 ): string =>
     `v1:performance:disputes:search:${employeeId}:${from}:${to}:${order}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+export const DISPUTE_ITEM_KEY = (employeeId: string, id: string): string =>
+    `v1:performance:disputes:item:${employeeId}:${id}`;
 export const DISPUTES_EMPLOYEE_PATTERNS = (employeeId: string): string[] => [
+    `v1:performance:disputes:item:${employeeId}:*`,
     `v1:performance:disputes:list:${employeeId}:*`,
     `v1:performance:disputes:search:${employeeId}:*`,
 ];

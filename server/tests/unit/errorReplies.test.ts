@@ -51,8 +51,12 @@ describe('error replies', () => {
             code: 'P2002',
         });
 
-        expect(handle(missing)).toMatchObject({ status: 404, body: { message: 'Record could not be found.' } });
+        expect(handle(missing)).toMatchObject({ status: 409, body: { message: 'Record no longer exists.' } });
         expect(handle(duplicate)).toMatchObject({ status: 409, body: { message: 'Record already exists.' } });
+        expect(handle(Object.assign(new Error('Foreign key constraint violated'), { code: 'P2003' }))).toMatchObject({
+            status: 409,
+            body: { message: 'Linked record no longer exists.' },
+        });
     });
 
     it('answers a broken request body with 400', () => {

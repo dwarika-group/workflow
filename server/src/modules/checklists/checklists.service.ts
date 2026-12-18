@@ -1,9 +1,7 @@
 import type { Prisma } from '@prisma/client';
-import { prisma } from 'config/database.config';
 import { notifyChecklistTasks } from './checklists.notify';
 import { createCalendar, loadSchedule } from 'util/office.util';
 import {
-    fromZonedWallClock,
     isInPlanningDateRange,
     isWithinWorkingHours,
     PLANNING_DATE_RANGE_MESSAGE,

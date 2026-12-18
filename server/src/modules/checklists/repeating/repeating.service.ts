@@ -1,9 +1,8 @@
 import { err } from 'util/errors.util';
 import {
-    getCachedBlueprints,
     invalidateBlueprintItems,
     invalidateBlueprintList,
-    loadBlueprintOptionIds,
+    loadBlueprintOptions,
     refreshBlueprintCache,
 } from './repeating.cache';
 import {
@@ -92,7 +91,7 @@ export const endRepeating = async (id: string, employeeId: string): Promise<Disc
 
 export const fetchBlueprintOptions = async (employeeId: string): Promise<BlueprintListResult> => {
     const result: BlueprintListResult = {};
-    for (const rule of await getCachedBlueprints(await loadBlueprintOptionIds(employeeId))) {
+    for (const rule of await loadBlueprintOptions(employeeId)) {
         (result[rule.frequency] ??= []).push(rule);
     }
     return result;

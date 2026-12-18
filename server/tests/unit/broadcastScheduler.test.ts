@@ -18,6 +18,7 @@ vi.mock('config/cache.config', () => ({
     redis: {
         del: async (...keys: string[]) => keys.filter((key) => fake.cache.delete(key)).length,
         get: async (key: string) => fake.cache.get(key) ?? null,
+        mget: async (...keys: string[]) => keys.map((key) => fake.cache.get(key) ?? null),
         set: async (key: string, value: string) => fake.cache.set(key, value),
     },
     dropKeys: async (keys: string[]) => keys.forEach((key) => fake.cache.delete(key)),
@@ -28,9 +29,10 @@ vi.mock('config/cache.config', () => ({
     PAGE_SIZE: 100,
 }));
 vi.mock('modules/broadcasts/broadcasts.service', () => ({
-    markBroadcastChanged: async () => {
-        const { invalidateBroadcastSchedule } = await import('modules/broadcasts/broadcasts.cache');
-        await invalidateBroadcastSchedule();
+    markBroadcastChanged: async (id: string) => {
+        const { invalidateBroadcastSchedule, refreshBroadcastCache } =
+            await import('modules/broadcasts/broadcasts.cache');
+        await Promise.all([refreshBroadcastCache(id), invalidateBroadcastSchedule()]);
     },
 }));
 vi.mock('modules/broadcasts/broadcasts.socket', () => ({ emitBroadcastEvent: fake.emit }));
@@ -69,7 +71,11 @@ beforeEach(() => {
     fake.cache.clear();
     vi.stubEnv('ORG_NAME', 'Example Org');
 
-    fake.findMany.mockImplementation(async () => broadcasts.filter((row) => !row.executed_at || row.frequency));
+    fake.findMany.mockImplementation(async (args: { where: { id?: { in: string[] } } }) =>
+        args.where.id
+            ? broadcasts.filter((row) => args.where.id!.in.includes(row.id))
+            : broadcasts.filter((row) => !row.executed_at || row.frequency),
+    );
     const matchesState = (
         row: ReturnType<typeof scheduled>,
         where: { id: string; executed_at: Date | null; frequency: Frequency | null },
@@ -110,7 +116,7 @@ describe('broadcast scheduler', () => {
             email: undefined,
         });
         expect(broadcasts[0]!.executed_at?.getTime()).toBe(timestamp + 91_000);
-        expect(fake.findMany).toHaveBeenCalledOnce();
+        expect(fake.findMany.mock.calls.filter(([args]) => !args.where.id)).toHaveLength(1);
         expect(fake.emit).toHaveBeenCalledWith('broadcasts:send', {
             broadcast: {
                 id: 'scheduled',

@@ -102,7 +102,7 @@ describe('timeline row order', () => {
         expect(JSON.parse((await redis.get(listKey!))!).data.blueprints).toEqual(rowIds(initial));
         expect(JSON.parse((await redis.get(searchKey!))!).data.blueprints).toEqual(rowIds(initialSearch));
         const [firstRow] = initial.blueprints[0]!.rows;
-        expect(JSON.parse((await redis.get(`v1:chainlists:timeline:item:${firstRow!.id}`))!).data).toEqual(
+        expect(JSON.parse((await redis.get(`v1:chainlists:timeline:item:row:${firstRow!.id}`))!).data).toEqual(
             JSON.parse(JSON.stringify(firstRow)),
         );
         const outsider = await createEmployee(scope, 'timeline cache outsider');

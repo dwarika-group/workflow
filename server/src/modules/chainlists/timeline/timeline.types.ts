@@ -2,7 +2,6 @@ import type { CascadeRow, CascadeStep, CascadeTask, NewRowEvent } from './timeli
 import type { shapeBlueprint, shapeProject, shapeTask, shapeRow } from './timeline.view';
 import type { shapeStep } from 'modules/pipelines/blueprints/blueprints.view';
 import type { ProjectFormSettings } from 'util/settings.util';
-import type { ChainlistFile } from 'util/storage.util';
 
 export type {
     ProjectParam,

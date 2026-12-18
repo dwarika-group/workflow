@@ -13,6 +13,7 @@ export type IndexedDbStore =
     | 'ListChecklistUnplanned'
     | 'ListChecklistRepeating'
     | 'ListChecklistDelegated'
+    | 'ListChecklistBlueprints'
     | 'ListChainlistTimeline'
     | 'ListChainlistWorkspace'
     | 'ListChainlistForms'
@@ -45,6 +46,7 @@ const STORES: IndexedDbStore[] = [
     'ListChecklistUnplanned',
     'ListChecklistRepeating',
     'ListChecklistDelegated',
+    'ListChecklistBlueprints',
     'ListChainlistTimeline',
     'ListChainlistWorkspace',
     'ListChainlistForms',

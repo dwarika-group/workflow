@@ -1,9 +1,9 @@
 import { redis } from 'config/cache.config';
 import { blob } from 'config/storage.config';
 
-export const DELETION_QUEUE = 'storage:deletions:queue';
-export const DELETION_JOBS = 'storage:deletions:jobs';
-export const DELETION_FAILURES = 'storage:deletions:failures';
+export const DELETION_QUEUE = 'v1:storage:deletions:queue';
+export const DELETION_JOBS = 'v1:storage:deletions:jobs';
+export const DELETION_FAILURES = 'v1:storage:deletions:failures';
 export const UPLOAD_HOLD_MS = 3_600_000;
 const BATCH_SIZE = 16;
 const ENQUEUE_BATCH_SIZE = 200;

@@ -59,6 +59,5 @@ export const PinService = {
     async remove(verification: string) {
         const response = await apiCall(ApiEndpoint.auth.pinRemove, { body: { verification } });
         if (!response.success) throw pinRequestError(response);
-        return response.message;
     },
 };

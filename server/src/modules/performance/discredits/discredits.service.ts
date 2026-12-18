@@ -1,6 +1,5 @@
-import { jitter, REDIS_TTL } from 'config/cache.config';
-import { redisRecord } from 'config/redisRecord.config';
 import { dropCached, dropCachedPattern } from 'util/cacheBuild.util';
+import { dropCachedItems, storeCachedItems } from 'util/cacheItems.util';
 import { err } from 'util/errors.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { searchKeywords } from 'util/searchMatch';
@@ -26,17 +25,16 @@ import {
 
 type Order = SearchQuery['order'];
 
+const asDiscredit = (row: DiscreditRow) => row;
+
 const discreditsPage = async (idsKey: string, page: number, load: () => Promise<DiscreditRow[]>) => {
     const { items, pagination } = await cacheAsideList<DiscreditRow, DiscreditRow>({
         idsKey,
         itemKey: DISCREDIT_ITEM_KEY,
         page,
-        rebuild: async () => {
-            const rows = await load();
-            return { ids: rows.map(({ id }) => id), rows };
-        },
+        rebuild: load,
         fetchMissing: findDiscreditsByIds,
-        shape: (row) => row,
+        shape: asDiscredit,
     });
     return { discredits: items, pagination };
 };
@@ -51,8 +49,6 @@ export const searchDiscredits = async (deducteeId: string, q: string, page: numb
         findDiscredits(deducteeId, order, terms),
     );
 };
-
-const cacheDiscredit = (row: DiscreditRow) => redisRecord.set(DISCREDIT_ITEM_KEY(row.id), row, jitter(REDIS_TTL));
 
 const dropDeducteeSearches = (deducteeId: string) => dropCachedPattern(DISCREDITS_EMPLOYEE_SEARCH_PATTERN(deducteeId));
 
@@ -70,7 +66,7 @@ export const createDiscredits = async (items: Omit<CreateItem, 'deductor_id'>[],
         );
         for (const id of deducteeIds) {
             const employee = employees.get(id);
-            if (!employee) throw err('Employee could not be found.', 404);
+            if (!employee) throw err('Employee no longer exists.', 409);
             if (employee.deleted_at) throw err('Employee account is deactivated.', 409);
         }
         return createDiscreditRows(
@@ -78,7 +74,10 @@ export const createDiscredits = async (items: Omit<CreateItem, 'deductor_id'>[],
             tx,
         );
     });
-    await Promise.all([...deducteeIds.map(dropDeducteeLists), ...discredits.map(cacheDiscredit)]);
+    await Promise.all([
+        ...deducteeIds.map(dropDeducteeLists),
+        storeCachedItems(DISCREDIT_ITEM_KEY, discredits, asDiscredit),
+    ]);
     return discredits;
 };
 
@@ -89,14 +88,16 @@ export const modifyDiscredit = async (id: string, input: ModifyBody) => {
         }
         throw error;
     });
-    await dropCached([DISCREDIT_ITEM_KEY(id)]);
-    await Promise.all([cacheDiscredit(discredit), dropDeducteeSearches(discredit.deductee_id)]);
+    await Promise.all([
+        storeCachedItems(DISCREDIT_ITEM_KEY, [discredit], asDiscredit),
+        dropDeducteeSearches(discredit.deductee_id),
+    ]);
     return discredit;
 };
 
 export const withdrawDiscredit = async (id: string): Promise<{ deductee_id: string } | null> => {
     const discredit = await findDiscreditBasic(id);
     if (!discredit || !(await deleteDiscreditRows(id)).count) return null;
-    await Promise.all([dropCached([DISCREDIT_ITEM_KEY(id)]), dropDeducteeLists(discredit.deductee_id)]);
+    await Promise.all([dropCachedItems(DISCREDIT_ITEM_KEY, [id]), dropDeducteeLists(discredit.deductee_id)]);
     return discredit;
 };

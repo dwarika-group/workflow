@@ -16,16 +16,7 @@ export const encodeRedisRecord = (key: string, data: unknown): string => {
 const decodeRedisRecord = (key: string, raw: string | null): string | null => {
     if (raw === null) return null;
     const record = JSON.parse(raw) as Partial<RedisRecord> | null;
-    if (
-        record &&
-        record.id === key &&
-        typeof record.created_at === 'string' &&
-        typeof record.updated_at === 'string' &&
-        Object.hasOwn(record, 'data')
-    ) {
-        return JSON.stringify(record.data);
-    }
-    return raw;
+    return record?.id === key && Object.hasOwn(record, 'data') ? JSON.stringify(record.data) : null;
 };
 
 export const redisRecord = {

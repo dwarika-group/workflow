@@ -1,5 +1,4 @@
 import { toFormDataJson } from 'util/formRecord.util';
-import type { Prisma } from '@prisma/client';
 import { toTaskAttachments } from 'util/storage.util';
 import type { BlueprintRow, ProjectRow, TaskRow, RowRow } from './timeline.model';
 

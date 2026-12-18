@@ -22,7 +22,8 @@ const REFRESH_PATH = `${PREVIOUS_REFRESH_PATH}/refresh`;
 const REVOKE_PATH = `${PREVIOUS_REFRESH_PATH}/revoke`;
 const FOREIGN_DOMAINS = ['staging.workflow.example.com', 'workflow.example.com', 'example.com'];
 
-const sign = (secret: string, type: 'access' | 'refresh') => jwt.sign({ id: 'emp-1', device: 'dev-1', type }, secret);
+const sign = (secret: string, type: 'access' | 'refresh') =>
+    jwt.sign({ id: 'emp-1', device: 'dev-1', type, session_id: 'session', session_expires_at: 4102444800 }, secret);
 
 const run = async (cookieHeader: string) => {
     const req = {
@@ -97,9 +98,13 @@ describe('duplicate auth cookies', () => {
     });
 
     it('scopes a single valid refresh cookie to refresh and revoke without extending its expiry', async () => {
-        const own = jwt.sign({ id: 'emp-1', device: 'dev-1', type: 'refresh' }, 'this-environment-refresh', {
-            expiresIn: '1h',
-        });
+        const own = jwt.sign(
+            { id: 'emp-1', device: 'dev-1', type: 'refresh', session_id: 'session', session_expires_at: 4102444800 },
+            'this-environment-refresh',
+            {
+                expiresIn: '1h',
+            },
+        );
         stored.set('v1:authenticate:token:refresh:emp-1:dev-1', own);
 
         const { next, res } = await run(`refresh=${own}`);

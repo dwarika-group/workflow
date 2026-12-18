@@ -18,3 +18,20 @@ export const COOKIE_OPEN: CookieOptions = {
 };
 
 export const REFRESH_COOKIE_PATH = '/api/v1/authenticate/token/refresh';
+
+export const OTP_KEYS = (scope: string, limitScope: string): string[] => [
+    `v1:authenticate:otp:item:${scope}`,
+    `v1:authenticate:otp:attempts:${limitScope}`,
+    `v1:authenticate:otp:block:${limitScope}`,
+    `v1:authenticate:otp:requests:${limitScope}`,
+    `v1:authenticate:otp:recent:${scope}`,
+];
+export const PIN_PROOF_KEY = (employeeId: string, deviceHash: string, action: string, proofHash: string): string =>
+    `v1:authenticate:pin:proof:${employeeId}:${deviceHash}:${action}:${proofHash}`;
+export const PIN_ATTEMPTS_KEY = (employeeId: string): string => `v1:authenticate:pin:attempts:${employeeId}`;
+export const REFRESH_TOKEN_KEY = (userId: string, device: string): string =>
+    `v1:authenticate:token:refresh:${userId}:${device}`;
+export const REFRESH_TOKENS_PATTERN = (userId: string): string => `v1:authenticate:token:refresh:${userId}:*`;
+export const BLACKLISTED_TOKEN_KEY = (hash: string): string => `v1:authenticate:token:blacklist:${hash}`;
+export const PERMISSIONS_KEY = (userId: string): string => `v1:authenticate:permissions:item:${userId}`;
+export const USER_KEY = (userId: string): string => `v1:authenticate:user:item:${userId}`;

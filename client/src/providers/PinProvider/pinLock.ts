@@ -30,8 +30,8 @@ export function readPinReceipt(raw: string): PinUnlockReceipt | null {
     try {
         const value: unknown = JSON.parse(raw);
         if (!value || typeof value !== 'object') return null;
-        const record = value as Partial<PinUnlockReceipt> & { pin_updated_at?: string };
-        const lockedAt = record.locked_at ?? record.pin_updated_at;
+        const record = value as Partial<PinUnlockReceipt>;
+        const lockedAt = record.locked_at;
         return typeof record.employee_id === 'string' &&
             typeof lockedAt === 'string' &&
             typeof record.entered_at === 'number' &&

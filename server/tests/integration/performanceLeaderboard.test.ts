@@ -137,7 +137,7 @@ it('excludes inactive employees from the standings and from daily writes', async
 
 it('refuses a leaderboard with fewer employees than the limit', async () => {
     await redisRecord.set(listKey, [{ employee_id: 'only-one', rank: 1, rankScore: 500 }], 60);
-    await expect(listLeaderboard()).rejects.toMatchObject({ message: 'Not enough data yet.', code: 409 });
+    await expect(listLeaderboard()).resolves.toEqual([]);
 });
 
 it('accepts no leaderboard query parameters', () => {

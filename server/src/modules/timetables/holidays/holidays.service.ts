@@ -1,5 +1,4 @@
-import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
-import { storeCachedItems } from 'modules/timetables/timetables.cache';
+import { storeCachedItems } from 'util/cacheItems.util';
 import { err } from 'util/errors.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { invalidateOffice } from 'util/office.util';
@@ -29,16 +28,7 @@ export const fetchHolidays = async (
         idsKey: HOLIDAYS_LIST_KEY(order, currentYear, year),
         itemKey: HOLIDAY_ITEM_KEY,
         page,
-        pageSize: PAGE_SIZE,
-        ttl: REDIS_TTL,
-        rebuild: async () => {
-            const rows = await findHolidaysForList(order, currentYear, year);
-
-            return {
-                ids: rows.map((h) => h.id),
-                rows,
-            };
-        },
+        rebuild: () => findHolidaysForList(order, currentYear, year),
         fetchMissing: findHolidaysByIds,
         shape: shapeHoliday,
     });

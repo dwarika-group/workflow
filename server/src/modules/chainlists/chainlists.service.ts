@@ -78,12 +78,8 @@ import {
 } from './timeline/timeline.model';
 import { findProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import type { TaskRow } from './timeline/timeline.model';
-import {
-    MAX_STEP_FILES,
-    MAX_ROWS_PER_PROJECT_BLUEPRINT,
-    PUBLIC_FORM_DEFINITION_KEY,
-    PUBLIC_FORM_METADATA_KEY,
-} from './timeline/timeline.constants';
+import { MAX_STEP_FILES, MAX_ROWS_PER_PROJECT_BLUEPRINT } from './timeline/timeline.constants';
+import { PUBLIC_FORM_DEFINITION_KEY, PUBLIC_FORM_METADATA_KEY } from './forms/forms.constants';
 import type {
     ProjectFormSettings,
     CreateTimelineRowResult,
@@ -605,8 +601,8 @@ export const addTimelineRow = async (
     blueprintId: string,
 ): Promise<CreateTimelineRowResult> => {
     const project = await resolveProjectForBlueprint(projectId, blueprintId);
-    if (!project) throw err('Project could not be found.', 404);
-    if (!project.setting_external_form_enabled) throw err('Form not accepting responses.', 403);
+    if (!project) throw err('Project no longer exists.', 409);
+    if (!project.setting_external_form_enabled) throw err('Form is not accepting responses.', 403);
     if (project.blueprint.steps.length === 0) throw err('Blueprint has no steps.', 409);
     return createRowForForm(project, formData, 'external');
 };
@@ -695,7 +691,7 @@ export const resolveTaskSubmission = async (
     place?: { lat: number; lng: number; city?: string; area?: string },
 ): Promise<CascadeFinalizeResult> => {
     const existing = await findTaskForResolve(taskId);
-    if (!existing) throw err('Task could not be found.', 404);
+    if (!existing) throw err('Task no longer exists.', 409);
     await requireStepDoer(existing.step_id, employeeId, existing.doer_id);
     if (existing.step.setting_utility_mode) throw err('Utility steps cannot be resolved.', 409);
     if (existing.completed_at || existing.cancelled_at) throw err('Task has already been resolved.', 409);
@@ -753,7 +749,7 @@ export const assignTaskDoer = async (
     employeeId: string,
 ): Promise<CascadeFinalizeResult> => {
     const existing = await findTaskForChooseDoer(taskId);
-    if (!existing) throw err('Task could not be found.', 404);
+    if (!existing) throw err('Task no longer exists.', 409);
     if (!existing.step.setting_choose_doer) throw err('Choose Doer not enabled.', 409);
     if (existing.completed_at || existing.cancelled_at) throw err('Task has already been resolved.', 409);
     if (doerChoice.choice === 'DOER' && !existing.step.doers.some((d) => d.doer_id === doerChoice.employee_id)) {
@@ -811,7 +807,7 @@ export const updateTaskRemarks = async (
     expectedRemarks: string | null,
 ): Promise<TaskFileResult> => {
     const existing = await findTaskForRemarks(taskId);
-    if (!existing) throw err('Task could not be found.', 404);
+    if (!existing) throw err('Task no longer exists.', 409);
     await requireStepDoer(existing.step_id, employeeId, existing.doer_id);
     if (!existing.step.setting_remarks) throw err('Remarks not enabled for step.', 409);
     if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
@@ -833,7 +829,7 @@ export const addTaskAttachments = async (
     if (!files || files.length === 0) throw err('No files were provided here.', 422);
 
     const existing = await findTaskForFileUpload(taskId);
-    if (!existing) throw err('Task could not be found.', 404);
+    if (!existing) throw err('Task no longer exists.', 409);
     await requireStepDoer(existing.step_id, employeeId, existing.doer_id);
     if (existing.step.setting_file_upload === 'DISABLED') throw err('File upload not enabled.', 409);
     if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
@@ -852,7 +848,7 @@ export const addTaskAttachments = async (
             if (attachments.length + uploaded.length > MAX_STEP_FILES) throw err('File limit has been reached.', 409);
             return [...attachments, ...uploaded];
         });
-        if (!updated) throw err('Task could not be found.', 404);
+        if (!updated) throw err('Task no longer exists.', 409);
         task = updated.task;
     } catch (e) {
         await queueChainlistFileDeletions(locateChainlistFiles(folder, uploaded));
@@ -873,7 +869,7 @@ export const addStepAttachments = async (
     employeeId: string,
 ): Promise<TaskFileResult> => {
     const taskId = await findRowStepTaskId(location.projectId, location.blueprintId, location.rowId, location.stepId);
-    if (!taskId) throw err('Task could not be found.', 404);
+    if (!taskId) throw err('Task no longer exists.', 409);
     return addTaskAttachments(taskId, files, type, employeeId);
 };
 
@@ -894,7 +890,7 @@ export const removeTaskAttachment = async (
 ): Promise<(TaskFileResult & { changed: boolean }) | null> => {
     const existing = await findTaskForFileUpload(taskId);
     if (!existing) return null;
-    if (existing.project_id !== projectId) throw err('Task could not be found.', 404);
+    if (existing.project_id !== projectId) throw err('Task no longer exists.', 409);
 
     const result = await changeTaskAttachments(taskId, (attachments) => {
         const target = attachments.find((a): a is ChainlistFile => a.type !== 'location' && a.name === filename);

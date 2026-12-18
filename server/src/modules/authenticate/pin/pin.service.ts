@@ -82,14 +82,7 @@ export const requestPinOtp = async (id: string, device: string, action: PinActio
 export const verifyPinOtp = async (id: string, device: string, action: PinAction, otp: string) => {
     const employee = await readEmployeeForOtp(id, action);
     const version = employee.locked_at?.toISOString() ?? null;
-    let requestedVersion: string | null;
-    try {
-        requestedVersion = await verify(otpScope(id, device, action), otp, otpLimitScope(id));
-    } catch (failure) {
-        const error = failure as Error & { code?: number };
-        if (error.code === 401) error.code = 422;
-        throw failure;
-    }
+    const requestedVersion = await verify(otpScope(id, device, action), otp, otpLimitScope(id), 422);
     if (requestedVersion !== version) throw err('PIN changed. Request new OTP.', 409);
     return issueProof(id, device, action, version);
 };

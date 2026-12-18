@@ -7,8 +7,7 @@ import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { BIRTHDAY_GREETINGS, formatBirthdayGreeting } from './birthday.greetings';
-
-const WISHED_KEY = (employeeId: string, dateKey: string) => `notification:birthday:${employeeId}:${dateKey}`;
+import { BIRTHDAY_ASSIGNMENTS_KEY, BIRTHDAY_GREETINGS_KEY, BIRTHDAY_WISHED_KEY } from './employees.constants';
 
 // Draw from a shared daily pool so overlapping API machines cannot assign the same greeting.
 const DRAW_GREETING = `
@@ -31,8 +30,8 @@ const run = async (): Promise<number> => {
     let nextAt = midnight;
     const { month, day } = zonedDateParts(now);
     const dateKey = toZonedDateKey(now);
-    const assignmentsKey = `notification:birthday:assignments:${dateKey}`;
-    const greetingsKey = `notification:birthday:greetings:${dateKey}`;
+    const assignmentsKey = BIRTHDAY_ASSIGNMENTS_KEY(dateKey);
+    const greetingsKey = BIRTHDAY_GREETINGS_KEY(dateKey);
     const organizationName = process.env.ORG_NAME?.trim();
 
     const employees = await prisma.employee.findMany({
@@ -59,7 +58,7 @@ const run = async (): Promise<number> => {
         const remaining = midnight - Date.now();
         if (remaining <= 0) break;
         const ttl = Math.ceil(remaining / 1000);
-        const key = WISHED_KEY(emp.id, dateKey);
+        const key = BIRTHDAY_WISHED_KEY(emp.id, dateKey);
         let claimed = false;
 
         try {

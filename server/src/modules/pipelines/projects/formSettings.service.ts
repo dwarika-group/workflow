@@ -36,9 +36,9 @@ export const setProjectFormSetting = async (
     settings: ProjectFormSettingInput,
 ) => {
     const [[project], blueprints] = await Promise.all([findProjectsByIds([projectId]), loadFormBlueprints()]);
-    if (!project) throw err('Project could not be found.', 404);
+    if (!project) throw err('Project no longer exists.', 409);
     const { forms } = findProjectForms(project.blueprint_id, blueprints);
-    if (!forms.some(({ id }) => id === blueprintId)) throw err('Form could not be found.', 404);
+    if (!forms.some(({ id }) => id === blueprintId)) throw err('Form no longer exists.', 409);
     const updated = await upsertProjectFormSetting(projectId, blueprintId, settings);
     await invalidateProject([projectId]);
     await broadcastPublicFormUpdate(projectId, blueprintId);

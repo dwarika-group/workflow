@@ -1,8 +1,7 @@
-import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
 import { dropCachedPattern } from 'util/cacheBuild.util';
-import { dropCachedItems, storeCachedItems } from 'modules/timetables/timetables.cache';
+import { dropCachedItems, storeCachedItems } from 'util/cacheItems.util';
 import { invalidateOffice, isHolidayOrWeekClosed } from 'util/office.util';
 import {
     toUTCDateOnly,
@@ -51,16 +50,7 @@ export const fetchClosures = async (
         idsKey: CLOSURES_LIST_KEY(order, year),
         itemKey: CLOSURE_ITEM_KEY,
         page,
-        pageSize: PAGE_SIZE,
-        ttl: REDIS_TTL,
-        rebuild: async () => {
-            const rows = await findClosuresForList(order, year);
-
-            return {
-                ids: rows.map((c) => c.id),
-                rows,
-            };
-        },
+        rebuild: () => findClosuresForList(order, year),
         fetchMissing: findClosuresByIds,
         shape: shapeClosure,
     });

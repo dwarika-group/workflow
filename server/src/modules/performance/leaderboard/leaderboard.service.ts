@@ -1,4 +1,3 @@
-import { err } from 'util/errors.util';
 import { dropCached, readCached } from 'util/cacheBuild.util';
 import { findLeaderboard } from './leaderboard.model';
 import { LEADERBOARD_LIST_KEY } from './leaderboard.constants';
@@ -26,6 +25,5 @@ export const listLeaderboard = async () => {
     const entries = await readCached(LEADERBOARD_LIST_KEY, async () =>
         rankLeaderboard(await findLeaderboard(LEADERBOARD_MAX)),
     );
-    if (entries.length < LEADERBOARD_MAX) throw err('Not enough data yet.', 409);
-    return entries;
+    return entries.length < LEADERBOARD_MAX ? [] : entries;
 };

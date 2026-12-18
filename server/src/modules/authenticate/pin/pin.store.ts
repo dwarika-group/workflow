@@ -2,20 +2,21 @@ import { redisRecord } from 'config/redisRecord.config';
 import crypto from 'crypto';
 import { redis } from 'config/cache.config';
 import { err } from 'util/errors.util';
+import { PIN_ATTEMPTS_KEY, PIN_PROOF_KEY } from 'modules/authenticate/authenticate.constants';
 import type { PinAction } from './pin.validation';
 
 const PROOF_TTL_SECONDS = 5 * 60;
 const ATTEMPT_WINDOW_SECONDS = 5 * 60;
 const MAX_ATTEMPTS = 3;
 
-const deviceKey = (device: string): string => crypto.createHash('sha256').update(device).digest('hex');
+const hash = (value: string): string => crypto.createHash('sha256').update(value).digest('hex');
+const deviceKey = (device: string): string => hash(device);
 export const otpScope = (employeeId: string, device: string, action: PinAction): string =>
     `pin:${employeeId}:${deviceKey(device)}:${action.toLowerCase()}`;
 export const otpLimitScope = (employeeId: string): string => `pin:${employeeId}`;
 
 const proofKey = (employeeId: string, device: string, action: PinAction, proof: string): string =>
-    `v1:authenticate:pin:proof:${employeeId}:${deviceKey(device)}:${action.toLowerCase()}:${crypto.createHash('sha256').update(proof).digest('hex')}`;
-const PIN_ATTEMPTS_KEY = (employeeId: string) => `v1:authenticate:pin:attempts:${employeeId}`;
+    PIN_PROOF_KEY(employeeId, deviceKey(device), action.toLowerCase(), hash(proof));
 
 export const issueProof = async (employeeId: string, device: string, action: PinAction, lockedAt: string | null) => {
     const proof = crypto.randomBytes(32).toString('base64url');

@@ -513,7 +513,7 @@ it('rejects competing remarks and treats repeated Chainlist deletes as successfu
     expect((await writer.call('DELETE', rowPath)).status).toBe(204);
     expect((await writer.call('DELETE', rowPath)).status).toBe(204);
     expect((await writer.call('DELETE', filePath)).status).toBe(204);
-    expect((await save('Removed task', 'First device')).status).toBe(404);
+    expect((await save('Removed task', 'First device')).status).toBe(409);
 });
 
 it('serves step files only through the blueprint that owns the step', async () => {

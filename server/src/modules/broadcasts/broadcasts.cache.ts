@@ -1,6 +1,5 @@
-import { redisRecord } from 'config/redisRecord.config';
-import { jitter, REDIS_TTL } from 'config/cache.config';
 import { dropCached, dropCachedPattern } from 'util/cacheBuild.util';
+import { refreshCachedItems, storeCachedItems } from 'util/cacheItems.util';
 import {
     BROADCAST_ITEM_KEY,
     BROADCAST_ORDERS,
@@ -11,8 +10,7 @@ import {
 import { findByIds, type BroadcastRow } from './broadcasts.model';
 import { shapeBroadcast } from './broadcasts.view';
 
-export const cacheBroadcast = (row: BroadcastRow) =>
-    redisRecord.set(BROADCAST_ITEM_KEY(row.id), shapeBroadcast(row), jitter(REDIS_TTL));
+export const cacheBroadcast = (row: BroadcastRow) => storeCachedItems(BROADCAST_ITEM_KEY, [row], shapeBroadcast);
 
 export const invalidateBroadcastSearches = (): Promise<void> => dropCachedPattern(BROADCASTS_SEARCH_PATTERN);
 
@@ -24,7 +22,5 @@ export const invalidateBroadcastLists = (): Promise<void> =>
     );
 
 export const refreshBroadcastCache = async (id: string): Promise<void> => {
-    await dropCached([BROADCAST_ITEM_KEY(id)]);
-    const [row] = await findByIds([id]);
-    if (row) await cacheBroadcast(row);
+    await refreshCachedItems(BROADCAST_ITEM_KEY, [id], findByIds, shapeBroadcast);
 };

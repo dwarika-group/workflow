@@ -17,7 +17,7 @@ import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import { useContentDialogServerErrors } from 'components';
 import { mergeById } from 'utils/pagination';
-import { CHECKLIST_KINDS, CHECKLIST_STORE, updateChecklist } from './ChecklistLayout.cache';
+import { CHECKLIST_KINDS, CHECKLIST_STORE, updateChecklist, updateChecklistBlueprints } from './ChecklistLayout.cache';
 import type { ChecklistKind, ChecklistKindData } from './ChecklistLayout.cache';
 import type { MenuActionPayload } from 'features/checklists/record/Main';
 import type {
@@ -541,6 +541,7 @@ export function useChecklistLayoutViewModel() {
                 if (id && isBlueprint) {
                     const { rules } = await ChecklistService.getBlueprints();
                     if (employeeIdRef.current !== ownerId) return;
+                    await updateChecklistBlueprints(ownerId, () => rules);
                     if (!rules.some((rule) => rule.id === id)) {
                         socket.emitLocal('checklists:discontinue', { id });
                         return;

@@ -34,7 +34,7 @@ describe('reassigning a leave to a different employee', () => {
             select: { id: true },
         });
         leaveId = leave.id;
-        cacheKeys = [`office:leaves:${empA.id}`, `office:leaves:${empB.id}`];
+        cacheKeys = [`v1:timetables:calendar:item:leaves:${empA.id}`, `v1:timetables:calendar:item:leaves:${empB.id}`];
 
         const calBefore = await createCalendar();
         expect(await calBefore.isOnLeave(empA.id, date)).toBe(true);

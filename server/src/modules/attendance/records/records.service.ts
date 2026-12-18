@@ -1,11 +1,13 @@
 import { err } from 'util/errors.util';
 import { dropCachedPattern, readCached } from 'util/cacheBuild.util';
+import { cacheAsideItems } from 'util/list.util';
 import { toZonedUTCDay, toZonedUTCDayEnd, toZonedDateKey, naiveLocalToUTC } from 'util/timezone.util';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { ANALYZE_ALL_PATTERN } from 'modules/performance/analyze/analyze.constants';
 import { findDevicesByIds } from 'modules/attendance/devices/devices.model';
 import { fetchCachedDeviceBasic } from 'modules/attendance/devices/devices.cache';
 import {
+    ATTENDANCE_RECORD_ITEM_KEY,
     ATTENDANCE_RECORDS_LIST_KEY,
     ATTENDANCE_RECORDS_LIST_PATTERN,
     ATTENDANCE_RECORDS_ALL_PATTERN,
@@ -22,11 +24,13 @@ import type {
 } from './records.types';
 import {
     createAttendanceRows,
+    findAttendanceByIds,
     findAttendanceInRange,
     findAttendanceSummaryRows,
     findEmployeesBasic,
     findEmployeeBasic,
 } from './records.model';
+import type { AttendanceRowWithDevice } from './records.model';
 import { shapeAttendance } from './records.view';
 import { groupAttendanceDays, summarizeAttendanceDays } from './records.summary';
 
@@ -40,10 +44,18 @@ export const invalidateEmployeeSummary = (employeeId: string): Promise<void> =>
 const invalidateEmployeeRecords = (employeeId: string): Promise<void> =>
     dropCachedPattern(ATTENDANCE_RECORDS_LIST_PATTERN(employeeId));
 
+const shapeRecordWithDevice = (row: AttendanceRowWithDevice): AttendanceRecordWithDevice => ({
+    ...shapeAttendance(row),
+    device: row.device,
+});
+
 const loadRangeRecords = (employeeId: string, from: Date, to: Date): Promise<AttendanceRecordWithDevice[]> =>
-    readCached(ATTENDANCE_RECORDS_LIST_KEY(employeeId, toZonedDateKey(from), toZonedDateKey(to)), async () => {
-        const rows = await findAttendanceInRange(employeeId, toZonedUTCDay(from), toZonedUTCDayEnd(to));
-        return rows.map((r) => ({ ...shapeAttendance(r), device: r.device }));
+    cacheAsideItems({
+        idsKey: ATTENDANCE_RECORDS_LIST_KEY(employeeId, toZonedDateKey(from), toZonedDateKey(to)),
+        itemKey: ATTENDANCE_RECORD_ITEM_KEY,
+        rebuild: () => findAttendanceInRange(employeeId, toZonedUTCDay(from), toZonedUTCDayEnd(to)),
+        fetchMissing: findAttendanceByIds,
+        shape: shapeRecordWithDevice,
     });
 
 export const listAttendance = async (

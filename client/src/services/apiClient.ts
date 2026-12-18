@@ -167,7 +167,7 @@ export function reportServerUnavailable(status: number): boolean {
 export function reportRateLimit(response: Response, payload: { message?: string; data?: unknown } | null): boolean {
     if (response.status !== 429) return false;
     const data = payload?.data as { release_at?: number } | undefined;
-    const reset = Number(data?.release_at ?? response.headers.get('X-RateLimit-Reset'));
+    const reset = Number(data?.release_at);
     const releaseAt = Number.isFinite(reset) && reset > 0 ? reset * 1000 : Date.now() + 60_000;
     apiInterceptor.triggerRateLimit(new Date(releaseAt), payload?.message ?? 'Please wait before trying again.');
     return true;

@@ -29,7 +29,7 @@ const publish = async (req: Request, change: () => Promise<PinMetadata | { updat
 
 const sessionScope = (req: Request): string => {
     const { device, session_id } = req.decoded!;
-    return session_id ? `${device}:${session_id}` : device;
+    return `${device}:${session_id}`;
 };
 
 const formatPinEntry = (entry: number): string => String(entry).padStart(4, '0');

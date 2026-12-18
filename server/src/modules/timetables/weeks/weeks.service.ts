@@ -1,7 +1,6 @@
-import { PAGE_SIZE, REDIS_TTL } from 'config/cache.config';
 import { cacheAsideList } from 'util/list.util';
 import { invalidateOffice } from 'util/office.util';
-import { storeCachedItems } from 'modules/timetables/timetables.cache';
+import { storeCachedItems } from 'util/cacheItems.util';
 import { WEEKS_LIST_KEY, WEEK_ITEM_KEY } from './weeks.constants';
 import { purgeLeavesByWeekday, EMPTY_PURGE } from 'modules/timetables/leaves/leaves.service';
 import { purgeClosuresByWeekday } from 'modules/timetables/closures/closures.service';
@@ -14,12 +13,7 @@ export const fetchWeeks = async (page: number = 1): Promise<WeekListResult> => {
         idsKey: WEEKS_LIST_KEY,
         itemKey: WEEK_ITEM_KEY,
         page,
-        pageSize: PAGE_SIZE,
-        ttl: REDIS_TTL,
-        rebuild: async () => {
-            const rows = await findAllWeeks();
-            return { ids: rows.map((w) => w.id), rows };
-        },
+        rebuild: () => findAllWeeks(),
         fetchMissing: findWeeksByIds,
         shape: shapeWeek,
     });

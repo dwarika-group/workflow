@@ -4,10 +4,15 @@ import { useToastContext } from 'providers/ToastProvider';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useIdSet } from 'hooks/useIdSet';
+import { useStoredList } from 'hooks/useStoredList';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
 import type { BlueprintRule } from 'features/checklists/service/ChecklistService';
 import { FREQUENCY_OPTIONS, type Frequency } from 'components';
 import { failureMessage } from 'services/apiClient';
+import {
+    CHECKLIST_BLUEPRINTS_STORE,
+    updateChecklistBlueprints,
+} from 'features/checklists/layout/Main/ChecklistLayout.cache';
 
 type UpdateRules = (rules: BlueprintRule[]) => BlueprintRule[];
 
@@ -21,25 +26,26 @@ export function useBlueprintDialogViewModel(
     const reconnectTick = useSocketReconnectTick();
 
     const [selectedFrequency, setFrequency] = useState<Frequency>('DAILY');
-    const [snapshot, setSnapshot] = useState<{ employeeId: string; rules: BlueprintRule[] } | null>(null);
+    const rules = useStoredList<BlueprintRule>(employeeId ?? null, CHECKLIST_BLUEPRINTS_STORE);
+    const [loadedFor, setLoadedFor] = useState<string | null>(null);
     const requestRef = useRef<{ employeeId: string; updates: UpdateRules[] } | null>(null);
     const disabled = useIdSet();
     const [discontinueTarget, setDiscontinueTarget] = useState<BlueprintRule | null>(null);
-    const current = snapshot?.employeeId === employeeId ? snapshot : null;
 
     useEffect(() => {
         if (!isOpen || !employeeId) return;
         const request = { employeeId, updates: [] as UpdateRules[] };
         requestRef.current = request;
         void ChecklistService.getBlueprints()
-            .then(({ rules }) => {
+            .then(async ({ rules: fetched }) => {
                 if (requestRef.current !== request) return;
-                const updated = request.updates.reduce((list, update) => update(list), rules);
-                setSnapshot({ employeeId, rules: updated });
+                const updated = request.updates.reduce((list, update) => update(list), fetched);
+                await updateChecklistBlueprints(employeeId, () => updated);
+                setLoadedFor(employeeId);
             })
             .catch((error: unknown) => {
                 if (requestRef.current !== request) return;
-                setSnapshot((prev) => (prev?.employeeId === employeeId ? prev : { employeeId, rules: [] }));
+                setLoadedFor(employeeId);
                 enqueue({ message: failureMessage(error, 'Failed to load blueprint') });
             })
             .finally(() => {
@@ -51,9 +57,10 @@ export function useBlueprintDialogViewModel(
     }, [isOpen, employeeId, reconnectTick, enqueue]);
 
     const updateRules = (update: UpdateRules) => {
+        if (!employeeId) return;
         const request = requestRef.current;
         if (request && request.employeeId === employeeId) request.updates.push(update);
-        setSnapshot((prev) => (prev && prev.employeeId === employeeId ? { ...prev, rules: update(prev.rules) } : prev));
+        void updateChecklistBlueprints(employeeId, update);
     };
 
     useSocketEvents(
@@ -82,7 +89,7 @@ export function useBlueprintDialogViewModel(
         onDiscontinue(rule.id, () => disabled.remove(rule.id));
     };
 
-    const visibleRules = current?.rules.filter(({ id }) => !disabled.ids.has(id)) ?? [];
+    const visibleRules = rules.filter(({ id }) => !disabled.ids.has(id));
     const availableFrequencies = new Set(visibleRules.map(({ frequency }) => frequency));
     const tabs = FREQUENCY_OPTIONS.filter(({ value }) => availableFrequencies.has(value));
     const frequency = tabs.find(({ value }) => value === selectedFrequency)?.value ?? tabs[0]?.value;
@@ -92,7 +99,7 @@ export function useBlueprintDialogViewModel(
         tabs,
         setFrequency,
         rows: visibleRules.filter((rule) => rule.frequency === frequency),
-        loading: isOpen && !!employeeId && !current,
+        loading: isOpen && !!employeeId && loadedFor !== employeeId && rules.length === 0,
         discontinueTarget,
         requestDiscontinue,
         cancelDiscontinue,

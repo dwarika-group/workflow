@@ -91,11 +91,11 @@ export const scheduleRepeating = async ({
     starts_at,
 }: RepeatingCreateBody): Promise<CreateRepeatingResult> => {
     const base = await findProjectForRepeating(project_id);
-    if (!base) throw err('Project could not be found.', 404);
+    if (!base) throw err('Project no longer exists.', 409);
     const blueprint_id = base.blueprint_id;
 
     const blueprint = await findBlueprintStepsForSpawn(blueprint_id);
-    if (!blueprint) throw err('Project could not be found.', 404);
+    if (!blueprint) throw err('Blueprint no longer exists.', 409);
     if (blueprint.steps.length === 0) throw err('Blueprint has no steps.', 409);
 
     const project = {

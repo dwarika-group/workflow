@@ -46,7 +46,6 @@ import type {
     CreateBody,
     UpdateBody,
     FormUpdateBody,
-    StepCreateBody,
     FormField,
     FormulaField,
     BlueprintListResult,
@@ -674,7 +673,7 @@ export const update = async (
     affectedRepeating: ShapedRepeating[];
 }> => {
     const existing = await findBlueprintById(id);
-    if (!existing) throw err('Blueprint could not be found.', 404);
+    if (!existing) throw err('Blueprint no longer exists.', 409);
 
     const blueprint = await updateBlueprint(id, { name, description });
     const taskIds = await findTaskIdsByBlueprint(id);
@@ -719,7 +718,7 @@ export const removeBlueprint = async (id: string): Promise<RemoveBlueprintResult
 
 export const updateForm = async (id: string, { form }: FormUpdateBody): Promise<ShapedBlueprint> => {
     const existing = await findBlueprintById(id);
-    if (!existing) throw err('Blueprint could not be found.', 404);
+    if (!existing) throw err('Blueprint no longer exists.', 409);
     const linkedBySteps = existing.linked_by_steps ?? [];
     if (linkedBySteps.length > 0 && !linkedBySteps.some(isIndependentFormStep) && !existing._count.projects) {
         throw err('Blueprint is linked elsewhere.', 409);
@@ -762,7 +761,7 @@ const validateLinkTarget = async (
     excludeStepId: string | null = null,
 ): Promise<void> => {
     if (linkBlueprintId === blueprintId) throw err('Cannot link blueprint to itself.', 422);
-    if (!(await blueprintExists(linkBlueprintId))) throw err('Linked blueprint was not found.', 404);
+    if (!(await blueprintExists(linkBlueprintId))) throw err('Linked blueprint no longer exists.', 409);
 
     const rawEdges = await findLinkEdges(excludeStepId ?? undefined);
     const edges = toDirectedEdges(rawEdges);
@@ -846,7 +845,7 @@ export const addBlueprintStep = async (blueprintId: string, payload: StepPayload
         link_blueprint_id,
     } = normalizeStepPayload(payload);
     const blueprint = await findBlueprintById(blueprintId);
-    if (!blueprint) throw err('Blueprint could not be found.', 404);
+    if (!blueprint) throw err('Blueprint no longer exists.', 409);
     if (blueprint.steps.length >= MAX_STEPS_PER_BLUEPRINT) {
         throw err('Step limit has been reached.', 409);
     }
@@ -997,7 +996,7 @@ export const modifyBlueprintStep = async (id: string, payload: StepPayload): Pro
         link_blueprint_id,
     } = normalizeStepPayload(payload);
     const existing = await findStepById(id);
-    if (!existing) throw err('Step could not be found.', 404);
+    if (!existing) throw err('Step no longer exists.', 409);
     if (type === 'LINK') {
         await validateLinkTarget(existing.blueprint_id, link_blueprint_id!, existing.id);
         const target = await findBlueprintById(link_blueprint_id!);
@@ -1158,7 +1157,7 @@ export const reorderBlueprintSteps = async (
         const steps = await lockStepPositions(blueprintId, tx);
         const stepA = steps.find((step) => step.id === stepAId);
         const stepB = steps.find((step) => step.id === stepBId);
-        if (!stepA || !stepB) throw err('Step could not be found.', 404);
+        if (!stepA || !stepB) throw err('Step no longer exists.', 409);
         if (
             steps.length !== expectedStepIds.length ||
             steps.some((step, index) => step.id !== expectedStepIds[index])

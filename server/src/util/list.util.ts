@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { redisRecord } from 'config/redisRecord.config';
-import { jitter, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
-import { readCached, trackCached } from './cacheBuild.util';
+import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
+import { readCached } from './cacheBuild.util';
+import { pickCachedItems, readCachedItems, writeCachedItems } from './cacheItems.util';
 import { paginate } from './search.util';
 
 export interface CacheAsideListOptions<Row extends { id: string }, Shaped> {
@@ -10,7 +10,7 @@ export interface CacheAsideListOptions<Row extends { id: string }, Shaped> {
     page?: number;
     pageSize?: number;
     ttl?: number;
-    rebuild: () => Promise<{ ids: string[]; rows: Row[] }>;
+    rebuild: () => Promise<Row[] | { ids: string[]; rows?: Row[] }>;
     fetchMissing: (ids: string[]) => Promise<Row[]>;
     shape: (row: Row) => Shaped;
 }
@@ -59,39 +59,23 @@ export const cacheAsideList = async <Row extends { id: string }, Shaped>({
     const ids = await readCached(
         idsKey,
         async () => {
-            const { ids: idsArr, rows } = await rebuild();
-            await Promise.all(rows.map((row) => redisRecord.set(itemKey(row.id), shape(row), jitter(ttl))));
-            return idsArr;
+            const rebuilt = await rebuild();
+            const { ids: rebuiltIds, rows = [] } = Array.isArray(rebuilt)
+                ? { ids: rebuilt.map(({ id }) => id), rows: rebuilt }
+                : rebuilt;
+            await writeCachedItems(itemKey, rows, shape, ttl);
+            return rebuiltIds;
         },
         ttl,
     );
-
     const { pageIds, safePage, total_pages } = paginate(ids, page, pageSize);
-
-    const mvals = pageIds.length > 0 ? await redisRecord.mget(...pageIds.map(itemKey)) : [];
-    const missMap = new Map<string, Shaped>();
-    const missingIds = pageIds.filter((_, i) => mvals[i] === null);
-    if (missingIds.length > 0) {
-        const load = (async () => {
-            const rows = await fetchMissing(missingIds);
-            await Promise.all(
-                rows.map((row) => {
-                    const shaped = shape(row);
-                    missMap.set(row.id, shaped);
-                    return redisRecord.set(itemKey(row.id), shaped, jitter(ttl));
-                }),
-            );
-        })();
-        trackCached(missingIds.map(itemKey), load);
-        await load;
-    }
-    const items = pageIds.map((id, i) => {
-        const cached = mvals[i];
-        return cached !== null && cached !== undefined ? (JSON.parse(cached) as Shaped) : (missMap.get(id) ?? null);
-    });
-
+    const byId = await readCachedItems(itemKey, pageIds, fetchMissing, shape, ttl);
     return {
-        items: items.filter((item): item is Shaped => Boolean(item)),
+        items: pickCachedItems(pageIds, byId),
         pagination: { current_page: safePage, total_pages, has_next: safePage < total_pages },
     };
 };
+
+export const cacheAsideItems = async <Row extends { id: string }, Shaped>(
+    options: Omit<CacheAsideListOptions<Row, Shaped>, 'page' | 'pageSize'>,
+): Promise<Shaped[]> => (await cacheAsideList({ ...options, pageSize: Number.MAX_SAFE_INTEGER })).items;

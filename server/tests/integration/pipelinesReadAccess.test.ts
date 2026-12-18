@@ -5,7 +5,7 @@ import express from 'express';
 import cookie from 'cookie';
 import { prisma } from 'config/database.config';
 import { dropByPattern, PAGE_SIZE, redis } from 'config/cache.config';
-import { PIPELINE_ITEM_KEY, PIPELINE_LIST_KEY } from 'modules/pipelines/pipelines.list';
+import { PIPELINE_ITEM_KEY, PIPELINE_LIST_KEY } from 'modules/pipelines/pipelines.constants';
 import { generateTokens } from 'util/token.util';
 import pipelines from 'modules/pipelines/pipelines.routes';
 import { errorHandler } from 'middleware/error.middleware';
@@ -402,7 +402,7 @@ describe('Pipelines mutation reconciliation', () => {
                     description: 'A valid description',
                 })
             ).status,
-        ).toBe(404);
+        ).toBe(409);
     });
 
     it('returns 409 when a repeating schedule already exists for the project and frequency', async () => {

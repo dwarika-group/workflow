@@ -6,12 +6,17 @@ import { searchKeywords, matchesSearchFields } from 'util/searchMatch';
 import { chainlistDateSearchFields } from 'util/chainlistSearch';
 import { PERFORMANCE_TIME_ZONE } from 'modules/performance/performance.constants';
 import { isChainlistTaskLate, isChecklistTaskLate } from 'modules/performance/performance.model';
-import { dropCachedPattern, readCached } from 'util/cacheBuild.util';
-import { EMPTY_PAGE, paginateRows } from 'util/list.util';
-import { findEmployeeBasic, findReportTasks } from './disputes.model';
+import { dropCachedPattern } from 'util/cacheBuild.util';
+import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
+import { findEmployeeBasic, findReportTasks, findReportTasksByIds, type ReportTasks } from './disputes.model';
 import { shapeChainlistDispute, shapeChecklistDispute } from './disputes.view';
 import type { DisputesListResult, ShapedDispute } from './disputes.types';
-import { DISPUTES_EMPLOYEE_PATTERNS, DISPUTES_LIST_KEY, DISPUTES_SEARCH_KEY } from './disputes.constants';
+import {
+    DISPUTE_ITEM_KEY,
+    DISPUTES_EMPLOYEE_PATTERNS,
+    DISPUTES_LIST_KEY,
+    DISPUTES_SEARCH_KEY,
+} from './disputes.constants';
 
 const shortDate = new Intl.DateTimeFormat('en-US', {
     timeZone: PERFORMANCE_TIME_ZONE,
@@ -30,6 +35,13 @@ const dayRange = (from: Date, to: Date) => {
     return { start, end, from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
 };
 
+const shapeDisputes = (employeeId: string, { checklistTasks, chainlistTasks }: ReportTasks): ShapedDispute[] => [
+    ...checklistTasks.map((task) => shapeChecklistDispute(task, employeeId)),
+    ...chainlistTasks.map((task) => shapeChainlistDispute(task, employeeId)),
+];
+
+const asDispute = (row: ShapedDispute) => row;
+
 const loadDisputes = async (
     employeeId: string,
     { start, end }: { start: Date; end: Date },
@@ -47,16 +59,14 @@ const loadDisputes = async (
             end: new Date(fromZonedWallClock(next, PERFORMANCE_TIME_ZONE).getTime() - 1),
         },
     );
-    const rows = [
-        ...(keepAll
+    const rows = shapeDisputes(employeeId, {
+        checklistTasks: keepAll
             ? checklistTasks
-            : checklistTasks.filter((task) => !task.completed_at || isChecklistTaskLate(task))
-        ).map((task) => shapeChecklistDispute(task, employeeId)),
-        ...(keepAll
+            : checklistTasks.filter((task) => !task.completed_at || isChecklistTaskLate(task)),
+        chainlistTasks: keepAll
             ? chainlistTasks
-            : chainlistTasks.filter((task) => !task.completed_at || isChainlistTaskLate(task))
-        ).map((task) => shapeChainlistDispute(task, employeeId)),
-    ];
+            : chainlistTasks.filter((task) => !task.completed_at || isChainlistTaskLate(task)),
+    });
     const direction = order === 'OLDEST' ? 1 : -1;
     return rows.sort(
         (a, b) => direction * (a.planned_at.getTime() - b.planned_at.getTime() || a.id.localeCompare(b.id)),
@@ -87,8 +97,15 @@ const matchDisputes = async (employeeId: string, rows: ShapedDispute[], terms: r
     });
 };
 
-const disputesPage = async (key: string, page: number, load: () => Promise<ShapedDispute[]>) => {
-    const { items, pagination } = paginateRows(await readCached(key, load), page, (row) => row);
+const disputesPage = async (employeeId: string, idsKey: string, page: number, load: () => Promise<ShapedDispute[]>) => {
+    const { items, pagination } = await cacheAsideList({
+        idsKey,
+        itemKey: (id) => DISPUTE_ITEM_KEY(employeeId, id),
+        page,
+        rebuild: load,
+        fetchMissing: async (ids) => shapeDisputes(employeeId, await findReportTasksByIds(ids)),
+        shape: asDispute,
+    });
     return { disputes: items, pagination };
 };
 
@@ -100,7 +117,7 @@ export const listDisputes = (
     order: DisputeOrder,
 ): Promise<DisputesListResult> => {
     const range = dayRange(from, to);
-    return disputesPage(DISPUTES_LIST_KEY(employeeId, range.from, range.to, order), page, () =>
+    return disputesPage(employeeId, DISPUTES_LIST_KEY(employeeId, range.from, range.to, order), page, () =>
         loadDisputes(employeeId, range, order, false),
     );
 };
@@ -116,8 +133,11 @@ export const searchDisputes = async (
     const range = dayRange(from, to);
     const terms = searchKeywords(q);
     if (!terms.length) return { disputes: [], pagination: EMPTY_PAGE };
-    return disputesPage(DISPUTES_SEARCH_KEY(employeeId, range.from, range.to, order, terms), page, async () =>
-        matchDisputes(employeeId, await loadDisputes(employeeId, range, order, true), terms),
+    return disputesPage(
+        employeeId,
+        DISPUTES_SEARCH_KEY(employeeId, range.from, range.to, order, terms),
+        page,
+        async () => matchDisputes(employeeId, await loadDisputes(employeeId, range, order, true), terms),
     );
 };
 

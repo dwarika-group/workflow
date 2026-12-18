@@ -54,6 +54,12 @@ export async function findOrderedBroadcastIds(
     return rows.map(({ id }) => id);
 }
 
+export const findScheduledBroadcasts = (): Promise<BroadcastRow[]> =>
+    prisma.broadcastMessage.findMany({
+        where: { OR: [{ executed_at: null }, { frequency: { not: null }, scheduled_at: { not: null } }] },
+        select: LIST_SELECT,
+    });
+
 export const findByIds = (ids: string[]): Promise<BroadcastRow[]> =>
     prisma.broadcastMessage.findMany({ where: { id: { in: ids } }, select: LIST_SELECT });
 

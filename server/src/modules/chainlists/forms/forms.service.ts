@@ -41,10 +41,7 @@ const readCards = async (idsKey: string, page: number, rebuild: () => Promise<Fo
         idsKey,
         itemKey: FORMS_ITEM_KEY,
         page,
-        rebuild: async () => {
-            const rows = await rebuild();
-            return { ids: rows.map(({ id }) => id), rows };
-        },
+        rebuild,
         fetchMissing: loadCardsByIds,
         shape: (card) => card,
     });

@@ -8,7 +8,7 @@ import { createScope, createEmployee } from '../fixtures';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const queued = () => scanKeys('notifications:*');
+const queued = () => scanKeys('v1:notifications:*');
 
 let scope = createScope();
 
@@ -184,7 +184,7 @@ describe('an OTP request', () => {
 
         const { expiresAt } = await issueOtp(phone);
 
-        const [urgentKey] = await scanKeys('notifications:phone:urgent:*');
+        const [urgentKey] = await scanKeys('v1:notifications:phone:urgent:*');
         expect(await redis.ttl(urgentKey!)).toBeGreaterThan(0);
         expect(await redis.ttl(urgentKey!)).toBeLessThanOrEqual(expiresAt - Math.floor(Date.now() / 1000));
         const sent: string[] = [];

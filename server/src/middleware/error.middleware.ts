@@ -74,7 +74,8 @@ const UNEXPECTED_ERROR: ErrorReply = { code: 500, message: 'Unexpected server er
 
 const PRISMA_ERRORS: Record<string, ErrorReply> = {
     P2002: { code: 409, message: 'Record already exists.' },
-    P2025: { code: 404, message: 'Record could not be found.' },
+    P2003: { code: 409, message: 'Linked record no longer exists.' },
+    P2025: { code: 409, message: 'Record no longer exists.' },
 };
 
 const REQUEST_ERRORS: Record<string, string> = {

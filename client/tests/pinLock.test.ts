@@ -221,7 +221,7 @@ beforeEach(() => {
         .mockReset()
         .mockResolvedValue({ verification: 'single-use-proof', expires_at: timestamp / 1000 + 300 });
     fake.reset.mockReset().mockResolvedValue({ metadata: nextMetadata, message: 'PIN changed successfully.' });
-    fake.remove.mockReset().mockResolvedValue('PIN removed successfully.');
+    fake.remove.mockReset().mockResolvedValue(undefined);
     fake.interaction.mockReset();
     fake.undo.mockReset().mockResolvedValue(true);
 });
@@ -242,9 +242,9 @@ describe('PIN unlock receipts', () => {
         expect(hasPinUnlock({}, 'self', receipt, timestamp)).toBe(false);
     });
 
-    it('reads an unlock receipt saved before locked_at was renamed', () => {
+    it('treats an unlock receipt saved before locked_at was renamed as locked', () => {
         const { locked_at, ...saved } = receipt;
-        expect(readPinReceipt(JSON.stringify({ ...saved, pin_updated_at: locked_at }))).toEqual(receipt);
+        expect(readPinReceipt(JSON.stringify({ ...saved, pin_updated_at: locked_at }))).toBeNull();
     });
 
     it.each(['', '{}', 'null', '1234', '[]', '{"employee_id":"self"}', '{"entered_at":-1}'])(
@@ -588,7 +588,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(await view.dialog!.onVerify!('0007', '0007')).toBe(true);
         view = render();
         expect(fake.reset).toHaveBeenCalledExactlyOnceWith('0007', '0007', 'single-use-proof');
-        expect(fake.enqueue).toHaveBeenCalledExactlyOnceWith({ message: 'PIN set up successfully.', immediate: true });
+        expect(fake.enqueue).not.toHaveBeenCalled();
         expect(view.context.enabled).toBe(true);
         expect(view.context.locked).toBe(false);
     });
@@ -644,7 +644,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(fake.verifyOtp).toHaveBeenCalledExactlyOnceWith('REMOVE', '4321');
         expect(fake.remove).toHaveBeenCalledExactlyOnceWith('single-use-proof');
-        expect(fake.enqueue).toHaveBeenCalledExactlyOnceWith({ message: 'PIN removed successfully.', immediate: true });
+        expect(fake.enqueue).not.toHaveBeenCalled();
         expect(view.context.enabled).toBe(false);
         expect(view.context.locked).toBe(false);
         expect(fake.values.has('auth:pinUnlock')).toBe(false);

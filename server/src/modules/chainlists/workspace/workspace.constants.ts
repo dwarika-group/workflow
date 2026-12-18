@@ -11,6 +11,9 @@ export const WORKSPACE_SEARCH_KEY = (employeeId: string, order: string, terms: r
 export const WORKSPACE_ITEM_KEY = (taskId: string, employeeId: string): string =>
     `v1:chainlists:workspace:item:${taskId}:${employeeId}`;
 
+export const WORKSPACE_PATTERN = 'v1:chainlists:workspace:*';
+export const WORKSPACE_SEARCHES_PATTERN = 'v1:chainlists:workspace:search:*';
+
 export { REDIS_TTL, PAGE_SIZE };
 
 export const WORKSPACE_TASK_SELECT = {

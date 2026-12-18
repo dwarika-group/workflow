@@ -1,11 +1,24 @@
 import { PAGE_SIZE } from 'config/cache.config';
-import { dropCached, dropCachedPattern } from 'util/cacheBuild.util';
+import { dropCachedPattern } from 'util/cacheBuild.util';
+import { dropCachedItems } from 'util/cacheItems.util';
 import { searchKeywords } from 'util/searchMatch';
 import { cacheAsideList, paginateRows } from 'util/list.util';
 import { sortPipelineNames } from 'util/pipelineSearch';
-import { encodeSearchCacheTerm } from 'util/search.util';
 
-export type PipelineOrder = 'NEWEST' | 'OLDEST';
+import {
+    PIPELINE_ITEM_KEY,
+    PIPELINE_ITEMS_PATTERN,
+    PIPELINE_LIST_KEY,
+    PIPELINE_OPTIONS_KEY,
+    PIPELINE_SEARCH_KEY,
+    PIPELINE_SEARCHES_PATTERN,
+    PIPELINE_SUBMODULE_PATTERN,
+    PIPELINES_SEARCH_PATTERN,
+    type PipelineOrder,
+    type PipelineSubmodule,
+} from './pipelines.constants';
+
+export type { PipelineOrder, PipelineSubmodule };
 
 type Row = { id: string; name: string; created_at: string | Date };
 
@@ -20,32 +33,6 @@ export function sortPipelineRows<T extends Row>(rows: readonly T[], order: Pipel
 
 export const paginatePipelineRows = <T extends Row>(rows: T[], page: number, order: PipelineOrder, byName = false) =>
     paginateRows(byName ? sortPipelineNames(rows, order) : sortPipelineRows(rows, order), page, (row) => row);
-
-export type PipelineSubmodule = 'blueprints' | 'projects' | 'repeating';
-
-const accessScope = (isWrite: boolean, employeeId: string | null) => (isWrite ? 'write' : `read:${employeeId}`);
-
-export const PIPELINE_ITEM_KEY = (submodule: PipelineSubmodule, id: string): string =>
-    `v1:pipelines:${submodule}:item:${id}`;
-
-export const PIPELINE_LIST_KEY = (
-    submodule: PipelineSubmodule,
-    isWrite: boolean,
-    employeeId: string | null,
-    order: PipelineOrder,
-): string => `v1:pipelines:${submodule}:list:${accessScope(isWrite, employeeId)}:${order}`;
-
-export const PIPELINE_OPTIONS_KEY = (submodule: PipelineSubmodule, isWrite: boolean, employeeId: string | null) =>
-    `v1:pipelines:${submodule}:options:${accessScope(isWrite, employeeId)}`;
-
-export const PIPELINE_SEARCH_KEY = (
-    submodule: PipelineSubmodule,
-    isWrite: boolean,
-    employeeId: string | null,
-    order: PipelineOrder,
-    terms: readonly string[],
-): string =>
-    `v1:pipelines:${submodule}:search:${accessScope(isWrite, employeeId)}:${order}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
 
 type PipelineSource<T extends Row> = {
     submodule: PipelineSubmodule;
@@ -68,10 +55,7 @@ export const loadPipelinePage = <T extends Row>(
         itemKey: (id) => PIPELINE_ITEM_KEY(source.submodule, id),
         page,
         pageSize,
-        rebuild: async () => {
-            const rows = await rebuild();
-            return { ids: rows.map(({ id }) => id), rows };
-        },
+        rebuild,
         fetchMissing: source.loadByIds,
         shape: (row) => row,
     });
@@ -138,14 +122,16 @@ export type PipelineListQuery = {
 
 const dropPipelineLists = async (submodule: PipelineSubmodule): Promise<void> => {
     await Promise.all(
-        ['list', 'options', 'search'].map((route) => dropCachedPattern(`v1:pipelines:${submodule}:${route}:*`)),
+        (['list', 'options', 'search'] as const).map((kind) =>
+            dropCachedPattern(PIPELINE_SUBMODULE_PATTERN(submodule, kind)),
+        ),
     );
 };
 
 export const invalidatePipelineItems = (submodule: PipelineSubmodule, ids?: readonly string[]): Promise<void> =>
     ids
-        ? dropCached(ids.map((id) => PIPELINE_ITEM_KEY(submodule, id)))
-        : dropCachedPattern(`v1:pipelines:${submodule}:item:*`);
+        ? dropCachedItems((id) => PIPELINE_ITEM_KEY(submodule, id), ids)
+        : dropCachedPattern(PIPELINE_ITEMS_PATTERN(submodule));
 
 export const invalidatePipelineCaches = async (
     submodule: PipelineSubmodule,
@@ -155,6 +141,6 @@ export const invalidatePipelineCaches = async (
 };
 
 export const invalidatePipelineSearchesOf = (submodule: PipelineSubmodule): Promise<void> =>
-    dropCachedPattern(`v1:pipelines:${submodule}:search:*`);
+    dropCachedPattern(PIPELINE_SEARCHES_PATTERN(submodule));
 
-export const invalidatePipelineSearches = (): Promise<void> => dropCachedPattern('v1:pipelines:*:search:*');
+export const invalidatePipelineSearches = (): Promise<void> => dropCachedPattern(PIPELINES_SEARCH_PATTERN);

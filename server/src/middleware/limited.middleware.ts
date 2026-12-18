@@ -13,7 +13,7 @@ export const limited = rateLimit({
     validate: false,
     store: new RedisStore({
         sendCommand: async (...args: string[]) => redis.call(...(args as [string, ...string[]])) as never,
-        prefix: 'req:limit:5m:',
+        prefix: 'v1:requests:limit:',
     }),
     windowMs: WINDOW_MS,
     limit: MAX_REQUESTS,
@@ -25,8 +25,6 @@ export const limited = rateLimit({
         const resetAt = rateLimitInfo?.resetTime
             ? Math.floor(rateLimitInfo.resetTime.getTime() / 1000)
             : Math.floor((Date.now() + WINDOW_MS) / 1000);
-
-        res.set('X-RateLimit-Reset', String(resetAt));
 
         return sendError(res)
             .message('You have made too many requests recently.')

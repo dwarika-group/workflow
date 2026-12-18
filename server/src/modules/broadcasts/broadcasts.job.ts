@@ -1,11 +1,12 @@
 import { prisma } from 'config/database.config';
-import { readCached } from 'util/cacheBuild.util';
+import { cacheAsideItems } from 'util/list.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { emitBroadcastEvent } from './broadcasts.socket';
 import logger from 'util/logger.util';
 import { JOB_RETRY_MS, scheduleByDeadline } from 'job/manager.job';
-import { BROADCASTS_SCHEDULE_KEY, LIST_SELECT } from './broadcasts.constants';
+import { BROADCAST_ITEM_KEY, BROADCASTS_SCHEDULE_KEY, LIST_SELECT } from './broadcasts.constants';
+import { findByIds, findScheduledBroadcasts } from './broadcasts.model';
 import { getNextRepeatAt } from './broadcasts.schedule';
 import { markBroadcastChanged } from './broadcasts.service';
 import { invalidateBroadcastSchedule } from './broadcasts.cache';
@@ -34,23 +35,14 @@ const DUE_SELECT = {
 };
 
 const loadBroadcastSchedule = () =>
-    readCached(
-        BROADCASTS_SCHEDULE_KEY,
-        async () => {
-            const rows = await prisma.broadcastMessage.findMany({
-                where: {
-                    OR: [{ executed_at: null }, { frequency: { not: null }, scheduled_at: { not: null } }],
-                },
-                select: { id: true, scheduled_at: true, executed_at: true, frequency: true },
-            });
-            return rows.map((row) => ({
-                ...row,
-                scheduled_at: row.scheduled_at?.toISOString() ?? null,
-                executed_at: row.executed_at?.toISOString() ?? null,
-            }));
-        },
-        SCHEDULE_TTL,
-    );
+    cacheAsideItems({
+        idsKey: BROADCASTS_SCHEDULE_KEY,
+        itemKey: BROADCAST_ITEM_KEY,
+        ttl: SCHEDULE_TTL,
+        rebuild: findScheduledBroadcasts,
+        fetchMissing: findByIds,
+        shape: shapeBroadcast,
+    });
 
 const dispatchDue = async (): Promise<number> => {
     const now = new Date();
@@ -58,10 +50,10 @@ const dispatchDue = async (): Promise<number> => {
     let nextAt = Infinity;
 
     for (const entry of schedule) {
-        const planned = entry.scheduled_at ? new Date(entry.scheduled_at) : null;
-        const executed = entry.executed_at ? new Date(entry.executed_at) : null;
-        const occurrence =
-            executed && planned && entry.frequency ? getNextRepeatAt(planned, entry.frequency, executed) : planned;
+        const { scheduled_at, executed_at, frequency = null } = entry.broadcast;
+        const planned = scheduled_at ? new Date(scheduled_at) : null;
+        const executed = executed_at ? new Date(executed_at) : null;
+        const occurrence = executed && planned && frequency ? getNextRepeatAt(planned, frequency, executed) : planned;
 
         if (occurrence && occurrence > now) {
             nextAt = Math.min(nextAt, occurrence.getTime());
@@ -70,7 +62,7 @@ const dispatchDue = async (): Promise<number> => {
 
         try {
             const broadcast = await prisma.broadcastMessage.findFirst({
-                where: { id: entry.id, executed_at: executed, scheduled_at: planned, frequency: entry.frequency },
+                where: { id: entry.id, executed_at: executed, scheduled_at: planned, frequency },
                 select: DUE_SELECT,
             });
             if (!broadcast) {

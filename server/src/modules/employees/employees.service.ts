@@ -2,8 +2,7 @@ import { invalidatePerformanceSearches } from 'modules/performance/performance.c
 import { pinStatus } from 'modules/authenticate/pin/pin.service';
 import { buildYearWhere, searchKeywords } from 'util/search.util';
 import { invalidateChainlistPeopleSearches } from 'modules/chainlists/chainlists.cache';
-import { redisRecord } from 'config/redisRecord.config';
-import { Prisma, type EmployeeMemberType } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { MODULES, type AuthUser, type ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
 import { dropCached, dropCachedPattern, readCached } from 'util/cacheBuild.util';
@@ -14,7 +13,6 @@ import {
     EMPLOYEES_LIST_PATTERN,
     EMPLOYEE_ITEM_KEY,
     EMPLOYEE_DETAIL_KEY,
-    REDIS_TTL,
     PAGE_SIZE,
     EMPLOYEES_SEARCH_KEY,
 } from './employees.constants';
@@ -157,12 +155,7 @@ export const listEmployees = async (page: number = 1, year?: number) => {
         idsKey: EMPLOYEES_LIST_KEY(year),
         itemKey: EMPLOYEE_ITEM_KEY,
         page,
-        pageSize: PAGE_SIZE,
-        ttl: REDIS_TTL,
-        rebuild: async () => {
-            const rows = await findAllForList(buildYearWhere(year));
-            return { ids: rows.map((e) => e.id), rows };
-        },
+        rebuild: () => findAllForList(buildYearWhere(year)),
         fetchMissing: findRegistryByIds,
         shape: shapeListEmployee,
     });
@@ -525,11 +518,9 @@ export const searchEmployees = async (
             itemKey: EMPLOYEE_ITEM_KEY,
             page: currentPage,
             pageSize,
-            ttl: REDIS_TTL,
             rebuild: async () => {
                 const all = await (candidates ??= findForSearch(where, order));
-                const rows = keywords ? all.filter((employee) => matchesEmployeeSearch(employee, keywords)) : all;
-                return { ids: rows.map(({ id }) => id), rows };
+                return keywords ? all.filter((employee) => matchesEmployeeSearch(employee, keywords)) : all;
             },
             fetchMissing: findRegistryByIds,
             shape: shapeListEmployee,

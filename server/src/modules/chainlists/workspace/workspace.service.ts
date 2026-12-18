@@ -4,13 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { emitWorkspaceTaskEvent } from 'modules/chainlists/chainlists.socket';
 import logger from 'util/logger.util';
-import {
-    REDIS_TTL,
-    PAGE_SIZE,
-    WORKSPACE_ITEM_KEY,
-    WORKSPACE_LIST_KEY,
-    WORKSPACE_SEARCH_KEY,
-} from './workspace.constants';
+import { WORKSPACE_ITEM_KEY, WORKSPACE_LIST_KEY, WORKSPACE_SEARCH_KEY } from './workspace.constants';
 import { readStepSettings } from 'util/settings.util';
 import type { WorkspaceTasksResult } from './workspace.types';
 import { findChooseDoerCandidates, findWorkspaceTasksForEmployee, findWorkspaceTasksByIds } from './workspace.model';
@@ -20,7 +14,6 @@ import {
     findEmployeeStepDoerSet,
 } from 'modules/chainlists/timeline/timeline.model';
 import { wasPreviousStepContinued } from 'modules/chainlists/timeline/timeline.service';
-import type { TaskAttachment } from 'modules/chainlists/timeline/timeline.types';
 import { shapeWorkspaceTask } from './workspace.view';
 
 const findChooseDoerTaskIds = async (
@@ -111,12 +104,7 @@ export const fetchWorkspaceTasks = async (
         idsKey: WORKSPACE_LIST_KEY(employeeId, order),
         itemKey: (id) => WORKSPACE_ITEM_KEY(id, employeeId),
         page,
-        pageSize: PAGE_SIZE,
-        ttl: REDIS_TTL,
-        rebuild: async () => {
-            const allRows = await findWorkspaceRows(employeeId, order, false);
-            return { ids: allRows.map((r) => r.id), rows: allRows };
-        },
+        rebuild: () => findWorkspaceRows(employeeId, order, false),
         fetchMissing: (ids) => fetchScopedWorkspaceTasks(employeeId, ids),
         shape: (row) => ({ ...shapeWorkspaceTask(row), ...(row.can_choose_doer && { can_choose_doer: true }) }),
     });
@@ -136,8 +124,6 @@ export const queryWorkspaceTasks = async (
         idsKey: WORKSPACE_SEARCH_KEY(employeeId, order, term),
         itemKey: (id) => WORKSPACE_ITEM_KEY(id, employeeId),
         page,
-        pageSize: PAGE_SIZE,
-        ttl: REDIS_TTL,
         rebuild: async () => {
             const rows = await findWorkspaceRows(employeeId, order, true);
             const matched = await findWorkspaceSearchIds(

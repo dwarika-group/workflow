@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createEntityCache } from 'services/entityCache';
-import { getRecord, putRecord } from 'services/indexedDb';
+import { getAllRecords, getRecord, putRecord } from 'services/indexedDb';
 import { getCachedDevices, reconcileCachedDevices } from 'features/attendance/devices/Device.cache';
-import { cacheDisputes, getCachedDisputes } from 'features/performance/disputes/Disputes.cache';
+import { DISPUTES_STORE, scopedDisputes, storeDisputes } from 'features/performance/disputes/Disputes.cache';
+import type { StoredDispute } from 'features/performance/disputes/Disputes.cache';
 import type { IndexedDbStore } from 'services/indexedDb';
 
 const STORE: IndexedDbStore = 'DataEmployees';
@@ -92,11 +93,33 @@ it('reconciles attendance picker options and clears Wi-Fi credentials from earli
     });
 });
 
-it('keeps cached Disputes scoped to their account and report range', async () => {
+it('stores Disputes per employee and shows only the report range', async () => {
     const owner = 'owner-disputes';
-    const key = 'employee:DAILY:2026-12-04';
-    await cacheDisputes(owner, key, []);
-    expect(await getCachedDisputes(owner, key)).toEqual([]);
-    expect(await getCachedDisputes('another-owner', key)).toBeUndefined();
-    expect(await getCachedDisputes(owner, 'employee:DAILY:2026-12-03')).toBeUndefined();
+    const dispute = (id: string, planned_at: string) => ({
+        id,
+        doer_id: 'doer',
+        name: id,
+        serial_number: null,
+        step_number: null,
+        source: 'Checklists/Unplanned',
+        planned_at,
+        status: 'PENDING' as const,
+    });
+    const week = { employeeId: 'employee', from: '2026-12-01', to: '2026-12-07' };
+    await storeDisputes(
+        owner,
+        week,
+        [dispute('early', '2026-12-02T00:00:00.000Z'), dispute('late', '2026-12-06T00:00:00.000Z')],
+        true,
+    );
+    await storeDisputes(owner, { ...week, employeeId: 'other' }, [dispute('early', '2026-12-02T00:00:00.000Z')], true);
+    const records = await getAllRecords<StoredDispute>(owner, DISPUTES_STORE);
+    expect(scopedDisputes(records, week, 'NEWEST').map(({ id }) => id)).toEqual(['late', 'early']);
+    expect(scopedDisputes(records, { ...week, to: '2026-12-03' }, 'NEWEST').map(({ id }) => id)).toEqual(['early']);
+
+    await storeDisputes(owner, { ...week, to: '2026-12-03' }, [], true);
+    const kept = await getAllRecords<StoredDispute>(owner, DISPUTES_STORE);
+    expect(scopedDisputes(kept, week, 'OLDEST').map(({ id }) => id)).toEqual(['late']);
+    expect(scopedDisputes(kept, { ...week, employeeId: 'other' }, 'OLDEST').map(({ id }) => id)).toEqual(['early']);
+    expect(await getAllRecords('another-owner', DISPUTES_STORE)).toEqual([]);
 });

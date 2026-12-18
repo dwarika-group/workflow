@@ -7,7 +7,7 @@ import {
     searchDiscredits,
     modifyDiscredit,
 } from 'modules/performance/discredits/discredits.service';
-import { invalidateDisputes, listDisputes } from 'modules/performance/disputes/disputes.service';
+import { invalidateDisputes, listDisputes, searchDisputes } from 'modules/performance/disputes/disputes.service';
 import { createEmployee, createScope } from '../fixtures';
 
 it('shares phrase parsing, searches names and dates, and sorts and paginates both Performance lists', async () => {
@@ -44,14 +44,14 @@ it('shares phrase parsing, searches names and dates, and sorts and paginates bot
         if (PAGE_SIZE === 2)
             expect((await listDiscredits(deductee.id, 2, 'OLDEST')).discredits[0]?.note).toBe(labels[2]);
         expect(
-            (await searchDiscredits(deductee.id, '"john doe" monday March 2031 "night shift"')).discredits,
+            (await searchDiscredits(deductee.id, '"john doe" monday March 2031 "night shift"', 1, 'NEWEST')).discredits,
         ).toHaveLength(Math.min(3, PAGE_SIZE));
-        expect((await searchDiscredits(deductee.id, 'unknown "night shift')).discredits).toHaveLength(
+        expect((await searchDiscredits(deductee.id, 'unknown "night shift', 1, 'NEWEST')).discredits).toHaveLength(
             Math.min(2, PAGE_SIZE),
         );
-        expect((await searchDiscredits(deductee.id, '""')).discredits).toHaveLength(0);
+        expect((await searchDiscredits(deductee.id, '""', 1, 'NEWEST')).discredits).toHaveLength(0);
         await modifyDiscredit(credits[0]!.id, { note: 'Day delivery changed', points: -5 });
-        expect((await searchDiscredits(deductee.id, '"night shift complete"')).discredits).toHaveLength(0);
+        expect((await searchDiscredits(deductee.id, '"night shift complete"', 1, 'NEWEST')).discredits).toHaveLength(0);
 
         const disputes = await listDisputes(deductee.id, start, end, 1, 'OLDEST');
         expect(disputes.disputes[0]).toMatchObject({
@@ -64,10 +64,10 @@ it('shares phrase parsing, searches names and dates, and sorts and paginates bot
             expect((await listDisputes(deductee.id, start, end, 2, 'OLDEST')).disputes[0]?.name).toBe(labels[2]);
         expect(
             (
-                await listDisputes(deductee.id, start, end, 1, 'NEWEST', '"john doe" March 2031 "night shift"')
+                await searchDisputes(deductee.id, start, end, '"john doe" March 2031 "night shift"', 1, 'NEWEST')
             ).disputes.map(({ name }) => name),
         ).toEqual([...labels].reverse().slice(0, PAGE_SIZE));
-        expect((await listDisputes(deductee.id, start, end, 1, 'OLDEST', '""')).disputes).toEqual([]);
+        expect((await searchDisputes(deductee.id, start, end, '""', 1, 'OLDEST')).disputes).toEqual([]);
     } finally {
         await prisma.performanceDiscredit.deleteMany({ where: { deductee_id: deductee.id } });
         await prisma.checklistTask.deleteMany({ where: { assigner_id: deductee.id } });

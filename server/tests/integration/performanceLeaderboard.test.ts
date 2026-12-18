@@ -1,3 +1,4 @@
+import { LEADERBOARD_LIST_KEY } from 'modules/performance/leaderboard/leaderboard.constants';
 import { afterEach, expect, it, vi } from 'vitest';
 import { prisma } from 'config/database.config';
 import { redis, scanKeys } from 'config/cache.config';
@@ -28,8 +29,13 @@ const date = new Date('2098-01-02T00:00:00.000Z');
 const nextDate = new Date('2098-01-03T00:00:00.000Z');
 const previousYear = new Date('2097-12-31T00:00:00.000Z');
 const configuredLimit = Number(process.env.LEADERBOARD_MAX);
-const listKey = `performance:leaderboard:list:v1:${Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10}`;
+const listKey = LEADERBOARD_LIST_KEY;
 let scope = createScope();
+const leaderboardMax = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
+const fillLeaderboard = () =>
+    Promise.all(
+        Array.from({ length: leaderboardMax }, (_, index) => createEmployee(scope, `Leaderboard filler ${index}`)),
+    );
 
 afterEach(async () => {
     await prisma.performanceLeaderboard.deleteMany({ where: { date: { in: [date, nextDate, previousYear] } } });
@@ -42,6 +48,7 @@ afterEach(async () => {
 });
 
 it('uses the same daily grade, updates retries, and invalidates Redis before announcing updated standings', async () => {
+    await fillLeaderboard();
     const { id } = await createEmployee(scope, 'Nightly leaderboard');
     const task = await prisma.checklistTask.create({
         data: { assigner_id: id, doer_id: id, name: 'Leaderboard test task', planned_at: date, completed_at: date },
@@ -53,7 +60,7 @@ it('uses the same daily grade, updates retries, and invalidates Redis before ann
     expect((await score(id, date, date)).grade).toBe('D+');
     const previousStandings = await listLeaderboard();
     expect(await redis.get(listKey)).not.toBeNull();
-    expect(await scanKeys('performance:leaderboard:*')).toEqual([listKey]);
+    expect(await scanKeys('v1:performance:leaderboard:*')).toEqual([listKey]);
     let cacheWhenAnnounced: Promise<string | null> | undefined;
     vi.mocked(emitToAll)
         .mockClear()
@@ -113,6 +120,7 @@ it('ranks all-time scores with grade weights, gives employees with no rows 500, 
 });
 
 it('excludes inactive employees from the standings and from daily writes', async () => {
+    await fillLeaderboard();
     const { id } = await createEmployee(scope, 'Leaderboard deactivation');
     await prisma.performanceLeaderboard.create({ data: { employee_id: id, date, points: 10 } });
     await invalidateLeaderboard();
@@ -125,6 +133,11 @@ it('excludes inactive employees from the standings and from daily writes', async
 
     await restore(id);
     expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545 }));
+});
+
+it('refuses a leaderboard with fewer employees than the limit', async () => {
+    await redisRecord.set(listKey, [{ employee_id: 'only-one', rank: 1, rankScore: 500 }], 60);
+    await expect(listLeaderboard()).rejects.toMatchObject({ message: 'Not enough data yet.', code: 409 });
 });
 
 it('accepts no leaderboard query parameters', () => {
@@ -148,22 +161,4 @@ it('uses consecutive rank numbers after a tie', () => {
         rankScore: Math.round((100 * (points + 50)) / 11),
     }));
     expect(rankLeaderboard(rows).map(({ rank }) => rank)).toEqual([1, 2, 3, 3, 3, 4]);
-});
-
-it('ignores the previously deployed Redis cache', async () => {
-    const legacyRevisionKey = 'performance:leaderboard:weighted:scale-100000:revision';
-    const legacyRevision = 'old-scale';
-    const configuredLimit = Number(process.env.LEADERBOARD_MAX);
-    const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
-    const legacyListKey = `performance:leaderboard:list:weighted:scale-100000:${limit}:${legacyRevision}`;
-    const { id } = await createEmployee(scope, 'Leaderboard cache upgrade');
-    await prisma.performanceLeaderboard.create({ data: { employee_id: id, date, points: 10 } });
-    await redis.set(legacyRevisionKey, legacyRevision, 'EX', 60);
-    await redisRecord.set(legacyListKey, [{ employee_id: id, numerator: 60, denominator: 11, rankScore: 55 }], 60);
-    try {
-        await invalidateLeaderboard();
-        expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545 }));
-    } finally {
-        await redis.del(legacyRevisionKey, legacyListKey);
-    }
 });

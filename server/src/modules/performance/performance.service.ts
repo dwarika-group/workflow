@@ -28,7 +28,7 @@ export const score = async (employeeId: string, fromDate: Date, toDate: Date) =>
     const firstDay = toZonedUTCDay(fromDate, PERFORMANCE_TIME_ZONE);
     const lastDay = toZonedUTCDay(toDate, PERFORMANCE_TIME_ZONE);
     const days = (lastDay.getTime() - firstDay.getTime()) / DAY_MS + 1;
-    if (days < 1) throw err('The end date must be on or after the start date.', 422);
+    if (days < 1) throw err('End date is before start.', 422);
 
     const start = fromZonedWallClock(firstDay, PERFORMANCE_TIME_ZONE);
     const end = new Date(fromZonedWallClock(new Date(lastDay.getTime() + DAY_MS), PERFORMANCE_TIME_ZONE).getTime() - 1);

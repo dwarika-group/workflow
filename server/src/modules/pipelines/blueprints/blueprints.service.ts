@@ -1,4 +1,4 @@
-import { invalidateAllDisputes } from 'modules/performance/performance.list';
+import { invalidateAllDisputes } from 'modules/performance/performance.cache';
 import { canReadPipelineRecord } from '../pipelines.access';
 import { shapeProjectsWithForms } from 'modules/pipelines/projects/formSettings.service';
 import {

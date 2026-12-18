@@ -8,6 +8,7 @@ export interface LeaderboardEntry {
 
 export async function listLeaderboard(): Promise<LeaderboardEntry[]> {
     const response = await apiCall<LeaderboardEntry[]>(ApiEndpoint.performance.listLeaderboard);
+    if (response.httpStatus === 409) return [];
     if (!response.success || !response.data) throwOnFailure(response, 'Failed to load leaderboard');
-    return response.data.map(({ employee_id, rank, rankScore }) => ({ employee_id, rank, rankScore }));
+    return response.data;
 }

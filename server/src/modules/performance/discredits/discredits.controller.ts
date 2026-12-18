@@ -11,20 +11,24 @@ import {
     withdrawDiscredit,
 } from './discredits.service';
 
-export const list = async (req: Request, res: Response) => {
+const targetDeductee = (req: Request): string => {
     const { deductee_id } = req.params as unknown as DeducteeParam;
-    const targetId = req.isWrite ? deductee_id : req.user!.id;
+    if (!req.isWrite && deductee_id !== req.user!.id) throw err('Only your own performance allowed.', 403);
+    return deductee_id;
+};
+
+export const list = async (req: Request, res: Response) => {
     const { page, order } = req.query as unknown as ListQuery;
-    const result = await listDiscredits(targetId, page, order);
-    return sendSuccess(res).data(result).send();
+    return sendSuccess(res)
+        .data(await listDiscredits(targetDeductee(req), page, order))
+        .send();
 };
 
 export const search = async (req: Request, res: Response) => {
-    const { deductee_id } = req.params as unknown as DeducteeParam;
-    const targetId = req.isWrite ? deductee_id : req.user!.id;
     const { q, page, order } = req.query as unknown as SearchQuery;
-    const result = await searchDiscredits(targetId, q, page, order);
-    return sendSuccess(res).data(result).send();
+    return sendSuccess(res)
+        .data(await searchDiscredits(targetDeductee(req), q, page, order))
+        .send();
 };
 
 export const create = async (req: Request, res: Response) => {
@@ -58,7 +62,12 @@ export const modify = async (req: Request, res: Response) => {
 
 export const withdraw = async (req: Request, res: Response) => {
     const { discredit_id } = req.params as unknown as DiscreditParam;
-    const { deductee_id } = await withdrawDiscredit(discredit_id);
-    await emitPerformanceEvent(deductee_id, 'performance:discredit:withdraw', { id: discredit_id, deductee_id });
-    return sendSuccess(res).message('Discredit entry withdrawn.').send();
+    const discredit = await withdrawDiscredit(discredit_id);
+    if (discredit) {
+        await emitPerformanceEvent(discredit.deductee_id, 'performance:discredit:withdraw', {
+            id: discredit_id,
+            deductee_id: discredit.deductee_id,
+        });
+    }
+    return res.status(204).end();
 };

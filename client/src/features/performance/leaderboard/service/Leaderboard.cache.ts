@@ -1,33 +1,30 @@
-import { clearStore, getRecord, putRecord } from 'services/indexedDb';
+import { clearStore, reconcileRecords, updateStoredList } from 'services/indexedDb';
+import type { IndexedDbStore } from 'services/indexedDb';
 import type { LeaderboardEntry } from './LeaderboardService';
 
-const LEADERBOARD_CACHE_ID = 'smoothed:all-time:scale-100000';
+export const LEADERBOARD_STORE: IndexedDbStore = 'ListPerformanceLeaderboard';
 
-const STORE = 'DataPerformanceLeaderboard';
-let cacheMutation = Promise.resolve();
-
-interface LeaderboardRecord {
+export interface StoredLeaderboardEntry extends LeaderboardEntry {
     id: string;
-    entries: LeaderboardEntry[];
     created_at: number;
     updated_at: number;
 }
 
-export const getCachedLeaderboard = async (ownerId: string) => {
-    await cacheMutation;
-    const record = await getRecord<LeaderboardRecord>(ownerId, STORE, LEADERBOARD_CACHE_ID);
-    if (!record) return;
-    const entries = record.entries.map(({ employee_id, rank, rankScore }) => ({ employee_id, rank, rankScore }));
-    if (record.entries.some((entry) => 'name' in entry || 'avatar_url' in entry || 'designation' in entry)) {
-        await cacheLeaderboard(ownerId, entries);
-    }
-    return entries;
-};
+export const storeLeaderboard = (ownerId: string, entries: LeaderboardEntry[]) =>
+    reconcileRecords<StoredLeaderboardEntry>(
+        ownerId,
+        LEADERBOARD_STORE,
+        entries.map((entry) => ({ ...entry, id: entry.employee_id })),
+    );
 
-export const cacheLeaderboard = (ownerId: string, entries: LeaderboardEntry[]) =>
-    (cacheMutation = cacheMutation.then(() =>
-        putRecord<LeaderboardRecord>(ownerId, STORE, { id: LEADERBOARD_CACHE_ID, entries }),
-    ));
+export const removeLeaderboardEntry = (ownerId: string, employeeId: string) =>
+    updateStoredList<StoredLeaderboardEntry>(ownerId, LEADERBOARD_STORE, (entries) =>
+        entries.filter((entry) => entry.employee_id !== employeeId),
+    );
 
-export const clearLeaderboardCache = (ownerId: string) =>
-    (cacheMutation = cacheMutation.then(() => clearStore(ownerId, STORE)));
+export const clearLeaderboard = (ownerId: string) => clearStore(ownerId, LEADERBOARD_STORE);
+
+export const orderLeaderboard = (entries: readonly LeaderboardEntry[]): LeaderboardEntry[] =>
+    [...entries]
+        .sort((a, b) => a.rank - b.rank || b.rankScore - a.rankScore || a.employee_id.localeCompare(b.employee_id))
+        .map(({ employee_id, rank, rankScore }) => ({ employee_id, rank, rankScore }));

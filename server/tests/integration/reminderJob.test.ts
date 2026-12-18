@@ -175,6 +175,8 @@ describe('three-hour reminder', () => {
             employee.id,
             new Date(Date.now() - 86400000),
             new Date(Date.now() + 86400000),
+            1,
+            'NEWEST',
         );
 
         expect(disputes.map((d) => d.id).sort()).toEqual(

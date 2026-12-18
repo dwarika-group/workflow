@@ -33,6 +33,7 @@ import { shapeAttendance } from './records.view';
 import { findDevicesByIds } from 'modules/attendance/devices/devices.model';
 
 import { ANALYZE_ALL_PATTERN } from 'modules/performance/analyze/analyze.constants';
+import { dropCachedPattern } from 'util/cacheBuild.util';
 import { fetchCachedDeviceBasic } from 'modules/attendance/devices/devices.cache';
 
 const invalidateAnalyze = (employeeId: string): Promise<void> =>
@@ -46,7 +47,7 @@ export const invalidateAllAttendanceCaches = async (): Promise<void> => {
     await Promise.all([
         dropByPattern(ATTENDANCE_RANGE_ALL_PATTERN),
         dropByPattern(ATTENDANCE_SUMMARY_ALL_PATTERN),
-        dropByPattern(ANALYZE_ALL_PATTERN),
+        dropCachedPattern(ANALYZE_ALL_PATTERN),
     ]);
 };
 

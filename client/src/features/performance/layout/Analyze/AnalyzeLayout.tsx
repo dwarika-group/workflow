@@ -58,7 +58,7 @@ export default function AnalyzeLayout() {
             placeholder={
                 tab === 'LEADERBOARD'
                     ? {
-                          show: !leaderboardEntries?.length,
+                          show: !leaderboardEntries.length,
                           vector: <EmptyVector />,
                           title: 'No rankings yet',
                           readModeDescription: 'Top performers will appear here',
@@ -132,7 +132,7 @@ export default function AnalyzeLayout() {
                 </>
             }
         >
-            {tab === 'LEADERBOARD' && leaderboardEntries && <LeaderboardView entries={leaderboardEntries} />}
+            {tab === 'LEADERBOARD' && leaderboardEntries.length > 0 && <LeaderboardView entries={leaderboardEntries} />}
             {tab === 'ANALYZE' && result && employee && (
                 <Box sx={{ px: APP_SPACING }}>
                     <Stack key={reportKey} spacing={APP_SPACING} sx={{ pt: APP_SPACING, pb: `${fabClearancePx}px` }}>

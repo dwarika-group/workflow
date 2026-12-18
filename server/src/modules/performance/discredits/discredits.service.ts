@@ -1,30 +1,66 @@
+import { jitter, REDIS_TTL } from 'config/cache.config';
+import { redisRecord } from 'config/redisRecord.config';
+import { dropCached, dropCachedPattern } from 'util/cacheBuild.util';
 import { err } from 'util/errors.util';
+import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { searchKeywords } from 'util/searchMatch';
-import { invalidatePerformanceList, loadPerformanceList } from 'modules/performance/performance.list';
 import type { CreateItem, ModifyBody, SearchQuery } from './discredits.validation';
 import {
+    DISCREDIT_ITEM_KEY,
+    DISCREDIT_ORDERS,
+    DISCREDITS_EMPLOYEE_SEARCH_PATTERN,
+    DISCREDITS_LIST_KEY,
+    DISCREDITS_SEARCH_KEY,
+} from './discredits.constants';
+import {
     createDiscreditRows,
-    deleteDiscreditRow,
+    deleteDiscreditRows,
+    findDiscreditBasic,
     findDiscredits,
+    findDiscreditsByIds,
     findEmployeesBasic,
     runTransaction,
     updateDiscreditRow,
+    type DiscreditRow,
 } from './discredits.model';
 
-const load = async (deducteeId: string, page: number, order: SearchQuery['order'], terms?: readonly string[]) => {
-    const { items, pagination } = await loadPerformanceList('discredits', deducteeId, null, order, page, terms, () =>
-        terms?.length === 0 ? Promise.resolve([]) : findDiscredits(deducteeId, order, terms),
-    );
+type Order = SearchQuery['order'];
+
+const discreditsPage = async (idsKey: string, page: number, load: () => Promise<DiscreditRow[]>) => {
+    const { items, pagination } = await cacheAsideList<DiscreditRow, DiscreditRow>({
+        idsKey,
+        itemKey: DISCREDIT_ITEM_KEY,
+        page,
+        rebuild: async () => {
+            const rows = await load();
+            return { ids: rows.map(({ id }) => id), rows };
+        },
+        fetchMissing: findDiscreditsByIds,
+        shape: (row) => row,
+    });
     return { discredits: items, pagination };
 };
 
-export const listDiscredits = (deducteeId: string, page = 1, order: SearchQuery['order'] = 'NEWEST') =>
-    load(deducteeId, page, order);
+export const listDiscredits = (deducteeId: string, page: number, order: Order) =>
+    discreditsPage(DISCREDITS_LIST_KEY(deducteeId, order), page, () => findDiscredits(deducteeId, order));
 
-export const searchDiscredits = (deducteeId: string, q: string, page = 1, order: SearchQuery['order'] = 'NEWEST') =>
-    load(deducteeId, page, order, searchKeywords(q));
+export const searchDiscredits = async (deducteeId: string, q: string, page: number, order: Order) => {
+    const terms = searchKeywords(q);
+    if (!terms.length) return { discredits: [], pagination: EMPTY_PAGE };
+    return discreditsPage(DISCREDITS_SEARCH_KEY(deducteeId, order, terms), page, () =>
+        findDiscredits(deducteeId, order, terms),
+    );
+};
 
-const invalidate = (deducteeId: string) => invalidatePerformanceList('discredits', deducteeId);
+const cacheDiscredit = (row: DiscreditRow) => redisRecord.set(DISCREDIT_ITEM_KEY(row.id), row, jitter(REDIS_TTL));
+
+const dropDeducteeSearches = (deducteeId: string) => dropCachedPattern(DISCREDITS_EMPLOYEE_SEARCH_PATTERN(deducteeId));
+
+const dropDeducteeLists = (deducteeId: string) =>
+    Promise.all([
+        dropCached(DISCREDIT_ORDERS.map((order) => DISCREDITS_LIST_KEY(deducteeId, order))),
+        dropDeducteeSearches(deducteeId),
+    ]);
 
 export const createDiscredits = async (items: Omit<CreateItem, 'deductor_id'>[], deductorId: string) => {
     const deducteeIds = [...new Set(items.map(({ deductee_id }) => deductee_id))];
@@ -42,25 +78,25 @@ export const createDiscredits = async (items: Omit<CreateItem, 'deductor_id'>[],
             tx,
         );
     });
-    await Promise.all(deducteeIds.map(invalidate));
+    await Promise.all([...deducteeIds.map(dropDeducteeLists), ...discredits.map(cacheDiscredit)]);
     return discredits;
 };
 
 export const modifyDiscredit = async (id: string, input: ModifyBody) => {
-    const discredit = await updateDiscreditRow(id, input).catch(throwIfMissing);
-    await invalidate(discredit.deductee_id);
+    const discredit = await updateDiscreditRow(id, input).catch((error: unknown) => {
+        if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2025') {
+            throw err('Discredit no longer exists.', 409);
+        }
+        throw error;
+    });
+    await dropCached([DISCREDIT_ITEM_KEY(id)]);
+    await Promise.all([cacheDiscredit(discredit), dropDeducteeSearches(discredit.deductee_id)]);
     return discredit;
 };
 
-export const withdrawDiscredit = async (id: string) => {
-    const discredit = await deleteDiscreditRow(id).catch(throwIfMissing);
-    await invalidate(discredit.deductee_id);
+export const withdrawDiscredit = async (id: string): Promise<{ deductee_id: string } | null> => {
+    const discredit = await findDiscreditBasic(id);
+    if (!discredit || !(await deleteDiscreditRows(id)).count) return null;
+    await Promise.all([dropCached([DISCREDIT_ITEM_KEY(id)]), dropDeducteeLists(discredit.deductee_id)]);
     return discredit;
-};
-
-const throwIfMissing = (error: unknown): never => {
-    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2025') {
-        throw err('Discredit entry not found.', 404);
-    }
-    throw error;
 };

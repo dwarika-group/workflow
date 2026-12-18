@@ -6,7 +6,7 @@ import { createDevice, removeDevice, updateDevice } from 'modules/attendance/dev
 import { DEVICES_LIST_KEY, DEVICES_REVISION_KEY } from 'modules/attendance/devices/devices.constants';
 import { fetchCachedDeviceBasic } from 'modules/attendance/devices/devices.cache';
 import { fetchDevices } from 'modules/attendance/devices/devices.service';
-import { ANALYZE_KEY } from 'modules/performance/analyze/analyze.constants';
+import { ANALYZE_ITEM_KEY } from 'modules/performance/analyze/analyze.constants';
 import type { ShapedDevice } from 'modules/attendance/devices/devices.types';
 
 const emitToAll = vi.hoisted(() => vi.fn());
@@ -52,7 +52,7 @@ it('refreshes the cached device metadata before broadcasting every device change
     expect(cachedDevice).toMatchObject({ name: created.name, timezone: input.timezone });
     expect(cachedDevice).not.toHaveProperty('wifi_password');
 
-    const analyzeKey = ANALYZE_KEY(created.id, '2031-03-01', '2031-03-02', 'employee-revision', revision);
+    const analyzeKey = ANALYZE_ITEM_KEY(created.id, '2031-03-01', '2031-03-02');
     await redis.set(analyzeKey, 'cached report', 'EX', 60);
     const changed = { ...input, name: 'Renamed cached device', timezone: 'UTC', wifi_password: 'test-new-password' };
     await updateDevice({ body: changed, params } as unknown as Request, res);

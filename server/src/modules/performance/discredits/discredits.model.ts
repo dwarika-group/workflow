@@ -19,6 +19,12 @@ export const createDiscreditRows = (
     client: Prisma.TransactionClient,
 ) => client.performanceDiscredit.createManyAndReturn({ data, select: LIST_SELECT });
 
+export const findDiscreditsByIds = (ids: string[]) =>
+    prisma.performanceDiscredit.findMany({ where: { id: { in: ids } }, select: LIST_SELECT });
+
+export const findDiscreditBasic = (id: string) =>
+    prisma.performanceDiscredit.findUnique({ where: { id }, select: { deductee_id: true } });
+
 export const findDiscredits = (deducteeId: string, order: string, terms: readonly string[] = []) => {
     const direction = order === 'OLDEST' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const match = anySearchTermSql(
@@ -50,5 +56,4 @@ export const findDiscredits = (deducteeId: string, order: string, terms: readonl
 export const updateDiscreditRow = (id: string, data: Prisma.PerformanceDiscreditUpdateInput) =>
     prisma.performanceDiscredit.update({ where: { id }, data, select: LIST_SELECT });
 
-export const deleteDiscreditRow = (id: string) =>
-    prisma.performanceDiscredit.delete({ where: { id }, select: LIST_SELECT });
+export const deleteDiscreditRows = (id: string) => prisma.performanceDiscredit.deleteMany({ where: { id } });

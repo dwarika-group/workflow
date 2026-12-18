@@ -1,10 +1,10 @@
-import { jitter, redis, REDIS_TTL } from 'config/cache.config';
-import { redisRecord } from 'config/redisRecord.config';
+import { err } from 'util/errors.util';
+import { dropCached, readCached } from 'util/cacheBuild.util';
 import { findLeaderboard } from './leaderboard.model';
+import { LEADERBOARD_LIST_KEY } from './leaderboard.constants';
 
 const configuredLimit = Number(process.env.LEADERBOARD_MAX);
 const LEADERBOARD_MAX = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
-const LIST_KEY = `performance:leaderboard:list:v1:${LEADERBOARD_MAX}`;
 
 export const rankLeaderboard = (rows: Awaited<ReturnType<typeof findLeaderboard>>) => {
     let rank = 0;
@@ -20,28 +20,12 @@ export const rankLeaderboard = (rows: Awaited<ReturnType<typeof findLeaderboard>
     });
 };
 
-type LeaderboardList = ReturnType<typeof rankLeaderboard>;
+export const invalidateLeaderboard = (): Promise<void> => dropCached([LEADERBOARD_LIST_KEY]);
 
-let building: Promise<LeaderboardList> | null = null;
-
-export const invalidateLeaderboard = async () => {
-    await redis.del(LIST_KEY);
-    if (!building) return;
-    await building.catch(() => {});
-    await redis.del(LIST_KEY);
-};
-export const invalidateLeaderboardEmployees = invalidateLeaderboard;
-
-export const listLeaderboard = async (): Promise<LeaderboardList> => {
-    const cached = await redisRecord.get(LIST_KEY);
-    if (cached) return JSON.parse(cached) as LeaderboardList;
-
-    building ??= (async () => {
-        const list = rankLeaderboard(await findLeaderboard(LEADERBOARD_MAX));
-        await redisRecord.set(LIST_KEY, list, jitter(REDIS_TTL));
-        return list;
-    })().finally(() => {
-        building = null;
-    });
-    return building;
+export const listLeaderboard = async () => {
+    const entries = await readCached(LEADERBOARD_LIST_KEY, async () =>
+        rankLeaderboard(await findLeaderboard(LEADERBOARD_MAX)),
+    );
+    if (entries.length < LEADERBOARD_MAX) throw err('Not enough data yet.', 409);
+    return entries;
 };

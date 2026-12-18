@@ -17,9 +17,6 @@ export type IndexedDbStore =
     | 'DataAttendanceRecords'
     | 'DataAttendanceDevices'
     | 'DataPerformanceAnalyze'
-    | 'DataPerformanceLeaderboard'
-    | 'DataPerformanceDisputes'
-    | 'DataPerformanceDiscredits'
     | 'ListChecklistUnplanned'
     | 'ListChecklistRepeating'
     | 'ListChecklistDelegated'
@@ -30,7 +27,10 @@ export type IndexedDbStore =
     | 'ListChainlistProjects'
     | 'ListPipelineBlueprints'
     | 'ListPipelineProjects'
-    | 'ListPipelineRepeating';
+    | 'ListPipelineRepeating'
+    | 'ListPerformanceLeaderboard'
+    | 'ListPerformanceDisputes'
+    | 'ListPerformanceDiscredits';
 
 const STORES: IndexedDbStore[] = [
     'SystemQueue',
@@ -49,9 +49,6 @@ const STORES: IndexedDbStore[] = [
     'DataAttendanceRecords',
     'DataAttendanceDevices',
     'DataPerformanceAnalyze',
-    'DataPerformanceLeaderboard',
-    'DataPerformanceDisputes',
-    'DataPerformanceDiscredits',
     'ListChecklistUnplanned',
     'ListChecklistRepeating',
     'ListChecklistDelegated',
@@ -63,6 +60,9 @@ const STORES: IndexedDbStore[] = [
     'ListPipelineBlueprints',
     'ListPipelineProjects',
     'ListPipelineRepeating',
+    'ListPerformanceLeaderboard',
+    'ListPerformanceDisputes',
+    'ListPerformanceDiscredits',
 ];
 
 const dbCache = new Map<string, Promise<IDBDatabase>>();

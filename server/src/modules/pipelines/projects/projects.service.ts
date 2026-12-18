@@ -1,4 +1,4 @@
-import { invalidateAllDisputes } from 'modules/performance/performance.list';
+import { invalidateAllDisputes } from 'modules/performance/performance.cache';
 import { collectAnalyzeEmployeeIds } from 'modules/chainlists/timeline/timeline.service';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import {

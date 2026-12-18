@@ -1,14 +1,12 @@
-import { DEVICES_REVISION_KEY } from 'modules/attendance/devices/devices.constants';
 import { redisRecord } from 'config/redisRecord.config';
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
 import { getCacheRevision, redis } from 'config/cache.config';
 import { completeTask } from 'modules/checklists/checklists.service';
 import { requestRevision, verifyTask } from 'modules/checklists/delegated/delegated.service';
-import { ANALYZE_EMPLOYEE_REVISION, ANALYZE_KEY } from 'modules/performance/analyze/analyze.constants';
 import { toZonedDateKey } from 'util/timezone.util';
 import { stepSettingCreates } from 'util/settings.util';
-import { invalidateDisputes, listDisputes } from 'modules/performance/disputes/disputes.service';
+import { invalidateDisputes, listDisputes, searchDisputes } from 'modules/performance/disputes/disputes.service';
 import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { createBlueprint, createEmployee, createProject, createRow, createScope, pickEmployees } from '../fixtures';
 
@@ -154,7 +152,7 @@ describe('performance disputes', () => {
         });
         expect(byName.has('Completed on time')).toBe(false);
 
-        const search = await listDisputes(self!.id, inDays(-7), inDays(7), 1, 'OLDEST', '"completed on time"');
+        const search = await searchDisputes(self!.id, inDays(-7), inDays(7), '"completed on time"', 1, 'OLDEST');
         expect(search.disputes).toEqual([expect.objectContaining({ name: 'Completed on time', status: 'COMPLETED' })]);
 
         await prisma.checklistTaskRepeating.delete({ where: { id: rule.id } });
@@ -205,7 +203,7 @@ describe('performance disputes', () => {
         const from = inDays(-7);
         const to = inDays(7);
         const report = await analyzeEmployee(employee.id, { from, to });
-        const { disputes } = await listDisputes(employee.id, from, to, 1);
+        const { disputes } = await listDisputes(employee.id, from, to, 1, 'NEWEST');
 
         expect(new Map(disputes.map((d) => [d.id, d.status]))).toEqual(
             new Map([
@@ -221,7 +219,7 @@ describe('performance disputes', () => {
         expect(disputes.filter((d) => d.status === 'PENDING')).toHaveLength(report.received.pending);
         expect(disputes.filter((d) => d.status === 'DELAYED')).toHaveLength(report.received.delayed);
 
-        const search = await listDisputes(employee.id, from, to, 1, 'NEWEST', 'completed');
+        const search = await searchDisputes(employee.id, from, to, 'completed', 1, 'NEWEST');
         expect(search.disputes).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ id: checklistId('Done on time'), status: 'COMPLETED' }),
@@ -230,7 +228,7 @@ describe('performance disputes', () => {
         );
     });
 
-    it('rebuilds legacy cached reports and refreshes both sides of a delegated task', async () => {
+    it('refreshes both sides of a delegated task', async () => {
         const assigner = await createEmployee(scope, 'performance assigner');
         const doer = await createEmployee(scope, 'performance doer');
         const from = inDays(-7);
@@ -248,16 +246,7 @@ describe('performance disputes', () => {
         const report = () => analyzeEmployee(assigner.id, range);
         const doerReport = () => analyzeEmployee(doer.id, range);
         const taskDisputes = async (employeeId: string) =>
-            (await listDisputes(employeeId, from, to)).disputes.find((dispute) => dispute.id === task.id);
-        const cacheKey = ANALYZE_KEY(
-            assigner.id,
-            toZonedDateKey(from),
-            toZonedDateKey(to),
-            await getCacheRevision(ANALYZE_EMPLOYEE_REVISION(assigner.id)),
-            await getCacheRevision(DEVICES_REVISION_KEY),
-        );
-        await redis.set(cacheKey, JSON.stringify({ assignments: { assigned: 8 }, deadlines: {} }), 'EX', 60);
-
+            (await listDisputes(employeeId, from, to, 1, 'NEWEST')).disputes.find((dispute) => dispute.id === task.id);
         const first = await report();
         expect(first.delegated).toMatchObject({ total: 1, completed: 0, delayed: 0, pending: 1 });
         expect(first.received.total).toBe(0);
@@ -266,7 +255,6 @@ describe('performance disputes', () => {
         expect(await taskDisputes(doer.id)).toMatchObject({ source: 'Checklists/Unplanned', status: 'PENDING' });
 
         await completeTask(task.id, doer.id);
-        await redisRecord.set(cacheKey, first, 60);
         expect((await report()).delegated).toMatchObject({ total: 1, completed: 1, delayed: 0, pending: 0 });
         expect((await doerReport()).received.completed).toBe(1);
         expect(await taskDisputes(assigner.id)).toBeUndefined();

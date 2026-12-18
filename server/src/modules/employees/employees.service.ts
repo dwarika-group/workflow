@@ -1,4 +1,4 @@
-import { invalidatePerformanceSearches } from 'modules/performance/performance.list';
+import { invalidatePerformanceSearches } from 'modules/performance/performance.cache';
 import { pinStatus } from 'modules/authenticate/pin/pin.service';
 import { buildYearWhere, searchKeywords } from 'util/search.util';
 import { invalidateChainlistPeopleSearches } from 'modules/chainlists/chainlists.cache';
@@ -26,7 +26,7 @@ import { invalidatePipelineSearches } from 'modules/pipelines/pipelines.list';
 import { invalidateChecklistSearches } from 'modules/checklists/checklists.cache';
 import { invalidateSchedule } from 'util/office.util';
 import { invalidateEmployeeSummary } from 'modules/attendance/records/records.service';
-import { invalidateLeaderboardEmployees } from 'modules/performance/leaderboard/leaderboard.service';
+import { invalidateLeaderboard } from 'modules/performance/leaderboard/leaderboard.service';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import type { EmployeeFileType, RecordEntry } from './employees.record';
 import { imageNames, documentRecords } from './employees.record';
@@ -235,7 +235,7 @@ export const createEmployee = async (
             ...(addressCreates.length > 0 ? { addresses: { create: addressCreates } } : {}),
             ...(accountCreates.length > 0 ? { accounts: { create: accountCreates } } : {}),
         } as Prisma.EmployeeUncheckedCreateInput);
-        await Promise.all([invalidateIds(), dropSearchCache(), invalidateLeaderboardEmployees()]);
+        await Promise.all([invalidateIds(), dropSearchCache(), invalidateLeaderboard()]);
         const shaped = shapeEmployee(employee);
         return {
             employee: shaped,
@@ -393,7 +393,7 @@ export const deactivateEmployee = async (id: string): Promise<void> => {
         invalidateUser(id),
         invalidateSchedule(id),
         invalidateChainlistPeopleSearches(),
-        invalidateLeaderboardEmployees(),
+        invalidateLeaderboard(),
         dropSearchCache(),
     ]);
 };
@@ -411,7 +411,7 @@ export const restore = async (id: string): Promise<void> => {
         invalidateUser(id),
         dropSearchCache(),
         invalidateChainlistPeopleSearches(),
-        invalidateLeaderboardEmployees(),
+        invalidateLeaderboard(),
     ]);
 };
 

@@ -1,3 +1,21 @@
+import { encodeSearchCacheTerm } from 'util/search.util';
+
+export const DISPUTES_LIST_KEY = (employeeId: string, from: string, to: string, order: string): string =>
+    `v1:performance:disputes:list:${employeeId}:${from}:${to}:${order}`;
+export const DISPUTES_SEARCH_KEY = (
+    employeeId: string,
+    from: string,
+    to: string,
+    order: string,
+    terms: readonly string[],
+): string =>
+    `v1:performance:disputes:search:${employeeId}:${from}:${to}:${order}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+export const DISPUTES_EMPLOYEE_PATTERNS = (employeeId: string): string[] => [
+    `v1:performance:disputes:list:${employeeId}:*`,
+    `v1:performance:disputes:search:${employeeId}:*`,
+];
+export const DISPUTES_ALL_PATTERN = 'v1:performance:disputes:*';
+
 export const CHECKLIST_TASK_SELECT = {
     id: true,
     name: true,

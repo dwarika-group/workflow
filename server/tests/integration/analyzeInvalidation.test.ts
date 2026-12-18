@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
 import { removeRow } from 'modules/chainlists/timeline/timeline.service';
-import { listDisputes } from 'modules/performance/disputes/disputes.service';
+import { searchDisputes } from 'modules/performance/disputes/disputes.service';
 import { analyzeEmployee, invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { fetchProjects, queryProjects, updateProject } from 'modules/pipelines/projects/projects.service';
 import { modifyBlueprintStep } from 'modules/pipelines/blueprints/blueprints.service';
@@ -117,7 +117,7 @@ describe('analyze cache invalidation', () => {
         });
         const { from, to } = range();
         const report = () => analyzeEmployee(employee!.id, { from, to });
-        const search = () => listDisputes(employee!.id, from, to, 1, 'NEWEST', `"${step.name}"`);
+        const search = () => searchDisputes(employee!.id, from, to, `"${step.name}"`, 1, 'NEWEST');
         await invalidateAnalyze(employee!.id);
         const before = await report();
         expect((await search()).disputes.some(({ id }) => id === row.tasks[0]!.id)).toBe(true);

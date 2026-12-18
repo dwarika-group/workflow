@@ -19,7 +19,31 @@ export function noteContentForEditing(document: JSONContent): JSONContent {
         : document;
 }
 
+function selectNoteRange(state: EditorState, start: number, end: number): Transaction {
+    const { doc } = state;
+    const from = TextSelection.findFrom(doc.resolve(start), 1, true);
+    const to = TextSelection.findFrom(doc.resolve(end), -1, true);
+    const transaction = state.tr;
+    if (from && to && from.from <= to.to && from.from >= start && to.to <= end) {
+        transaction.setSelection(TextSelection.create(doc, from.from, to.to));
+    }
+    return transaction;
+}
+
+function selectNoteCell(state: EditorState): Transaction | undefined {
+    const { selection } = state;
+    if (selection instanceof CellSelection) return;
+    const { $head } = selection;
+    for (let depth = $head.depth; depth > 0; depth--) {
+        const role = $head.node(depth).type.spec.tableRole;
+        if (role === 'cell' || role === 'header_cell')
+            return selectNoteRange(state, $head.start(depth), $head.end(depth));
+    }
+}
+
 export function selectNoteSection(state: EditorState): Transaction | undefined {
+    const cell = selectNoteCell(state);
+    if (cell) return cell;
     const { doc, selection } = state;
     const cursor =
         selection instanceof NodeSelection && selection.node.type.name === 'horizontalRule'
@@ -35,12 +59,7 @@ export function selectNoteSection(state: EditorState): Transaction | undefined {
         else end = Math.min(end, position);
     });
     if (!hasDivider) return;
-
-    const from = TextSelection.findFrom(doc.resolve(start), 1, true);
-    const to = TextSelection.findFrom(doc.resolve(end), -1, true);
-    const transaction = state.tr;
-    if (from && to && from.from <= to.to) transaction.setSelection(TextSelection.create(doc, from.from, to.to));
-    return transaction;
+    return selectNoteRange(state, start, end);
 }
 
 export function alignCurrentNoteBlock(transaction: Transaction, alignment: NoteAlignment) {

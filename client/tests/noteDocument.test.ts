@@ -148,6 +148,44 @@ describe('selecting a note section', () => {
         const state = EditorState.create({ doc: schema.node('doc', null, [first, last]) });
         expect(selectNoteSection(state)).toBeUndefined();
     });
+
+    describe('inside a table cell', () => {
+        const paragraph = (text: string) => schema.node('paragraph', null, schema.text(text));
+        const cell = (...texts: string[]) => schema.node('tableCell', null, texts.map(paragraph));
+        const table = schema.node('table', null, [
+            schema.node('tableRow', null, [cell('Left'), cell('Cell one', 'Cell two')]),
+            schema.node('tableRow', null, [cell('Below'), cell('Corner')]),
+        ]);
+        const cellText = (state: EditorState) => {
+            const content = state.selection.content().content;
+            return content.textBetween(0, content.size, '|');
+        };
+        const cursorIn = (doc: ReturnType<typeof editorDocument>, text: string) => {
+            let at = -1;
+            doc.descendants((node, position) => {
+                if (at < 0 && node.isText && node.text === text) at = position + 1;
+            });
+            return at;
+        };
+
+        it.each([
+            ['without a divider', [table]],
+            ['with dividers around the table', [first, divider, table, divider, last]],
+        ])('selects only the text of the current cell %s', (_, blocks) => {
+            const doc = schema.node('doc', null, blocks);
+            const state = EditorState.create({ doc, selection: TextSelection.create(doc, cursorIn(doc, 'Cell two')) });
+            const selected = state.apply(selectNoteSection(state)!);
+            expect(cellText(selected)).toBe('Cell one|Cell two');
+            expect(selectNoteSection(selected)?.selection.eq(selected.selection)).toBe(true);
+        });
+
+        it('keeps a selection inside the cell when part of its text is already selected', () => {
+            const doc = schema.node('doc', null, [table]);
+            const at = cursorIn(doc, 'Corner');
+            const state = EditorState.create({ doc, selection: TextSelection.create(doc, at, at + 3) });
+            expect(cellText(state.apply(selectNoteSection(state)!))).toBe('Corner');
+        });
+    });
 });
 
 describe('removing a numbered note item', () => {

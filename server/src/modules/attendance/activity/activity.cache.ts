@@ -2,10 +2,10 @@ import { encodeRedisRecord, redisRecord } from 'config/redisRecord.config';
 import { redis, jitter, REDIS_TTL } from 'config/cache.config';
 import { findLatestEmployeeActivities } from './activity.model';
 
-const interactionKey = (employeeId: string) => `employees:interaction:${employeeId}`;
+const interactionKey = (employeeId: string) => `v1:attendance:interaction:item:${employeeId}`;
 const INTERACTION_INTERVAL_MS = 120_000;
 const PRESENCE_TTL = Math.max(REDIS_TTL, 15 * 60);
-const activityKey = (employeeId: string) => `employees:activity:${employeeId}`;
+const activityKey = (employeeId: string) => `v1:attendance:activity:item:${employeeId}`;
 
 interface ActivitySnapshot {
     activityAt?: number;
@@ -16,7 +16,7 @@ interface ActivitySnapshot {
 const updateLatestScript = `
 local cached = redis.call('GET', KEYS[1])
 local decoded = cached and cjson.decode(cached)
-local snapshot = decoded and (decoded.data or decoded)
+local snapshot = decoded and decoded.data
 local latest = snapshot and snapshot.activityAt
 local incoming = tonumber(ARGV[1])
 if latest and latest + tonumber(ARGV[4]) >= incoming then

@@ -2,6 +2,7 @@ import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
 import { filterTimetableLeaves } from 'features/timetables/shared/utility/timetableSearch';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, startTransition } from 'react';
+import { useStoredList } from 'hooks/useStoredList';
 import dayjs from 'utils/dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
@@ -16,8 +17,6 @@ import type { Employee } from 'providers/EmployeeProvider';
 import { AttendanceService, SYSTEM_DEVICE_ID } from 'features/attendance/shared/service/AttendanceService';
 import type {
     AttendanceDayRow,
-    AttendanceAverages,
-    AttendanceMonth,
     AttendancePunch,
     AttendanceDeviceOption,
 } from 'features/attendance/shared/service/AttendanceService';
@@ -27,15 +26,26 @@ import { useCalendarContext } from 'providers/CalendarProvider';
 import { useLeaveEditor } from 'features/timetables/leave/hooks/useLeaveEditor';
 import { readTabId } from 'utils/tabs';
 import {
-    getCachedAttendanceMonth,
-    cacheAttendanceMonth,
-    removeCachedAttendanceMonth,
+    ATTENDANCE_RECORDS_STORE,
+    attendanceMonthId,
+    storeAttendanceMonth,
+    updateAttendanceMonths,
+    type StoredAttendanceMonth,
 } from 'features/attendance/records/AttendanceRecords.cache';
 import { TABS, buildDisplayRows, buildAttendanceCsv, summarizeAttendance } from './AttendanceLayout.model';
 import { sortDevicesByName } from 'features/attendance/devices/deviceList.model';
 import { useAttendanceDevices } from './useAttendanceDevices';
 import { useAttendanceCalendar } from './useAttendanceCalendar';
 import { failureMessage } from 'services/apiClient';
+
+const NO_ROWS: AttendanceDayRow[] = [];
+
+const withPunch = (rows: AttendanceDayRow[], date: string, punch: AttendancePunch): AttendanceDayRow[] => {
+    const index = rows.findIndex((row) => row.date === date);
+    if (index === -1) return [...rows, { date, punches: [punch] }].sort((a, b) => a.date.localeCompare(b.date));
+    if (rows[index]!.punches.length >= 4) return rows;
+    return rows.map((row, i) => (i === index ? { ...row, punches: [...row.punches, punch] } : row));
+};
 
 const RECORDS_ORDER_TOGGLE = { list: 'disabled', search: 'disabled' } as const;
 
@@ -105,8 +115,15 @@ export function useAttendanceLayoutViewModel() {
         const saved = Number(scoped.get(ScopedKey.dialog.attendance.year, ''));
         return Number.isInteger(saved) && saved > 0 && saved <= now.year() ? saved : now.year();
     });
-    const [rows, setRows] = useState<AttendanceDayRow[]>([]);
-    const [averages, setAverages] = useState<AttendanceAverages | null>(null);
+    const storedMonths = useStoredList<StoredAttendanceMonth>(user?.id ?? null, ATTENDANCE_RECORDS_STORE);
+    const [reportId, setReportId] = useState<string | null>(null);
+    const report = useMemo(() => storedMonths.find(({ id }) => id === reportId), [storedMonths, reportId]);
+    const rows = report?.rows ?? NO_ROWS;
+    const averages = report?.averages ?? null;
+    const storedMonthsRef = useRef(storedMonths);
+    useEffect(() => {
+        storedMonthsRef.current = storedMonths;
+    }, [storedMonths]);
     const [animKey, setAnimKey] = useState(0);
 
     const leaveEditor = useLeaveEditor();
@@ -119,7 +136,6 @@ export function useAttendanceLayoutViewModel() {
     const monthRef = useRef(month);
     const yearRef = useRef(year);
     const reportRequestRef = useRef(0);
-    const attendanceCacheRef = useRef<Map<string, AttendanceMonth>>(new Map());
     const ownerIdRef = useRef(user?.id ?? null);
     useEffect(() => {
         ownerIdRef.current = user?.id ?? null;
@@ -149,8 +165,7 @@ export function useAttendanceLayoutViewModel() {
             deviceRef.current = null;
             currentDeviceIdRef.current = null;
             setDevice(null);
-            setRows([]);
-            setAverages(null);
+            setReportId(null);
         },
         enqueue,
         setBusyMode,
@@ -186,13 +201,8 @@ export function useAttendanceLayoutViewModel() {
             const end = monthStart.endOf('month').format('YYYY-MM-DD');
             AttendanceService.listForEmployee(emp.id, { from: start, to: end, deviceId: dev.id })
                 .then((data) => {
-                    if (request !== reportRequestRef.current || owner !== ownerIdRef.current) return;
-                    attendanceCacheRef.current.set(`${emp.id}:${dev.id}:${m}:${y}`, data);
-                    startTransition(() => {
-                        setRows(data.rows);
-                        setAverages(data.averages);
-                    });
-                    if (owner) void cacheAttendanceMonth(owner, emp.id, dev.id, m, y, data);
+                    if (request !== reportRequestRef.current || owner !== ownerIdRef.current || !owner) return;
+                    void storeAttendanceMonth(owner, attendanceMonthId(emp.id, dev.id, m, y), data);
                 })
                 .catch((error) => {
                     if (request === reportRequestRef.current) {
@@ -210,27 +220,9 @@ export function useAttendanceLayoutViewModel() {
     const doFetch = useCallback(
         (emp: Employee, dev: AttendanceDeviceOption, m: number, y: number) => {
             const request = ++reportRequestRef.current;
-            const owner = ownerIdRef.current;
-            const cacheKey = `${emp.id}:${dev.id}:${m}:${y}`;
-            const cached = attendanceCacheRef.current.get(cacheKey);
-            setRows(cached?.rows ?? []);
-            setAverages(cached?.averages ?? null);
-            if (cached) setAnimKey((k) => k + 1);
-            if (!cached && owner) {
-                void getCachedAttendanceMonth(owner, emp.id, dev.id, m, y).then((cachedMonth) => {
-                    if (
-                        !cachedMonth ||
-                        attendanceCacheRef.current.has(cacheKey) ||
-                        request !== reportRequestRef.current
-                    )
-                        return;
-                    attendanceCacheRef.current.set(cacheKey, cachedMonth);
-                    startTransition(() => {
-                        setRows(cachedMonth.rows);
-                        setAverages(cachedMonth.averages);
-                    });
-                });
-            }
+            const id = attendanceMonthId(emp.id, dev.id, m, y);
+            setReportId(id);
+            if (storedMonthsRef.current.some((month) => month.id === id)) setAnimKey((k) => k + 1);
             loadMonth(emp, dev, m, y, request);
         },
         [loadMonth],
@@ -239,7 +231,6 @@ export function useAttendanceLayoutViewModel() {
     const reconnectTick = useSocketReconnectTick();
     useEffect(() => {
         if (page !== 'ATTENDANCE' || reconnectTick === 0) return;
-        attendanceCacheRef.current.clear();
         if (employeeRef.current && deviceRef.current) {
             doFetch(employeeRef.current, deviceRef.current, monthRef.current, yearRef.current);
         }
@@ -276,30 +267,24 @@ export function useAttendanceLayoutViewModel() {
                 const recM = d.month() + 1;
                 const recY = d.year();
 
-                attendanceCacheRef.current.delete(`${record.employee_id}:${record.device_id}:${recM}:${recY}`);
-                if (ownerIdRef.current)
-                    void removeCachedAttendanceMonth(
-                        ownerIdRef.current,
-                        record.employee_id,
-                        record.device_id,
-                        recM,
-                        recY,
-                    );
-
-                if (record.employee_id !== employeeRef.current?.id) return;
-                if (record.device_id !== deviceRef.current?.id) return;
-                if (recM !== monthRef.current || recY !== yearRef.current) return;
+                const owner = ownerIdRef.current;
+                if (!owner) return;
+                const id = attendanceMonthId(record.employee_id, record.device_id, recM, recY);
+                const isShown =
+                    record.employee_id === employeeRef.current?.id &&
+                    record.device_id === deviceRef.current?.id &&
+                    recM === monthRef.current &&
+                    recY === yearRef.current;
                 const dateLabel = d.format('YYYY-MM-DD');
                 const punch: AttendancePunch = { status: record.status, time: d.format('HH:mm') };
-                setRows((prev) => {
-                    const idx = prev.findIndex((r) => r.date === dateLabel);
-                    if (idx !== -1) {
-                        if (prev[idx].punches.length >= 4) return prev;
-                        return prev.map((r, i) => (i === idx ? { ...r, punches: [...r.punches, punch] } : r));
-                    }
-                    const newRow: AttendanceDayRow = { date: dateLabel, punches: [punch] };
-                    return [...prev, newRow].sort((a, b) => a.date.localeCompare(b.date));
-                });
+                void updateAttendanceMonths(owner, (months) =>
+                    isShown
+                        ? months.map((month) =>
+                              month.id === id ? { ...month, rows: withPunch(month.rows, dateLabel, punch) } : month,
+                          )
+                        : months.filter((month) => month.id !== id),
+                );
+                if (!isShown) return;
 
                 const emp = employeeRef.current;
                 const dev = deviceRef.current;

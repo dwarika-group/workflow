@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
 import { dropByPattern } from 'config/cache.config';
 import { zonedDateAtMinutes } from 'util/timezone.util';
-import { ATTENDANCE_RANGE_PATTERN } from 'modules/attendance/records/records.constants';
+import { ATTENDANCE_RECORDS_LIST_PATTERN } from 'modules/attendance/records/records.constants';
 import {
     listAttendance,
     summarizeAttendance,
@@ -40,7 +40,11 @@ const punch = (employee_id: string, device_id: string, day: string, status: 'IN'
 });
 
 const resetCaches = (id: string) =>
-    Promise.all([invalidateEmployeeSummary(id), dropByPattern(ATTENDANCE_RANGE_PATTERN(id)), invalidateAnalyze(id)]);
+    Promise.all([
+        invalidateEmployeeSummary(id),
+        dropByPattern(ATTENDANCE_RECORDS_LIST_PATTERN(id)),
+        invalidateAnalyze(id),
+    ]);
 
 afterEach(async () => {
     if (deviceIds.length > 0) {

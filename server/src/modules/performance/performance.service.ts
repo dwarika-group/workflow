@@ -1,6 +1,6 @@
 import { PERFORMANCE_TIME_ZONE } from './performance.constants';
 import { findAttendanceSummaryRows } from 'modules/attendance/records/records.model';
-import { groupAttendanceDays, summarizeAttendanceDays } from 'modules/attendance/records/records.service';
+import { groupAttendanceDays, summarizeAttendanceDays } from 'modules/attendance/records/records.summary';
 import {
     findChainlistRowTasksInRange,
     findDelegatedTasksInRange,

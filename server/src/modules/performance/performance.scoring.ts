@@ -1,4 +1,4 @@
-import type { AttendanceDay } from 'modules/attendance/records/records.service';
+import type { AttendanceDay } from 'modules/attendance/records/records.summary';
 
 const GRADES = ['A+', 'A-', 'B+', 'B-', 'C+', 'C-', 'D+', 'D-', 'E+', 'E-'] as const;
 export type PerformanceGrade = (typeof GRADES)[number];

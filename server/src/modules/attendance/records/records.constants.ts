@@ -1,13 +1,14 @@
 import { REDIS_TTL } from 'config/cache.config';
 
+export const ATTENDANCE_RECORDS_LIST_KEY = (employeeId: string, from: string, to: string): string =>
+    `v1:attendance:records:list:${employeeId}:${from}:${to}`;
 export const ATTENDANCE_SUMMARY_KEY = (employeeId: string, from: string, to: string, deviceId?: string): string =>
-    `attendance:summary:${employeeId}:${from}:${to}${deviceId ? `:${deviceId}` : ''}`;
-export const ATTENDANCE_SUMMARY_PATTERN = (employeeId: string): string => `attendance:summary:${employeeId}:*`;
-export const ATTENDANCE_SUMMARY_ALL_PATTERN = 'attendance:summary:*';
-export const ATTENDANCE_RANGE_KEY = (employeeId: string, from: Date, to: Date): string =>
-    `attendance:range:${employeeId}:${from}:${to}`;
-export const ATTENDANCE_RANGE_PATTERN = (employeeId: string): string => `attendance:range:${employeeId}:*`;
-export const ATTENDANCE_RANGE_ALL_PATTERN = 'attendance:range:*';
+    `v1:attendance:records:summary:${employeeId}:${from}:${to}:${deviceId ?? 'all'}`;
+export const ATTENDANCE_RECORDS_LIST_PATTERN = (employeeId: string): string =>
+    `v1:attendance:records:*:${employeeId}:*`;
+export const ATTENDANCE_SUMMARY_PATTERN = (employeeId: string): string =>
+    `v1:attendance:records:summary:${employeeId}:*`;
+export const ATTENDANCE_RECORDS_ALL_PATTERN = 'v1:attendance:records:*';
 export { REDIS_TTL };
 
 export const KMEANS_AVG_K = 2;

@@ -8,7 +8,7 @@ import { LocalKey, ScopedKey, STORAGE_KEY_PREFIX, useLocalStorage } from 'hooks/
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { PinService } from 'services/PinService';
-import type { PinMetadata, PinOtpAction, PinRemoval } from 'services/PinService';
+import type { PinMetadata, PinPurpose, PinRemoval } from 'services/PinService';
 import { failureMessage } from 'services/apiClient';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
 import { MobileStatusBar } from 'providers/LayoutProvider/MobileStatusBar';
@@ -21,9 +21,9 @@ const SigninDialog = lazy(() =>
 );
 
 type PinFlow =
-    | { stage: 'request'; action: PinOtpAction }
-    | { stage: 'otp'; action: PinOtpAction; expires_at: number }
-    | { stage: 'setup'; action: Exclude<PinOtpAction, 'REMOVE'>; verification: string; expires_at: number };
+    | { stage: 'request'; action: PinPurpose }
+    | { stage: 'otp'; action: PinPurpose; expires_at: number }
+    | { stage: 'setup'; action: Exclude<PinPurpose, 'REMOVE'>; verification: string; expires_at: number };
 
 interface PinContextValue {
     enabled: boolean;
@@ -205,7 +205,7 @@ export function PinProvider({
         }
     };
 
-    const startOtp = (action: PinOtpAction) => {
+    const startOtp = (action: PinPurpose) => {
         if (busyRef.current) return;
         const revision = metadataRevision.current;
         setFlow({ stage: 'request', action });
@@ -255,12 +255,9 @@ export function PinProvider({
                     throw new Error('Your OTP code has expired.');
                 }
                 if (confirmPin === undefined) throw new Error('Re-enter your PIN.');
-                const result =
-                    currentFlow.action === 'SETUP'
-                        ? await PinService.setup(code, confirmPin, currentFlow.verification)
-                        : await PinService.save(currentFlow.action, code, confirmPin, currentFlow.verification);
+                const result = await PinService.reset(code, confirmPin, currentFlow.verification);
                 next = result.metadata;
-                if (currentFlow.action !== 'RESET') message = result.message;
+                if (currentFlow.action !== 'FORGOT') message = result.message;
             } else {
                 next = await PinService.verify(code);
             }
@@ -338,7 +335,7 @@ export function PinProvider({
                             setFlow(null);
                             setError('Your OTP code has expired.');
                         }}
-                        onForgot={locked && !flow && metadata.locked_at ? () => startOtp('RESET') : undefined}
+                        onForgot={locked && !flow && metadata.locked_at ? () => startOtp('FORGOT') : undefined}
                         onSignout={locked && !flow ? onSignout : undefined}
                         signoutDisabled={signoutDisabled}
                     />

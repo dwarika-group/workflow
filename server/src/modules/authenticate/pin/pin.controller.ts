@@ -3,13 +3,14 @@ import { emitToUser } from 'core/emitter';
 import { sendError, sendSuccess } from 'util/response.util';
 import type { HttpError } from 'util/errors.util';
 import type { PinMetadata } from 'util/pin.util';
-import { changePin, removePin, requestPinOtp, setupPin, verifyPin, verifyPinOtp } from './pin.service';
+import { removePin, requestPinOtp, resetPin, verifyPin, verifyPinOtp } from './pin.service';
 
-const respond = async (res: Response, perform: () => Promise<unknown>, message: string) => {
+const respond = async (res: Response, perform: () => Promise<unknown>, message: string | (() => string)) => {
     try {
+        const data = await perform();
         return sendSuccess(res)
-            .message(message)
-            .data(await perform())
+            .message(typeof message === 'string' ? message : message())
+            .data(data)
             .send();
     } catch (failure) {
         const error = failure as HttpError & { releaseAt?: number; expired?: boolean };
@@ -33,15 +34,6 @@ const sessionScope = (req: Request): string => {
 
 const formatPinEntry = (entry: number): string => String(entry).padStart(4, '0');
 
-export const setup = (req: Request, res: Response) =>
-    respond(
-        res,
-        () =>
-            publish(req, () =>
-                setupPin(req.user!.id, sessionScope(req), formatPinEntry(req.body.pin.entry_1), req.body.verification),
-            ),
-        'PIN set up successfully.',
-    );
 export const unlock = (req: Request, res: Response) =>
     respond(res, () => verifyPin(req.user!.id, req.body.pin), 'App unlocked successfully.');
 export const requestOtp = (req: Request, res: Response) =>
@@ -52,36 +44,24 @@ export const verifyOtp = (req: Request, res: Response) =>
         () => verifyPinOtp(req.user!.id, sessionScope(req), req.body.action, req.body.otp),
         'OTP verified successfully.',
     );
-export const change = (req: Request, res: Response) =>
-    respond(
+export const reset = (req: Request, res: Response) => {
+    let created = false;
+    return respond(
         res,
         () =>
-            publish(req, () =>
-                changePin(
+            publish(req, async () => {
+                const result = await resetPin(
                     req.user!.id,
                     sessionScope(req),
-                    'CHANGE',
                     formatPinEntry(req.body.pin.entry_1),
                     req.body.verification,
-                ),
-            ),
-        'PIN changed successfully.',
+                );
+                created = result.created;
+                return result.metadata;
+            }),
+        () => (created ? 'PIN set up successfully.' : 'PIN changed successfully.'),
     );
-export const reset = (req: Request, res: Response) =>
-    respond(
-        res,
-        () =>
-            publish(req, () =>
-                changePin(
-                    req.user!.id,
-                    sessionScope(req),
-                    'RESET',
-                    formatPinEntry(req.body.pin.entry_1),
-                    req.body.verification,
-                ),
-            ),
-        'PIN reset successfully.',
-    );
+};
 export const remove = (req: Request, res: Response) =>
     respond(
         res,

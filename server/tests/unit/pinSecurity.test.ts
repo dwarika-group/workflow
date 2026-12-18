@@ -109,8 +109,9 @@ vi.mock('config/cache.config', () => {
                 return 1;
             },
             eval: async (script: string, keys: number, key: string, ...args: (string | number)[]) => {
-                if (keys === 6) {
-                    const [version, attempts, block, budget, recent, ...values] = args.map(String);
+                if (keys === 5) {
+                    const [attempts, block, budget, recent, ...values] = args.map(String);
+                    const item = () => JSON.parse(get(key) ?? 'null') as { code: string; version: string } | null;
                     const deadline = get(block!);
                     if (deadline) return [0, Number(deadline)];
                     if (script.includes('SISMEMBER')) {
@@ -125,23 +126,21 @@ vi.mock('config/cache.config', () => {
                         const issued = JSON.parse(get(recent!) ?? '[]') as string[];
                         let next = Number(candidate);
                         let code = String(next).padStart(4, '0');
-                        while (issued.includes(code) || get(key) === code) {
+                        while (issued.includes(code) || item()?.code === code) {
                             next = (next + 1) % 10_000;
                             code = String(next).padStart(4, '0');
                         }
-                        fake.values.set(key, code);
-                        fake.values.set(version!, metadata!);
+                        fake.values.set(key, JSON.stringify({ code, version: metadata }));
                         fake.values.set(recent!, JSON.stringify([...issued, code]));
-                        for (const entry of [key, version!, recent!]) fake.deadlines.set(entry, deadline);
+                        for (const entry of [key, recent!]) fake.deadlines.set(entry, deadline);
                         return [2, code];
                     }
                     const [input, now, ttl, max] = values;
-                    const code = get(key);
-                    if (code === null) return [1];
-                    if (input === code) {
-                        const metadata = get(version!) ?? 'null';
-                        await del(key, version!, attempts!);
-                        return [3, metadata];
+                    const stored = item();
+                    if (stored === null) return [1];
+                    if (input === stored.code) {
+                        await del(key, attempts!);
+                        return [3, stored.version ?? 'null'];
                     }
                     const count = Number(get(attempts!) ?? 0) + 1;
                     fake.values.set(attempts!, String(count));
@@ -149,7 +148,7 @@ vi.mock('config/cache.config', () => {
                     const releaseAt = Number(now) + Number(ttl);
                     fake.values.set(block!, String(releaseAt));
                     fake.deadlines.set(block!, releaseAt * 1000);
-                    await del(key, version!, attempts!);
+                    await del(key, attempts!);
                     return [0, releaseAt];
                 }
                 const seconds = Number(args[0]);
@@ -177,20 +176,19 @@ vi.mock('core/emitter', () => ({ emitToUser: fake.emitToUser, emitToAll: fake.em
 vi.mock('util/logger.util', () => ({ default: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { hashPin, matchesPin } from 'modules/authenticate/pin/pin.crypto';
-import { iChange, iPin } from 'modules/authenticate/pin/pin.validation';
+import { iPin, iReset } from 'modules/authenticate/pin/pin.validation';
 import type { PinAction } from 'modules/authenticate/pin/pin.validation';
 import {
-    changePin,
     pinStatus,
     removePin,
     requestPinOtp,
-    setupPin,
+    resetPin,
     verifyPin,
     verifyPinOtp,
 } from 'modules/authenticate/pin/pin.service';
 import { consumeProof } from 'modules/authenticate/pin/pin.store';
-import { setup as setupController } from 'modules/authenticate/pin/pin.controller';
-import { verify as verifySigninOtp } from 'modules/authenticate/otp/otp.store';
+import { reset as resetController } from 'modules/authenticate/pin/pin.controller';
+import { issueCode, LOGIN_OTP_SCOPE, verify as verifySigninOtp } from 'modules/authenticate/otp/otp.store';
 import { shapeListEmployee, shapeSocketEmployee } from 'modules/employees/employees.view';
 import { buildUserShape } from 'util/user.util';
 import pinRoutes from 'modules/authenticate/pin/pin.routes';
@@ -250,13 +248,13 @@ describe('PIN validation and storage', () => {
     it('requires two matching integer PIN entries and OTP verification before saving a PIN', () => {
         const verification = 'x'.repeat(43);
         for (const entry of [0, 7, 9999]) {
-            expect(iChange.schema.safeParse({ pin: { entry_1: entry, entry_2: entry }, verification }).success).toBe(
+            expect(iReset.schema.safeParse({ pin: { entry_1: entry, entry_2: entry }, verification }).success).toBe(
                 true,
             );
         }
-        expect(iChange.schema.safeParse({ pin: { entry_1: 7, entry_2: 7 } }).success).toBe(false);
+        expect(iReset.schema.safeParse({ pin: { entry_1: 7, entry_2: 7 } }).success).toBe(false);
         for (const entry of [undefined, '0007', -1, 7.5, 10000, 8]) {
-            const result = iChange.schema.safeParse({ pin: { entry_1: 7, entry_2: entry }, verification });
+            const result = iReset.schema.safeParse({ pin: { entry_1: 7, entry_2: entry }, verification });
             expect(result.error?.issues[0]?.path).toEqual(['pin', 'entry_2']);
         }
     });
@@ -270,29 +268,30 @@ describe('PIN validation and storage', () => {
         await expect(matchesPin('0123', 'malformed-hash')).resolves.toBe(false);
     });
 
-    it('sets the first PIN without storing or returning the plaintext and invalidates metadata caches', async () => {
+    it('sets the first PIN through reset without storing or returning the plaintext and invalidates metadata caches', async () => {
         fake.employee!.pin_hash = null;
         fake.employee!.locked_at = null;
-        await expect(setupPin('self', 'device', '0000', 'x'.repeat(43))).rejects.toMatchObject({ code: 422 });
-        const proof = await proofFor('SETUP');
-        await expect(setupPin('self', 'device', '0000', proof)).resolves.toEqual({
-            locked_at: now.toISOString(),
+        await expect(resetPin('self', 'device', '0000', 'x'.repeat(43))).rejects.toMatchObject({ code: 422 });
+        const proof = await proofFor('RESET');
+        await expect(resetPin('self', 'device', '0000', proof)).resolves.toEqual({
+            created: true,
+            metadata: { locked_at: now.toISOString() },
         });
         expect(fake.employee!.pin_hash).not.toBe('0000');
         await expect(matchesPin('0000', fake.employee!.pin_hash!)).resolves.toBe(true);
-        expect(fake.deletedKeys).toEqual(expect.arrayContaining(['user:self:v3']));
+        expect(fake.deletedKeys).toEqual(expect.arrayContaining(['v1:authenticate:user:item:self']));
         expect(fake.refreshEmployeeCache).toHaveBeenCalledWith('self');
-        await expect(setupPin('self', 'device', '9999', 'x'.repeat(43))).rejects.toMatchObject({ code: 409 });
+        await expect(resetPin('self', 'device', '9999', proof)).rejects.toMatchObject({ code: 422 });
     });
 
-    it('allows only one concurrent initial setup, preventing replacement without an OTP', async () => {
+    it('allows only one of two concurrent resets, preventing replacement without a fresh OTP', async () => {
         fake.employee!.pin_hash = null;
         fake.employee!.locked_at = null;
-        const first = await proofFor('SETUP', 'device-a');
-        const second = await proofFor('SETUP', 'device-b');
+        const first = await proofFor('RESET', 'device-a');
+        const second = await proofFor('RESET', 'device-b');
         const results = await Promise.allSettled([
-            setupPin('self', 'device-a', '0000', first),
-            setupPin('self', 'device-b', '9999', second),
+            resetPin('self', 'device-a', '0000', first),
+            resetPin('self', 'device-b', '9999', second),
         ]);
         expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
         const failure = results.find((result) => result.status === 'rejected') as PromiseRejectedResult;
@@ -301,7 +300,7 @@ describe('PIN validation and storage', () => {
     });
 
     it('reads fresh metadata and exposes no hash in auth, list, or employee socket payloads', async () => {
-        fake.values.set('user:self:v3', JSON.stringify({ pin_enabled: false, locked_at: null }));
+        fake.values.set('v1:authenticate:user:item:self', JSON.stringify({ pin_enabled: false, locked_at: null }));
         await expect(pinStatus('self')).resolves.toEqual({
             locked_at: initialVersion.toISOString(),
         });
@@ -351,13 +350,12 @@ describe('PIN unlock security', () => {
 
 describe('OTP verification for PIN changes', () => {
     it.each([
-        ['SETUP', 'Setup PIN'],
-        ['RESET', 'Forgot PIN'],
-        ['CHANGE', 'Change PIN'],
-        ['REMOVE', 'Remove PIN'],
-    ] as const)('labels the %s OTP message and email subject with its action', async (action, prefix) => {
+        ['RESET', false, 'Setup PIN'],
+        ['RESET', true, 'Reset PIN'],
+        ['REMOVE', true, 'Remove PIN'],
+    ] as const)('labels the %s OTP (PIN already set: %s) as %s', async (action, hasPin, prefix) => {
         vi.stubEnv('ORG_NAME', 'Example Org');
-        if (action === 'SETUP') {
+        if (!hasPin) {
             fake.employee!.pin_hash = null;
             fake.employee!.locked_at = null;
         }
@@ -369,35 +367,34 @@ describe('OTP verification for PIN changes', () => {
     });
 
     it('sends to the authenticated account and keeps PIN OTPs separate from signin, other actions, and devices', async () => {
-        const code = await requestCode('CHANGE');
+        const code = await requestCode('RESET');
         expect(fake.notifications[0]).toMatchObject({ phone: '+917000000000', email: 'self@example.com' });
-        await expect(verifySigninOtp(fake.employee!.phone, code)).rejects.toMatchObject({ code: 401 });
+        await expect(verifySigninOtp(LOGIN_OTP_SCOPE(fake.employee!.phone), code)).rejects.toMatchObject({
+            code: 401,
+        });
         await expect(verifyPinOtp('self', 'device', 'REMOVE', code)).rejects.toMatchObject({ code: 422 });
-        await expect(verifyPinOtp('self', 'other-device', 'CHANGE', code)).rejects.toMatchObject({ code: 422 });
-        await expect(verifyPinOtp('self', 'device', 'CHANGE', code)).resolves.toMatchObject({
+        await expect(verifyPinOtp('self', 'other-device', 'RESET', code)).rejects.toMatchObject({ code: 422 });
+        await expect(verifyPinOtp('self', 'device', 'RESET', code)).resolves.toMatchObject({
             verification: expect.any(String),
             expires_at: now.getTime() / 1000 + 300,
         });
-        await expect(verifyPinOtp('self', 'device', 'CHANGE', code)).rejects.toMatchObject({ code: 422 });
+        await expect(verifyPinOtp('self', 'device', 'RESET', code)).rejects.toMatchObject({ code: 422 });
     });
 
     it('requires a single-use proof bound to the employee, device, and action', async () => {
-        const proof = await proofFor('CHANGE');
-        await expect(consumeProof('someone-else', 'device', 'CHANGE', proof)).rejects.toMatchObject({ code: 422 });
-        await expect(changePin('self', 'other-device', 'CHANGE', '0000', proof)).rejects.toMatchObject({
-            code: 422,
-        });
-        await expect(changePin('self', 'device', 'RESET', '0000', proof)).rejects.toMatchObject({ code: 422 });
+        const proof = await proofFor('RESET');
+        await expect(consumeProof('someone-else', 'device', 'RESET', proof)).rejects.toMatchObject({ code: 422 });
+        await expect(resetPin('self', 'other-device', '0000', proof)).rejects.toMatchObject({ code: 422 });
         await expect(removePin('self', 'device', proof)).rejects.toMatchObject({ code: 422 });
         expect(fake.writes).not.toHaveBeenCalled();
-        await expect(changePin('self', 'device', 'CHANGE', '0000', proof)).resolves.toHaveProperty('locked_at');
+        await expect(resetPin('self', 'device', '0000', proof)).resolves.toMatchObject({ created: false });
         await expect(matchesPin('0000', fake.employee!.pin_hash!)).resolves.toBe(true);
-        await expect(changePin('self', 'device', 'CHANGE', '1234', proof)).rejects.toMatchObject({ code: 422 });
+        await expect(resetPin('self', 'device', '1234', proof)).rejects.toMatchObject({ code: 422 });
     });
 
     it('resets a forgotten PIN after its own OTP proof without accepting the old PIN', async () => {
         const proof = await proofFor('RESET');
-        await changePin('self', 'device', 'RESET', '9876', proof);
+        await resetPin('self', 'device', '9876', proof);
         await expect(verifyPin('self', '0123')).rejects.toMatchObject({ code: 422 });
         await expect(verifyPin('self', '9876')).resolves.toHaveProperty('locked_at');
     });
@@ -431,31 +428,38 @@ describe('OTP verification for PIN changes', () => {
         expect(fake.writes).not.toHaveBeenCalled();
     });
 
-    it('replaces PIN OTPs and caps requests per feature and device for five minutes', async () => {
-        const previous = await requestCode('CHANGE');
-        await requestPinOtp('self', 'device', 'CHANGE');
+    it('replaces PIN OTPs and caps requests at three per account across actions and devices', async () => {
+        const previous = await requestCode('RESET');
+        await requestPinOtp('self', 'device', 'RESET');
         const latest = fake.notifications.at(-1)!.text.match(/is (\d{4})/)![1]!;
         expect(latest).not.toBe(previous);
-        await expect(verifyPinOtp('self', 'device', 'CHANGE', previous)).rejects.toMatchObject({ code: 422 });
-        await expect(verifyPinOtp('self', 'device', 'CHANGE', latest)).resolves.toHaveProperty('verification');
-        await requestPinOtp('self', 'device', 'CHANGE');
-        await expect(requestPinOtp('self', 'device', 'CHANGE')).rejects.toMatchObject({
-            code: 429,
-            releaseAt: now.getTime() / 1000 + 300,
-        });
+        await expect(verifyPinOtp('self', 'device', 'RESET', previous)).rejects.toMatchObject({ code: 422 });
+        await expect(verifyPinOtp('self', 'device', 'RESET', latest)).resolves.toHaveProperty('verification');
+        await requestCode('REMOVE', 'other-device');
+        for (const [action, device] of [
+            ['RESET', 'device'],
+            ['REMOVE', 'device'],
+            ['RESET', 'other-device'],
+        ] as const) {
+            await expect(requestPinOtp('self', device, action)).rejects.toMatchObject({
+                code: 429,
+                releaseAt: now.getTime() / 1000 + 300,
+            });
+        }
+        await expect(issueCode(LOGIN_OTP_SCOPE(fake.employee!.phone))).resolves.toHaveProperty('code');
+        vi.setSystemTime(now.getTime() + 300_001);
         await requestCode('RESET');
-        await requestCode('REMOVE');
-        await requestCode('CHANGE', 'other-device');
     });
 
-    it('blocks verification and generation after three incorrect PIN OTP entries', async () => {
-        const code = await requestCode('CHANGE');
-        const wrong = code === '0000' ? '1111' : '0000';
+    it('blocks verification and generation after three incorrect PIN OTP entries across actions and devices', async () => {
+        const codes = [await requestCode('RESET'), await requestCode('REMOVE', 'other-device')];
+        const wrong = ['0000', '1111', '2222'].find((candidate) => !codes.includes(candidate))!;
         for (let attempt = 0; attempt < 2; attempt++) {
-            await expect(verifyPinOtp('self', 'device', 'CHANGE', wrong)).rejects.toMatchObject({ code: 422 });
+            await expect(verifyPinOtp('self', 'device', 'RESET', wrong)).rejects.toMatchObject({ code: 422 });
         }
-        await expect(verifyPinOtp('self', 'device', 'CHANGE', wrong)).rejects.toMatchObject({ code: 429 });
-        await expect(requestPinOtp('self', 'device', 'CHANGE')).rejects.toMatchObject({ code: 429 });
+        await expect(verifyPinOtp('self', 'other-device', 'REMOVE', wrong)).rejects.toMatchObject({ code: 429 });
+        await expect(verifyPinOtp('self', 'other-device', 'REMOVE', codes[1]!)).rejects.toMatchObject({ code: 429 });
+        await expect(requestPinOtp('self', 'device', 'RESET')).rejects.toMatchObject({ code: 429 });
     });
 });
 
@@ -467,8 +471,8 @@ describe('self PIN controller', () => {
             status: vi.fn().mockReturnThis(),
             json: vi.fn().mockReturnThis(),
         };
-        const proof = await proofFor('SETUP');
-        await setupController(
+        const proof = await proofFor('RESET');
+        await resetController(
             {
                 user: { id: 'self' },
                 decoded: { device: 'device' },
@@ -540,7 +544,7 @@ describe('authenticated self PIN HTTP routes', () => {
         vi.stubEnv('JWT_ACCESS_SECRET', 'pin-route-access-secret');
         vi.stubEnv('JWT_REFRESH_SECRET', 'pin-route-refresh-secret');
         fake.values.set(
-            'user:self:v3',
+            'v1:authenticate:user:item:self',
             JSON.stringify({
                 id: 'self',
                 name: 'Employee',
@@ -554,7 +558,7 @@ describe('authenticated self PIN HTTP routes', () => {
                 activity: { status: 'OFFLINE', expires_at: null },
             }),
         );
-        fake.values.set('perms:self', JSON.stringify([]));
+        fake.values.set('v1:authenticate:permissions:item:self', JSON.stringify([]));
     });
 
     const request = async (
@@ -573,7 +577,7 @@ describe('authenticated self PIN HTTP routes', () => {
             { id: 'self', device: 'device', type },
             process.env[type === 'refresh' ? 'JWT_REFRESH_SECRET' : 'JWT_ACCESS_SECRET']!,
         );
-        if (type === 'refresh') fake.values.set('refresh:self:device', token);
+        if (type === 'refresh') fake.values.set('v1:authenticate:token:refresh:self:device', token);
         const cookies: string[] = [];
         if (options.authenticated !== false) cookies.push(`${type}=${token}`);
         if (options.csrf !== false) cookies.push('csrf=pin-csrf');
@@ -599,7 +603,7 @@ describe('authenticated self PIN HTTP routes', () => {
         expect((await request('/ping', {}, { authenticated: false })).response.status).toBe(401);
         expect((await request('/ping', {}, { csrf: false })).response.status).toBe(403);
         expect(fake.writes).not.toHaveBeenCalled();
-        expect(fake.values.has('pin:attempts:self')).toBe(false);
+        expect(fake.values.has('v1:authenticate:pin:attempts:self')).toBe(false);
     });
 
     it('returns 404 for the former revoke route', async () => {
@@ -611,7 +615,7 @@ describe('authenticated self PIN HTTP routes', () => {
         const access = (overrides: object = {}, expiresIn = 60) =>
             jwt.sign({ ...session, type: 'access', ...overrides }, process.env.JWT_ACCESS_SECRET!, { expiresIn });
         const refresh = jwt.sign({ ...session, type: 'refresh' }, process.env.JWT_REFRESH_SECRET!);
-        fake.values.set('refresh:self:device', refresh);
+        fake.values.set('v1:authenticate:token:refresh:self:device', refresh);
         return { access, refresh };
     };
 
@@ -630,14 +634,14 @@ describe('authenticated self PIN HTTP routes', () => {
             const { response } = await request('/token/revoke', {}, { headers: { Cookie: `csrf=pin-csrf; ${pair}` } });
             expect(response.status).toBe(401);
             expect(response.headers.getSetCookie()).toEqual([]);
-            expect(fake.values.get('refresh:self:device')).toBe(refresh);
+            expect(fake.values.get('v1:authenticate:token:refresh:self:device')).toBe(refresh);
         }
     });
 
     it('rejects revoke for a deactivated employee through the access middleware', async () => {
         const { access, refresh } = revokeTokens();
         fake.employee!.deleted_at = now;
-        fake.values.delete('user:self:v3');
+        fake.values.delete('v1:authenticate:user:item:self');
         const { response } = await request(
             '/token/revoke',
             {},
@@ -646,7 +650,7 @@ describe('authenticated self PIN HTTP routes', () => {
             },
         );
         expect(response.status).toBe(401);
-        expect(fake.values.get('refresh:self:device')).toBe(refresh);
+        expect(fake.values.get('v1:authenticate:token:refresh:self:device')).toBe(refresh);
     });
 
     it('revokes the device session and clears auth cookies when both tokens are valid', async () => {
@@ -661,7 +665,7 @@ describe('authenticated self PIN HTTP routes', () => {
                 expect.stringMatching(/^refresh=; Path=\/api\/v1\/authenticate\/token\/revoke;/),
             ]),
         );
-        expect(fake.values.has('refresh:self:device')).toBe(false);
+        expect(fake.values.has('v1:authenticate:token:refresh:self:device')).toBe(false);
         expect((await request('/verify', { pin: '0000' }, { headers: cookies })).response.status).toBe(401);
         const retry = await fetch(`${origin}/token/refresh`, {
             method: 'POST',
@@ -670,7 +674,7 @@ describe('authenticated self PIN HTTP routes', () => {
         expect(retry.status).toBe(401);
     });
 
-    it.each(['change', 'PIN_CHANGE', 'pin_change'])(
+    it.each(['reset', 'SETUP', 'CHANGE', 'PIN_RESET'])(
         'rejects invalid PIN OTP action %s at both endpoints',
         async (action) => {
             expect((await request('/otp/request', { action })).response.status).toBe(422);
@@ -683,28 +687,30 @@ describe('authenticated self PIN HTTP routes', () => {
         expect((await request('/status')).response.status).toBe(404);
     });
 
-    it('allows self setup/change/reset/removal without EMPLOYEES permission and ignores target ids', async () => {
+    it('allows self setup, change and removal without EMPLOYEES permission and ignores target ids', async () => {
         fake.employee!.pin_hash = null;
         fake.employee!.locked_at = null;
-        expect((await request('/setup', { pin: '0000' })).response.status).toBe(422);
-        const setupRequest = await request('/otp/request', { action: 'SETUP' });
+        expect((await request('/reset', { pin: '0000' })).response.status).toBe(422);
+        for (const path of ['/setup', '/change']) expect((await request(path, {})).response.status).toBe(404);
+        const setupRequest = await request('/otp/request', { action: 'RESET' });
         expect(setupRequest.response.status).toBe(200);
         expect(setupRequest.body.message).toBe('Enter the code sent.');
         const setupOtp = fake.notifications.at(-1)!.text.match(/is (\d{4})/)![1]!;
-        const setupProof = await request('/otp/verify', { action: 'SETUP', otp: setupOtp });
+        const setupProof = await request('/otp/verify', { action: 'RESET', otp: setupOtp });
         expect(setupProof.response.status).toBe(200);
         expect(setupProof.body.message).toBe('OTP verified successfully.');
-        const mismatched = await request('/setup', {
+        const mismatched = await request('/reset', {
             pin: { entry_1: 0, entry_2: 1 },
             verification: setupProof.body.data.verification,
         });
         expect(mismatched.response.status).toBe(422);
-        const setup = await request('/setup', {
+        const setup = await request('/reset', {
             pin: { entry_1: 0, entry_2: 0 },
             verification: setupProof.body.data.verification,
             employee_id: 'someone-else',
         });
         expect(setup.response.status).toBe(200);
+        expect(setup.body.message).toBe('PIN set up successfully.');
         expect(setup.body.data).toEqual({ locked_at: now.toISOString() });
         const initial = Date.parse(setup.body.data.locked_at!);
         const unlock = await request('/verify', { pin: '0000' });
@@ -714,8 +720,7 @@ describe('authenticated self PIN HTTP routes', () => {
 
         const versions = [initial];
         for (const [action, path, message] of [
-            ['CHANGE', '/change', 'PIN changed successfully.'],
-            ['RESET', '/reset', 'PIN reset successfully.'],
+            ['RESET', '/reset', 'PIN changed successfully.'],
             ['REMOVE', '/remove', 'PIN removed successfully.'],
         ] as const) {
             const sent = await request('/otp/request', { action });
@@ -745,7 +750,7 @@ describe('authenticated self PIN HTTP routes', () => {
         expect(versions.every((version, index) => index === 0 || version > versions[index - 1]!)).toBe(true);
         expect(fake.employee!.id).toBe('self');
         expect(fake.employee!.pin_hash).toBeNull();
-        expect(fake.values.get('perms:self')).toBe('[]');
+        expect(fake.values.get('v1:authenticate:permissions:item:self')).toBe('[]');
         expect(fake.emitToAll).not.toHaveBeenCalled();
     });
 
@@ -753,13 +758,13 @@ describe('authenticated self PIN HTTP routes', () => {
         const wrong = await request('/verify', { pin: '1111' });
         expect(wrong.response.status).toBe(422);
         expect(wrong.response.headers.get('set-cookie')).toBeNull();
-        expect(fake.values.get('pin:attempts:self')).toBe('1');
+        expect(fake.values.get('v1:authenticate:pin:attempts:self')).toBe('1');
         const missingProof = await request('/remove', { verification: 'x'.repeat(43) });
         expect(missingProof.response.status).toBe(422);
         expect(missingProof.body.data).toEqual({ expired: true });
         expect((await request('/otp/verify', { action: 'REMOVE', otp: '0000' })).response.status).toBe(422);
         expect((await request('/verify', { pin: '012' })).response.status).toBe(422);
-        expect(fake.values.get('pin:attempts:self')).toBe('1');
+        expect(fake.values.get('v1:authenticate:pin:attempts:self')).toBe('1');
     });
 
     it('returns only the employee ID on session refresh and reads current PIN metadata from the employee API', async () => {

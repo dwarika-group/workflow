@@ -22,7 +22,7 @@ export const revokeToken = async (req: Request, res: Response) => {
         access.device !== refresh.device ||
         (refresh.session_id && access.session_id !== refresh.session_id)
     ) {
-        throw err('Authentication tokens do not belong to the same session.', 401);
+        throw err('Login tokens do not match.', 401);
     }
 
     await signout(access.device, req.cookies.access, req.user!.id);

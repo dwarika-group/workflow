@@ -65,7 +65,12 @@ describe('auth cookie scope', () => {
             const refresh = jwt.verify(refresh_token, 'test-refresh') as jwt.JwtPayload;
             expect(access.exp! - access.iat!).toBe(900);
             expect(refresh.exp! - refresh.iat!).toBe(31536000);
-            expect(set).toHaveBeenLastCalledWith('refresh:employee:device', refresh_token, 'EX', 31536000);
+            expect(set).toHaveBeenLastCalledWith(
+                'v1:authenticate:token:refresh:employee:device',
+                refresh_token,
+                'EX',
+                31536000,
+            );
 
             const res = { cookie: vi.fn(), clearCookie: vi.fn() };
             cookies.setRefreshCookie(res as unknown as Response, refresh_token);

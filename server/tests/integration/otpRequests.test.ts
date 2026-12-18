@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { redis } from 'config/cache.config';
 import { issueOtp, signinWithOtp } from 'modules/authenticate/otp/otp.service';
-import { verify } from 'modules/authenticate/otp/otp.store';
+import { LOGIN_OTP_SCOPE, verify } from 'modules/authenticate/otp/otp.store';
 import { createScope, createEmployee } from '../fixtures';
 
 const sent = vi.hoisted(() => [] as { phone: string; text: string; subject?: string }[]);
@@ -26,18 +26,17 @@ const registeredPhone = async () => {
     return row.phone;
 };
 
-const codeOf = (phone: string) => redis.get(`otp:code:${phone}`);
+const codeOf = (phone: string) => redis.hget(`v1:authenticate:otp:item:login:${phone}`, 'code');
 const sendsTo = (phone: string) => sent.filter((message) => message.phone === phone).length;
 
 afterEach(async () => {
     for (const phone of phones.splice(0)) {
         await redis.del(
-            `otp:code:${phone}`,
-            `otp:verify:count:${phone}`,
-            `otp:verify:block:${phone}`,
-            `otp:request:count:${phone}`,
-            `otp:recent:${phone}`,
-            `otp:version:${phone}`,
+            `v1:authenticate:otp:item:login:${phone}`,
+            `v1:authenticate:otp:attempts:login:${phone}`,
+            `v1:authenticate:otp:block:login:${phone}`,
+            `v1:authenticate:otp:requests:login:${phone}`,
+            `v1:authenticate:otp:recent:login:${phone}`,
         );
     }
     vi.unstubAllEnvs();
@@ -56,12 +55,12 @@ describe('OTP replacement and quotas', () => {
         expect(codes).toContain(latest);
         await expect(
             verify(
-                phone,
+                LOGIN_OTP_SCOPE(phone),
                 codes.find((code) => code !== latest)!,
             ),
         ).rejects.toMatchObject({ code: 401 });
-        await expect(verify(phone, latest)).resolves.toBeNull();
-        await expect(verify(phone, latest)).rejects.toMatchObject({ expired: true });
+        await expect(verify(LOGIN_OTP_SCOPE(phone), latest)).resolves.toBeNull();
+        await expect(verify(LOGIN_OTP_SCOPE(phone), latest)).rejects.toMatchObject({ expired: true });
     });
 
     it('replaces codes on consecutive requests and refuses a fourth request', async () => {
@@ -74,8 +73,9 @@ describe('OTP replacement and quotas', () => {
         const latest = (await codeOf(phone))!;
         expect(new Set([first, second, latest]).size).toBe(3);
         await expect(issueOtp(phone)).rejects.toMatchObject({ code: 429 });
-        for (const code of [first, second]) await expect(verify(phone, code)).rejects.toMatchObject({ code: 401 });
-        await expect(verify(phone, latest)).resolves.toBeNull();
+        for (const code of [first, second])
+            await expect(verify(LOGIN_OTP_SCOPE(phone), code)).rejects.toMatchObject({ code: 401 });
+        await expect(verify(LOGIN_OTP_SCOPE(phone), latest)).resolves.toBeNull();
     });
 
     it('signs in with the latest code using the real employee lookup', async () => {
@@ -96,7 +96,11 @@ describe('OTP replacement and quotas', () => {
             await expect(issueOtp(phone)).resolves.toHaveProperty('expiresAt');
             expect(sendsTo(phone)).toBe(2);
         } finally {
-            await redis.del(`refresh:${employeeId}:${device}`, `user:${employeeId}:v3`, `perms:${employeeId}`);
+            await redis.del(
+                `v1:authenticate:token:refresh:${employeeId}:${device}`,
+                `v1:authenticate:user:item:${employeeId}`,
+                `v1:authenticate:permissions:item:${employeeId}`,
+            );
         }
     });
 

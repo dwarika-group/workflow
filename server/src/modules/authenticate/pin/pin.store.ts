@@ -9,13 +9,13 @@ const ATTEMPT_WINDOW_SECONDS = 5 * 60;
 const MAX_ATTEMPTS = 3;
 
 const deviceKey = (device: string): string => crypto.createHash('sha256').update(device).digest('hex');
-// Keep in-flight codes, proofs, and rate limits on their existing Redis keys.
-const storedAction = (action: PinAction): string => action.toLowerCase();
 export const otpScope = (employeeId: string, device: string, action: PinAction): string =>
-    `pin:${employeeId}:${deviceKey(device)}:${storedAction(action)}`;
+    `pin:${employeeId}:${deviceKey(device)}:${action.toLowerCase()}`;
+export const otpLimitScope = (employeeId: string): string => `pin:${employeeId}`;
 
 const proofKey = (employeeId: string, device: string, action: PinAction, proof: string): string =>
-    `pin:proof:${employeeId}:${deviceKey(device)}:${storedAction(action)}:${crypto.createHash('sha256').update(proof).digest('hex')}`;
+    `v1:authenticate:pin:proof:${employeeId}:${deviceKey(device)}:${action.toLowerCase()}:${crypto.createHash('sha256').update(proof).digest('hex')}`;
+const PIN_ATTEMPTS_KEY = (employeeId: string) => `v1:authenticate:pin:attempts:${employeeId}`;
 
 export const issueProof = async (employeeId: string, device: string, action: PinAction, lockedAt: string | null) => {
     const proof = crypto.randomBytes(32).toString('base64url');
@@ -30,11 +30,10 @@ export const consumeProof = async (
     proof: string,
 ): Promise<string | null> => {
     const stored = await redisRecord.getdel(proofKey(employeeId, device, action, proof));
-    if (!stored) throw err('PIN verification has expired. Request a new OTP.', 422, { expired: true });
-    const metadata = JSON.parse(stored) as { locked_at?: string | null; pin_updated_at?: string | null };
-    const lockedAt = 'locked_at' in metadata ? metadata.locked_at : metadata.pin_updated_at;
+    if (!stored) throw err('PIN verification has expired.', 422, { expired: true });
+    const { locked_at: lockedAt } = JSON.parse(stored) as { locked_at?: string | null };
     if (lockedAt !== null && typeof lockedAt !== 'string')
-        throw err('PIN verification has expired. Request a new OTP.', 422, { expired: true });
+        throw err('PIN verification has expired.', 422, { expired: true });
     return lockedAt;
 };
 
@@ -47,7 +46,7 @@ export const reservePinAttempt = async (employeeId: string): Promise<{ lastAttem
     const [count, ttl] = (await redis.eval(
         RESERVE_ATTEMPT,
         1,
-        `pin:attempts:${employeeId}`,
+        PIN_ATTEMPTS_KEY(employeeId),
         ATTEMPT_WINDOW_SECONDS,
     )) as [number, number];
     const releaseAt = Math.floor(Date.now() / 1000) + Math.max(ttl, 1);
@@ -55,7 +54,6 @@ export const reservePinAttempt = async (employeeId: string): Promise<{ lastAttem
     return { lastAttempt: count === MAX_ATTEMPTS, releaseAt };
 };
 
-export const pinAttemptsError = (releaseAt: number) =>
-    err('You have entered too many incorrect PINs.', 429, { releaseAt });
+export const pinAttemptsError = (releaseAt: number) => err('Too many incorrect PINs.', 429, { releaseAt });
 
-export const clearPinAttempts = (employeeId: string) => redis.del(`pin:attempts:${employeeId}`);
+export const clearPinAttempts = (employeeId: string) => redis.del(PIN_ATTEMPTS_KEY(employeeId));

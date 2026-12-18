@@ -702,11 +702,9 @@ const apiRegistry = {
         },
     },
     auth: {
-        pinSetup: { method: 'POST', path: '/authenticate/pin/setup' },
         pinVerify: { method: 'POST', path: '/authenticate/pin/verify' },
         pinRequestOtp: { method: 'POST', path: '/authenticate/pin/otp/request' },
         pinVerifyOtp: { method: 'POST', path: '/authenticate/pin/otp/verify' },
-        pinChange: { method: 'POST', path: '/authenticate/pin/change' },
         pinReset: { method: 'POST', path: '/authenticate/pin/reset' },
         pinRemove: { method: 'POST', path: '/authenticate/pin/remove' },
         requestOtp: { method: 'POST', path: '/authenticate/otp/request' },

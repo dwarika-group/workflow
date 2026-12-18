@@ -9,7 +9,9 @@ export interface PinRemoval {
     updated_at: string;
 }
 
-export type PinOtpAction = 'SETUP' | 'CHANGE' | 'RESET' | 'REMOVE';
+export type PinPurpose = 'SETUP' | 'CHANGE' | 'FORGOT' | 'REMOVE';
+
+const otpAction = (purpose: PinPurpose) => (purpose === 'REMOVE' ? 'REMOVE' : 'RESET');
 
 function pinRequestError(response: ApiResponse): Error {
     const data = response.data as { expired?: boolean } | undefined;
@@ -29,32 +31,30 @@ async function metadataResult(request: Promise<ApiResponse<PinMetadata>>) {
     return { metadata, message: response.message };
 }
 
-function pinChangeBody(pin: string, confirmPin: string, verification: string) {
+function pinResetBody(pin: string, confirmPin: string, verification: string) {
     if (!/^\d{4}$/.test(pin) || !/^\d{4}$/.test(confirmPin)) throw new Error('PIN must be 4 digits.');
     return { pin: { entry_1: Number(pin), entry_2: Number(confirmPin) }, verification };
 }
 
 // PINs and OTP proofs must never enter the offline operation queue.
 export const PinService = {
-    setup: async (pin: string, confirmPin: string, verification: string) =>
-        metadataResult(
-            apiCall<PinMetadata>(ApiEndpoint.auth.pinSetup, { body: pinChangeBody(pin, confirmPin, verification) }),
-        ),
     verify: async (pin: string) =>
         (await metadataResult(apiCall<PinMetadata>(ApiEndpoint.auth.pinVerify, { body: { pin } }))).metadata,
-    requestOtp: async (action: PinOtpAction) =>
-        result(await apiCall<{ expires_at: number }>(ApiEndpoint.auth.pinRequestOtp, { body: { action } })),
-    verifyOtp: async (action: PinOtpAction, otp: string) =>
+    requestOtp: async (purpose: PinPurpose) =>
         result(
-            await apiCall<{ verification: string; expires_at: number }>(ApiEndpoint.auth.pinVerifyOtp, {
-                body: { action, otp },
+            await apiCall<{ expires_at: number }>(ApiEndpoint.auth.pinRequestOtp, {
+                body: { action: otpAction(purpose) },
             }),
         ),
-    save: async (action: 'CHANGE' | 'RESET', pin: string, confirmPin: string, verification: string) =>
-        metadataResult(
-            apiCall<PinMetadata>(action === 'CHANGE' ? ApiEndpoint.auth.pinChange : ApiEndpoint.auth.pinReset, {
-                body: pinChangeBody(pin, confirmPin, verification),
+    verifyOtp: async (purpose: PinPurpose, otp: string) =>
+        result(
+            await apiCall<{ verification: string; expires_at: number }>(ApiEndpoint.auth.pinVerifyOtp, {
+                body: { action: otpAction(purpose), otp },
             }),
+        ),
+    reset: async (pin: string, confirmPin: string, verification: string) =>
+        metadataResult(
+            apiCall<PinMetadata>(ApiEndpoint.auth.pinReset, { body: pinResetBody(pin, confirmPin, verification) }),
         ),
     async remove(verification: string) {
         const response = await apiCall(ApiEndpoint.auth.pinRemove, { body: { verification } });

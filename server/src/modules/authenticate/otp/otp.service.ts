@@ -3,7 +3,7 @@ import { buildUserShape } from 'util/user.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import type { RequestOtpResult, VerifyOtpResult } from './otp.types';
-import { formatOtpMessage, issueCode, verify } from './otp.store';
+import { formatOtpMessage, issueCode, LOGIN_OTP_SCOPE, verify } from './otp.store';
 import { cachePermissions, cacheUser, generateTokens, revokeRefreshToken } from 'util/token.util';
 import { findEmployeeByPhone, findEmployeeWithPermissionsByPhone } from './otp.model';
 
@@ -15,7 +15,7 @@ export const issueOtp = async (phone: string): Promise<RequestOtpResult> => {
     if (!user) throw phoneFieldError('This number is not registered.', 404);
     if (user.deleted_at) throw phoneFieldError('Your account has been deactivated.', 403);
 
-    const { code, expiresAt } = await issueCode(phone);
+    const { code, expiresAt } = await issueCode(LOGIN_OTP_SCOPE(phone));
     await enqueueNotification({
         text: formatOtpMessage('Signin', code),
         subject: notificationSubject('Signin OTP'),
@@ -28,7 +28,7 @@ export const issueOtp = async (phone: string): Promise<RequestOtpResult> => {
 };
 
 export const signinWithOtp = async (phone: string, otp: string, device: string): Promise<VerifyOtpResult> => {
-    await verify(phone, otp);
+    await verify(LOGIN_OTP_SCOPE(phone), otp);
 
     const user = await findEmployeeWithPermissionsByPhone(phone);
 

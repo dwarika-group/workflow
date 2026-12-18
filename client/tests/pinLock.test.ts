@@ -31,10 +31,9 @@ const fake = vi.hoisted(() => {
         values: new Map<string, string>(),
         handlers: {} as Record<string, (value?: unknown) => void>,
         verify: vi.fn(),
-        setup: vi.fn(),
         requestOtp: vi.fn(),
         verifyOtp: vi.fn(),
-        save: vi.fn(),
+        reset: vi.fn(),
         remove: vi.fn(),
         interaction: vi.fn(),
         undo: vi.fn(),
@@ -131,10 +130,9 @@ vi.mock('services/socketClient', () => ({
 vi.mock('services/PinService', () => ({
     PinService: {
         verify: fake.verify,
-        setup: fake.setup,
         requestOtp: fake.requestOtp,
         verifyOtp: fake.verifyOtp,
-        save: fake.save,
+        reset: fake.reset,
         remove: fake.remove,
     },
 }));
@@ -218,12 +216,11 @@ beforeEach(() => {
     fake.updateUser.mockReset();
     fake.onSignout.mockReset();
     fake.verify.mockReset().mockResolvedValue(metadata);
-    fake.setup.mockReset().mockResolvedValue({ metadata, message: 'PIN set up successfully.' });
     fake.requestOtp.mockReset().mockResolvedValue({ expires_at: timestamp / 1000 + 300 });
     fake.verifyOtp
         .mockReset()
         .mockResolvedValue({ verification: 'single-use-proof', expires_at: timestamp / 1000 + 300 });
-    fake.save.mockReset().mockResolvedValue({ metadata: nextMetadata, message: 'PIN changed successfully.' });
+    fake.reset.mockReset().mockResolvedValue({ metadata: nextMetadata, message: 'PIN changed successfully.' });
     fake.remove.mockReset().mockResolvedValue('PIN removed successfully.');
     fake.interaction.mockReset();
     fake.undo.mockReset().mockResolvedValue(true);
@@ -492,7 +489,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
         expect(fake.remove).not.toHaveBeenCalled();
-        expect(fake.save).not.toHaveBeenCalled();
+        expect(fake.reset).not.toHaveBeenCalled();
     });
 
     it('does not apply a delayed removal response over a newer remote PIN revision', async () => {
@@ -567,6 +564,7 @@ describe('PIN screen lock lifecycle', () => {
     });
 
     it('offers setup when locking an account without a configured PIN', async () => {
+        fake.reset.mockResolvedValue({ metadata, message: 'PIN set up successfully.' });
         fake.user = { id: 'self' };
         let view = render();
         await settle();
@@ -584,18 +582,18 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.workspaceRendered).toBe(true);
         expect(view.dialog).toMatchObject({ showBranding: false, solidBackdrop: false });
         expect(await view.dialog!.onVerify!('0007')).toBe(false);
-        expect(fake.setup).not.toHaveBeenCalled();
+        expect(fake.reset).not.toHaveBeenCalled();
         view = render();
         expect(view.dialog?.textData.serverMessage).toBe('Re-enter your PIN.');
         expect(await view.dialog!.onVerify!('0007', '0007')).toBe(true);
         view = render();
-        expect(fake.setup).toHaveBeenCalledExactlyOnceWith('0007', '0007', 'single-use-proof');
+        expect(fake.reset).toHaveBeenCalledExactlyOnceWith('0007', '0007', 'single-use-proof');
         expect(fake.enqueue).toHaveBeenCalledExactlyOnceWith({ message: 'PIN set up successfully.', immediate: true });
         expect(view.context.enabled).toBe(true);
         expect(view.context.locked).toBe(false);
     });
 
-    it.each(['CHANGE', 'RESET'] as const)('requires OTP proof before saving a %s PIN', async (action) => {
+    it.each(['CHANGE', 'FORGOT'] as const)('requires OTP proof before saving a %s PIN', async (action) => {
         storeReceipt();
         let view = render();
         await settle();
@@ -609,17 +607,16 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(fake.requestOtp).toHaveBeenCalledExactlyOnceWith(action);
         expect(view.workspaceRendered).toBe(action === 'CHANGE');
-        expect(view.dialog).toMatchObject({ mode: SigninMode.OTP_VERIFY, solidBackdrop: action === 'RESET' });
-        expect(fake.save).not.toHaveBeenCalled();
+        expect(view.dialog).toMatchObject({ mode: SigninMode.OTP_VERIFY, solidBackdrop: action === 'FORGOT' });
+        expect(fake.reset).not.toHaveBeenCalled();
         await view.dialog!.onVerify!('4321');
         view = render();
         expect(fake.verifyOtp).toHaveBeenCalledExactlyOnceWith(action, '4321');
         expect(view.dialog?.mode).toBe(SigninMode.PIN_GENERATE);
-        expect(fake.save).not.toHaveBeenCalled();
+        expect(fake.reset).not.toHaveBeenCalled();
         expect(await view.dialog!.onVerify!('0007', '0007')).toBe(true);
         view = render();
-        expect(fake.save).toHaveBeenCalledExactlyOnceWith(action, '0007', '0007', 'single-use-proof');
-        expect(fake.setup).not.toHaveBeenCalled();
+        expect(fake.reset).toHaveBeenCalledExactlyOnceWith('0007', '0007', 'single-use-proof');
         if (action === 'CHANGE') {
             expect(fake.enqueue).toHaveBeenCalledExactlyOnceWith({
                 message: 'PIN changed successfully.',
@@ -670,7 +667,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.dialog?.mode).toBe(SigninMode.OTP_VERIFY);
         expect(view.dialog?.textData.serverMessage).toBe('Invalid OTP.');
         expect(fake.remove).not.toHaveBeenCalled();
-        expect(fake.save).not.toHaveBeenCalled();
+        expect(fake.reset).not.toHaveBeenCalled();
     });
 
     it('ignores a successful PIN response after its owner has unmounted', async () => {

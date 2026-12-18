@@ -8,64 +8,66 @@ export const formatOtpMessage = (purpose: string, code: string) =>
 const MAX_ATTEMPTS = 3;
 const MAX_REQUESTS = 3;
 
-const otpKeys = (scope: string) => [
-    `otp:code:${scope}`,
-    `otp:version:${scope}`,
-    `otp:verify:count:${scope}`,
-    `otp:verify:block:${scope}`,
-    `otp:request:count:${scope}`,
-    `otp:recent:${scope}`,
+export const LOGIN_OTP_SCOPE = (phone: string) => `login:${phone}`;
+
+const otpKeys = (scope: string, limitScope: string) => [
+    `v1:authenticate:otp:item:${scope}`,
+    `v1:authenticate:otp:attempts:${limitScope}`,
+    `v1:authenticate:otp:block:${limitScope}`,
+    `v1:authenticate:otp:requests:${limitScope}`,
+    `v1:authenticate:otp:recent:${scope}`,
 ];
 
 // Check the budget and replace the active code and its metadata in one operation.
 const ISSUE = `
-local blocked = redis.call('GET', KEYS[4])
+local blocked = redis.call('GET', KEYS[3])
 if blocked then return {0, tonumber(blocked)} end
-local count = tonumber(redis.call('GET', KEYS[5]) or '0')
+local count = tonumber(redis.call('GET', KEYS[4]) or '0')
 local window = tonumber(ARGV[1])
 if count > 0 then
-    local ttl = redis.call('TTL', KEYS[5])
-    if ttl > window or ttl == -1 then redis.call('EXPIRE', KEYS[5], window) end
+    local ttl = redis.call('TTL', KEYS[4])
+    if ttl > window or ttl == -1 then redis.call('EXPIRE', KEYS[4], window) end
 end
-if count >= tonumber(ARGV[2]) then return {1, redis.call('EXPIRETIME', KEYS[5])} end
-if count == 0 then redis.call('SET', KEYS[5], 1, 'EX', window)
-else redis.call('INCR', KEYS[5]) end
+if count >= tonumber(ARGV[2]) then return {1, redis.call('EXPIRETIME', KEYS[4])} end
+if count == 0 then redis.call('SET', KEYS[4], 1, 'EX', window)
+else redis.call('INCR', KEYS[4]) end
 local candidate = tonumber(ARGV[3])
 local code = string.format('%04d', candidate)
-while redis.call('SISMEMBER', KEYS[6], code) == 1 or redis.call('GET', KEYS[1]) == code do
+while redis.call('SISMEMBER', KEYS[5], code) == 1 or redis.call('HGET', KEYS[1], 'code') == code do
     candidate = (candidate + 1) % 10000
     code = string.format('%04d', candidate)
 end
-redis.call('SADD', KEYS[6], code)
-redis.call('EXPIRE', KEYS[6], window)
-redis.call('SET', KEYS[1], code, 'EX', window)
-redis.call('SET', KEYS[2], ARGV[4], 'EX', window)
+redis.call('SADD', KEYS[5], code)
+redis.call('EXPIRE', KEYS[5], window)
+redis.call('DEL', KEYS[1])
+redis.call('HSET', KEYS[1], 'code', code, 'version', ARGV[4])
+redis.call('EXPIRE', KEYS[1], window)
 return {2, code}`;
 
 const VERIFY = `
-local blocked = redis.call('GET', KEYS[4])
+local blocked = redis.call('GET', KEYS[3])
 if blocked then return {0, tonumber(blocked)} end
-local code = redis.call('GET', KEYS[1])
+local stored = redis.call('HMGET', KEYS[1], 'code', 'version')
+local code = stored[1]
 if not code then return {1} end
 if code ~= ARGV[1] then
-    local attempts = redis.call('INCR', KEYS[3])
-    if attempts == 1 then redis.call('EXPIRE', KEYS[3], ARGV[3]) end
+    local attempts = redis.call('INCR', KEYS[2])
+    if attempts == 1 then redis.call('EXPIRE', KEYS[2], ARGV[3]) end
     if attempts < tonumber(ARGV[4]) then return {2} end
     local releaseAt = tonumber(ARGV[2]) + tonumber(ARGV[3])
-    redis.call('SET', KEYS[4], releaseAt, 'EX', ARGV[3])
-    redis.call('DEL', KEYS[1], KEYS[2], KEYS[3])
+    redis.call('SET', KEYS[3], releaseAt, 'EX', ARGV[3])
+    redis.call('DEL', KEYS[1], KEYS[2])
     return {0, releaseAt}
 end
-local version = redis.call('GET', KEYS[2]) or 'null'
-redis.call('DEL', KEYS[1], KEYS[2], KEYS[3])
-return {3, version}`;
+redis.call('DEL', KEYS[1], KEYS[2])
+return {3, stored[2] or 'null'}`;
 
-const attemptsError = (releaseAt: number) => err('You have entered too many incorrect OTPs.', 429, { releaseAt });
+const attemptsError = (releaseAt: number) => err('Too many incorrect OTPs.', 429, { releaseAt });
 
-export async function issueCode(scope: string, version: string | null = null) {
+export async function issueCode(scope: string, version: string | null = null, limitScope: string = scope) {
     const now = Math.floor(Date.now() / 1000);
     const code = crypto.randomInt(10_000);
-    const keys = otpKeys(scope);
+    const keys = otpKeys(scope, limitScope);
     const [status, value] = (await redis.eval(
         ISSUE,
         keys.length,
@@ -76,15 +78,12 @@ export async function issueCode(scope: string, version: string | null = null) {
         JSON.stringify(version),
     )) as [number, string | number];
     if (status === 0) throw attemptsError(Number(value));
-    if (status === 1)
-        throw err('You have requested too many OTPs recently.', 429, {
-            releaseAt: Number(value),
-        });
+    if (status === 1) throw err('Too many OTP requests.', 429, { releaseAt: Number(value) });
     return { code: String(value), expiresAt: now + OTP_TTL };
 }
 
-export async function verify(scope: string, input: string): Promise<string | null> {
-    const keys = otpKeys(scope);
+export async function verify(scope: string, input: string, limitScope: string = scope): Promise<string | null> {
+    const keys = otpKeys(scope, limitScope);
     const [status, value] = (await redis.eval(
         VERIFY,
         keys.length,

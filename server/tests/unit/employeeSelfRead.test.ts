@@ -141,7 +141,14 @@ describe('employee self read permissions', () => {
                 'X-CSRF-Token': 'csrf-token',
                 'X-Employee-Id': selfId,
             },
-            body: JSON.stringify({ content: 'Updated note' }),
+            body: JSON.stringify({
+                content: JSON.stringify({
+                    format: 'workflow.note',
+                    version: 1,
+                    alignment: 'left',
+                    content: { type: 'doc' },
+                }),
+            }),
         });
         expect(response.status).toBe(200);
         expect(mocks.updateNote).toHaveBeenCalledOnce();

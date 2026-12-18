@@ -4,6 +4,7 @@ import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { isHistoryTransaction } from '@tiptap/pm/history';
 import { canJoin, Mapping } from '@tiptap/pm/transform';
+import type { MapResult } from '@tiptap/pm/transform';
 import { CellSelection, isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
 import { NOTE_MAX_LENGTH, type NoteAlignment } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
@@ -62,6 +63,18 @@ export function selectNoteSection(state: EditorState): Transaction | undefined {
     return selectNoteRange(state, start, end);
 }
 
+export function forEachSelectedCellBlock(
+    transaction: Transaction,
+    visit: (node: Node, position: number) => boolean | void,
+): boolean {
+    const { selection } = transaction;
+    if (!(selection instanceof CellSelection)) return false;
+    selection.forEachCell((cell, position) => {
+        transaction.doc.nodesBetween(position + 1, position + cell.nodeSize - 1, visit);
+    });
+    return true;
+}
+
 export function alignCurrentNoteBlock(transaction: Transaction, alignment: NoteAlignment) {
     const alignBlock = (node: Node, position: number) => {
         if (!node.isTextblock || !Object.hasOwn(node.attrs, 'textAlign')) return;
@@ -70,14 +83,14 @@ export function alignCurrentNoteBlock(transaction: Transaction, alignment: NoteA
         }
         return false;
     };
-    if (transaction.selection instanceof CellSelection) {
-        transaction.selection.forEachCell((cell, position) => {
-            transaction.doc.nodesBetween(position + 1, position + cell.nodeSize - 1, alignBlock);
-        });
-        return;
-    }
+    if (forEachSelectedCellBlock(transaction, alignBlock)) return;
     const { $head } = transaction.selection;
     if ($head.depth) alignBlock($head.parent, $head.before());
+}
+
+function isNewNode(prior: MapResult, before: Node): boolean {
+    if (prior.deleted || prior.deletedAfter) return true;
+    return !before.nodeAt(prior.pos)?.isTextblock;
 }
 
 export function alignNewNoteBlocks(
@@ -85,61 +98,30 @@ export function alignNewNoteBlocks(
     state: EditorState,
     alignment: NoteAlignment,
     previousState?: EditorState,
-    documentAlignment = alignment,
 ) {
-    const mapping = new Mapping();
-    let inserted = false;
-    let pasted = false;
-    for (const transaction of transactions) {
-        const event = transaction.getMeta('uiEvent');
-        if (event === 'drop' || isHistoryTransaction(transaction)) return null;
-        if (event === 'paste' && transaction.docChanged) pasted = true;
-        mapping.appendMapping(transaction.mapping);
-        for (const step of transaction.mapping.maps) {
-            step.forEach((oldStart, oldEnd, newStart, newEnd) => {
-                if (newEnd - newStart > oldEnd - oldStart) inserted = true;
-            });
-        }
-    }
-    const original = transactions[0]?.before;
+    const before = previousState?.doc ?? transactions[0]?.before;
+    if (!before || !transactions.some((transaction) => transaction.docChanged)) return null;
     if (
-        original &&
-        original.childCount > 1 &&
-        state.doc.childCount === 1 &&
-        state.doc.firstChild?.type.name === 'paragraph' &&
-        !state.doc.firstChild.content.size
-    ) {
-        const update = state.tr;
-        alignCurrentNoteBlock(update, alignment);
-        return update.docChanged ? update : null;
-    }
-    if (!inserted && !pasted) return null;
-    const previousBlock = previousState?.selection.$head.parent;
-    const newBlockAlignment =
-        !pasted && previousBlock?.isTextblock
-            ? ((previousBlock.attrs.textAlign as NoteAlignment | null | undefined) ?? documentAlignment)
-            : alignment;
-    const selection = previousState?.selection;
-    const $destination = selection?.$from;
-    // The first pasted line can reuse the opening token of a paragraph whose entire content was replaced.
-    const replacedPasteBlock =
-        pasted &&
-        selection &&
-        $destination?.depth &&
-        $destination.parent.isTextblock &&
-        $destination.parentOffset === 0 &&
-        selection.to >= $destination.end()
-            ? $destination.before()
-            : null;
+        transactions.some(
+            (transaction) => transaction.getMeta('uiEvent') === 'drop' || isHistoryTransaction(transaction),
+        )
+    )
+        return null;
+    const mapping = new Mapping();
+    for (const transaction of transactions) mapping.appendMapping(transaction.mapping);
     const previous = mapping.invert();
     const update = state.tr;
     state.doc.descendants((node, position) => {
         if (!node.isTextblock || !Object.hasOwn(node.attrs, 'textAlign')) return;
-        // A new block has no opening token at this position in the previous document.
-        const prior = previous.mapResult(position, 1);
-        if (node.attrs.textAlign !== newBlockAlignment && (prior.deleted || prior.pos === replacedPasteBlock)) {
-            update.setNodeMarkup(position, undefined, { ...node.attrs, textAlign: newBlockAlignment });
-        }
+        if (node.attrs.textAlign === alignment) return false;
+        const isNewLine = node.content.size
+            ? previous.mapResult(position + 1, 1).deletedAfter &&
+              previous.mapResult(position + 1 + node.content.size, -1).deletedBefore
+            : isNewNode(previous.mapResult(position, 1), before);
+        const isEmptiedNote =
+            before.childCount > 1 && state.doc.childCount === 1 && !node.content.size && position === 0;
+        if (isNewLine || isEmptiedNote)
+            update.setNodeMarkup(position, undefined, { ...node.attrs, textAlign: alignment });
         return false;
     });
     return update.docChanged ? update : null;
@@ -233,14 +215,23 @@ export function countOversizedTableRowsAndColumns(document: Node): number {
     return overflow;
 }
 
-export function isSafeNoteLink(value: string): boolean {
+const noteUrlScheme = (value: string): string | null | undefined => {
     if (!value || [...value].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127))
-        return false;
+        return null;
     const scheme = /^([a-z][a-z\d+.-]*):/i.exec(value)?.[1]?.toLowerCase();
-    return scheme === undefined
-        ? !/^[^/#?]*:/.test(value)
-        : ['http', 'https', 'mailto', 'tel', 'irc', 'ircs', 'xmpp'].includes(scheme);
-}
+    if (scheme === undefined && /^[^/#?]*:/.test(value)) return null;
+    return scheme;
+};
+
+const SAFE_LINK_SCHEMES = ['http', 'https', 'mailto', 'tel', 'irc', 'ircs', 'xmpp'];
+const SAFE_IMAGE_SCHEMES = ['http', 'https'];
+
+const isSafeNoteUrl = (value: string, schemes: readonly string[]): boolean => {
+    const scheme = noteUrlScheme(value);
+    return scheme !== null && (scheme === undefined || schemes.includes(scheme));
+};
+
+export const isSafeNoteLink = (value: string): boolean => isSafeNoteUrl(value, SAFE_LINK_SCHEMES);
 
 export function normalizeNoteLink(value: string): string | null {
     const trimmed = value.trim();
@@ -257,12 +248,7 @@ export function normalizeNoteLink(value: string): string | null {
     return href;
 }
 
-export function isSafeNoteImage(value: string): boolean {
-    if (!value || [...value].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127))
-        return false;
-    const scheme = /^([a-z][a-z\d+.-]*):/i.exec(value)?.[1]?.toLowerCase();
-    return scheme === undefined ? !/^[^/#?]*:/.test(value) : scheme === 'http' || scheme === 'https';
-}
+export const isSafeNoteImage = (value: string): boolean => isSafeNoteUrl(value, SAFE_IMAGE_SCHEMES);
 
 export function tableFromNoteSelection(selected: string): JSONContent | null {
     const text = selected.trim();
@@ -294,7 +280,6 @@ export function tableFromNoteSelection(selected: string): JSONContent | null {
         if (!rows.length) rows = [['']];
     }
     const width = rows.reduce((widest, row) => Math.max(widest, row.length), 1);
-    // Padding uneven rows can expand a short selection into millions of cells.
     const smallestCell = '{"type":"tableCell","content":[{"type":"paragraph"}]}';
     if (
         width > MAX_NOTE_TABLE_COLUMNS ||
@@ -337,10 +322,10 @@ export const noteEditorSx = {
     overflow: 'auto',
     WebkitTextSizeAdjust: '100%',
     textSizeAdjust: '100%',
-    '&[data-note-empty] .tiptap > p:first-child': {
+    '&[data-note-empty] .tiptap > p:nth-of-type(1)': {
         position: 'relative',
-        textAlign: 'var(--note-placeholder-alignment)',
-        direction: 'var(--note-placeholder-direction)',
+        textAlign: 'var(--note-new-block-alignment) !important',
+        direction: 'var(--note-new-block-direction)',
         '&::before': {
             content: '"Take a note..."',
             position: 'absolute',
@@ -370,22 +355,30 @@ export const noteEditorSx = {
         position: 'relative',
         '& ul, & ol': { paddingInline: '20px', mt: 0, mb: 0.5 },
         '& li': { mb: 0.25, direction: 'var(--note-text-direction)' },
-        '& li:has(> [style*="text-align:"]:first-child, > div > [style*="text-align:"]:first-child)': {
+        '& li:has(> [style*="text-align:"]:nth-of-type(1), > div > [style*="text-align:"]:nth-of-type(1))': {
             direction: 'ltr',
         },
-        '& li:has(> [style*="text-align: right"]:first-child, > div > [style*="text-align: right"]:first-child)': {
-            direction: 'rtl',
+        '& li:has(> [style*="text-align: right"]:nth-of-type(1), > div > [style*="text-align: right"]:nth-of-type(1))':
+            {
+                direction: 'rtl',
+            },
+        '& li:has(> p:nth-of-type(1) > br.ProseMirror-trailingBreak:only-child)': {
+            direction: 'var(--note-new-block-direction)',
         },
         '& li p': { m: 0 },
         '& ul[data-type="taskList"]': { listStyle: 'none', paddingInline: 0 },
         '& [data-note-task]': { display: 'flex', alignItems: 'flex-start', gap: 0.75 },
-        '& [data-note-task]:has(> [data-node-view-content] > [data-node-view-content-react] > [style*="text-align:"]:first-child)':
+        '& [data-note-task]:has(> [data-node-view-content] > [data-node-view-content-react] > [style*="text-align:"]:nth-of-type(1))':
             {
                 direction: 'ltr',
             },
-        '& [data-note-task]:has(> [data-node-view-content] > [data-node-view-content-react] > [style*="text-align: right"]:first-child)':
+        '& [data-note-task]:has(> [data-node-view-content] > [data-node-view-content-react] > [style*="text-align: right"]:nth-of-type(1))':
             {
                 direction: 'rtl',
+            },
+        '& [data-note-task]:has(> [data-node-view-content] > [data-node-view-content-react] > p:nth-of-type(1) > br.ProseMirror-trailingBreak:only-child)':
+            {
+                direction: 'var(--note-new-block-direction)',
             },
         '& [data-note-task] > label': {
             flex: '0 0 auto',
@@ -433,7 +426,6 @@ export const noteEditorSx = {
         '& a[data-underline="false"]': { textDecoration: 'none' },
         '& img': { maxWidth: '100%', height: 'auto' },
         '& mark': { bgcolor: 'primary.main', color: 'primary.contrastText', px: 0.25, borderRadius: '2px' },
-        // Keep the table grid and its scroll origin independent of the cell text direction.
         '& .tableWrapper': {
             direction: 'ltr',
             display: 'flex',
@@ -475,5 +467,24 @@ export const noteEditorSx = {
             pointerEvents: 'none',
         },
         '& .ProseMirror-selectednode': { outline: '2px solid', outlineColor: 'primary.main' },
+        '& :is(p, h1, h2, h3, h4, h5, h6):has(> br.ProseMirror-trailingBreak:only-child)': {
+            textAlign: 'var(--note-new-block-alignment) !important',
+        },
+        '& .ProseMirror-gapcursor': {
+            position: 'static',
+            height: '1lh',
+            textAlign: 'var(--note-new-block-alignment)',
+            mb: 0.5,
+            '&::after': {
+                position: 'static',
+                display: 'inline-block',
+                verticalAlign: 'middle',
+                width: 0,
+                height: '1em',
+                borderTop: 'none',
+                borderLeft: '1px solid',
+                borderColor: 'text.primary',
+            },
+        },
     },
 } as const;

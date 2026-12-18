@@ -12,7 +12,7 @@ import { limited } from 'middleware/limited.middleware';
 import { certify } from 'middleware/certify.middleware';
 import { errorHandler } from 'middleware/error.middleware';
 import { trackActivity } from 'middleware/activity.middleware';
-import { NOTE_MAX_LENGTH } from 'modules/employees/employees.validation';
+import { NOTE_MAX_LENGTH } from 'util/noteFormat';
 
 const app = express();
 

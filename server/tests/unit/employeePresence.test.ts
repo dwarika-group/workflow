@@ -1,5 +1,6 @@
 import { EventEmitter, once } from 'node:events';
 import type { AddressInfo } from 'node:net';
+import { Prisma } from '@prisma/client';
 import express from 'express';
 import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -289,7 +290,7 @@ describe('activity tracking', () => {
     const user = { id: 'recent' } as Request['user'];
 
     it.each([
-        ['legacy', 'Updated note', 'Updated note'],
+        ['empty', '', Prisma.DbNull],
         ['rich-text', JSON.stringify(richTextNote), richTextNote],
     ])('tracks the authenticated note route once while saving a %s note', async (_format, content, storedNote) => {
         vi.useRealTimers();

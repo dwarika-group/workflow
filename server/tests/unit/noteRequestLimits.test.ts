@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import app from 'core/app';
-import { NOTE_MAX_LENGTH } from 'modules/employees/employees.validation';
+import { NOTE_FORMAT, NOTE_MAX_LENGTH } from 'util/noteFormat';
 
 vi.mock('core/routes', async () => {
     const { default: express } = await import('express');
@@ -46,17 +46,35 @@ afterAll(async () => {
 const send = (body: string, path = '/employees/me/note/modify') =>
     fetch(origin + path, { method: 'PUT', headers: { 'content-type': 'application/json' }, body });
 
+const noteOfLength = (length: number, character: string) => {
+    const note = (text: string) =>
+        JSON.stringify({
+            format: NOTE_FORMAT,
+            version: 1,
+            alignment: 'left',
+            content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] },
+        });
+    return note(character.repeat(length - note('').length));
+};
+
 describe('note request limits', () => {
     it('accepts the full note limit even when JSON escapes each character', async () => {
-        const response = await send(`{"content":"${'\\u0020'.repeat(NOTE_MAX_LENGTH)}"}`);
+        const body = JSON.stringify({ content: noteOfLength(NOTE_MAX_LENGTH, ' ') }).replaceAll(' ', '\\u0020');
+        const response = await send(body);
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ length: NOTE_MAX_LENGTH });
     });
 
     it('rejects notes above the character limit after parsing', async () => {
-        const response = await send(JSON.stringify({ content: '界'.repeat(NOTE_MAX_LENGTH + 1) }));
+        const response = await send(JSON.stringify({ content: noteOfLength(NOTE_MAX_LENGTH + 1, '界') }));
         expect(response.status).toBe(422);
         expect(await response.json()).toMatchObject({ message: 'Content is too long.' });
+    });
+
+    it('rejects content that is not a note', async () => {
+        const response = await send(JSON.stringify({ content: 'plain text' }));
+        expect(response.status).toBe(422);
+        expect(await response.json()).toMatchObject({ message: 'Content is invalid.' });
     });
 
     it('keeps the default JSON size limit for other routes', async () => {

@@ -1,3 +1,4 @@
+import { NOTE_MAX_LENGTH, readNoteEnvelopeHeader } from 'util/noteFormat';
 import { optionalListYear } from 'util/list.util';
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
@@ -322,8 +323,12 @@ const updateSchema = createSchema
 export const iCreate: ValidationSchema = { schema: createSchema, type: 'body' };
 export const iUpdate: ValidationSchema = { schema: updateSchema, type: 'body' };
 
-export const NOTE_MAX_LENGTH = 100_000;
-const noteSchema = z.object({ content: z.string().max(NOTE_MAX_LENGTH) });
+const noteSchema = z.object({
+    content: z
+        .string()
+        .max(NOTE_MAX_LENGTH)
+        .refine((content) => !content || readNoteEnvelopeHeader(content)),
+});
 export const iNote: ValidationSchema = { schema: noteSchema, type: 'body' };
 
 const checkSchema = z.object({

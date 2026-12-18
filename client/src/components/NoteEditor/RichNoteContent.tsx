@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/core';
-import { Box, Button, CircularProgress, Typography } from '@mui/material';
+import { Typography } from '@mui/material';
 import { useToastContext } from 'providers/ToastProvider';
 import NoteEditor from './NoteEditor';
 import { emptyNoteDocument, NOTE_MAX_LENGTH, readNoteEnvelope, serializeNote } from './noteDocument';
@@ -32,56 +32,17 @@ export default function RichNoteContent({
     handleBlur,
 }: RichNoteContentProps) {
     const [local, setLocal] = useState<DocumentSource | null>(null);
-    const [imported, setImported] = useState<DocumentSource | null>(null);
-    const [failedSource, setFailedSource] = useState<string | null>(null);
-    const [attempt, setAttempt] = useState(0);
     const [initialAlignment] = useState(alignment);
     const { enqueue } = useToastContext();
     const warned = useRef(false);
 
-    // Preserve the live editor document and selection across local draft updates.
-    const savedDocument = useMemo(() => {
+    const note = useMemo(() => {
         if (local?.source === content) return local;
-        if (!content) return { document: emptyNote, alignment: initialAlignment };
-        const note = readNoteEnvelope(content);
-        return note && { document: note.content, alignment: note.alignment };
+        const saved = content ? readNoteEnvelope(content) : null;
+        return saved
+            ? { document: saved.content, alignment: saved.alignment }
+            : { document: emptyNote, alignment: initialAlignment };
     }, [content, initialAlignment, local]);
-
-    useEffect(() => {
-        if (savedDocument) return;
-        let cancelled = false;
-        void import('./legacyNote')
-            .then(({ importLegacyNote }) => importLegacyNote(content))
-            .then((document) => {
-                if (!cancelled) setImported({ source: content, document, alignment: initialAlignment });
-            })
-            .catch(() => {
-                if (!cancelled) setFailedSource(content);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [content, savedDocument, initialAlignment, attempt]);
-
-    const note = savedDocument ?? (imported?.source === content ? imported : null);
-    if (!note) {
-        return (
-            <Box sx={{ display: 'flex', flex: 1, alignItems: 'center', justifyContent: 'center', p: 1.5 }}>
-                {failedSource === content ? (
-                    <Button
-                        onClick={() => {
-                            setFailedSource(null);
-                            setAttempt((previous) => previous + 1);
-                        }}
-                    >
-                        Retry opening note
-                    </Button>
-                ) : (
-                    <CircularProgress size={22} aria-label="Opening note" />
-                )}
-            </Box>
-        );
-    }
 
     const change = (next: JSONContent) => {
         const raw = serializeNote(next, note.alignment);

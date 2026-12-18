@@ -4,9 +4,8 @@ import type { JSONContent } from '@tiptap/core';
 import { liftListItem } from '@tiptap/pm/schema-list';
 import { history, undo } from '@tiptap/pm/history';
 import { Fragment, Slice } from '@tiptap/pm/model';
-import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { AllSelection, EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
-import { importLegacyNote } from 'components/NoteEditor/legacyNote';
 import { emptyNoteDocument, readNoteEnvelope, serializeNote } from 'components/NoteEditor/noteDocument';
 import { noteExtensions } from 'components/NoteEditor/noteExtensions';
 import { readNoteAlignment } from 'components/NoteEditor/noteFormat';
@@ -48,7 +47,7 @@ describe('note paragraph alignment', () => {
         const paste = state.tr
             .replaceSelection(new Slice(Fragment.fromArray(paragraphs), 1, 1))
             .setMeta('uiEvent', 'paste');
-        const result = alignNewNoteBlocks([paste], state.apply(paste), 'left', state, 'right');
+        const result = alignNewNoteBlocks([paste], state.apply(paste), 'left', state);
         expect(result?.doc.content.content.map((node) => [node.textContent, node.attrs.textAlign])).toEqual([
             ['Keep', 'center'],
             ['One', 'left'],
@@ -65,6 +64,49 @@ describe('note paragraph alignment', () => {
         expect(alignNewNoteBlocks([paste], state.apply(paste), 'left', state)?.doc.firstChild?.attrs.textAlign).toBe(
             'left',
         );
+    });
+
+    it('keeps the alignment of a line moved down by Enter at its start', () => {
+        const paragraph = schema.node('paragraph', { textAlign: 'right' }, schema.text('Moved line'));
+        const doc = schema.node('doc', null, paragraph);
+        const state = EditorState.create({ doc, selection: TextSelection.create(doc, 1) });
+        const split = state.tr.split(1);
+        const update = alignNewNoteBlocks([split], state.apply(split), 'left', state);
+        expect(update?.doc.lastChild?.attrs.textAlign ?? 'right').toBe('right');
+        expect(update?.doc.lastChild?.textContent ?? 'Moved line').toBe('Moved line');
+    });
+
+    it('uses the chosen alignment once text is typed into an empty line', () => {
+        const filled = schema.node('paragraph', { textAlign: 'right' }, schema.text('Filled'));
+        const empty = schema.node('paragraph', { textAlign: 'right' });
+        const doc = schema.node('doc', null, [filled, empty]);
+        const state = EditorState.create({ doc, selection: TextSelection.create(doc, filled.nodeSize + 1) });
+        const typed = state.tr.insertText('new');
+        const update = alignNewNoteBlocks([typed], state.apply(typed), 'center', state);
+        expect(update?.doc.content.content.map((node) => node.attrs.textAlign)).toEqual(['right', 'center']);
+    });
+
+    it('uses the chosen alignment when typing replaces every line', () => {
+        const doc = schema.node('doc', null, [
+            schema.node('paragraph', { textAlign: 'right' }, schema.text('One')),
+            schema.node('paragraph', { textAlign: 'right' }, schema.text('Two')),
+        ]);
+        const state = EditorState.create({ doc, selection: new AllSelection(doc) });
+        const typed = state.tr.insertText('z');
+        const update = alignNewNoteBlocks([typed], state.apply(typed), 'left', state);
+        expect(update?.doc.content.content.map((node) => [node.textContent, node.attrs.textAlign])).toEqual([
+            ['z', 'left'],
+        ]);
+    });
+
+    it('keeps the alignment of a line turned into a heading or typed into', () => {
+        const paragraph = schema.node('paragraph', { textAlign: 'right' }, schema.text('Title'));
+        const doc = schema.node('doc', null, paragraph);
+        const state = EditorState.create({ doc, selection: TextSelection.create(doc, 3) });
+        const heading = state.tr.setBlockType(1, 1, schema.nodes.heading!, { level: 2, textAlign: 'right' });
+        expect(alignNewNoteBlocks([heading], state.apply(heading), 'left', state)).toBeNull();
+        const typed = state.tr.insertText('x');
+        expect(alignNewNoteBlocks([typed], state.apply(typed), 'left', state)).toBeNull();
     });
 
     it('aligns only the paragraph at the cursor, even with a selection across paragraphs', () => {
@@ -87,14 +129,16 @@ describe('note paragraph alignment', () => {
         expect(update?.doc.lastChild?.attrs.textAlign).toBe('right');
     });
 
-    it('inherits the previous line when it differs from the saved alignment', () => {
+    it('uses the chosen alignment for a new line even when the previous line differs', () => {
         const paragraph = schema.node('paragraph', { textAlign: 'left' }, schema.text('Previous line'));
         const doc = schema.node('doc', null, paragraph);
         const pos = paragraph.nodeSize - 1;
         const state = EditorState.create({ doc, selection: TextSelection.create(doc, pos) });
         const split = state.tr.split(pos, 1, [{ type: schema.nodes.paragraph!, attrs: { textAlign: 'right' } }]);
         const next = state.apply(split);
-        expect(alignNewNoteBlocks([split], next, 'right', state)?.doc.lastChild?.attrs.textAlign).toBe('left');
+        const update = alignNewNoteBlocks([split], next, 'center', state);
+        expect(update?.doc.firstChild?.attrs.textAlign).toBe('left');
+        expect(update?.doc.lastChild?.attrs.textAlign).toBe('center');
     });
 
     it('repairs a split numbered list after removal without joining unrelated lists', () => {
@@ -251,138 +295,24 @@ describe('removing a numbered note item', () => {
     });
 });
 
-describe('legacy note import', () => {
-    it('preserves mixed bullet and task groups, nested lists and loose task paragraphs', async () => {
-        const doc = editorDocument(
-            await importLegacyNote(
-                [
-                    '- before',
-                    '- [x] done',
-                    '  - nested bullet',
-                    '  - [ ] nested task',
-                    '- [ ] **todo**',
-                    '',
-                    '  second paragraph',
-                    '',
-                    '- after',
-                ].join('\n'),
-            ),
-        );
-        expect(doc.content.content.map((list) => list.type.name)).toEqual(['bulletList', 'taskList', 'bulletList']);
-        expect(doc.child(0).textContent).toBe('before');
-        expect(doc.child(2).textContent).toBe('after');
-        const [done, todo] = doc.child(1).content.content;
-        expect(done.attrs.checked).toBe(true);
-        expect(done.child(0).textContent).toBe('done');
-        expect(done.child(1).type.name).toBe('bulletList');
-        expect(done.child(2).child(0).attrs.checked).toBe(false);
-        expect(todo.attrs.checked).toBe(false);
-        expect(todo.child(0).firstChild?.marks[0].type.name).toBe('bold');
-        expect(todo.child(1).textContent).toBe('second paragraph');
-    });
-
-    it('keeps numbering when an ordered list resumes after a checkbox', async () => {
-        const doc = editorDocument(await importLegacyNote('0. zero\n1. [x] checked\n2. two'));
-        expect(doc.child(0).attrs.start).toBe(0);
-        expect(doc.child(1).child(0).attrs.checked).toBe(true);
-        expect(doc.child(2).attrs.start).toBe(2);
-    });
-
-    it('imports toolbar marks, code, quotes, breaks, inline images, and linked images', async () => {
-        const source = [
-            '###### Heading',
-            '',
-            '> **bold** *italic* ~~strike~~ <u>u</u> <mark>marked</mark> <sub>sub</sub> <sup>sup</sup>',
-            '>',
-            '> **`code`** and two  ',
-            '> lines',
-            '',
-            'Text [![alt](/p.png "caption")](/ref "link title") end',
-            '',
-            '---',
-            '',
-            '```ts',
-            '  const a = "<literal>";',
-            '',
-            '  // end',
-            '```',
-        ].join('\n');
-        const doc = editorDocument(await importLegacyNote(source));
-        expect(doc.content.content.map((node) => node.type.name)).toEqual([
-            'heading',
-            'blockquote',
-            'paragraph',
-            'horizontalRule',
-            'codeBlock',
-        ]);
-        expect(doc.child(0).attrs.level).toBe(6);
-        const quote = doc.child(1);
-        expect(quote.child(0).content.content.flatMap((node) => node.marks.map((mark) => mark.type.name))).toEqual([
-            'bold',
-            'italic',
-            'strike',
-            'underline',
-            'highlight',
-            'subscript',
-            'superscript',
-        ]);
-        expect(
-            quote
-                .child(1)
-                .child(0)
-                .marks.map((mark) => mark.type.name),
-        ).toEqual(['code']);
-        expect(quote.child(1).child(2).type.name).toBe('hardBreak');
-        expect(quote.child(1).child(3).text).toBe('lines');
-        const image = doc.child(2).child(1);
-        expect(image.type.name).toBe('image');
-        expect(image.attrs).toMatchObject({ src: '/p.png', alt: 'alt', title: 'caption' });
-        expect(image.marks[0].attrs).toMatchObject({ href: '/ref', title: 'link title' });
-        expect(doc.child(4).attrs.language).toBe('ts');
-        expect(doc.child(4).textContent).toBe('  const a = "<literal>";\n\n  // end');
-    });
-
-    it('keeps safe table alignment, headings, blank cells and cell spans', async () => {
-        const doc = editorDocument(
-            await importLegacyNote(
-                [
-                    '|Left|Right|',
-                    '|:--|--:|',
-                    '|**one**||',
-                    '',
-                    '<table><tr><td colspan="2">merged</td></tr><tr><td>x</td><td>y</td></tr></table>',
-                ].join('\n'),
-            ),
-        );
-        const [header, row] = doc.child(0).content.content;
-        expect(header.child(0).type.name).toBe('tableHeader');
-        expect(header.child(0).attrs.align).toBe('left');
-        expect(row.child(1).attrs.align).toBe('right');
-        expect(row.child(1).child(0).textContent).toBe('');
-        expect(row.child(0).child(0).child(0).marks[0].type.name).toBe('bold');
-        expect(doc.child(1).child(0).child(0).attrs.colspan).toBe(2);
-    });
-
-    it('retains visible labels when legacy links or images have disallowed URLs', async () => {
-        const doc = editorDocument(await importLegacyNote('[site](javascript:void) ![diagram](data:text/html,demo)'));
-        expect(doc.textContent).toBe('site diagram');
-        expect(doc.child(0).childCount).toBe(1);
-        expect(doc.child(0).firstChild?.marks).toHaveLength(0);
-    });
-
-    it('accepts empty containers and separate paragraphs', async () => {
-        const doc = editorDocument(await importLegacyNote('>\n\n<ul></ul>\n\nfirst\nsoft break\n\nsecond'));
-        expect(doc.child(0).type.name).toBe('blockquote');
-        expect(doc.child(0).child(0).type.name).toBe('paragraph');
-        expect(doc.child(1).textContent).toBe('first soft break');
-        expect(doc.child(2).textContent).toBe('second');
-        expect(editorDocument(await importLegacyNote('')).textContent).toBe('');
-    });
-});
-
 describe('note storage', () => {
-    it('round trips through the mounted schema and stores document alignment', async () => {
-        const document = editorDocument(await importLegacyNote('# Heading\n\n- [x] task')).toJSON();
+    it('round trips through the mounted schema and stores document alignment', () => {
+        const document = editorDocument({
+            type: 'doc',
+            content: [
+                { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Heading' }] },
+                {
+                    type: 'taskList',
+                    content: [
+                        {
+                            type: 'taskItem',
+                            attrs: { checked: true },
+                            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'task' }] }],
+                        },
+                    ],
+                },
+            ],
+        }).toJSON();
         const raw = serializeNote(document, 'center');
         expect(readNoteAlignment(raw)).toBe('center');
         expect(readNoteEnvelope(raw)).toMatchObject({ version: 1, alignment: 'center', content: document });
@@ -484,24 +414,20 @@ describe('note storage', () => {
                 },
             ],
         },
-    ])('preserves the literal source of a malformed document', async (content) => {
-        const raw = serializeNote(content, 'right');
-        expect(readNoteEnvelope(raw)).toBeNull();
-        expect(editorDocument(await importLegacyNote(raw)).textContent).toBe(raw);
+    ])('rejects a malformed document', (content) => {
+        expect(readNoteEnvelope(serializeNote(content, 'right'))).toBeNull();
     });
 
-    it('preserves unknown versions, malformed envelopes and arbitrary JSON literally', async () => {
+    it('rejects unknown versions, malformed envelopes, arbitrary JSON and plain text', () => {
         for (const source of [
             serializeNote(emptyNoteDocument(), 'right').replace('"version":1', '"version":2'),
             ' \n{"format":"workflow.note","content":"**hello** <u>there</u>"',
             '{"example":"<b>**important**</b>"}',
             '["<b>value</b>"]',
+            '# plain markdown',
         ]) {
             expect(readNoteEnvelope(source)).toBeNull();
-            expect(editorDocument(await importLegacyNote(source)).textContent).toBe(source);
         }
-        const markdown = editorDocument(await importLegacyNote('[label](/path)'));
-        expect(markdown.child(0).child(0).marks[0].attrs.href).toBe('/path');
     });
 });
 

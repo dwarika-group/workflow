@@ -3,7 +3,7 @@ import type { ElementType, MouseEventHandler, ReactNode } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { createDocument, Extension } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
-import { EditorState, Plugin } from '@tiptap/pm/state';
+import { EditorState, Plugin, TextSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 import OpenInNewIcon from '@mui/icons-material/OpenInNewTwoTone';
 import { Box, Divider, IconButton, InputAdornment, TextField } from '@mui/material';
@@ -45,7 +45,7 @@ import {
     tableFromNoteSelection,
 } from './NoteEditor.model';
 import type { NoteAlignment } from './NoteEditor.model';
-import { noteExtensions, toggleNoteList } from './noteExtensions';
+import { noteExtensions, shiftNoteIndent, toggleNoteList } from './noteExtensions';
 
 export interface NoteEditorProps {
     isOpen: boolean;
@@ -75,7 +75,6 @@ export default function NoteEditor(props: NoteEditorProps) {
             firstBlock.type === 'paragraph' &&
             !firstBlock.content?.length &&
             !firstBlock.attrs?.indent);
-    const firstAlignment = (firstBlock?.attrs?.textAlign as NoteAlignment | null) ?? props.documentAlignment;
     const [editing, setEditing] = useState(false);
     const editorBoundary = useRef<HTMLDivElement>(null);
     const [tableMenuAnchor, setTableMenuAnchor] = useState<HTMLElement | null>(null);
@@ -91,7 +90,6 @@ export default function NoteEditor(props: NoteEditorProps) {
     const extensions = useMemo(
         () => [
             ...noteExtensions(),
-            // The ref is read only when ProseMirror dispatches an editing transaction.
             // eslint-disable-next-line react-hooks/refs
             Extension.create({
                 name: 'noteLimit',
@@ -100,13 +98,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                         new Plugin({
                             appendTransaction: (transactions, previous, state) =>
                                 continueOrderedNoteLists(transactions, previous, state) ??
-                                alignNewNoteBlocks(
-                                    transactions,
-                                    state,
-                                    callbacks.current.alignment,
-                                    previous,
-                                    callbacks.current.documentAlignment,
-                                ),
+                                alignNewNoteBlocks(transactions, state, callbacks.current.alignment, previous),
                             filterTransaction: (transaction, state) => {
                                 if (!transaction.docChanged) return true;
                                 if (
@@ -189,13 +181,18 @@ export default function NoteEditor(props: NoteEditorProps) {
                           ? current.getAttributes('paragraph').textAlign
                           : current.state.selection.$head.parent.attrs.textAlign) as NoteAlignment | null,
                       table: readNoteTableSelection(current),
+                      emptyLine:
+                          !(current.state.selection instanceof CellSelection) &&
+                          (!current.state.selection.$head.parent.isTextblock ||
+                              current.state.selection.$head.parent.content.size === 0),
                   }
                 : null,
     });
     const active = editing && props.isOpen ? selection : null;
     const canEdit = Boolean(editor) && editing;
     const inTableOrList = Boolean(active?.table || active?.list);
-    const currentAlignment = active?.alignment ?? (empty ? firstAlignment : props.documentAlignment);
+    const currentAlignment =
+        !active || active.emptyLine ? props.alignment : (active.alignment ?? props.documentAlignment);
 
     useLayoutEffect(() => {
         if (!editor) return;
@@ -204,7 +201,6 @@ export default function NoteEditor(props: NoteEditorProps) {
         const incoming = createDocument(noteContentForEditing(props.value), editor.schema);
         lastEmitted.current = serialized;
         if (incoming.eq(editor.state.doc)) return;
-        // A replacement document starts a new undo history. Publish the state to toolbar subscribers.
         editor.view.updateState(EditorState.create({ doc: incoming, plugins: editor.state.plugins }));
         editor.view.dispatch(editor.state.tr.setMeta('preventUpdate', true).setMeta('addToHistory', false));
         setTableMenuAnchor(null);
@@ -320,21 +316,7 @@ export default function NoteEditor(props: NoteEditorProps) {
             pressed: Boolean(active?.[key as keyof typeof active]),
         });
 
-    const indent = (increase: boolean) => {
-        if (!editor) return;
-        const chain = editor.chain().focus();
-        if (editor.state.selection instanceof CellSelection) {
-            if (increase) chain.indentNote().run();
-            else chain.outdentNote().run();
-            return;
-        }
-        const item = editor.isActive('taskItem') ? 'taskItem' : editor.isActive('listItem') ? 'listItem' : null;
-        if (item) {
-            if (increase) chain.sinkListItem(item).run();
-            else chain.liftListItem(item).run();
-        } else if (increase) chain.indentNote().run();
-        else chain.outdentNote().run();
-    };
+    const indent = (increase: boolean) => editor?.chain().focus().command(shiftNoteIndent(increase)).run();
 
     const insertTable = () => {
         if (!editor || active?.table || active?.list) return;
@@ -343,8 +325,26 @@ export default function NoteEditor(props: NoteEditorProps) {
             node.type.name === 'hardBreak' ? '\n' : '',
         );
         const table = tableFromNoteSelection(selected);
-        if (table) editor.chain().focus().insertContent(table).run();
-        else props.onTableLimitReached?.();
+        if (!table) {
+            props.onTableLimitReached?.();
+            return;
+        }
+        editor
+            .chain()
+            .focus()
+            .insertContent(table)
+            .command(({ tr }) => {
+                let tablePosition = -1;
+                tr.doc.nodesBetween(tr.mapping.map(from, -1), tr.doc.content.size, (node, position) => {
+                    if (tablePosition >= 0) return false;
+                    if (node.type.name !== 'table') return;
+                    tablePosition = position;
+                    return false;
+                });
+                if (tablePosition >= 0) tr.setSelection(TextSelection.near(tr.doc.resolve(tablePosition + 1)));
+                return true;
+            })
+            .run();
     };
 
     const changeTable = ({ id: action, keepOpen }: OptionMenuItem) => {
@@ -486,8 +486,8 @@ export default function NoteEditor(props: NoteEditorProps) {
                     textAlign: props.documentAlignment,
                     direction: 'var(--note-text-direction)',
                     '--note-text-direction': props.documentAlignment === 'right' ? 'rtl' : 'ltr',
-                    '--note-placeholder-alignment': firstAlignment,
-                    '--note-placeholder-direction': firstAlignment === 'right' ? 'rtl' : 'ltr',
+                    '--note-new-block-direction': props.alignment === 'right' ? 'rtl' : 'ltr',
+                    '--note-new-block-alignment': props.alignment,
                     '& > div': { display: 'flex', flexDirection: 'column', flex: 1 },
                 }}
             >

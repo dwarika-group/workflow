@@ -37,7 +37,6 @@ export function useNoteDraft() {
                         scoped.set(keys.draft, stored);
                     } else {
                         scoped.set(keys.text, content);
-                        // Another tab may already have written a newer local draft.
                         if (scoped.get(keys.draft, '') === stored) scoped.remove(keys.draft);
                     }
                 },

@@ -34,8 +34,7 @@ export const buildUserShape = (dbUser: DbUser): AuthUser =>
             phone_code: dbUser.phone_code,
             designation: dbUser.designation,
             ...imageNames(dbUser.records),
-            note:
-                typeof dbUser.note === 'string' ? dbUser.note : dbUser.note === null ? '' : JSON.stringify(dbUser.note),
+            note: dbUser.note === null ? '' : JSON.stringify(dbUser.note),
             is_owner: readSetting(dbUser.settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
             deleted_at: dbUser.deleted_at,
         }),

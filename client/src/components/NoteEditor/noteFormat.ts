@@ -1,39 +1,11 @@
 import type { JSONContent } from '@tiptap/core';
+import { readNoteEnvelopeHeader, type NoteEnvelopeHeader } from '@shared/note-format';
 
-export const NOTE_MAX_LENGTH = 100_000;
-export const NOTE_FORMAT = 'workflow.note';
-export type NoteAlignment = 'left' | 'center' | 'right' | 'justify';
+export { isNoteAlignment, NOTE_FORMAT, NOTE_MAX_LENGTH } from '@shared/note-format';
+export type { NoteAlignment } from '@shared/note-format';
 
-export interface NoteEnvelope {
-    format: typeof NOTE_FORMAT;
-    version: 1;
-    content: JSONContent;
-    alignment: NoteAlignment;
-}
+export type NoteEnvelope = NoteEnvelopeHeader<JSONContent>;
 
-export function isNoteAlignment(value: unknown): value is NoteAlignment {
-    return value === 'left' || value === 'center' || value === 'right' || value === 'justify';
-}
+export const parseNoteHeader = (raw: string): NoteEnvelope | null => readNoteEnvelopeHeader(raw) as NoteEnvelope | null;
 
-/** The drawer can recover alignment without loading the editor or Markdown parser. */
-export function parseNoteHeader(raw: string): NoteEnvelope | null {
-    if (!raw.trimStart().startsWith('{')) return null;
-    try {
-        const value = JSON.parse(raw);
-        if (
-            value?.format === NOTE_FORMAT &&
-            value.version === 1 &&
-            isNoteAlignment(value.alignment) &&
-            value.content?.type === 'doc'
-        ) {
-            return value;
-        }
-    } catch {
-        // Legacy notes and incomplete envelopes may contain arbitrary text.
-    }
-    return null;
-}
-
-export function readNoteAlignment(raw: string): NoteAlignment | undefined {
-    return parseNoteHeader(raw)?.alignment;
-}
+export const readNoteAlignment = (raw: string) => parseNoteHeader(raw)?.alignment;

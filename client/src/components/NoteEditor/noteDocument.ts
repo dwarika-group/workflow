@@ -15,8 +15,6 @@ function record(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-// ProseMirror ignores children on text nodes and text on other nodes when decoding JSON.
-// Reject those shapes so opening a damaged note cannot silently discard its contents.
 function hasNodeShape(node: unknown): boolean {
     if (!record(node) || typeof node.type !== 'string') return false;
     if (node.attrs !== undefined && !record(node.attrs)) return false;
@@ -67,7 +65,6 @@ function hasSafeAttributes(node: JSONContent): boolean {
             );
         case 'tableHeader':
         case 'tableCell':
-            // Browsers limit colspan to 1000. Unbounded spans would expand into DOM columns.
             return (
                 integer(attrs.colspan, 1, 1000) &&
                 integer(attrs.rowspan, 1, 65534) &&
@@ -100,7 +97,6 @@ function sanitizeAttributes(node: JSONContent): boolean {
     return (node.content ?? []).every(sanitizeAttributes);
 }
 
-/** Decode with the same schema that the editor mounts. Its JSON contains only declared attributes. */
 export function normalizeNoteDocument(value: unknown): JSONContent {
     if (!hasNodeShape(value) || (value as JSONContent).type !== 'doc') throw new Error('Invalid note document');
     const document = schema.nodeFromJSON(value);

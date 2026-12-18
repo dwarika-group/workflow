@@ -1,4 +1,5 @@
-import type { Prisma } from '@prisma/client';
+import { readNoteEnvelopeHeader } from 'util/noteFormat';
+import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { LIST_SELECT, REGISTRY_SELECT, DETAIL_SELECT, SEARCH_LIST_SELECT } from './employees.constants';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
@@ -133,23 +134,8 @@ export const removePhotoRecords = (
         return { employee, removed: count > 0 };
     });
 
-const noteForStorage = (content: string): Prisma.InputJsonValue => {
-    if (!content.trimStart().startsWith('{')) return content;
-    try {
-        const parsed = JSON.parse(content);
-        if (
-            parsed?.format === 'workflow.note' &&
-            parsed.version === 1 &&
-            ['left', 'center', 'right', 'justify'].includes(parsed.alignment) &&
-            parsed.content?.type === 'doc'
-        ) {
-            return parsed as Prisma.InputJsonObject;
-        }
-    } catch {
-        // Legacy notes can contain arbitrary text.
-    }
-    return content;
-};
+const noteForStorage = (content: string) =>
+    (readNoteEnvelopeHeader(content) as Prisma.InputJsonObject | null) ?? Prisma.DbNull;
 
 export const updateNoteRow = (id: string, content: string) =>
     prisma.employee.update({ where: { id }, data: { note: noteForStorage(content) } });

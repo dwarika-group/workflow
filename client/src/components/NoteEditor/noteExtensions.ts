@@ -18,6 +18,7 @@ import {
     isSafeNoteLink,
     isSafeNoteImage,
     MAX_NOTE_TABLE_ROWS,
+    forEachSelectedCellBlock,
     removeEmptyMiddleOrderedItem,
     selectNoteSection,
 } from './NoteEditor.model';
@@ -150,6 +151,16 @@ export function toggleNoteList(type: 'bulletList' | 'orderedList' | 'taskList'):
     };
 }
 
+export const shiftNoteIndent =
+    (increase: boolean): Command =>
+    ({ editor, commands }) => {
+        if (!(editor.state.selection instanceof CellSelection)) {
+            const item = editor.isActive('taskItem') ? 'taskItem' : editor.isActive('listItem') ? 'listItem' : null;
+            if (item) return increase ? commands.sinkListItem(item) : commands.liftListItem(item);
+        }
+        return increase ? commands.indentNote() : commands.outdentNote();
+    };
+
 const NoteIndent = Extension.create({
     name: 'noteIndent',
     addGlobalAttributes() {
@@ -186,33 +197,16 @@ const NoteIndent = Extension.create({
                     if (dispatch) tr.setNodeMarkup(position, undefined, { ...node.attrs, indent });
                     return false;
                 };
-                const selection = tr.selection;
-                if (selection instanceof CellSelection) {
-                    selection.forEachCell((cell, position) => {
-                        tr.doc.nodesBetween(position + 1, position + cell.nodeSize - 1, adjustBlock);
-                    });
-                } else tr.doc.nodesBetween(selection.from, selection.to, adjustBlock);
+                if (!forEachSelectedCellBlock(tr, adjustBlock))
+                    tr.doc.nodesBetween(tr.selection.from, tr.selection.to, adjustBlock);
                 return changed;
             };
         return { indentNote: () => adjust(1), outdentNote: () => adjust(-1) };
     },
     addKeyboardShortcuts() {
-        return {
-            Tab: () => {
-                if (this.editor.isActive('table')) return false;
-                const type = this.editor.isActive('taskItem') ? 'taskItem' : 'listItem';
-                return this.editor.isActive(type)
-                    ? this.editor.commands.sinkListItem(type)
-                    : this.editor.commands.indentNote();
-            },
-            'Shift-Tab': () => {
-                if (this.editor.isActive('table')) return false;
-                const type = this.editor.isActive('taskItem') ? 'taskItem' : 'listItem';
-                return this.editor.isActive(type)
-                    ? this.editor.commands.liftListItem(type)
-                    : this.editor.commands.outdentNote();
-            },
-        };
+        const shift = (increase: boolean) => () =>
+            !this.editor.isActive('table') && this.editor.commands.command(shiftNoteIndent(increase));
+        return { Tab: shift(true), 'Shift-Tab': shift(false) };
     },
 });
 

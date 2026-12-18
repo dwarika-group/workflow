@@ -115,7 +115,7 @@ describe('performance disputes', () => {
         checklistTaskIds = rows.map((r) => r.id);
 
         await invalidateDisputes(self!.id);
-        const result = await listDisputes(self!.id, inDays(-7), inDays(7), 1);
+        const result = await listDisputes(self!.id, inDays(-7), inDays(7), 1, 'NEWEST');
         const byName = new Map(result.disputes.map((d) => [d.name, d]));
 
         expect(byName.get('Self-assigned pending task')).toMatchObject({
@@ -310,7 +310,7 @@ describe('performance disputes', () => {
         });
 
         await invalidateDisputes(doer!.id);
-        const result = await listDisputes(doer!.id, inDays(-7), inDays(7), 1);
+        const result = await listDisputes(doer!.id, inDays(-7), inDays(7), 1, 'NEWEST');
         expect(result.disputes).toContainEqual(
             expect.objectContaining({
                 name: 'Verify delivery',

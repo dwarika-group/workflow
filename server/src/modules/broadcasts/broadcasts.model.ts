@@ -74,7 +74,13 @@ export const createBroadcastRow = (
 export const findForWithdraw = (id: string) =>
     prisma.broadcastMessage.findUnique({ where: { id }, select: { id: true, executed_at: true, frequency: true } });
 
-export const deleteBroadcastRow = (id: string) => prisma.broadcastMessage.delete({ where: { id } });
+export const deleteScheduledBroadcastRow = async (id: string): Promise<boolean> =>
+    (await prisma.broadcastMessage.deleteMany({ where: { id, executed_at: null } })).count > 0;
 
-export const updateBroadcastFrequency = (id: string): Promise<BroadcastRow> =>
-    prisma.broadcastMessage.update({ where: { id }, data: { frequency: null }, select: LIST_SELECT });
+export const clearBroadcastFrequency = async (id: string): Promise<BroadcastRow | null> => {
+    const { count } = await prisma.broadcastMessage.updateMany({
+        where: { id, frequency: { not: null } },
+        data: { frequency: null },
+    });
+    return count ? prisma.broadcastMessage.findUnique({ where: { id }, select: LIST_SELECT }) : null;
+};

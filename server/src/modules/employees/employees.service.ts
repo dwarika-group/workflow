@@ -6,7 +6,6 @@ import { redisRecord } from 'config/redisRecord.config';
 import { Prisma, type EmployeeMemberType } from '@prisma/client';
 import { MODULES, type AuthUser, type ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
-import { redis } from 'config/cache.config';
 import { dropCached, dropCachedPattern, readCached } from 'util/cacheBuild.util';
 import { err } from 'util/errors.util';
 import { cacheAsideList, EMPTY_PAGE, paginateRows } from 'util/list.util';
@@ -19,7 +18,7 @@ import {
     PAGE_SIZE,
     EMPLOYEES_SEARCH_KEY,
 } from './employees.constants';
-import { BROADCAST_PEOPLE_SEARCH_REVISION } from 'modules/broadcasts/broadcasts.constants';
+import { invalidateBroadcastSearches } from 'modules/broadcasts/broadcasts.cache';
 import { invalidateLeaveIds } from 'modules/timetables/leaves/leaves.service';
 import { invalidatePipelineSearches } from 'modules/pipelines/pipelines.list';
 import { invalidateChecklistSearches } from 'modules/checklists/checklists.cache';
@@ -342,7 +341,7 @@ export const updateEmployee = async (
             employee.department !== exists.department ||
             employee.phone !== exists.phone ||
             employee.email !== exists.email
-                ? [redis.del(BROADCAST_PEOPLE_SEARCH_REVISION)]
+                ? [invalidateBroadcastSearches()]
                 : []),
             invalidateLeaveIds(),
             invalidateSchedule(id),

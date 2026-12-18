@@ -1,17 +1,18 @@
 import { prisma } from 'config/database.config';
-import { redis } from 'config/cache.config';
-import { cachedNotificationCheck } from 'util/notificationCache.util';
+import { readCached } from 'util/cacheBuild.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { emitBroadcastEvent } from './broadcasts.socket';
 import logger from 'util/logger.util';
 import { JOB_RETRY_MS, scheduleByDeadline } from 'job/manager.job';
-import { BROADCAST_SCHEDULE_REVISION, LIST_SELECT } from './broadcasts.constants';
+import { BROADCASTS_SCHEDULE_KEY, LIST_SELECT } from './broadcasts.constants';
 import { getNextRepeatAt } from './broadcasts.schedule';
-import { invalidateBroadcasts } from './broadcasts.service';
+import { markBroadcastChanged } from './broadcasts.service';
+import { invalidateBroadcastSchedule } from './broadcasts.cache';
 import { shapeBroadcast } from './broadcasts.view';
 
 const RESCAN_MS = 60 * 60 * 1000;
+const SCHEDULE_TTL = 24 * 60 * 60;
 
 const DUE_SELECT = {
     ...LIST_SELECT,
@@ -33,19 +34,23 @@ const DUE_SELECT = {
 };
 
 const loadBroadcastSchedule = () =>
-    cachedNotificationCheck('broadcasts:schedule:v6', [BROADCAST_SCHEDULE_REVISION], async () => {
-        const rows = await prisma.broadcastMessage.findMany({
-            where: {
-                OR: [{ executed_at: null }, { frequency: { not: null }, scheduled_at: { not: null } }],
-            },
-            select: { id: true, scheduled_at: true, executed_at: true, frequency: true },
-        });
-        return rows.map((row) => ({
-            ...row,
-            scheduled_at: row.scheduled_at?.toISOString() ?? null,
-            executed_at: row.executed_at?.toISOString() ?? null,
-        }));
-    });
+    readCached(
+        BROADCASTS_SCHEDULE_KEY,
+        async () => {
+            const rows = await prisma.broadcastMessage.findMany({
+                where: {
+                    OR: [{ executed_at: null }, { frequency: { not: null }, scheduled_at: { not: null } }],
+                },
+                select: { id: true, scheduled_at: true, executed_at: true, frequency: true },
+            });
+            return rows.map((row) => ({
+                ...row,
+                scheduled_at: row.scheduled_at?.toISOString() ?? null,
+                executed_at: row.executed_at?.toISOString() ?? null,
+            }));
+        },
+        SCHEDULE_TTL,
+    );
 
 const dispatchDue = async (): Promise<number> => {
     const now = new Date();
@@ -69,7 +74,7 @@ const dispatchDue = async (): Promise<number> => {
                 select: DUE_SELECT,
             });
             if (!broadcast) {
-                await redis.del(BROADCAST_SCHEDULE_REVISION);
+                await invalidateBroadcastSchedule();
                 nextAt = Math.min(nextAt, Date.now() + JOB_RETRY_MS);
                 continue;
             }
@@ -114,11 +119,11 @@ const dispatchDue = async (): Promise<number> => {
                 data: { executed_at: sentAt },
             });
             if (claimed.count === 0) {
-                await redis.del(BROADCAST_SCHEDULE_REVISION);
+                await invalidateBroadcastSchedule();
                 nextAt = Math.min(nextAt, Date.now() + JOB_RETRY_MS);
                 continue;
             }
-            await invalidateBroadcasts();
+            await markBroadcastChanged(broadcast.id);
             await emitBroadcastEvent('broadcasts:send', {
                 broadcast: shapeBroadcast({ ...broadcast, executed_at: sentAt }),
             });

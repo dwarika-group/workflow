@@ -9,7 +9,6 @@ const fake = vi.hoisted(() => ({
     emit: vi.fn(),
     logError: vi.fn(),
     cache: new Map<string, string>(),
-    nextRevision: 0,
 }));
 
 vi.mock('config/database.config', () => ({
@@ -17,26 +16,21 @@ vi.mock('config/database.config', () => ({
 }));
 vi.mock('config/cache.config', () => ({
     redis: {
-        del: async (key: string) => Number(fake.cache.delete(key)),
+        del: async (...keys: string[]) => keys.filter((key) => fake.cache.delete(key)).length,
         get: async (key: string) => fake.cache.get(key) ?? null,
         set: async (key: string, value: string) => fake.cache.set(key, value),
     },
-    getCacheRevision: async (key: string) => {
-        const cached = fake.cache.get(key);
-        if (cached) return cached;
-        const revision = String(++fake.nextRevision);
-        fake.cache.set(key, revision);
-        return revision;
-    },
+    dropKeys: async (keys: string[]) => keys.forEach((key) => fake.cache.delete(key)),
+    dropByPattern: async () => undefined,
     singleFlight: (_key: string, load: () => Promise<unknown>) => load(),
     jitter: (ttl: number) => ttl,
     REDIS_TTL: 3600,
     PAGE_SIZE: 100,
 }));
 vi.mock('modules/broadcasts/broadcasts.service', () => ({
-    invalidateBroadcasts: async () => {
-        fake.cache.delete('broadcasts:schedule:revision');
-        fake.cache.delete('broadcasts:list:revision');
+    markBroadcastChanged: async () => {
+        const { invalidateBroadcastSchedule } = await import('modules/broadcasts/broadcasts.cache');
+        await invalidateBroadcastSchedule();
     },
 }));
 vi.mock('modules/broadcasts/broadcasts.socket', () => ({ emitBroadcastEvent: fake.emit }));
@@ -73,7 +67,6 @@ beforeEach(() => {
     vi.setSystemTime(timestamp);
     broadcasts = [];
     fake.cache.clear();
-    fake.nextRevision = 0;
     vi.stubEnv('ORG_NAME', 'Example Org');
 
     fake.findMany.mockImplementation(async () => broadcasts.filter((row) => !row.executed_at || row.frequency));
@@ -137,13 +130,15 @@ describe('broadcast scheduler', () => {
         let completeScan!: (rows: []) => void;
         fake.findMany.mockReturnValueOnce(new Promise((resolve) => (completeScan = resolve)));
         const { start, wake } = await import('modules/broadcasts/broadcasts.job');
+        const { invalidateBroadcastSchedule } = await import('modules/broadcasts/broadcasts.cache');
 
         start();
         await vi.advanceTimersByTimeAsync(0);
-        fake.cache.delete('broadcasts:schedule:revision');
+        const dropped = invalidateBroadcastSchedule();
         broadcasts.push(scheduled('sooner', timestamp + 90_000));
         wake();
         completeScan([]);
+        await dropped;
         await vi.advanceTimersByTimeAsync(90_000);
         expect(fake.enqueue.mock.calls.map(([item]) => item.text)).toEqual(['sooner']);
         await vi.advanceTimersByTimeAsync(510_000);

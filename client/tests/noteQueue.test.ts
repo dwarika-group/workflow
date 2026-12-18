@@ -146,7 +146,7 @@ it('settles a Checklist conflict on the first request and publishes the reconcil
             params,
             status: 409,
         });
-        await expect(operationQueue.runOrQueue(ApiEndpoint.broadcast.withdraw, undefined, params)).rejects.toThrow();
+        await expect(operationQueue.runOrQueue(ApiEndpoint.employee.deactivate, undefined, params)).rejects.toThrow();
         expect(reconcile).toHaveBeenCalledTimes(1);
     } finally {
         unsubscribe();

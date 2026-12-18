@@ -1,13 +1,16 @@
-import { encodeSearchCacheTerm, SEARCH_CACHE_VERSION } from 'util/search.util';
-import type { ListQuery } from './broadcasts.validation';
+import { encodeSearchCacheTerm } from 'util/search.util';
+import type { ListQuery, SearchQuery } from './broadcasts.validation';
 
 type Order = ListQuery['order'];
 
-export const BROADCAST_LIST_REVISION = 'broadcasts:list:revision';
-export const BROADCAST_PEOPLE_SEARCH_REVISION = 'broadcasts:search:people:revision';
-export const BROADCAST_SCHEDULE_REVISION = 'broadcasts:schedule:revision';
-export const IDS_KEY = (revision: string, order: Order): string => `broadcasts:list:v7:${revision}:${order}`;
-export const BROADCAST_KEY = (id: string, revision: string): string => `broadcasts:${id}:v7:${revision}`;
+export const BROADCAST_ORDERS = ['NEWEST', 'OLDEST'] as const satisfies readonly Order[];
+
+export const BROADCASTS_LIST_KEY = (order: Order): string => `v1:broadcasts:list:${order}`;
+export const BROADCASTS_SEARCH_KEY = (tab: SearchQuery['tab'], order: Order, terms: readonly string[]): string =>
+    `v1:broadcasts:search:${tab}:${order}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
+export const BROADCASTS_SEARCH_PATTERN = 'v1:broadcasts:search:*';
+export const BROADCAST_ITEM_KEY = (id: string): string => `v1:broadcasts:item:${id}`;
+export const BROADCASTS_SCHEDULE_KEY = 'v1:broadcasts:schedule';
 
 export const LIST_SELECT = {
     id: true,
@@ -24,12 +27,3 @@ export const LIST_SELECT = {
     frequency: true,
     created_at: true,
 };
-
-export const SEARCH_IDS_KEY = (
-    term: string,
-    tab: string,
-    order: Order,
-    revision: string,
-    peopleRevision: string,
-): string =>
-    `broadcasts:search:${SEARCH_CACHE_VERSION}:${revision}:${peopleRevision}:${tab}:${order}:${encodeSearchCacheTerm(term)}`;

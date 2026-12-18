@@ -1,16 +1,13 @@
 import { expect, it } from 'vitest';
-import { getCacheRevision, redis } from 'config/cache.config';
+import { redis } from 'config/cache.config';
 import { prisma } from 'config/database.config';
+import { BROADCASTS_LIST_KEY, BROADCASTS_SEARCH_KEY } from 'modules/broadcasts/broadcasts.constants';
+import { invalidateBroadcastLists } from 'modules/broadcasts/broadcasts.cache';
 import {
-    BROADCAST_LIST_REVISION,
-    BROADCAST_PEOPLE_SEARCH_REVISION,
-    SEARCH_IDS_KEY,
-} from 'modules/broadcasts/broadcasts.constants';
-import {
-    invalidateBroadcasts,
     listBroadcasts,
     searchBroadcasts,
     withdrawBroadcast,
+    discontinueBroadcast,
 } from 'modules/broadcasts/broadcasts.service';
 import { updateEmployee } from 'modules/employees/employees.service';
 import { iList, iSearch } from 'modules/broadcasts/broadcasts.validation';
@@ -44,7 +41,7 @@ it('lists across years and searches quoted phrases, named recipients and dates w
                 recipients: { create: { employee_id: recipient.id } },
             },
         });
-        await invalidateBroadcasts();
+        await invalidateBroadcastLists();
 
         const fromFixtures = (broadcasts: { id: string }[]) =>
             broadcasts.filter(({ id }) => id === scheduled.id || id === sent.id).map(({ id }) => id);
@@ -67,34 +64,31 @@ it('lists across years and searches quoted phrases, named recipients and dates w
         expect((await searchBroadcasts(query, 1, 'sent')).broadcasts).toEqual([]);
         expect((await searchBroadcasts('"broadcast operations" 2025 "night shift"')).broadcasts).toHaveLength(2);
 
-        const listRevision = await getCacheRevision(BROADCAST_LIST_REVISION);
-        const peopleRevision = await getCacheRevision(BROADCAST_PEOPLE_SEARCH_REVISION);
-        expect(
-            await redis.exists(
-                SEARCH_IDS_KEY(
-                    JSON.stringify(searchKeywords(query)),
-                    'scheduled',
-                    'NEWEST',
-                    listRevision,
-                    peopleRevision,
-                ),
-            ),
-        ).toBe(1);
+        const searchKey = BROADCASTS_SEARCH_KEY('scheduled', 'NEWEST', searchKeywords(query));
+        expect(await redis.exists(searchKey)).toBe(1);
+        expect(await redis.exists(BROADCASTS_LIST_KEY('NEWEST'))).toBe(1);
 
         expect((await searchBroadcasts('supervisor', 1, 'scheduled')).broadcasts).toHaveLength(1);
         await updateEmployee(recipient.id, { designation: 'Night Coordinator' }, true);
         expect((await searchBroadcasts('supervisor', 1, 'scheduled')).broadcasts).toEqual([]);
-        expect(await getCacheRevision(BROADCAST_PEOPLE_SEARCH_REVISION)).not.toBe(peopleRevision);
+        expect(await redis.exists(searchKey)).toBe(0);
 
         const updatedQuery = 'coordinator missing';
         expect((await searchBroadcasts(updatedQuery, 1, 'scheduled')).broadcasts).toHaveLength(1);
-        await withdrawBroadcast(scheduled.id);
+        expect(await withdrawBroadcast(scheduled.id)).toBe(true);
+        expect(await redis.exists(BROADCASTS_LIST_KEY('NEWEST'))).toBe(0);
         expect((await searchBroadcasts(query, 1, 'scheduled')).broadcasts).toEqual([]);
         expect((await searchBroadcasts(updatedQuery, 1, 'scheduled')).broadcasts).toEqual([]);
-        expect(await getCacheRevision(BROADCAST_LIST_REVISION)).not.toBe(listRevision);
+        expect(await withdrawBroadcast(scheduled.id)).toBe(false);
+        await expect(withdrawBroadcast(sent.id)).rejects.toMatchObject({ code: 409 });
+        await expect(discontinueBroadcast(scheduled.id)).rejects.toMatchObject({
+            code: 409,
+            message: 'Broadcast no longer exists.',
+        });
+        await expect(discontinueBroadcast(sent.id)).rejects.toMatchObject({ code: 409 });
     } finally {
         await prisma.broadcastMessage.deleteMany({ where: { employee_id: sender.id } });
-        await invalidateBroadcasts();
+        await invalidateBroadcastLists();
         await scope.cleanup();
     }
 });

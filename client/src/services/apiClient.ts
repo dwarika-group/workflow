@@ -496,8 +496,8 @@ const apiRegistry = {
         getList: { method: 'GET', path: '/broadcasts/list' },
         search: { method: 'GET', path: '/broadcasts/search' },
         create: { method: 'POST', path: '/broadcasts/create' },
-        withdraw: { method: 'DELETE', path: '/broadcasts/:id/withdraw' },
-        discontinue: { method: 'PATCH', path: '/broadcasts/:id/discontinue' },
+        withdraw: { method: 'DELETE', path: '/broadcasts/:id/withdraw', reconcileOnConflict: true },
+        discontinue: { method: 'PATCH', path: '/broadcasts/:id/discontinue', reconcileOnConflict: true },
     },
     checklist: {
         listUnplanned: { method: 'GET', path: '/checklists/unplanned/list' },

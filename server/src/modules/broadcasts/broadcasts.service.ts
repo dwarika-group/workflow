@@ -1,27 +1,27 @@
-import { getCacheRevision, redis } from 'config/cache.config';
 import { searchKeywords } from 'util/search.util';
 import { err } from 'util/errors.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
-import {
-    BROADCAST_KEY,
-    BROADCAST_LIST_REVISION,
-    BROADCAST_PEOPLE_SEARCH_REVISION,
-    BROADCAST_SCHEDULE_REVISION,
-    IDS_KEY,
-    SEARCH_IDS_KEY,
-} from './broadcasts.constants';
+import { BROADCAST_ITEM_KEY, BROADCASTS_LIST_KEY, BROADCASTS_SEARCH_KEY } from './broadcasts.constants';
 import type { CreateBody, ListQuery, SearchQuery, ShapedBroadcast, BroadcastListResult } from './broadcasts.types';
 import {
+    clearBroadcastFrequency,
     createBroadcastRow,
-    deleteBroadcastRow,
+    deleteScheduledBroadcastRow,
     findByIds,
     findForWithdraw,
     findOrderedBroadcastIds,
-    updateBroadcastFrequency,
 } from './broadcasts.model';
 import { shapeBroadcast } from './broadcasts.view';
+import {
+    cacheBroadcast,
+    invalidateBroadcastLists,
+    invalidateBroadcastSchedule,
+    invalidateBroadcastSearches,
+    refreshBroadcastCache,
+} from './broadcasts.cache';
 
-export const invalidateBroadcasts = () => redis.del(BROADCAST_LIST_REVISION, BROADCAST_SCHEDULE_REVISION);
+const MISSING_BROADCAST = 'Broadcast no longer exists.';
+const ALREADY_SENT = 'Broadcast has already been sent.';
 
 const loadBroadcasts = async (
     page: number,
@@ -29,15 +29,9 @@ const loadBroadcasts = async (
     tab: SearchQuery['tab'],
     terms?: readonly string[],
 ): Promise<BroadcastListResult> => {
-    const [revision, peopleRevision] = await Promise.all([
-        getCacheRevision(BROADCAST_LIST_REVISION),
-        terms ? getCacheRevision(BROADCAST_PEOPLE_SEARCH_REVISION) : '',
-    ]);
     const { items, pagination } = await cacheAsideList({
-        idsKey: terms
-            ? SEARCH_IDS_KEY(JSON.stringify(terms), tab, order, revision, peopleRevision)
-            : IDS_KEY(revision, order),
-        itemKey: (id) => BROADCAST_KEY(id, revision),
+        idsKey: terms ? BROADCASTS_SEARCH_KEY(tab, order, terms) : BROADCASTS_LIST_KEY(order),
+        itemKey: BROADCAST_ITEM_KEY,
         page,
         rebuild: async () => ({ ids: await findOrderedBroadcastIds(order, tab, terms), rows: [] }),
         fetchMissing: findByIds,
@@ -48,31 +42,36 @@ const loadBroadcasts = async (
 
 export const listBroadcasts = (page = 1, order: ListQuery['order'] = 'NEWEST') => loadBroadcasts(page, order, 'all');
 
+export const markBroadcastChanged = async (id: string): Promise<void> => {
+    await Promise.all([invalidateBroadcastLists(), refreshBroadcastCache(id)]);
+};
+
 export const createBroadcast = async (employeeId: string, payload: CreateBody): Promise<ShapedBroadcast> => {
     const { recipients, ...data } = payload;
     const broadcast = await createBroadcastRow(employeeId, recipients, data);
-    await invalidateBroadcasts();
+    await Promise.all([invalidateBroadcastLists(), cacheBroadcast(broadcast)]);
     return shapeBroadcast(broadcast);
 };
 
-export const withdrawBroadcast = async (id: string): Promise<void> => {
+export const withdrawBroadcast = async (id: string): Promise<boolean> => {
     const exists = await findForWithdraw(id);
-
-    if (!exists) throw err('Broadcast could not be found.', 404);
-    if (exists.executed_at) throw err('Broadcast has already been sent.', 409);
-
-    await deleteBroadcastRow(id);
-    await invalidateBroadcasts();
+    if (!exists) return false;
+    if (exists.executed_at) throw err(ALREADY_SENT, 409);
+    if (!(await deleteScheduledBroadcastRow(id))) {
+        if ((await findForWithdraw(id))?.executed_at) throw err(ALREADY_SENT, 409);
+        return false;
+    }
+    await markBroadcastChanged(id);
+    return true;
 };
 
 export const discontinueBroadcast = async (id: string): Promise<ShapedBroadcast> => {
-    const exists = await findForWithdraw(id);
-
-    if (!exists) throw err('Broadcast could not be found.', 404);
-    if (!exists.frequency) throw err('Broadcast is not repeating.', 409);
-
-    const broadcast = await updateBroadcastFrequency(id);
-    await invalidateBroadcasts();
+    const broadcast = await clearBroadcastFrequency(id);
+    if (!broadcast) {
+        const exists = await findForWithdraw(id);
+        throw err(exists ? 'Broadcast is not repeating.' : MISSING_BROADCAST, 409);
+    }
+    await Promise.all([refreshBroadcastCache(id), invalidateBroadcastSearches(), invalidateBroadcastSchedule()]);
     return shapeBroadcast(broadcast);
 };
 

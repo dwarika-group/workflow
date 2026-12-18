@@ -26,10 +26,11 @@ export const create = async (req: Request, res: Response) => {
 
 export const withdraw = async (req: Request, res: Response) => {
     const { broadcast_id: id } = req.params as unknown as BroadcastParam;
-    await withdrawBroadcast(id);
-    await emitBroadcastEvent('broadcasts:withdraw', { id });
-    wake();
-    return sendSuccess(res).message('Broadcast withdrawn.').send();
+    if (await withdrawBroadcast(id)) {
+        await emitBroadcastEvent('broadcasts:withdraw', { id });
+        wake();
+    }
+    return res.status(204).end();
 };
 
 export const discontinue = async (req: Request, res: Response) => {

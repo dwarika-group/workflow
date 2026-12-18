@@ -98,6 +98,9 @@ import type {
     DoerChoice,
 } from './timeline/timeline.types';
 import {
+    claimChainlistUploads,
+    formAttachmentFiles,
+    holdChainlistUploads,
     isChainlistFile,
     uploadChainlistFiles,
     queueChainlistFileDeletions,
@@ -644,10 +647,18 @@ export const createRowForForm = async (
             ? Number(serialField.data)
             : null;
 
+    const uploads = locateChainlistFiles(
+        { projectId: project.id, blueprintId: project.blueprint_id },
+        formAttachmentFiles(normalizedFormData),
+    );
+    if (!(await claimChainlistUploads(uploads))) throw err('Uploaded file has expired.', 409);
     const { row, newRows, updatedTasks } = await spawnRow(project, {
         formData: normalizedFormData,
         serialNumberOverride,
         submissionMode,
+    }).catch(async (error: unknown) => {
+        await holdChainlistUploads(uploads);
+        throw error;
     });
     await refreshPublicForms({ projectIds: [project.id] });
     return {
@@ -667,7 +678,10 @@ export const uploadPublicFormFiles = async (
 ): Promise<{ files: ChainlistFile[] }> => {
     if (!files || files.length === 0) throw err('No files were provided here.', 422);
 
-    return { files: await uploadChainlistFiles(files, { projectId, blueprintId }, type) };
+    const folder = { projectId, blueprintId };
+    const uploaded = await uploadChainlistFiles(files, folder, type);
+    await holdChainlistUploads(locateChainlistFiles(folder, uploaded));
+    return { files: uploaded };
 };
 
 export const requireBlueprintStep = async (blueprintId: string, stepId: string): Promise<void> => {

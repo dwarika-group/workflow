@@ -17,6 +17,7 @@ import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSetting
 import { updateForm } from 'modules/pipelines/blueprints/blueprints.service';
 import { deleteProject } from 'modules/pipelines/projects/projects.service';
 import { formAttachmentFiles, taskAttachmentFiles } from 'util/storage.util';
+import { UPLOAD_HOLD_MS } from 'util/fileDeletionQueue.util';
 import {
     createBlueprint,
     createProject,
@@ -294,5 +295,66 @@ describe('removing a step file by its step and name', () => {
         expect(bucket.keys.has(`chainlists/${project.id}/${blueprint.id}/${task.step_id}/photos/${photo!.name}`)).toBe(
             false,
         );
+    });
+});
+
+describe('form uploads wait an hour for their submission', () => {
+    const later = <T>(ms: number, run: () => Promise<T>): Promise<T> => {
+        const now = Date.now() + ms;
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+        return run().finally(() => clock.mockRestore());
+    };
+    const uploadPhotos = async (label: string) => {
+        const context = await setUpProject(label);
+        const { files } = await uploadPublicFormFiles(
+            context.project.id,
+            context.blueprint.id,
+            [await photo()],
+            'photo',
+        );
+        const key = `chainlists/${context.project.id}/${context.blueprint.id}/photos/${files[0]!.name}`;
+        const form = await requireAuthenticatedFormEntry(context.project.id, context.blueprint.id, null);
+        const submit = () =>
+            createRowForForm(form, [
+                { label: 'Name', data: label },
+                { label: 'Photos', data: files },
+            ]);
+        return { ...context, files, key, submit };
+    };
+
+    it('deletes an upload that is never submitted after an hour', async () => {
+        const { key } = await uploadPhotos('upload-abandoned');
+        await later(UPLOAD_HOLD_MS - 1_000, drainFileDeletions);
+        expect(bucket.keys.has(key)).toBe(true);
+
+        await later(UPLOAD_HOLD_MS + 1_000, drainFileDeletions);
+        expect(bucket.keys.has(key)).toBe(false);
+    });
+
+    it('keeps an upload once its entry is submitted', async () => {
+        const { key, submit } = await uploadPhotos('upload-submitted');
+        await submit();
+
+        await later(UPLOAD_HOLD_MS + 1_000, drainFileDeletions);
+        expect(bucket.keys.has(key)).toBe(true);
+    });
+
+    it('refuses an entry whose upload expired or was never uploaded', async () => {
+        const { key, submit, project, blueprint } = await uploadPhotos('upload-expired');
+        await expect(later(UPLOAD_HOLD_MS + 1_000, submit)).rejects.toMatchObject({
+            message: 'Uploaded file has expired.',
+            code: 409,
+        });
+        await later(UPLOAD_HOLD_MS + 1_000, drainFileDeletions);
+        expect(bucket.keys.has(key)).toBe(false);
+
+        const form = await requireAuthenticatedFormEntry(project.id, blueprint.id, null);
+        await expect(
+            createRowForForm(form, [
+                { label: 'Name', data: 'never uploaded' },
+                { label: 'Photos', data: [{ type: 'photo', name: `${'5'.repeat(26)}.webp` }] },
+            ]),
+        ).rejects.toMatchObject({ message: 'Uploaded file has expired.', code: 409 });
+        expect(await prisma.chainlistRow.count({ where: { project_id: project.id } })).toBe(0);
     });
 });

@@ -3,7 +3,7 @@ import { BlobError } from '@upstash/blob';
 import { prisma } from 'config/database.config';
 import { blob } from 'config/storage.config';
 import {
-    claimFileDeletions,
+    leaseFileDeletions,
     completeFileDeletion,
     onFileDeletionQueued,
     retryFileDeletion,
@@ -106,7 +106,7 @@ const retry = async (job: FileDeletionJob, error: unknown) => {
 };
 
 export const processFileDeletions = async (): Promise<number> => {
-    const jobs = await claimFileDeletions();
+    const jobs = await leaseFileDeletions();
     if (jobs.length === 0) return 0;
 
     const references = await findReferencedFiles(jobs).catch((error: unknown) => ({ error }));

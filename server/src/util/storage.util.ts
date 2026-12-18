@@ -5,7 +5,12 @@ import sharp from 'sharp';
 import { err } from 'util/errors.util';
 import { copyStoredFile, putStoredFile } from 'util/file.util';
 import logger from 'util/logger.util';
-import { enqueueFileDeletions } from 'util/fileDeletionQueue.util';
+import {
+    claimUploadedFiles,
+    enqueueFileDeletions,
+    holdUploadedFiles,
+    type FileDeletion,
+} from 'util/fileDeletionQueue.util';
 import type { StoredFile } from 'util/file.util';
 
 type UploadedFile = Express.Multer.File;
@@ -182,24 +187,34 @@ export const locateChainlistFiles = (
         name: file.name,
     }));
 
+const chainlistFileDeletions = (files: readonly LocatedChainlistFile[]): FileDeletion[] =>
+    files.flatMap((file) => {
+        if (!isSafeFolder(file) || !isChainlistFile(file)) {
+            logger.warn(`[Storage] Could not queue an invalid Chainlists attachment reference.`);
+            return [];
+        }
+        return [
+            {
+                ...chainlistFile(file, file.type, file.name),
+                filename: file.name,
+                projectId: file.projectId,
+                blueprintId: file.blueprintId,
+                stepId: file.stepId ?? null,
+            },
+        ];
+    });
+
 export const queueChainlistFileDeletions = (files: readonly LocatedChainlistFile[]): Promise<void> =>
-    enqueueFileDeletions(
-        files.flatMap((file) => {
-            if (!isSafeFolder(file) || !isChainlistFile(file)) {
-                logger.warn(`[Storage] Could not queue an invalid Chainlists attachment reference.`);
-                return [];
-            }
-            return [
-                {
-                    ...chainlistFile(file, file.type, file.name),
-                    filename: file.name,
-                    projectId: file.projectId,
-                    blueprintId: file.blueprintId,
-                    stepId: file.stepId ?? null,
-                },
-            ];
-        }),
-    );
+    enqueueFileDeletions(chainlistFileDeletions(files));
+
+export const holdChainlistUploads = (files: readonly LocatedChainlistFile[]): Promise<void> =>
+    holdUploadedFiles(chainlistFileDeletions(files));
+
+export const claimChainlistUploads = (files: readonly LocatedChainlistFile[]): Promise<boolean> => {
+    const deletions = chainlistFileDeletions(files);
+    if (deletions.length !== files.length) return Promise.resolve(false);
+    return claimUploadedFiles(deletions.map(({ key }) => key));
+};
 
 export const queueChainlistStepFolderDeletions = (
     folders: readonly (ChainlistFolder & { stepId: string })[],

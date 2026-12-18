@@ -4,6 +4,8 @@ import Redis from 'ioredis';
 import { Client } from 'pg';
 
 export const DELETION_QUEUE = 'storage:deletions:queue';
+export const DELETION_JOBS = 'storage:deletions:jobs';
+export const DELETION_FAILURES = 'storage:deletions:failures';
 
 export interface ConversionSummary {
     jobs: number;
@@ -18,9 +20,25 @@ interface QueueStore {
     eval(script: string, keys: number, ...args: (string | number)[]): Promise<unknown>;
 }
 
-const REPLACE = `
+const DROP = `
 if redis.call('ZREM', KEYS[1], ARGV[1]) == 0 then return 0 end
-if ARGV[3] ~= '' then redis.call('ZADD', KEYS[1], ARGV[2], ARGV[3]) end
+redis.call('HDEL', KEYS[3], ARGV[1])
+return 1
+`;
+
+const REWRITE = `
+if redis.call('ZREM', KEYS[1], ARGV[1]) == 0 then return 0 end
+local failures = redis.call('HGET', KEYS[3], ARGV[1])
+redis.call('HDEL', KEYS[3], ARGV[1])
+local current = redis.call('ZSCORE', KEYS[1], ARGV[3])
+if not current or tonumber(ARGV[2]) < tonumber(current) then
+    redis.call('ZADD', KEYS[1], ARGV[2], ARGV[3])
+end
+redis.call('HSET', KEYS[2], ARGV[3], ARGV[4])
+if failures then
+    local known = redis.call('HGET', KEYS[3], ARGV[3])
+    if not known or tonumber(failures) > tonumber(known) then redis.call('HSET', KEYS[3], ARGV[3], failures) end
+end
 return 1
 `;
 
@@ -35,16 +53,22 @@ export const REFERENCE_SQL = `
 `;
 
 const parse = (member: string): Record<string, unknown> | null => {
+    if (!member.startsWith('{')) return null;
     try {
         const job: unknown = JSON.parse(member);
-        return typeof job === 'object' && job !== null ? (job as Record<string, unknown>) : null;
+        return typeof job === 'object' && job !== null && typeof (job as { key?: unknown }).key === 'string'
+            ? (job as Record<string, unknown>)
+            : null;
     } catch {
         return null;
     }
 };
 
-const isOldJob = (job: Record<string, unknown>) =>
+const isFormFilenameJob = (job: Record<string, unknown>) =>
     typeof job.formFilename === 'string' && !job.blueprintId && !job.prefix;
+
+const storedJob = ({ backend, key, path, filename, projectId, blueprintId, stepId, prefix }: Record<string, unknown>) =>
+    JSON.stringify({ backend, key, path, filename, projectId, blueprintId, stepId, prefix, expires_at: null });
 
 export const convertFileDeletions = async (
     queue: QueueStore,
@@ -55,23 +79,29 @@ export const convertFileDeletions = async (
     for (let i = 0; i < entries.length; i += 2) {
         const member = entries[i]!;
         const job = parse(member);
-        if (!job || !isOldJob(job)) continue;
+        if (!job) continue;
         summary.jobs++;
-        const projectId = typeof job.projectId === 'string' ? job.projectId : null;
-        const referenced = await isReferenced(job.formFilename as string, projectId);
-        const plain = { ...job };
-        delete plain.formFilename;
-        const replaced = await queue.eval(
-            REPLACE,
-            1,
+        if (isFormFilenameJob(job)) {
+            const projectId = typeof job.projectId === 'string' ? job.projectId : null;
+            if (await isReferenced(job.formFilename as string, projectId)) {
+                if ((await queue.eval(DROP, 3, DELETION_QUEUE, DELETION_JOBS, DELETION_FAILURES, member)) === 1) {
+                    summary.dropped++;
+                }
+                continue;
+            }
+        }
+        const rewritten = await queue.eval(
+            REWRITE,
+            3,
             DELETION_QUEUE,
+            DELETION_JOBS,
+            DELETION_FAILURES,
             member,
             entries[i + 1]!,
-            referenced ? '' : JSON.stringify(plain),
+            job.key as string,
+            storedJob(job),
         );
-        if (replaced !== 1) continue;
-        if (referenced) summary.dropped++;
-        else summary.rewritten++;
+        if (rewritten === 1) summary.rewritten++;
     }
     return summary;
 };

@@ -113,7 +113,7 @@ export const spaceBetween = {
 export const APP_SPACING = { xs: 1.5, sm: 1.5 } as const;
 
 export const statusBadgeSlotProps = {
-    badge: { 'aria-hidden': true, sx: { color: 'primary.contrastText', fontWeight: 700 } },
+    badge: { 'aria-hidden': true, sx: { color: 'primary.contrastText' } },
 } as const;
 
 const MuiPickersOutlinedInput = {
@@ -129,7 +129,22 @@ const MuiPickersOutlinedInput = {
     },
 };
 
+const BADGE_SIZE = 20;
+
 const commonComponents = {
+    MuiBadge: {
+        styleOverrides: {
+            standard: {
+                height: BADGE_SIZE,
+                minWidth: BADGE_SIZE,
+                padding: '0 6px',
+                borderRadius: BADGE_SIZE / 2,
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                lineHeight: 1,
+            },
+        },
+    },
     MuiAlert: {
         defaultProps: {
             slots: { closeIcon: CloseIcon },

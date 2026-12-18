@@ -1,12 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
-import { getAllRecords, mergeRecords, reconcileRecords } from 'services/indexedDb';
+import { getAllRecords, mergeRecords, readStoredList, reconcileRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
-import {
-    cacheTimetableItem,
-    getCachedTimetable,
-    reconcileCachedTimetable,
-} from 'providers/CalendarProvider/CalendarProvider.cache';
+import { TIMETABLE_STORE, updateTimetable } from 'providers/CalendarProvider/CalendarProvider.cache';
+import { jsonEqual, replaceByIdStable as replaceStable } from 'utils/pagination';
 
 const STORE: IndexedDbStore = 'ListEmployees';
 const OWNER = 'owner-1';
@@ -160,10 +157,11 @@ it('reconciles the timetable registry across years, including a missed withdrawa
     };
     const withdrawn = { ...closure, id: 'closure-withdrawn', date: '2027-01-15' };
     const future = { ...closure, id: 'closure-future', date: '2028-01-10' };
-    await cacheTimetableItem(OWNER, 'closure', closure);
-    await cacheTimetableItem(OWNER, 'closure', withdrawn);
-    await reconcileCachedTimetable(OWNER, 'closure', [closure, future]);
-    const cached = await getCachedTimetable(OWNER, 'closure');
+    await updateTimetable(OWNER, 'closure', () => [closure, withdrawn]);
+    await updateTimetable<typeof closure>(OWNER, 'closure', (prev) =>
+        replaceStable(prev, [closure, future], jsonEqual),
+    );
+    const cached = await readStoredList(OWNER, TIMETABLE_STORE.closure);
     expect(cached).toHaveLength(2);
     expect(cached).toEqual(expect.arrayContaining([closure, future]));
 });

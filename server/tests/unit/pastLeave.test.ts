@@ -29,11 +29,16 @@ vi.mock('config/database.config', () => {
     };
 });
 vi.mock('config/cache.config', () => ({
-    redis: { set: mocks.cacheSet, del: mocks.cacheDelete },
     jitter: (ttl: number) => ttl,
     REDIS_TTL: 60,
     PAGE_SIZE: 10,
-    dropByPattern: mocks.dropByPattern,
+}));
+vi.mock('config/redisRecord.config', () => ({ redisRecord: { set: mocks.cacheSet } }));
+vi.mock('util/cacheBuild.util', () => ({
+    dropCached: async (keys: string[]) => {
+        if (keys.length) mocks.cacheDelete(keys);
+    },
+    dropCachedPattern: mocks.dropByPattern,
 }));
 vi.mock('util/office.util', () => ({
     invalidateLeave: mocks.invalidateLeave,
@@ -110,17 +115,14 @@ describe('past leave changes', () => {
         expectNoMutation();
     });
 
-    it('preserves missing-record errors for both operations', async () => {
+    it('answers a missing record with a conflict on modify and a no-op on withdraw', async () => {
         mocks.findUnique.mockResolvedValue(null);
 
         await expect(service.modifyLeave('missing', body())).rejects.toMatchObject({
-            code: 404,
-            message: 'Leave could not be found.',
+            code: 409,
+            message: 'Leave no longer exists.',
         });
-        await expect(service.deleteLeave('missing')).rejects.toMatchObject({
-            code: 404,
-            message: 'Leave could not be found.',
-        });
+        await expect(service.deleteLeave('missing')).resolves.toBe(false);
         expectNoMutation();
     });
 
@@ -138,7 +140,7 @@ describe('past leave changes', () => {
         expect(mocks.invalidateLeave).toHaveBeenCalledWith('original-employee');
         expect(mocks.invalidateLeave).toHaveBeenCalledWith('new-employee');
 
-        await expect(service.deleteLeave('leave')).resolves.toBeUndefined();
+        await expect(service.deleteLeave('leave')).resolves.toBe(true);
         expect(mocks.delete).toHaveBeenCalledWith({ where: { id: 'leave' } });
     });
 
@@ -155,7 +157,7 @@ describe('past leave changes', () => {
         await expect(service.deleteLeave('leave', 'other-employee')).rejects.toMatchObject({ code: 403 });
         expectNoMutation();
         await expect(service.modifyLeave('leave', ownBody, ownerId)).resolves.toMatchObject({ employee_id: ownerId });
-        await expect(service.deleteLeave('leave', ownerId)).resolves.toBeUndefined();
+        await expect(service.deleteLeave('leave', ownerId)).resolves.toBe(true);
     });
 
     it('locks yesterday as soon as the configured timezone crosses midnight', async () => {
@@ -171,6 +173,6 @@ describe('past leave changes', () => {
         mocks.findUnique.mockResolvedValue(stored('2026-11-17'));
 
         await expect(service.modifyLeave('leave', body('2026-11-17'))).resolves.toMatchObject({ date: '2026-11-17' });
-        await expect(service.deleteLeave('leave')).resolves.toBeUndefined();
+        await expect(service.deleteLeave('leave')).resolves.toBe(true);
     });
 });

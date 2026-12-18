@@ -19,7 +19,6 @@ import {
     EMPLOYEES_SEARCH_KEY,
 } from './employees.constants';
 import { invalidateBroadcastSearches } from 'modules/broadcasts/broadcasts.cache';
-import { invalidateLeaveIds } from 'modules/timetables/leaves/leaves.service';
 import { invalidatePipelineSearches } from 'modules/pipelines/pipelines.list';
 import { invalidateChecklistSearches } from 'modules/checklists/checklists.cache';
 import { invalidateSchedule } from 'util/office.util';
@@ -343,7 +342,6 @@ export const updateEmployee = async (
             employee.email !== exists.email
                 ? [invalidateBroadcastSearches()]
                 : []),
-            invalidateLeaveIds(),
             invalidateSchedule(id),
             ...(employee.name !== exists.name ||
             employee.designation !== exists.designation ||
@@ -401,13 +399,7 @@ export const restore = async (id: string): Promise<void> => {
 };
 
 const invalidateAvatarCaches = (id: string) =>
-    Promise.all([
-        refreshEmployeeCache(id),
-        invalidateUser(id),
-        invalidateLeaveIds(),
-        invalidateEmployeeSummary(id),
-        invalidateAnalyze(id),
-    ]);
+    Promise.all([refreshEmployeeCache(id), invalidateUser(id), invalidateEmployeeSummary(id), invalidateAnalyze(id)]);
 
 const removePhoto = async (id: string, name: string): Promise<SocketOnlyResult | null> => {
     const employee = await removePhotoRecords(id, name);

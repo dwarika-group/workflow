@@ -17,7 +17,7 @@ export const createClosure = async (req: Request, res: Response) => {
     const items = req.body as CreateClosureBody;
     const ownerId = req.user!.id;
     if (items.some(({ employee_id }) => employee_id !== ownerId)) {
-        throw err('Closure owner must be the signed-in employee.', 403);
+        throw err('Closure owner must be you.', 403);
     }
     const { closures, purgedLeaves, convertedLeaves } = await createClosures(
         items.map(({ employee_id: _employee_id, ...item }) => item),
@@ -40,10 +40,9 @@ export const createClosure = async (req: Request, res: Response) => {
 export const withdrawClosure = async (req: Request, res: Response) => {
     const { closure_id: id } = req.params as unknown as ClosureParam;
 
-    await deleteClosure(id);
-    emitToAll('timetables:closure:withdraw', { id });
+    if (await deleteClosure(id)) emitToAll('timetables:closure:withdraw', { id });
 
-    return sendSuccess(res).message('Closure withdrawn.').send();
+    return res.status(204).end();
 };
 
 export const updateClosure = async (req: Request, res: Response) => {

@@ -8,10 +8,6 @@ export type IndexedDbStore =
     | 'SystemTimelineTabs'
     | 'SystemWorkspaceExpansion'
     | 'SystemBlueprintExpansion'
-    | 'DataTimetableLeave'
-    | 'DataTimetableClosure'
-    | 'DataTimetableHoliday'
-    | 'DataTimetableWeek'
     | 'DataAttendanceRecords'
     | 'DataAttendanceDevices'
     | 'DataPerformanceAnalyze'
@@ -30,7 +26,11 @@ export type IndexedDbStore =
     | 'ListPerformanceDisputes'
     | 'ListPerformanceDiscredits'
     | 'ListEmployees'
-    | 'ListBroadcasts';
+    | 'ListBroadcasts'
+    | 'ListTimetableWeeks'
+    | 'ListTimetableHolidays'
+    | 'ListTimetableClosures'
+    | 'ListTimetableLeaves';
 
 const STORES: IndexedDbStore[] = [
     'SystemQueue',
@@ -40,10 +40,6 @@ const STORES: IndexedDbStore[] = [
     'SystemTimelineTabs',
     'SystemWorkspaceExpansion',
     'SystemBlueprintExpansion',
-    'DataTimetableLeave',
-    'DataTimetableClosure',
-    'DataTimetableHoliday',
-    'DataTimetableWeek',
     'DataAttendanceRecords',
     'DataAttendanceDevices',
     'DataPerformanceAnalyze',
@@ -63,6 +59,10 @@ const STORES: IndexedDbStore[] = [
     'ListPerformanceDiscredits',
     'ListEmployees',
     'ListBroadcasts',
+    'ListTimetableWeeks',
+    'ListTimetableHolidays',
+    'ListTimetableClosures',
+    'ListTimetableLeaves',
 ];
 
 const dbCache = new Map<string, Promise<IDBDatabase>>();

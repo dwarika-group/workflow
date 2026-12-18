@@ -1,7 +1,8 @@
-import { redisRecord } from 'config/redisRecord.config';
-import { redis, jitter, REDIS_TTL, PAGE_SIZE, dropByPattern } from 'config/cache.config';
+import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
+import { dropCachedPattern } from 'util/cacheBuild.util';
+import { dropCachedItems, storeCachedItems } from 'modules/timetables/timetables.cache';
 import { invalidateOffice, isHolidayOrWeekClosed } from 'util/office.util';
 import {
     toUTCDateOnly,
@@ -10,7 +11,7 @@ import {
     isInPlanningDateRange,
     PLANNING_DATE_RANGE_MESSAGE,
 } from 'util/timezone.util';
-import { CLOSURES_IDS_KEY, CLOSURES_IDS_ALL_PATTERN, CLOSURE_KEY } from './closures.constants';
+import { CLOSURES_LIST_KEY, CLOSURES_LIST_PATTERN, CLOSURE_ITEM_KEY } from './closures.constants';
 import { purgeLeavesByDate, EMPTY_PURGE } from 'modules/timetables/leaves/leaves.service';
 import type {
     ListQuery,
@@ -35,10 +36,11 @@ import {
 } from './closures.model';
 import type { ClosureRow } from './closures.model';
 import { shapeClosure } from './closures.view';
+import { fmtDate } from 'modules/timetables/timetables.view';
 
-export const dropClosuresIdsCache = async (): Promise<void> => {
-    await dropByPattern(CLOSURES_IDS_ALL_PATTERN);
-};
+const MISSING_CLOSURE = 'Closure no longer exists.';
+
+const dropClosureLists = (): Promise<void> => dropCachedPattern(CLOSURES_LIST_PATTERN);
 
 export const fetchClosures = async (
     page: number = 1,
@@ -46,8 +48,8 @@ export const fetchClosures = async (
     year?: number,
 ): Promise<ClosureListResult> => {
     const { items, pagination } = await cacheAsideList({
-        idsKey: CLOSURES_IDS_KEY(order, year),
-        itemKey: CLOSURE_KEY,
+        idsKey: CLOSURES_LIST_KEY(order, year),
+        itemKey: CLOSURE_ITEM_KEY,
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
@@ -71,7 +73,7 @@ export const fetchClosures = async (
 
 const purgeClosures = async (ids: string[], found: ClosureRow[]): Promise<ShapedClosure[]> => {
     await deleteManyClosures(ids);
-    await Promise.all([dropClosuresIdsCache(), ...ids.map((id) => redis.del(CLOSURE_KEY(id))), invalidateOffice()]);
+    await Promise.all([dropClosureLists(), dropCachedItems(CLOSURE_ITEM_KEY, ids), invalidateOffice()]);
     return found.map(shapeClosure);
 };
 
@@ -126,7 +128,11 @@ export const createClosures = async (items: CreateClosureItem[], employeeId: str
 
     await Promise.all(entries.map(({ date }) => ensureClosureOfficeOpen(date)));
     const closures = await createClosuresTx(entries, employeeId);
-    const shapedClosures = closures.map(shapeClosure);
+    const [shapedClosures] = await Promise.all([
+        storeCachedItems(CLOSURE_ITEM_KEY, closures, shapeClosure),
+        dropClosureLists(),
+        invalidateOffice(),
+    ]);
 
     const purgeResults = await Promise.all(
         shapedClosures.map((c) =>
@@ -136,8 +142,6 @@ export const createClosures = async (items: CreateClosureItem[], employeeId: str
         ),
     );
 
-    await Promise.all([dropClosuresIdsCache(), invalidateOffice()]);
-
     return {
         closures: shapedClosures,
         purgedLeaves: purgeResults.flatMap((r) => r.purged),
@@ -145,39 +149,39 @@ export const createClosures = async (items: CreateClosureItem[], employeeId: str
     };
 };
 
-export const deleteClosure = async (id: string): Promise<void> => {
+export const deleteClosure = async (id: string): Promise<boolean> => {
     const exists = await findClosureExists(id);
 
-    if (!exists) throw err('Closure could not be found.', 404);
+    if (!exists) return false;
     if (exists.date < toZonedUTCDay(new Date())) throw err('Cannot withdraw past closure.', 409);
+    if (!(await deleteClosureRow(id))) return false;
 
-    await deleteClosureRow(id);
-    await Promise.all([dropClosuresIdsCache(), redis.del(CLOSURE_KEY(id)), invalidateOffice()]);
+    await Promise.all([dropClosureLists(), dropCachedItems(CLOSURE_ITEM_KEY, [id]), invalidateOffice()]);
+    return true;
 };
 
 export const modifyClosure = async (id: string, data: UpdateClosureBody): Promise<UpdateClosureResult> => {
     const exists = await findClosureExists(id);
 
-    if (!exists) throw err('Closure could not be found.', 404);
+    if (!exists) throw err(MISSING_CLOSURE, 409);
     const today = toZonedUTCDay(new Date());
     if (exists.date < today) throw err('Cannot modify past closure.', 409);
 
     const date = toUTCDateOnly(data.date);
-    if (date < today) throw err('Cannot move a closure to a past date.', 409);
+    if (date < today) throw err('Cannot move closure to past.', 409);
     if (!isInPlanningDateRange(date, today)) throw err(PLANNING_DATE_RANGE_MESSAGE, 422);
     await ensureClosureOfficeOpen(date);
 
     const closure = await updateClosureRow(id, { ...data, date });
-    const shaped = shapeClosure(closure);
-
-    const [leaveResult] = await Promise.all([
-        shaped.status === 'CLOSED' ? purgeLeavesByDate(shaped.date, 'CLOSED') : Promise.resolve(EMPTY_PURGE),
-        redisRecord.set(CLOSURE_KEY(id), shaped, jitter(REDIS_TTL)),
-        dropClosuresIdsCache(),
+    if (!closure) throw err(MISSING_CLOSURE, 409);
+    const [[shaped], leaveResult] = await Promise.all([
+        storeCachedItems(CLOSURE_ITEM_KEY, [closure], shapeClosure),
+        closure.status === 'CLOSED' ? purgeLeavesByDate(fmtDate(closure.date), 'CLOSED') : EMPTY_PURGE,
+        exists.date.getTime() !== closure.date.getTime() ? dropClosureLists() : undefined,
         invalidateOffice(),
     ]);
 
     const { purged: purgedLeaves, converted: convertedLeaves } = leaveResult;
 
-    return { closure: shaped, purgedLeaves, convertedLeaves };
+    return { closure: shaped!, purgedLeaves, convertedLeaves };
 };

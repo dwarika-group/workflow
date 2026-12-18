@@ -1,13 +1,12 @@
-import { redisRecord } from 'config/redisRecord.config';
-import { jitter, REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
+import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
+import { storeCachedItems } from 'modules/timetables/timetables.cache';
 import { err } from 'util/errors.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { invalidateOffice } from 'util/office.util';
 import { getZonedYear, toZonedUTCDay } from 'util/timezone.util';
-import { HOLIDAYS_IDS_KEY, HOLIDAY_KEY } from './holidays.constants';
+import { HOLIDAYS_LIST_KEY, HOLIDAY_ITEM_KEY } from './holidays.constants';
 import { purgeLeavesByDate, EMPTY_PURGE } from 'modules/timetables/leaves/leaves.service';
 import { purgeClosuresByDate } from 'modules/timetables/closures/closures.service';
-import type { ShapedClosure } from 'modules/timetables/closures/closures.types';
 import type { ListQuery, UpdateHolidayBody, HolidayListResult, UpdateHolidayResult } from './holidays.types';
 import {
     findFutureHolidayDates,
@@ -27,8 +26,8 @@ export const fetchHolidays = async (
     if (year !== undefined && year > currentYear) return { holidays: [], pagination: EMPTY_PAGE };
 
     const { items, pagination } = await cacheAsideList({
-        idsKey: HOLIDAYS_IDS_KEY(order, currentYear, year),
-        itemKey: HOLIDAY_KEY,
+        idsKey: HOLIDAYS_LIST_KEY(order, currentYear, year),
+        itemKey: HOLIDAY_ITEM_KEY,
         page,
         pageSize: PAGE_SIZE,
         ttl: REDIS_TTL,
@@ -53,7 +52,7 @@ export const fetchHolidays = async (
 export const modifyHoliday = async (id: string, status: UpdateHolidayBody['status']): Promise<UpdateHolidayResult> => {
     const prev = await findHolidayForUpdate(id);
 
-    if (!prev) throw err('Holiday could not be found.', 404);
+    if (!prev) throw err('Holiday no longer exists.', 409);
 
     const now = new Date();
     const today = toZonedUTCDay(now);
@@ -68,29 +67,24 @@ export const modifyHoliday = async (id: string, status: UpdateHolidayBody['statu
         status,
     );
 
-    const shapedList = affected.map((h) => shapeHoliday({ ...h, status }));
+    const [shapedList] = await Promise.all([
+        storeCachedItems(
+            HOLIDAY_ITEM_KEY,
+            affected.map((h) => ({ ...h, status })),
+            shapeHoliday,
+        ),
+        invalidateOffice(),
+    ]);
+    const restricted = status === 'OPEN' ? null : status;
 
     const purges = await Promise.all(
         shapedList.map((h) =>
             Promise.all([
-                status === 'CLOSED'
-                    ? purgeLeavesByDate(h.date, 'CLOSED')
-                    : status === 'HALF_DAY'
-                      ? purgeLeavesByDate(h.date, 'HALF_DAY')
-                      : Promise.resolve(EMPTY_PURGE),
-                status === 'CLOSED'
-                    ? purgeClosuresByDate(h.date, 'CLOSED')
-                    : status === 'HALF_DAY'
-                      ? purgeClosuresByDate(h.date, 'HALF_DAY')
-                      : Promise.resolve([] as ShapedClosure[]),
+                restricted ? purgeLeavesByDate(h.date, restricted) : EMPTY_PURGE,
+                restricted ? purgeClosuresByDate(h.date, restricted) : [],
             ]),
         ),
     );
-
-    await Promise.all([
-        ...shapedList.map((h) => redisRecord.set(HOLIDAY_KEY(h.id), h, jitter(REDIS_TTL))),
-        invalidateOffice(),
-    ]);
 
     return {
         holidays: shapedList.filter(({ date }) => date < nextYear),

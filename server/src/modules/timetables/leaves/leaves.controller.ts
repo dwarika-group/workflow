@@ -35,10 +35,11 @@ export const createLeave = async (req: Request, res: Response) => {
 export const withdrawLeave = async (req: Request, res: Response) => {
     const { leave_id: id } = req.params as unknown as LeaveParam;
 
-    await deleteLeave(id, req.leaveAnyEmployee ? undefined : req.user!.id);
-    emitToAll('timetables:leave:withdraw', { id });
+    if (await deleteLeave(id, req.leaveAnyEmployee ? undefined : req.user!.id)) {
+        emitToAll('timetables:leave:withdraw', { id });
+    }
 
-    return sendSuccess(res).message('Leave withdrawn.').send();
+    return res.status(204).end();
 };
 
 export const updateLeave = async (req: Request, res: Response) => {

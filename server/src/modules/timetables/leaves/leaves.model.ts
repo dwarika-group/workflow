@@ -30,9 +30,9 @@ export async function ensureLeaveDateAvailable(client: Client, data: UpdateLeave
         select: { status: true },
     });
     if (existing?.status === 'ON_DUTY') {
-        throw err('An On Duty entry with this note already exists for this employee on this date.', 409);
+        throw err('On Duty entry already exists.', 409);
     }
-    if (existing) throw err('A leave record already exists for this employee on this date.', 409);
+    if (existing) throw err('Leave already exists that day.', 409);
 }
 
 export const findLeavesForList = (order: string, year?: number): Promise<LeaveRow[]> =>

@@ -19,7 +19,7 @@ vi.mock('config/database.config', () => {
             findFirst: mocks.findFirst,
             findUnique: mocks.findUnique,
             update: mocks.update,
-            delete: mocks.delete,
+            deleteMany: mocks.delete,
         },
         $queryRaw: vi.fn(),
     };
@@ -28,11 +28,16 @@ vi.mock('config/database.config', () => {
     };
 });
 vi.mock('config/cache.config', () => ({
-    redis: { set: mocks.cacheSet, del: mocks.cacheDelete },
     jitter: (ttl: number) => ttl,
     REDIS_TTL: 60,
     PAGE_SIZE: 10,
-    dropByPattern: mocks.dropByPattern,
+}));
+vi.mock('config/redisRecord.config', () => ({ redisRecord: { set: mocks.cacheSet } }));
+vi.mock('util/cacheBuild.util', () => ({
+    dropCached: async (keys: string[]) => {
+        if (keys.length) mocks.cacheDelete(keys);
+    },
+    dropCachedPattern: mocks.dropByPattern,
 }));
 vi.mock('util/office.util', () => ({
     invalidateOffice: mocks.invalidateOffice,
@@ -76,6 +81,7 @@ beforeEach(async () => {
     mocks.findUnique.mockResolvedValue(stored());
     mocks.update.mockImplementation(async ({ data }: { data: UpdateClosureBody }) => ({ id: 'closure', ...data }));
     mocks.purgeLeavesByDate.mockResolvedValue({ purged: [], converted: [] });
+    mocks.delete.mockResolvedValue({ count: 1 });
     await load('Asia/Kolkata', '2026-11-17T19:00:00.000Z');
 });
 
@@ -116,17 +122,14 @@ describe('past closure changes', () => {
         expectNoMutation();
     });
 
-    it('preserves missing-record errors for both operations', async () => {
+    it('answers a missing record with a conflict on modify and a no-op on withdraw', async () => {
         mocks.findUnique.mockResolvedValue(null);
 
         await expect(service.modifyClosure('missing', body())).rejects.toMatchObject({
-            code: 404,
-            message: 'Closure could not be found.',
+            code: 409,
+            message: 'Closure no longer exists.',
         });
-        await expect(service.deleteClosure('missing')).rejects.toMatchObject({
-            code: 404,
-            message: 'Closure could not be found.',
-        });
+        await expect(service.deleteClosure('missing')).resolves.toBe(false);
         expectNoMutation();
     });
 
@@ -142,7 +145,7 @@ describe('past closure changes', () => {
         expect(mocks.purgeLeavesByDate).toHaveBeenCalledWith(date, 'CLOSED');
         expect(mocks.invalidateOffice).toHaveBeenCalled();
 
-        await expect(service.deleteClosure('closure')).resolves.toBeUndefined();
+        await expect(service.deleteClosure('closure')).resolves.toBe(true);
         expect(mocks.delete).toHaveBeenCalledWith({ where: { id: 'closure' } });
     });
 
@@ -175,6 +178,6 @@ describe('past closure changes', () => {
         await expect(service.modifyClosure('closure', body('2026-11-17'))).resolves.toMatchObject({
             closure: { date: '2026-11-17' },
         });
-        await expect(service.deleteClosure('closure')).resolves.toBeUndefined();
+        await expect(service.deleteClosure('closure')).resolves.toBe(true);
     });
 });

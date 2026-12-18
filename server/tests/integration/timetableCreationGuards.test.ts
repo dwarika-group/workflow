@@ -7,13 +7,13 @@ import { invalidateOffice, invalidateLeave } from 'util/office.util';
 import { createLeaves, modifyLeave } from 'modules/timetables/leaves/leaves.service';
 import {
     createClosures as createClosuresAsEmployee,
-    dropClosuresIdsCache,
     fetchClosures,
     modifyClosure,
 } from 'modules/timetables/closures/closures.service';
-import { HOLIDAYS_IDS_KEY, HOLIDAY_KEY } from 'modules/timetables/holidays/holidays.constants';
+import { HOLIDAYS_LIST_KEY, HOLIDAY_ITEM_KEY } from 'modules/timetables/holidays/holidays.constants';
 import { fetchHolidays, modifyHoliday } from 'modules/timetables/holidays/holidays.service';
-import { CLOSURE_KEY } from 'modules/timetables/closures/closures.constants';
+import { CLOSURE_ITEM_KEY, CLOSURES_LIST_PATTERN } from 'modules/timetables/closures/closures.constants';
+import { dropCached, dropCachedPattern } from 'util/cacheBuild.util';
 import { iList, timetableDateSchema, timetableNoteSchema } from 'modules/timetables/timetables.validation';
 import { findAllWeeks, updateWeekRow } from 'modules/timetables/weeks/weeks.model';
 import { iCreate } from 'modules/checklists/checklists.validation';
@@ -46,7 +46,10 @@ afterEach(async () => {
     }
     if (createdClosureIds.length > 0) {
         await prisma.timetableClosure.deleteMany({ where: { id: { in: createdClosureIds } } });
-        await Promise.all([dropClosuresIdsCache(), redis.del(...createdClosureIds.map(CLOSURE_KEY))]);
+        await Promise.all([
+            dropCachedPattern(CLOSURES_LIST_PATTERN),
+            dropCached(createdClosureIds.map(CLOSURE_ITEM_KEY)),
+        ]);
         createdClosureIds.length = 0;
     }
     if (holidayNameId) {
@@ -105,10 +108,10 @@ it('returns holidays through the current year and rolls the cached list over at 
         );
     } finally {
         await redis.del(
-            HOLIDAYS_IDS_KEY('NEWEST', 2099),
-            HOLIDAYS_IDS_KEY('NEWEST', 2099, 2098),
-            HOLIDAYS_IDS_KEY('NEWEST', 2100),
-            ...[past, current, future].map(({ id }) => HOLIDAY_KEY(id)),
+            HOLIDAYS_LIST_KEY('NEWEST', 2099),
+            HOLIDAYS_LIST_KEY('NEWEST', 2099, 2098),
+            HOLIDAYS_LIST_KEY('NEWEST', 2100),
+            ...[past, current, future].map(({ id }) => HOLIDAY_ITEM_KEY(id)),
         );
     }
 });

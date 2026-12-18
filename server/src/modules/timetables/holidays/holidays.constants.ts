@@ -1,7 +1,7 @@
-export const HOLIDAYS_IDS_KEY = (order: string, currentYear: number, year?: number): string =>
-    `timetables:holidays:list:through-${currentYear}:${year ?? 'all'}:${order}`;
+export const HOLIDAYS_LIST_KEY = (order: string, currentYear: number, year?: number): string =>
+    `v1:timetables:holidays:list:${currentYear}:${year ?? 'all'}:${order}`;
 
-export const HOLIDAY_KEY = (id: string): string => `timetables:holidays:${id}:v5`;
+export const HOLIDAY_ITEM_KEY = (id: string): string => `v1:timetables:holidays:item:${id}`;
 
 export const HOLIDAY_LIST_SELECT = {
     id: true,

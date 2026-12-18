@@ -25,7 +25,7 @@ async function ensureClosureDateAvailable(tx: Prisma.TransactionClient, date: Da
         where: { date, ...(excludeId && { id: { not: excludeId } }) },
         select: { id: true },
     });
-    if (existing) throw err('A closure already exists on this date.', 409);
+    if (existing) throw err('Closure already exists that day.', 409);
 }
 
 export const createClosuresTx = (items: CreateClosureItem[], employeeId: string): Promise<ClosureRow[]> =>
@@ -50,11 +50,13 @@ export const findClosureExists = (id: string) =>
         select: { id: true, date: true },
     });
 
-export const deleteClosureRow = (id: string) => prisma.timetableClosure.delete({ where: { id } });
+export const deleteClosureRow = async (id: string): Promise<boolean> =>
+    (await prisma.timetableClosure.deleteMany({ where: { id } })).count > 0;
 
-export const updateClosureRow = (id: string, data: UpdateClosureBody): Promise<ClosureRow> =>
+export const updateClosureRow = (id: string, data: UpdateClosureBody): Promise<ClosureRow | null> =>
     prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('timetable-closure'))::text`;
+        if (!(await tx.timetableClosure.findUnique({ where: { id }, select: { id: true } }))) return null;
         await ensureClosureDateAvailable(tx, data.date, id);
         return tx.timetableClosure.update({ where: { id }, data, select: CLOSURE_LIST_SELECT });
     });

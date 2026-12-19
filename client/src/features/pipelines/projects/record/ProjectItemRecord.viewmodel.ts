@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useDialog } from 'components';
+import { useMemo } from 'react';
 import ModifyIcon from '@mui/icons-material/EditTwoTone';
 import DeviceHubIcon from '@mui/icons-material/DeviceHubTwoTone';
 import DynamicFormIcon from '@mui/icons-material/DynamicFormTwoTone';
@@ -16,7 +17,7 @@ export function useProjectItemRecordViewModel(
 ) {
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingIds);
     const { writeLocked } = useModuleMode('PIPELINES');
-    const [removeTarget, setRemoveTarget] = useState<string | null>(null);
+    const removeConfirm = useDialog<string>();
 
     const project = projects.find(({ id }) => id === menu?.id);
     const menuItems = useMemo(() => {
@@ -61,7 +62,7 @@ export function useProjectItemRecordViewModel(
         }
         setMenu(null);
         if (project && itemId.startsWith('form:')) onFormSettings(project, itemId.slice(5));
-        if (itemId === 'remove') setRemoveTarget(id);
+        if (itemId === 'remove') removeConfirm.open(id);
     };
 
     return {
@@ -70,7 +71,6 @@ export function useProjectItemRecordViewModel(
         menuItems,
         handleMenuOpen: openMenu,
         handleMenuClick,
-        removeTarget,
-        setRemoveTarget,
+        removeConfirm,
     };
 }

@@ -80,7 +80,7 @@ export const updateProjectFormSetting = async (
 ) => {
     const setting = await setProjectFormSetting(id, blueprintId, settings);
     const [project] = await shapeProjectsWithForms(await findProjectsByIds([id]));
-    if (!project) throw err('Project no longer exists.', 409);
+    if (!project) throw err('Project no longer exists.', 404);
     const shaped = project;
     await emitProjectChange('modify', shaped);
     await emitFormSettingChange(id, blueprintId);
@@ -135,7 +135,7 @@ export const queryProjects = async (
 export const createProjects = async (items: ProjectCreateItem[]): Promise<ShapedProject[]> => {
     const blueprintIds = [...new Set(items.map((item) => item.blueprint_id))];
     const blueprints = await findBlueprintsLinkStatus(blueprintIds);
-    if (blueprints.length !== blueprintIds.length) throw err('Blueprint no longer exists.', 409);
+    if (blueprints.length !== blueprintIds.length) throw err('Blueprint no longer exists.', 404);
     if (blueprints.some((b) => b.linked_by_steps.length > 0)) {
         throw err('Blueprint is linked elsewhere.', 409);
     }
@@ -157,7 +157,7 @@ export const updateProject = async (
     { name, doer_mode, doer_ids }: ProjectUpdateBody,
 ): Promise<{ project: ShapedProject; affectedRepeating: ShapedRepeating[] }> => {
     const existing = await findProjectForUpdateCheck(id);
-    if (!existing) throw err('Project no longer exists.', 409);
+    if (!existing) throw err('Project no longer exists.', 404);
 
     const previousMode = existing.doer_mode;
     const previousList = existing.doer_list.map((w) => w.doer_id);

@@ -19,6 +19,8 @@ interface RichNoteContentProps {
     alignment: NoteAlignment;
     setAlignment: (alignment: NoteAlignment) => void;
     handleBlur: () => void;
+    focusRequested: boolean;
+    onFocusHandled: () => void;
 }
 
 const emptyNote = emptyNoteDocument();
@@ -30,6 +32,8 @@ export default function RichNoteContent({
     alignment,
     setAlignment,
     handleBlur,
+    focusRequested,
+    onFocusHandled,
 }: RichNoteContentProps) {
     const [local, setLocal] = useState<DocumentSource | null>(null);
     const [initialAlignment] = useState(alignment);
@@ -65,6 +69,8 @@ export default function RichNoteContent({
                 documentAlignment={note.alignment}
                 onAlignmentChange={setAlignment}
                 onBlur={handleBlur}
+                focusRequested={focusRequested}
+                onFocusHandled={onFocusHandled}
                 onChange={change}
                 canChange={(next) => serializeNote(next, note.alignment).length <= NOTE_MAX_LENGTH}
                 onTableLimitReached={() => {

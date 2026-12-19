@@ -51,15 +51,18 @@ describe('employee cache', () => {
 
         await restore(employee.id);
         expect(await cachedItem(employee.id)).toMatchObject({ is_deleted: false });
-        await expect(restore(employee.id)).rejects.toMatchObject({ code: 409 });
+        await expect(restore(employee.id)).rejects.toMatchObject({
+            code: 409,
+            data: { id: employee.id, is_deleted: false },
+        });
     });
 
-    it('answers actions on a missing employee with 409', async () => {
+    it('answers actions on a missing employee with 404', async () => {
         await expect(updateEmployee('missing-employee', { designation: 'x' }, true)).rejects.toMatchObject({
-            code: 409,
+            code: 404,
             message: 'Employee no longer exists.',
         });
-        await expect(restore('missing-employee')).rejects.toMatchObject({ code: 409 });
+        await expect(restore('missing-employee')).rejects.toMatchObject({ code: 404 });
         expect(await removeEmployeeRecordFile('missing-employee', 'photo', 'gone.webp')).toBeNull();
         expect(await removeEmployeeRecordFile('missing-employee', 'document', 'gone.pdf')).toBeNull();
     });

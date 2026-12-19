@@ -62,6 +62,13 @@ class ApiInterceptor {
     private tokenRefresher: TokenRefresher | null = null;
     private tokenState: 'ok' | 'refreshing' | 'deferred' | 'expired' = 'refreshing';
     private refreshWaiters: Array<(ok: boolean) => void> = [];
+    private executionChain: Promise<unknown> = Promise.resolve();
+
+    executeInOrder<T>(task: () => Promise<T>): Promise<T> {
+        const run = this.executionChain.then(task);
+        this.executionChain = run.catch(() => {});
+        return run;
+    }
 
     triggerRateLimit(releasedAt: Date, message: string): void {
         this.rateLimitListeners.forEach((l) => l(releasedAt, message));
@@ -184,6 +191,7 @@ export interface ApiResponse<T = unknown> {
     auth?: { access_token: string; refresh_token?: string };
     error?: unknown;
     httpStatus?: number;
+    queued?: boolean;
 }
 
 export class ApiError extends Error {
@@ -222,6 +230,14 @@ export function throwOnFailure(
     const fieldErrors = parseFieldErrors(res);
     if (fieldErrors) throw new ServerValidationError(res.message || fallbackMessage, fieldErrors);
     throw new ApiError(res.message || fallbackMessage);
+}
+
+export function writeResult<T>(res: ApiResponse<T>, fallback: string): T | null | undefined {
+    if (res.success) return res.data ?? null;
+    if (res.queued) return undefined;
+    if (res.httpStatus === 404) return null;
+    if (res.httpStatus === 409 && res.data !== undefined && res.data !== null) return res.data;
+    throwOnFailure(res, fallback);
 }
 
 export function failureMessage(error: unknown, fallback: string): string {
@@ -272,6 +288,17 @@ async function fetchFile(path: string): Promise<Blob | null> {
 }
 
 const FETCH_RETRY_DELAYS_MS = [300, 600, 1200, 2400];
+const WRITE_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
+const TIMED_OUT_MESSAGE = 'Request timed out.';
+export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
+
+const isTimeout = (error: unknown): boolean => error instanceof DOMException && error.name === 'TimeoutError';
+
+const withIdempotencyKey = (headers?: Record<string, string>): Record<string, string> => ({
+    [IDEMPOTENCY_HEADER]: newCuid(),
+    ...headers,
+});
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -280,7 +307,8 @@ async function withNetworkRetry<T>(fn: () => Promise<T>): Promise<T> {
         try {
             return await fn();
         } catch (err) {
-            if (globalThis.navigator?.onLine === false || attempt >= FETCH_RETRY_DELAYS_MS.length) throw err;
+            if (isTimeout(err) || globalThis.navigator?.onLine === false || attempt >= FETCH_RETRY_DELAYS_MS.length)
+                throw err;
             await sleep(FETCH_RETRY_DELAYS_MS[attempt]!);
         }
     }
@@ -310,11 +338,23 @@ async function fetchWithTokenRenewal(
     return retried;
 }
 
-async function uploadFile<T>(
+function uploadFile<T>(
     path: string,
     formData: FormData,
     method = 'POST',
     includeAuth = true,
+    extraHeaders?: Record<string, string>,
+): Promise<ApiResponse<T>> {
+    const headers = withIdempotencyKey(extraHeaders);
+    const send = () => sendUpload<T>(path, formData, method, includeAuth, headers);
+    return includeAuth ? apiInterceptor.executeInOrder(send) : send();
+}
+
+async function sendUpload<T>(
+    path: string,
+    formData: FormData,
+    method: string,
+    includeAuth: boolean,
     extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
@@ -335,6 +375,7 @@ async function uploadFile<T>(
                 ...extraHeaders,
             },
             body: formData,
+            signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
         });
     };
 
@@ -349,7 +390,8 @@ async function uploadFile<T>(
         });
         reportApiResult(json);
         return json;
-    } catch {
+    } catch (error) {
+        if (isTimeout(error)) return { success: false, message: TIMED_OUT_MESSAGE };
         apiInterceptor.reportAvailability('internet_down');
         return { success: false, message: AVAILABILITY_MESSAGES.internet_down };
     } finally {
@@ -357,11 +399,24 @@ async function uploadFile<T>(
     }
 }
 
-async function request<T>(
+function request<T>(
     path: string,
     method: string,
     body?: unknown,
     includeAuth = true,
+    extraHeaders?: Record<string, string>,
+): Promise<ApiResponse<T>> {
+    const isWrite = method !== 'GET' && method !== 'HEAD';
+    const headers = isWrite ? withIdempotencyKey(extraHeaders) : extraHeaders;
+    const send = () => sendRequest<T>(path, method, body, includeAuth, headers);
+    return isWrite && includeAuth ? apiInterceptor.executeInOrder(send) : send();
+}
+
+async function sendRequest<T>(
+    path: string,
+    method: string,
+    body: unknown,
+    includeAuth: boolean,
     extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
     const passive = (method === 'GET' || method === 'HEAD') && !hasRecentForegroundIntent();
@@ -388,6 +443,7 @@ async function request<T>(
             credentials: 'include',
             headers,
             ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+            ...(method !== 'GET' && method !== 'HEAD' && { signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) }),
         });
     };
 
@@ -404,7 +460,8 @@ async function request<T>(
         });
         reportApiResult(json);
         return json;
-    } catch {
+    } catch (error) {
+        if (isTimeout(error)) return { success: false, message: TIMED_OUT_MESSAGE };
         apiInterceptor.reportAvailability('internet_down');
         return { success: false, message: AVAILABILITY_MESSAGES.internet_down };
     } finally {
@@ -482,7 +539,6 @@ const apiRegistry = {
     employee: {
         getList: { method: 'GET', path: '/employees/list' },
         getEmployee: { method: 'GET', path: '/employees/:id/show' },
-        search: { method: 'GET', path: '/employees/search' },
         create: { method: 'POST', path: '/employees/create' },
         update: { method: 'PATCH', path: '/employees/:id/modify' },
         deactivate: { method: 'DELETE', path: '/employees/:id/deactivate' },
@@ -771,30 +827,31 @@ export async function apiCall<T = unknown>(
         params?: Record<string, string>;
         query?: Record<string, string>;
         includeAuth?: boolean;
+        headers?: Record<string, string>;
         queueOnOffline?: boolean;
+        replaceQueued?: boolean;
+        optimisticIds?: string[];
     },
 ): Promise<ApiResponse<T>> {
     const { method, path: rawPath } = resolveEndpoint(endpoint);
     const path = resolvePath(rawPath, options?.params);
     const url = options?.query ? `${path}?${new URLSearchParams(options.query)}` : path;
     const includeAuth = options?.includeAuth ?? true;
-    const res = await (method === 'GET'
-        ? api.get<T>(url, includeAuth)
-        : method === 'POST'
-          ? api.post<T>(url, options?.body, includeAuth)
-          : method === 'PUT'
-            ? api.put<T>(url, options?.body, includeAuth)
-            : method === 'PATCH'
-              ? api.patch<T>(url, options?.body, includeAuth)
-              : api.delete<T>(url, includeAuth));
+    const body = method === 'GET' || method === 'DELETE' ? undefined : options?.body;
+    const headers = method === 'GET' ? options?.headers : withIdempotencyKey(options?.headers);
+    const res = await request<T>(url, method, body, includeAuth, headers);
     if (!res.success && options?.queueOnOffline && isRetryableOperationFailure(res)) {
-        await operationQueue.add({
+        const op = {
             endpoint,
             body: options.body,
             params: options.params,
             query: options.query,
             includeAuth,
-        });
+            headers,
+            optimisticIds: options.optimisticIds,
+        };
+        await (options.replaceQueued ? operationQueue.addOrReplace(op) : operationQueue.add(op));
+        return { ...res, queued: true };
     }
     return res;
 }
@@ -817,6 +874,7 @@ interface StoredOp {
     params?: Record<string, string>;
     query?: Record<string, string>;
     includeAuth?: boolean;
+    headers?: Record<string, string>;
     optimisticIds?: string[];
     fail_count: number;
     created_at: number;
@@ -828,6 +886,7 @@ export interface OperationReconciliation {
     params?: Record<string, string>;
     status: 204 | 404 | 409;
     optimisticIds?: string[];
+    data?: unknown;
 }
 
 const QUEUE_STORE = 'SystemQueue';
@@ -874,6 +933,7 @@ class OperationQueueManager {
             params: op.params,
             status,
             optimisticIds: op.optimisticIds,
+            data: result.data,
         };
         const listeners = [...this.reconciliationListeners].filter(([, accepts]) => accepts(event));
         if (listeners.length) listeners.forEach(([listener]) => listener(event));
@@ -1002,13 +1062,14 @@ class OperationQueueManager {
     }
 
     private async execute(
-        op: Pick<StoredOp, 'endpoint' | 'body' | 'params' | 'query' | 'includeAuth'>,
+        op: Pick<StoredOp, 'endpoint' | 'body' | 'params' | 'query' | 'includeAuth' | 'headers'>,
     ): Promise<ApiResponse> {
         return apiCall(op.endpoint, {
             body: op.body,
             params: op.params,
             query: op.query,
             includeAuth: op.includeAuth,
+            headers: op.headers,
         });
     }
 
@@ -1020,7 +1081,15 @@ class OperationQueueManager {
     ): Promise<'reconciled' | void> {
         const query = options?.query;
         const includeAuth = options?.includeAuth;
-        const op = { endpoint, body, params, query, includeAuth, optimisticIds: options?.optimisticIds };
+        const op = {
+            endpoint,
+            body,
+            params,
+            query,
+            includeAuth,
+            headers: withIdempotencyKey(),
+            optimisticIds: options?.optimisticIds,
+        };
         const res = await this.execute(op);
         if (this.reconcile(op, res)) return 'reconciled';
         if (res.success) return;

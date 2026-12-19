@@ -22,11 +22,11 @@ import {
     apiCall,
     apiUpload,
     endpointPath,
-    operationQueue,
     ApiEndpoint,
     ApiError,
     ServerValidationError,
     throwOnFailure,
+    writeResult,
 } from 'services/apiClient';
 
 export { ServerValidationError };
@@ -294,37 +294,21 @@ function toServer(emp: CreateEmployeePayload | UpdateEmployeePayload) {
     };
 }
 
+async function removeRecordFile(id: string, type: 'photo' | 'document', filename: string): Promise<null | undefined> {
+    const res = await apiCall(ApiEndpoint.employee.removeRecordFile, {
+        params: { id, type, filename },
+        queueOnOffline: true,
+        optimisticIds: [id],
+    });
+    return writeResult(res, 'Failed to remove file') === undefined ? undefined : null;
+}
+
 interface ListPage {
     employees: ServerListItem[];
     pagination: PaginationMeta;
 }
 
-interface SearchPage {
-    employees: ServerListItem[];
-    pagination: PaginationMeta;
-}
-
 export const EmployeeService = {
-    async searchEmployees({
-        q,
-        page = 1,
-        status = 'active',
-        order = 'NEWEST',
-    }: {
-        q: string;
-        page?: number;
-        status?: 'active' | 'deleted' | 'all';
-        order?: 'NEWEST' | 'OLDEST';
-    }): Promise<{ employees: Employee[]; pagination: SearchPage['pagination'] }> {
-        const params = new URLSearchParams({ q, page: String(page), status, order });
-        const res = await api.get<SearchPage>(`${endpointPath(ApiEndpoint.employee.search)}?${params}`);
-        if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
-        return {
-            employees: res.data.employees.map((e) => fromServer(e)),
-            pagination: res.data.pagination,
-        };
-    },
-
     async getList(year?: number | 'Throughout'): Promise<Employee[]> {
         let page = 1;
         const all: Employee[] = [];
@@ -352,42 +336,60 @@ export const EmployeeService = {
         return fromServer(res.data);
     },
 
-    async createEmployee(payload: CreateEmployeePayload): Promise<Employee & { is_detailed: true }> {
+    async createEmployee(
+        payload: CreateEmployeePayload,
+        tempId: string,
+        queueOnOffline = true,
+    ): Promise<(Employee & { is_detailed: true }) | null | undefined> {
         const res = await apiCall<ServerDetailItem>(ApiEndpoint.employee.create, {
             body: toServer(payload),
-            queueOnOffline: true,
+            queueOnOffline,
+            optimisticIds: [tempId],
         });
-        if (!res.success || !res.data) {
-            const dupes = parseDuplicateFields(res);
-            if (dupes?.length) throw new DuplicateFieldError(dupes);
-            throwOnFailure(res, 'Failed to create employee');
-        }
-        return fromServer(res.data);
+        const dupes = parseDuplicateFields(res);
+        if (dupes?.length) throw new DuplicateFieldError(dupes);
+        const created = writeResult(res, 'Failed to create employee');
+        return created ? fromServer(created) : created;
     },
 
-    async updateEmployee(payload: UpdateEmployeePayload): Promise<Employee & { is_detailed: true }> {
+    async updateEmployee(
+        payload: UpdateEmployeePayload,
+    ): Promise<(Employee & { is_detailed: true }) | null | undefined> {
         const res = await apiCall<ServerDetailItem>(ApiEndpoint.employee.update, {
             body: toServer(payload),
             params: { id: payload.id },
             queueOnOffline: true,
+            optimisticIds: [payload.id],
         });
-        if (!res.success || !res.data) {
-            const dupes = parseDuplicateFields(res);
-            if (dupes?.length) throw new DuplicateFieldError(dupes);
-            throwOnFailure(res, 'Failed to update employee');
-        }
-        return fromServer(res.data);
+        const dupes = parseDuplicateFields(res);
+        if (dupes?.length) throw new DuplicateFieldError(dupes);
+        const updated = writeResult(res, 'Failed to update employee');
+        return updated ? fromServer(updated) : updated;
     },
 
-    async deleteEmployee({ id }: DeleteEmployeePayload): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.employee.deactivate, undefined, { id });
+    async deleteEmployee({ id }: DeleteEmployeePayload): Promise<null | undefined> {
+        const res = await apiCall(ApiEndpoint.employee.deactivate, {
+            params: { id },
+            queueOnOffline: true,
+            optimisticIds: [id],
+        });
+        return writeResult(res, 'Failed to deactivate employee') === undefined ? undefined : null;
     },
 
-    async restoreEmployee({ id }: RestoreEmployeePayload): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.employee.reactivate, {}, { id });
+    async restoreEmployee({
+        id,
+    }: RestoreEmployeePayload): Promise<(Employee & { is_detailed: true }) | null | undefined> {
+        const res = await apiCall<ServerDetailItem>(ApiEndpoint.employee.reactivate, {
+            body: {},
+            params: { id },
+            queueOnOffline: true,
+            optimisticIds: [id],
+        });
+        const restored = writeResult(res, 'Failed to reactivate employee');
+        return restored ? fromServer(restored) : restored;
     },
 
-    async uploadEmployeePhoto(id: string, file: File, currentUrl: string | undefined): Promise<string> {
+    async uploadEmployeePhoto(id: string, file: File, currentUrl: string | undefined): Promise<string | null> {
         const form = new FormData();
         form.append('file', file);
         const res = await apiUpload<{ name: string }>(ApiEndpoint.employee.uploadRecordFile, form, {
@@ -395,18 +397,14 @@ export const EmployeeService = {
             type: 'photo',
             filename: employeeFileName(currentUrl) ?? NEW_FILE,
         });
-        if (!res.success || !res.data?.name) throwOnFailure(res, 'Failed to upload file');
-        return employeeAvatarUrl(id, res.data.name)!;
+        const uploaded = writeResult(res, 'Failed to upload file');
+        return uploaded?.name ? employeeAvatarUrl(id, uploaded.name)! : null;
     },
 
-    async removeEmployeePhoto(id: string, avatarUrl: string | undefined): Promise<void> {
+    async removeEmployeePhoto(id: string, avatarUrl: string | undefined): Promise<null | undefined> {
         const filename = employeeFileName(avatarUrl);
         if (!filename) throw new Error('Photo could not be found.');
-        await operationQueue.runOrQueue(ApiEndpoint.employee.removeRecordFile, undefined, {
-            id,
-            type: 'photo',
-            filename,
-        });
+        return removeRecordFile(id, 'photo', filename);
     },
 
     async uploadEmployeeRecordFile(
@@ -414,7 +412,7 @@ export const EmployeeService = {
         recordId: string,
         file: File,
         currentUrl: string | undefined,
-    ): Promise<string> {
+    ): Promise<string | null> {
         const form = new FormData();
         form.append('record_id', recordId);
         form.append('file', file);
@@ -423,18 +421,14 @@ export const EmployeeService = {
             type: 'document',
             filename: employeeFileName(currentUrl) ?? NEW_FILE,
         });
-        if (!res.success || !res.data?.name) throwOnFailure(res, 'Failed to upload file');
-        return employeeRecordUrl(id, res.data.name)!;
+        const uploaded = writeResult(res, 'Failed to upload file');
+        return uploaded?.name ? employeeRecordUrl(id, uploaded.name)! : null;
     },
 
-    async removeEmployeeRecordFile(id: string, recordUrl: string | undefined): Promise<void> {
+    async removeEmployeeRecordFile(id: string, recordUrl: string | undefined): Promise<null | undefined> {
         const filename = employeeFileName(recordUrl);
         if (!filename) throw new Error('File could not be found.');
-        await operationQueue.runOrQueue(ApiEndpoint.employee.removeRecordFile, undefined, {
-            id,
-            type: 'document',
-            filename,
-        });
+        return removeRecordFile(id, 'document', filename);
     },
 
     async checkUnique(form: EmployeeFormData, excludeId?: string): Promise<ServerFieldErrors> {

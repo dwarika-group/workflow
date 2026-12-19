@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketEvents } from 'hooks/useSocketEvents';
@@ -7,6 +7,7 @@ import { isNoteAlignment } from 'components/NoteEditor/noteFormat';
 import { NoteService } from 'services/NoteService';
 import { AuthService } from 'services/AuthService';
 import { queueSignal } from 'services/apiClient';
+import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { createNoteDraft } from './noteDraft';
 
 function readLocalDraft(raw: string): string | null {
@@ -55,7 +56,6 @@ export function useNoteDraft() {
 
     useEffect(() => {
         draft.start();
-        window.addEventListener('pagehide', draft.flush);
         const unsubscribeWipe = queueSignal.onSessionWipe(draft.discard);
         const unsubscribeRefresh = AuthService.onSessionRefresh((request) => {
             const apply = draft.beginRefresh();
@@ -64,7 +64,6 @@ export function useNoteDraft() {
             });
         });
         return () => {
-            window.removeEventListener('pagehide', draft.flush);
             unsubscribeWipe();
             unsubscribeRefresh();
             draft.dispose();
@@ -76,10 +75,39 @@ export function useNoteDraft() {
     return draft;
 }
 
-export function useNoteDrawerViewModel(draft: ReturnType<typeof createNoteDraft>) {
-    const { content, alignment } = useSyncExternalStore(draft.subscribe, draft.getSnapshot, draft.getSnapshot);
+export function useNoteDrawerViewModel(draft: ReturnType<typeof createNoteDraft>, isOpen: boolean) {
+    const { enqueue } = useToastContext();
+    const isOpenRef = useRef(isOpen);
+    useEffect(() => {
+        isOpenRef.current = isOpen;
+    }, [isOpen]);
+    useEffect(
+        () =>
+            draft.setConfirm(({ send, revert, reopen, leave }) =>
+                enqueueUndoable(enqueue, {
+                    message: 'Note will be updated',
+                    failure: 'Failed to save note',
+                    global: true,
+                    replaceKey: 'note',
+                    onLeave: leave,
+                    commit: send,
+                    revert,
+                    reopen: () => {
+                        if (isOpenRef.current) reopen();
+                    },
+                }),
+            ),
+        [draft, enqueue],
+    );
+    const { content, alignment, focusRequested } = useSyncExternalStore(
+        draft.subscribe,
+        draft.getSnapshot,
+        draft.getSnapshot,
+    );
     return {
         content,
+        focusRequested,
+        onFocusHandled: draft.clearFocusRequest,
         setContent: draft.setContent,
         alignment,
         setAlignment: draft.setAlignment,

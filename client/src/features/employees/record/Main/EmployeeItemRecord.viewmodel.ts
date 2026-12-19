@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useRowMenu } from 'components';
+import { useDialog, useRowMenu } from 'components';
 import type { OptionMenuItem } from 'components';
 import { useModuleMode } from 'providers/AuthProvider';
 import type { Employee } from 'providers/EmployeeProvider';
@@ -24,8 +24,8 @@ export function useEmployeeItemRecordViewModel(
         [pendingAddIds, pendingUpdateIds],
     );
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingMenuIds);
-    const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
-    const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
+    const deleteConfirm = useDialog<string>();
+    const restoreConfirm = useDialog<string>();
     const [loadingItem, setLoadingItem] = useState<{ id: string; action: 'view' | 'edit' } | null>(null);
 
     const { writeLocked } = useModuleMode('EMPLOYEES');
@@ -110,10 +110,8 @@ export function useEmployeeItemRecordViewModel(
         menu,
         setMenu,
         setAnchor,
-        deleteTarget,
-        setDeleteTarget,
-        restoreTarget,
-        setRestoreTarget,
+        deleteConfirm,
+        restoreConfirm,
         loadingItem,
         setLoadingItem,
         menuItems,

@@ -19,7 +19,6 @@ export type {
     RecordUploadBody,
     RecordFileParam,
     EmployeeFileParam,
-    SearchQuery,
 } from './employees.validation';
 
 export type ShapedEmployee = ReturnType<typeof shapeEmployee>;

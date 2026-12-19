@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { OptionMenu } from 'components';
 import { VirtualizedMasonryGrid } from 'layouts';
-import { ConfirmDialog } from 'components';
+import { ConfirmDialog, DialogInstances } from 'components';
 import { BlueprintItem } from 'features/pipelines/blueprints/series';
 import type { PipelineBlueprintData } from 'features/pipelines/blueprints/series/BlueprintItem.types';
 import type { BlueprintItemRecordProps } from './BlueprintItemRecord.types';
@@ -35,8 +35,7 @@ export default function BlueprintItemRecord({
         menuItems,
         handleMenuOpen,
         handleMenuClick,
-        removeTarget,
-        setRemoveTarget,
+        removeConfirm,
         reorderArmedIds,
         handleExpandedChange,
         isBlueprintMenuPending,
@@ -46,8 +45,7 @@ export default function BlueprintItemRecord({
         stepMenuItems,
         handleStepMenuOpen,
         handleStepMenuClick,
-        removeStepTarget,
-        setRemoveStepTarget,
+        removeStepConfirm,
     } = useBlueprintItemRecordViewModel(
         items,
         canWrite,
@@ -68,30 +66,37 @@ export default function BlueprintItemRecord({
 
     return (
         <>
-            <ConfirmDialog
-                isOpen={removeTarget !== null}
-                itemPresent={items.some(({ id }) => id === removeTarget)}
-                description="Do you really want to remove this blueprint?"
-                onCancel={() => setRemoveTarget(null)}
-                onConfirm={() => {
-                    if (removeTarget) onRemove(removeTarget);
-                    setRemoveTarget(null);
-                }}
-            />
-            <ConfirmDialog
-                isOpen={removeStepTarget !== null}
-                itemPresent={items.some(
-                    (item) =>
-                        item.id === removeStepTarget?.blueprintId &&
-                        item.steps.some((step) => step.id === removeStepTarget.stepId),
+            <DialogInstances of={removeConfirm}>
+                {(removeId, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen}
+                        itemPresent={items.some(({ id }) => id === removeId)}
+                        description="Do you really want to remove this blueprint?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            onRemove(removeId);
+                            close();
+                        }}
+                    />
                 )}
-                description="Do you really want to remove this step?"
-                onCancel={() => setRemoveStepTarget(null)}
-                onConfirm={() => {
-                    if (removeStepTarget) onRemoveStep(removeStepTarget.blueprintId, removeStepTarget.stepId);
-                    setRemoveStepTarget(null);
-                }}
-            />
+            </DialogInstances>
+            <DialogInstances of={removeStepConfirm}>
+                {(target, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen}
+                        itemPresent={items.some(
+                            (item) =>
+                                item.id === target.blueprintId && item.steps.some((step) => step.id === target.stepId),
+                        )}
+                        description="Do you really want to remove this step?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            onRemoveStep(target.blueprintId, target.stepId);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
             <OptionMenu
                 anchor={menu && !isBlueprintMenuPending(menu.id) ? menu.anchor : null}
                 setAnchor={setAnchor}

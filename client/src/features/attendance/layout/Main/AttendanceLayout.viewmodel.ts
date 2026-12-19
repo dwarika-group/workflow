@@ -24,6 +24,7 @@ import type { FilterValues } from 'features/attendance/records/dialog/Filter';
 import { findCountryForTimezone } from 'features/attendance/devices/dialog/Device';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { useLeaveEditor } from 'features/timetables/leave/hooks/useLeaveEditor';
+import { useDialog } from 'components';
 import { readTabId } from 'utils/tabs';
 import {
     ATTENDANCE_RECORDS_STORE,
@@ -104,7 +105,7 @@ export function useAttendanceLayoutViewModel() {
         }
         if (tab === 'LEAVES' || tab === 'DEVICES') setFakeBusy();
     }, [tab, setFakeBusy]);
-    const [filterOpen, setFilterOpen] = useState(false);
+    const filterDialog = useDialog<null>();
     const [employee, setEmployee] = useState<Employee | null>(null);
     const [device, setDevice] = useState<AttendanceDeviceOption | null>(null);
     const [month, setMonth] = useState(() => {
@@ -294,8 +295,8 @@ export function useAttendanceLayoutViewModel() {
         [],
     );
 
-    const handleApply = ({ employee: emp, device: dev, month: m, year: y }: FilterValues) => {
-        setFilterOpen(false);
+    const handleApply = ({ employee: emp, device: dev, month: m, year: y }: FilterValues, close: () => void) => {
+        close();
         if (!emp || !dev) return;
         initializedRef.current = true;
         handledNavigationRef.current = navigationEmployee;
@@ -356,7 +357,7 @@ export function useAttendanceLayoutViewModel() {
     const leaveDialogEmployees = selfEmployee ? [selfEmployee] : [];
 
     const filterEmployee = hasWriteAccess ? (employee ?? preferredEmployee) : selfEmployee;
-    const filterDevice = device ?? preferredDevice;
+    const filterDevice = (device && reportDeviceOptions.find(({ id }) => id === device.id)) ?? device ?? preferredDevice;
 
     const monthLabel = dayjs(`${year}-${String(month).padStart(2, '0')}-01`).format('MMMM YYYY');
 
@@ -433,8 +434,7 @@ export function useAttendanceLayoutViewModel() {
         writeLocked,
         hasWriteAccess,
         placeholder,
-        filterOpen,
-        setFilterOpen,
+        filterDialog,
         handleApply,
         filterEmployee,
         filterDevice,
@@ -442,7 +442,6 @@ export function useAttendanceLayoutViewModel() {
         year,
         activeEmployees,
         selfEmployee,
-        leaveDialogInitialData: leaveEditor.liveLeaveDialogInitialData,
         leaveDialogEmployees,
         leaves,
         closedWeekdays,

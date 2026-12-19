@@ -68,8 +68,9 @@ export const withdrawBroadcast = async (id: string): Promise<boolean> => {
 export const discontinueBroadcast = async (id: string): Promise<ShapedBroadcast> => {
     const broadcast = await clearBroadcastFrequency(id);
     if (!broadcast) {
-        const exists = await findForWithdraw(id);
-        throw err(exists ? 'Broadcast is not repeating.' : MISSING_BROADCAST, 409);
+        const [current] = await findByIds([id]);
+        if (!current) throw err(MISSING_BROADCAST, 404);
+        throw err('Broadcast is not repeating.', 409, { data: shapeBroadcast(current) });
     }
     await Promise.all([refreshBroadcastCache(id), invalidateBroadcastSearches(), invalidateBroadcastSchedule()]);
     return shapeBroadcast(broadcast);

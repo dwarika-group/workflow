@@ -1,19 +1,21 @@
 import type { OfficeDialogFormData } from 'features/timetables/office/dialog';
-import type { LeaveFormData } from 'features/timetables/leave/dialog';
-import type { CustomTimetable, EmployeeLeave } from 'features/timetables/shared/utility/types';
+import type { DayStatus, WeekDay } from 'features/timetables/shared/utility/types';
 
-export interface ClosureDialogView {
-    title?: string;
-    initialData?: OfficeDialogFormData;
-    singleRow: boolean;
+export interface WeekDialogInstance {
+    day: WeekDay;
     forceEnable: boolean;
-    onAdd: (items: CustomTimetable[]) => void;
+    status?: DayStatus;
 }
 
-export interface LeaveDialogView {
-    title?: string;
-    initialData?: LeaveFormData;
-    singleRow: boolean;
+export interface HolidayDialogInstance {
+    id: string;
     forceEnable: boolean;
-    onAdd: (entries: EmployeeLeave[]) => void;
+    status?: DayStatus;
+}
+
+export interface ClosureDialogInstance {
+    modifyId: string | null;
+    initialData?: OfficeDialogFormData;
+    forceEnable: boolean;
+    serverErrors?: Record<string, string[]>;
 }

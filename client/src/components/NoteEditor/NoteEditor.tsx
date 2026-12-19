@@ -52,6 +52,8 @@ export interface NoteEditorProps {
     value: JSONContent;
     onChange: (document: JSONContent) => void;
     onBlur: () => void;
+    focusRequested?: boolean;
+    onFocusHandled?: () => void;
     alignment: NoteAlignment;
     documentAlignment: NoteAlignment;
     onAlignmentChange: (alignment: NoteAlignment) => void;
@@ -229,6 +231,12 @@ export default function NoteEditor(props: NoteEditorProps) {
     useEffect(() => {
         if (!props.isOpen && editing) finishEditing();
     }, [props.isOpen, editing, finishEditing]);
+
+    useEffect(() => {
+        if (!editor || !props.isOpen || !props.focusRequested) return;
+        editor.commands.focus('end');
+        callbacks.current.onFocusHandled?.();
+    }, [editor, props.isOpen, props.focusRequested]);
 
     const format = (key: string) => {
         if (!editor || (key === 'codeblock' && inTableOrList)) return;

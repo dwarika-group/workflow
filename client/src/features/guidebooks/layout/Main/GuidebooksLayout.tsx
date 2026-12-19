@@ -1,7 +1,8 @@
 import { MarkdownEditor, OptionMenu } from 'components';
 import { VirtualizedGrid } from 'layouts';
 import { PageLayout } from 'layouts/PageLayout';
-import { ContentDialog } from 'components';
+import { ContentDialog, DialogInstances } from 'components';
+import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { GuidebooksItem } from 'features/guidebooks/series/Main';
 import { GRID_MIN } from './GuidebooksLayout.model';
 import { useGuidebooksViewModel } from './GuidebooksLayout.viewmodel';
@@ -12,14 +13,13 @@ export default function GuidebooksLayout() {
         tab,
         setTab,
         GUIDES,
-        preview,
-        frozenPreview,
         menu,
         setMenu,
         menuItems,
         handleMenuClick,
         handleMenuOpen,
-        closePreview,
+        previewDialog,
+        isPreviewAllowed,
     } = useGuidebooksViewModel();
 
     return (
@@ -56,9 +56,15 @@ export default function GuidebooksLayout() {
                 />
             </PageLayout>
 
-            <ContentDialog isOpen={preview !== null} title={frozenPreview?.title ?? ''} onCancel={closePreview}>
-                <MarkdownEditor content={frozenPreview?.content ?? ''} readOnly sx={{ p: 0 }} />
-            </ContentDialog>
+            <DialogInstances of={previewDialog}>
+                {(entry, { isOpen, close }) => (
+                    <DialogItemScope present={isPreviewAllowed(entry)}>
+                        <ContentDialog isOpen={isOpen} title={entry.title} onCancel={close}>
+                            <MarkdownEditor content={entry.content} readOnly sx={{ p: 0 }} />
+                        </ContentDialog>
+                    </DialogItemScope>
+                )}
+            </DialogInstances>
         </>
     );
 }

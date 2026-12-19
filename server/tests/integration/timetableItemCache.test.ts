@@ -51,6 +51,6 @@ describe('timetable item cache', () => {
         expect(await deleteLeave(leave!.id)).toBe(false);
         await expect(
             modifyLeave(leave!.id, { employee_id: employee!.id, note, date: soon(), status: 'ON_DUTY' }),
-        ).rejects.toMatchObject({ code: 409, message: 'Leave no longer exists.' });
+        ).rejects.toMatchObject({ code: 404, message: 'Leave no longer exists.' });
     });
 });

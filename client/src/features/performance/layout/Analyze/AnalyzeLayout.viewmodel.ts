@@ -10,13 +10,13 @@ import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/Auth
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { setStoreQuery } from 'providers/LayoutProvider/queryStore';
-import { useToastContext } from 'providers/ToastProvider';
+import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import dayjs, { searchDateTokens, formatShortDate } from 'utils/dayjs';
 import { ApiEndpoint, failureMessage, operationQueue, type OperationReconciliation } from 'services/apiClient';
 import { useStoredList } from 'hooks/useStoredList';
-import { useContentDialogServerErrors } from 'components';
-import { mergeById } from 'utils/pagination';
+import { serverFieldErrorsOf, useDialog } from 'components';
+import { mergeById, restoreById, settleTempItems } from 'utils/pagination';
 import type { Employee } from 'providers/EmployeeProvider';
 import { PerformanceService, mapDiscredit } from 'features/performance/shared/service/PerformanceService';
 import type { PerformanceResult, DiscreditItem } from 'features/performance/shared/service/PerformanceService';
@@ -42,7 +42,7 @@ import {
     tempDiscreditId,
     withCreatedDiscredit,
 } from './AnalyzeLayout.model';
-import type { DiscreditDialogTarget, DiscreditSearchState, DisputesState } from './AnalyzeLayout.types';
+import type { DiscreditDialogInstance, DiscreditSearchState, DisputesState } from './AnalyzeLayout.types';
 
 export function useAnalyzeLayoutViewModel() {
     const { employees: employeeRecords, subscribeEmployeeUpdated, getEmployeeById } = useEmployeeContext();
@@ -100,7 +100,7 @@ export function useAnalyzeLayoutViewModel() {
     const result = report?.result ?? null;
     const reportRequestRef = useRef(0);
     const reportStaleRef = useRef(false);
-    const [filterOpen, setFilterOpen] = useState(false);
+    const filterDialog = useDialog<null>();
     const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.performance, TABS[0].id)));
     const setTab = (next: string) => {
         const id = readTabId(TABS, next);
@@ -111,9 +111,7 @@ export function useAnalyzeLayoutViewModel() {
     const storedDiscredits = useStoredList<DiscreditItem>(user?.id ?? null, DISCREDITS_STORE);
     const storedDisputes = useStoredList<StoredDispute>(user?.id ?? null, DISPUTES_STORE);
     const committedTemps = useRef(new Set<string>());
-    const [discreditDialogTarget, setDiscreditDialogTarget] = useState<DiscreditDialogTarget>(null);
-    const [discreditForceEnable, setDiscreditForceEnable] = useState(false);
-    const discreditServerErrors = useContentDialogServerErrors();
+    const discreditDialog = useDialog<DiscreditDialogInstance>();
     const pendingDiscredits = useIdSet();
     const removePending = pendingDiscredits.removeMany;
     const filtersRef = useRef(filters);
@@ -406,10 +404,10 @@ export function useAnalyzeLayoutViewModel() {
         setSearchedDiscredits(empId, drop);
     };
 
-    const restoreDiscredit = (item: Discredit, searchKey?: string) => {
-        void storeDiscreditList((list) => withCreatedDiscredit(list, item));
-        if (searchKey && activeDiscreditSearchRef.current?.cacheKey === searchKey)
-            setSearchedDiscredits(item.deductee_id, (list) => withCreatedDiscredit(list, item));
+    const restoreDiscredit = (item: Discredit, storeIndex: number, searchIndex: number, searchKey?: string) => {
+        if (storeIndex !== -1) void storeDiscreditList((list) => restoreById(list, item, storeIndex));
+        if (searchIndex !== -1 && searchKey && activeDiscreditSearchRef.current?.cacheKey === searchKey)
+            setSearchedDiscredits(item.deductee_id, (list) => restoreById(list, item, searchIndex));
     };
 
     useEffect(() => {
@@ -422,7 +420,7 @@ export function useAnalyzeLayoutViewModel() {
                     prev ? { ...prev, discredits: prev.discredits.filter((item) => item.id !== id) } : prev,
                 );
             }
-            if (endpoint === ApiEndpoint.performance.withdrawDiscredit && status === 204) return;
+            if (status === 404 || (endpoint === ApiEndpoint.performance.withdrawDiscredit && status === 204)) return;
             const current = stateRef.current.employee;
             if (current) void fetchDiscredits(current.id, filtersRef.current.order);
         };
@@ -470,7 +468,7 @@ export function useAnalyzeLayoutViewModel() {
         [],
     );
 
-    const handleApply = (emp: Employee | null, rng: RangeOption, dt: Dayjs) => {
+    const handleApply = (emp: Employee | null, rng: RangeOption, dt: Dayjs, close: () => void) => {
         autoFetchedRef.current = true;
         setEmployee(emp);
         setRange(rng);
@@ -479,7 +477,7 @@ export function useAnalyzeLayoutViewModel() {
         scoped.set(ScopedKey.dialog.performance.from, dt.format('YYYY-MM-DD'));
         if (emp) scoped.set(ScopedKey.dialog.performance.employee, emp.id);
         else scoped.remove(ScopedKey.dialog.performance.employee);
-        setFilterOpen(false);
+        close();
         if (!emp) {
             disputesRequestRef.current++;
             setDisputePage(null);
@@ -492,9 +490,8 @@ export function useAnalyzeLayoutViewModel() {
     };
 
     const handleOpenDiscreditDialog = () => {
-        setDiscreditDialogTarget({ mode: 'create', initialInputs: null });
-        setDiscreditForceEnable(false);
-        discreditServerErrors.clear();
+        if (!employee) return;
+        discreditDialog.open({ mode: 'create', employeeId: employee.id, initialInputs: null, forceEnable: false });
     };
 
     const newTempDiscredits = (empId: string, deductorId: string, inputs: DiscreditInput[]): Discredit[] =>
@@ -522,33 +519,36 @@ export function useAnalyzeLayoutViewModel() {
                 ids,
             );
         };
+        const apply = (created: Discredit[] | null | undefined) => {
+            if (!created) return;
+            created.forEach(({ deductee_id, id }) => markArrival(deductee_id, id, true));
+            void storeDiscreditList((list) => settleTempItems(list, ids, created));
+        };
         if (temps.length) {
             void storeDiscreditList((list) => [...temps, ...list]);
             pendingDiscredits.addMany(ids);
         }
-        return { ids, drop, commit };
+        return { ids, drop, commit, apply };
     };
 
-    const handleDiscreditsSaved = (items: DiscreditInput[]) => {
-        if (!employee || !user) return;
-        const temps = createTempDiscredits(newTempDiscredits(employee.id, user.id, items));
-        setDiscreditDialogTarget(null);
-        enqueue({
+    const handleDiscreditsSaved = (items: DiscreditInput[], employeeId: string, close: () => void) => {
+        if (!user) return;
+        const temps = createTempDiscredits(newTempDiscredits(employeeId, user.id, items));
+        close();
+        enqueueUndoable(enqueue, {
             message: `${items.length === 1 ? 'Discredit' : 'Discredits'} will be created`,
-            undo: true,
-            onCommit: () =>
-                temps.commit().catch((err) => {
-                    temps.drop();
-                    discreditServerErrors.captureFailure(err);
-                    enqueue({ message: failureMessage(err, 'Failed to add discredits'), immediate: true });
-                    throw err;
+            failure: 'Failed to add discredits',
+            commit: temps.commit,
+            onSuccess: temps.apply,
+            revert: temps.drop,
+            reopen: (error) =>
+                discreditDialog.open({
+                    mode: 'create',
+                    employeeId,
+                    initialInputs: items,
+                    forceEnable: true,
+                    serverErrors: serverFieldErrorsOf(error),
                 }),
-            onUndo: temps.drop,
-            restore: () => {
-                setDiscreditDialogTarget({ mode: 'create', initialInputs: items });
-                setDiscreditForceEnable(true);
-                discreditServerErrors.restore();
-            },
         });
     };
 
@@ -559,60 +559,66 @@ export function useAnalyzeLayoutViewModel() {
     const handleEditDiscredit = (empId: string, discreditId: string) => {
         const item = findDiscredit(empId, discreditId);
         if (!item) return;
-        setDiscreditDialogTarget({
+        discreditDialog.open({
             mode: 'edit',
+            employeeId: empId,
             editTarget: item,
             initialInputs: [{ text: item.text, points: item.points }],
+            forceEnable: false,
         });
-        setDiscreditForceEnable(false);
-        discreditServerErrors.clear();
     };
 
-    const handleDiscreditEdited = (items: DiscreditInput[]) => {
-        if (!employee || !user || discreditDialogTarget?.mode !== 'edit') return;
-        const oldItem = discreditDialogTarget.editTarget;
+    const handleDiscreditEdited = (items: DiscreditInput[], instance: DiscreditDialogInstance, close: () => void) => {
+        if (!user || instance.mode !== 'edit') return;
+        const oldItem = instance.editTarget;
         const [primary, ...extraInputs] = items;
         const primaryUpdated: Discredit = { ...oldItem, text: primary.text.trim(), points: primary.points };
-        const extras = createTempDiscredits(newTempDiscredits(employee.id, user.id, extraInputs));
+        const extras = createTempDiscredits(newTempDiscredits(instance.employeeId, user.id, extraInputs));
         applyModifiedDiscredit(primaryUpdated, false);
         pendingDiscredits.add(oldItem.id);
-        setDiscreditDialogTarget(null);
+        close();
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Discredit will be updated',
-            undo: true,
-            onCommit: () => {
-                const primaryPromise = PerformanceService.modifyDiscredit(oldItem.id, {
+            failure: 'Failed to update discredit',
+            commit: () => {
+                if (extras.ids.length)
+                    void extras.commit().then(extras.apply, (err) => {
+                        extras.drop();
+                        enqueue({
+                            message: failureMessage(err, 'Failed to create additional discredits'),
+                            immediate: true,
+                        });
+                    });
+                return PerformanceService.modifyDiscredit(oldItem.id, {
                     text: primaryUpdated.text,
                     points: primaryUpdated.points,
-                }).catch((err) => {
-                    applyModifiedDiscredit(oldItem, false);
-                    discreditServerErrors.captureFailure(err);
-                    enqueue({ message: failureMessage(err, 'Failed to update discredit'), immediate: true });
-                    throw err;
                 });
-                const extraPromise = extras.ids.length
-                    ? extras.commit().catch((err) => {
-                          extras.drop();
-                          enqueue({
-                              message: failureMessage(err, 'Failed to create additional discredits'),
-                              immediate: true,
-                          });
-                          throw err;
-                      })
-                    : Promise.resolve();
-                return Promise.allSettled([primaryPromise, extraPromise]).finally(() => removePending([oldItem.id]));
             },
-            onUndo: () => {
-                removePending([oldItem.id]);
+            onSuccess: (discredit) => {
+                if (discredit === undefined) return;
+                if (discredit) {
+                    markArrival(discredit.deductee_id, discredit.id, true);
+                    applyModifiedDiscredit(discredit, false);
+                    return;
+                }
+                markArrival(oldItem.deductee_id, oldItem.id, false);
+                applyWithdrawnDiscredit(oldItem.id, oldItem.deductee_id, false);
+            },
+            revert: () => {
                 extras.drop();
                 applyModifiedDiscredit(oldItem, false);
             },
-            restore: () => {
-                setDiscreditDialogTarget({ mode: 'edit', editTarget: oldItem, initialInputs: items });
-                setDiscreditForceEnable(true);
-                discreditServerErrors.restore();
-            },
+            settle: () => removePending([oldItem.id]),
+            reopen: (error) =>
+                discreditDialog.open({
+                    mode: 'edit',
+                    employeeId: instance.employeeId,
+                    editTarget: oldItem,
+                    initialInputs: items,
+                    forceEnable: true,
+                    serverErrors: serverFieldErrorsOf(error),
+                }),
         });
     };
 
@@ -620,16 +626,14 @@ export function useAnalyzeLayoutViewModel() {
         const item = findDiscredit(empId, discreditId);
         if (!item) return;
         const searchKey = activeDiscreditSearchRef.current?.cacheKey;
+        const storeIndex = storedDiscredits.findIndex((d) => d.id === discreditId);
+        const searchIndex = discreditSearch?.discredits.findIndex((d) => d.id === discreditId) ?? -1;
         applyWithdrawnDiscredit(discreditId, empId, false);
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Discredit will be withdrawn',
-            undo: true,
-            onCommit: () =>
-                PerformanceService.withdrawDiscredit(discreditId).catch((err) => {
-                    restoreDiscredit(item, searchKey);
-                    enqueue({ message: failureMessage(err, 'Failed to withdraw discredit'), immediate: true });
-                }),
-            onUndo: () => restoreDiscredit(item, searchKey),
+            failure: 'Failed to withdraw discredit',
+            commit: () => PerformanceService.withdrawDiscredit(discreditId),
+            revert: () => restoreDiscredit(item, storeIndex, searchIndex, searchKey),
         });
     };
 
@@ -788,14 +792,26 @@ export function useAnalyzeLayoutViewModel() {
               : t,
     );
 
-    const liveDiscreditInitialInputs = useMemo(() => {
-        if (discreditDialogTarget?.mode !== 'edit' || discreditForceEnable) return discreditDialogTarget?.initialInputs;
-        const { editTarget } = discreditDialogTarget;
+    const discreditInputsOf = (instance: DiscreditDialogInstance) => {
+        if (instance.mode !== 'edit' || instance.forceEnable) return instance.initialInputs ?? undefined;
+        const { editTarget } = instance;
         const live =
             storedDiscredits.find((d) => d.id === editTarget.id) ??
             discreditSearch?.discredits.find((d) => d.id === editTarget.id);
-        return live ? [{ text: live.text, points: live.points }] : discreditDialogTarget.initialInputs;
-    }, [discreditDialogTarget, discreditForceEnable, storedDiscredits, discreditSearch]);
+        return live ? [{ text: live.text, points: live.points }] : instance.initialInputs;
+    };
+
+    const handleSaveDiscredits = (items: DiscreditInput[], instance: DiscreditDialogInstance, close: () => void) =>
+        instance.mode === 'edit'
+            ? handleDiscreditEdited(items, instance, close)
+            : handleDiscreditsSaved(items, instance.employeeId, close);
+
+    const hasDialogDiscredit = (instance: DiscreditDialogInstance) => {
+        if (instance.mode !== 'edit') return true;
+        const { employeeId, editTarget } = instance;
+        const matches = (d: Discredit) => d.id === editTarget.id && d.deductee_id === employeeId;
+        return storedDiscredits.some(matches) || !!discreditSearch?.discredits.some(matches);
+    };
 
     return {
         canWrite,
@@ -807,21 +823,17 @@ export function useAnalyzeLayoutViewModel() {
         date,
         result,
         reportKey: report?.key,
-        filterOpen,
-        setFilterOpen,
+        filterDialog,
         tab,
         setTab,
-        discreditDialogTarget,
-        liveDiscreditInitialInputs,
-        setDiscreditDialogTarget,
-        discreditForceEnable,
-        discreditServerErrors: discreditServerErrors.serverErrors,
+        discreditDialog,
+        discreditInputsOf,
+        handleSaveDiscredits,
+        hasDialogDiscredit,
         pendingDiscreditIds: pendingDiscredits.ids,
         handleApply,
         handleOpenDiscreditDialog,
-        handleDiscreditsSaved,
         handleEditDiscredit,
-        handleDiscreditEdited,
         handleWithdrawDiscredit,
         handleDiscreditSearchLoadMore,
         leaderboardEntries,

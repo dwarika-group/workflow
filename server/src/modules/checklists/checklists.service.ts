@@ -25,7 +25,7 @@ import {
     invalidateChecklistList,
     invalidateChecklistTasks,
     invalidateEmployeeChecklistSearch,
-    refreshTaskCache,
+    refreshTaskRecord,
 } from './checklists.cache';
 import { shapeCreatedTask } from './checklists.view';
 import {
@@ -70,6 +70,13 @@ const validatePlannedAt = async (
         }
     }
     return false;
+};
+
+export const TASK_GONE = 'Task no longer exists.';
+
+export const taskConflict = async (id: string, message: string) => {
+    const data = await refreshTaskRecord(id);
+    return data ? err(message, 409, { data }) : err(TASK_GONE, 404);
 };
 
 type RepeatingCreateItem = CreateItem & { frequency: RecurringRow['frequency'] };
@@ -268,10 +275,10 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
 export const completeTask = async (id: string, employeeId: string): Promise<CompleteResult> => {
     const task = await findTaskForComplete(id);
 
-    if (!task) throw err('Task no longer exists.', 409);
+    if (!task) throw err(TASK_GONE, 404);
     if (task.doer_id !== employeeId) throw err('Only doer can complete.', 403);
-    if (task.verified_at) throw err('Task is already verified.', 409);
-    if (task.completed_at) throw err('Task is already completed.', 409);
+    if (task.verified_at) throw await taskConflict(id, 'Task is already verified.');
+    if (task.completed_at) throw await taskConflict(id, 'Task is already completed.');
 
     const now = new Date();
     const isSelf = task.assigner_id === task.doer_id;
@@ -280,7 +287,7 @@ export const completeTask = async (id: string, employeeId: string): Promise<Comp
         { completed_at: now, ...(isSelf && { verified_at: now }) },
         { completed_at: null, verified_at: null },
     );
-    if (count === 0) throw err('Task has already been resolved.', 409);
+    if (count === 0) throw await taskConflict(id, 'Task has already been resolved.');
 
     await Promise.all([
         invalidateChecklistList('unplanned', employeeId),
@@ -292,8 +299,9 @@ export const completeTask = async (id: string, employeeId: string): Promise<Comp
         ...(!isSelf ? [invalidateAnalyze(task.assigner_id)] : []),
     ]);
 
-    await refreshTaskCache(id);
-    return { assigner_id: task.assigner_id, doer_id: employeeId, isSelf, completed_at: now };
+    const record = await refreshTaskRecord(id);
+    if (!record) throw err(TASK_GONE, 404);
+    return { assigner_id: task.assigner_id, doer_id: employeeId, isSelf, completed_at: now, record };
 };
 
 const dropAssignedTaskCaches = (
@@ -316,7 +324,7 @@ export const updateTaskRemarks = async (id: string, employeeId: string, remarks:
     const task = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, employeeId);
         const task = await findTaskBasic(id, tx);
-        if (!task) throw err('Task no longer exists.', 409);
+        if (!task) throw err(TASK_GONE, 404);
         if (employeeId !== task.assigner_id && employeeId !== task.doer_id) {
             throw err('Only the assigner or doer can update remarks.', 403);
         }
@@ -326,20 +334,22 @@ export const updateTaskRemarks = async (id: string, employeeId: string, remarks:
         }
 
         const count = await updateTask(id, { remarks }, { repeating_id: null }, tx);
-        if (!count) throw err('Task has changed. Please try again.', 409);
+        if (!count) throw err(TASK_GONE, 404);
         return task;
     });
 
     await invalidateChecklistTasks([id]);
-    await Promise.all([
-        refreshTaskCache(id),
+    const [record] = await Promise.all([
+        refreshTaskRecord(id),
         invalidateEmployeeChecklistSearch(task.assigner_id),
         ...(task.doer_id !== task.assigner_id ? [invalidateEmployeeChecklistSearch(task.doer_id)] : []),
     ]);
+    if (!record) throw err(TASK_GONE, 404);
     return {
         assigner_id: task.assigner_id,
         doer_id: task.doer_id,
         remarks,
+        record,
     };
 };
 
@@ -351,7 +361,7 @@ export const postponeTask = async (
 ): Promise<PostponeResult> => {
     const task = await findTaskBasic(id);
 
-    if (!task) throw err('Task no longer exists.', 409);
+    if (!task) throw err(TASK_GONE, 404);
     if (task.assigner_id !== employeeId) throw err('Only assigner can postpone.', 403);
     if (task.repeating_id) throw err('Repeating tasks cannot be postponed.', 409);
 
@@ -359,7 +369,9 @@ export const postponeTask = async (
     if (task.verified_at) throw err('Cannot postpone verified task.', 409);
 
     const day = toZonedUTCDay(planned_at);
-    if (day.getTime() === task.planned_at.getTime()) throw err('Task is already planned for that date.', 409);
+    if (day.getTime() === task.planned_at.getTime()) {
+        throw await taskConflict(id, 'Task is already planned for that date.');
+    }
     const today = toZonedUTCDay(new Date());
     const overdue = task.planned_at < today;
     const lastDay = new Date(today);
@@ -389,16 +401,21 @@ export const postponeTask = async (
             tx,
         );
     });
-    if (count === 0) throw err('Task has changed. Please try again.', 409);
+    if (count === 0) {
+        if (!(await findTaskBasic(id))) throw err(TASK_GONE, 404);
+        throw err('Task has changed. Please try again.', 409);
+    }
 
     await dropAssignedTaskCaches(task, employeeId, id);
-    const saved = await refreshTaskCache(id);
+    const record = await refreshTaskRecord(id);
+    if (!record) throw err(TASK_GONE, 404);
 
     return {
         assigner_id: task.assigner_id,
         doer_id: task.doer_id,
         planned_at: day,
-        ...(remarks !== undefined && { remarks: saved?.remarks ?? null }),
+        ...(remarks !== undefined && { remarks: record.remarks ?? null }),
+        record,
     };
 };
 

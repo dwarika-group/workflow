@@ -1,3 +1,4 @@
+import { DialogInstances } from 'components';
 import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { PageLayout } from 'layouts/PageLayout';
 import EmptyVector from 'features/broadcasts/vector/EmptyVector';
@@ -15,18 +16,8 @@ export default function BroadcastLayout() {
         tabBroadcasts,
         tabHasNext,
         scheduledBroadcasts,
-        dialogOpen,
-        setDialogOpen,
-        dialogMode,
-        setDialogMode,
-        dialogBroadcastId,
-        setDialogBroadcastId,
-        viewRecord,
-        setViewRecord,
-        composeData,
-        setComposeData,
-        composeServerErrors,
-        clearComposeServerErrors,
+        broadcastDialog,
+        viewRecordOf,
         pendingAddIds,
         handleSend,
         handleWithdraw,
@@ -56,33 +47,30 @@ export default function BroadcastLayout() {
                 show: canWrite,
                 disabled: writeLocked,
                 tooltip: 'Create broadcast',
-                onClick: () => {
-                    setDialogBroadcastId(null);
-                    setComposeData(null);
-                    setDialogMode('compose');
-                    setDialogOpen(true);
-                    clearComposeServerErrors();
-                },
+                onClick: () =>
+                    broadcastDialog.open({ mode: 'compose', broadcastId: null, viewRecord: null, composeData: null }),
             }}
             nav={{ tabs: navTabs, value: tab, onChange: setTab }}
             overlay={
-                <DialogItemScope
-                    present={!dialogBroadcastId || tabBroadcasts.some(({ id }) => id === dialogBroadcastId)}
-                >
-                    <BroadcastDialog
-                        isOpen={dialogOpen}
-                        mode={dialogMode}
-                        viewRecord={dialogMode === 'view' ? (viewRecord ?? undefined) : undefined}
-                        initialData={dialogMode === 'compose' ? (composeData ?? undefined) : undefined}
-                        serverFieldErrors={dialogMode === 'compose' ? composeServerErrors : undefined}
-                        onSend={handleSend}
-                        onCancel={() => {
-                            setDialogOpen(false);
-                            setViewRecord(null);
-                            setComposeData(null);
-                        }}
-                    />
-                </DialogItemScope>
+                <DialogInstances of={broadcastDialog} live={viewRecordOf}>
+                    {(instance, { isOpen, close, live }) => (
+                        <DialogItemScope
+                            present={
+                                !instance.broadcastId || tabBroadcasts.some(({ id }) => id === instance.broadcastId)
+                            }
+                        >
+                            <BroadcastDialog
+                                isOpen={isOpen}
+                                mode={instance.mode}
+                                viewRecord={live}
+                                initialData={instance.mode === 'compose' ? (instance.composeData ?? undefined) : undefined}
+                                serverFieldErrors={instance.mode === 'compose' ? instance.serverErrors : undefined}
+                                onSend={(payload) => handleSend(payload, close)}
+                                onCancel={close}
+                            />
+                        </DialogItemScope>
+                    )}
+                </DialogInstances>
             }
         >
             <BroadcastItemRecord

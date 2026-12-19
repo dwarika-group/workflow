@@ -13,7 +13,7 @@ import { useTimelineScrollSync } from './useTimelineScrollSync';
 import { setChainlistSlot } from 'features/chainlists/shared/utility/slots';
 import { SPACING_UNIT_PX } from 'layouts/grid.model';
 import type { OptionMenuItem } from 'components';
-import { ConfirmDialog } from 'components';
+import { ConfirmDialog, DialogInstances, useDialog } from 'components';
 import { FormSubmitDialog } from 'components/Dialog/FormSubmitDialog';
 import { DRAWER_WIDTH } from 'layouts/MainDrawerLayout/MainDrawerLayout.model';
 import ProjectTaskRow, { FutureCard } from './ProjectTaskRow';
@@ -58,6 +58,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         onCloseProject,
         onTimelineUnavailable,
         onStateChange,
+        onSelectProject,
     },
     ref,
 ) {
@@ -72,9 +73,6 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         onTimelineUnavailable: (projectId) => onTimelineUnavailable(slotIndex, projectId),
     });
     const {
-        dialogOpen,
-        openDialog,
-        closeDialog,
         selectTimeline,
         clearSelectedProject,
         selectedProjectId,
@@ -91,7 +89,6 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         loadMoreRows,
         prepareRowPreview,
         restoreFormSubmit,
-        formSubmitRevision,
         resolvePoint,
         chooseDoer,
         uploadTaskFiles,
@@ -104,11 +101,8 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         getLinkNodeCount,
         getLinkFormData,
         hasWriteAccess,
-        formSubmitDialogOpen,
-        formSubmitInitialData,
-        formSubmitInitialFiles,
+        formSubmitDialog,
         openFormSubmitDialog,
-        closeFormSubmitDialog,
     } = vm;
 
     const pipelineWriteLocked =
@@ -116,9 +110,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         (!!selectedBlueprintId && !!pendingIds?.has(selectedBlueprintId));
     const writeLocked = moduleWriteLocked || pipelineWriteLocked;
 
-    useImperativeHandle(ref, () => ({ openDialog, closeDialog, selectTimeline, searchRows, clearSelectedProject }), [
-        openDialog,
-        closeDialog,
+    useImperativeHandle(ref, () => ({ selectTimeline, searchRows, clearSelectedProject }), [
         selectTimeline,
         searchRows,
         clearSelectedProject,
@@ -129,8 +121,8 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         onStateChangeRef.current = onStateChange;
     }, [onStateChange]);
     useEffect(() => {
-        onStateChangeRef.current(slotIndex, { selectedProjectId, selectedProject, dialogOpen, rows, steps });
-    }, [slotIndex, selectedProjectId, selectedProject, dialogOpen, rows, steps]);
+        onStateChangeRef.current(slotIndex, { selectedProjectId, selectedProject, rows, steps });
+    }, [slotIndex, selectedProjectId, selectedProject, rows, steps]);
 
     const {
         headerScrollRef,
@@ -166,7 +158,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         [bindItem, openFormSubmit],
     );
     const [formMenuAnchor, setFormMenuAnchor] = useState<HTMLElement | null>(null);
-    const [removeRowTarget, setRemoveRowTarget] = useState<string | null>(null);
+    const removeRowConfirm = useDialog<string>();
 
     useEffect(() => {
         if (!currentEmployeeId || !selectedProject || !selectedBlueprintId) return;
@@ -175,7 +167,7 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentEmployeeId, selectedProject?.id, selectedBlueprintId, position]);
 
-    const handleRequestRemoveRow = useCallback((rowId: string) => setRemoveRowTarget(rowId), []);
+    const handleRequestRemoveRow = useCallback((rowId: string) => removeRowConfirm.open(rowId), [removeRowConfirm]);
 
     const stepsContentWidth = useMemo(
         () =>
@@ -378,9 +370,9 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
         if (formMenuItems.length === 0) return;
         setFormMenuAnchor(null);
         if (item.id === 'select-project') {
-            openDialog();
+            onSelectProject(slotIndex, selectedProject?.id);
         } else if (item.id === 'form-submit' && !pipelineWriteLocked) {
-            openFormSubmitDialog();
+            openFormSubmitDialog(selectedProject.id, selectedBlueprintId ?? selectedProject.blueprint.id);
         } else if (item.id === 'close-project') {
             onCloseProject();
         }
@@ -557,35 +549,37 @@ const TimelineView = forwardRef<TimelineSlotHandle, TimelineViewOwnProps>(functi
                     </ContentCard>
                 </Box>
             </Box>
-            <FormSubmitDialog
-                key={formSubmitRevision}
-                isOpen={formSubmitDialogOpen && !projectHidden}
-                projectId={selectedProject.id}
-                blueprintId={selectedBlueprintId ?? selectedProject.blueprint.id}
-                initialData={formSubmitInitialData}
-                initialFiles={formSubmitInitialFiles}
-                preparePreview={prepareRowPreview}
-                queueOnOffline
-                onRestore={(data, files) =>
-                    restoreFormSubmit(
-                        selectedProject.id,
-                        selectedBlueprintId ?? selectedProject.blueprint.id,
-                        data,
-                        files,
-                    )
-                }
-                onCancel={closeFormSubmitDialog}
-            />
-            <ConfirmDialog
-                isOpen={removeRowTarget !== null}
-                itemPresent={rows.some(({ id }) => id === removeRowTarget)}
-                description="Do you really want to remove this entry?"
-                onCancel={() => setRemoveRowTarget(null)}
-                onConfirm={() => {
-                    if (removeRowTarget) removeRow(removeRowTarget);
-                    setRemoveRowTarget(null);
-                }}
-            />
+            <DialogInstances of={formSubmitDialog}>
+                {(instance, { isOpen, close }) => (
+                    <FormSubmitDialog
+                        isOpen={isOpen && !projectHidden}
+                        projectId={instance.projectId}
+                        blueprintId={instance.blueprintId}
+                        initialData={instance.initialData}
+                        initialFiles={instance.initialFiles}
+                        preparePreview={prepareRowPreview}
+                        queueOnOffline
+                        onRestore={(data, files) =>
+                            restoreFormSubmit(instance.projectId, instance.blueprintId, data, files)
+                        }
+                        onCancel={close}
+                    />
+                )}
+            </DialogInstances>
+            <DialogInstances of={removeRowConfirm}>
+                {(rowId, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen}
+                        itemPresent={rows.some(({ id }) => id === rowId)}
+                        description="Do you really want to remove this entry?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            removeRow(rowId);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
         </Box>
     );
 });

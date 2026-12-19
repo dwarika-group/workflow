@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useDialog } from 'components';
+import { useMemo } from 'react';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabledTwoTone';
 import { useRowMenu } from 'components';
@@ -12,7 +13,7 @@ export function useRepeatingItemRecordViewModel(
 ) {
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingIds);
     const { writeLocked } = useModuleMode('PIPELINES');
-    const [discontinueTarget, setDiscontinueTarget] = useState<string | null>(null);
+    const discontinueConfirm = useDialog<string>();
 
     const menuItems = useMemo((): OptionMenuItem[] => {
         const items: OptionMenuItem[] = [
@@ -38,7 +39,7 @@ export function useRepeatingItemRecordViewModel(
         const id = menu.id;
         setMenu(null);
         if (itemId === 'preview') onPreview(id);
-        if (itemId === 'discontinue' && canWrite && !writeLocked) setDiscontinueTarget(id);
+        if (itemId === 'discontinue' && canWrite && !writeLocked) discontinueConfirm.open(id);
     };
 
     return {
@@ -47,7 +48,6 @@ export function useRepeatingItemRecordViewModel(
         menuItems,
         handleMenuOpen: openMenu,
         handleMenuClick,
-        discontinueTarget,
-        setDiscontinueTarget,
+        discontinueConfirm,
     };
 }

@@ -4,7 +4,7 @@ import { isFormFileField } from './chainlistFiles';
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 import type { RowFormField, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
 import { beginChainlistAction } from './pendingPipelineChanges';
-import { failureMessage } from 'services/apiClient';
+import { enqueueUndoable } from 'providers/ToastProvider/enqueueUndoable';
 
 type Listener = () => void;
 
@@ -81,25 +81,11 @@ export const queueFileRemoval = ({ ownerId, targetId, url, type, remove, enqueue
     if (!release) return;
     markFileRemoved(url);
     const isDocument = type === 'document';
-    enqueue({
+    enqueueUndoable(enqueue, {
         message: isDocument ? 'Document will be removed' : 'Photo will be removed',
-        undo: true,
-        onCommit: () =>
-            remove()
-                .catch((error: unknown) => {
-                    restoreRemovedFile(url);
-                    enqueue({
-                        message: failureMessage(
-                            error,
-                            isDocument ? 'Failed to remove document' : 'Failed to remove photo',
-                        ),
-                        immediate: true,
-                    });
-                })
-                .finally(release),
-        onUndo: () => {
-            restoreRemovedFile(url);
-            release();
-        },
+        failure: isDocument ? 'Failed to remove document' : 'Failed to remove photo',
+        commit: remove,
+        revert: () => restoreRemovedFile(url),
+        settle: release,
     });
 };

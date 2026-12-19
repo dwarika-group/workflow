@@ -2,7 +2,6 @@ import { searchKeywords } from 'utils/searchKeywords';
 import { useSelectableText } from 'hooks/useSelectableText';
 import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
 import { useState, useEffect, useMemo, useCallback, startTransition } from 'react';
-import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useIdSet } from 'hooks/useIdSet';
 import dayjs from 'utils/dayjs';
 import { ScopedKey } from 'hooks/useLocalStorage';
@@ -11,14 +10,14 @@ import { useAuthContext, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { MIN_BUSY_MS } from 'providers/LayoutProvider/LayoutProvider.model';
-import { useToastContext } from 'providers/ToastProvider';
+import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
+import { replaceById, restoreById, settleTempItems } from 'utils/pagination';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { PlaceholderConfig } from 'providers/LayoutProvider';
 import { TimetableService } from 'features/timetables/shared/service/TimetableService';
-import { useContentDialogServerErrors } from 'components';
+import { serverFieldErrorsOf, useDialog } from 'components';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import socket from 'services/socketClient';
-import type { OfficeDialogFormData } from 'features/timetables/office/dialog';
 import { useLeaveEditor } from 'features/timetables/leave/hooks/useLeaveEditor';
 import { previewOfficeDayCascade } from 'features/timetables/shared/utility/officeDayCascade';
 import type { OfficeDayCascade } from 'features/timetables/shared/utility/officeDayCascade';
@@ -32,8 +31,7 @@ import {
     UNKNOWN_TIMETABLE_EMPLOYEE,
 } from 'features/timetables/shared/utility/timetableSearch';
 import { TABS, toClosureDialogData } from './TimetableLayout.model';
-import type { ClosureDialogView, LeaveDialogView } from './TimetableLayout.types';
-import { failureMessage } from 'services/apiClient';
+import type { ClosureDialogInstance, HolidayDialogInstance, WeekDialogInstance } from './TimetableLayout.types';
 
 export function useTimetableLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -50,6 +48,7 @@ export function useTimetableLayoutViewModel() {
     const {
         weeks,
         holidays,
+        setHolidays,
         closures,
         setClosures,
         leaves,
@@ -77,38 +76,13 @@ export function useTimetableLayoutViewModel() {
             orderToggle: true,
             hint: activeTabConfig.hint,
         });
-    const [customDialogOpen, setCustomDialogOpen] = useState(false);
-    const [customDialogInitialData, setCustomDialogInitialData] = useState<OfficeDialogFormData | undefined>(undefined);
-    const closureServerErrors = useContentDialogServerErrors();
-    const leaveServerErrors = useContentDialogServerErrors();
-    const leaveEditor = useLeaveEditor(leaveServerErrors);
-    const {
-        leaveDialogOpen,
-        leaveModifyId,
-        leaveForceEnable,
-        liveLeaveDialogInitialData,
-        handleAddLeave,
-        handleUpdateLeave,
-    } = leaveEditor;
-
-    const [weekModifyDay, setWeekModifyDay] = useState<WeekDay | null>(null);
-    const [holidayModifyId, setHolidayModifyId] = useState<string | null>(null);
+    const leaveEditor = useLeaveEditor();
+    const weekDialog = useDialog<WeekDialogInstance>();
+    const holidayDialog = useDialog<HolidayDialogInstance>();
+    const closureDialog = useDialog<ClosureDialogInstance>();
     const pendingWeek = useIdSet();
     const pendingCascadeLeaves = useIdSet();
     const pendingHoliday = useIdSet();
-    const [weekForceEnable, setWeekForceEnable] = useState(false);
-    const [holidayForceEnable, setHolidayForceEnable] = useState(false);
-
-    const [closureModifyId, setClosureModifyId] = useState<string | null>(null);
-    const [closureForceEnable, setClosureForceEnable] = useState(false);
-    const closureBlockedDates = useMemo(
-        () =>
-            new Set([
-                ...holidays.filter((holiday) => holiday.status === 'CLOSED').map((holiday) => holiday.date),
-                ...closures.filter((closure) => closure.id !== closureModifyId).map((closure) => closure.date),
-            ]),
-        [closures, closureModifyId, holidays],
-    );
 
     useEffect(() => {
         if (page !== 'TIMETABLES') return;
@@ -171,10 +145,9 @@ export function useTimetableLayoutViewModel() {
         (id: string) => {
             const holiday = holidays.find((item) => item.id === id);
             if (!holiday || holiday.date < dayjs().format('YYYY-MM-DD')) return;
-            setHolidayModifyId(id);
-            setHolidayForceEnable(false);
+            holidayDialog.open({ id, forceEnable: false });
         },
-        [holidays],
+        [holidays, holidayDialog],
     );
 
     const applyOfficeDayCascade = ({ purgedLeaves, convertedLeaves, purgedClosures }: OfficeDayCascade) => {
@@ -193,10 +166,8 @@ export function useTimetableLayoutViewModel() {
     const settleOfficeDayCascade = ({ convertedLeaves }: OfficeDayCascade) =>
         pendingCascadeLeaves.removeMany(convertedLeaves.map(({ after }) => after.id));
 
-    const handleUpdateHoliday = (status: DayStatus) => {
-        if (!holidayModifyId) return;
-        const id = holidayModifyId;
-        setHolidayModifyId(null);
+    const handleUpdateHoliday = (status: DayStatus, id: string, close: () => void) => {
+        close();
         const target = holidays.find((h) => h.id === id);
         if (!target || target.date < dayjs().format('YYYY-MM-DD')) return;
         const today = dayjs().format('YYYY-MM-DD');
@@ -216,55 +187,42 @@ export function useTimetableLayoutViewModel() {
         showHolidays(false);
         applyOfficeDayCascade(cascade);
         pendingHoliday.add(id);
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Holiday will be updated',
-            undo: true,
-            onCommit: async () => {
-                try {
-                    const {
-                        holidays: updated,
-                        purgedLeaves,
-                        convertedLeaves,
-                        purgedClosures,
-                    } = await TimetableService.updateHoliday(id, status);
-                    updated.forEach((holiday) => socket.emitLocal('timetables:holiday:modify', { holiday }));
-                    purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
-                    convertedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:modify', { leave }));
-                    purgedClosures.forEach((closure) =>
-                        socket.emitLocal('timetables:closure:withdraw', { id: closure.id }),
-                    );
-                } catch (e) {
+            failure: 'Failed to update holiday',
+            commit: () => TimetableService.updateHoliday(id, status),
+            onSuccess: (result) => {
+                if (result === undefined) return;
+                if (result === null) {
                     showHolidays(true);
                     undoOfficeDayCascade(cascade);
-                    enqueue({ message: failureMessage(e, 'Failed to update holiday'), immediate: true });
-                    throw e;
-                } finally {
-                    pendingHoliday.remove(id);
-                    settleOfficeDayCascade(cascade);
+                    setHolidays((hs) => hs.filter((h) => h.id !== id));
+                    return;
                 }
+                const { holidays: updated, purgedLeaves, convertedLeaves, purgedClosures } = result;
+                updated.forEach((holiday) => socket.emitLocal('timetables:holiday:modify', { holiday }));
+                purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
+                convertedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:modify', { leave }));
+                purgedClosures.forEach((closure) =>
+                    socket.emitLocal('timetables:closure:withdraw', { id: closure.id }),
+                );
             },
-            onUndo: () => {
+            revert: () => {
                 showHolidays(true);
                 undoOfficeDayCascade(cascade);
-                settleOfficeDayCascade(cascade);
+            },
+            settle: () => {
                 pendingHoliday.remove(id);
+                settleOfficeDayCascade(cascade);
             },
-            restore: () => {
-                setHolidayModifyId(id);
-                setHolidayForceEnable(true);
-            },
+            reopen: () => holidayDialog.open({ id, forceEnable: true, status }),
         });
     };
 
-    const handleModifyWeek = useCallback((day: WeekDay) => {
-        setWeekModifyDay(day);
-        setWeekForceEnable(false);
-    }, []);
+    const handleModifyWeek = useCallback((day: WeekDay) => weekDialog.open({ day, forceEnable: false }), [weekDialog]);
 
-    const handleUpdateWeek = (status: DayStatus) => {
-        if (weekModifyDay === null) return;
-        const day = weekModifyDay;
-        setWeekModifyDay(null);
+    const handleUpdateWeek = (status: DayStatus, day: WeekDay, close: () => void) => {
+        close();
         const target = weeks.find((w) => w.day === day);
         const prevStatus = target?.status ?? 'OPEN';
         const today = dayjs().format('YYYY-MM-DD');
@@ -278,47 +236,39 @@ export function useTimetableLayoutViewModel() {
         showWeek(status);
         applyOfficeDayCascade(cascade);
         pendingWeek.add(String(day));
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Week day will be updated',
-            undo: true,
-            onCommit: async () => {
-                try {
-                    const { purgedLeaves, convertedLeaves, purgedClosures } = await TimetableService.updateWeek(
-                        day,
-                        status,
-                    );
-                    purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
-                    convertedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:modify', { leave }));
-                    purgedClosures.forEach((closure) =>
-                        socket.emitLocal('timetables:closure:withdraw', { id: closure.id }),
-                    );
-                } catch (e) {
+            failure: 'Failed to update week schedule',
+            commit: () => TimetableService.updateWeek(day, status),
+            onSuccess: (result) => {
+                if (result === undefined) return;
+                if (result === null) {
                     showWeek(prevStatus);
                     undoOfficeDayCascade(cascade);
-                    enqueue({ message: failureMessage(e, 'Failed to update week schedule'), immediate: true });
-                    throw e;
-                } finally {
-                    pendingWeek.remove(String(day));
-                    settleOfficeDayCascade(cascade);
+                    return;
                 }
+                const { purgedLeaves, convertedLeaves, purgedClosures } = result;
+                purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
+                convertedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:modify', { leave }));
+                purgedClosures.forEach((closure) =>
+                    socket.emitLocal('timetables:closure:withdraw', { id: closure.id }),
+                );
             },
-            onUndo: () => {
+            revert: () => {
                 showWeek(prevStatus);
                 undoOfficeDayCascade(cascade);
-                settleOfficeDayCascade(cascade);
+            },
+            settle: () => {
                 pendingWeek.remove(String(day));
+                settleOfficeDayCascade(cascade);
             },
-            restore: () => {
-                setWeekModifyDay(day);
-                setWeekForceEnable(true);
-            },
+            reopen: () => weekDialog.open({ day, forceEnable: true, status }),
         });
     };
 
-    const handleAddClosure = (entries: CustomTimetable[]) => {
+    const handleAddClosure = (entries: CustomTimetable[], close: () => void) => {
         if (!user || entries.length === 0) return;
-        setCustomDialogOpen(false);
-        setCustomDialogInitialData(undefined);
+        close();
 
         const now = Date.now();
         const tempItems: ClosureItem[] = entries.map((e, i) => ({
@@ -344,96 +294,89 @@ export function useTimetableLayoutViewModel() {
             entries.reduce((earliest, entry) => (entry.date < earliest ? entry.date : earliest), todayKey),
         );
         applyOfficeDayCascade(addCascade);
+        let queued = false;
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: `${entries.length === 1 ? 'Closure' : 'Closures'} will be created`,
-            undo: true,
-            onCommit: async () => {
+            failure: 'Failed to create closure',
+            commit: () => {
                 pendingTempClosureIdsRef.current.push(...tempIds);
-                try {
-                    const { closures, purgedLeaves, convertedLeaves } = await TimetableService.createClosure(
-                        entries.map((e) => ({
-                            employee_id: user.id,
-                            note: e.note,
-                            date: e.date,
-                            status: e.status,
-                        })),
-                    );
-                    closures.forEach((closure) => socket.emitLocal('timetables:closure:create', { closure }));
-                    purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
-                    convertedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:modify', { leave }));
-                    settleOfficeDayCascade(addCascade);
-                } catch (e) {
-                    undoOfficeDayCascade(addCascade);
-                    settleOfficeDayCascade(addCascade);
-                    setClosures((prev) => prev.filter((c) => !tempIds.includes(c.id)));
-                    pendingClosureAdd.removeMany(tempIds);
-                    pendingTempClosureIdsRef.current = pendingTempClosureIdsRef.current.filter(
-                        (id) => !tempIds.includes(id),
-                    );
-                    closureServerErrors.captureFailure(e);
-                    enqueue({ message: failureMessage(e, 'Failed to create closure'), immediate: true });
-                    throw e;
+                return TimetableService.createClosure(
+                    entries.map((e) => ({
+                        employee_id: user.id,
+                        note: e.note,
+                        date: e.date,
+                        status: e.status,
+                    })),
+                    tempIds,
+                );
+            },
+            onSuccess: (result) => {
+                if (result === undefined) {
+                    queued = true;
+                    return;
                 }
+                if (result === null) {
+                    undoOfficeDayCascade(addCascade);
+                    setClosures((prev) => prev.filter((c) => !tempIds.includes(c.id)));
+                    return;
+                }
+                const { closures: created, purgedLeaves, convertedLeaves } = result;
+                created.forEach((closure) => socket.emitLocal('timetables:closure:create', { closure }));
+                setClosures((prev) => settleTempItems(prev, tempIds, created));
+                purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
+                convertedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:modify', { leave }));
             },
-            onUndo: () => {
+            revert: () => {
                 undoOfficeDayCascade(addCascade);
-                settleOfficeDayCascade(addCascade);
                 setClosures((prev) => prev.filter((c) => !tempIds.includes(c.id)));
+            },
+            settle: () => {
+                settleOfficeDayCascade(addCascade);
+                if (queued) return;
                 pendingClosureAdd.removeMany(tempIds);
+                pendingTempClosureIdsRef.current = pendingTempClosureIdsRef.current.filter(
+                    (id) => !tempIds.includes(id),
+                );
             },
-            restore: () => {
-                setCustomDialogInitialData({
-                    note: entries[0].note,
-                    rows: entries.map((e) => ({ date: e.date, status: e.status })),
-                });
-                setCustomDialogOpen(true);
-                setClosureForceEnable(true);
-                closureServerErrors.restore();
-            },
+            reopen: (error) =>
+                closureDialog.open({
+                    modifyId: null,
+                    forceEnable: true,
+                    initialData: {
+                        note: entries[0].note,
+                        rows: entries.map((e) => ({ date: e.date, status: e.status })),
+                    },
+                    serverErrors: serverFieldErrorsOf(error),
+                }),
         });
     };
 
     const handleRemoveClosure = (id: string) => {
-        const previous = closures.find((c) => c.id === id);
+        const index = closures.findIndex((c) => c.id === id);
+        const previous = closures[index];
         if (!previous) return;
-        const restore = () => setClosures((cs) => (cs.some((c) => c.id === id) ? cs : [previous, ...cs]));
 
         setClosures((cs) => cs.filter((c) => c.id !== id));
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Closure will be removed',
-            undo: true,
-            onCommit: () =>
-                TimetableService.withdrawClosure(id).catch((e) => {
-                    restore();
-                    enqueue({
-                        message: failureMessage(e, 'Failed to withdraw closure'),
-                        immediate: true,
-                    });
-                    throw e;
-                }),
-            onUndo: restore,
+            failure: 'Failed to withdraw closure',
+            commit: () => TimetableService.withdrawClosure(id),
+            revert: () => setClosures((cs) => restoreById(cs, previous, index)),
         });
     };
 
     const handleModifyClosure = (id: string) => {
         const closure = closures.find((c) => c.id === id);
         if (!closure) return;
-        setClosureModifyId(id);
-        setCustomDialogInitialData(toClosureDialogData(closure));
-        setCustomDialogOpen(true);
-        setClosureForceEnable(false);
-        closureServerErrors.clear();
+        closureDialog.open({ modifyId: id, initialData: toClosureDialogData(closure), forceEnable: false });
     };
 
-    const handleUpdateClosure = (entries: CustomTimetable[]) => {
-        if (entries.length === 0 || !closureModifyId) return;
-        const id = closureModifyId;
+    const handleUpdateClosure = (entries: CustomTimetable[], id: string, close: () => void) => {
+        if (entries.length === 0) return;
         const entry = entries[0];
-        setClosureModifyId(null);
-        setCustomDialogOpen(false);
-        setCustomDialogInitialData(undefined);
+        close();
 
         const prev = closures.find((c) => c.id === id);
         if (!prev) return;
@@ -452,76 +395,63 @@ export function useTimetableLayoutViewModel() {
         );
         applyOfficeDayCascade(updateCascade);
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Closure will be updated',
-            undo: true,
-            onCommit: async () => {
-                try {
-                    const { closure, purgedLeaves, convertedLeaves } = await TimetableService.updateClosure(id, {
-                        note: entry.note,
-                        date: entry.date,
-                        status: entry.status,
-                    });
-                    socket.emitLocal('timetables:closure:modify', { closure });
-                    purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
-                    convertedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:modify', { leave }));
-                } catch (e) {
-                    setClosures((cs) => cs.map((c) => (c.id === id ? prev : c)));
-                    undoOfficeDayCascade(updateCascade);
-                    closureServerErrors.captureFailure(e);
-                    enqueue({ message: failureMessage(e, 'Failed to update closure'), immediate: true });
-                    throw e;
-                } finally {
-                    pendingClosureAdd.remove(id);
-                    settleOfficeDayCascade(updateCascade);
-                }
-            },
-            onUndo: () => {
-                setClosures((cs) => cs.map((c) => (c.id === id ? prev : c)));
-                undoOfficeDayCascade(updateCascade);
-                settleOfficeDayCascade(updateCascade);
-                pendingClosureAdd.remove(id);
-            },
-            restore: () => {
-                setClosureModifyId(id);
-                setCustomDialogInitialData({
+            failure: 'Failed to update closure',
+            commit: () =>
+                TimetableService.updateClosure(id, {
                     note: entry.note,
-                    rows: [{ date: entry.date, status: entry.status }],
-                });
-                setCustomDialogOpen(true);
-                setClosureForceEnable(true);
-                closureServerErrors.restore();
+                    date: entry.date,
+                    status: entry.status,
+                }),
+            onSuccess: (result) => {
+                if (result === undefined) return;
+                if (result === null) {
+                    undoOfficeDayCascade(updateCascade);
+                    setClosures((cs) => cs.filter((c) => c.id !== id));
+                    return;
+                }
+                const { closure, purgedLeaves, convertedLeaves } = result;
+                socket.emitLocal('timetables:closure:modify', { closure });
+                purgedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:withdraw', { id: leave.id }));
+                convertedLeaves.forEach((leave) => socket.emitLocal('timetables:leave:modify', { leave }));
             },
+            revert: () => {
+                setClosures((cs) => replaceById(cs, prev));
+                undoOfficeDayCascade(updateCascade);
+            },
+            settle: () => {
+                pendingClosureAdd.remove(id);
+                settleOfficeDayCascade(updateCascade);
+            },
+            reopen: (error) =>
+                closureDialog.open({
+                    modifyId: id,
+                    forceEnable: true,
+                    initialData: { note: entry.note, rows: [{ date: entry.date, status: entry.status }] },
+                    serverErrors: serverFieldErrorsOf(error),
+                }),
         });
     };
 
-    const liveCustomDialogInitialData = useMemo(() => {
-        if (!customDialogOpen || !closureModifyId || closureForceEnable) return customDialogInitialData;
-        const closure = closures.find((c) => c.id === closureModifyId);
-        return closure ? toClosureDialogData(closure) : customDialogInitialData;
-    }, [customDialogOpen, closureModifyId, closureForceEnable, closures, customDialogInitialData]);
+    const handleSaveClosure = (entries: CustomTimetable[], instance: ClosureDialogInstance, close: () => void) =>
+        instance.modifyId ? handleUpdateClosure(entries, instance.modifyId, close) : handleAddClosure(entries, close);
 
-    const closureDialogView = useFrozenWhileOpen<ClosureDialogView>(
-        {
-            title: closureModifyId ? 'Modify closure' : undefined,
-            initialData: liveCustomDialogInitialData,
-            singleRow: closureModifyId !== null,
-            forceEnable: closureForceEnable,
-            onAdd: closureModifyId ? handleUpdateClosure : handleAddClosure,
-        },
-        customDialogOpen,
-    );
+    const closureDialogPropsOf = ({ modifyId, initialData, forceEnable }: ClosureDialogInstance) => {
+        const closure = modifyId && !forceEnable ? closures.find((c) => c.id === modifyId) : undefined;
+        return {
+            initialData: closure ? toClosureDialogData(closure) : initialData,
+            closedDates: new Set([
+                ...holidays.filter((holiday) => holiday.status === 'CLOSED').map((holiday) => holiday.date),
+                ...closures.filter((item) => item.id !== modifyId).map((item) => item.date),
+            ]),
+        };
+    };
 
-    const leaveDialogView = useFrozenWhileOpen<LeaveDialogView>(
-        {
-            title: leaveModifyId ? 'Modify leave' : undefined,
-            initialData: liveLeaveDialogInitialData,
-            singleRow: leaveModifyId !== null,
-            forceEnable: leaveForceEnable,
-            onAdd: leaveModifyId ? handleUpdateLeave : handleAddLeave,
-        },
-        leaveDialogOpen,
-    );
+    const weekStatusOf = ({ day, status }: WeekDialogInstance) =>
+        status ?? weeks.find((w) => w.day === day)?.status ?? 'OPEN';
+    const holidayStatusOf = ({ id, status }: HolidayDialogInstance) =>
+        status ?? holidays.find((h) => h.id === id)?.status ?? 'OPEN';
 
     const ph = { canWrite };
     let placeholder: Omit<PlaceholderConfig, 'vector'> = { show: false };
@@ -579,31 +509,19 @@ export function useTimetableLayoutViewModel() {
         closures,
         leaves,
         closedDates,
-        closureBlockedDates,
         closedWeekdays,
         weekSchedule,
         pendingClosureAddIds: pendingClosureAdd.ids,
         pendingWeekIds: pendingWeek.ids,
         weekDescending: filters.order === 'NEWEST',
         pendingHolidayIds: pendingHoliday.ids,
-        customDialogOpen,
-        setCustomDialogOpen,
-        customDialogInitialData,
-        setCustomDialogInitialData,
-        closureServerErrors: closureServerErrors.serverErrors,
-        clearClosureServerErrors: closureServerErrors.clear,
-        leaveServerErrors: leaveServerErrors.serverErrors,
-        clearLeaveServerErrors: leaveServerErrors.clear,
-        weekModifyDay,
-        setWeekModifyDay,
-        holidayModifyId,
-        setHolidayModifyId,
-        weekForceEnable,
-        holidayForceEnable,
-        closureModifyId,
-        setClosureModifyId,
-        closureForceEnable,
-        setClosureForceEnable,
+        weekDialog,
+        holidayDialog,
+        closureDialog,
+        weekStatusOf,
+        holidayStatusOf,
+        closureDialogPropsOf,
+        handleSaveClosure,
         filteredHolidays,
         filteredClosures,
         filteredLeaves,
@@ -613,8 +531,6 @@ export function useTimetableLayoutViewModel() {
         handleUpdateWeek,
         handleRemoveClosure,
         handleModifyClosure,
-        closureDialogView,
-        leaveDialogView,
         placeholder,
     };
 }

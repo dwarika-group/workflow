@@ -11,15 +11,15 @@ import { useAuthContext, useModulePermission, useModuleMode } from 'providers/Au
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { MIN_BUSY_MS } from 'providers/LayoutProvider/LayoutProvider.model';
-import { useToastContext } from 'providers/ToastProvider';
+import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { Employee, EmployeeFormData } from 'providers/EmployeeProvider';
 import { EmployeeService } from 'services/EmployeeService';
-import { useContentDialogServerErrors } from 'components';
-import { fromFormData, toFormData, matchNewRecordIds } from 'features/employees/utility';
+import { serverFieldErrorsOf, useDialog } from 'components';
+import { fromFormData, toFormData, matchSavedRecordIds } from 'features/employees/utility';
 import { readTabId } from 'utils/tabs';
 import { TABS } from './EmployeeLayout.model';
-import type { DialogTarget } from './EmployeeLayout.types';
+import type { EmployeeDialogInstance } from './EmployeeLayout.types';
 import { failureMessage } from 'services/apiClient';
 
 export function useEmployeeLayoutViewModel() {
@@ -51,14 +51,7 @@ export function useEmployeeLayoutViewModel() {
         startTransition(() => setTabState(id));
         scoped.set(ScopedKey.tab.employee, id);
     };
-    const [dialogTarget, setDialogTarget] = useState<DialogTarget>(null);
-    const [employeeForceEnable, setEmployeeForceEnable] = useState(false);
-    const [createInitialData, setCreateInitialData] = useState<Partial<EmployeeFormData> | null>(null);
-    const [restorePendingFiles, setRestorePendingFiles] = useState<{
-        avatarFile?: File;
-        recordFiles?: Record<number, File>;
-    } | null>(null);
-    const pendingServerErrors = useContentDialogServerErrors();
+    const employeeDialog = useDialog<EmployeeDialogInstance>();
 
     const pendingAdd = useIdSet();
     const pendingUpdate = useIdSet();
@@ -116,13 +109,10 @@ export function useEmployeeLayoutViewModel() {
     const fetchAndOpen = (id: string, mode: 'view' | 'edit', ready: Promise<void>): Promise<void> => {
         const seq = ++fetchSeqRef.current;
         const cached = items.find((e) => e.id === id);
-        setEmployeeForceEnable(false);
-        pendingServerErrors.clear();
-        setRestorePendingFiles(null);
         const hasPendingLocalEdit = pendingAdd.ids.has(id) || pendingUpdate.ids.has(id);
         if (cached && (cached.is_detailed || hasPendingLocalEdit)) {
             return ready.then(() => {
-                if (fetchSeqRef.current === seq) setDialogTarget({ mode, item: cached });
+                if (fetchSeqRef.current === seq) employeeDialog.open({ mode, item: cached, forceEnable: false });
             });
         }
         const fetch = EmployeeService.getEmployee(id)
@@ -135,27 +125,39 @@ export function useEmployeeLayoutViewModel() {
                 return cached ?? null;
             });
         return Promise.all([fetch, ready]).then(([full]) => {
-            if (full && fetchSeqRef.current === seq) setDialogTarget({ mode, item: full });
+            if (full && fetchSeqRef.current === seq) employeeDialog.open({ mode, item: full, forceEnable: false });
         });
     };
 
-    const editingEmployeeId = dialogTarget?.mode === 'edit' && !employeeForceEnable ? dialogTarget.item.id : null;
+    const liveEmployeeIds = useMemo(
+        () =>
+            [
+                ...new Set(
+                    employeeDialog.instances
+                        .filter(({ isOpen, data }) => isOpen && data.mode !== 'create' && !data.forceEnable)
+                        .map(({ data }) => data.item?.id)
+                        .filter((id): id is string => !!id),
+                ),
+            ].join(','),
+        [employeeDialog.instances],
+    );
     useEffect(() => {
-        if (!editingEmployeeId) return;
+        if (!liveEmployeeIds) return;
+        const ids = new Set(liveEmployeeIds.split(','));
         return subscribeEmployeeUpdated((updated) => {
-            if (updated.id !== editingEmployeeId) return;
-            void EmployeeService.getEmployee(editingEmployeeId)
+            if (!ids.has(updated.id)) return;
+            void EmployeeService.getEmployee(updated.id)
                 .then((full) => {
-                    patchEmployee(editingEmployeeId, full);
-                    setDialogTarget((current) =>
-                        current?.mode === 'edit' && current.item.id === editingEmployeeId
-                            ? { mode: 'edit', item: full }
-                            : current,
+                    patchEmployee(updated.id, full);
+                    employeeDialog.update((instance) =>
+                        instance.mode !== 'create' && !instance.forceEnable && instance.item?.id === updated.id
+                            ? { ...instance, item: full }
+                            : instance,
                     );
                 })
                 .catch(() => undefined);
         });
-    }, [editingEmployeeId, subscribeEmployeeUpdated, patchEmployee]);
+    }, [liveEmployeeIds, subscribeEmployeeUpdated, patchEmployee, employeeDialog]);
 
     const clearPendingAdd = pendingAdd.remove;
     const clearPendingUpdate = pendingUpdate.remove;
@@ -175,7 +177,9 @@ export function useEmployeeLayoutViewModel() {
         if (avatarFile) {
             tasks.push(
                 EmployeeService.uploadEmployeePhoto(targetId, avatarFile, saved.avatar_url).then(
-                    () => {},
+                    (uploaded) => {
+                        if (uploaded === null) removeEmployee(targetId);
+                    },
                     (err: Error) => {
                         failedAvatarFile = avatarFile;
                         enqueue({ message: failureMessage(err, 'Failed to upload photo'), immediate: true });
@@ -213,9 +217,13 @@ export function useEmployeeLayoutViewModel() {
         }
     };
 
-    const handleConfirm = (data: EmployeeFormData, avatarFile?: File, recordFiles?: Record<number, File>) => {
-        if (!dialogTarget) return;
-        pendingServerErrors.clear();
+    const handleConfirm = (
+        dialogTarget: EmployeeDialogInstance,
+        close: () => void,
+        data: EmployeeFormData,
+        avatarFile?: File,
+        recordFiles?: Record<number, File>,
+    ) => {
         const avatarPreviewUrl = avatarFile ? URL.createObjectURL(avatarFile) : undefined;
         const releaseAvatarPreview = () => {
             if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
@@ -228,50 +236,47 @@ export function useEmployeeLayoutViewModel() {
             };
             addEmployee(employee);
             pendingAdd.add(employee.id);
-            setCreateInitialData(null);
-            setDialogTarget(null);
-            enqueue({
+            close();
+            enqueueUndoable(enqueue, {
                 message: 'Employee will be created',
-                undo: true,
-                onCommit: () => {
-                    clearPendingAdd(employee.id);
-                    return EmployeeService.createEmployee(employee).then(
-                        (created) => {
-                            applyCreatedEmployee(avatarFile ? { ...created, avatar_url: undefined } : created);
-                            const realId = created.id;
-                            const idMap = matchNewRecordIds(employee.records ?? [], created.records ?? []);
-                            void retryFailedUploads(realId, created, avatarFile, recordFiles, idMap, (failed) => {
-                                if (failed.avatarFile) patchEmployee(realId, { avatar_url: created.avatar_url });
-                                setDialogTarget({ mode: 'edit', item: created });
-                                setEmployeeForceEnable(true);
-                                setRestorePendingFiles(failed);
-                            }).finally(releaseAvatarPreview);
-                        },
-                        (err) => {
-                            removeEmployee(employee.id);
-                            releaseAvatarPreview();
-                            pendingServerErrors.captureFailure(err);
-                            enqueue({
-                                message: failureMessage(err, 'Failed to create employee'),
-                                immediate: true,
-                            });
-                            throw err;
-                        },
-                    );
+                failure: 'Failed to create employee',
+                commit: () =>
+                    EmployeeService.createEmployee(
+                        employee,
+                        employee.id,
+                        !avatarFile && !Object.keys(recordFiles ?? {}).length,
+                    ),
+                onSuccess: (created) => {
+                    if (created === undefined) return;
+                    if (created === null) {
+                        removeEmployee(employee.id);
+                        releaseAvatarPreview();
+                        return;
+                    }
+                    applyCreatedEmployee(avatarFile ? { ...created, avatar_url: undefined } : created);
+                    removeEmployee(employee.id);
+                    const realId = created.id;
+                    const idMap = matchSavedRecordIds(employee.records ?? [], created.records ?? []);
+                    void retryFailedUploads(realId, created, avatarFile, recordFiles, idMap, (failed) => {
+                        if (failed.avatarFile) patchEmployee(realId, { avatar_url: created.avatar_url });
+                        employeeDialog.open({ mode: 'edit', item: created, forceEnable: true, pendingFiles: failed });
+                    }).finally(releaseAvatarPreview);
                 },
-                onUndo: () => {
-                    clearPendingAdd(employee.id);
+                revert: () => {
                     removeEmployee(employee.id);
                     releaseAvatarPreview();
                 },
-                restore: () => {
-                    setCreateInitialData(data);
-                    setDialogTarget({ mode: 'create' });
-                    setRestorePendingFiles({ avatarFile, recordFiles });
-                    pendingServerErrors.restore();
-                },
+                settle: () => clearPendingAdd(employee.id),
+                reopen: (error) =>
+                    employeeDialog.open({
+                        mode: 'create',
+                        createData: data,
+                        forceEnable: false,
+                        pendingFiles: { avatarFile, recordFiles },
+                        serverErrors: serverFieldErrorsOf(error),
+                    }),
             });
-        } else if (dialogTarget.mode === 'edit') {
+        } else if (dialogTarget.mode === 'edit' && dialogTarget.item) {
             const targetId = dialogTarget.item.id;
             const employee = {
                 ...fromFormData(data, targetId),
@@ -292,55 +297,44 @@ export function useEmployeeLayoutViewModel() {
             patchEmployee(targetId, { ...employee, is_detailed: false });
             if (isSelf) showSelf(employee);
             pendingUpdate.add(targetId);
-            setDialogTarget(null);
+            close();
             if (isSelfPermissionChange) setPendingPermissions(employee.permissions);
-            enqueue({
+            enqueueUndoable(enqueue, {
                 message: 'Employee will be updated',
-                undo: true,
-                onCommit: () => {
-                    clearPendingUpdate(targetId);
-                    return EmployeeService.updateEmployee(employee).then(
-                        (updated) => {
-                            applyUpdatedEmployee(avatarFile ? { ...updated, avatar_url: undefined } : updated);
-                            const idMap = matchNewRecordIds(employee.records ?? [], updated.records ?? []);
-                            void retryFailedUploads(targetId, updated, avatarFile, recordFiles, idMap, (failed) => {
-                                if (failed.avatarFile) patchEmployee(targetId, { avatar_url: updated.avatar_url });
-                                setDialogTarget({ mode: 'edit', item: updated });
-                                setEmployeeForceEnable(true);
-                                setRestorePendingFiles(failed);
-                            }).finally(releaseAvatarPreview);
-                            if (isSelfPermissionChange) {
-                                setPermissions(updated.permissions);
-                                setPendingPermissions(null);
-                            }
-                        },
-                        (err) => {
-                            patchEmployee(targetId, previousEmployee);
-                            if (isSelf) showSelf(previousEmployee);
-                            releaseAvatarPreview();
-                            if (isSelfPermissionChange) setPendingPermissions(null);
-                            pendingServerErrors.captureFailure(err);
-                            enqueue({
-                                message: failureMessage(err, 'Failed to update employee'),
-                                immediate: true,
-                            });
-                            throw err;
-                        },
-                    );
+                failure: 'Failed to update employee',
+                commit: () => EmployeeService.updateEmployee(employee),
+                onSuccess: (updated) => {
+                    if (updated === undefined) return;
+                    if (updated === null) {
+                        removeEmployee(targetId);
+                        releaseAvatarPreview();
+                        return;
+                    }
+                    applyUpdatedEmployee(avatarFile ? { ...updated, avatar_url: undefined } : updated);
+                    const idMap = matchSavedRecordIds(employee.records ?? [], updated.records ?? []);
+                    void retryFailedUploads(targetId, updated, avatarFile, recordFiles, idMap, (failed) => {
+                        if (failed.avatarFile) patchEmployee(targetId, { avatar_url: updated.avatar_url });
+                        employeeDialog.open({ mode: 'edit', item: updated, forceEnable: true, pendingFiles: failed });
+                    }).finally(releaseAvatarPreview);
+                    if (isSelfPermissionChange) setPermissions(updated.permissions);
                 },
-                onUndo: () => {
-                    clearPendingUpdate(targetId);
+                revert: () => {
                     patchEmployee(targetId, previousEmployee);
                     if (isSelf) showSelf(previousEmployee);
                     releaseAvatarPreview();
+                },
+                settle: () => {
+                    clearPendingUpdate(targetId);
                     if (isSelfPermissionChange) setPendingPermissions(null);
                 },
-                restore: () => {
-                    setDialogTarget({ mode: 'edit', item: employee });
-                    setEmployeeForceEnable(true);
-                    setRestorePendingFiles({ avatarFile, recordFiles });
-                    pendingServerErrors.restore();
-                },
+                reopen: (error) =>
+                    employeeDialog.open({
+                        mode: 'edit',
+                        item: employee,
+                        forceEnable: true,
+                        pendingFiles: { avatarFile, recordFiles },
+                        serverErrors: serverFieldErrorsOf(error),
+                    }),
             });
         }
     };
@@ -363,61 +357,52 @@ export function useEmployeeLayoutViewModel() {
     const handleDelete = (id: string) => {
         patchEmployee(id, { is_deleted: true });
         pendingDeactivate.add(id);
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Employee will be deactivated',
-            onCommit: () => {
-                pendingDeactivate.remove(id);
-                EmployeeService.deleteEmployee({ id }).then(
-                    () => {},
-                    (err) => {
-                        patchEmployee(id, { is_deleted: false });
-                        enqueue({ message: failureMessage(err, 'Failed to deactivate employee'), immediate: true });
-                    },
-                );
-            },
-            onUndo: () => {
-                patchEmployee(id, { is_deleted: false });
-                pendingDeactivate.remove(id);
-            },
-            undo: true,
+            failure: 'Failed to deactivate employee',
+            commit: () => EmployeeService.deleteEmployee({ id }),
+            revert: () => patchEmployee(id, { is_deleted: false }),
+            settle: () => pendingDeactivate.remove(id),
         });
     };
 
     const handleRestore = (id: string) => {
         patchEmployee(id, { is_deleted: false });
         pendingReactivate.add(id);
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Employee will be reactivated',
-            onCommit: () => {
-                pendingReactivate.remove(id);
-                EmployeeService.restoreEmployee({ id }).then(
-                    () => {},
-                    (err) => {
-                        patchEmployee(id, { is_deleted: true });
-                        enqueue({ message: failureMessage(err, 'Failed to reactivate employee'), immediate: true });
-                    },
-                );
+            failure: 'Failed to reactivate employee',
+            commit: () => EmployeeService.restoreEmployee({ id }),
+            onSuccess: (restored) => {
+                if (restored === undefined) return;
+                if (restored === null) removeEmployee(id);
+                else applyUpdatedEmployee(restored);
             },
-            onUndo: () => {
-                patchEmployee(id, { is_deleted: true });
-                pendingReactivate.remove(id);
-            },
-            undo: true,
+            revert: () => patchEmployee(id, { is_deleted: true }),
+            settle: () => pendingReactivate.remove(id),
         });
     };
 
-    const dialogIsOwner = dialogTarget && 'item' in dialogTarget ? (dialogTarget.item.is_owner ?? false) : false;
     const actingIsOwner = user?.is_owner ?? false;
 
-    const initialDialogData = useMemo<Partial<EmployeeFormData> | undefined>(
-        () =>
-            dialogTarget?.mode === 'create'
-                ? (createInitialData ?? undefined)
-                : dialogTarget
-                  ? toFormData(dialogTarget.item)
-                  : undefined,
-        [dialogTarget, createInitialData],
-    );
+    const liveEmployeeOf = ({ mode, item, forceEnable }: EmployeeDialogInstance) => {
+        if (mode === 'create' || forceEnable || !item) return item;
+        const listed = items.find(({ id }) => id === item.id);
+        return listed?.is_detailed ? listed : item;
+    };
+
+    const employeeDialogPropsOf = (instance: EmployeeDialogInstance) => {
+        const employee = liveEmployeeOf(instance);
+        return {
+            initialData:
+                instance.mode === 'create'
+                    ? (instance.createData ?? undefined)
+                    : employee
+                      ? toFormData(employee)
+                      : undefined,
+            isOwner: employee?.is_owner ?? false,
+        };
+    };
 
     return {
         tab,
@@ -430,17 +415,9 @@ export function useEmployeeLayoutViewModel() {
         canReadAttendance,
         canWriteAttendance,
         userId: user?.id,
-        dialogTarget,
-        setDialogTarget,
-        employeeForceEnable,
-        setEmployeeForceEnable,
-        setCreateInitialData,
-        restorePendingFiles,
-        setRestorePendingFiles,
-        dialogIsOwner,
+        employeeDialog,
         actingIsOwner,
-        initialDialogData,
-        pendingServerErrors: pendingServerErrors.serverErrors,
+        employeeDialogPropsOf,
         pendingAddIds: pendingAdd.ids,
         pendingUpdateIds: pendingUpdate.ids,
         pendingDeactivateIds: pendingDeactivate.ids,

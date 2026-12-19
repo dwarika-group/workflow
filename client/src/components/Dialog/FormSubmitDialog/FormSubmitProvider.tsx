@@ -1,31 +1,30 @@
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
+import { DialogInstances } from '../DialogInstances';
+import { useDialog } from '../useDialog';
 import type { FormSubmitTarget } from './FormSubmitDialog.types';
 import { FormSubmitContext } from './FormSubmitProvider.context';
 
 const FormSubmitDialog = lazy(() => import('./FormSubmitDialog'));
 
 export function FormSubmitProvider({ children }: { children: ReactNode }) {
-    const [draft, setDraft] = useState<{ target: FormSubmitTarget; revision: number } | null>(null);
-    const openForm = useCallback((target: FormSubmitTarget) => {
-        setDraft((current) => ({ target, revision: (current?.revision ?? 0) + 1 }));
-    }, []);
+    const formDialog = useDialog<FormSubmitTarget>();
+    const openForm = formDialog.open;
     return (
         <FormSubmitContext.Provider value={openForm}>
             {children}
-            {draft && (
-                <Suspense fallback={null}>
-                    <FormSubmitDialog
-                        key={draft.revision}
-                        {...draft.target}
-                        isOpen
-                        onCancel={() => setDraft(null)}
-                        onRestore={(initialData, initialFiles) =>
-                            openForm({ ...draft.target, initialData, initialFiles })
-                        }
-                    />
-                </Suspense>
-            )}
+            <DialogInstances of={formDialog}>
+                {(target, { isOpen, close }) => (
+                    <Suspense fallback={null}>
+                        <FormSubmitDialog
+                            {...target}
+                            isOpen={isOpen}
+                            onCancel={close}
+                            onRestore={(initialData, initialFiles) => openForm({ ...target, initialData, initialFiles })}
+                        />
+                    </Suspense>
+                )}
+            </DialogInstances>
         </FormSubmitContext.Provider>
     );
 }

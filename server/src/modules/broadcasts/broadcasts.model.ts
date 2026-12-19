@@ -1,15 +1,15 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { LIST_SELECT } from './broadcasts.constants';
-import { anySearchTermSql } from 'util/searchSql';
+import { anySearchTermSql, searchIndexedDateSql } from 'util/searchSql';
 import { TIMEZONE } from 'util/timezone.util';
 import type { CreateBody, ListQuery, SearchQuery } from './broadcasts.validation';
 
 export type BroadcastRow = Prisma.BroadcastMessageGetPayload<{ select: typeof LIST_SELECT }>;
-const dateMatches = (column: Prisma.Sql, pattern: string) =>
-    Prisma.sql`checklist_search_date((${column} AT TIME ZONE 'UTC' AT TIME ZONE ${TIMEZONE})::date) LIKE ${pattern}`;
+const dateMatches = (column: Prisma.Sql, term: string, pattern: string) =>
+    searchIndexedDateSql(column, term, pattern, TIMEZONE);
 
-function matchesTerm(_term: string, pattern: string) {
+function matchesTerm(term: string, pattern: string) {
     const people = Prisma.sql`(
         lower(employee.name) LIKE ${pattern}
         OR lower(employee.designation) LIKE ${pattern}
@@ -17,9 +17,9 @@ function matchesTerm(_term: string, pattern: string) {
     )`;
     return Prisma.sql`(
         lower(message.message) LIKE ${pattern}
-        OR ${dateMatches(Prisma.sql`message.created_at`, pattern)}
-        OR ${dateMatches(Prisma.sql`message.scheduled_at`, pattern)}
-        OR ${dateMatches(Prisma.sql`message.executed_at`, pattern)}
+        OR ${dateMatches(Prisma.sql`message.created_at`, term, pattern)}
+        OR ${dateMatches(Prisma.sql`message.scheduled_at`, term, pattern)}
+        OR ${dateMatches(Prisma.sql`message.executed_at`, term, pattern)}
         OR message.employee_id IN (
             SELECT employee.id FROM "Employee" employee
             WHERE ${people} OR lower(employee.phone) LIKE ${pattern} OR lower(employee.email) LIKE ${pattern}

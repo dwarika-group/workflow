@@ -1,5 +1,5 @@
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabledTwoTone';
-import { ContentDialog, ContentDialogRowList, ConfirmDialog } from 'components';
+import { ContentDialog, ContentDialogRowList, ConfirmDialog, DialogInstances } from 'components';
 import { TaskInputRow } from 'features/checklists/dialog/Main/ChecklistDialog';
 import { useBlueprintDialogViewModel } from './BlueprintDialog.viewmodel';
 import type { BlueprintDialogProps } from './BlueprintDialog.types';
@@ -8,18 +8,17 @@ import { APP_SPACING } from 'config/theme';
 const MAX_VISIBLE_RULE_ROWS = 5;
 const RULE_ROW_HEIGHT = 56;
 
-export default function BlueprintDialog({ isOpen, onClose, onDiscontinue }: BlueprintDialogProps) {
+export default function BlueprintDialog({ isOpen, onClose, onDiscontinue, hiddenRuleIds }: BlueprintDialogProps) {
     const {
         frequency,
         tabs,
         setFrequency,
         rows,
         loading,
-        discontinueTarget,
+        discontinueConfirm,
         requestDiscontinue,
-        cancelDiscontinue,
         confirmDiscontinue,
-    } = useBlueprintDialogViewModel(isOpen, onDiscontinue);
+    } = useBlueprintDialogViewModel(isOpen, onDiscontinue, hiddenRuleIds);
 
     return (
         <>
@@ -73,13 +72,17 @@ export default function BlueprintDialog({ isOpen, onClose, onDiscontinue }: Blue
                     )}
                 />
             </ContentDialog>
-            <ConfirmDialog
-                isOpen={discontinueTarget !== null}
-                itemPresent={rows.some(({ id }) => id === discontinueTarget?.id)}
-                description="Do you really want to discontinue this rule?"
-                onCancel={cancelDiscontinue}
-                onConfirm={confirmDiscontinue}
-            />
+            <DialogInstances of={discontinueConfirm}>
+                {(rule, { isOpen: confirmOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={confirmOpen}
+                        itemPresent={rows.some(({ id }) => id === rule.id)}
+                        description="Do you really want to discontinue this rule?"
+                        onCancel={close}
+                        onConfirm={() => confirmDiscontinue(rule, close)}
+                    />
+                )}
+            </DialogInstances>
         </>
     );
 }

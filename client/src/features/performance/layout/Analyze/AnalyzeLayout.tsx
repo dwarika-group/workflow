@@ -6,7 +6,7 @@ import EmptyVector from 'features/performance/shared/vector/EmptyVector';
 import { LeaderboardView } from 'features/performance/leaderboard/series/LeaderboardView';
 import { GradeCard } from 'features/performance/analyze/widget/GradeCard';
 import { MetricCard } from 'features/performance/analyze/widget/MetricCard';
-import { AttendanceAveragesCard } from 'components';
+import { AttendanceAveragesCard, DialogInstances } from 'components';
 import { AnalyzeDialog } from 'features/performance/analyze/dialog';
 import { DiscreditDialog } from 'features/performance/discredit/dialog';
 import { DiscreditItemRecord } from 'features/performance/discredit/record';
@@ -25,21 +25,17 @@ export default function AnalyzeLayout() {
         date,
         result,
         reportKey,
-        filterOpen,
-        setFilterOpen,
+        filterDialog,
         tab,
         setTab,
-        discreditDialogTarget,
-        setDiscreditDialogTarget,
-        discreditForceEnable,
-        liveDiscreditInitialInputs,
-        discreditServerErrors,
+        discreditDialog,
+        discreditInputsOf,
+        handleSaveDiscredits,
+        hasDialogDiscredit,
         pendingDiscreditIds,
         handleApply,
         handleOpenDiscreditDialog,
-        handleDiscreditsSaved,
         handleEditDiscredit,
-        handleDiscreditEdited,
         handleWithdrawDiscredit,
         handleDiscreditSearchLoadMore,
         leaderboardEntries,
@@ -96,39 +92,42 @@ export default function AnalyzeLayout() {
                 show: tab === 'ANALYZE' || (tab === 'DISCREDITS' && canWrite && !!employee),
                 disabled: tab === 'DISCREDITS' && writeLocked,
                 tooltip: `Create ${tab === 'ANALYZE' ? 'report' : 'discredit'}`,
-                onClick: tab === 'ANALYZE' ? () => setFilterOpen(true) : handleOpenDiscreditDialog,
+                onClick: tab === 'ANALYZE' ? () => filterDialog.open(null) : handleOpenDiscreditDialog,
             }}
             nav={{ tabs: navTabs, value: tab, onChange: setTab }}
             disableScroll={tab === 'LEADERBOARD' || tab === 'DISPUTES' || tab === 'DISCREDITS'}
             overlay={
                 <>
-                    <AnalyzeDialog
-                        isOpen={filterOpen}
-                        employeeOptions={filterEmployeeOptions}
-                        initial={{ employee: filterEmployee, range, date }}
-                        canChangeEmployee={canWrite && !writeLocked}
-                        onApply={handleApply}
-                        onCancel={() => setFilterOpen(false)}
-                    />
-                    <DialogItemScope
-                        present={
-                            discreditDialogTarget?.mode !== 'edit' ||
-                            displayDiscredits.some(({ id }) => id === discreditDialogTarget.editTarget.id)
-                        }
-                    >
-                        <DiscreditDialog
-                            isOpen={discreditDialogTarget !== null}
-                            title={`${discreditDialogTarget?.mode === 'edit' ? 'Edit' : 'Create'} discredit`}
-                            initialInputs={liveDiscreditInitialInputs ?? undefined}
-                            forceEnable={discreditForceEnable}
-                            isModify={discreditDialogTarget?.mode === 'edit'}
-                            serverFieldErrors={discreditServerErrors}
-                            onClose={() => setDiscreditDialogTarget(null)}
-                            onSave={
-                                discreditDialogTarget?.mode === 'edit' ? handleDiscreditEdited : handleDiscreditsSaved
-                            }
-                        />
-                    </DialogItemScope>
+                    <DialogInstances of={filterDialog}>
+                        {(_, { isOpen, close }) => (
+                            <AnalyzeDialog
+                                isOpen={isOpen}
+                                employeeOptions={filterEmployeeOptions}
+                                initial={{ employee: filterEmployee, range, date }}
+                                canChangeEmployee={canWrite && !writeLocked}
+                                onApply={(emp, rng, dt) => handleApply(emp, rng, dt, close)}
+                                onCancel={close}
+                            />
+                        )}
+                    </DialogInstances>
+                    <DialogInstances of={discreditDialog} live={discreditInputsOf}>
+                        {(instance, { isOpen, close, live }) => (
+                            <DialogItemScope
+                                present={hasDialogDiscredit(instance)}
+                            >
+                                <DiscreditDialog
+                                    isOpen={isOpen}
+                                    title={`${instance.mode === 'edit' ? 'Edit' : 'Create'} discredit`}
+                                    initialInputs={live ?? undefined}
+                                    forceEnable={instance.forceEnable}
+                                    isModify={instance.mode === 'edit'}
+                                    serverFieldErrors={instance.serverErrors}
+                                    onClose={close}
+                                    onSave={(items) => handleSaveDiscredits(items, instance, close)}
+                                />
+                            </DialogItemScope>
+                        )}
+                    </DialogInstances>
                 </>
             }
         >

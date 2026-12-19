@@ -1,6 +1,6 @@
 import dayjs from 'utils/dayjs';
 import { computeEndDate } from 'features/performance/analyze/utility/ranges';
-import { api, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 export type {
     RangeValue,
@@ -156,24 +156,31 @@ export const PerformanceService = {
     async createDiscredits(
         payloads: { deductor_id: string; deductee_id: string; text: string; points: number }[],
         optimisticIds: string[],
-    ): Promise<void> {
-        await operationQueue.runOrQueue(
-            ApiEndpoint.performance.createDiscredits,
-            payloads.map(({ text, ...payload }) => ({ ...payload, note: text })),
-            undefined,
-            { optimisticIds },
-        );
+    ): Promise<DiscreditItem[] | null | undefined> {
+        const res = await apiCall<BackendDiscredit[]>(ApiEndpoint.performance.createDiscredits, {
+            body: payloads.map(({ text, ...payload }) => ({ ...payload, note: text })),
+            queueOnOffline: true,
+            optimisticIds,
+        });
+        const created = writeResult(res, 'Failed to add discredits');
+        return created && created.map(mapDiscredit);
     },
 
-    modifyDiscredit(id: string, payload: { text: string; points: number }): Promise<'reconciled' | void> {
-        return operationQueue.runOrQueue(
-            ApiEndpoint.performance.updateDiscredit,
-            { note: payload.text, points: payload.points },
-            { id },
-        );
+    async modifyDiscredit(
+        id: string,
+        payload: { text: string; points: number },
+    ): Promise<DiscreditItem | null | undefined> {
+        const res = await apiCall<BackendDiscredit>(ApiEndpoint.performance.updateDiscredit, {
+            body: { note: payload.text, points: payload.points },
+            params: { id },
+            queueOnOffline: true,
+        });
+        const discredit = writeResult(res, 'Failed to update discredit');
+        return discredit && mapDiscredit(discredit);
     },
 
-    withdrawDiscredit(id: string): Promise<'reconciled' | void> {
-        return operationQueue.runOrQueue(ApiEndpoint.performance.withdrawDiscredit, undefined, { id });
+    async withdrawDiscredit(id: string): Promise<null | undefined> {
+        const res = await apiCall(ApiEndpoint.performance.withdrawDiscredit, { params: { id }, queueOnOffline: true });
+        return writeResult(res, 'Failed to withdraw discredit') === undefined ? undefined : null;
     },
 };

@@ -71,9 +71,9 @@ export function useTimelineNavigation({
     );
 
     const handleSelectTimeline = useCallback(
-        (projectId: string) => {
-            if (!projectId || currentTimelineSlotIndex === undefined) return;
-            const timeline = timelineHandleRefs.current[currentTimelineSlotIndex];
+        (projectId: string, slotIndex = currentTimelineSlotIndex) => {
+            if (!projectId || slotIndex === undefined) return;
+            const timeline = timelineHandleRefs.current[slotIndex];
             if (!timeline) return;
             timeline.selectTimeline(projectId);
             focus.enter(drawers.current);

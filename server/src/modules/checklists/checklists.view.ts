@@ -11,3 +11,8 @@ export const shapeCreatedTask = (t: TaskRow) => ({
     assigner_id: t.assigner_id,
     doer_id: t.doer_id,
 });
+
+export const shapeTask = (t: TaskRow) => ({
+    ...shapeCreatedTask(t),
+    ...(t.repeating_id ? { repeating_id: t.repeating_id, frequency: t.repeating?.frequency ?? null } : {}),
+});

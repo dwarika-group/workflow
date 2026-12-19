@@ -13,16 +13,18 @@ import {
 import { projectExcludesEmployee } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { SearchFilters } from 'providers/LayoutProvider';
-import { mergeById, jsonEqual, replaceByIdStable } from 'utils/pagination';
+import { mergeById, jsonEqual, replaceByIdStable, restoreById } from 'utils/pagination';
 import type { PaginationMeta } from 'utils/pagination';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
+import { socket } from 'services/socketClient';
 import { useAuthContext } from 'providers/AuthProvider';
-import { useToastContext } from 'providers/ToastProvider';
+import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import { ChainlistTimelineService } from 'features/chainlists/shared/service/ChainlistTimelineService';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { enqueueStepEdit } from 'features/chainlists/shared/utility/undoStepEdit';
+import { restoreRemarksDraft } from 'features/chainlists/shared/utility/remarksDrafts';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
 import {
@@ -589,37 +591,34 @@ export function useWorkspaceViewModel({
         [searchQuery, updateBucket],
     );
 
+    const dropGoneTask = useCallback(
+        (task: WorkspaceTask) =>
+            socket.emitLocal('chainlists:timeline:row:remove', {
+                id: task.row_id,
+                project_id: task.project_id,
+                blueprint_id: task.blueprint_id,
+            }),
+        [],
+    );
+
     const removeTaskWithUndo = useCallback(
         (task: WorkspaceTask, commit: () => Promise<unknown>, fallback: string) => {
             const release = beginChainlistAction(ownerIdRef.current, task.id);
             if (!release) return;
             const removeTask = (b: TasksBucket) => ({ ...b, tasks: b.tasks.filter((t) => t.id !== task.id) });
-            const restoreTask = (b: TasksBucket) =>
-                b.tasks.some((t) => t.id === task.id) ? b : { ...b, tasks: [task, ...b.tasks] };
-            const restore = () => updateBucket(searchQuery, restoreTask);
+            const index = activeBucket?.tasks.findIndex((t) => t.id === task.id) ?? 0;
 
             updateBucket(searchQuery, removeTask);
 
-            enqueue({
+            enqueueUndoable(enqueue, {
                 message: 'Step will be updated',
-                undo: true,
-                onCommit: () =>
-                    commit()
-                        .then(
-                            () => {},
-                            (error: unknown) => {
-                                restore();
-                                enqueue({ message: failureMessage(error, fallback), immediate: true });
-                            },
-                        )
-                        .finally(release),
-                onUndo: () => {
-                    restore();
-                    release();
-                },
+                failure: fallback,
+                commit,
+                revert: () => updateBucket(searchQuery, (b) => ({ ...b, tasks: restoreById(b.tasks, task, index) })),
+                settle: release,
             });
         },
-        [searchQuery, enqueue, updateBucket],
+        [searchQuery, activeBucket, enqueue, updateBucket],
     );
 
     const resolveTask = useCallback(
@@ -666,36 +665,44 @@ export function useWorkspaceViewModel({
             const release = beginChainlistAction(ownerIdRef.current, task.id);
             if (!release) return;
             setPendingDoerChoices((previous) => new Map(previous).set(taskId, doerChoice));
-            enqueue({
+            enqueueUndoable(enqueue, {
                 message: doerChoice.choice === 'EVERYONE' ? 'Doers will be assigned' : 'Doer will be assigned',
-                undo: true,
-                onUndo: () => {
+                failure: 'Failed to assign doer',
+                commit,
+                onSuccess: (result) => {
+                    if (result === undefined) return;
+                    if (result === null) {
+                        dropGoneTask(task);
+                        return;
+                    }
+                    const updated = result.tasks.find((item) => item.id === taskId);
+                    if (updated && updated.resolution !== null) {
+                        updateBucket(searchQuery, (b) => ({ ...b, tasks: b.tasks.filter((t) => t.id !== taskId) }));
+                    } else if (updated) {
+                        patchActiveTask(taskId, {
+                            planned_at: updated.planned_at,
+                            chosen_doer_id: updated.chosen_doer_id,
+                            can_choose_doer: true,
+                        });
+                    }
+                },
+                settle: () => {
                     finishDoerChoice(taskId);
                     release();
                 },
-                onCommit: async () => {
-                    try {
-                        const result = await commit();
-                        if (!result) return;
-                        const { tasks } = result;
-                        const updated = tasks.find((item) => item.id === taskId);
-                        if (updated?.resolution === null) {
-                            patchActiveTask(taskId, {
-                                planned_at: updated.planned_at,
-                                chosen_doer_id: updated.chosen_doer_id,
-                                can_choose_doer: true,
-                            });
-                        }
-                    } catch (error) {
-                        enqueue({ message: failureMessage(error, 'Failed to assign doer'), immediate: true });
-                    } finally {
-                        finishDoerChoice(taskId);
-                        release();
-                    }
-                },
             });
         },
-        [activeBucket, removeTaskWithUndo, pendingDoerChoices, finishDoerChoice, enqueue, patchActiveTask],
+        [
+            activeBucket,
+            removeTaskWithUndo,
+            pendingDoerChoices,
+            finishDoerChoice,
+            enqueue,
+            patchActiveTask,
+            dropGoneTask,
+            searchQuery,
+            updateBucket,
+        ],
     );
 
     const uploadTaskFiles = useCallback(
@@ -721,11 +728,12 @@ export function useWorkspaceViewModel({
                         ownerId,
                     );
                     if (task) patchActiveTask(taskId, { attachments: task.attachments });
+                    else dropGoneTask(existing);
                 },
                 'Failed to upload files',
             );
         },
-        [activeBucket, enqueue, patchActiveTask],
+        [activeBucket, enqueue, patchActiveTask, dropGoneTask],
     );
 
     const saveRemarks = useCallback(
@@ -738,21 +746,27 @@ export function useWorkspaceViewModel({
                 ownerIdRef.current,
                 taskId,
                 'Remarks will be updated',
-                async () => {
+                async (origin) => {
                     const task = await ChainlistService.updateTaskRemarks(
                         existing.project_id,
                         taskId,
                         remarks,
-                        expectedRemarks.trim() || null,
+                        origin.expected,
                     );
                     if (task) patchActiveTask(taskId, { remarks: task.remarks });
+                    else if (task === null) dropGoneTask(existing);
                 },
                 'Failed to save remarks',
-                () => patchActiveTask(taskId, { remarks: existing.remarks }, next),
+                (origin) => patchActiveTask(taskId, { remarks: origin.remarks }, next),
                 () => patchActiveTask(taskId, { remarks: next }),
+                (origin) => restoreRemarksDraft(taskId, { text: remarks, base: origin.remarks ?? '' }),
+                {
+                    key: `remarks:${taskId}`,
+                    origin: { remarks: existing.remarks, expected: expectedRemarks.trim() || null },
+                },
             );
         },
-        [activeBucket, enqueue, patchActiveTask],
+        [activeBucket, enqueue, patchActiveTask, dropGoneTask],
     );
 
     const removeRow = useCallback(

@@ -7,9 +7,9 @@ import {
     orderChecklistTasks,
     previewRepeatingDates,
     replaceChecklistPage,
-    restoreById,
     restoreSearchedTask,
 } from 'features/checklists/layout/Main/ChecklistLayout.model';
+import { restoreById } from 'utils/pagination';
 import { CHECKLIST_STORE, updateChecklist } from 'features/checklists/layout/Main/ChecklistLayout.cache';
 import { readStoredList } from 'services/indexedDb';
 import type { SearchResults } from 'features/checklists/layout/Main/ChecklistLayout.types';
@@ -120,7 +120,7 @@ describe('Checklist list store', () => {
 
 describe('synchronizing remarks in an open dialog', () => {
     it('adopts the saved text if there are no local edits', () => {
-        const draft = { key: 1, task: { ...task('a'), remarks: 'Old' }, type: 'remarks' as const };
+        const draft = { task: { ...task('a'), remarks: 'Old' }, type: 'remarks' as const };
         const updated = syncRemarksDraft(draft, 'a', 'New');
         expect(resolveRemarksEdit(updated!.task.remarks!, null)).toEqual({
             value: 'New',
@@ -143,11 +143,10 @@ describe('synchronizing remarks in an open dialog', () => {
 
     it('matches remote edits to a repeating blueprint even when another occurrence was edited', () => {
         const draft = {
-            key: 1,
             task: { ...task('a'), kind: 'repeating' as const, repeating_id: 'rule-a', frequency: 'DAILY' as const },
             type: 'remarks' as const,
         };
-        expect(syncRemarksDraft(draft, 'rule-a', 'Shared', 'repeating')?.task.remarks).toBe('Shared');
+        expect(syncRemarksDraft(draft, 'rule-a', 'Shared', 'repeating').task.remarks).toBe('Shared');
         expect(syncRemarksDraft(draft, 'rule-b', 'Shared', 'repeating')).toBe(draft);
     });
 });

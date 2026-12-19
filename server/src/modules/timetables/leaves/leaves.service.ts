@@ -252,7 +252,7 @@ export const modifyLeave = async (id: string, data: UpdateLeaveBody, ownerId?: s
     const { leave, previous } = await runTransaction(async (tx) => {
         await lockLeaveWrites(tx);
         const exists = await findLeaveExists(id, tx);
-        if (!exists) throw err('Leave no longer exists.', 409);
+        if (!exists) throw err('Leave no longer exists.', 404);
         ensureLeaveOwnership(ownerId, exists.employee_id);
         const today = toZonedUTCDay(new Date());
         if (exists.date < today) throw err('Cannot modify past leave.', 409);

@@ -1,3 +1,4 @@
+import { DialogInstances } from 'components';
 import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { PageLayout } from 'layouts/PageLayout';
 import EmptyVector from 'features/employees/vector/EmptyVector';
@@ -18,17 +19,9 @@ export default function EmployeeLayout() {
         canReadAttendance,
         canWriteAttendance,
         userId,
-        dialogTarget,
-        setDialogTarget,
-        employeeForceEnable,
-        setEmployeeForceEnable,
-        setCreateInitialData,
-        restorePendingFiles,
-        setRestorePendingFiles,
-        dialogIsOwner,
+        employeeDialog,
         actingIsOwner,
-        initialDialogData,
-        pendingServerErrors,
+        employeeDialogPropsOf,
         pendingAddIds,
         pendingUpdateIds,
         pendingDeactivateIds,
@@ -57,41 +50,34 @@ export default function EmployeeLayout() {
                 show: tab === 'ACTIVE' && canWrite,
                 disabled: writeLocked,
                 tooltip: 'Create employee',
-                onClick: () => {
-                    setCreateInitialData(null);
-                    setDialogTarget({ mode: 'create' });
-                    setEmployeeForceEnable(false);
-                    setRestorePendingFiles(null);
-                },
+                onClick: () => employeeDialog.open({ mode: 'create', forceEnable: false }),
             }}
             nav={{ tabs: TABS, value: tab, onChange: setTab }}
             overlay={
-                <DialogItemScope
-                    present={
-                        !dialogTarget ||
-                        !('item' in dialogTarget) ||
-                        displayItems.some(({ id }) => id === dialogTarget.item.id)
-                    }
-                >
-                    <EmployeeDialog
-                        isOpen={dialogTarget !== null}
-                        mode={dialogTarget?.mode ?? 'create'}
-                        employeeId={dialogTarget && 'item' in dialogTarget ? dialogTarget.item.id : undefined}
-                        initialData={initialDialogData}
-                        initialAvatarFile={restorePendingFiles?.avatarFile}
-                        initialRecordFiles={restorePendingFiles?.recordFiles}
-                        is_owner={dialogIsOwner}
-                        actingIsOwner={actingIsOwner}
-                        forceEnable={employeeForceEnable}
-                        serverFieldErrors={pendingServerErrors}
-                        onConfirm={handleConfirm}
-                        onCancel={() => {
-                            setCreateInitialData(null);
-                            setDialogTarget(null);
-                            setRestorePendingFiles(null);
-                        }}
-                    />
-                </DialogItemScope>
+                <DialogInstances of={employeeDialog} live={employeeDialogPropsOf}>
+                    {(instance, { isOpen, close, live }) => (
+                        <DialogItemScope
+                            present={!instance.item || displayItems.some(({ id }) => id === instance.item?.id)}
+                        >
+                            <EmployeeDialog
+                                isOpen={isOpen}
+                                mode={instance.mode}
+                                employeeId={instance.item?.id}
+                                initialData={live.initialData}
+                                initialAvatarFile={instance.pendingFiles?.avatarFile}
+                                initialRecordFiles={instance.pendingFiles?.recordFiles}
+                                is_owner={live.isOwner}
+                                actingIsOwner={actingIsOwner}
+                                forceEnable={instance.forceEnable}
+                                serverFieldErrors={instance.serverErrors}
+                                onConfirm={(data, avatarFile, recordFiles) =>
+                                    handleConfirm(instance, close, data, avatarFile, recordFiles)
+                                }
+                                onCancel={close}
+                            />
+                        </DialogItemScope>
+                    )}
+                </DialogInstances>
             }
         >
             <EmployeeItemRecord

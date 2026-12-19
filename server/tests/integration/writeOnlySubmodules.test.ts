@@ -250,7 +250,7 @@ it('lists only populated blueprint frequencies and refreshes the cached groups a
     }
 });
 
-it('returns 409 for conflicting Checklist updates and 204 for an already withdrawn task', async () => {
+it('returns 409 for conflicting Checklist updates, 404 for a withdrawn task and 204 for a repeated withdraw', async () => {
     const assigner = await signIn('WRITE');
     const doer = await signIn('READ');
     const planned_at = new Date();
@@ -269,7 +269,10 @@ it('returns 409 for conflicting Checklist updates and 204 for an already withdra
         expect((await doer(`${taskPath}/complete`, 'PATCH')).status).toBe(200);
         const completed = await doer(`${taskPath}/complete`, 'PATCH');
         expect(completed.status).toBe(409);
-        expect(await completed.json()).toMatchObject({ message: 'Task is already completed.' });
+        expect(await completed.json()).toMatchObject({
+            message: 'Task is already completed.',
+            data: { id: delegated!.id, completed_at: expect.any(String) },
+        });
         expect((await assigner(`${delegatedPath}/revision`, 'PATCH')).status).toBe(200);
         expect((await assigner(`${delegatedPath}/revision`, 'PATCH')).status).toBe(409);
 
@@ -282,9 +285,9 @@ it('returns 409 for conflicting Checklist updates and 204 for an already withdra
         const duplicate = await assigner(withdrawPath, 'DELETE');
         expect(duplicate.status).toBe(204);
         expect(await duplicate.text()).toBe('');
-        expect((await doer(`/checklists/${withdrawn!.id}/complete`, 'PATCH')).status).toBe(409);
+        expect((await doer(`/checklists/${withdrawn!.id}/complete`, 'PATCH')).status).toBe(404);
         expect((await assigner(`/checklists/${withdrawn!.id}/remarks`, 'PATCH', { remarks: 'Removed' })).status).toBe(
-            409,
+            404,
         );
     } finally {
         await prisma.checklistTask.deleteMany({ where: { id: { in: [delegated!.id, withdrawn!.id] } } });

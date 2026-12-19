@@ -41,3 +41,9 @@ export function getPreviewNames(props: EmployeePickerProps): string[] {
     if (props.names) return props.names;
     return props.pickerMode === 'multiple' ? props.value.map((e) => e.name) : props.value ? [props.value.name] : [];
 }
+
+export function withLiveValue(props: EmployeePickerProps, liveById: Map<string, Employee>): EmployeePickerProps {
+    const live = (employee: Employee) => liveById.get(employee.id) ?? employee;
+    if (props.pickerMode === 'multiple') return { ...props, value: props.value.map(live) };
+    return { ...props, value: props.value ? live(props.value) : null };
+}

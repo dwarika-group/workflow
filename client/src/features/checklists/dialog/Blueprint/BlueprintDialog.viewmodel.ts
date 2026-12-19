@@ -3,11 +3,10 @@ import { useAuthContext } from 'providers/AuthProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
-import { useIdSet } from 'hooks/useIdSet';
 import { useStoredList } from 'hooks/useStoredList';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
 import type { BlueprintRule } from 'features/checklists/service/ChecklistService';
-import { FREQUENCY_OPTIONS, type Frequency } from 'components';
+import { FREQUENCY_OPTIONS, useDialog, type Frequency } from 'components';
 import { failureMessage } from 'services/apiClient';
 import {
     CHECKLIST_BLUEPRINTS_STORE,
@@ -18,7 +17,8 @@ type UpdateRules = (rules: BlueprintRule[]) => BlueprintRule[];
 
 export function useBlueprintDialogViewModel(
     isOpen: boolean,
-    onDiscontinue: (id: string, onRestore?: () => void) => void,
+    onDiscontinue: (id: string) => void,
+    hiddenRuleIds: Set<string>,
 ) {
     const { user } = useAuthContext();
     const { enqueue } = useToastContext();
@@ -29,8 +29,7 @@ export function useBlueprintDialogViewModel(
     const rules = useStoredList<BlueprintRule>(employeeId ?? null, CHECKLIST_BLUEPRINTS_STORE);
     const [loadedFor, setLoadedFor] = useState<string | null>(null);
     const requestRef = useRef<{ employeeId: string; updates: UpdateRules[] } | null>(null);
-    const disabled = useIdSet();
-    const [discontinueTarget, setDiscontinueTarget] = useState<BlueprintRule | null>(null);
+    const discontinueConfirm = useDialog<BlueprintRule>();
 
     useEffect(() => {
         if (!isOpen || !employeeId) return;
@@ -72,24 +71,18 @@ export function useBlueprintDialogViewModel(
             'checklists:discontinue': ({ id, optimistic }) => {
                 if (optimistic) return;
                 updateRules((rules) => rules.filter((rule) => rule.id !== id));
-                disabled.remove(id);
             },
         },
-        [employeeId, disabled.remove],
+        [employeeId],
     );
 
-    const requestDiscontinue = (rule: BlueprintRule) => setDiscontinueTarget(rule);
-    const cancelDiscontinue = () => setDiscontinueTarget(null);
-    const confirmDiscontinue = () => {
-        const rule = discontinueTarget;
-        setDiscontinueTarget(null);
-        if (!rule) return;
-
-        disabled.add(rule.id);
-        onDiscontinue(rule.id, () => disabled.remove(rule.id));
+    const requestDiscontinue = (rule: BlueprintRule) => discontinueConfirm.open(rule);
+    const confirmDiscontinue = (rule: BlueprintRule, close: () => void) => {
+        close();
+        onDiscontinue(rule.id);
     };
 
-    const visibleRules = rules.filter(({ id }) => !disabled.ids.has(id));
+    const visibleRules = rules.filter(({ id }) => !hiddenRuleIds.has(id));
     const availableFrequencies = new Set(visibleRules.map(({ frequency }) => frequency));
     const tabs = FREQUENCY_OPTIONS.filter(({ value }) => availableFrequencies.has(value));
     const frequency = tabs.find(({ value }) => value === selectedFrequency)?.value ?? tabs[0]?.value;
@@ -100,9 +93,8 @@ export function useBlueprintDialogViewModel(
         setFrequency,
         rows: visibleRules.filter((rule) => rule.frequency === frequency),
         loading: isOpen && !!employeeId && loadedFor !== employeeId && rules.length === 0,
-        discontinueTarget,
+        discontinueConfirm,
         requestDiscontinue,
-        cancelDiscontinue,
         confirmDiscontinue,
     };
 }

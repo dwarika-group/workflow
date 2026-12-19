@@ -1,7 +1,7 @@
 import { readNoteEnvelopeHeader } from 'util/noteFormat';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { LIST_SELECT, REGISTRY_SELECT, DETAIL_SELECT, SEARCH_LIST_SELECT } from './employees.constants';
+import { LIST_SELECT, REGISTRY_SELECT, DETAIL_SELECT } from './employees.constants';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { PHOTO_RECORD_NAMES } from './employees.record';
 
@@ -17,7 +17,6 @@ export type ListEmployeeRow = Prisma.EmployeeGetPayload<{ select: typeof LIST_SE
 export type DetailEmployeeRowWithDeleted = Prisma.EmployeeGetPayload<{ select: typeof DETAIL_SELECT_WITH_DELETED }>;
 export type AvatarEmployeeRow = Prisma.EmployeeGetPayload<{ select: typeof AVATAR_SELECT }>;
 export type RegistryEmployeeRow = Prisma.EmployeeGetPayload<{ select: typeof REGISTRY_SELECT }>;
-export type SearchEmployeeRow = Prisma.EmployeeGetPayload<{ select: typeof SEARCH_LIST_SELECT }>;
 
 export const findAllForList = (where: Prisma.EmployeeWhereInput) =>
     prisma.employee.findMany({ where, select: REGISTRY_SELECT, orderBy: [{ created_at: 'asc' }, { id: 'asc' }] });
@@ -195,11 +194,4 @@ export const clearDocumentRecordFile = (employeeId: string, name: string): Promi
         });
         if (count === 0) return null;
         return tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: LIST_SELECT });
-    });
-
-export const findForSearch = (where: Prisma.EmployeeWhereInput, order: string): Promise<SearchEmployeeRow[]> =>
-    prisma.employee.findMany({
-        where,
-        select: SEARCH_LIST_SELECT,
-        orderBy: { created_at: order === 'OLDEST' ? 'asc' : 'desc' },
     });

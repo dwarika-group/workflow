@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNoteDraft } from 'layouts/NoteDrawerLayout/noteDraft';
+import type { NoteChange } from 'layouts/NoteDrawerLayout/noteDraft';
 import { NOTE_MAX_LENGTH } from 'components/NoteEditor/noteFormat';
 
-function openDraft(localDraft: string | null = null) {
+function openDraft(localDraft: string | null = null, sendOnConfirm = true) {
     const persist = vi.fn();
     const persistAlignment = vi.fn();
     const save = vi.fn<(content: string) => Promise<void>>().mockResolvedValue(undefined);
+    const changes: NoteChange[] = [];
     const draft = createNoteDraft({
         serverContent: 'from server',
         localDraft,
@@ -14,8 +16,12 @@ function openDraft(localDraft: string | null = null) {
         persistAlignment,
         save,
     });
+    draft.setConfirm((change) => {
+        changes.push(change);
+        if (sendOnConfirm) void change.send().catch(() => {});
+    });
     draft.start();
-    return { draft, persist, persistAlignment, save };
+    return { draft, persist, persistAlignment, save, changes };
 }
 
 beforeEach(() => {
@@ -42,7 +48,7 @@ describe('employee note draft', () => {
         expect(save).toHaveBeenCalledTimes(1);
     });
 
-    it('flushes on demand and on unmount, and ignores delayed callbacks after a session wipe', async () => {
+    it('sends only when editing ends, never on unmount, and ignores delayed callbacks after a session wipe', async () => {
         const { draft, save } = openDraft();
         draft.setContent('send on blur');
         draft.flush();
@@ -56,7 +62,7 @@ describe('employee note draft', () => {
         draft.dispose();
         await vi.advanceTimersByTimeAsync(1_000);
         expect(draft.getSnapshot().content).toBe('keep for this employee');
-        expect(save.mock.calls).toEqual([['send on blur'], ['send on unmount']]);
+        expect(save.mock.calls).toEqual([['send on blur']]);
     });
 
     it('preserves new typing when a previous save echoes and acknowledges the latest save silently', () => {
@@ -131,14 +137,16 @@ describe('employee note draft', () => {
         expect(save.mock.calls).toEqual([['my previous text'], ['my previous text']]);
     });
 
-    it('preserves dirty text on a conflicting remote deletion and replaces a superseded queued save', async () => {
+    it('preserves dirty text on a conflicting remote deletion and sends it again only when editing ends', async () => {
         const { draft, save } = openDraft();
         draft.setContent('my draft');
         draft.flush();
         draft.receive('');
         draft.receive('');
         expect(draft.getSnapshot().content).toBe('my draft');
-        await vi.advanceTimersByTimeAsync(250);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(save.mock.calls).toEqual([['my draft']]);
+        draft.flush();
         expect(save.mock.calls).toEqual([['my draft'], ['my draft']]);
     });
 
@@ -150,6 +158,8 @@ describe('employee note draft', () => {
         draft.flush();
         expect(save).toHaveBeenCalledExactlyOnceWith('offline draft');
         draft.beginRefresh()('from server');
+        expect(save.mock.calls).toEqual([['offline draft']]);
+        draft.flush();
         expect(save.mock.calls).toEqual([['offline draft'], ['offline draft']]);
         draft.beginRefresh()('offline draft');
         expect(persist).toHaveBeenLastCalledWith('offline draft', false);
@@ -174,12 +184,14 @@ describe('employee note draft', () => {
         expect(draft.getSnapshot().content).toBe('new typing');
     });
 
-    it('retries a storage failure and keeps a newer draft if the failed write resolves late', async () => {
+    it('keeps a failed save for the next time editing ends and keeps a newer draft if the failure is late', async () => {
         const { draft, save } = openDraft();
         save.mockRejectedValueOnce(new Error('storage unavailable'));
         draft.setContent('retry this');
         draft.flush();
         await vi.advanceTimersByTimeAsync(30_000);
+        expect(save.mock.calls).toEqual([['retry this']]);
+        draft.flush();
         expect(save.mock.calls).toEqual([['retry this'], ['retry this']]);
         let reject!: (reason: Error) => void;
         save.mockReturnValueOnce(
@@ -225,5 +237,55 @@ describe('employee note draft', () => {
         draft.receive(rich('center'));
         expect(draft.getSnapshot().alignment).toBe('left');
         expect(persistAlignment).toHaveBeenCalledExactlyOnceWith('left');
+    });
+
+    it('waits for the undo toast, puts the previous note back on undo and can bring the typed text back', () => {
+        const { draft, save, changes, persist } = openDraft(null, false);
+        draft.setContent('typed');
+        draft.flush();
+        draft.flush();
+        expect(changes).toHaveLength(1);
+        expect(save).not.toHaveBeenCalled();
+
+        changes[0]!.revert();
+        expect(draft.getSnapshot().content).toBe('from server');
+        expect(persist).toHaveBeenLastCalledWith('from server', false);
+
+        changes[0]!.reopen();
+        expect(draft.getSnapshot()).toMatchObject({ content: 'typed', focusRequested: true });
+        draft.clearFocusRequest();
+        expect(draft.getSnapshot().focusRequested).toBe(false);
+
+        draft.flush();
+        expect(changes).toHaveLength(2);
+        void changes[1]!.send();
+        expect(save).toHaveBeenCalledExactlyOnceWith('typed');
+    });
+
+    it('lets a replacing change undo back to the note before the first unsaved change', () => {
+        const { draft, save, changes } = openDraft(null, false);
+        draft.setContent('first');
+        draft.flush();
+        draft.setContent('second');
+        draft.flush();
+        expect(changes).toHaveLength(2);
+
+        changes[1]!.revert();
+        expect(draft.getSnapshot().content).toBe('from server');
+        expect(save).not.toHaveBeenCalled();
+    });
+
+    it('starts a fresh change once the earlier toast is leaving', async () => {
+        const { draft, save, changes } = openDraft(null, false);
+        draft.setContent('first');
+        draft.flush();
+        changes[0]!.leave();
+        await changes[0]!.send();
+        draft.setContent('second');
+        draft.flush();
+
+        changes[1]!.revert();
+        expect(draft.getSnapshot().content).toBe('first');
+        expect(save.mock.calls).toEqual([['first']]);
     });
 });

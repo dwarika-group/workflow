@@ -16,8 +16,9 @@ import { removeRow } from 'modules/chainlists/timeline/timeline.service';
 import { upsertProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import { updateForm } from 'modules/pipelines/blueprints/blueprints.service';
 import { deleteProject } from 'modules/pipelines/projects/projects.service';
-import { formAttachmentFiles, taskAttachmentFiles } from 'util/storage.util';
-import { UPLOAD_HOLD_MS } from 'util/fileDeletionQueue.util';
+import { formAttachmentFiles, taskAttachmentFiles, uploadChainlistFiles } from 'util/storage.util';
+import { DELETION_JOBS, UPLOAD_HOLD_MS } from 'util/fileDeletionQueue.util';
+import { redis } from 'config/cache.config';
 import {
     createBlueprint,
     createProject,
@@ -298,7 +299,7 @@ describe('removing a step file by its step and name', () => {
     });
 });
 
-describe('form uploads wait an hour for their submission', () => {
+describe('uploads wait an hour to be claimed', () => {
     const later = <T>(ms: number, run: () => Promise<T>): Promise<T> => {
         const now = Date.now() + ms;
         const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
@@ -356,5 +357,24 @@ describe('form uploads wait an hour for their submission', () => {
             ]),
         ).rejects.toMatchObject({ message: 'Uploaded file has expired.', code: 409 });
         expect(await prisma.chainlistRow.count({ where: { project_id: project.id } })).toBe(0);
+    });
+
+    it('keeps an attached step upload and deletes one never attached after an hour', async () => {
+        const context = await setUpProject('upload-step-claim');
+        const row = await addEntryWithFiles(context);
+        const task = await prisma.chainlistRowTask.findUniqueOrThrow({
+            where: { id: row.points[0]!.id },
+            select: { step_id: true, attachments: true },
+        });
+        const [attached] = taskAttachmentFiles(task.attachments);
+        const folder = { projectId: context.project.id, blueprintId: context.blueprint.id, stepId: task.step_id };
+        const [unattached] = await uploadChainlistFiles([await photo()], folder, 'photo');
+        const key = (name: string) =>
+            `chainlists/${context.project.id}/${context.blueprint.id}/${task.step_id}/photos/${name}`;
+        expect(await redis.hget(DELETION_JOBS, key(attached!.name))).toBeNull();
+
+        await later(UPLOAD_HOLD_MS + 1_000, drainFileDeletions);
+        expect(bucket.keys.has(key(attached!.name))).toBe(true);
+        expect(bucket.keys.has(key(unattached!.name))).toBe(false);
     });
 });

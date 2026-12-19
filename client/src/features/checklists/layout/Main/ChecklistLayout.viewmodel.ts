@@ -13,10 +13,10 @@ import { useStoredList } from 'hooks/useStoredList';
 import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/AuthProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import type { SearchFilters } from 'providers/LayoutProvider';
-import { useToastContext } from 'providers/ToastProvider';
+import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import { useContentDialogServerErrors } from 'components';
-import { mergeById } from 'utils/pagination';
+import { serverFieldErrorsOf, useDialog } from 'components';
+import { mergeById, restoreById } from 'utils/pagination';
 import { CHECKLIST_KINDS, CHECKLIST_STORE, updateChecklist, updateChecklistBlueprints } from './ChecklistLayout.cache';
 import type { ChecklistKind, ChecklistKindData } from './ChecklistLayout.cache';
 import type { MenuActionPayload } from 'features/checklists/record/Main';
@@ -27,14 +27,18 @@ import type {
     TaskItemData,
 } from 'features/checklists/series/Main/ChecklistItem.types';
 import type { TaskData } from 'features/checklists/dialog/Main/ChecklistDialog.types';
+import type { ChecklistTaskDialogInstance } from './ChecklistLayout.types';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
-import type { CreateTaskPayload } from 'features/checklists/service/ChecklistService';
+import type {
+    BlueprintRecord,
+    ChecklistTaskRecord,
+    CreateTaskPayload,
+} from 'features/checklists/service/ChecklistService';
 import { useChecklistTabs } from './useChecklistTabs';
 import { socket } from 'services/socketClient';
 import {
     completeSearchedTask,
     findSearchedTask,
-    restoreById,
     restoreSearchedTask,
     orderChecklistTasks,
     previewRepeatingDates,
@@ -43,9 +47,19 @@ import {
 import type { ChecklistTaskSnapshot } from './ChecklistLayout.model';
 import type { ChecklistRemarksDraft } from 'features/checklists/dialog/Remarks/ChecklistRemarksDialog';
 import { syncRemarksDraft } from 'features/checklists/dialog/Remarks/ChecklistRemarksDialog.model';
-import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useChecklistSearch } from './useChecklistSearch';
 import { ApiEndpoint, failureMessage, operationQueue, type OperationReconciliation } from 'services/apiClient';
+
+const TASK_WRITE_ENDPOINTS = new Set<ApiEndpoint>([
+    ApiEndpoint.checklist.complete,
+    ApiEndpoint.checklist.verify,
+    ApiEndpoint.checklist.postpone,
+    ApiEndpoint.checklist.remarks,
+    ApiEndpoint.checklist.revision,
+]);
+
+const isTaskRecord = (data: unknown): data is ChecklistTaskRecord =>
+    typeof data === 'object' && data !== null && typeof (data as { id?: unknown }).id === 'string';
 
 const toLocalDateStr = (d: Parameters<typeof dayjs>[0]): string => dayjs(d).format('YYYY-MM-DD');
 
@@ -96,9 +110,7 @@ export function useChecklistLayoutViewModel() {
         setHintText,
     });
 
-    const [remarksDraft, setRemarksDraft] = useState<ChecklistRemarksDraft | null>(null);
-    const remarksDialogKey = useRef(0);
-    const frozenRemarksDraft = useFrozenWhileOpen(remarksDraft, remarksDraft !== null);
+    const remarksDialog = useDialog<ChecklistRemarksDraft>();
 
     const employeeId = user?.id ?? null;
     const unplanned = useStoredList<UnplannedTaskData>(employeeId, CHECKLIST_STORE.unplanned);
@@ -131,11 +143,10 @@ export function useChecklistLayoutViewModel() {
 
     const disabled = useIdSet();
     const disabledBlueprints = useIdSet();
+    const discontinuingRules = useIdSet();
     const pendingAdd = useIdSet();
-    const [dialogOpen, setDialogOpen] = useState(false);
-    const dialogServerErrors = useContentDialogServerErrors();
-    const [dialogInitialData, setDialogInitialData] = useState<TaskData | null>(null);
-    const [blueprintOpen, setBlueprintOpen] = useState(false);
+    const taskDialog = useDialog<ChecklistTaskDialogInstance>();
+    const blueprintDialog = useDialog<true>();
 
     const fetchedRef = useRef({ unplanned: false, delegated: false, repeating: false });
     const loadedListFiltersRef = useRef<Partial<Record<ChecklistKind, typeof listFilters>>>({});
@@ -259,7 +270,153 @@ export function useChecklistLayoutViewModel() {
         );
 
         const { remarks } = changes;
-        if (syncDraft && remarks !== undefined) setRemarksDraft((draft) => syncRemarksDraft(draft, id, remarks));
+        if (syncDraft && remarks !== undefined) remarksDialog.update((draft) => syncRemarksDraft(draft, id, remarks));
+    };
+
+    const updateRemarksDraft = remarksDialog.update;
+    const applyTaskRecord = useCallback(
+        (record: ChecklistTaskRecord) => {
+            const changes = {
+                remarks: record.remarks ?? null,
+                planned_at: record.planned_at,
+                completed_at: record.completed_at ?? null,
+                verified_at: record.verified_at ?? null,
+            };
+            const apply = <T extends TaskItemData>(task: T): T =>
+                task.id === record.id ? { ...task, ...changes } : task;
+            const listed: Record<ChecklistKind, (task: TaskItemData) => boolean> = {
+                unplanned: (task) => !task.verified_at,
+                repeating: (task) => !task.completed_at && !task.verified_at,
+                delegated: (task) => !task.verified_at,
+            };
+            CHECKLIST_KINDS.forEach(
+                (kind) =>
+                    void updateList(kind, (tasks) =>
+                        tasks.map(apply).filter((task) => task.id !== record.id || listed[kind](task)),
+                    ),
+            );
+            setSearchResults(
+                (results) =>
+                    results && {
+                        unplanned: { ...results.unplanned, tasks: results.unplanned.tasks.map(apply) },
+                        repeating: { ...results.repeating, tasks: results.repeating.tasks.map(apply) },
+                        delegated: { ...results.delegated, tasks: results.delegated.tasks.map(apply) },
+                    },
+            );
+            updateRemarksDraft((draft) => syncRemarksDraft(draft, record.id, changes.remarks));
+        },
+        [updateList, setSearchResults, updateRemarksDraft],
+    );
+
+    const applyTaskResult = useCallback(
+        (id: string) => (record: ChecklistTaskRecord | null | undefined) => {
+            if (record === undefined) return;
+            if (record) applyTaskRecord(record);
+            else socket.emitLocal('checklists:withdraw', { id });
+        },
+        [applyTaskRecord],
+    );
+
+    const createdTaskKind = (task: ChecklistTaskRecord): ChecklistKind | null => {
+        const me = userRef.current?.id;
+        const isDoer = task.doer_id === me;
+        if (task.repeating_id) return isDoer ? 'repeating' : null;
+        return isDoer ? 'unplanned' : task.assigner_id === me ? 'delegated' : null;
+    };
+
+    const placeCreatedTask = (task: ChecklistTaskRecord) => {
+        const me = userRef.current?.id;
+        const isDoer = task.doer_id === me;
+        const isAssigner = task.assigner_id === me;
+        const kind = createdTaskKind(task);
+        if (kind && (!task.completed_at || !task.verified_at)) listArrivals.current[kind]?.add(task.id);
+        if (task.completed_at && task.verified_at) return;
+        if (
+            !fetchedRef.current.unplanned &&
+            !fetchedRef.current.delegated &&
+            !fetchedRef.current.repeating &&
+            !searchResultsRef.current
+        )
+            return;
+        const isTempOf = (kind: ChecklistKind) => (t: { id: string; name: string; priority: string }) =>
+            pendingTempRef.current[kind].includes(t.id) && t.name.trim() === task.name && t.priority === task.priority;
+
+        if (task.repeating_id) {
+            if (!fetchedRef.current.repeating || !isDoer) return;
+            const repeatingTask: RepeatingTaskData = {
+                kind: 'repeating',
+                id: task.id,
+                repeating_id: task.repeating_id,
+                doer_id: task.doer_id,
+                name: task.name,
+                remarks: task.remarks,
+                priority: task.priority,
+                planned_at: task.planned_at,
+                completed_at: task.completed_at ?? null,
+                verified_at: task.verified_at ?? null,
+                frequency: (task.frequency ?? 'DAILY') as RepeatingTaskData['frequency'],
+            };
+            void updateList('repeating', (prev) => {
+                if (prev.some((t) => t.id === task.id)) return prev;
+                const temp = prev.find(
+                    (item) =>
+                        isTempOf('repeating')(item) &&
+                        item.planned_at.slice(0, 10) === task.planned_at.slice(0, 10) &&
+                        item.frequency === repeatingTask.frequency,
+                );
+                if (!temp) return [repeatingTask, ...prev];
+                return prev.map((t) => (t.id === temp.id ? repeatingTask : t));
+            });
+            return;
+        }
+
+        if (isDoer) {
+            const unplannedTask: UnplannedTaskData = {
+                kind: 'unplanned',
+                id: task.id,
+                name: task.name,
+                remarks: task.remarks,
+                priority: task.priority,
+                planned_at: task.planned_at,
+                completed_at: task.completed_at ?? null,
+                verified_at: task.verified_at ?? null,
+                assigner_id: task.assigner_id!,
+                doer_id: task.doer_id,
+            };
+            void updateList('unplanned', (prev) => {
+                if (prev.some((t) => t.id === task.id)) return prev;
+                const temp = prev.find((t) => isTempOf('unplanned')(t) && t.doer_id === task.doer_id);
+                if (!temp) return [unplannedTask, ...prev];
+                return prev.map((t) => (t.id === temp.id ? unplannedTask : t));
+            });
+
+            if (isAssigner) {
+                void updateList('delegated', (prev) => {
+                    const temp = prev.find((t) => isTempOf('delegated')(t) && t.doer_id === me);
+                    return temp ? prev.filter((t) => t.id !== temp.id) : prev;
+                });
+            }
+        }
+
+        if (isAssigner && !isDoer) {
+            const delegatedTask: DelegatedTaskData = {
+                kind: 'delegated',
+                id: task.id,
+                name: task.name,
+                remarks: task.remarks,
+                priority: task.priority,
+                planned_at: task.planned_at,
+                completed_at: task.completed_at ?? null,
+                verified_at: task.verified_at ?? null,
+                doer_id: task.doer_id,
+            };
+            void updateList('delegated', (prev) => {
+                if (prev.some((t) => t.id === task.id)) return prev;
+                const temp = prev.find((t) => isTempOf('delegated')(t) && t.doer_id === task.doer_id);
+                if (!temp) return [delegatedTask, ...prev];
+                return prev.map((t) => (t.id === temp.id ? delegatedTask : t));
+            });
+        }
     };
 
     const applyRepeatingRemarks = (repeatingId: string, remarks: string | null) => {
@@ -275,114 +432,30 @@ export function useChecklistLayoutViewModel() {
         );
     };
 
+    const applyBlueprintResult = (repeatingId: string) => (rule: BlueprintRecord | null | undefined) => {
+        if (rule === undefined) return;
+        if (rule) {
+            const remarks = rule.remarks ?? null;
+            applyRepeatingRemarks(repeatingId, remarks);
+            remarksDialog.update((draft) => syncRemarksDraft(draft, repeatingId, remarks, 'repeating'));
+            return;
+        }
+        socket.emitLocal('checklists:discontinue', { id: repeatingId });
+        const ownerId = employeeIdRef.current;
+        if (ownerId)
+            void updateChecklistBlueprints(ownerId, (rules) => rules.filter((item) => item.id !== repeatingId));
+    };
+
     useSocketEvents(
         {
             'checklists:create': ({ task }) => {
-                const me = userRef.current?.id;
-                const isDoer = task.doer_id === me;
-                const isAssigner = task.assigner_id === me;
-                const kind = task.repeating_id
-                    ? isDoer
-                        ? 'repeating'
-                        : null
-                    : isDoer
-                      ? 'unplanned'
-                      : isAssigner
-                        ? 'delegated'
-                        : null;
+                const kind = createdTaskKind(task);
                 if (kind) {
-                    if (!task.completed_at || !task.verified_at) listArrivals.current[kind]?.add(task.id);
                     void refreshAssignedTask(kind, task.id).catch((error) =>
                         enqueue({ message: failureMessage(error, 'Failed to update checklist search') }),
                     );
                 }
-                if (task.completed_at && task.verified_at) return;
-                if (
-                    !fetchedRef.current.unplanned &&
-                    !fetchedRef.current.delegated &&
-                    !fetchedRef.current.repeating &&
-                    !searchResultsRef.current
-                )
-                    return;
-                const isTempOf = (kind: ChecklistKind) => (t: { id: string; name: string; priority: string }) =>
-                    pendingTempRef.current[kind].includes(t.id) && t.name === task.name && t.priority === task.priority;
-
-                if (task.repeating_id) {
-                    if (!fetchedRef.current.repeating || !isDoer) return;
-                    const repeatingTask: RepeatingTaskData = {
-                        kind: 'repeating',
-                        id: task.id,
-                        repeating_id: task.repeating_id,
-                        doer_id: task.doer_id,
-                        name: task.name,
-                        remarks: task.remarks,
-                        priority: task.priority,
-                        planned_at: task.planned_at,
-                        completed_at: task.completed_at ?? null,
-                        verified_at: task.verified_at ?? null,
-                        frequency: (task.frequency ?? 'DAILY') as RepeatingTaskData['frequency'],
-                    };
-                    void updateList('repeating', (prev) => {
-                        if (prev.some((t) => t.id === task.id)) return prev;
-                        const temp = prev.find(
-                            (item) =>
-                                isTempOf('repeating')(item) &&
-                                item.planned_at.slice(0, 10) === task.planned_at.slice(0, 10) &&
-                                item.frequency === repeatingTask.frequency,
-                        );
-                        if (!temp) return [repeatingTask, ...prev];
-                        return prev.map((t) => (t.id === temp.id ? repeatingTask : t));
-                    });
-                    return;
-                }
-
-                if (isDoer) {
-                    const unplannedTask: UnplannedTaskData = {
-                        kind: 'unplanned',
-                        id: task.id,
-                        name: task.name,
-                        remarks: task.remarks,
-                        priority: task.priority,
-                        planned_at: task.planned_at,
-                        completed_at: task.completed_at ?? null,
-                        verified_at: task.verified_at ?? null,
-                        assigner_id: task.assigner_id!,
-                        doer_id: task.doer_id,
-                    };
-                    void updateList('unplanned', (prev) => {
-                        if (prev.some((t) => t.id === task.id)) return prev;
-                        const temp = prev.find(isTempOf('unplanned'));
-                        if (!temp) return [unplannedTask, ...prev];
-                        return prev.map((t) => (t.id === temp.id ? unplannedTask : t));
-                    });
-
-                    if (isAssigner) {
-                        void updateList('delegated', (prev) => {
-                            const temp = prev.find((t) => isTempOf('delegated')(t) && t.doer_id === me);
-                            return temp ? prev.filter((t) => t.id !== temp.id) : prev;
-                        });
-                    }
-                }
-
-                if (isAssigner && !isDoer) {
-                    const delegatedTask: DelegatedTaskData = {
-                        kind: 'delegated',
-                        id: task.id,
-                        name: task.name,
-                        remarks: task.remarks,
-                        priority: task.priority,
-                        planned_at: task.planned_at,
-                        completed_at: task.completed_at ?? null,
-                        verified_at: task.verified_at ?? null,
-                        doer_id: task.doer_id,
-                    };
-                    void updateList('delegated', (prev) => {
-                        if (prev.some((t) => t.id === task.id)) return prev;
-                        const temp = prev.find((t) => isTempOf('delegated')(t) && t.doer_id === task.doer_id);
-                        if (!temp) return [delegatedTask, ...prev];
-                        return prev.map((t) => (t.id === temp.id ? delegatedTask : t));
-                    });
-                }
+                placeCreatedTask(task);
             },
 
             'checklists:complete': ({ id, isSelf, completed_at }) => {
@@ -448,7 +521,7 @@ export function useChecklistLayoutViewModel() {
             },
             'checklists:repeating:remarks': ({ repeating_id, remarks }) => {
                 applyRepeatingRemarks(repeating_id, remarks);
-                setRemarksDraft((draft) => syncRemarksDraft(draft, repeating_id, remarks, 'repeating'));
+                remarksDialog.update((draft) => syncRemarksDraft(draft, repeating_id, remarks, 'repeating'));
                 refreshActiveSearch();
             },
 
@@ -516,7 +589,7 @@ export function useChecklistLayoutViewModel() {
 
     useEffect(() => {
         if (!employeeId) return;
-        const reconcileChecklist = ({ endpoint, params, status, optimisticIds }: OperationReconciliation) => {
+        const reconcileChecklist = ({ endpoint, params, status, optimisticIds, data }: OperationReconciliation) => {
             const id = params?.id;
             if (optimisticIds?.length) {
                 const ids = new Set(optimisticIds);
@@ -532,6 +605,16 @@ export function useChecklistLayoutViewModel() {
             if (id && endpoint === ApiEndpoint.checklist.discontinue && status === 204) {
                 socket.emitLocal('checklists:discontinue', { id });
                 return;
+            }
+            if (id && TASK_WRITE_ENDPOINTS.has(endpoint)) {
+                if (status === 404) {
+                    socket.emitLocal('checklists:withdraw', { id });
+                    return;
+                }
+                if (status === 409 && isTaskRecord(data)) {
+                    applyTaskRecord(data);
+                    return;
+                }
             }
 
             const ownerId = employeeIdRef.current;
@@ -567,7 +650,7 @@ export function useChecklistLayoutViewModel() {
             });
         };
         return operationQueue.onReconciliation(reconcileChecklist, ({ endpoint }) => endpoint.startsWith('checklist.'));
-    }, [employeeId, canWrite, enqueue, loadList, updateList, refreshActiveSearch]);
+    }, [employeeId, canWrite, enqueue, loadList, updateList, refreshActiveSearch, applyTaskRecord]);
 
     const loadMore = useCallback(
         async (kind: ChecklistKind) => {
@@ -580,7 +663,7 @@ export function useChecklistLayoutViewModel() {
 
     const { closedDates, leaveDates } = useCalendarContext();
 
-    const handleConfirm = (payload: TaskData) => {
+    const handleConfirm = (payload: TaskData, instance: ChecklistTaskDialogInstance, close: () => void) => {
         const tabKind = activeTabConfig.kind;
 
         const pairs = payload.tasks.flatMap((task) =>
@@ -681,39 +764,25 @@ export function useChecklistLayoutViewModel() {
         };
 
         addPending(tempIds);
-        setDialogOpen(false);
-        setDialogInitialData(null);
+        close();
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: `${occurrences.length > 1 || pairs.length > 1 ? 'Tasks' : 'Task'} will be created`,
-            undo: true,
-            onCommit: () => {
-                return ChecklistService.create(requests, tempIds)
-                    .then((outcome) => {
-                        if (outcome === 'reconciled') return;
-                        if (reportedPastDate || tabKind === 'repeating') removeTemps();
-                        if (tabKind === 'repeating') void loadList('repeating', 1, false);
-                    })
-                    .catch((err) => {
-                        removeTemps();
-                        dialogServerErrors.captureFailure(err);
-                        enqueue({
-                            message: failureMessage(err, 'Failed to create tasks'),
-                            immediate: true,
-                        });
-                        throw err;
-                    })
-                    .finally(() => removePending(tempIds));
-            },
-            onUndo: () => {
-                removePending(tempIds);
+            failure: 'Failed to create tasks',
+            commit: () => ChecklistService.create(requests, tempIds),
+            onSuccess: (created) => {
+                if (created === undefined) return;
+                created?.forEach(placeCreatedTask);
                 removeTemps();
             },
-            restore: () => {
-                setDialogInitialData(payload);
-                dialogServerErrors.restore();
-                setDialogOpen(true);
-            },
+            revert: removeTemps,
+            settle: () => removePending(tempIds),
+            reopen: (error) =>
+                taskDialog.open({
+                    typeId: instance.typeId,
+                    initialData: payload,
+                    serverErrors: serverFieldErrorsOf(error),
+                }),
         });
     };
 
@@ -758,26 +827,19 @@ export function useChecklistLayoutViewModel() {
             disable(id);
             const tabKind = activeTabConfig.kind;
             const snapshot = snapshotTask(id);
-            const undo = () => {
-                restoreTasks([snapshot]);
-                enable(id);
-            };
+            const revert = () => restoreTasks([snapshot]);
+            const settle = () => enable(id);
 
             if (tabKind === 'delegated') {
                 const willVerify = snapshot.delegated?.completed_at != null;
                 socket.emitLocal('checklists:verify', { id });
-                enqueue({
+                enqueueUndoable(enqueue, {
                     message: willVerify ? 'Task will be verified' : 'Task will be completed',
-                    undo: true,
-                    onCommit: () =>
-                        ChecklistService.verify(id).then(
-                            () => enable(id),
-                            (err) => {
-                                undo();
-                                enqueue({ message: failureMessage(err, 'Failed to verify task'), immediate: true });
-                            },
-                        ),
-                    onUndo: undo,
+                    failure: 'Failed to verify task',
+                    commit: () => ChecklistService.verify(id),
+                    onSuccess: applyTaskResult(id),
+                    revert,
+                    settle,
                 });
                 return;
             }
@@ -789,64 +851,50 @@ export function useChecklistLayoutViewModel() {
                     tabKind === 'repeating' ||
                     (unplannedTask?.kind === 'unplanned' && unplannedTask.assigner_id === user?.id),
             });
-            enqueue({
+            enqueueUndoable(enqueue, {
                 message: 'Task will be completed',
-                undo: true,
-                onCommit: () =>
-                    ChecklistService.complete(id).then(
-                        () => enable(id),
-                        (err) => {
-                            undo();
-                            enqueue({ message: failureMessage(err, 'Failed to complete task'), immediate: true });
-                        },
-                    ),
-                onUndo: undo,
+                failure: 'Failed to complete task',
+                commit: () => ChecklistService.complete(id),
+                onSuccess: applyTaskResult(id),
+                revert,
+                settle,
             });
         },
-        [disable, enable, activeTabConfig, user, enqueue, restoreTasks, snapshotTask],
+        [disable, enable, activeTabConfig, user, enqueue, restoreTasks, snapshotTask, applyTaskResult],
     );
 
     const discontinueRepeating = useCallback(
-        (id: string, onRestore?: () => void) => {
+        (id: string) => {
             const taskIds = new Set(
                 [...repeatingRef.current, ...(searchResultsRef.current?.repeating.tasks ?? [])]
                     .filter((task) => task.kind === 'repeating' && task.repeating_id === id)
                     .map((task) => task.id),
             );
             const snapshots = [...taskIds].map(snapshotTask);
-            const undo = () => {
-                restoreTasks(snapshots);
-                onRestore?.();
-            };
+            discontinuingRules.add(id);
             socket.emitLocal('checklists:discontinue', { id, optimistic: true });
-            enqueue({
+            enqueueUndoable(enqueue, {
                 message: 'Task will be discontinued',
-                undo: true,
-                onCommit: () => {
-                    return ChecklistService.discontinue(id).catch((err) => {
-                        undo();
-                        enqueue({ message: failureMessage(err, 'Failed to discontinue task'), immediate: true });
-                    });
+                failure: 'Failed to discontinue task',
+                commit: () => ChecklistService.discontinue(id),
+                revert: () => {
+                    restoreTasks(snapshots);
+                    discontinuingRules.remove(id);
                 },
-                onUndo: undo,
             });
         },
-        [enqueue, restoreTasks, snapshotTask],
+        [enqueue, restoreTasks, snapshotTask, discontinuingRules],
     );
 
     const handleMenuAction = (payload: MenuActionPayload) => {
         const snapshot = snapshotTask(payload.id);
         if (payload.type === 'withdraw') {
             socket.emitLocal('checklists:withdraw', { id: payload.id });
-            enqueue({
+            enqueueUndoable(enqueue, {
                 message: 'Task will be withdrawn',
-                undo: true,
-                onCommit: () =>
-                    ChecklistService.withdraw(payload.id).catch((error) => {
-                        restoreTasks([snapshot]);
-                        enqueue({ message: failureMessage(error, 'Failed to withdraw task'), immediate: true });
-                    }),
-                onUndo: () => restoreTasks([snapshot]),
+                failure: 'Failed to withdraw task',
+                commit: () => ChecklistService.withdraw(payload.id),
+                revert: () => restoreTasks([snapshot]),
             });
             return;
         }
@@ -858,11 +906,14 @@ export function useChecklistLayoutViewModel() {
             snapshot.searched.unplanned ??
             snapshot.searched.delegated ??
             snapshot.searched.repeating;
-        if (task && !task.id.startsWith('temp_'))
-            setRemarksDraft({ key: ++remarksDialogKey.current, task, type: payload.type });
+        if (task && !task.id.startsWith('temp_')) remarksDialog.open({ task, type: payload.type });
     };
 
-    const saveRemarks = (draft: ChecklistRemarksDraft, values: NonNullable<ChecklistRemarksDraft['values']>) => {
+    const saveRemarks = (
+        draft: ChecklistRemarksDraft,
+        values: NonNullable<ChecklistRemarksDraft['values']>,
+        close: () => void,
+    ) => {
         const {
             type,
             task: { id },
@@ -881,16 +932,8 @@ export function useChecklistLayoutViewModel() {
             enable(id);
             if (repeatingId) disabledBlueprints.remove(repeatingId);
         };
-        const undo = () => {
-            if (repeatingId) applyRepeatingRemarks(repeatingId, draft.task.remarks ?? null);
-            else restoreTasks([snapshot]);
-            unlock();
-        };
         const send = {
-            remarks: () =>
-                repeatingId
-                    ? ChecklistService.updateRepeatingRemarks(repeatingId, remarks)
-                    : ChecklistService.updateRemarks(id, remarks),
+            remarks: () => ChecklistService.updateRemarks(id, remarks),
             postpone: () => ChecklistService.postpone(id, values.date!, changedRemarks ? remarks : undefined),
             revision: () => ChecklistService.revision(id, changedRemarks ? remarks : undefined),
         };
@@ -899,29 +942,32 @@ export function useChecklistLayoutViewModel() {
             postpone: ['Task will be postponed', 'Failed to postpone task'],
             revision: ['Revision will be requested', 'Failed to request revision'],
         } as const;
+        const action = {
+            message: messages[type][0],
+            failure: messages[type][1],
+            settle: unlock,
+            reopen: () => remarksDialog.open({ ...draft, values }),
+        };
 
-        setRemarksDraft(null);
+        close();
         disable(id);
         if (repeatingId) {
             disabledBlueprints.add(repeatingId);
             applyRepeatingRemarks(repeatingId, remarks);
-        } else applyTaskChanges(id, changes, false);
-        enqueue({
-            message: messages[type][0],
-            undo: true,
-            onCommit: async () => {
-                try {
-                    await send[type]();
-                } catch (error) {
-                    undo();
-                    enqueue({ message: failureMessage(error, messages[type][1]), immediate: true });
-                    throw error;
-                } finally {
-                    unlock();
-                }
-            },
-            onUndo: undo,
-            restore: () => setRemarksDraft({ ...draft, key: ++remarksDialogKey.current, values }),
+            enqueueUndoable(enqueue, {
+                ...action,
+                commit: () => ChecklistService.updateRepeatingRemarks(repeatingId, remarks),
+                onSuccess: applyBlueprintResult(repeatingId),
+                revert: () => applyRepeatingRemarks(repeatingId, draft.task.remarks ?? null),
+            });
+            return;
+        }
+        applyTaskChanges(id, changes, false);
+        enqueueUndoable(enqueue, {
+            ...action,
+            commit: send[type],
+            onSuccess: applyTaskResult(id),
+            revert: () => restoreTasks([snapshot]),
         });
     };
 
@@ -1020,11 +1066,11 @@ export function useChecklistLayoutViewModel() {
                     t.id === 'REPEATING'
                         ? () => {
                               setTab('REPEATING');
-                              setBlueprintOpen(true);
+                              blueprintDialog.open(true);
                           }
                         : undefined,
             })),
-        [visibleTabs, searchResults, unplanned, repeating, delegated, setTab, setBlueprintOpen],
+        [visibleTabs, searchResults, unplanned, repeating, delegated, setTab, blueprintDialog],
     );
 
     const createTaskLabel = `Create ${activeTabConfig.label.toLowerCase()} task`;
@@ -1048,21 +1094,14 @@ export function useChecklistLayoutViewModel() {
         tabsWithBadges,
         createTaskLabel,
         dialogTypeId,
-        dialogOpen,
-        setDialogOpen,
-        dialogInitialData,
-        setDialogInitialData,
-        dialogServerErrors: dialogServerErrors.serverErrors,
-        clearDialogServerErrors: dialogServerErrors.clear,
-        blueprintOpen,
-        setBlueprintOpen,
+        taskDialog,
+        blueprintDialog,
         handleConfirm,
         handleCheck,
         handleMenuAction,
-        remarksDraft: frozenRemarksDraft,
-        remarksDialogOpen: remarksDraft !== null,
-        closeRemarksDialog: () => setRemarksDraft(null),
+        remarksDialog,
         saveRemarks,
         discontinueRepeating,
+        discontinuingRuleIds: discontinuingRules.ids,
     };
 }

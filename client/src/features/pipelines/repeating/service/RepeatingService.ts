@@ -1,5 +1,4 @@
-import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
-import { pipelineMutation } from 'features/pipelines/shared/service/PipelineService';
+import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
 import socket from 'services/socketClient';
 import type { SocketChainlistTimelineRow } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
@@ -57,23 +56,32 @@ export const RepeatingService = {
         return res.data.limit_reached;
     },
 
-    async create(payload: RepeatingCreatePayload): Promise<PipelineRepeatingData> {
-        const res = await pipelineMutation<RepeatingCreateResponse>(ApiEndpoint.pipeline.createRepeating, {
+    async create(
+        payload: RepeatingCreatePayload,
+        optimisticIds: string[],
+    ): Promise<PipelineRepeatingData | null | undefined> {
+        const res = await apiCall<RepeatingCreateResponse>(ApiEndpoint.pipeline.createRepeating, {
             body: payload,
             queueOnOffline: true,
+            optimisticIds,
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to create repeating chaintask');
-        [...res.data.rowEvents, ...res.data.newRowEvents].forEach(({ project_id, blueprint_id, row }) =>
+        const result = writeResult(res, 'Failed to create repeating chaintask');
+        if (!result) return result;
+        [...result.rowEvents, ...result.newRowEvents].forEach(({ project_id, blueprint_id, row }) =>
             socket.emitLocal('chainlists:timeline:row:create', {
                 project_id,
                 blueprint_id,
                 row: row as unknown as SocketChainlistTimelineRow,
             }),
         );
-        return res.data.repeating;
+        return result.repeating;
     },
 
-    async discontinue(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.pipeline.discontinueRepeating, undefined, { id });
+    async discontinue(id: string): Promise<null | undefined> {
+        const res = await apiCall(ApiEndpoint.pipeline.discontinueRepeating, {
+            params: { id },
+            queueOnOffline: true,
+        });
+        return writeResult(res, 'Failed to discontinue repeating chaintask') === undefined ? undefined : null;
     },
 };

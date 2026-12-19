@@ -84,7 +84,7 @@ export const createDiscredits = async (items: Omit<CreateItem, 'deductor_id'>[],
 export const modifyDiscredit = async (id: string, input: ModifyBody) => {
     const discredit = await updateDiscreditRow(id, input).catch((error: unknown) => {
         if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2025') {
-            throw err('Discredit no longer exists.', 409);
+            throw err('Discredit no longer exists.', 404);
         }
         throw error;
     });

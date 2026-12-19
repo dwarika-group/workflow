@@ -12,6 +12,9 @@ export interface EnqueueOptions {
     immediate?: boolean;
     enqueuedAt?: number;
     ignoreDeviceActivity?: boolean;
+    global?: boolean;
+    replaceKey?: string;
+    onLeave?: () => void;
 }
 
 export type InternalItem = QueueItem & {
@@ -19,6 +22,8 @@ export type InternalItem = QueueItem & {
     commitOnDismiss?: boolean;
     onUndo?: () => void;
     restore?: () => void;
+    replaceKey?: string;
+    onLeave?: () => void;
     module?: ModuleId;
     fixedStart?: boolean;
     elapsedMs?: number;

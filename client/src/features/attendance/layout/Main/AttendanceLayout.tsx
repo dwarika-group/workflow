@@ -9,7 +9,7 @@ import { AttendanceItemRecord } from 'features/attendance/records/record';
 import { DeviceItemRecord } from 'features/attendance/devices/record/Device';
 import { getResponsiveGridColumns } from 'layouts/grid.model';
 import { PageLayout } from 'layouts/PageLayout';
-import { AttendanceAveragesCard, ConfirmDialog, ContentDialog } from 'components';
+import { AttendanceAveragesCard, ConfirmDialog, ContentDialog, DialogInstances } from 'components';
 import { FilterDialog } from 'features/attendance/records/dialog/Filter';
 import { DeviceDialog } from 'features/attendance/devices/dialog/Device';
 import { DeviceEmployeesDialog } from 'features/attendance/devices/dialog/DeviceEmployees';
@@ -29,8 +29,7 @@ export default function AttendanceLayout() {
         hasWriteAccess,
         placeholder,
         reportDeviceOptions,
-        filterOpen,
-        setFilterOpen,
+        filterDialog,
         handleApply,
         filterEmployee,
         filterDevice,
@@ -64,20 +63,14 @@ export default function AttendanceLayout() {
         logContent,
         logDone,
         logEndRef,
-        leaveDialogOpen,
-        setLeaveDialogOpen,
-        leaveModifyId,
-        setLeaveModifyId,
-        leaveDialogInitialData,
-        setLeaveDialogInitialData,
-        leaveForceEnable,
-        setLeaveForceEnable,
+        leaveDialog,
+        leaveDialogDataOf,
+        openCreateLeave,
+        handleSaveLeave,
         leaveDialogEmployees,
         leaves,
         closedWeekdays,
         closedDates,
-        handleAddLeave,
-        handleUpdateLeave,
         handleModifyLeave,
         handleRemoveLeave,
         pendingLeaveAddIds,
@@ -118,14 +111,9 @@ export default function AttendanceLayout() {
                 tooltip: `Create ${tab === 'RECORDS' ? 'report' : tab === 'LEAVES' ? 'leave' : 'device'}`,
                 onClick:
                     tab === 'RECORDS'
-                        ? () => setFilterOpen(true)
+                        ? () => filterDialog.open(null)
                         : tab === 'LEAVES'
-                          ? () => {
-                                setLeaveModifyId(null);
-                                setLeaveDialogInitialData(undefined);
-                                setLeaveDialogOpen(true);
-                                setLeaveForceEnable(false);
-                            }
+                          ? openCreateLeave
                           : handleCreateDevice,
             }}
             nav={{ tabs, value: tab, onChange: setTab }}
@@ -192,36 +180,43 @@ export default function AttendanceLayout() {
                             </Box>
                         </ContentDialog>
                     </DialogItemScope>
-                    <FilterDialog
-                        isOpen={filterOpen}
-                        initial={{ employee: filterEmployee, device: filterDevice, month, year }}
-                        canChangeEmployee={canWrite && !writeLocked}
-                        employeeOptions={hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : []}
-                        deviceOptions={reportDeviceOptions}
-                        onApply={handleApply}
-                        onCancel={() => setFilterOpen(false)}
-                    />
-                    <DialogItemScope present={!leaveModifyId || filteredLeaves.some(({ id }) => id === leaveModifyId)}>
-                        <LeaveDialog
-                            isOpen={leaveDialogOpen}
-                            title={leaveModifyId ? 'Modify leave' : undefined}
-                            employees={leaveDialogEmployees}
-                            existingLeaves={leaves}
-                            initialData={leaveDialogInitialData}
-                            singleRow={leaveModifyId !== null}
-                            forceEnable={leaveForceEnable}
-                            lockEmployee
-                            defaultEmployeeId={selfEmployee?.id}
-                            closedWeekdays={closedWeekdays}
-                            closedDates={closedDates}
-                            onAdd={leaveModifyId ? handleUpdateLeave : handleAddLeave}
-                            onCancel={() => {
-                                setLeaveModifyId(null);
-                                setLeaveDialogInitialData(undefined);
-                                setLeaveDialogOpen(false);
-                            }}
-                        />
-                    </DialogItemScope>
+                    <DialogInstances of={filterDialog}>
+                        {(_, { isOpen, close }) => (
+                            <FilterDialog
+                                isOpen={isOpen}
+                                initial={{ employee: filterEmployee, device: filterDevice, month, year }}
+                                canChangeEmployee={canWrite && !writeLocked}
+                                employeeOptions={hasWriteAccess ? activeEmployees : selfEmployee ? [selfEmployee] : []}
+                                deviceOptions={reportDeviceOptions}
+                                onApply={(values) => handleApply(values, close)}
+                                onCancel={close}
+                            />
+                        )}
+                    </DialogInstances>
+                    <DialogInstances of={leaveDialog} live={leaveDialogDataOf}>
+                        {(instance, { isOpen, close, live }) => (
+                            <DialogItemScope
+                                present={!instance.modifyId || filteredLeaves.some(({ id }) => id === instance.modifyId)}
+                            >
+                                <LeaveDialog
+                                    isOpen={isOpen}
+                                    title={instance.modifyId ? 'Modify leave' : undefined}
+                                    employees={leaveDialogEmployees}
+                                    existingLeaves={leaves}
+                                    initialData={live}
+                                    singleRow={instance.modifyId !== null}
+                                    forceEnable={instance.forceEnable}
+                                    lockEmployee
+                                    defaultEmployeeId={selfEmployee?.id}
+                                    closedWeekdays={closedWeekdays}
+                                    closedDates={closedDates}
+                                    serverFieldErrors={instance.serverErrors}
+                                    onAdd={(entries) => handleSaveLeave(entries, instance, close)}
+                                    onCancel={close}
+                                />
+                            </DialogItemScope>
+                        )}
+                    </DialogInstances>
                     <DialogItemScope present={hasDialogItem(displayDevices, dialogDeviceIds.employees)}>
                         <DeviceEmployeesDialog
                             isOpen={hasWriteAccess && employeesDialogOpen}

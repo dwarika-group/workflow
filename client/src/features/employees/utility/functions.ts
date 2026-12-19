@@ -34,7 +34,8 @@ export function fromFormData(data: EmployeeFormData, id: string): Employee {
     };
 }
 
-export function matchNewRecordIds(submitted: RecordEntry[], saved: RecordEntry[]): Map<number, string> {
+export function matchSavedRecordIds(submitted: RecordEntry[], saved: RecordEntry[]): Map<number, string> {
+    const savedIds = new Set(saved.map((d) => d.id));
     const existingIds = new Set(submitted.filter((d) => d.id).map((d) => d.id));
     const newSavedDocs = saved.filter((d) => d.id && !existingIds.has(d.id));
     const pendingIndexes = submitted
@@ -42,6 +43,9 @@ export function matchNewRecordIds(submitted: RecordEntry[], saved: RecordEntry[]
         .filter(({ d }) => !d.id && d.name.trim().length > 0);
 
     const map = new Map<number, string>();
+    submitted.forEach((d, index) => {
+        if (d.id && savedIds.has(d.id)) map.set(index, d.id);
+    });
     pendingIndexes.forEach(({ index }, position) => {
         const doc = newSavedDocs[position];
         if (doc?.id) map.set(index, doc.id);

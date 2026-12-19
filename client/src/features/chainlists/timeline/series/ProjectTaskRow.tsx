@@ -10,6 +10,7 @@ import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
 import { APP_SPACING } from 'config/theme';
 import { TooltipButton } from 'components';
 import { PlainTextEditor, usePlainTextEditor } from 'components/PlainTextEditor';
+import { useRemarksDraft } from 'features/chainlists/shared/utility/remarksDrafts';
 import { OptionPicker } from 'components';
 import { DoerChoiceControls } from 'features/chainlists/shared/series/DoerChoiceControls';
 import { useTaskAttachmentsViewModel } from './TaskAttachments.viewmodel';
@@ -420,6 +421,7 @@ const NormalCard = memo(function NormalCard({
         },
         maxLength: REMARKS_MAX_LENGTH,
     });
+    useRemarksDraft(point.id, remarksEditor.restoreDraft);
     const { remarksScrollRef } = useRemarksScroll();
 
     return (

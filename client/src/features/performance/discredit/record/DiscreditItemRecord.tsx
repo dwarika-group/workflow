@@ -1,6 +1,6 @@
 import { OptionMenu } from 'components';
 import { VirtualizedGrid } from 'layouts';
-import { ConfirmDialog } from 'components';
+import { ConfirmDialog, DialogInstances } from 'components';
 import { DiscreditItem } from 'features/performance/discredit/series';
 import { DISCREDIT_ITEM_GRID_MIN } from './DiscreditItemRecord.model';
 import type { DiscreditItemRecordProps } from './DiscreditItemRecord.types';
@@ -16,23 +16,27 @@ export function DiscreditItemRecord({
     hasNextPage,
     onReachedEnd,
 }: DiscreditItemRecordProps) {
-    const { menu, setAnchor, withdrawTarget, setWithdrawTarget, menuItems, handleMenuOpen, handleMenuClick } =
+    const { menu, setAnchor, withdrawConfirm, menuItems, handleMenuOpen, handleMenuClick } =
         useDiscreditItemRecordViewModel(canWrite, pendingAddIds, onEdit);
 
     if (discredits.length === 0) return null;
 
     return (
         <>
-            <ConfirmDialog
-                isOpen={withdrawTarget !== null && !pendingAddIds.has(withdrawTarget)}
-                itemPresent={discredits.some(({ id }) => id === withdrawTarget)}
-                description="Do you really want to withdraw this discredit?"
-                onCancel={() => setWithdrawTarget(null)}
-                onConfirm={() => {
-                    if (withdrawTarget && !pendingAddIds.has(withdrawTarget)) onWithdraw(withdrawTarget);
-                    setWithdrawTarget(null);
-                }}
-            />
+            <DialogInstances of={withdrawConfirm}>
+                {(withdrawId, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen && !pendingAddIds.has(withdrawId)}
+                        itemPresent={discredits.some(({ id }) => id === withdrawId)}
+                        description="Do you really want to withdraw this discredit?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            if (!pendingAddIds.has(withdrawId)) onWithdraw(withdrawId);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
             <OptionMenu
                 anchor={menu && !pendingAddIds.has(menu.id) ? menu.anchor : null}
                 setAnchor={setAnchor}

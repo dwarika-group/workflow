@@ -1,10 +1,10 @@
-import { PipelineConflict, pipelineMutation } from 'features/pipelines/shared/service/PipelineService';
-import { useEffect, useState } from 'react';
+import { PipelineService } from 'features/pipelines/shared/service/PipelineService';
+import { useEffect, useMemo, useState } from 'react';
+import { useDialog } from 'components';
 import { useAuthContext } from 'providers/AuthProvider';
-import { useToastContext } from 'providers/ToastProvider';
+import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useIdSet } from 'hooks/useIdSet';
 import { useSocketEvents } from 'hooks/useSocketEvents';
-import { ApiEndpoint, failureMessage, throwOnFailure } from 'services/apiClient';
 import { TIMELINE_ROWS_STORE } from 'features/chainlists/timeline/series/TimelineView.cache';
 import type { StoredTimelineRow } from 'features/chainlists/timeline/series/TimelineView.cache';
 import { readStoredList } from 'services/indexedDb';
@@ -14,78 +14,105 @@ import { socket } from 'services/socketClient';
 import type { PipelineProjectData, ProjectFormEntry } from 'features/pipelines/projects/series/ProjectItem.types';
 import { DEFAULT_FORM_SETTING, isFormSettingEdited } from './FormSettingsDialog.model';
 
+export interface FormSettingsInstance {
+    project: PipelineProjectData;
+    blueprintId: string;
+    frozenEntry: ProjectFormEntry;
+    restored: FormSettingDraft | null;
+}
+
+const serialKey = (projectId: string, blueprintId: string) => `${projectId}:${blueprintId}`;
+
 export function useProjectFormSettings(canWrite: boolean, writeLocked: boolean) {
-    const [project, setProject] = useState<PipelineProjectData | null>(null);
-    const projectId = project?.id ?? null;
     const { user } = useAuthContext();
     const ownerId = user?.id;
     const { enqueue } = useToastContext();
     const pending = useIdSet();
-    const [requestedOpen, setOpen] = useState(false);
-    const open = requestedOpen && canWrite;
+    const dialog = useDialog<FormSettingsInstance>();
     const canEdit = canWrite && !writeLocked;
-    const [blueprintId, setBlueprintId] = useState<string | null>(null);
-    const [restored, setRestored] = useState<FormSettingDraft | null>(null);
+    const [liveProjects, setLiveProjects] = useState<Record<string, PipelineProjectData>>({});
     const [serials, setSerials] = useState<Record<string, number>>({});
-    const [frozenEntry, setFrozenEntry] = useState<ProjectFormEntry | null>(null);
+    const openProjectIds = useMemo(
+        () =>
+            [...new Set(dialog.instances.filter((item) => item.isOpen).map((item) => item.data.project.id))].join(','),
+        [dialog.instances],
+    );
 
     useEffect(() => {
-        if (!open || !projectId || !ownerId) return;
+        if (!openProjectIds || !ownerId) return;
+        const ids = new Set(openProjectIds.split(','));
         let active = true;
         void readStoredList<StoredTimelineRow>(ownerId, TIMELINE_ROWS_STORE).then((rows) => {
             if (!active) return;
             const current: Record<string, number> = {};
             for (const { project_id, blueprint_id, row } of rows) {
-                if (project_id === projectId)
-                    current[blueprint_id] = Math.max(current[blueprint_id] ?? 0, row.serial_number);
+                if (!ids.has(project_id)) continue;
+                const key = serialKey(project_id, blueprint_id);
+                current[key] = Math.max(current[key] ?? 0, row.serial_number);
             }
             setSerials((previous) => {
-                for (const [id, serial] of Object.entries(previous)) current[id] = Math.max(current[id] ?? 0, serial);
-                return current;
+                const next = { ...previous };
+                for (const [key, serial] of Object.entries(current)) next[key] = Math.max(next[key] ?? 0, serial);
+                return next;
             });
         });
         return () => {
             active = false;
         };
-    }, [projectId, open, ownerId]);
+    }, [openProjectIds, ownerId]);
 
     useSocketEvents(
         {
             'pipelines:project:modify': ({ project: updated }) => {
-                if (updated.id !== projectId || !updated.forms) return;
-                setProject(updated);
-                if (blueprintId && !updated.forms.some((form) => form.blueprint_id === blueprintId)) setOpen(false);
+                const open = dialog.instances.filter((item) => item.data.project.id === updated.id);
+                if (!open.length || !updated.forms) return;
+                setLiveProjects((previous) => ({ ...previous, [updated.id]: updated }));
+                for (const item of open)
+                    if (!updated.forms.some((form) => form.blueprint_id === item.data.blueprintId))
+                        dialog.close(item.id);
             },
             'chainlists:timeline:row:create': (change) => {
-                if (change.project_id !== projectId) return;
+                const key = serialKey(change.project_id, change.blueprint_id);
                 setSerials((previous) => ({
                     ...previous,
-                    [change.blueprint_id]: Math.max(previous[change.blueprint_id] ?? 0, change.row.serial_number),
+                    [key]: Math.max(previous[key] ?? 0, change.row.serial_number),
                 }));
             },
             'pipelines:project:remove': ({ id }) => {
-                if (id === projectId) setOpen(false);
+                for (const item of dialog.instances) if (item.data.project.id === id) dialog.close(item.id);
             },
         },
-        [projectId, blueprintId],
+        [dialog],
     );
 
-    const entry = project?.forms?.find((form) => form.blueprint_id === blueprintId) ?? frozenEntry;
-    const baseline = entry?.setting ?? DEFAULT_FORM_SETTING;
+    const projectOf = (instance: FormSettingsInstance) => liveProjects[instance.project.id] ?? instance.project;
+    const entryOf = (instance: FormSettingsInstance) =>
+        projectOf(instance).forms?.find((form) => form.blueprint_id === instance.blueprintId) ?? instance.frozenEntry;
+    const baselineOf = (instance: FormSettingsInstance) => entryOf(instance).setting ?? DEFAULT_FORM_SETTING;
+    const nextSerialNumberOf = (instance: FormSettingsInstance) =>
+        Math.max(
+            entryOf(instance).start_number ?? 1,
+            (serials[serialKey(instance.project.id, instance.blueprintId)] ?? 0) + 1,
+        );
+
     const start = (record: PipelineProjectData, id: string) => {
         const form = record.forms?.find((item) => item.blueprint_id === id);
         if (!canEdit || !form) return;
-        setProject(record);
-        setFrozenEntry(form);
-        setBlueprintId(id);
-        setRestored(null);
-        setSerials({});
-        setOpen(true);
+        setLiveProjects((previous) => {
+            if (!(record.id in previous)) return previous;
+            const next = { ...previous };
+            delete next[record.id];
+            return next;
+        });
+        dialog.open({ project: record, blueprintId: id, frozenEntry: form, restored: null });
     };
-    const close = () => setOpen(false);
 
-    const save = (setting: FormSettingDraft) => {
-        if (!canEdit || !entry || !blueprintId || !projectId || !isFormSettingEdited(setting, baseline)) return;
+    const save = (setting: FormSettingDraft, instance: FormSettingsInstance, close: () => void) => {
+        const entry = entryOf(instance);
+        const baseline = baselineOf(instance);
+        const projectId = instance.project.id;
+        const { blueprintId } = instance;
+        if (!canEdit || !isFormSettingEdited(setting, baseline)) return;
         close();
         const { setting_password_protect_form: password, password_required, ...values } = setting;
         const clearPreview = pipelinePreviewStore.stage(ownerId, {
@@ -111,51 +138,27 @@ export function useProjectFormSettings(canWrite: boolean, writeLocked: boolean) 
                     ? undefined
                     : (setting.date_limit ?? null),
         };
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Form will be updated',
-            undo: true,
-            onCommit: async () => {
-                try {
-                    const result = await pipelineMutation<{ project: PipelineProjectData }>(
-                        ApiEndpoint.pipeline.projectFormSetting,
-                        {
-                            params: { projectId, blueprintId },
-                            body,
-                            queueOnOffline: typeof password !== 'string',
-                        },
-                    );
-                    if (!result.success || !result.data) throwOnFailure(result, 'Failed to update form settings');
-                    socket.emitLocal('pipelines:project:modify', { project: result.data!.project });
-                } catch (error) {
-                    if (error instanceof PipelineConflict) return;
-                    enqueue({ message: failureMessage(error, 'Failed to update form settings'), immediate: true });
-                    throw error;
-                } finally {
-                    clearPending();
-                }
+            failure: 'Failed to update form settings',
+            commit: () => PipelineService.updateProjectFormSetting(projectId, blueprintId, body),
+            onSuccess: (project) => {
+                if (project) socket.emitLocal('pipelines:project:modify', { project });
             },
-            onUndo: clearPending,
-            restore: () => {
-                setProject((current) => (current?.id === projectId ? current : project));
-                setFrozenEntry(entry);
-                setBlueprintId(blueprintId);
-                setRestored(setting);
-                setOpen(true);
-            },
+            settle: clearPending,
+            reopen: () =>
+                dialog.open({ ...instance, project: projectOf(instance), frozenEntry: entry, restored: setting }),
         });
     };
 
     return {
-        projectId,
+        dialog,
+        canWrite,
         pendingProjects: pending.ids,
-        open,
         start,
-        close,
         save,
-
-        entry,
-        restored,
-        baseline,
-        nextSerialNumber: Math.max(entry?.start_number ?? 1, (blueprintId ? (serials[blueprintId] ?? 0) : 0) + 1),
+        entryOf,
+        baselineOf,
+        nextSerialNumberOf,
     };
 }

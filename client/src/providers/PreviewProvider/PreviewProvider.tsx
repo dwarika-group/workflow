@@ -1,9 +1,10 @@
-import { createContext, useContext, useMemo, useState, lazy, Suspense } from 'react';
+import { createContext, useContext, useMemo, Suspense } from 'react';
+import { DialogInstances } from 'components/Dialog/DialogInstances';
 import type { ReactNode } from 'react';
 import { usePreviewViewModel } from './PreviewProvider.viewmodel';
+import PreviewInstance from './PreviewInstance';
 import type { PreviewActionsValue, PreviewContextValue } from './PreviewProvider.types';
 
-const PreviewDialog = lazy(() => import('components/Dialog/PreviewDialog').then((m) => ({ default: m.PreviewDialog })));
 
 const PreviewActionsContext = createContext<PreviewActionsValue | null>(null);
 const PreviewOpenContext = createContext(false);
@@ -21,48 +22,25 @@ export function usePreviewContext(): PreviewContextValue {
 }
 
 export function PreviewProvider({ children }: { children: ReactNode }) {
-    const {
-        files,
-        isOpen,
-        confirmTarget,
-        canRemove,
-        removeDisabled,
-        open,
-        publish,
-        withdraw,
-        rekey,
-        close,
-        handleWheel,
-        requestRemove,
-        cancelRemove,
-        confirmRemove,
-        handleDownload,
-    } = usePreviewViewModel();
+    const { previewDialog, isOpen, viewerId, subscribe, open, publish, withdraw, rekey, close } = usePreviewViewModel();
     const actions = useMemo(() => ({ open, publish, withdraw, rekey, close }), [open, publish, withdraw, rekey, close]);
-
-    const [everOpened, setEverOpened] = useState(isOpen);
-    if (isOpen && !everOpened) setEverOpened(true);
 
     return (
         <PreviewActionsContext.Provider value={actions}>
             <PreviewOpenContext.Provider value={isOpen}>{children}</PreviewOpenContext.Provider>
-            {everOpened && (
-                <Suspense fallback={null}>
-                    <PreviewDialog
-                        isOpen={isOpen}
-                        files={files}
-                        canRemove={canRemove}
-                        removeDisabled={removeDisabled}
-                        confirmTarget={confirmTarget}
-                        onClose={close}
-                        onWheel={handleWheel}
-                        onRequestRemove={requestRemove}
-                        onCancelRemove={cancelRemove}
-                        onConfirmRemove={confirmRemove}
-                        onDownload={handleDownload}
-                    />
-                </Suspense>
-            )}
+            <DialogInstances of={previewDialog}>
+                {(data, { isOpen: instanceOpen, close: closeInstance }) => (
+                    <Suspense fallback={null}>
+                        <PreviewInstance
+                            data={data}
+                            isOpen={instanceOpen}
+                            close={closeInstance}
+                            viewerId={viewerId}
+                            subscribe={subscribe}
+                        />
+                    </Suspense>
+                )}
+            </DialogInstances>
         </PreviewActionsContext.Provider>
     );
 }

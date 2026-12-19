@@ -6,7 +6,12 @@ import type { OfficeItemRecordProps } from 'features/timetables/office/record/Of
 
 const access = vi.hoisted(() => ({ writeLocked: false }));
 
-vi.mock('components', () => ({ OptionMenu: () => null, formatShortDate: (date: string) => date }));
+vi.mock('components', () => ({
+    OptionMenu: () => null,
+    formatShortDate: (date: string) => date,
+    DialogInstances: () => null,
+    useDialog: () => ({ instances: [], open: () => '', close: () => {}, update: () => {} }),
+}));
 vi.mock('providers/AuthProvider', () => ({ useModuleMode: () => access }));
 vi.mock('providers/EmployeeProvider', () => ({ useEmployeeContext: () => ({ getEmployeeById: () => undefined }) }));
 vi.mock('features/timetables/shared/series/TimetableItem', () => ({

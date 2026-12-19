@@ -53,7 +53,7 @@ describe('discredit cache', () => {
         );
         expect(await withdrawDiscredit(created!.id)).toBeNull();
         await expect(modifyDiscredit(created!.id, { note: `${NOTE} late edit`, points: -1 })).rejects.toMatchObject({
-            code: 409,
+            code: 404,
         });
     });
 });

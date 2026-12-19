@@ -123,11 +123,11 @@ describe('past closure changes', () => {
         expectNoMutation();
     });
 
-    it('answers a missing record with a conflict on modify and a no-op on withdraw', async () => {
+    it('answers a missing record with not found on modify and a no-op on withdraw', async () => {
         mocks.findUnique.mockResolvedValue(null);
 
         await expect(service.modifyClosure('missing', body())).rejects.toMatchObject({
-            code: 409,
+            code: 404,
             message: 'Closure no longer exists.',
         });
         await expect(service.deleteClosure('missing')).resolves.toBe(false);

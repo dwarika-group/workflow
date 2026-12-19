@@ -28,3 +28,6 @@ export function useContentDialogServerErrors(): ContentDialogServerErrors {
 
     return { serverErrors, clear, captureFailure, restore };
 }
+
+export const serverFieldErrorsOf = (err: unknown): Record<string, string[]> | undefined =>
+    err instanceof ServerValidationError ? err.fieldErrors : undefined;

@@ -1,8 +1,11 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
 import { prisma } from 'config/database.config';
+import { redis } from 'config/cache.config';
+import { DELETION_JOBS, UPLOAD_HOLD_MS } from 'util/fileDeletionQueue.util';
+import { queueAvatarDeletion, saveEmployeeRecordFile, uploadAvatar } from 'modules/employees/employees.storage';
 import { iUpdate } from 'modules/employees/employees.validation';
 import type { UpdateBody } from 'modules/employees/employees.types';
 import {
@@ -212,5 +215,49 @@ describe('employee photo sync', () => {
     it('refuses a document upload without a record', async () => {
         const id = await createEmployee();
         await expect(uploadEmployeeRecordFile(id, 'document', pdfFile(), null)).rejects.toMatchObject({ code: 409 });
+    });
+
+    const later = <T>(ms: number, run: () => Promise<T>): Promise<T> => {
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + ms);
+        return run().finally(() => clock.mockRestore());
+    };
+    const stored = (id: string, folder: string, name: string) =>
+        fs.existsSync(path.join(EMPLOYEES_DIR, id, folder, name));
+
+    it('keeps saved uploads and deletes an upload whose save never finished after an hour', async () => {
+        const id = await createEmployee();
+        const photo = await uploadEmployeeRecordFile(id, 'photo', await photoFile(), null);
+        const { employee } = await updateEmployee(
+            id,
+            iUpdate.schema.parse({ records: [{ name: 'PAN Card', number: 'ABCDE1234F' }] }) as UpdateBody,
+            true,
+        );
+        const document = await uploadEmployeeRecordFile(id, 'document', pdfFile(), null, employee.records[0]!.id);
+        expect(await redis.hget(DELETION_JOBS, `employees/${id}/avatar/${photo.name}`)).toBeNull();
+        expect(await redis.hget(DELETION_JOBS, `employees/${id}/documents/${document.name}`)).toBeNull();
+
+        const unsavedDocument = await saveEmployeeRecordFile(pdfFile(), id);
+        const unsavedPhoto = await uploadAvatar(await photoFile(), id);
+        await later(UPLOAD_HOLD_MS - 1_000, drainFileDeletions);
+        expect(stored(id, 'documents', unsavedDocument)).toBe(true);
+        expect(stored(id, 'avatar', unsavedPhoto)).toBe(true);
+
+        await later(UPLOAD_HOLD_MS + 1_000, drainFileDeletions);
+        expect(stored(id, 'documents', unsavedDocument)).toBe(false);
+        expect(stored(id, 'avatar', unsavedPhoto)).toBe(false);
+        expect(stored(id, 'photo', unsavedPhoto)).toBe(false);
+        expect(stored(id, 'avatar', photo.name)).toBe(true);
+        expect(stored(id, 'photo', photo.name)).toBe(true);
+        expect(stored(id, 'documents', document.name)).toBe(true);
+    });
+
+    it('never deletes an employee file that is still in use', async () => {
+        const id = await createEmployee();
+        const { name } = await uploadEmployeeRecordFile(id, 'photo', await photoFile(), null);
+        await queueAvatarDeletion(id, name);
+        await drainFileDeletions();
+        expect(stored(id, 'avatar', name)).toBe(true);
+        expect(stored(id, 'photo', name)).toBe(true);
+        expect(await readAvatarName(id)).toBe(name);
     });
 });

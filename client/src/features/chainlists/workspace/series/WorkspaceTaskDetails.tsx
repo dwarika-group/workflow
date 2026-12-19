@@ -8,6 +8,7 @@ import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
 import RemoveIcon from '@mui/icons-material/DeleteTwoTone';
 import { TooltipButton, StepSummary } from 'components';
 import { PlainTextEditor, usePlainTextEditor } from 'components/PlainTextEditor';
+import { useRemarksDraft } from 'features/chainlists/shared/utility/remarksDrafts';
 import { OptionPicker } from 'components';
 import { spaceBetween, APP_SPACING } from 'config/theme';
 import { useTaskAttachmentsViewModel } from 'features/chainlists/timeline/series/TaskAttachments.viewmodel';
@@ -101,6 +102,7 @@ export default function WorkspaceTaskDetails({
         },
         maxLength: REMARKS_MAX_LENGTH,
     });
+    useRemarksDraft(task.id, stepRemarksEditor.restoreDraft);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
     const {

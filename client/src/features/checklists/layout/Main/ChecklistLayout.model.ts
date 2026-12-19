@@ -8,7 +8,7 @@ import type {
     TaskItemData,
     UnplannedTaskData,
 } from 'features/checklists/series/Main/ChecklistItem.types';
-import { jsonEqual, replaceByIdStable } from 'utils/pagination';
+import { jsonEqual, replaceByIdStable, restoreById } from 'utils/pagination';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { SearchResults } from './ChecklistLayout.types';
 
@@ -92,13 +92,6 @@ export interface ChecklistTaskSnapshot {
     searchTerm?: string;
     searched: SearchedTasks;
 }
-
-export const restoreById = <T extends { id: string }>(list: T[], original: T | undefined): T[] => {
-    if (!original) return list;
-    return list.some((item) => item.id === original.id)
-        ? list.map((item) => (item.id === original.id ? original : item))
-        : [original, ...list];
-};
 
 export const findSearchedTask = (results: SearchResults, id: string): SearchedTasks => ({
     unplanned: results.unplanned.tasks.find((task) => task.id === id),

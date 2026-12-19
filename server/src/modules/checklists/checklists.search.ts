@@ -1,17 +1,12 @@
 import { FREQUENCY_LABEL } from 'util/repeatDay';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { anySearchTermSql } from 'util/searchSql';
+import { anySearchTermSql, searchIndexedDateSql } from 'util/searchSql';
 import { TIMEZONE } from 'util/timezone.util';
 
 export type ChecklistSearchKind = 'unplanned' | 'repeating' | 'delegated';
 
 const priorities = ['HIGH', 'MEDIUM', 'LOW'] as const;
-
-const searchDate = (column: Prisma.Sql) =>
-    TIMEZONE === 'Asia/Kolkata'
-        ? Prisma.sql`checklist_search_date((${column} AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date)`
-        : Prisma.sql`checklist_search_date((${column} AT TIME ZONE 'UTC' AT TIME ZONE ${TIMEZONE})::date)`;
 
 const matchesTerm = (term: string, pattern: string, today: string, kind: ChecklistSearchKind) => {
     const matchingPriorities = priorities.filter((priority) => priority.toLowerCase().includes(term));
@@ -22,11 +17,7 @@ const matchesTerm = (term: string, pattern: string, today: string, kind: Checkli
         kind === 'delegated' ? Prisma.sql`task.verified_at IS NOT NULL` : Prisma.sql`task.completed_at IS NOT NULL`;
     return Prisma.sql`(
         lower(task.name) LIKE ${pattern}
-        OR checklist_search_date(task.planned_at) LIKE ${pattern}
-        OR lower(to_char(task.planned_at, 'Dy Mon FMDD, YYYY')) LIKE ${pattern}
-        OR to_char(task.planned_at, 'DD') = ${term}
-        OR to_char(task.planned_at, 'DD/MM/YYYY') = ${term}
-        OR task.planned_at::text = ${term}
+        OR ${searchIndexedDateSql(Prisma.sql`task.planned_at`, term, pattern)}
         OR lower(COALESCE(rule.remarks, task.remarks)) LIKE ${pattern}
         OR (CASE
             WHEN ${finished} THEN 'completed'
@@ -53,8 +44,8 @@ const matchesTerm = (term: string, pattern: string, today: string, kind: Checkli
                   )})`
                 : Prisma.empty
         }
-        OR ${searchDate(Prisma.sql`task.completed_at`)} LIKE ${pattern}
-        OR ${searchDate(Prisma.sql`task.verified_at`)} LIKE ${pattern}
+        OR ${searchIndexedDateSql(Prisma.sql`task.completed_at`, term, pattern, TIMEZONE)}
+        OR ${searchIndexedDateSql(Prisma.sql`task.verified_at`, term, pattern, TIMEZONE)}
         ${
             matchingPriorities.length
                 ? Prisma.sql`OR task.priority IN (${Prisma.join(matchingPriorities.map((priority) => Prisma.sql`${priority}::"ChecklistPriority"`))})`

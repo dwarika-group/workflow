@@ -24,7 +24,7 @@ const recorder = () => {
 
 const loadCookies = async (domain: string) => {
     vi.resetModules();
-    vi.stubEnv('COOKIE_DOMAIN', domain);
+    vi.stubEnv('CLIENT_DOMAIN', domain);
     return import('modules/authenticate/authenticate.cookies');
 };
 
@@ -38,7 +38,7 @@ describe('auth cookie scope', () => {
     });
 
     it('keeps the signin tokens on the API host and shares only the CSRF cookie', async () => {
-        const cookies = await loadCookies('.workflow.example.com');
+        const cookies = await loadCookies('workflow.example.com');
         const { res, calls } = recorder();
         cookies.setAccessCookie(res, 'access-token');
         cookies.setRefreshCookie(res, 'refresh-token');
@@ -81,7 +81,7 @@ describe('auth cookie scope', () => {
     );
 
     it('removes domain-wide signin cookies left by older versions', async () => {
-        const cookies = await loadCookies('.workflow.example.com');
+        const cookies = await loadCookies('workflow.example.com');
         const { res, calls } = recorder();
         cookies.setAccessCookie(res, 'access-token');
         cookies.setRefreshCookie(res, 'refresh-token');

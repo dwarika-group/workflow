@@ -1,6 +1,6 @@
 import { OptionMenu } from 'components';
 import { VirtualizedGrid } from 'layouts';
-import { ConfirmDialog } from 'components';
+import { ConfirmDialog, DialogInstances } from 'components';
 import { ChecklistItem } from 'features/checklists/series/Main';
 import type { ChecklistItemRecordProps, MenuActionPayload } from './ChecklistItemRecord.types';
 import { GRID_MIN } from './ChecklistItemRecord.model';
@@ -17,21 +17,24 @@ export default function ChecklistItemRecord({
     onCheckAction,
     onMenuAction,
 }: ChecklistItemRecordProps) {
-    const { pendingConfirm, setPendingConfirm, menu, setMenu, setAnchor, menuItems, handleMenuOpen } =
+    const { withdrawConfirm, menu, setMenu, setAnchor, menuItems, handleMenuOpen } =
         useChecklistItemRecordViewModel(items, currentUserId, pendingAddIds);
     return (
         <>
-            <ConfirmDialog
-                isOpen={pendingConfirm !== null}
-                itemPresent={items.some(({ id }) => id === pendingConfirm?.id)}
-                description="Do you really want to withdraw this task?"
-                onCancel={() => setPendingConfirm(null)}
-                onConfirm={() => {
-                    if (!pendingConfirm) return;
-                    onMenuAction(pendingConfirm);
-                    setPendingConfirm(null);
-                }}
-            />
+            <DialogInstances of={withdrawConfirm}>
+                {(payload, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen}
+                        itemPresent={items.some(({ id }) => id === payload.id)}
+                        description="Do you really want to withdraw this task?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            onMenuAction(payload);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
             <OptionMenu
                 anchor={menu && !disabledIds.has(menu.id) && !pendingAddIds.has(menu.id) ? menu.anchor : null}
                 setAnchor={setAnchor}
@@ -43,7 +46,7 @@ export default function ChecklistItemRecord({
                         id: menu.id,
                         type: item.id as MenuActionPayload['type'],
                     };
-                    if (payload.type === 'withdraw') setPendingConfirm(payload);
+                    if (payload.type === 'withdraw') withdrawConfirm.open(payload);
                     else onMenuAction(payload);
                 }}
             />

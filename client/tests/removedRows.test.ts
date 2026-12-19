@@ -45,7 +45,7 @@ describe('deleting an entry', () => {
     it('comes back and explains when the server refuses', async () => {
         const { queued, enqueue } = toasts();
         queueRowRemoval({ rowId: 'r1', row: details, remove: () => Promise.reject(new Error('Refused.')), enqueue });
-        await queued[0]!.onCommit!();
+        await expect(queued[0]!.onCommit!()).rejects.toThrow('Refused.');
         expect(getRemovedRows().has('r1')).toBe(false);
         expect(queued[1]).toMatchObject({ message: 'Refused.', immediate: true });
     });

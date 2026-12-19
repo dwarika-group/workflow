@@ -18,7 +18,7 @@ import {
     updateBlueprintRemarks,
     deleteBlueprintWithTasks,
 } from './repeating.model';
-import { shapeRepeatingTask } from './repeating.view';
+import { shapeBlueprint, shapeRepeatingTask } from './repeating.view';
 import { lockChecklistDoer, runTransaction } from 'modules/checklists/checklists.model';
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import type {
@@ -53,15 +53,16 @@ export const searchRepeating = (
     searchChecklistTasks(employeeId, 'repeating', q, page, order, shapeRepeatingTask, taskId);
 
 export const updateRepeatingRemarks = async (id: string, employeeId: string, remarks: string) => {
-    await runTransaction(async (tx) => {
+    const rule = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, employeeId);
         const rule = await findBlueprintForMutation(id, tx);
-        if (!rule) throw err('Repeating blueprint no longer exists.', 409);
+        if (!rule) throw err('Repeating blueprint no longer exists.', 404);
         if (rule.doer_id !== employeeId) throw err('Only the doer can update recurring task remarks.', 403);
-        await updateBlueprintRemarks(id, remarks, tx);
+        return updateBlueprintRemarks(id, remarks, tx);
     });
 
     await Promise.all([refreshBlueprintCache(id), invalidateEmployeeChecklistSearch(employeeId)]);
+    return shapeBlueprint(rule);
 };
 
 export const endRepeating = async (id: string, employeeId: string): Promise<DiscontinueResult | null> => {

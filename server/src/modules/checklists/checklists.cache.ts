@@ -16,6 +16,7 @@ import {
 import { findTasksByIds } from './checklists.model';
 import type { TaskRow } from './checklists.model';
 import type { TaskListResult } from './checklists.types';
+import { shapeTask } from './checklists.view';
 
 const asTask = (task: TaskRow) => task;
 
@@ -29,6 +30,13 @@ const withBlueprintRemarks = async (tasks: TaskRow[]): Promise<TaskRow[]> => {
         task.repeating_id ? { ...task, remarks: blueprints.get(task.repeating_id)?.remarks ?? null } : task,
     );
 };
+
+export const refreshTaskRecord = async (id: string) => {
+    const row = await refreshTaskCache(id);
+    return row ? shapeTask((await withBlueprintRemarks([row]))[0]!) : null;
+};
+
+export type TaskRecord = NonNullable<Awaited<ReturnType<typeof refreshTaskRecord>>>;
 
 export const invalidateChecklistTasks = (ids: readonly string[]): Promise<void> => dropCachedItems(TASK_ITEM_KEY, ids);
 

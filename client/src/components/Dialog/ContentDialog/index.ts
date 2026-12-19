@@ -19,5 +19,5 @@ export type {
     ContentDialogRowListProps,
 } from './ContentDialogRows.types';
 
-export { useContentDialogServerErrors } from './ContentDialogRestore.viewmodel';
+export { useContentDialogServerErrors, serverFieldErrorsOf } from './ContentDialogRestore.viewmodel';
 export type { ContentDialogServerErrors } from './ContentDialogRestore.viewmodel';

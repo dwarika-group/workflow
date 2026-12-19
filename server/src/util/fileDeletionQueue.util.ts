@@ -4,7 +4,7 @@ import { blob } from 'config/storage.config';
 export const DELETION_QUEUE = 'v1:storage:deletions:queue';
 export const DELETION_JOBS = 'v1:storage:deletions:jobs';
 export const DELETION_FAILURES = 'v1:storage:deletions:failures';
-export const UPLOAD_HOLD_MS = 3_600_000;
+export const UPLOAD_HOLD_MS = Number(process.env.ORPHAN_DELETE_TTL) * 1000;
 const BATCH_SIZE = 16;
 const ENQUEUE_BATCH_SIZE = 200;
 const LEASE_MS = 120_000;
@@ -16,6 +16,7 @@ export interface FileDeletion {
     projectId?: string;
     blueprintId?: string;
     stepId?: string | null;
+    employeeId?: string;
     prefix?: boolean;
 }
 
@@ -62,7 +63,7 @@ export const enqueueFileDeletions = async (
             DELETION_QUEUE,
             DELETION_JOBS,
             Date.now(),
-            ...batch.flatMap(({ key, path, filename, projectId, blueprintId, stepId, prefix }) => {
+            ...batch.flatMap(({ key, path, filename, projectId, blueprintId, stepId, employeeId, prefix }) => {
                 const job: StoredFileDeletion = {
                     backend,
                     key,
@@ -71,6 +72,7 @@ export const enqueueFileDeletions = async (
                     projectId,
                     blueprintId,
                     stepId,
+                    employeeId,
                     prefix,
                     expires_at: expiresAt,
                 };

@@ -116,11 +116,11 @@ describe('past leave changes', () => {
         expectNoMutation();
     });
 
-    it('answers a missing record with a conflict on modify and a no-op on withdraw', async () => {
+    it('answers a missing record with not found on modify and a no-op on withdraw', async () => {
         mocks.findUnique.mockResolvedValue(null);
 
         await expect(service.modifyLeave('missing', body())).rejects.toMatchObject({
-            code: 409,
+            code: 404,
             message: 'Leave no longer exists.',
         });
         await expect(service.deleteLeave('missing')).resolves.toBe(false);

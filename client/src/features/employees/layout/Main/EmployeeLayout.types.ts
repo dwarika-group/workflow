@@ -1,4 +1,10 @@
-import type { Employee } from 'providers/EmployeeProvider';
+import type { Employee, EmployeeFormData } from 'providers/EmployeeProvider';
 
-export type DialogTarget =
-    { mode: 'create' } | { mode: 'edit'; item: Employee } | { mode: 'view'; item: Employee } | null;
+export interface EmployeeDialogInstance {
+    mode: 'create' | 'edit' | 'view';
+    item?: Employee;
+    createData?: Partial<EmployeeFormData> | null;
+    forceEnable: boolean;
+    pendingFiles?: { avatarFile?: File; recordFiles?: Record<number, File> };
+    serverErrors?: Record<string, string[]>;
+}

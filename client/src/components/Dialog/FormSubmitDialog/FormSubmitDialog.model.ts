@@ -2,7 +2,7 @@ import type { FormFieldConfig } from 'features/chainlists/shared/series/Blueprin
 import type { StagedFormFiles } from './FormSubmitDialog.types';
 import type { ChainlistFile, RowFormFieldInput } from 'features/chainlists/shared/series/Task.types';
 import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
-import { failureMessage } from 'services/apiClient';
+import { enqueueUndoable } from 'providers/ToastProvider/enqueueUndoable';
 
 export function queueFormSubmission(
     enqueue: ToastContextValue['enqueue'],
@@ -10,20 +10,12 @@ export function queueFormSubmission(
     submission: { commit: () => Promise<unknown>; rollback?: () => void },
     restore: (items: RowFormFieldInput[]) => void,
 ) {
-    enqueue({
+    enqueueUndoable(enqueue, {
         message: 'Form will be submitted',
-        undo: true,
-        onUndo: submission.rollback,
-        onCommit: async () => {
-            try {
-                await submission.commit();
-            } catch (error) {
-                submission.rollback?.();
-                enqueue({ message: failureMessage(error, 'Failed to submit form'), immediate: true });
-                throw error;
-            }
-        },
-        restore: () => restore(items),
+        failure: 'Failed to submit form',
+        commit: submission.commit,
+        revert: submission.rollback,
+        reopen: () => restore(items),
     });
 }
 

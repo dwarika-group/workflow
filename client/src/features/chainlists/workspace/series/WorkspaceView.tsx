@@ -1,8 +1,8 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import { VirtualizedMasonryGrid } from 'layouts';
 import { DialogListBinding, useBindDialogItems } from 'components/Dialog/itemBinding';
 import { rowFilesPreviewKey, taskFilesPreviewKey } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
-import { ConfirmDialog } from 'components';
+import { ConfirmDialog, DialogInstances, useDialog } from 'components';
 import WorkspaceTaskItem from './WorkspaceTaskItem';
 import { useWorkspaceViewModel } from './WorkspaceView.viewmodel';
 import { WORKSPACE_TASK_GRID_MIN } from './WorkspaceView.model';
@@ -49,9 +49,9 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
         onStateChangeRef.current({ tasks, tasksHasNextPage });
     }, [tasks, tasksHasNextPage]);
 
-    const [removeRowTarget, setRemoveRowTarget] = useState<string | null>(null);
+    const removeRowConfirm = useDialog<string>();
 
-    const handleRequestRemoveRow = useCallback((rowId: string) => setRemoveRowTarget(rowId), []);
+    const handleRequestRemoveRow = useCallback((rowId: string) => removeRowConfirm.open(rowId), [removeRowConfirm]);
 
     return (
         <DialogListBinding.Provider value={bindItem}>
@@ -94,16 +94,20 @@ const WorkspaceView = forwardRef<WorkspaceSlotHandle, WorkspaceViewOwnProps>(fun
                     );
                 }}
             />
-            <ConfirmDialog
-                isOpen={removeRowTarget !== null}
-                itemPresent={tasks.some(({ row_id }) => row_id === removeRowTarget)}
-                description="Do you really want to remove this entry?"
-                onCancel={() => setRemoveRowTarget(null)}
-                onConfirm={() => {
-                    if (removeRowTarget) removeRow(removeRowTarget);
-                    setRemoveRowTarget(null);
-                }}
-            />
+            <DialogInstances of={removeRowConfirm}>
+                {(rowId, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen}
+                        itemPresent={tasks.some(({ row_id }) => row_id === rowId)}
+                        description="Do you really want to remove this entry?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            removeRow(rowId);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
         </DialogListBinding.Provider>
     );
 });

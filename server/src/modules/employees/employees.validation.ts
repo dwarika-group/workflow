@@ -385,14 +385,6 @@ const recordFileParamSchema = z.discriminatedUnion('type', [
 ]);
 export const iRecordFileParam: ValidationSchema = { schema: recordFileParamSchema, type: 'params' };
 
-const searchSchema = z.object({
-    q: z.string().min(1).max(50),
-    page: z.coerce.number().int().min(1).default(1),
-    status: z.enum(['active', 'deleted', 'all']).default('active'),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
-});
-export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' };
-
 export type EmployeeParam = z.infer<typeof paramSchema>;
 export type PermissionInput = z.infer<typeof permissionSchema>;
 export type CreateBody = z.infer<typeof createSchema>;
@@ -403,7 +395,6 @@ export type RecordModifyParam = z.infer<typeof recordModifyParamSchema>;
 export type RecordUploadBody = z.infer<typeof recordUploadSchema>;
 export type RecordFileParam = z.infer<typeof recordFileParamSchema>;
 export type EmployeeFileParam = z.infer<typeof employeeFileParamSchema>;
-export type SearchQuery = z.infer<typeof searchSchema>;
 
 const listSchema = z.object({
     page: z.coerce.number().int().min(1).default(1),

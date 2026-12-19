@@ -1,43 +1,54 @@
 import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
 import { beginChainlistAction } from './pendingPipelineChanges';
-import { failureMessage } from 'services/apiClient';
+import { enqueueUndoable } from 'providers/ToastProvider/enqueueUndoable';
 
-export const enqueueStepEdit = (
+interface PendingEdit {
+    release: () => void;
+    resolve: () => void;
+    origin: unknown;
+}
+
+const pendingEdits = new Map<string, PendingEdit>();
+
+export const enqueueStepEdit = <Origin = undefined>(
     enqueue: ToastContextValue['enqueue'],
     ownerId: string | null | undefined,
     taskId: string,
     message: string,
-    commit: () => Promise<void>,
+    commit: (origin: Origin) => Promise<void>,
     fallback: string,
-    restore?: () => void,
+    restore?: (origin: Origin) => void,
     preview?: () => void,
+    reopen?: (origin: Origin) => void,
+    replace?: { key: string; origin: Origin },
 ) => {
-    const release = beginChainlistAction(ownerId, taskId);
+    const replaceKey = replace && `${ownerId ?? ''}:${replace.key}`;
+    const previous = replaceKey ? pendingEdits.get(replaceKey) : undefined;
+    const release = previous ? previous.release : beginChainlistAction(ownerId, taskId);
     if (!release) return Promise.resolve();
+    const origin = (previous ? previous.origin : replace?.origin) as Origin;
+    previous?.resolve();
     preview?.();
     return new Promise<void>((resolve) => {
-        enqueue({
+        const entry: PendingEdit = { release, resolve, origin };
+        if (replaceKey) pendingEdits.set(replaceKey, entry);
+        const leave = () => {
+            if (replaceKey && pendingEdits.get(replaceKey) === entry) pendingEdits.delete(replaceKey);
+        };
+        const finish = () => {
+            leave();
+            release();
+            resolve();
+        };
+        enqueueUndoable(enqueue, {
             message,
-            undo: true,
-            onUndo: () => {
-                try {
-                    restore?.();
-                } finally {
-                    release();
-                    resolve();
-                }
-            },
-            onCommit: async () => {
-                try {
-                    await commit();
-                } catch (error) {
-                    restore?.();
-                    enqueue({ message: failureMessage(error, fallback), immediate: true });
-                } finally {
-                    release();
-                    resolve();
-                }
-            },
+            failure: fallback,
+            replaceKey,
+            onLeave: leave,
+            commit: () => commit(origin),
+            revert: restore && (() => restore(origin)),
+            settle: finish,
+            reopen: reopen && (() => reopen(origin)),
         });
     });
 };

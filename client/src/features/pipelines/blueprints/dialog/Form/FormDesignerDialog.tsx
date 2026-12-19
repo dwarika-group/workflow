@@ -17,7 +17,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicatorTwoTone';
 import SwapIcon from '@mui/icons-material/SwapVertTwoTone';
 import ReorderIcon from '@mui/icons-material/MoveUpTwoTone';
-import { ContentDialog, ContentDialogState } from 'components';
+import { ContentDialog, ContentDialogState, DialogInstances } from 'components';
 import { TooltipButton, OptionMenu } from 'components';
 import { FormEngineRows, useFormEnginePreviewState } from 'components/FormEngine';
 import type { FormFieldConfig, FormFieldType } from 'features/pipelines/blueprints/series/BlueprintItem.types';
@@ -466,9 +466,8 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
         dragOverIndices,
         reorderMode,
         setReorderMode,
-        settingsIndex,
-        settingsField,
-        existingLabels,
+        settingsDialog,
+        existingLabelsOf,
         initialRef,
         handleAppendField,
         handleFieldDragStart,
@@ -482,7 +481,6 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
         handleDetachDrop,
         handleRowDragStart,
         handleRowDrop,
-        handleCloseSettings,
         handleSaveSettings,
         menu,
         menuItems,
@@ -670,13 +668,17 @@ export default function FormDesignerDialog(props: FormDesignerDialogProps) {
                     onClick={(item) => handleMenuClick(item.id)}
                 />
             </ContentDialog>
-            <FormFieldDialog
-                isOpen={settingsIndex !== null}
-                field={settingsField}
-                existingLabels={existingLabels}
-                onSave={handleSaveSettings}
-                onCancel={handleCloseSettings}
-            />
+            <DialogInstances of={settingsDialog}>
+                {(index, { isOpen, close }) => (
+                    <FormFieldDialog
+                        isOpen={isOpen}
+                        field={fields[index] ?? null}
+                        existingLabels={existingLabelsOf(index)}
+                        onSave={(patch) => handleSaveSettings(patch, index, close)}
+                        onCancel={close}
+                    />
+                )}
+            </DialogInstances>
         </>
     );
 }

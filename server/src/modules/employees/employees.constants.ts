@@ -1,4 +1,3 @@
-import { encodeSearchCacheTerm } from 'util/search.util';
 import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { LATEST_ACTIVITY_SELECT } from 'util/activity.util';
@@ -90,17 +89,4 @@ export const DETAIL_SELECT = {
     },
     settings: { select: { name: true, status: true } },
     permissions: { select: { name: true, status: true } },
-};
-
-export const EMPLOYEES_SEARCH_KEY = (terms: readonly string[] | null, status: string, order: string): string =>
-    `v1:employees:search:${status}:${order}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
-export const EMPLOYEES_SEARCH_PATTERN = 'v1:employees:search:*';
-
-export const SEARCH_LIST_SELECT = {
-    ...LIST_SELECT,
-    settings: { select: { name: true, status: true } },
-    birth_date: true,
-    marital_status: true,
-    religion: true,
-    nationality: true,
 };

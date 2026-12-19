@@ -51,14 +51,18 @@ const deleteWithDeadline = async (job: FileDeletionJob) => {
     }
 };
 
-const needsReferenceCheck = (job: FileDeletionJob): boolean => !job.prefix && !!job.filename && !!job.blueprintId;
+const needsChainlistCheck = (job: FileDeletionJob): boolean => !job.prefix && !!job.filename && !!job.blueprintId;
+
+const needsEmployeeCheck = (job: FileDeletionJob): boolean => !job.prefix && !!job.filename && !!job.employeeId;
+
+const needsReferenceCheck = (job: FileDeletionJob): boolean => needsChainlistCheck(job) || needsEmployeeCheck(job);
 
 const uniqueByKey = (jobs: FileDeletionJob[]): FileDeletionJob[] => [
     ...new Map(jobs.map((job) => [job.key, job])).values(),
 ];
 
 const findScopedReferences = async (jobs: FileDeletionJob[]): Promise<string[]> => {
-    const checks = uniqueByKey(jobs.filter(needsReferenceCheck));
+    const checks = uniqueByKey(jobs.filter(needsChainlistCheck));
     if (checks.length === 0) return [];
     const rows = await prisma.$queryRaw<{ key: string }[]>`
         SELECT f.key
@@ -96,8 +100,26 @@ const findScopedReferences = async (jobs: FileDeletionJob[]): Promise<string[]> 
     return rows.map(({ key }) => key);
 };
 
+const findEmployeeReferences = async (jobs: FileDeletionJob[]): Promise<string[]> => {
+    const checks = uniqueByKey(jobs.filter(needsEmployeeCheck));
+    if (checks.length === 0) return [];
+    const rows = await prisma.$queryRaw<{ key: string }[]>`
+        SELECT f.key
+        FROM unnest(
+            ${checks.map(({ key }) => key)}::text[],
+            ${checks.map(({ employeeId }) => employeeId!)}::text[],
+            ${checks.map(({ filename }) => filename!)}::text[]
+        ) AS f(key, employee_id, name)
+        WHERE EXISTS (
+            SELECT 1 FROM "EmployeeRecord" r
+            WHERE r.employee_id = f.employee_id AND r.data = f.name AND r.type IN ('PHOTO', 'DOCUMENT')
+        )`;
+    return rows.map(({ key }) => key);
+};
+
 const findReferencedFiles = async (jobs: FileDeletionJob[]): Promise<Set<string>> => {
-    return new Set(await findScopedReferences(jobs));
+    const [chainlists, employees] = await Promise.all([findScopedReferences(jobs), findEmployeeReferences(jobs)]);
+    return new Set([...chainlists, ...employees]);
 };
 
 const retry = async (job: FileDeletionJob, error: unknown) => {

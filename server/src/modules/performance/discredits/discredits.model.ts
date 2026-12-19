@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
-import { anySearchTermSql } from 'util/searchSql';
+import { anySearchTermSql, searchIndexedDateSql } from 'util/searchSql';
+import { PERFORMANCE_TIME_ZONE } from 'modules/performance/performance.constants';
 import { prisma } from 'config/database.config';
 import { LIST_SELECT } from './discredits.constants';
 
@@ -29,10 +30,9 @@ export const findDiscredits = (deducteeId: string, order: string, terms: readonl
     const direction = order === 'OLDEST' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const match = anySearchTermSql(
         terms,
-        (_term, pattern) => Prisma.sql`(
+        (term, pattern) => Prisma.sql`(
             lower(discredit.note) LIKE ${pattern}
-            OR checklist_search_date((discredit.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date) LIKE ${pattern}
-            OR lower(to_char(discredit.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata', 'Dy Mon FMDD, YYYY')) LIKE ${pattern}
+            OR ${searchIndexedDateSql(Prisma.sql`discredit.created_at`, term, pattern, PERFORMANCE_TIME_ZONE)}
             OR ('-' || abs(discredit.points)::text || ' points') LIKE ${pattern}
             OR EXISTS (
                 SELECT 1 FROM "Employee" AS employee

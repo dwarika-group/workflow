@@ -2,7 +2,8 @@ import path from 'path';
 import sharp from 'sharp';
 import { err } from 'util/errors.util';
 import { putStoredFile } from 'util/file.util';
-import { enqueueFileDeletions } from 'util/fileDeletionQueue.util';
+import { claimUploadedFiles, enqueueFileDeletions, holdUploadedFiles } from 'util/fileDeletionQueue.util';
+import type { FileDeletion } from 'util/fileDeletionQueue.util';
 import logger from 'util/logger.util';
 import type { StoredFile } from 'util/file.util';
 
@@ -23,6 +24,16 @@ const employeeFile = (employeeId: string, folder: EmployeeFolder, filename: stri
     path: path.join(EMPLOYEES_DIR, employeeId, folder, filename),
     contentType: EMPLOYEE_CONTENT_TYPE[folder],
 });
+
+const employeeDeletion = (employeeId: string, folder: EmployeeFolder, filename: string): FileDeletion => {
+    const { key, path: filePath } = employeeFile(employeeId, folder, filename);
+    return { key, path: filePath, filename, employeeId };
+};
+
+const avatarDeletions = (employeeId: string, name: string): FileDeletion[] => [
+    employeeDeletion(employeeId, 'avatar', name),
+    employeeDeletion(employeeId, 'photo', name),
+];
 
 const generateFilename = (ext: string): string => {
     const random = Math.floor(Math.random() * 10 ** 13)
@@ -52,7 +63,7 @@ const processPhoto = (buffer: Buffer): Promise<Buffer> =>
 export const uploadAvatar = async (file: UploadedFile, employeeId: string): Promise<string> => {
     const [processed, photo] = await Promise.all([processImage(file.buffer), processPhoto(file.buffer)]);
     const filename = generateFilename('webp');
-
+    await holdUploadedFiles(avatarDeletions(employeeId, filename));
     await Promise.all([
         putStoredFile(employeeFile(employeeId, 'avatar', filename), processed),
         putStoredFile(employeeFile(employeeId, 'photo', filename), photo),
@@ -66,11 +77,15 @@ export const queueAvatarDeletion = async (employeeId: string, name: string): Pro
         logger.warn(`[Storage] Could not queue an invalid avatar name for employee ${employeeId}.`);
         return;
     }
-    await enqueueFileDeletions([employeeFile(employeeId, 'avatar', name), employeeFile(employeeId, 'photo', name)]);
+    await enqueueFileDeletions(avatarDeletions(employeeId, name));
 };
+
+export const claimAvatarUpload = (employeeId: string, name: string): Promise<boolean> =>
+    claimUploadedFiles(avatarDeletions(employeeId, name).map(({ key }) => key));
 
 export const saveEmployeeRecordFile = async (file: UploadedFile, employeeId: string): Promise<string> => {
     const filename = generateFilename('pdf');
+    await holdUploadedFiles([employeeDeletion(employeeId, 'documents', filename)]);
     await putStoredFile(employeeFile(employeeId, 'documents', filename), file.buffer);
     return filename;
 };
@@ -78,8 +93,11 @@ export const saveEmployeeRecordFile = async (file: UploadedFile, employeeId: str
 export const queueEmployeeRecordFileDeletions = (employeeId: string, names: string[]): Promise<void> =>
     enqueueFileDeletions(
         names.flatMap((name) => {
-            if (RECORD_NAME.test(name)) return [employeeFile(employeeId, 'documents', name)];
+            if (RECORD_NAME.test(name)) return [employeeDeletion(employeeId, 'documents', name)];
             logger.warn(`[Storage] Could not queue an invalid record file name for employee ${employeeId}.`);
             return [];
         }),
     );
+
+export const claimEmployeeRecordUpload = (employeeId: string, name: string): Promise<boolean> =>
+    claimUploadedFiles([employeeDeletion(employeeId, 'documents', name).key]);

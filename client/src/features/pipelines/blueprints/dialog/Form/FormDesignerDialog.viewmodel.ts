@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import SettingsIcon from '@mui/icons-material/SettingsTwoTone';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import { useDialogSourceSync, useRowMenu } from 'components';
+import { useDialog, useDialogSourceSync, useRowMenu } from 'components';
 import type { OptionMenuItem } from 'components';
 import { groupIndicesByRow } from 'components/FormEngine';
 import { FORM_TEXT_MAX_CHARS } from 'components/FormEngine/FormEngine.model';
@@ -70,7 +70,7 @@ export function useFormDesignerDialogViewModel({
     const [dragOverRow, setDragOverRow] = useState<number | null>(null);
     const [dragOverIndices, setDragOverIndices] = useState<number[]>([]);
     const [reorderMode, setReorderMode] = useState(false);
-    const [settingsIndex, setSettingsIndex] = useState<number | null>(null);
+    const settingsDialog = useDialog<number>();
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu();
     const initialRef = useRef<FormFieldConfig[]>([]);
 
@@ -208,14 +208,12 @@ export function useFormDesignerDialogViewModel({
     };
 
     const handleOpenSettings = (index: number) => {
-        setSettingsIndex(index);
+        settingsDialog.open(index);
     };
-    const handleCloseSettings = () => setSettingsIndex(null);
 
-    const handleSaveSettings = (patch: Partial<FormFieldConfig>) => {
-        if (settingsIndex === null) return;
-        setFields((prev) => prev.map((f, i) => (i === settingsIndex ? ({ ...f, ...patch } as FormFieldConfig) : f)));
-        setSettingsIndex(null);
+    const handleSaveSettings = (patch: Partial<FormFieldConfig>, index: number, close: () => void) => {
+        setFields((prev) => prev.map((f, i) => (i === index ? ({ ...f, ...patch } as FormFieldConfig) : f)));
+        close();
     };
 
     const isFixedField = (field: FormFieldConfig) => field.type === 'duration' || field.type === 'serial';
@@ -294,10 +292,10 @@ export function useFormDesignerDialogViewModel({
         void importFormFile(file);
     };
 
-    const existingLabels = useMemo(
-        () => [...fields.filter((_, i) => i !== settingsIndex).map((f) => f.label), ...reservedLabels],
-        [fields, settingsIndex, reservedLabels],
-    );
+    const existingLabelsOf = (index: number) => [
+        ...fields.filter((_, i) => i !== index).map((f) => f.label),
+        ...reservedLabels,
+    ];
 
     return {
         mode,
@@ -310,9 +308,8 @@ export function useFormDesignerDialogViewModel({
         dragOverIndices,
         reorderMode,
         setReorderMode,
-        settingsIndex,
-        settingsField: settingsIndex !== null ? (fields[settingsIndex] ?? null) : null,
-        existingLabels,
+        settingsDialog,
+        existingLabelsOf,
         initialRef,
         handleAppendField,
         handleFieldDragStart,
@@ -326,7 +323,6 @@ export function useFormDesignerDialogViewModel({
         handleDetachDrop,
         handleRowDragStart,
         handleRowDrop,
-        handleCloseSettings,
         handleSaveSettings,
         menu,
         menuItems,

@@ -2,8 +2,7 @@ import { useState, useRef, useMemo, useEffect, useCallback, startTransition } fr
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
-import { preloadMarkdown } from 'components';
-import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
+import { preloadMarkdown, useDialog } from 'components';
 import { useMyPermissions } from 'providers/AuthProvider';
 import { useAppBar } from 'providers/LayoutProvider';
 import { useToastContext } from 'providers/ToastProvider';
@@ -43,16 +42,11 @@ export function useGuidebooksViewModel() {
         const activeTabConfig = TABS.find((t) => t.id === tab)!;
         return allGuides.filter((g) => g.type === activeTabConfig.type);
     }, [allGuides, tab]);
-    const [openedPreview, setPreview] = useState<GuideEntry | null>(null);
-    const preview =
-        openedPreview &&
-        allGuides.some((guide) => guide.key === openedPreview.key) &&
-        (openedPreview.itemId === 'preview' ||
-            getGuidebooksSections(openedPreview.key, permissions ?? []).some(({ id }) => id === openedPreview.itemId))
-            ? openedPreview
-            : null;
-    if (openedPreview && !preview) setPreview(null);
-    const frozenPreview = useFrozenWhileOpen(preview, preview !== null);
+    const previewDialog = useDialog<GuideEntry>();
+    const isPreviewAllowed = (entry: GuideEntry) =>
+        allGuides.some((guide) => guide.key === entry.key) &&
+        (entry.itemId === 'preview' ||
+            getGuidebooksSections(entry.key, permissions ?? []).some(({ id }) => id === entry.itemId));
 
     const hasOpenedRef = useRef(false);
     useEffect(() => {
@@ -80,7 +74,7 @@ export function useGuidebooksViewModel() {
             ]);
             if (requestId !== previewRequest.current) return;
             const sectionLabel = key === 'PIPELINES' && section?.id === 'BLUEPRINTS' ? 'Blueprint' : section?.label;
-            setPreview({
+            previewDialog.open({
                 ...meta,
                 itemId,
                 title: sectionLabel ? `${meta.title}/${sectionLabel}` : meta.title,
@@ -126,13 +120,12 @@ export function useGuidebooksViewModel() {
         tab,
         setTab,
         GUIDES,
-        preview,
-        frozenPreview,
         menu: activeMenu,
         setMenu,
         menuItems,
         handleMenuClick,
         handleMenuOpen,
-        closePreview: () => setPreview(null),
+        previewDialog,
+        isPreviewAllowed,
     };
 }

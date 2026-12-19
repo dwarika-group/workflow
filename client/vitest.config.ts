@@ -24,6 +24,6 @@ export default defineConfig({
     test: {
         environment: 'node',
         include: ['tests/**/*.test.ts'],
-        env: { VITE_TIMEZONE: 'Asia/Kolkata', VITE_MAX_TIMELINE_TABS: '3' },
+        env: { VITE_TIMEZONE: 'Asia/Kolkata', VITE_TIMELINE_TABS: '3' },
     },
 });

@@ -1,18 +1,23 @@
+import { useId } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import { hiddenDialogSx, dialogZIndexSx } from 'components/Dialog/stack';
 import { useConfirmDialogViewModel } from './ConfirmDialog.viewmodel';
 import { useDialogItemOpen } from '../itemBinding';
+import { useDialogInstanceId } from '../instances';
 import type { ConfirmDialogProps } from './ConfirmDialog.types';
 
 export default function ConfirmDialog({ isOpen, itemPresent, description, onConfirm, onCancel }: ConfirmDialogProps) {
     const open = useDialogItemOpen(isOpen, onCancel, itemPresent);
+    const instanceId = useDialogInstanceId();
+    const titleId = useId();
     const { frozenDescription, suppressed } = useConfirmDialogViewModel({ isOpen: open, description });
 
     return (
         <Dialog
+            id={instanceId}
             open={open}
             onClose={onCancel}
-            aria-labelledby="responsive-dialog-title"
+            aria-labelledby={titleId}
             maxWidth="xs"
             fullWidth
             sx={dialogZIndexSx}
@@ -21,7 +26,7 @@ export default function ConfirmDialog({ isOpen, itemPresent, description, onConf
                 backdrop: { sx: suppressed ? hiddenDialogSx : {} },
             }}
         >
-            <DialogTitle id="responsive-dialog-title">Confirm action</DialogTitle>
+            <DialogTitle id={titleId}>Confirm action</DialogTitle>
             <DialogContent>
                 <DialogContentText>{frozenDescription}</DialogContentText>
             </DialogContent>

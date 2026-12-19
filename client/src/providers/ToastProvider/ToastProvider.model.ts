@@ -26,6 +26,26 @@ export function appendToast(
     return [...queue.slice(0, index), item, paused, ...queue.slice(index + 1)];
 }
 
+export function replaceToast(
+    queue: InternalItem[],
+    item: InternalItem,
+    now: number,
+    isExiting: (key: string) => boolean,
+): { queue: InternalItem[]; key: string } | null {
+    const current = item.replaceKey
+        ? queue.find((entry) => entry.replaceKey === item.replaceKey && !isExiting(entry.key))
+        : undefined;
+    if (!current) return null;
+    const replacement: InternalItem = {
+        ...item,
+        key: current.key,
+        module: current.module,
+        enqueuedAt: current.enqueuedAt === undefined ? undefined : now,
+        elapsedMs: undefined,
+    };
+    return { queue: queue.map((entry) => (entry.key === current.key ? replacement : entry)), key: current.key };
+}
+
 export function removeToast(queue: InternalItem[], key: string, now: number): InternalItem[] {
     const item = queue.find((entry) => entry.key === key);
     if (!item) return queue;

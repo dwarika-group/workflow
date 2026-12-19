@@ -7,7 +7,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 const mocks = vi.hoisted(() => ({
     show: vi.fn((req: Request, res: Response) => res.json({ id: req.params.employee_id })),
-    search: vi.fn((_req: Request, res: Response) => res.json({ employees: [] })),
     getEmployeeFile: vi.fn((req: Request, res: Response) =>
         res.json({ id: req.params.employee_id, type: req.params.type }),
     ),
@@ -18,7 +17,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('modules/employees/employees.controller', () => ({
     list: (_req: Request, res: Response) => res.json({ employees: [] }),
-    search: mocks.search,
     show: mocks.show,
     showSessionEmployee: (req: Request, res: Response) => res.json({ employee: { id: req.user?.id } }),
     create: mocks.update,
@@ -49,7 +47,7 @@ vi.mock('middleware/permission.middleware', () => ({
         next();
     },
 }));
-vi.mock('util/logger.util', () => ({ default: { warn: vi.fn(), error: vi.fn() } }));
+vi.mock('util/logger.util', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 import employeesRoutes from 'modules/employees/employees.routes';
 
@@ -124,13 +122,6 @@ describe('employee self read permissions', () => {
         expect(response.status).toBe(422);
         expect(mocks.show).not.toHaveBeenCalled();
         expect(mocks.permissionCheck).not.toHaveBeenCalled();
-    });
-
-    it('keeps search protected without employee module permission', async () => {
-        const response = await fetch(`${origin}/search?q=employee`, { headers: { 'X-Employee-Id': selfId } });
-        expect(response.status).toBe(403);
-        expect(mocks.search).not.toHaveBeenCalled();
-        expect(mocks.permissionCheck).toHaveBeenCalledExactlyOnceWith('EMPLOYEES', 'READ', selfId);
     });
 
     it('saves the signed-in employee note without employee module permission', async () => {

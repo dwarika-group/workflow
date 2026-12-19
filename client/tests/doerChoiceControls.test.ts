@@ -13,6 +13,8 @@ vi.mock('providers/EmployeeProvider', () => ({
 }));
 vi.mock('components', () => ({
     ConfirmDialog: () => null,
+    DialogInstances: () => null,
+    useDialog: () => ({ instances: [], open: () => '', close: () => {}, update: () => {} }),
     EmployeePicker: ({ emptyValueLabel, disabled }: { emptyValueLabel?: string; disabled: boolean }) =>
         createElement('input', { placeholder: emptyValueLabel, disabled }),
     OptionPicker: ({ value, disabled }: { value: string; disabled: boolean }) =>

@@ -26,9 +26,9 @@ export const remarks = async (req: Request, res: Response) => {
     const { repeating_id } = req.params as unknown as RepeatingParam;
     const { remarks } = req.body as RemarksBody;
     const employeeId = req.user!.id;
-    await updateRepeatingRemarks(repeating_id, employeeId, remarks);
+    const rule = await updateRepeatingRemarks(repeating_id, employeeId, remarks);
     await emitChecklistEvent(employeeId, employeeId, 'checklists:repeating:remarks', { repeating_id, remarks });
-    return sendSuccess(res).message('Remark updated.').data({ remarks }).send();
+    return sendSuccess(res).message('Remark updated.').data(rule).send();
 };
 
 export const listBlueprint = async (req: Request, res: Response) => {

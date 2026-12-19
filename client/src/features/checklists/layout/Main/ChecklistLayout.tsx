@@ -1,3 +1,4 @@
+import { DialogInstances } from 'components';
 import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { useSelectableText } from 'hooks/useSelectableText';
 import { PageLayout } from 'layouts/PageLayout';
@@ -23,22 +24,15 @@ export default function ChecklistLayout() {
         tabsWithBadges,
         createTaskLabel,
         dialogTypeId,
-        dialogOpen,
-        setDialogOpen,
-        dialogInitialData,
-        setDialogInitialData,
-        dialogServerErrors,
-        clearDialogServerErrors,
-        blueprintOpen,
-        setBlueprintOpen,
+        taskDialog,
+        blueprintDialog,
         handleConfirm,
         handleCheck,
         handleMenuAction,
-        remarksDraft,
-        remarksDialogOpen,
-        closeRemarksDialog,
+        remarksDialog,
         saveRemarks,
         discontinueRepeating,
+        discontinuingRuleIds,
     } = useChecklistLayoutViewModel();
 
     return (
@@ -54,45 +48,48 @@ export default function ChecklistLayout() {
             fab={{
                 show: true,
                 tooltip: createTaskLabel,
-                onClick: () => {
-                    setDialogInitialData(null);
-                    setDialogOpen(true);
-                    clearDialogServerErrors();
-                },
+                onClick: () => taskDialog.open({ typeId: dialogTypeId, initialData: null }),
             }}
             nav={{ tabs: tabsWithBadges, value: tab, onChange: setTab }}
             disableScroll
             overlay={
                 <>
-                    <ChecklistDialog
-                        isOpen={dialogOpen}
-                        typeId={dialogTypeId}
-                        textData={{ title: createTaskLabel }}
-                        initialData={dialogInitialData ?? undefined}
-                        serverFieldErrors={dialogServerErrors}
-                        onConfirm={handleConfirm}
-                        onCancel={() => {
-                            setDialogOpen(false);
-                            setDialogInitialData(null);
-                        }}
-                    />
-                    {remarksDraft && (
-                        <DialogItemScope present={currentItems.some(({ id }) => id === remarksDraft.task.id)}>
-                            <ChecklistRemarksDialog
-                                key={remarksDraft.key}
-                                isOpen={remarksDialogOpen}
-                                draft={remarksDraft}
-                                employeeId={user?.id ?? ''}
-                                onCancel={closeRemarksDialog}
-                                onSave={saveRemarks}
+                    <DialogInstances of={taskDialog}>
+                        {(instance, { isOpen, close }) => (
+                            <ChecklistDialog
+                                isOpen={isOpen}
+                                typeId={instance.typeId}
+                                textData={{ title: createTaskLabel }}
+                                initialData={instance.initialData ?? undefined}
+                                serverFieldErrors={instance.serverErrors}
+                                onConfirm={(payload) => handleConfirm(payload, instance, close)}
+                                onCancel={close}
                             />
-                        </DialogItemScope>
-                    )}
-                    <BlueprintDialog
-                        isOpen={blueprintOpen}
-                        onClose={() => setBlueprintOpen(false)}
-                        onDiscontinue={discontinueRepeating}
-                    />
+                        )}
+                    </DialogInstances>
+                    <DialogInstances of={remarksDialog}>
+                        {(draft, { isOpen, close }) => (
+                            <DialogItemScope present={currentItems.some(({ id }) => id === draft.task.id)}>
+                                <ChecklistRemarksDialog
+                                    isOpen={isOpen}
+                                    draft={draft}
+                                    employeeId={user?.id ?? ''}
+                                    onCancel={close}
+                                    onSave={(saved, values) => saveRemarks(saved, values, close)}
+                                />
+                            </DialogItemScope>
+                        )}
+                    </DialogInstances>
+                    <DialogInstances of={blueprintDialog}>
+                        {(_, { isOpen, close }) => (
+                            <BlueprintDialog
+                                isOpen={isOpen}
+                                onClose={close}
+                                onDiscontinue={discontinueRepeating}
+                                hiddenRuleIds={discontinuingRuleIds}
+                            />
+                        )}
+                    </DialogInstances>
                 </>
             }
         >

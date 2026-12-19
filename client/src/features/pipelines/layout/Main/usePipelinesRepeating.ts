@@ -1,4 +1,4 @@
-import { PipelineConflict } from 'features/pipelines/shared/service/PipelineService';
+import { enqueueUndoable } from 'providers/ToastProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { pipelinePreviewStore } from 'features/chainlists/shared/utility/pendingPipelineChanges';
 import dayjs from 'utils/dayjs';
@@ -10,19 +10,27 @@ import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
-import { useContentDialogServerErrors } from 'components';
-import { mergeById } from 'utils/pagination';
+import { serverFieldErrorsOf, useDialog } from 'components';
+import { mergeById, restoreById, settleTempItems } from 'utils/pagination';
 import { useStoredList } from 'hooks/useStoredList';
 import { PIPELINE_REPEATING_STORE, updatePipelineRepeating } from 'features/pipelines/repeating/series/Repeating.cache';
 import type { PipelineRepeatingData } from 'features/pipelines/repeating/series/RepeatingItem.types';
 import type { PipelineProjectData } from 'features/pipelines/projects/series/ProjectItem.types';
 import type { RepeatingDialogPayload, RepeatingViewRecord } from 'features/pipelines/repeating/dialog/Repeating';
+import type { RepeatingDialogInstance } from './PipelinesLayout.types';
 import { RepeatingService } from 'features/pipelines/repeating/service/RepeatingService';
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import type { ModuleId } from 'routes/NavigationContext';
 import { replaceWithPendingItems, sortNewestFirst } from './PipelinesLayout.model';
 import { failureMessage } from 'services/apiClient';
+
+const toRepeatingViewRecord = (target: PipelineRepeatingData): RepeatingViewRecord => ({
+    project_id: target.project.id,
+    name: target.name,
+    frequency: target.frequency,
+    starts_at: target.starts_at,
+});
 
 const searchRepeatingPage = async (...args: Parameters<typeof RepeatingService.search>) => {
     const { repeating, pagination } = await RepeatingService.search(...args);
@@ -92,12 +100,7 @@ export function usePipelinesRepeating({
     const repeatingSearchResults = search.result?.items;
     const seedRepeatingSearch = search.seedSource;
 
-    const [repeatingPreviewId, setRepeatingPreviewId] = useState<string | null>(null);
-    const [repeatingDialogOpen, setRepeatingDialogOpen] = useState(false);
-    const [repeatingDialogMode, setRepeatingDialogMode] = useState<'edit' | 'view'>('edit');
-    const [repeatingViewRecord, setRepeatingViewRecord] = useState<RepeatingViewRecord | null>(null);
-    const [repeatingDialogCreateData, setRepeatingDialogCreateData] = useState<RepeatingDialogPayload | null>(null);
-    const repeatingDialogServerErrors = useContentDialogServerErrors();
+    const repeatingDialog = useDialog<RepeatingDialogInstance>();
 
     const reconnectTick = useSocketReconnectTick();
     const listOrder = useRef(filters.order);
@@ -187,29 +190,28 @@ export function usePipelinesRepeating({
     );
 
     const openCreateRepeating = () => {
-        setRepeatingPreviewId(null);
-        setRepeatingDialogMode('edit');
-        setRepeatingViewRecord(null);
-        setRepeatingDialogCreateData(null);
-        repeatingDialogServerErrors.clear();
-        setRepeatingDialogOpen(true);
+        repeatingDialog.open({ repeatingId: null, mode: 'edit', viewRecord: null, initialCreateData: null });
     };
 
     const openPreviewRepeating = (id: string) => {
         const target = repeating.find((r) => r.id === id) ?? repeatingSearchResults?.find((r) => r.id === id);
         if (!target) return;
-        setRepeatingPreviewId(id);
-        setRepeatingDialogMode('view');
-        setRepeatingViewRecord({
-            project_id: target.project.id,
-            name: target.name,
-            frequency: target.frequency,
-            starts_at: target.starts_at,
+        repeatingDialog.open({
+            repeatingId: id,
+            mode: 'view',
+            initialCreateData: null,
+            viewRecord: toRepeatingViewRecord(target),
         });
-        setRepeatingDialogOpen(true);
     };
 
-    const handleSaveRepeating = (payload: RepeatingDialogPayload) => {
+    const repeatingViewRecordOf = ({ repeatingId, viewRecord }: RepeatingDialogInstance) => {
+        const target = repeatingId
+            ? (repeating.find((r) => r.id === repeatingId) ?? repeatingSearchResults?.find((r) => r.id === repeatingId))
+            : undefined;
+        return target ? toRepeatingViewRecord(target) : viewRecord;
+    };
+
+    const handleSaveRepeating = (payload: RepeatingDialogPayload, close: () => void) => {
         const project = projects.find((p) => p.id === payload.project_id);
         if (!project) return;
 
@@ -234,95 +236,64 @@ export function usePipelinesRepeating({
             markPending(tempId);
             pendingRepeatingTempIdsRef.current.push(tempId);
         }
-        setRepeatingDialogOpen(false);
+        const removeTemp = () => void updateRepeating((prev) => prev.filter((r) => r.id !== tempId));
+        close();
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'chaintask will be created',
-            undo: true,
-            onCommit: () =>
-                RepeatingService.create({
-                    project_id: payload.project_id,
-                    name: payload.name,
-                    frequency: payload.frequency,
-                    starts_at: payload.starts_at,
-                }).then(
-                    (created) => {
-                        finishPreview();
-                        pendingRepeatingTempIdsRef.current = pendingRepeatingTempIdsRef.current.filter(
-                            (t) => t !== tempId,
-                        );
-                        void updateRepeating((prev) => {
-                            if (prev.some((r) => r.id === created.id)) return prev.filter((r) => r.id !== tempId);
-                            if (!prev.some((r) => r.id === tempId)) return [created, ...prev];
-                            return prev.map((r) => (r.id === tempId ? created : r));
-                        });
-                        clearPending(tempId);
+            failure: 'Failed to create repeating chaintask',
+            commit: () =>
+                RepeatingService.create(
+                    {
+                        project_id: payload.project_id,
+                        name: payload.name,
+                        frequency: payload.frequency,
+                        starts_at: payload.starts_at,
                     },
-                    (err) => {
-                        finishPreview();
-                        pendingRepeatingTempIdsRef.current = pendingRepeatingTempIdsRef.current.filter(
-                            (t) => t !== tempId,
-                        );
-                        void updateRepeating((prev) => prev.filter((r) => r.id !== tempId));
-                        clearPending(tempId);
-                        if (err instanceof PipelineConflict) return;
-                        repeatingDialogServerErrors.captureFailure(err);
-                        enqueue({
-                            message: failureMessage(err, 'Failed to create repeating chaintask'),
-                            immediate: true,
-                        });
-                        throw err;
-                    },
+                    [tempId],
                 ),
-            onUndo: () => {
+            onSuccess: (created) => {
+                if (created === undefined) return;
+                if (!created) return removeTemp();
+                void updateRepeating((prev) => settleTempItems(prev, [tempId], [created]));
+            },
+            revert: removeTemp,
+            settle: () => {
                 finishPreview();
                 pendingRepeatingTempIdsRef.current = pendingRepeatingTempIdsRef.current.filter((t) => t !== tempId);
-                void updateRepeating((prev) => prev.filter((r) => r.id !== tempId));
                 clearPending(tempId);
             },
-            restore: () => {
-                setRepeatingDialogCreateData(payload);
-                setRepeatingDialogOpen(true);
-                repeatingDialogServerErrors.restore();
-            },
+            reopen: (error) =>
+                repeatingDialog.open({
+                    repeatingId: null,
+                    mode: 'edit',
+                    viewRecord: null,
+                    initialCreateData: payload,
+                    serverErrors: serverFieldErrorsOf(error),
+                }),
         });
     };
 
     const handleDiscontinueRepeating = (id: string) => {
         if (isTempId(id) || pendingIds.has(id)) return;
-        const listed = repeating.find((r) => r.id === id);
-        const searched = repeatingSearchResults?.find((r) => r.id === id);
-        const target = listed ?? searched;
+        const listIndex = repeating.findIndex((r) => r.id === id);
+        const searchIndex = repeatingSearchResults?.findIndex((r) => r.id === id) ?? -1;
+        const target = repeating[listIndex] ?? repeatingSearchResults?.[searchIndex];
         if (!target) return;
 
         void updateRepeating((prev) => prev.filter((r) => r.id !== id));
         search.updateItems((items) => items.filter((r) => r.id !== id));
-        const restore = () => {
-            if (listed) void updateRepeating((prev) => mergeById(prev, [target]));
-            if (searched) search.updateItems((items) => mergeById(items, [target]));
-        };
         markPending(id);
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Chaintask will be discontinued',
-            undo: true,
-            onCommit: () => {
-                return RepeatingService.discontinue(id).then(
-                    () => clearPending(id),
-                    (err) => {
-                        restore();
-                        clearPending(id);
-                        enqueue({
-                            message: failureMessage(err, 'Failed to discontinue repeating chaintask'),
-                            immediate: true,
-                        });
-                    },
-                );
+            failure: 'Failed to discontinue repeating chaintask',
+            commit: () => RepeatingService.discontinue(id),
+            revert: () => {
+                if (listIndex !== -1) void updateRepeating((prev) => restoreById(prev, target, listIndex));
+                if (searchIndex !== -1) search.updateItems((items) => restoreById(items, target, searchIndex));
             },
-            onUndo: () => {
-                restore();
-                clearPending(id);
-            },
+            settle: () => clearPending(id),
         });
     };
 
@@ -378,13 +349,8 @@ export function usePipelinesRepeating({
 
     return {
         searchRepeating,
-        repeatingDialogOpen,
-        repeatingPreviewId,
-        setRepeatingDialogOpen,
-        repeatingDialogMode,
-        repeatingViewRecord,
-        repeatingDialogCreateData,
-        repeatingDialogServerErrors: repeatingDialogServerErrors.serverErrors,
+        repeatingDialog,
+        repeatingViewRecordOf,
         openCreateRepeating,
         openPreviewRepeating,
         handleSaveRepeating,

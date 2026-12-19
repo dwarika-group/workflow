@@ -402,7 +402,7 @@ describe('Pipelines mutation reconciliation', () => {
                     description: 'A valid description',
                 })
             ).status,
-        ).toBe(409);
+        ).toBe(404);
     });
 
     it('returns 409 when a repeating schedule already exists for the project and frequency', async () => {

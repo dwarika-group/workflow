@@ -2,7 +2,6 @@ import type { Request, Response } from 'express';
 import {
     listEmployees,
     readSessionEmployee,
-    searchEmployees,
     read,
     createEmployee,
     updateEmployee,
@@ -23,7 +22,6 @@ import { emitToAll, emitToUser } from 'core/emitter';
 import { emitEmployeeRecords } from './employees.socket';
 import type {
     EmployeeParam,
-    SearchQuery,
     CreateBody,
     UpdateBody,
     NoteBody,
@@ -48,12 +46,6 @@ export const list = async (req: Request, res: Response) => {
     return sendSuccess(res)
         .data({ ...result, employees: result.employees.map(withoutPrivateFields) })
         .send();
-};
-
-export const search = async (req: Request, res: Response) => {
-    const { q, page, status, order } = req.query as unknown as SearchQuery;
-    const result = await searchEmployees(q, page, status, order);
-    return sendSuccess(res).data(result).send();
 };
 
 export const show = async (req: Request, res: Response) => {
@@ -88,16 +80,16 @@ export const deactivate = async (req: Request, res: Response) => {
 
 export const reactivate = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;
-    await restore(id);
+    const employee = await restore(id);
     emitToAll('employees:reactivate', { id });
-    return sendSuccess(res).message('Employee reactivated.').send();
+    return sendSuccess(res).message('Employee reactivated.').data(employee).send();
 };
 
 export const updateNote = async (req: Request, res: Response) => {
     const { content } = req.body as NoteBody;
     await updateEmployeeNote(req.user!.id, content);
     emitToUser(req.user!.id, 'employees:note:modify', { content });
-    return sendSuccess(res).message('Note saved.').send();
+    return sendSuccess(res).message('Note saved.').data({ content }).send();
 };
 
 export const check = async (req: Request, res: Response) => {

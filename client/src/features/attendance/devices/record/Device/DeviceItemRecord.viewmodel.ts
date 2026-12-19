@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { useRowMenu } from 'components';
+import { useCallback } from 'react';
+import { useDialog, useRowMenu } from 'components';
 import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
 import { isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
 import { DEVICE_MENU } from './DeviceItemRecord.model';
@@ -15,11 +15,8 @@ export function useDeviceItemRecordViewModel(
     pendingIds?: Set<string>,
 ) {
     const { menu, setMenu, setAnchor } = useRowMenu();
-    const [previewSnapshot, setPreviewTarget] = useState<AttendanceDevice | null>(null);
-    const previewTarget = useMemo(
-        () => (previewSnapshot ? (items.find((d) => d.id === previewSnapshot.id) ?? previewSnapshot) : null),
-        [previewSnapshot, items],
-    );
+    const previewDialog = useDialog<AttendanceDevice>();
+    const previewDeviceOf = (snapshot: AttendanceDevice) => items.find((d) => d.id === snapshot.id) ?? snapshot;
     const handleMenuOpen = useCallback(
         (id: string, anchor: HTMLElement) => {
             if (!isTempDeviceId(id) && !pendingIds?.has(id)) setMenu({ id, anchor });
@@ -31,7 +28,8 @@ export function useDeviceItemRecordViewModel(
         if (!menu) return;
         const { id } = menu;
         if (itemId === 'preview') {
-            setPreviewTarget(items.find((device) => device.id === id) ?? null);
+            const device = items.find((item) => item.id === id);
+            if (device) previewDialog.open(device);
             setMenu(null);
             return;
         }
@@ -55,8 +53,8 @@ export function useDeviceItemRecordViewModel(
         menu,
         setMenu,
         setAnchor,
-        previewTarget,
-        setPreviewTarget,
+        previewDialog,
+        previewDeviceOf,
         menuItems: DEVICE_MENU,
         handleMenuClick,
         handleMenuOpen,

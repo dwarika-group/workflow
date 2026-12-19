@@ -12,6 +12,7 @@ import { APPBAR_HEIGHT, APPBAR_HEIGHT_MOBILE } from './LayoutProvider.model';
 import { useSearchViewModel, useResponsiveDrawers, useSessionSync } from './LayoutProvider.viewmodel';
 import type { AppBarContextValue } from './LayoutProvider.types';
 import { useAccountPreview } from './useAccountPreview';
+import { DialogInstances } from 'components/Dialog/DialogInstances';
 import { PinProvider, usePinContext } from 'providers/PinProvider';
 import { useAuthContext } from 'providers/AuthProvider';
 import { feedbackForm } from 'features/feedbacks/FeedbackForm.config';
@@ -70,7 +71,7 @@ function LayoutShell({
     onSignout: () => void;
     signoutDisabled: boolean;
 }) {
-    const { employee, accountLoading, openAccount, closeAccount } = useAccountPreview();
+    const { accountDialog, accountLoading, openAccount } = useAccountPreview();
     const pin = usePinContext();
     const openFormSubmit = useOpenFormSubmit();
     const feedback = feedbackForm;
@@ -119,11 +120,13 @@ function LayoutShell({
                     >
                         {children}
                     </Box>
-                    {employee && (
-                        <Suspense fallback={null}>
-                            <AccountPreviewDialog employee={employee} onCancel={closeAccount} />
-                        </Suspense>
-                    )}
+                    <DialogInstances of={accountDialog}>
+                        {(employee, { isOpen, close }) => (
+                            <Suspense fallback={null}>
+                                <AccountPreviewDialog employee={employee} isOpen={isOpen} onCancel={close} />
+                            </Suspense>
+                        )}
+                    </DialogInstances>
                 </PreviewProvider>
                 <NoteDrawerLayout draft={noteDraft} />
             </Box>

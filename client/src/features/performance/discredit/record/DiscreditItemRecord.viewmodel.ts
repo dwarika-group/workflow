@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react';
-import { useRowMenu } from 'components';
+import { useMemo } from 'react';
+import { useDialog, useRowMenu } from 'components';
 import { lockWriteActions, useModuleMode } from 'providers/AuthProvider';
 import { BASE_MENU } from './DiscreditItemRecord.model';
 
@@ -10,7 +10,7 @@ export function useDiscreditItemRecordViewModel(
 ) {
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingAddIds);
     const { writeLocked } = useModuleMode('PERFORMANCE');
-    const [withdrawTarget, setWithdrawTarget] = useState<string | null>(null);
+    const withdrawConfirm = useDialog<string>();
 
     const menuItems = useMemo(() => {
         if (!canWrite) return [];
@@ -22,15 +22,14 @@ export function useDiscreditItemRecordViewModel(
         const id = menu.id;
         setMenu(null);
         if (itemId === 'edit') onEdit(id);
-        if (itemId === 'withdraw') setWithdrawTarget(id);
+        if (itemId === 'withdraw') withdrawConfirm.open(id);
     };
 
     return {
         menu,
         setMenu,
         setAnchor,
-        withdrawTarget,
-        setWithdrawTarget,
+        withdrawConfirm,
         menuItems,
         handleMenuOpen: openMenu,
         handleMenuClick,

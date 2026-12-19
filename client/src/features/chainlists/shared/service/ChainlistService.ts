@@ -1,7 +1,7 @@
 import type { Place } from 'utils/geolocation';
 import { blueprintFileUrl, stepFileUrl } from 'utils/attachmentUrl';
 import type { ChainlistFile } from 'utils/attachmentUrl';
-import { api, apiCall, apiUpload, endpointPath, ApiEndpoint, throwOnFailure, operationQueue } from 'services/apiClient';
+import { api, apiCall, apiUpload, endpointPath, ApiEndpoint, writeResult } from 'services/apiClient';
 import { formPasswordHeaders } from 'features/chainlists/shared/utility/formPassword';
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { cacheProtectedBlob, evictProtectedBlob } from 'hooks/useProtectedFile';
@@ -61,18 +61,12 @@ export const ChainlistService = {
             true,
             formPasswordHeaders(password),
         );
-        if (
-            operationQueue.reconcile(
-                { endpoint: ApiEndpoint.chainlist.formUpload, params: { projectId, blueprintId } },
-                res,
-            )
-        )
-            return null;
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to upload files');
-        res.data.files.forEach((file, i) =>
+        const uploaded = writeResult(res, 'Failed to upload files')?.files;
+        if (!uploaded) return null;
+        uploaded.forEach((file, i) =>
             cacheProtectedBlob(blueprintFileUrl(projectId, blueprintId, file), files[i], ownerId),
         );
-        return res.data.files;
+        return uploaded;
     },
 
     async removeFormAttachment(
@@ -80,14 +74,14 @@ export const ChainlistService = {
         blueprintId: string,
         file: ChainlistFile,
         ownerId?: string | null,
-    ): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.chainlist.formFileRemove, undefined, {
-            projectId,
-            blueprintId,
-            type: file.type,
-            filename: file.name,
+    ): Promise<null | undefined> {
+        const res = await apiCall(ApiEndpoint.chainlist.formFileRemove, {
+            params: { projectId, blueprintId, type: file.type, filename: file.name },
+            queueOnOffline: true,
         });
+        const result = writeResult(res, 'Failed to remove file');
         evictProtectedBlob(blueprintFileUrl(projectId, blueprintId, file), ownerId);
+        return result === undefined ? undefined : null;
     },
 
     async resolveTask(
@@ -95,34 +89,28 @@ export const ChainlistService = {
         taskId: string,
         resolution: PointResolution,
         place?: Place,
-    ): Promise<TaskResolveResponse | null> {
+    ): Promise<TaskResolveResponse | null | undefined> {
         const res = await apiCall<TaskResolveResponse>(ApiEndpoint.chainlist.taskAction, {
             body: { resolution, ...place },
             params: { projectId, taskId },
             queueOnOffline: true,
+            optimisticIds: [taskId],
         });
-        if (
-            operationQueue.reconcile({ endpoint: ApiEndpoint.chainlist.taskAction, params: { projectId, taskId } }, res)
-        )
-            return null;
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to resolve task');
-        return res.data;
+        return writeResult(res, 'Failed to resolve task');
     },
 
     async chooseTaskDoer(
         projectId: string,
         taskId: string,
         doerChoice: DoerChoice,
-    ): Promise<TaskResolveResponse | null> {
+    ): Promise<TaskResolveResponse | null | undefined> {
         const res = await apiCall<TaskResolveResponse>(ApiEndpoint.chainlist.taskDoer, {
             body: doerChoice,
             params: { projectId, taskId },
             queueOnOffline: true,
+            optimisticIds: [taskId],
         });
-        if (operationQueue.reconcile({ endpoint: ApiEndpoint.chainlist.taskDoer, params: { projectId, taskId } }, res))
-            return null;
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to assign doer');
-        return res.data;
+        return writeResult(res, 'Failed to assign doer');
     },
 
     async updateTaskRemarks(
@@ -130,21 +118,15 @@ export const ChainlistService = {
         taskId: string,
         remarks: string,
         expectedRemarks: string | null,
-    ): Promise<TaskRow['points'][number] | null> {
+    ): Promise<TaskRow['points'][number] | null | undefined> {
         const res = await apiCall<TaskFilesResponse>(ApiEndpoint.chainlist.taskRemarks, {
             body: { remarks, expected_remarks: expectedRemarks },
             params: { projectId, taskId },
             queueOnOffline: true,
+            optimisticIds: [taskId],
         });
-        if (
-            operationQueue.reconcile(
-                { endpoint: ApiEndpoint.chainlist.taskRemarks, params: { projectId, taskId } },
-                res,
-            )
-        )
-            return null;
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to save remarks');
-        return res.data.task;
+        const result = writeResult(res, 'Failed to save remarks');
+        return result && result.task;
     },
 
     async addTaskAttachments(
@@ -153,7 +135,7 @@ export const ChainlistService = {
         type: AttachmentType,
         ownerId?: string | null,
     ): Promise<TaskRow['points'][number] | null> {
-        const { projectId, blueprintId, rowId, stepId, taskId } = location;
+        const { projectId, blueprintId, rowId, stepId } = location;
         const form = new FormData();
         files.forEach((file) => form.append('files', file));
         const res = await apiUpload<TaskFilesResponse>(ApiEndpoint.chainlist.taskUpload, form, {
@@ -163,12 +145,8 @@ export const ChainlistService = {
             stepId,
             type,
         });
-        if (
-            operationQueue.reconcile({ endpoint: ApiEndpoint.chainlist.taskUpload, params: { projectId, taskId } }, res)
-        )
-            return null;
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to upload files');
-        const task = res.data.task;
+        const task = writeResult(res, 'Failed to upload files')?.task;
+        if (!task) return null;
         const uploaded = task.attachments.filter((a): a is ChainlistFile => a.type === type);
         uploaded
             .slice(-files.length)
@@ -202,16 +180,21 @@ export const ChainlistService = {
         task: { id: string; blueprint_id: string; step_id: string },
         file: ChainlistFile,
         ownerId?: string | null,
-    ): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.chainlist.taskFileRemove, undefined, {
-            projectId,
-            blueprintId: task.blueprint_id,
-            stepId: task.step_id,
-            taskId: task.id,
-            type: file.type,
-            filename: file.name,
+    ): Promise<null | undefined> {
+        const res = await apiCall(ApiEndpoint.chainlist.taskFileRemove, {
+            params: {
+                projectId,
+                blueprintId: task.blueprint_id,
+                stepId: task.step_id,
+                taskId: task.id,
+                type: file.type,
+                filename: file.name,
+            },
+            queueOnOffline: true,
         });
+        const result = writeResult(res, 'Failed to remove file');
         evictProtectedBlob(stepFileUrl(projectId, task.blueprint_id, task.step_id, file), ownerId);
+        return result === undefined ? undefined : null;
     },
 };
 

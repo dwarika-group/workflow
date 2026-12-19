@@ -94,8 +94,8 @@ import { employeePresence, getActivityStatus, LATEST_ACTIVITY_SELECT } from 'uti
 import { findLatestEmployeeActivities } from 'modules/attendance/activity/activity.model';
 import { withLatestEmployeeActivity } from 'modules/employees/employees.activity';
 import { shapeEmployee, shapeListEmployee, shapeSocketEmployee } from 'modules/employees/employees.view';
-import { LIST_SELECT, DETAIL_SELECT, SEARCH_LIST_SELECT } from 'modules/employees/employees.constants';
-import { listEmployees, read, readSessionEmployee, searchEmployees } from 'modules/employees/employees.service';
+import { LIST_SELECT, DETAIL_SELECT } from 'modules/employees/employees.constants';
+import { listEmployees, read, readSessionEmployee } from 'modules/employees/employees.service';
 import { buildUserShape } from 'util/user.util';
 import { refreshAccessToken } from 'modules/authenticate/token/token.service';
 import { trackActivity } from 'middleware/activity.middleware';
@@ -132,7 +132,7 @@ afterEach(() => {
 
 describe('employee presence data', () => {
     it('selects only the newest activity when the directory cache needs it', async () => {
-        for (const select of [LIST_SELECT, DETAIL_SELECT, SEARCH_LIST_SELECT]) {
+        for (const select of [LIST_SELECT, DETAIL_SELECT]) {
             expect(select.activities).toEqual({
                 where: { is_lock_undo: false },
                 orderBy: { created_at: 'desc' },
@@ -192,7 +192,7 @@ describe('employee presence data', () => {
         }
     });
 
-    it('replaces stale cached list, search, and detail activity without changing employee order', async () => {
+    it('replaces stale cached list and detail activity without changing employee order', async () => {
         const items = [
             { id: 'never', activity: 'ONLINE' },
             { id: 'recent', activity: 'OFFLINE', pin_enabled: false, locked_at: at.toISOString() },
@@ -201,9 +201,7 @@ describe('employee presence data', () => {
         mocks.cacheAsideList.mockResolvedValue({ items, pagination });
         mocks.cachedGet.mockImplementation(async (key: string) => encodeRedisRecord(key, items[1]));
 
-        for (const result of [await listEmployees(), await searchEmployees('recent')]) {
-            expect(result).toEqual({ employees: [expected[1], expected[0]], pagination });
-        }
+        expect(await listEmployees()).toEqual({ employees: [expected[1], expected[0]], pagination });
         await expect(read('recent')).resolves.toEqual(expected[0]);
         expect(mocks.findMany).toHaveBeenCalledTimes(1);
 
@@ -247,7 +245,13 @@ describe('employee presence data', () => {
             is_owner: false,
             activity: { status: 'OFFLINE' as const, expires_at: null },
         };
-        const result = await refreshAccessToken('device', account);
+        const result = await refreshAccessToken('device', account, {
+            id: 'recent',
+            device: 'device',
+            type: 'refresh',
+            session_id: 'session',
+            session_expires_at: Date.now() + 60_000,
+        });
         expect(result).toMatchObject({ employee_id: 'recent' });
         expect(result).not.toHaveProperty('employee');
         await expect(readSessionEmployee(account)).resolves.toMatchObject({ ...expected[0], phone_code: '+44' });

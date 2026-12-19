@@ -5,13 +5,21 @@ import type { Employee } from 'providers/EmployeeProvider';
 
 const noConfirm = () => {};
 
-export default function AccountPreviewDialog({ employee, onCancel }: { employee: Employee; onCancel: () => void }) {
+export default function AccountPreviewDialog({
+    employee,
+    isOpen,
+    onCancel,
+}: {
+    employee: Employee;
+    isOpen: boolean;
+    onCancel: () => void;
+}) {
     const { user } = useAuthContext();
     if (!user || employee.id !== user.id) return null;
 
     return (
         <EmployeeDialog
-            isOpen
+            isOpen={isOpen}
             mode="view"
             employeeId={employee.id}
             initialData={toFormData(employee)}

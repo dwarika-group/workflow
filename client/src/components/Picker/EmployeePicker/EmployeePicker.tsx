@@ -7,7 +7,7 @@ import { EmployeeAvatar, TooltipButton } from 'components';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import type { Employee } from 'providers/EmployeeProvider';
 import { useEmployeePickerViewModel } from './EmployeePicker.viewmodel';
-import { isOptionDisabled, toggleGroupEmployees, getPreviewNames } from './EmployeePicker.model';
+import { isOptionDisabled, toggleGroupEmployees, getPreviewNames, withLiveValue } from './EmployeePicker.model';
 import type { EmployeePickerProps } from './EmployeePicker.types';
 import { groupHeaderBoxSx, groupLabelSx, renderPickerGroup } from '../PickerGroup';
 
@@ -72,10 +72,11 @@ function renderEmployeeOption(props: React.HTMLAttributes<HTMLLIElement> & { key
     );
 }
 
-function EmployeePickerComponent(props: EmployeePickerProps) {
+function EmployeePickerComponent(pickerProps: EmployeePickerProps) {
+    const { options, liveById } = useEmployeePickerViewModel(pickerProps);
+    const props = withLiveValue(pickerProps, liveById);
     const { label = 'Employees', required, disabled, error, helperText, displayMode, sx } = props;
     const { filterIds, filterType, filterMode } = props;
-    const { options } = useEmployeePickerViewModel(props);
     const isPreview = displayMode === 'preview';
 
     if (isPreview) {

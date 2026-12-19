@@ -15,5 +15,7 @@ export function useEmployeePickerViewModel({
         [optionsProp, employees, filterIds, filterType, filterMode],
     );
 
-    return { options };
+    const liveById = useMemo(() => new Map(employees.map((employee) => [employee.id, employee])), [employees]);
+
+    return { options, liveById };
 }

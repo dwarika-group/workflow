@@ -13,6 +13,7 @@ export {
     useContentDialogRows,
     ContentDialogRowList,
     useContentDialogServerErrors,
+    serverFieldErrorsOf,
 } from './ContentDialog';
 export type {
     ContentDialogType,
@@ -22,6 +23,12 @@ export type {
     ContentDialogRowListProps,
     ContentDialogServerErrors,
 } from './ContentDialog';
+
+export { useDialog } from './useDialog';
+export type { DialogInstances as DialogInstancesState } from './useDialog';
+export { DialogInstances } from './DialogInstances';
+export type { DialogControls } from './DialogInstances';
+export { useDialogInstanceId } from './instances';
 
 export { ConfirmDialog } from './ConfirmDialog';
 export type { ConfirmDialogProps } from './ConfirmDialog';

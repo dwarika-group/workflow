@@ -75,6 +75,7 @@ const storeListeners = new Map<string, Set<() => void>>();
 const listenerKey = (employeeId: string, store: IndexedDbStore) => `${employeeId}\u0000${store}`;
 
 export function subscribeStore(employeeId: string, store: IndexedDbStore, listener: () => void): () => void {
+    crossTabChannel();
     const key = listenerKey(employeeId, store);
     const listeners = storeListeners.get(key) ?? new Set();
     listeners.add(listener);
@@ -85,9 +86,57 @@ export function subscribeStore(employeeId: string, store: IndexedDbStore, listen
     };
 }
 
-const notifyStore = (employeeId: string, store: IndexedDbStore) => {
+const notifyLocalListeners = (employeeId: string, store: IndexedDbStore) => {
     storeListeners.get(listenerKey(employeeId, store))?.forEach((listener) => listener());
 };
+
+let storeChannel: BroadcastChannel | null | undefined;
+const crossTabChannel = () => {
+    if (storeChannel !== undefined) return storeChannel;
+    storeChannel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(`${STORAGE_KEY_PREFIX}:stores`);
+    if (storeChannel) {
+        storeChannel.onmessage = ({ data }: MessageEvent<{ employeeId: string; store: IndexedDbStore }>) => {
+            if (data?.employeeId && data.store) notifyLocalListeners(data.employeeId, data.store);
+        };
+        (storeChannel as BroadcastChannel & { unref?: () => void }).unref?.();
+    }
+    return storeChannel;
+};
+
+const notifyStore = (employeeId: string, store: IndexedDbStore) => {
+    notifyLocalListeners(employeeId, store);
+    crossTabChannel()?.postMessage({ employeeId, store });
+};
+
+const isTempRecordId = (id: string) => id.startsWith('temp_');
+const ownTempRecords = new Set<string>();
+const ownTempKey = (employeeId: string, store: IndexedDbStore, id: string) =>
+    `${listenerKey(employeeId, store)}\u0000${id}`;
+const isForeignTemp = (employeeId: string, store: IndexedDbStore, id: string) =>
+    isTempRecordId(id) && !ownTempRecords.has(ownTempKey(employeeId, store, id));
+
+export function applyListUpdate<T extends { id: string }>(
+    current: T[],
+    update: (records: T[]) => T[],
+    isForeign: (id: string) => boolean,
+): { next: T[]; removedIds: string[]; changed: T[] } {
+    const foreignIds = new Set(current.flatMap(({ id }) => (isForeign(id) ? [id] : [])));
+    const visible = current.filter(({ id }) => !foreignIds.has(id));
+    const updated = update(visible);
+    const latest = new Map<string, T>();
+    updated.forEach((record) => {
+        if (foreignIds.has(record.id)) return;
+        latest.delete(record.id);
+        latest.set(record.id, record);
+    });
+    const next = [...latest.values()];
+    const unchanged = new Set(visible);
+    return {
+        next,
+        removedIds: visible.filter(({ id }) => !latest.has(id)).map(({ id }) => id),
+        changed: next.filter((record) => !unchanged.has(record)),
+    };
+}
 
 const transactionDone = (tx: IDBTransaction) =>
     new Promise<void>((resolve) => {
@@ -353,8 +402,8 @@ export async function clearStore(employeeId: string, store: IndexedDbStore): Pro
     notifyStore(employeeId, store);
 }
 
-export const readStoredList = <T extends { id: string }>(employeeId: string, store: IndexedDbStore) =>
-    getAllRecords<T>(employeeId, store);
+export const readStoredList = async <T extends { id: string }>(employeeId: string, store: IndexedDbStore) =>
+    (await getAllRecords<T>(employeeId, store)).filter(({ id }) => !isForeignTemp(employeeId, store, id));
 
 export async function updateStoredList<T extends { id: string }>(
     employeeId: string,
@@ -367,14 +416,16 @@ export async function updateStoredList<T extends { id: string }>(
         const request = objectStore.getAll();
         request.onsuccess = () => {
             const current = (request.result as T[] | undefined) ?? [];
-            const next = update(current);
-            const unchanged = new Set(current);
-            const kept = new Set(next.map(({ id }) => id));
-            current.forEach(({ id }) => {
-                if (!kept.has(id)) objectStore.delete(id);
+            const { removedIds, changed } = applyListUpdate(current, update, (id) =>
+                isForeignTemp(employeeId, store, id),
+            );
+            removedIds.forEach((id) => {
+                objectStore.delete(id);
+                ownTempRecords.delete(ownTempKey(employeeId, store, id));
             });
-            next.forEach((record) => {
-                if (!unchanged.has(record)) objectStore.put(record);
+            changed.forEach((record) => {
+                if (isTempRecordId(record.id)) ownTempRecords.add(ownTempKey(employeeId, store, record.id));
+                objectStore.put(record);
             });
         };
         await transactionDone(tx);

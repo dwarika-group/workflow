@@ -179,8 +179,7 @@ export function useCalendarViewModel(): CalendarContextValue {
                                 l.id === id &&
                                 l.date === leave.date &&
                                 l.employee_id === leave.employee_id &&
-                                l.status === leave.status &&
-                                l.note === leave.note,
+                                l.status === leave.status,
                         ),
                     ) ?? null;
                 if (tempId)

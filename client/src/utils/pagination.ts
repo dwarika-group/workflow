@@ -17,6 +17,27 @@ export function mergeById<T extends { id: string }>(prev: T[], items: T[]): T[] 
     return [...byId.values()];
 }
 
+export function replaceById<T extends { id: string }>(list: T[], item: T): T[] {
+    return list.some(({ id }) => id === item.id) ? list.map((entry) => (entry.id === item.id ? item : entry)) : list;
+}
+
+export function restoreById<T extends { id: string }>(list: T[], original: T | undefined, index = 0): T[] {
+    if (!original) return list;
+    if (list.some(({ id }) => id === original.id))
+        return list.map((item) => (item.id === original.id ? original : item));
+    const at = Math.min(Math.max(index, 0), list.length);
+    return [...list.slice(0, at), original, ...list.slice(at)];
+}
+
+export function settleTempItems<T extends { id: string }>(prev: T[], tempIds: string[], created: T[]): T[] {
+    return created.reduce((next, item, index) => {
+        const tempId = tempIds[index];
+        if (next.some(({ id }) => id === item.id)) return next.filter(({ id }) => id !== tempId);
+        if (next.some(({ id }) => id === tempId)) return next.map((entry) => (entry.id === tempId ? item : entry));
+        return [item, ...next];
+    }, prev);
+}
+
 export function replaceByIdStable<T extends { id: string }>(
     prev: T[],
     items: T[],

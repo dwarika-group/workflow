@@ -151,7 +151,6 @@ export function EmployeeDialogRecordsTab({ vm }: { vm: EmployeeDialogViewModel }
         recordFileInputRef,
         handleRecordUpload,
         recordsRowsApi,
-        recordUploading,
         recordPreviewLoading,
         pendingRecordIndexes,
         rowServerErrors,
@@ -184,8 +183,8 @@ export function EmployeeDialogRecordsTab({ vm }: { vm: EmployeeDialogViewModel }
                         removeDisabled={isView}
                         disabled={isView}
                         index={index}
-                        loading={!!recordUploading[index] || !!recordPreviewLoading[index]}
-                        hasPending={!entry.id && pendingRecordIndexes.has(index)}
+                        loading={!!recordPreviewLoading[index]}
+                        hasPending={pendingRecordIndexes.has(index)}
                         error={recordsRowsApi.rowErrors[index]}
                         serverErrors={rowServerErrors.records?.[index]}
                         onPreview={() => openRecordPreview(index)}

@@ -1,3 +1,4 @@
+import { useDialog } from 'components';
 import type { SocketChainlistBlueprint } from 'services/socketClient';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import { useIsDesktop } from 'hooks/useResponsive';
@@ -519,8 +520,12 @@ export function useChainlistsLayoutViewModel() {
         [],
     );
 
+    const selectProjectDialog = useDialog<{ slotIndex: number; initialProjectId?: string }>();
+    const handleSelectProject = (slotIndex: number, initialProjectId: string | undefined) =>
+        selectProjectDialog.open({ slotIndex, initialProjectId });
     const handleFabClick = () => {
-        if (currentTimelineSlotIndex !== undefined) timelineHandleRefs.current[currentTimelineSlotIndex]?.openDialog();
+        if (currentTimelineSlotIndex !== undefined)
+            handleSelectProject(currentTimelineSlotIndex, currentTimelineState?.selectedProject?.id);
     };
 
     const setVisibleTab = useCallback(
@@ -593,6 +598,8 @@ export function useChainlistsLayoutViewModel() {
         handleTimelineUnavailable,
         tabsWithBadges,
         handleFabClick,
+        selectProjectDialog,
+        handleSelectProject,
         noBlueprints: blueprints.length === 0,
         visibleProjects: availableProjects,
         timelineDialogProjects,

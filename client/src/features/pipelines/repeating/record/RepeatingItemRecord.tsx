@@ -1,6 +1,6 @@
 import { OptionMenu } from 'components';
 import { VirtualizedGrid } from 'layouts';
-import { ConfirmDialog } from 'components';
+import { ConfirmDialog, DialogInstances } from 'components';
 import { RepeatingItem } from 'features/pipelines/repeating/series';
 import type { RepeatingItemRecordProps } from './RepeatingItemRecord.types';
 import { REPEATING_ITEM_GRID_MIN } from './RepeatingItemRecord.model';
@@ -15,21 +15,25 @@ export default function RepeatingItemRecord({
     hasNextPage,
     onReachedEnd,
 }: RepeatingItemRecordProps) {
-    const { menu, setAnchor, menuItems, handleMenuOpen, handleMenuClick, discontinueTarget, setDiscontinueTarget } =
+    const { menu, setAnchor, menuItems, handleMenuOpen, handleMenuClick, discontinueConfirm } =
         useRepeatingItemRecordViewModel(canWrite, pendingIds, onPreview);
 
     return (
         <>
-            <ConfirmDialog
-                isOpen={discontinueTarget !== null && !pendingIds.has(discontinueTarget)}
-                itemPresent={items.some(({ id }) => id === discontinueTarget)}
-                description="Do you really want to discontinue this rule?"
-                onCancel={() => setDiscontinueTarget(null)}
-                onConfirm={() => {
-                    if (discontinueTarget) onDiscontinue(discontinueTarget);
-                    setDiscontinueTarget(null);
-                }}
-            />
+            <DialogInstances of={discontinueConfirm}>
+                {(discontinueId, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen && !pendingIds.has(discontinueId)}
+                        itemPresent={items.some(({ id }) => id === discontinueId)}
+                        description="Do you really want to discontinue this rule?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            onDiscontinue(discontinueId);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
             <OptionMenu
                 anchor={menu && !pendingIds?.has(menu.id) ? menu.anchor : null}
                 setAnchor={setAnchor}

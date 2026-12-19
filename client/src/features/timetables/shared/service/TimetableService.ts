@@ -1,4 +1,4 @@
-import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { WeekItem, HolidayItem, ClosureItem, LeaveItem } from 'features/timetables/shared/utility/types';
 
@@ -81,56 +81,73 @@ export const TimetableService = {
 
     async createClosure(
         payloads: (ClosureDetails & { employee_id: string })[],
-    ): Promise<{ closures: ClosureItem[] } & LeaveCascade> {
+        optimisticIds: string[],
+    ): Promise<({ closures: ClosureItem[] } & LeaveCascade) | null | undefined> {
         const res = await apiCall<{ closures: ClosureItem[] } & LeaveCascade>(ApiEndpoint.timetable.createClosure, {
             body: payloads,
             queueOnOffline: true,
+            optimisticIds,
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to create closure');
-        return res.data;
+        return writeResult(res, 'Failed to create closure');
     },
 
-    async updateClosure(id: string, payload: ClosureDetails): Promise<{ closure: ClosureItem } & LeaveCascade> {
+    async updateClosure(
+        id: string,
+        payload: ClosureDetails,
+    ): Promise<({ closure: ClosureItem } & LeaveCascade) | null | undefined> {
         const res = await apiCall<{ closure: ClosureItem } & LeaveCascade>(ApiEndpoint.timetable.updateClosure, {
             body: payload,
             params: { id },
             queueOnOffline: true,
+            optimisticIds: [id],
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to update closure');
-        return res.data;
+        return writeResult(res, 'Failed to update closure');
     },
 
-    async withdrawClosure(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.timetable.withdrawClosure, undefined, { id });
+    async withdrawClosure(id: string): Promise<null | undefined> {
+        const res = await apiCall<null>(ApiEndpoint.timetable.withdrawClosure, {
+            params: { id },
+            queueOnOffline: true,
+            optimisticIds: [id],
+        });
+        return writeResult(res, 'Failed to withdraw closure');
     },
 
-    async createLeave(payloads: CreateLeavePayload[]): Promise<LeaveItem[]> {
+    async createLeave(
+        payloads: CreateLeavePayload[],
+        optimisticIds: string[],
+    ): Promise<LeaveItem[] | null | undefined> {
         const res = await apiCall<LeaveItem[]>(ApiEndpoint.timetable.createLeave, {
             body: payloads,
             queueOnOffline: true,
+            optimisticIds,
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to create leave');
-        return res.data;
+        return writeResult(res, 'Failed to create leave');
     },
 
-    async updateLeave(id: string, payload: CreateLeavePayload): Promise<LeaveItem> {
+    async updateLeave(id: string, payload: CreateLeavePayload): Promise<LeaveItem | null | undefined> {
         const res = await apiCall<LeaveItem>(ApiEndpoint.timetable.updateLeave, {
             body: payload,
             params: { id },
             queueOnOffline: true,
+            optimisticIds: [id],
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to update leave');
-        return res.data;
+        return writeResult(res, 'Failed to update leave');
     },
 
-    async withdrawLeave(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.timetable.withdrawLeave, undefined, { id });
+    async withdrawLeave(id: string): Promise<null | undefined> {
+        const res = await apiCall<null>(ApiEndpoint.timetable.withdrawLeave, {
+            params: { id },
+            queueOnOffline: true,
+            optimisticIds: [id],
+        });
+        return writeResult(res, 'Failed to withdraw leave');
     },
 
     async updateWeek(
         day: number,
         status: 'OPEN' | 'HALF_DAY' | 'CLOSED',
-    ): Promise<{ week: WeekItem } & LeaveCascade & ClosureCascade> {
+    ): Promise<({ week: WeekItem } & LeaveCascade & ClosureCascade) | null | undefined> {
         const res = await apiCall<{ week: WeekItem } & LeaveCascade & ClosureCascade>(
             ApiEndpoint.timetable.updateWeek,
             {
@@ -139,23 +156,22 @@ export const TimetableService = {
                 queueOnOffline: true,
             },
         );
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to update week');
-        return res.data;
+        return writeResult(res, 'Failed to update week');
     },
 
     async updateHoliday(
         id: string,
         status: 'OPEN' | 'HALF_DAY' | 'CLOSED',
-    ): Promise<{ holidays: HolidayItem[] } & LeaveCascade & ClosureCascade> {
+    ): Promise<({ holidays: HolidayItem[] } & LeaveCascade & ClosureCascade) | null | undefined> {
         const res = await apiCall<{ holidays: HolidayItem[] } & LeaveCascade & ClosureCascade>(
             ApiEndpoint.timetable.updateHoliday,
             {
                 body: { status },
                 params: { id },
                 queueOnOffline: true,
+                optimisticIds: [id],
             },
         );
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to update holiday');
-        return res.data;
+        return writeResult(res, 'Failed to update holiday');
     },
 };

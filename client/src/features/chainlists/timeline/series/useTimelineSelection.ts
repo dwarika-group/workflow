@@ -30,7 +30,6 @@ export function useTimelineSelection({
     canWrite: boolean;
     currentEmployeeId: string | null;
 }) {
-    const [dialogOpen, setDialogOpen] = useState(false);
     const [selectedProjectId, setSelectedProjectId] = useState<string | null>(initialProjectId);
     const [storedBlueprintId, setSelectedBlueprintId] = useState<string | null>(null);
     const resolvedProjectIdRef = useRef<string | null>(null);
@@ -102,12 +101,8 @@ export function useTimelineSelection({
         getVisibleBlueprints,
     ]);
 
-    const openDialog = () => setDialogOpen(true);
-    const closeDialog = () => setDialogOpen(false);
-
     const selectTimeline = useCallback((projectId: string) => {
         setSelectedProjectId(projectId);
-        setDialogOpen(false);
     }, []);
 
     const clearSelectedProject = () => setSelectedProjectId(null);
@@ -147,9 +142,6 @@ export function useTimelineSelection({
     );
 
     return {
-        dialogOpen,
-        openDialog,
-        closeDialog,
         selectedProjectId,
         selectedProjectIdRef,
         selectedBlueprintId,

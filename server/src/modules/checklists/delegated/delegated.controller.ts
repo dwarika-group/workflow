@@ -11,17 +11,23 @@ export const search = searchHandler(searchDelegated);
 
 export const verify = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
-    const { assigner_id, doer_id, completed_at, verified_at } = await verifyTask(id, req.user!.id);
+    const { assigner_id, doer_id, completed_at, verified_at, record } = await verifyTask(id, req.user!.id);
     await emitChecklistEvent(assigner_id, doer_id, 'checklists:verify', { id, completed_at, verified_at });
-    return sendSuccess(res).message('Task verified.').send();
+    return sendSuccess(res).message('Task verified.').data(record).send();
 };
 
 export const revision = async (req: Request, res: Response) => {
     const { task_id: id } = req.params as unknown as TaskParam;
     const { remarks } = req.body as RevisionBody;
-    const { assigner_id, doer_id, task, remarks: savedRemarks } = await requestRevision(id, req.user!.id, remarks);
+    const {
+        assigner_id,
+        doer_id,
+        task,
+        remarks: savedRemarks,
+        record,
+    } = await requestRevision(id, req.user!.id, remarks);
     await emitChecklistEvent(assigner_id, doer_id, 'checklists:revision', {
         task: { ...task, doer_id, remarks: savedRemarks },
     });
-    return sendSuccess(res).message('Revision requested.').send();
+    return sendSuccess(res).message('Revision requested.').data(record).send();
 };

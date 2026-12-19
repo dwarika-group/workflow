@@ -1,86 +1,90 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { WheelEvent } from 'react';
-import { downloadProtectedFile } from 'hooks/useProtectedFile';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useDialog } from 'components/Dialog/useDialog';
 import { useOptionalAuthContext } from 'providers/AuthProvider';
 import type { PreviewBinding, PreviewSource, ResolvedPreviewFile } from './PreviewProvider.types';
-import { downloadFilename, resolveFile } from './PreviewProvider.model';
-import {
-    followPublishedSource,
-    followWithdrawnSource,
-    isSamePreviewFile,
-    openSession,
-    orderPreviewFiles,
-    previewReuseKey,
-    rekeySession,
-    releasePreviewFiles,
-} from './PreviewProvider.session';
+import { resolveFile } from './PreviewProvider.model';
+import { openSession, orderPreviewFiles, previewReuseKey, releasePreviewFiles } from './PreviewProvider.session';
 import type { PreviewOwners, PreviewSession } from './PreviewProvider.session';
 
+export interface PreviewInstanceData {
+    session: PreviewSession;
+    files: ResolvedPreviewFile[];
+}
+
+export type PreviewSourceEvent =
+    | { kind: 'publish'; binding: Required<PreviewBinding>; source: PreviewSource }
+    | { kind: 'withdraw'; binding: Required<PreviewBinding>; owners: PreviewOwners | undefined }
+    | { kind: 'rekey'; fromKey: string; toKey: string; owners: PreviewOwners | undefined };
+
+export type PreviewSourceListener = (event: PreviewSourceEvent) => void;
+
 const waitUntil = (at: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, at - Date.now())));
+
+export const resolvePreviewFiles = (
+    session: PreviewSession,
+    shownFiles: ResolvedPreviewFile[],
+    viewerId: string | null,
+): Promise<ResolvedPreviewFile[]> => {
+    const shown = new Map(
+        shownFiles.flatMap((file): [string, ResolvedPreviewFile][] => {
+            const reuse = previewReuseKey(file);
+            return reuse && !file.error ? [[reuse, file]] : [];
+        }),
+    );
+    return Promise.all(
+        orderPreviewFiles(session.source.files).map((file) => {
+            const reuse = previewReuseKey(file);
+            const existing = reuse ? shown.get(reuse) : undefined;
+            return existing ? { ...existing, ...file } : resolveFile(file, viewerId);
+        }),
+    );
+};
 
 export function usePreviewViewModel() {
     const viewerId = useOptionalAuthContext()?.user?.id ?? null;
     const sourcesRef = useRef(new Map<string, PreviewOwners>());
-    const sessionRef = useRef<PreviewSession | null>(null);
-    const filesRef = useRef<ResolvedPreviewFile[]>([]);
-    const presentSeqRef = useRef(0);
-    const [files, setFiles] = useState<ResolvedPreviewFile[]>([]);
-    const [source, setSource] = useState<PreviewSource | null>(null);
-    const [isOpen, setIsOpen] = useState(false);
-    const [confirmTarget, setConfirmTarget] = useState<ResolvedPreviewFile | null>(null);
+    const listenersRef = useRef(new Set<PreviewSourceListener>());
+    const openSeqRef = useRef(0);
+    const previewDialog = useDialog<PreviewInstanceData>();
+    const instancesRef = useRef(previewDialog.instances);
+    useEffect(() => {
+        instancesRef.current = previewDialog.instances;
+    }, [previewDialog.instances]);
 
-    const close = useCallback(() => {
-        presentSeqRef.current += 1;
-        sessionRef.current = null;
-        setIsOpen(false);
-        setConfirmTarget(null);
+    const emit = useCallback((event: PreviewSourceEvent) => listenersRef.current.forEach((listener) => listener(event)), []);
+
+    const subscribe = useCallback((listener: PreviewSourceListener) => {
+        listenersRef.current.add(listener);
+        return () => {
+            listenersRef.current.delete(listener);
+        };
     }, []);
 
-    const present = useCallback(
-        async (session: PreviewSession): Promise<void> => {
-            const seq = ++presentSeqRef.current;
-            sessionRef.current = session;
-            setSource(session.source);
-            const wanted = orderPreviewFiles(session.source.files);
-            if (wanted.length === 0) {
-                close();
-                return;
-            }
-
-            const shown = new Map(
-                filesRef.current.flatMap((file): [string, ResolvedPreviewFile][] => {
-                    const reuse = previewReuseKey(file);
-                    return reuse && !file.error ? [[reuse, file]] : [];
-                }),
-            );
-            const resolved = await Promise.all(
-                wanted.map((file) => {
-                    const reuse = previewReuseKey(file);
-                    const existing = reuse ? shown.get(reuse) : undefined;
-                    return existing ? { ...existing, ...file } : resolveFile(file, viewerId);
-                }),
-            );
-            await waitUntil(session.readyAt);
-
-            if (seq !== presentSeqRef.current) {
-                releasePreviewFiles(resolved, filesRef.current);
-                return;
-            }
-            releasePreviewFiles(filesRef.current, resolved);
-            filesRef.current = resolved;
-            setFiles(resolved);
-            setConfirmTarget((prev) => (prev && resolved.some((file) => isSamePreviewFile(file, prev)) ? prev : null));
-            setIsOpen(true);
-        },
-        [close, viewerId],
-    );
+    const close = useCallback(() => {
+        openSeqRef.current += 1;
+        const topmost = instancesRef.current.filter(({ isOpen }) => isOpen).at(-1);
+        if (topmost) previewDialog.close(topmost.id);
+    }, [previewDialog]);
 
     const open = useCallback(
-        (nextSource: PreviewSource, binding?: PreviewBinding) =>
-            present(
-                openSession(nextSource, binding, binding ? sourcesRef.current.get(binding.key) : undefined, Date.now()),
-            ),
-        [present],
+        async (nextSource: PreviewSource, binding?: PreviewBinding): Promise<void> => {
+            const seq = ++openSeqRef.current;
+            const session = openSession(
+                nextSource,
+                binding,
+                binding ? sourcesRef.current.get(binding.key) : undefined,
+                Date.now(),
+            );
+            if (orderPreviewFiles(session.source.files).length === 0) return;
+            const files = await resolvePreviewFiles(session, [], viewerId);
+            await waitUntil(session.readyAt);
+            if (seq !== openSeqRef.current) {
+                releasePreviewFiles(files, []);
+                return;
+            }
+            previewDialog.open({ session, files });
+        },
+        [previewDialog, viewerId],
     );
 
     const publish = useCallback(
@@ -88,10 +92,9 @@ export function usePreviewViewModel() {
             const owners = sourcesRef.current.get(binding.key) ?? new Map<string, PreviewSource>();
             owners.set(binding.owner, nextSource);
             sourcesRef.current.set(binding.key, owners);
-            const next = followPublishedSource(sessionRef.current, binding, nextSource);
-            if (next) void present(next);
+            emit({ kind: 'publish', binding, source: nextSource });
         },
-        [present],
+        [emit],
     );
 
     const withdraw = useCallback(
@@ -99,81 +102,18 @@ export function usePreviewViewModel() {
             const owners = sourcesRef.current.get(binding.key);
             owners?.delete(binding.owner);
             if (owners?.size === 0) sourcesRef.current.delete(binding.key);
-            const next = followWithdrawnSource(sessionRef.current, binding, owners);
-            if (next) void present(next);
+            emit({ kind: 'withdraw', binding, owners });
         },
-        [present],
+        [emit],
     );
 
     const rekey = useCallback(
-        (fromKey: string, toKey: string) => {
-            const next = rekeySession(sessionRef.current, fromKey, toKey, sourcesRef.current.get(toKey));
-            if (!next) return;
-            if (next.owner) void present(next);
-            else {
-                sessionRef.current = next;
-                setSource(next.source);
-            }
-        },
-        [present],
+        (fromKey: string, toKey: string) =>
+            emit({ kind: 'rekey', fromKey, toKey, owners: sourcesRef.current.get(toKey) }),
+        [emit],
     );
 
-    const itemBinding = source?.itemBinding;
-    useEffect(() => {
-        if (!itemBinding) return;
-        const dismissMissingItem = () => {
-            if (sessionRef.current?.source.itemBinding === itemBinding && !itemBinding.isPresent()) close();
-        };
-        dismissMissingItem();
-        return itemBinding.subscribe(dismissMissingItem);
-    }, [close, itemBinding]);
+    const isOpen = useMemo(() => previewDialog.instances.some(({ isOpen }) => isOpen), [previewDialog.instances]);
 
-    const releaseShownFiles = useCallback(() => releasePreviewFiles(filesRef.current, []), []);
-    useEffect(() => releaseShownFiles, [releaseShownFiles]);
-
-    const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
-        if (e.deltaY === 0) return;
-        e.currentTarget.scrollLeft += e.deltaY;
-    };
-
-    const requestRemove = (file: ResolvedPreviewFile) => setConfirmTarget(file);
-    const cancelRemove = () => setConfirmTarget(null);
-    const confirmRemove = () => {
-        const target = confirmTarget;
-        const current = sessionRef.current?.source;
-        setConfirmTarget(null);
-        if (target && current?.onRemove && !current.removeDisabled) current.onRemove(target);
-    };
-
-    const handleDownload = async (file: ResolvedPreviewFile) => {
-        const filename = downloadFilename(file);
-        if (file.isObjectUrl) {
-            const a = document.createElement('a');
-            a.href = file.src;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            return;
-        }
-        if (file.url) await downloadProtectedFile(file.url, filename, viewerId);
-    };
-
-    return {
-        files,
-        isOpen,
-        confirmTarget,
-        canRemove: !!source?.onRemove,
-        removeDisabled: !!source?.removeDisabled,
-        open,
-        publish,
-        withdraw,
-        rekey,
-        close,
-        handleWheel,
-        requestRemove,
-        cancelRemove,
-        confirmRemove,
-        handleDownload,
-    };
+    return { previewDialog, isOpen, viewerId, subscribe, open, publish, withdraw, rekey, close };
 }

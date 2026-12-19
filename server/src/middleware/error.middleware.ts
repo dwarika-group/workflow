@@ -63,7 +63,7 @@ const httpStatus = (code: unknown): number => {
     return n >= 100 && n <= 599 ? n : 500;
 };
 
-type ThrownError = Error & { code?: unknown; status?: unknown; type?: unknown; error?: unknown };
+type ThrownError = Error & { code?: unknown; status?: unknown; type?: unknown; error?: unknown; data?: unknown };
 
 interface ErrorReply {
     code: number;
@@ -75,7 +75,7 @@ const UNEXPECTED_ERROR: ErrorReply = { code: 500, message: 'Unexpected server er
 const PRISMA_ERRORS: Record<string, ErrorReply> = {
     P2002: { code: 409, message: 'Record already exists.' },
     P2003: { code: 409, message: 'Linked record no longer exists.' },
-    P2025: { code: 409, message: 'Record no longer exists.' },
+    P2025: { code: 404, message: 'Record no longer exists.' },
 };
 
 const REQUEST_ERRORS: Record<string, string> = {
@@ -101,5 +101,5 @@ export const errorHandler = (err: ThrownError, req: Request, res: Response, _nex
 
     const { code, message } = describeError(err);
 
-    return sendError(res).message(message).error(err.error).code(code).send();
+    return sendError(res).message(message).error(err.error).data(err.data).code(code).send();
 };

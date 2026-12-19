@@ -75,6 +75,8 @@ import {
     findTaskForRemarks,
     saveTaskRemarks,
     changeFormAttachmentRows,
+    findTask,
+    isTaskResolvedError,
 } from './timeline/timeline.model';
 import { findProjectFormSetting } from 'modules/pipelines/projects/formSettings.model';
 import type { TaskRow } from './timeline/timeline.model';
@@ -129,6 +131,25 @@ const requireChooseDoerAccess = async (lastExecuted: PreviousStepState, employee
             ? lastExecuted.doer_id === employeeId
             : await isEmployeeStepDoer(lastExecuted.step_id, employeeId));
     if (!allowed) throw err('Cannot assign this step.', 403);
+};
+
+const taskGone = () => err('Task no longer exists.', 404);
+
+const taskResolvedConflict = async (taskId: string) => {
+    const task = await findTask(taskId);
+    if (!task) return taskGone();
+    return err('Task has already been resolved.', 409, {
+        data: { tasks: [shapeTask(task)], newRows: [], modifiedRow: null },
+    });
+};
+
+const withResolvedTaskConflict = async <T>(taskId: string, run: () => Promise<T>): Promise<T> => {
+    try {
+        return await run();
+    } catch (error) {
+        if (isTaskResolvedError(error)) throw await taskResolvedConflict(taskId);
+        throw error;
+    }
 };
 
 const isBlueprintReachable = async (fromId: string, toId: string): Promise<boolean> => {
@@ -676,7 +697,6 @@ export const uploadPublicFormFiles = async (
 
     const folder = { projectId, blueprintId };
     const uploaded = await uploadChainlistFiles(files, folder, type);
-    await holdChainlistUploads(locateChainlistFiles(folder, uploaded));
     return { files: uploaded };
 };
 
@@ -691,10 +711,10 @@ export const resolveTaskSubmission = async (
     place?: { lat: number; lng: number; city?: string; area?: string },
 ): Promise<CascadeFinalizeResult> => {
     const existing = await findTaskForResolve(taskId);
-    if (!existing) throw err('Task no longer exists.', 409);
+    if (!existing) throw taskGone();
     await requireStepDoer(existing.step_id, employeeId, existing.doer_id);
     if (existing.step.setting_utility_mode) throw err('Utility steps cannot be resolved.', 409);
-    if (existing.completed_at || existing.cancelled_at) throw err('Task has already been resolved.', 409);
+    if (existing.completed_at || existing.cancelled_at) throw await taskResolvedConflict(taskId);
     if (existing.planned_at === null) throw err('Task not active yet.', 409);
     const requireFilesIfNeeded = (attachments: TaskAttachment[]) => {
         if (isResolutionBlocked(existing.step.setting_file_upload, resolution, attachments.length > 0)) {
@@ -724,21 +744,23 @@ export const resolveTaskSubmission = async (
         formData: toFormDataJson(existing.row.records),
         serialNumber: existing.row.serial_number,
     };
-    const cascadeResult = await resolveTaskWithCascade(taskId, field, at, ctx, existing.doer_id, (attachments) => {
-        requireFilesIfNeeded(attachments);
-        return place
-            ? [
-                  ...attachments.filter((a) => a.type !== 'location'),
-                  {
-                      type: 'location' as const,
-                      lat: place.lat,
-                      lng: place.lng,
-                      city: place.city ?? '',
-                      area: place.area ?? '',
-                  },
-              ]
-            : undefined;
-    });
+    const cascadeResult = await withResolvedTaskConflict(taskId, () =>
+        resolveTaskWithCascade(taskId, field, at, ctx, existing.doer_id, (attachments) => {
+            requireFilesIfNeeded(attachments);
+            return place
+                ? [
+                      ...attachments.filter((a) => a.type !== 'location'),
+                      {
+                          type: 'location' as const,
+                          lat: place.lat,
+                          lng: place.lng,
+                          city: place.city ?? '',
+                          area: place.area ?? '',
+                      },
+                  ]
+                : undefined;
+        }),
+    );
 
     return finalizeCascadeResult(existing.project_id, cascadeResult);
 };
@@ -749,9 +771,9 @@ export const assignTaskDoer = async (
     employeeId: string,
 ): Promise<CascadeFinalizeResult> => {
     const existing = await findTaskForChooseDoer(taskId);
-    if (!existing) throw err('Task no longer exists.', 409);
+    if (!existing) throw taskGone();
     if (!existing.step.setting_choose_doer) throw err('Choose Doer not enabled.', 409);
-    if (existing.completed_at || existing.cancelled_at) throw err('Task has already been resolved.', 409);
+    if (existing.completed_at || existing.cancelled_at) throw await taskResolvedConflict(taskId);
     if (doerChoice.choice === 'DOER' && !existing.step.doers.some((d) => d.doer_id === doerChoice.employee_id)) {
         throw err('Not a doer of step.', 422);
     }
@@ -789,7 +811,9 @@ export const assignTaskDoer = async (
         formData: toFormDataJson(existing.row.records),
         serialNumber: existing.row.serial_number,
     };
-    const cascadeResult = await resolveTaskDoerChoice(taskId, doerChoice, ctx, existing);
+    const cascadeResult = await withResolvedTaskConflict(taskId, () =>
+        resolveTaskDoerChoice(taskId, doerChoice, ctx, existing),
+    );
 
     const { previousDoerId, wasAssigned } = cascadeResult;
     const previousDoerIds = !wasAssigned
@@ -807,7 +831,7 @@ export const updateTaskRemarks = async (
     expectedRemarks: string | null,
 ): Promise<TaskFileResult> => {
     const existing = await findTaskForRemarks(taskId);
-    if (!existing) throw err('Task no longer exists.', 409);
+    if (!existing) throw taskGone();
     await requireStepDoer(existing.step_id, employeeId, existing.doer_id);
     if (!existing.step.setting_remarks) throw err('Remarks not enabled for step.', 409);
     if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
@@ -829,7 +853,7 @@ export const addTaskAttachments = async (
     if (!files || files.length === 0) throw err('No files were provided here.', 422);
 
     const existing = await findTaskForFileUpload(taskId);
-    if (!existing) throw err('Task no longer exists.', 409);
+    if (!existing) throw taskGone();
     await requireStepDoer(existing.step_id, employeeId, existing.doer_id);
     if (existing.step.setting_file_upload === 'DISABLED') throw err('File upload not enabled.', 409);
     if (existing.step.setting_utility_mode && existing.planned_at === null) throw err('Task not active yet.', 409);
@@ -848,12 +872,13 @@ export const addTaskAttachments = async (
             if (attachments.length + uploaded.length > MAX_STEP_FILES) throw err('File limit has been reached.', 409);
             return [...attachments, ...uploaded];
         });
-        if (!updated) throw err('Task no longer exists.', 409);
+        if (!updated) throw taskGone();
         task = updated.task;
     } catch (e) {
         await queueChainlistFileDeletions(locateChainlistFiles(folder, uploaded));
         throw e;
     }
+    await claimChainlistUploads(locateChainlistFiles(folder, uploaded));
 
     await Promise.all([
         invalidateWorkspaceTaskDetails([taskId]),
@@ -869,7 +894,7 @@ export const addStepAttachments = async (
     employeeId: string,
 ): Promise<TaskFileResult> => {
     const taskId = await findRowStepTaskId(location.projectId, location.blueprintId, location.rowId, location.stepId);
-    if (!taskId) throw err('Task no longer exists.', 409);
+    if (!taskId) throw taskGone();
     return addTaskAttachments(taskId, files, type, employeeId);
 };
 
@@ -889,8 +914,7 @@ export const removeTaskAttachment = async (
     filename: string,
 ): Promise<(TaskFileResult & { changed: boolean }) | null> => {
     const existing = await findTaskForFileUpload(taskId);
-    if (!existing) return null;
-    if (existing.project_id !== projectId) throw err('Task no longer exists.', 409);
+    if (!existing || existing.project_id !== projectId) return null;
 
     const result = await changeTaskAttachments(taskId, (attachments) => {
         const target = attachments.find((a): a is ChainlistFile => a.type !== 'location' && a.name === filename);

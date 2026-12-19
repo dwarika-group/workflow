@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendToast, removeToast } from 'providers/ToastProvider/ToastProvider.model';
+import { appendToast, removeToast, replaceToast } from 'providers/ToastProvider/ToastProvider.model';
 import type { InternalItem } from 'providers/ToastProvider/ToastProvider.types';
 import { getToastChannels, toastClearance } from 'providers/ToastProvider/ToastStack.model';
 
@@ -40,5 +40,35 @@ describe('toast channels', () => {
         expect(toastClearance(0, 64)).toBe(0);
         expect(toastClearance(1, 64)).toBe(64);
         expect(toastClearance(60, 64)).toBe(64);
+    });
+
+    it('keeps a replaced toast in place and restarts its countdown', () => {
+        const note = { ...toast('note'), replaceKey: 'note' };
+        const queue = [note, toast('other')].reduce<InternalItem[]>(
+            (items, item) => appendToast(items, item, 100, () => false),
+            [],
+        );
+        const update = { ...toast('fresh'), message: 'Note will be updated', replaceKey: 'note' };
+        const replaced = replaceToast(queue, update, 900, () => false);
+
+        expect(replaced?.key).toBe('note');
+        expect(replaced?.queue.map((entry) => [entry.key, entry.message, entry.enqueuedAt])).toEqual([
+            ['note', 'Note will be updated', 900],
+            ['other', 'other', undefined],
+        ]);
+        expect(replaceToast(queue, { ...toast('waiting'), replaceKey: 'other' }, 900, () => false)).toBeNull();
+    });
+
+    it('resets the time a waiting replaced toast already used', () => {
+        const queue = [toast('active'), { ...toast('paused'), replaceKey: 'note', elapsedMs: 400 }];
+        const replaced = replaceToast(queue, { ...toast('fresh'), replaceKey: 'note' }, 900, () => false);
+
+        expect(replaced?.queue[1]).toMatchObject({ key: 'paused', enqueuedAt: undefined, elapsedMs: undefined });
+    });
+
+    it('never replaces a toast that is already leaving', () => {
+        const queue = appendToast([], { ...toast('note'), replaceKey: 'note' }, 100, () => false);
+
+        expect(replaceToast(queue, { ...toast('fresh'), replaceKey: 'note' }, 900, (key) => key === 'note')).toBeNull();
     });
 });

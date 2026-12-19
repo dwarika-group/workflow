@@ -7,7 +7,6 @@ import { access } from 'middleware/token.middleware';
 import { permit } from 'middleware/permission.middleware';
 import {
     list,
-    search,
     show,
     showSessionEmployee,
     create,
@@ -30,7 +29,6 @@ import {
     iRecordModifyParam,
     iRecordUpload,
     iRecordFileParam,
-    iSearch,
     iList,
 } from './employees.validation';
 import { attachmentUpload } from 'middleware/upload.middleware';
@@ -46,8 +44,6 @@ router.get('/list', list, [validate(iList)]);
 router.get('/me/show', showSessionEmployee);
 
 router.get('/:employee_id/show', show, [validate(iEmployeeParam), ownOrRead]);
-
-router.get('/search', search, [permit('EMPLOYEES', 'READ'), validate(iSearch)]);
 
 router.get('/:employee_id/types/:type/files/:filename/show', getEmployeeFile, [
     validate(iEmployeeFileParam),

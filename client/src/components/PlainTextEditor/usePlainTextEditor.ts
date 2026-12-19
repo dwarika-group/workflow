@@ -21,15 +21,12 @@ export function usePlainTextEditor({ value, onSave, debounceMs = 200, maxLength 
     useEffect(() => {
         valueRef.current = value;
     }, [value]);
-    const focusedRef = useRef(focused);
-    useEffect(() => {
-        focusedRef.current = focused;
-    }, [focused]);
     const onSaveRef = useRef(onSave);
     useEffect(() => {
         onSaveRef.current = onSave;
     }, [onSave]);
     const focusValueRef = useRef(value);
+    const draftBaseRef = useRef<string | null>(null);
     const pendingRef = useRef<string | null>(null);
     const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -56,31 +53,9 @@ export function usePlainTextEditor({ value, onSave, debounceMs = 200, maxLength 
         [],
     );
 
-    useEffect(() => {
-        const flush = () => {
-            if (!focusedRef.current) return;
-            if (blurTimerRef.current !== null) {
-                clearTimeout(blurTimerRef.current);
-                blurTimerRef.current = null;
-            }
-            const current = contentRef.current;
-            if (current === focusValueRef.current || current === valueRef.current) return;
-            pendingRef.current = current;
-            onSaveRef.current(current, focusValueRef.current);
-        };
-        const handleVisibilityChange = () => {
-            if (document.visibilityState === 'hidden') flush();
-        };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-        window.addEventListener('pagehide', flush);
-        return () => {
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
-            window.removeEventListener('pagehide', flush);
-        };
-    }, []);
-
     const handleFocus = useCallback(() => {
-        focusValueRef.current = valueRef.current;
+        focusValueRef.current = draftBaseRef.current ?? valueRef.current;
+        draftBaseRef.current = null;
         setFocused(true);
         if (blurTimerRef.current !== null) {
             clearTimeout(blurTimerRef.current);
@@ -110,5 +85,14 @@ export function usePlainTextEditor({ value, onSave, debounceMs = 200, maxLength 
         }, 0);
     }, []);
 
-    return { content, setContent, focused, textareaRef, handleFocus, handleBlur, focusTextarea };
+    const restoreDraft = useCallback(
+        (text: string, base: string) => {
+            draftBaseRef.current = base;
+            setContent(text);
+            focusTextarea();
+        },
+        [setContent, focusTextarea],
+    );
+
+    return { content, setContent, focused, textareaRef, handleFocus, handleBlur, focusTextarea, restoreDraft };
 }

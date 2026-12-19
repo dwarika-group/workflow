@@ -1,9 +1,9 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useMemo, useCallback } from 'react';
 import EventBusyIcon from '@mui/icons-material/EventBusyTwoTone';
 import EventRepeatIcon from '@mui/icons-material/EventRepeatTwoTone';
 import NotesIcon from '@mui/icons-material/NotesTwoTone';
 import ReplayIcon from '@mui/icons-material/ReplayTwoTone';
-import { useRowMenu } from 'components';
+import { useDialog, useRowMenu } from 'components';
 import type { OptionMenuItem } from 'components';
 import { canPostponeTask, isPastChecklistTask } from 'features/checklists/utility/functions';
 import type { TaskItemData } from 'features/checklists/series/Main/ChecklistItem.types';
@@ -14,7 +14,7 @@ export function useChecklistItemRecordViewModel(
     currentUserId: string,
     pendingAddIds: Set<string>,
 ) {
-    const [pendingConfirm, setPendingConfirm] = useState<MenuActionPayload | null>(null);
+    const withdrawConfirm = useDialog<MenuActionPayload>();
     const { menu, setMenu, setAnchor, pendingRef } = useRowMenu<MenuState>(pendingAddIds);
 
     const menuItems = useMemo(() => {
@@ -65,5 +65,5 @@ export function useChecklistItemRecordViewModel(
         [items, pendingAddIds, pendingRef, setMenu],
     );
 
-    return { pendingConfirm, setPendingConfirm, menu, setMenu, setAnchor, menuItems, handleMenuOpen };
+    return { withdrawConfirm, menu, setMenu, setAnchor, menuItems, handleMenuOpen };
 }

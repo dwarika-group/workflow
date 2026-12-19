@@ -10,6 +10,7 @@ import logger from 'util/logger.util';
 import { clientOrigin } from 'util/origin.util';
 import { limited } from 'middleware/limited.middleware';
 import { certify } from 'middleware/certify.middleware';
+import { idempotent } from 'middleware/idempotency.middleware';
 import { errorHandler } from 'middleware/error.middleware';
 import { trackActivity } from 'middleware/activity.middleware';
 import { NOTE_MAX_LENGTH } from 'util/noteFormat';
@@ -34,6 +35,7 @@ app.use(
             'X-Activity',
             'X-Device-Id',
             'X-Form-Password',
+            'Idempotency-Key',
         ],
         maxAge: 7200,
     }),
@@ -57,6 +59,7 @@ app.use(express.json());
 
 app.use('/api/v1', certify);
 app.use('/api/v1', limited);
+app.use('/api/v1', idempotent);
 
 app.get('/health', (req, res) => {
     res.status(200).json({ status: 'ok' });

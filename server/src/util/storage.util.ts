@@ -114,6 +114,7 @@ const uploadChainlistFile = async (
     const isDocument = type === 'document';
     const processed = isDocument ? await compressPdf(file.buffer) : await processChainlistPhoto(file.buffer);
     const name = generateChainlistFilename(type);
+    await holdChainlistUploads(locateChainlistFiles(folder, [{ type, name }]));
     await putStoredFile(resolveChainlistFile(folder, type, name), processed);
     return { type, name };
 };

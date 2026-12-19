@@ -57,7 +57,7 @@ The code is already on the `development` branch of your GitHub repository. That 
 
 Every value exists twice, once for each environment, and its GitHub name starts with `STAGING_` or `PRODUCTION_`. The pipeline reads only these names. If you added any of them earlier without a prefix (for example `CLIENT_DOMAIN`, `FIREBASE_PROJECT_ID`, `DB_NAME`, `VITE_APP_NAME`, `MAYTAPI_API_KEY`), delete those entries: GitHub cannot rename an entry, and you add them again with the prefix in the right Part.
 
-- [ ] **Choose the two domains.** Each is a bare, lowercase domain: no `https://`, no slash, no port. Use domains you own at GoDaddy, or subdomains of them. Production is for example `production.workflow.example.com` and staging `staging.workflow.example.com`. The API answers at `api.` followed by the web address. Neither web address may sit under the other: with `workflow.example.com` for production, a staging name such as `staging.workflow.example.com` would receive production's login cookies, and logins would fail in odd ways. Two names side by side, as in the example, are fine. The web address and the API address of one environment must sit under one registrable domain, because cookies are `SameSite=Strict` and the web app reads the CSRF cookie. The domains are never written in the code: each lives in one GitHub variable and the pipeline passes it on. `server/.env.example` has a `CLIENT_DOMAIN` line, which only documents the idea: the API does not read it.
+- [ ] **Choose the two domains.** Each is a bare, lowercase domain: no `https://`, no slash, no port. Use domains you own at GoDaddy, or subdomains of them. Production is for example `production.workflow.example.com` and staging `staging.workflow.example.com`. The API answers at `api.` followed by the web address. Neither web address may sit under the other: with `workflow.example.com` for production, a staging name such as `staging.workflow.example.com` would receive production's login cookies, and logins would fail in odd ways. Two names side by side, as in the example, are fine. The web address and the API address of one environment must sit under one registrable domain, because cookies are `SameSite=Strict` and the web app reads the CSRF cookie. The domains are never written in the code: each lives in one GitHub variable and the pipeline passes it on. The API reads it as `CLIENT_DOMAIN` and builds its login cookie domain from it.
 
     _Check:_ you can write down all four names, for example `production.workflow.example.com`, `api.production.workflow.example.com`, `staging.workflow.example.com` and `api.staging.workflow.example.com`.
 
@@ -86,8 +86,8 @@ Every value exists twice, once for each environment, and its GitHub name starts 
     - `STAGING_VITE_LS_KEY` and `PRODUCTION_VITE_LS_KEY`
     - `STAGING_VITE_TIMEZONE` and `PRODUCTION_VITE_TIMEZONE`
     - `STAGING_VITE_TOAST_TTL` and `PRODUCTION_VITE_TOAST_TTL`
-    - `STAGING_VITE_DEFAULT_COUNTRY_CODE` and `PRODUCTION_VITE_DEFAULT_COUNTRY_CODE`
-    - `STAGING_VITE_MAX_TIMELINE_TABS` and `PRODUCTION_VITE_MAX_TIMELINE_TABS`
+    - `STAGING_VITE_COUNTRY_CODE` and `PRODUCTION_VITE_COUNTRY_CODE`
+    - `STAGING_VITE_TIMELINE_TABS` and `PRODUCTION_VITE_TIMELINE_TABS`
     - `STAGING_VITE_BLE_SERVICE_UUID` and `PRODUCTION_VITE_BLE_SERVICE_UUID`
     - `STAGING_VITE_BLE_RX_UUID` and `PRODUCTION_VITE_BLE_RX_UUID`
     - `STAGING_VITE_BLE_TX_UUID` and `PRODUCTION_VITE_BLE_TX_UUID`
@@ -363,8 +363,8 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 3   | `STAGING_VITE_LS_KEY`                  | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
     | 4   | `STAGING_VITE_TIMEZONE`                | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
     | 5   | `STAGING_VITE_TOAST_TTL`              | milliseconds each toast stays active, including the Undo window, for example `15000`               | Part 1   |
-    | 6   | `STAGING_VITE_DEFAULT_COUNTRY_CODE`    | the phone country code offered first, for example `+91`                                              | Part 1   |
-    | 7   | `STAGING_VITE_MAX_TIMELINE_TABS`       | how many Timeline tabs can be open, for example `3`                                                  | Part 1   |
+    | 6   | `STAGING_VITE_COUNTRY_CODE`            | the phone country code offered first, for example `+91`                                              | Part 1   |
+    | 7   | `STAGING_VITE_TIMELINE_TABS`           | how many Timeline tabs can be open, for example `3`                                                  | Part 1   |
     | 8   | `STAGING_VITE_BLE_SERVICE_UUID`        | Bluetooth service id of the attendance device (must match its firmware)                              | Part 1   |
     | 9   | `STAGING_VITE_BLE_RX_UUID`             | Bluetooth receive id of the device (must match its firmware)                                         | Part 1   |
     | 10  | `STAGING_VITE_BLE_TX_UUID`             | Bluetooth send id of the device (must match its firmware)                                            | Part 1   |
@@ -373,8 +373,8 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 13  | `PRODUCTION_VITE_LS_KEY`               | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
     | 14  | `PRODUCTION_VITE_TIMEZONE`             | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
     | 15  | `PRODUCTION_VITE_TOAST_TTL`           | milliseconds each toast stays active, including the Undo window, for example `15000`               | Part 1   |
-    | 16  | `PRODUCTION_VITE_DEFAULT_COUNTRY_CODE` | the phone country code offered first, for example `+91`                                              | Part 1   |
-    | 17  | `PRODUCTION_VITE_MAX_TIMELINE_TABS`    | how many Timeline tabs can be open, for example `3`                                                  | Part 1   |
+    | 16  | `PRODUCTION_VITE_COUNTRY_CODE`         | the phone country code offered first, for example `+91`                                              | Part 1   |
+    | 17  | `PRODUCTION_VITE_TIMELINE_TABS`        | how many Timeline tabs can be open, for example `3`                                                  | Part 1   |
     | 18  | `PRODUCTION_VITE_BLE_SERVICE_UUID`     | Bluetooth service id of the attendance device (must match its firmware)                              | Part 1   |
     | 19  | `PRODUCTION_VITE_BLE_RX_UUID`          | Bluetooth receive id of the device (must match its firmware)                                         | Part 1   |
     | 20  | `PRODUCTION_VITE_BLE_TX_UUID`          | Bluetooth send id of the device (must match its firmware)                                            | Part 1   |
@@ -663,7 +663,7 @@ The image holds no configuration. A container gets its variables from these plac
 
 `server/fly.staging.toml` and `redis/fly.staging.toml` are copies of the production files that differ only in the app names. When you change one file, make the same change in its twin.
 
-Before every API deploy the `api` job runs `flyctl secrets set --stage` with the values of those entries plus `CLIENT_HOST` and `COOKIE_DOMAIN` (derived from the web address) and a new `APP_KEY`, and the deploy that follows starts the new machine with them in its environment. It stops with a message naming every secret or variable that is empty or missing. A value you remove from GitHub stays in Fly until you run `fly secrets unset`. If a step that sets secrets is refused, the deploy token cannot set secrets: create the tokens with `fly tokens create org` instead (the Redis ones too).
+Before every API deploy the `api` job runs `flyctl secrets set --stage` with the values of those entries plus `CLIENT_DOMAIN` (the web address) and a new `APP_KEY`, and the deploy that follows starts the new machine with them in its environment. It stops with a message naming every secret or variable that is empty or missing. A value you remove from GitHub stays in Fly until you run `fly secrets unset`. If a step that sets secrets is refused, the deploy token cannot set secrets: create the tokens with `fly tokens create org` instead (the Redis ones too).
 
 ### Redis and its volume
 
@@ -715,7 +715,7 @@ The numbers are estimates from the price pages. Heavy file downloads add Fly tra
 | The API deploy fails in the release command                        | wrong Neon values, or the database was asleep                                       | repeat the sign-in test in Part 3, fix the `_DB_` secrets and variables, run the workflow                      |
 | API log shows `Redis Error` with NOAUTH or WRONGPASS               | a `_REDIS_PASSWORD` secret was changed and only one of the two apps was deployed    | run the workflow of that environment with everything ticked (or **Staging** by hand)               |
 | API log shows `ENOTFOUND` for a `.internal` Redis name             | Redis stopped, renamed or in another organization                                   | run `fly status -a <redis app>` and check `REDIS_HOST` in the matching `server/fly*.toml`                    |
-| The browser shows a CORS or cookie error                           | the `_CLIENT_DOMAIN` variable is not the address you opened                         | check the variable and `fly secrets list -a <api app>` for `CLIENT_HOST` and `COOKIE_DOMAIN`                 |
+| The browser shows a CORS or cookie error                           | the `_CLIENT_DOMAIN` variable is not the address you opened                         | check the variable and `fly secrets list -a <api app>` for `CLIENT_DOMAIN`                                    |
 | Sign-in fails only after you used the other environment              | one web address sits under the other, so their cookies mix                          | make sure neither web address is a subdomain of the other (Part 1)                                           |
 | Every request is rejected                                          | the page was loaded before the last deploy, or web and api came from different runs | reload the page; if it stays, run the workflow so both are rebuilt together                                  |
 | A job stops at once with a `_CLIENT_DOMAIN` message                | the variable is empty, or has `https://`, capitals or a `/`                         | fix it under Variables                                                                                       |

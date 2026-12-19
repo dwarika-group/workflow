@@ -40,7 +40,11 @@ vi.mock('providers/LayoutProvider/useAccountPreview', async () => {
     return {
         useAccountPreview: () => {
             state.scopes.push({ label: 'Account action', enqueue: useToastContext().enqueue });
-            return { employee: null, accountLoading: false, openAccount: vi.fn(), closeAccount: vi.fn() };
+            return {
+                accountDialog: { instances: [], open: vi.fn(), close: vi.fn(), update: vi.fn() },
+                accountLoading: false,
+                openAccount: vi.fn(),
+            };
         },
     };
 });

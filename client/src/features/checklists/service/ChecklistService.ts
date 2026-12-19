@@ -1,4 +1,5 @@
-import { api, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
+import type { SocketTask } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { Frequency } from 'components';
 import type { SearchFilters } from 'providers/LayoutProvider';
@@ -23,6 +24,12 @@ export interface BlueprintRule {
     frequency: string;
 }
 
+export interface BlueprintRecord extends BlueprintRule {
+    remarks?: string | null;
+}
+
+export type ChecklistTaskRecord = SocketTask;
+
 type BlueprintGroups = Partial<Record<Frequency, BlueprintRule[]>>;
 
 export interface CreateTaskPayload {
@@ -33,6 +40,17 @@ export interface CreateTaskPayload {
     backfill_dates?: string[];
     frequency?: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'ANNUALLY';
 }
+
+const writeTask = async (
+    endpoint: ApiEndpoint,
+    id: string,
+    fallback: string,
+    body?: unknown,
+): Promise<ChecklistTaskRecord | null | undefined> =>
+    writeResult(await apiCall<ChecklistTaskRecord>(endpoint, { body, params: { id }, queueOnOffline: true }), fallback);
+
+const removeTarget = async (endpoint: ApiEndpoint, id: string, fallback: string): Promise<null | undefined> =>
+    writeResult(await apiCall<null>(endpoint, { params: { id }, queueOnOffline: true }), fallback);
 
 const listQuery = (page: number, filters?: Pick<SearchFilters, 'order'>): string => {
     const params = new URLSearchParams({ page: String(page) });
@@ -74,40 +92,53 @@ export const ChecklistService = {
         };
     },
 
-    async create(payloads: CreateTaskPayload[], optimisticIds: string[]) {
-        return operationQueue.runOrQueue(ApiEndpoint.checklist.create, payloads, undefined, { optimisticIds });
+    async create(
+        payloads: CreateTaskPayload[],
+        optimisticIds: string[],
+    ): Promise<ChecklistTaskRecord[] | null | undefined> {
+        const res = await apiCall<ChecklistTaskRecord[]>(ApiEndpoint.checklist.create, {
+            body: payloads,
+            queueOnOffline: true,
+            optimisticIds,
+        });
+        return writeResult(res, 'Failed to create tasks');
     },
 
-    async complete(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.complete, undefined, { id });
+    complete(id: string) {
+        return writeTask(ApiEndpoint.checklist.complete, id, 'Failed to complete task');
     },
 
-    async verify(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.verify, undefined, { id });
+    verify(id: string) {
+        return writeTask(ApiEndpoint.checklist.verify, id, 'Failed to verify task');
     },
 
-    async postpone(id: string, planned_at: string, remarks?: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.postpone, { planned_at, remarks }, { id });
+    postpone(id: string, planned_at: string, remarks?: string) {
+        return writeTask(ApiEndpoint.checklist.postpone, id, 'Failed to postpone task', { planned_at, remarks });
     },
 
-    async withdraw(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.withdraw, undefined, { id });
+    withdraw(id: string) {
+        return removeTarget(ApiEndpoint.checklist.withdraw, id, 'Failed to withdraw task');
     },
 
-    async discontinue(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.discontinue, undefined, { id });
+    discontinue(id: string) {
+        return removeTarget(ApiEndpoint.checklist.discontinue, id, 'Failed to discontinue task');
     },
 
-    async updateRemarks(id: string, remarks: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.remarks, { remarks }, { id });
+    updateRemarks(id: string, remarks: string) {
+        return writeTask(ApiEndpoint.checklist.remarks, id, 'Failed to update remark', { remarks });
     },
 
-    async updateRepeatingRemarks(id: string, remarks: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.repeatingRemarks, { remarks }, { id });
+    async updateRepeatingRemarks(id: string, remarks: string): Promise<BlueprintRecord | null | undefined> {
+        const res = await apiCall<BlueprintRecord>(ApiEndpoint.checklist.repeatingRemarks, {
+            body: { remarks },
+            params: { id },
+            queueOnOffline: true,
+        });
+        return writeResult(res, 'Failed to update remark');
     },
 
-    async revision(id: string, remarks?: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.checklist.revision, { remarks }, { id });
+    revision(id: string, remarks?: string) {
+        return writeTask(ApiEndpoint.checklist.revision, id, 'Failed to request revision', { remarks });
     },
 
     async getBlueprints(): Promise<{ rules: BlueprintRule[] }> {

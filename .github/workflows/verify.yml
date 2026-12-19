@@ -51,6 +51,7 @@ jobs:
             ATTENDANCE_MIN: 100
             PAGINATION_MAX: 100
             TIMEZONE: Asia/Kolkata
+            ORPHAN_DELETE_TTL: 3600
 
         steps:
             - name: Checkout

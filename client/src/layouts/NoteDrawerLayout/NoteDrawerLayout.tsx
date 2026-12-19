@@ -21,7 +21,7 @@ export default memo(function NoteDrawerLayout({ draft }: { draft: ReturnType<typ
     const theme = useTheme();
     const isDesktop = useIsDesktop();
     const { isOpen: open, close: onClose } = useNoteContext();
-    const note = useNoteDrawerViewModel(draft);
+    const note = useNoteDrawerViewModel(draft, open);
 
     const noteContent = (
         <Box

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { COUNTRY_CODE_OPTIONS } from './PhoneNumberPicker.constants';
 
-const DEFAULT_CODE = import.meta.env.VITE_DEFAULT_COUNTRY_CODE || '+91';
+const DEFAULT_CODE = import.meta.env.VITE_COUNTRY_CODE || '+91';
 
 export function usePhoneNumberPickerViewModel(
     countryCode: string,

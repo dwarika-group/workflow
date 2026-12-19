@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import dayjs from 'utils/dayjs';
+import { useDialog } from 'components';
 import { useTimetableMenu } from 'features/timetables/shared/series';
 import type { LeaveItemRecordProps } from './LeaveItemRecord.types';
 
@@ -8,7 +8,7 @@ export function useLeaveItemRecordViewModel({
     pendingWithdrawIds,
 }: Pick<LeaveItemRecordProps, 'pendingAddIds' | 'pendingWithdrawIds'>) {
     const { menu, openMenu, closeMenu, setAnchor, runModify } = useTimetableMenu();
-    const [withdrawTarget, setWithdrawTarget] = useState<string | null>(null);
+    const withdrawConfirm = useDialog<string>();
     const today = dayjs().format('YYYY-MM-DD');
     const isPast = (date: string) => date < today;
 
@@ -20,8 +20,7 @@ export function useLeaveItemRecordViewModel({
         closeMenu,
         setAnchor,
         runModify,
-        withdrawTarget,
-        setWithdrawTarget,
+        withdrawConfirm,
         isPending,
         isPast,
     };

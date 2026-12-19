@@ -10,9 +10,16 @@ import { useIdSet } from 'hooks/useIdSet';
 import { useModuleMode, useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar } from 'providers/LayoutProvider';
-import { useToastContext } from 'providers/ToastProvider';
+import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
-import { applyPageResult, jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
+import {
+    applyPageResult,
+    jsonEqual,
+    mergeById,
+    replaceByIdStable,
+    restoreById,
+    settleTempItems,
+} from 'utils/pagination';
 import { useStoredList } from 'hooks/useStoredList';
 import { BROADCASTS_STORE, updateBroadcasts } from './BroadcastLayout.cache';
 import type { Employee } from 'providers/EmployeeProvider';
@@ -22,10 +29,10 @@ import type {
     BroadcastViewRecord,
 } from 'features/broadcasts/dialog/Main/BroadcastDialog.types';
 import { BroadcastService } from 'features/broadcasts/service/BroadcastService';
-import { useContentDialogServerErrors } from 'components';
+import { serverFieldErrorsOf, useDialog } from 'components';
 import { readTabId } from 'utils/tabs';
 import { TABS, API_TAB_KEY, matchesBroadcast, orderBroadcasts } from './BroadcastLayout.model';
-import type { DialogMode, SearchState } from './BroadcastLayout.types';
+import type { BroadcastDialogInstance, SearchState } from './BroadcastLayout.types';
 import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
 
 export function useBroadcastLayoutViewModel() {
@@ -52,12 +59,7 @@ export function useBroadcastLayoutViewModel() {
         void updateBroadcasts(owner, (current) => (typeof action === 'function' ? action(current) : action));
     }, []);
 
-    const [dialogOpen, setDialogOpen] = useState(false);
-    const [dialogMode, setDialogMode] = useState<DialogMode>('compose');
-    const [dialogBroadcastId, setDialogBroadcastId] = useState<string | null>(null);
-    const [viewRecord, setViewRecord] = useState<BroadcastViewRecord | null>(null);
-    const [composeData, setComposeData] = useState<BroadcastDialogPayload | null>(null);
-    const composeServerErrors = useContentDialogServerErrors();
+    const broadcastDialog = useDialog<BroadcastDialogInstance>();
 
     const scoped = useScopedStorage();
     const [tab, setTabState] = useState(() => readTabId(TABS, scoped.get(ScopedKey.tab.broadcast, TABS[0].id)));
@@ -150,13 +152,25 @@ export function useBroadcastLayoutViewModel() {
     useEffect(
         () =>
             operationQueue.onReconciliation(
-                ({ endpoint, status }) => {
-                    if (endpoint === ApiEndpoint.broadcast.withdraw && status === 204) return;
+                ({ endpoint, status, params, data }) => {
+                    if (endpoint === ApiEndpoint.broadcast.withdraw && (status === 204 || status === 404)) return;
+                    const id = params?.id;
+                    if (endpoint === ApiEndpoint.broadcast.discontinue && id && (status === 404 || data)) {
+                        const current = status === 404 ? null : (data as BroadcastItemData);
+                        liveChanges.current.set(id, { revision: ++liveRevision.current, item: current });
+                        setBroadcasts((prev) =>
+                            current ? mergeById(prev, [current]) : prev.filter((b) => b.id !== id),
+                        );
+                        setSearchResults((prev) =>
+                            prev ? { ...prev, broadcasts: prev.broadcasts.filter((b) => b.id !== id) } : prev,
+                        );
+                        return;
+                    }
                     setReloadTick((tick) => tick + 1);
                 },
                 ({ endpoint }) => endpoint.startsWith('broadcast.'),
             ),
-        [],
+        [setBroadcasts],
     );
 
     useEffect(() => {
@@ -212,6 +226,12 @@ export function useBroadcastLayoutViewModel() {
         );
     };
 
+    const removeBroadcast = (id: string) => {
+        rememberChange(id, null);
+        setBroadcasts((prev) => prev.filter((b) => b.id !== id));
+        setSearchResults((prev) => (prev ? { ...prev, broadcasts: prev.broadcasts.filter((b) => b.id !== id) } : prev));
+    };
+
     useSocketEvents(
         {
             'broadcasts:create': ({ broadcast }) => {
@@ -230,13 +250,7 @@ export function useBroadcastLayoutViewModel() {
                     return [...prev, broadcast];
                 });
             },
-            'broadcasts:withdraw': ({ id }) => {
-                rememberChange(id, null);
-                setBroadcasts((prev) => prev.filter((b) => b.id !== id));
-                setSearchResults((prev) =>
-                    prev ? { ...prev, broadcasts: prev.broadcasts.filter((b) => b.id !== id) } : prev,
-                );
-            },
+            'broadcasts:withdraw': ({ id }) => removeBroadcast(id),
             'broadcasts:send': ({ broadcast }) => applyBroadcastUpdate(broadcast),
             'broadcasts:discontinue': ({ broadcast }) => applyBroadcastUpdate(broadcast),
         },
@@ -317,65 +331,52 @@ export function useBroadcastLayoutViewModel() {
         [user],
     );
 
-    const handleSend = (payload: BroadcastDialogPayload) => {
+    const handleSend = (payload: BroadcastDialogPayload, close: () => void) => {
         const tempId = `temp_${Date.now()}`;
         const optimistic = buildOptimisticBroadcast(tempId, payload);
 
         setBroadcasts((prev) => (filters.order === 'NEWEST' ? [optimistic, ...prev] : [...prev, optimistic]));
         pendingAdd.add(tempId);
         pendingTempIdsRef.current.push(tempId);
-        setDialogOpen(false);
-        setComposeData(null);
+        close();
+        let queued = false;
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Broadcast will be scheduled',
-            undo: true,
-            onCommit: () => {
-                const scheduleAt = payload.scheduled_at
-                    ? dayjs.tz(`${payload.scheduled_at.date}` + `T${payload.scheduled_at.time}:00`).toISOString()
-                    : undefined;
-                return BroadcastService.create({
-                    recipients: payload.recipients.map((r) => r.id),
-                    message: payload.content,
-                    cc_family: payload.cc_family,
-                    scheduled_at: scheduleAt,
-                    frequency: payload.frequency,
-                }).then(
-                    (created) => {
-                        pendingAdd.remove(tempId);
-                        pendingTempIdsRef.current = pendingTempIdsRef.current.filter((id) => id !== tempId);
-                        setBroadcasts((prev) => {
-                            if (prev.some((b) => b.id === created.id)) return prev.filter((b) => b.id !== tempId);
-                            if (prev.some((b) => b.id === tempId))
-                                return prev.map((b) => (b.id === tempId ? created : b));
-                            return [...prev, created];
-                        });
+            failure: 'Failed to create broadcast',
+            commit: () =>
+                BroadcastService.create(
+                    {
+                        recipients: payload.recipients.map((r) => r.id),
+                        message: payload.content,
+                        cc_family: payload.cc_family,
+                        scheduled_at: optimistic.broadcast.scheduled_at,
+                        frequency: payload.frequency,
                     },
-                    (err) => {
-                        pendingAdd.remove(tempId);
-                        pendingTempIdsRef.current = pendingTempIdsRef.current.filter((id) => id !== tempId);
-                        setBroadcasts((prev) => prev.filter((b) => b.id !== tempId));
-                        composeServerErrors.captureFailure(err);
-                        enqueue({
-                            message: failureMessage(err, 'Failed to create broadcast'),
-                            immediate: true,
-                        });
-                        throw err;
-                    },
-                );
+                    [tempId],
+                ),
+            onSuccess: (created) => {
+                if (created === undefined) {
+                    queued = true;
+                    return;
+                }
+                if (created) setBroadcasts((prev) => settleTempItems(prev, [tempId], [created]));
+                else setBroadcasts((prev) => prev.filter((b) => b.id !== tempId));
             },
-            onUndo: () => {
-                pendingTempIdsRef.current = pendingTempIdsRef.current.filter((id) => id !== tempId);
-                setBroadcasts((prev) => prev.filter((b) => b.id !== tempId));
+            revert: () => setBroadcasts((prev) => prev.filter((b) => b.id !== tempId)),
+            settle: () => {
+                if (queued) return;
                 pendingAdd.remove(tempId);
+                pendingTempIdsRef.current = pendingTempIdsRef.current.filter((id) => id !== tempId);
             },
-            restore: () => {
-                setDialogBroadcastId(null);
-                setComposeData(payload);
-                setDialogMode('compose');
-                composeServerErrors.restore();
-                setDialogOpen(true);
-            },
+            reopen: (error) =>
+                broadcastDialog.open({
+                    mode: 'compose',
+                    broadcastId: null,
+                    viewRecord: null,
+                    composeData: payload,
+                    serverErrors: serverFieldErrorsOf(error),
+                }),
         });
     };
 
@@ -393,33 +394,20 @@ export function useBroadcastLayoutViewModel() {
         const listIndex = broadcasts.findIndex((b) => b.id === id);
         const searchIndex = searchResults?.broadcasts.findIndex((b) => b.id === id) ?? -1;
         const searchScope = searchScopeRef.current;
-        const putBack = (index: number) => (list: BroadcastItemData[]) =>
-            list.some((b) => b.id === id) ? list : [...list.slice(0, index), target, ...list.slice(index)];
-        const restore = () => {
-            if (listIndex !== -1) setBroadcasts(putBack(listIndex));
-            if (searchIndex !== -1 && searchScopeRef.current === searchScope)
-                setSearchResults((prev) =>
-                    prev ? { ...prev, broadcasts: putBack(searchIndex)(prev.broadcasts) } : prev,
-                );
-        };
 
-        updateEverywhere((list) => (list.some((b) => b.id === id) ? list.filter((b) => b.id !== id) : list));
+        updateEverywhere((list) => list.filter((b) => b.id !== id));
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Broadcast will be withdrawn',
-            undo: true,
-            onCommit: () =>
-                BroadcastService.withdraw(id).then(
-                    () => undefined,
-                    (err) => {
-                        restore();
-                        enqueue({
-                            message: failureMessage(err, 'Failed to withdraw broadcast'),
-                            immediate: true,
-                        });
-                    },
-                ),
-            onUndo: restore,
+            failure: 'Failed to withdraw broadcast',
+            commit: () => BroadcastService.withdraw(id),
+            revert: () => {
+                if (listIndex !== -1) setBroadcasts((list) => restoreById(list, target, listIndex));
+                if (searchIndex !== -1 && searchScopeRef.current === searchScope)
+                    setSearchResults((prev) =>
+                        prev ? { ...prev, broadcasts: restoreById(prev.broadcasts, target, searchIndex) } : prev,
+                    );
+            },
         });
     };
 
@@ -444,44 +432,40 @@ export function useBroadcastLayoutViewModel() {
         updateEverywhere((list) => list.map(clearFrequency));
         pendingChange.add(id);
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Broadcast will be discontinued',
-            undo: true,
-            onCommit: () =>
-                BroadcastService.discontinue(id)
-                    .then(
-                        () => undefined,
-                        (err) => {
-                            updateEverywhere((list) => list.map(restoreFrequency));
-                            enqueue({
-                                message: failureMessage(err, 'Failed to discontinue broadcast'),
-                                immediate: true,
-                            });
-                        },
-                    )
-                    .finally(() => pendingChange.remove(id)),
-            onUndo: () => {
-                updateEverywhere((list) => list.map(restoreFrequency));
-                pendingChange.remove(id);
+            failure: 'Failed to discontinue broadcast',
+            commit: () => BroadcastService.discontinue(id),
+            onSuccess: (broadcast) => {
+                if (broadcast === undefined) return;
+                if (broadcast) applyBroadcastUpdate(broadcast);
+                else removeBroadcast(id);
             },
+            revert: () => updateEverywhere((list) => list.map(restoreFrequency)),
+            settle: () => pendingChange.remove(id),
         });
     };
+
+    const toViewRecord = (target: BroadcastItemData): BroadcastViewRecord => ({
+        message: target.broadcast.message,
+        recipients: target.broadcast.recipient_ids.map((id) => getEmployeeById(id)?.name ?? ''),
+        cc_family: target.broadcast.cc_family,
+        scheduled_at: target.broadcast.scheduled_at,
+        executed_at: target.broadcast.executed_at,
+        is_scheduled: target.broadcast.is_scheduled,
+        frequency: target.broadcast.frequency,
+    });
 
     const handlePreview = async (id: string): Promise<void> => {
         const target = findBroadcast(id);
         if (!target) return Promise.resolve();
-        setViewRecord({
-            message: target.broadcast.message,
-            recipients: target.broadcast.recipient_ids.map((id) => getEmployeeById(id)?.name ?? ''),
-            cc_family: target.broadcast.cc_family,
-            scheduled_at: target.broadcast.scheduled_at,
-            executed_at: target.broadcast.executed_at,
-            is_scheduled: target.broadcast.is_scheduled,
-            frequency: target.broadcast.frequency,
-        });
-        setDialogBroadcastId(id);
-        setDialogMode('view');
-        setDialogOpen(true);
+        broadcastDialog.open({ mode: 'view', broadcastId: id, viewRecord: toViewRecord(target), composeData: null });
+    };
+
+    const viewRecordOf = ({ mode, broadcastId, viewRecord }: BroadcastDialogInstance) => {
+        if (mode !== 'view') return undefined;
+        const target = broadcastId ? findBroadcast(broadcastId) : undefined;
+        return target ? toViewRecord(target) : (viewRecord ?? undefined);
     };
 
     const handleResend = (id: string) => {
@@ -490,16 +474,17 @@ export function useBroadcastLayoutViewModel() {
         const resolvedRecipients = target.broadcast.recipient_ids
             .map((id) => getEmployeeById(id))
             .filter((e): e is Employee => e !== undefined);
-        setComposeData({
-            recipients: resolvedRecipients,
-            cc_family: target.broadcast.cc_family,
-            content: target.broadcast.message,
-            scheduled_at: undefined,
+        broadcastDialog.open({
+            mode: 'compose',
+            broadcastId: id,
+            viewRecord: null,
+            composeData: {
+                recipients: resolvedRecipients,
+                cc_family: target.broadcast.cc_family,
+                content: target.broadcast.message,
+                scheduled_at: undefined,
+            },
         });
-        setDialogBroadcastId(id);
-        setDialogMode('compose');
-        setDialogOpen(true);
-        composeServerErrors.clear();
     };
 
     const lockedIds = useMemo(
@@ -515,18 +500,8 @@ export function useBroadcastLayoutViewModel() {
         tabBroadcasts,
         tabHasNext,
         scheduledBroadcasts,
-        dialogOpen,
-        setDialogOpen,
-        dialogMode,
-        setDialogMode,
-        dialogBroadcastId,
-        setDialogBroadcastId,
-        viewRecord,
-        setViewRecord,
-        composeData,
-        setComposeData,
-        composeServerErrors: composeServerErrors.serverErrors,
-        clearComposeServerErrors: composeServerErrors.clear,
+        broadcastDialog,
+        viewRecordOf,
         pendingAddIds: lockedIds,
         handleSend,
         handleWithdraw,

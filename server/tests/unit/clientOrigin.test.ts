@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { clientOrigin } from 'util/origin.util';
 
 const configure = (host: string, port: string, https: boolean) => {
-    vi.stubEnv('CLIENT_HOST', host);
+    vi.stubEnv('CLIENT_DOMAIN', host);
     vi.stubEnv('CLIENT_PORT', port);
     vi.stubEnv('CLIENT_HTTPS', String(https));
 };
@@ -33,7 +33,7 @@ describe('clientOrigin', () => {
     });
 
     it('works without a port', () => {
-        vi.stubEnv('CLIENT_HOST', 'app.example.com');
+        vi.stubEnv('CLIENT_DOMAIN', 'app.example.com');
         vi.stubEnv('CLIENT_PORT', '');
         vi.stubEnv('CLIENT_HTTPS', 'true');
         expect(clientOrigin()).toBe('https://app.example.com');

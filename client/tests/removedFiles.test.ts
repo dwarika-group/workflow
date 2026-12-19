@@ -200,7 +200,7 @@ describe('removing files one after another', () => {
             remove: () => Promise.resolve(),
             enqueue,
         });
-        await queued[0]!.onCommit!();
+        await expect(queued[0]!.onCommit!()).rejects.toThrow();
         await flush();
         expect(isFileRemoved('d1')).toBe(false);
         expect(isFileRemoved('d2')).toBe(true);

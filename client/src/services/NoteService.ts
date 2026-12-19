@@ -1,7 +1,14 @@
-import { operationQueue, ApiEndpoint } from 'services/apiClient';
+import { apiCall, writeResult, ApiEndpoint } from 'services/apiClient';
 
 export const NoteService = {
-    saveNote(content: string, employeeId: string): Promise<void> {
-        return operationQueue.addOrReplace({ endpoint: ApiEndpoint.note.save, body: { content } }, employeeId);
+    async saveNote(content: string, employeeId: string): Promise<string | null | undefined> {
+        const res = await apiCall<{ content: string }>(ApiEndpoint.note.save, {
+            body: { content },
+            queueOnOffline: true,
+            replaceQueued: true,
+            optimisticIds: [employeeId],
+        });
+        const saved = writeResult(res, 'Failed to save note');
+        return saved ? saved.content : saved;
     },
 };

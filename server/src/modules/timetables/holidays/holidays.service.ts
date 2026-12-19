@@ -42,7 +42,7 @@ export const fetchHolidays = async (
 export const modifyHoliday = async (id: string, status: UpdateHolidayBody['status']): Promise<UpdateHolidayResult> => {
     const prev = await findHolidayForUpdate(id);
 
-    if (!prev) throw err('Holiday no longer exists.', 409);
+    if (!prev) throw err('Holiday no longer exists.', 404);
 
     const now = new Date();
     const today = toZonedUTCDay(now);

@@ -6,8 +6,9 @@ import {
     invalidateChecklistList,
     invalidateChecklistTasks,
     invalidateEmployeeChecklistSearch,
-    refreshTaskCache,
+    refreshTaskRecord,
 } from 'modules/checklists/checklists.cache';
+import { TASK_GONE, taskConflict } from 'modules/checklists/checklists.service';
 import { findTaskById, findTaskBasic, updateTask } from 'modules/checklists/checklists.model';
 import { findDelegatedTaskIds } from './delegated.model';
 import { shapeDelegated } from './delegated.view';
@@ -48,10 +49,10 @@ export const searchDelegated = (
 export const verifyTask = async (id: string, employeeId: string): Promise<VerifyResult> => {
     const task = await findTaskBasic(id);
 
-    if (!task) throw err('Task no longer exists.', 409);
+    if (!task) throw err(TASK_GONE, 404);
     if (task.assigner_id !== employeeId) throw err('Only assigner can verify.', 403);
     if (task.assigner_id === task.doer_id || task.repeating_id) throw err('Only delegated tasks can be verified.', 409);
-    if (task.verified_at) throw err('Task is already verified.', 409);
+    if (task.verified_at) throw await taskConflict(id, 'Task is already verified.');
 
     const now = new Date();
     const count = await updateTask(
@@ -59,7 +60,7 @@ export const verifyTask = async (id: string, employeeId: string): Promise<Verify
         { verified_at: now, completed_at: task.completed_at ?? now },
         { verified_at: null },
     );
-    if (count === 0) throw err('Task is already verified.', 409);
+    if (count === 0) throw await taskConflict(id, 'Task is already verified.');
 
     await Promise.all([
         invalidateChecklistList('delegated', employeeId),
@@ -71,12 +72,14 @@ export const verifyTask = async (id: string, employeeId: string): Promise<Verify
         ...(employeeId !== task.doer_id ? [invalidateAnalyze(employeeId)] : []),
     ]);
 
-    await refreshTaskCache(id);
+    const record = await refreshTaskRecord(id);
+    if (!record) throw err(TASK_GONE, 404);
     return {
         assigner_id: task.assigner_id,
         doer_id: task.doer_id,
         completed_at: task.completed_at ?? now,
         verified_at: now,
+        record,
     };
 };
 
@@ -87,10 +90,10 @@ export const requestRevision = async (
 ): Promise<RevisionResult> => {
     const task = await findTaskById(id);
 
-    if (!task) throw err('Task no longer exists.', 409);
+    if (!task) throw err(TASK_GONE, 404);
     if (task.assigner_id !== employeeId) throw err('Only assigner can revise.', 403);
     if (task.assigner_id === task.doer_id || task.repeating_id) throw err('Only delegated tasks can be revised.', 409);
-    if (!task.completed_at) throw err('Task not completed yet.', 409);
+    if (!task.completed_at && !task.verified_at) throw await taskConflict(id, 'Task not completed yet.');
     if (task.verified_at) throw err('Cannot revise verified task.', 409);
     if (task.planned_at < toZonedUTCDay(new Date())) throw err('Cannot revise a past task.', 409);
 
@@ -99,7 +102,12 @@ export const requestRevision = async (
         { completed_at: null, ...(remarks !== undefined && { remarks }) },
         { completed_at: { not: null }, verified_at: null },
     );
-    if (count === 0) throw err('Task no longer awaits verification.', 409);
+    if (count === 0) {
+        const current = await findTaskBasic(id);
+        if (!current) throw err(TASK_GONE, 404);
+        if (!current.completed_at && !current.verified_at) throw await taskConflict(id, 'Task not completed yet.');
+        throw err('Task no longer awaits verification.', 409);
+    }
 
     await Promise.all([
         invalidateChecklistList('unplanned', task.doer_id),
@@ -112,11 +120,14 @@ export const requestRevision = async (
 
     await notifyChecklistTasks([task], 'Revision');
 
-    const savedRemarks = (await refreshTaskCache(id))?.remarks ?? null;
+    const record = await refreshTaskRecord(id);
+    if (!record) throw err(TASK_GONE, 404);
+    const savedRemarks = record.remarks ?? null;
     return {
         assigner_id: task.assigner_id,
         doer_id: task.doer_id,
         remarks: savedRemarks,
         task: shapeUnplanned({ ...task, completed_at: null, remarks: savedRemarks }),
+        record,
     };
 };

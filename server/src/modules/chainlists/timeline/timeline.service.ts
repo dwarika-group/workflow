@@ -154,8 +154,7 @@ export const removeRow = async (
     projectId?: string,
 ): Promise<{ project_id: string; blueprint_id: string; updatedTasks: TaskRow[] } | null> => {
     const row = await findRowForRemove(id);
-    if (!row) return null;
-    if (projectId && row.project_id !== projectId) throw err('Row no longer exists.', 409);
+    if (!row || (projectId && row.project_id !== projectId)) return null;
 
     const files = rowStoredFiles(row);
     const taskIds = row.tasks.map((t) => t.id);

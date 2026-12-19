@@ -1,4 +1,5 @@
 import Box from '@mui/material/Box';
+import { DialogInstances } from 'components';
 import { PageLayout } from 'layouts/PageLayout';
 import EmptyVector from 'features/chainlists/shared/vector/EmptyVector';
 import { TimelineDialog } from 'features/chainlists/timeline/dialog';
@@ -29,6 +30,8 @@ export default function ChainlistsLayout() {
         handleTimelineUnavailable,
         tabsWithBadges,
         handleFabClick,
+        selectProjectDialog,
+        handleSelectProject,
         noBlueprints,
         visibleProjects,
         timelineDialogProjects,
@@ -87,17 +90,21 @@ export default function ChainlistsLayout() {
             }}
             overlay={
                 <>
-                    <TimelineDialog
-                        isOpen={currentTimelineState?.dialogOpen ?? false}
-                        projects={timelineDialogProjects}
-                        pendingIds={pendingIds}
-                        initialProjectId={currentTimelineState?.selectedProject?.id}
-                        onSave={({ project_id }) => handleSelectTimeline(project_id)}
-                        onCancel={() =>
-                            currentTimelineSlotIndex !== undefined &&
-                            timelineHandleRefs.current[currentTimelineSlotIndex]?.closeDialog()
-                        }
-                    />
+                    <DialogInstances of={selectProjectDialog}>
+                        {(instance, { isOpen, close }) => (
+                            <TimelineDialog
+                                isOpen={isOpen}
+                                projects={timelineDialogProjects}
+                                pendingIds={pendingIds}
+                                initialProjectId={instance.initialProjectId}
+                                onSave={({ project_id }) => {
+                                    close();
+                                    handleSelectTimeline(project_id, instance.slotIndex);
+                                }}
+                                onCancel={close}
+                            />
+                        )}
+                    </DialogInstances>
                 </>
             }
         >
@@ -122,6 +129,7 @@ export default function ChainlistsLayout() {
                         onCloseProject={handleCloseTimeline}
                         onTimelineUnavailable={handleTimelineUnavailable}
                         onStateChange={handleSlotStateChange}
+                        onSelectProject={handleSelectProject}
                     />
                 </Box>
             ))}

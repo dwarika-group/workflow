@@ -1,4 +1,4 @@
-import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, ApiError, throwOnFailure } from 'services/apiClient';
+import { api, apiCall, endpointPath, ApiEndpoint, ApiError, throwOnFailure, writeResult } from 'services/apiClient';
 import { formPasswordHeaders } from 'features/chainlists/shared/utility/formPassword';
 import type { PaginationMeta } from 'utils/pagination';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
@@ -155,28 +155,24 @@ export const ChainlistTimelineService = {
         blueprintId: string,
         formData: RowFormFieldInput[],
         { password = null, queueOnOffline = true }: { password?: string | null; queueOnOffline?: boolean } = {},
-    ): Promise<RowCreateResponse | null> {
+    ): Promise<RowCreateResponse | null | undefined> {
         const body = { items: formData };
         const params = { projectId, blueprintId };
-        const res =
-            password || !queueOnOffline
-                ? await api.post<RowCreateResponse>(
-                      endpointPath(ApiEndpoint.chainlist.timelineRowCreate, params),
-                      body,
-                      true,
-                      formPasswordHeaders(password),
-                  )
-                : await apiCall<RowCreateResponse>(ApiEndpoint.chainlist.timelineRowCreate, {
-                      body,
-                      params,
-                      queueOnOffline: true,
-                  });
-        if (operationQueue.reconcile({ endpoint: ApiEndpoint.chainlist.timelineRowCreate, params }, res)) return null;
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to create row');
-        return res.data;
+        const res = await apiCall<RowCreateResponse>(ApiEndpoint.chainlist.timelineRowCreate, {
+            body,
+            params,
+            headers: formPasswordHeaders(password),
+            queueOnOffline,
+        });
+        return writeResult(res, 'Failed to create row');
     },
 
-    async removeRow(projectId: string, rowId: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.chainlist.timelineRowRemove, undefined, { projectId, rowId });
+    async removeRow(projectId: string, rowId: string): Promise<null | undefined> {
+        const res = await apiCall(ApiEndpoint.chainlist.timelineRowRemove, {
+            params: { projectId, rowId },
+            queueOnOffline: true,
+            optimisticIds: [rowId],
+        });
+        return writeResult(res, 'Failed to remove row') === undefined ? undefined : null;
     },
 };

@@ -5,7 +5,7 @@ import type { SocketChainlistProject } from 'services/socketClient';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { collectDescendantIds } from 'features/chainlists/workspace/series/WorkspaceView.model';
 
-export const MAX_TIMELINE_TABS = Number(import.meta.env.VITE_MAX_TIMELINE_TABS);
+export const MAX_TIMELINE_TABS = Number(import.meta.env.VITE_TIMELINE_TABS);
 
 export const WORKSPACE_TAB_ID = 'WORKSPACE';
 export const FORMS_TAB_ID = 'FORMS';

@@ -1,5 +1,6 @@
 import type { shapeCreatedTask } from './checklists.view';
 import type { RecurringRow } from './repeating/repeating.model';
+import type { TaskRecord } from './checklists.cache';
 
 export type { TaskParam, ListQuery, SearchQuery, CreateItem, CreateBody, PostponeBody } from './checklists.validation';
 
@@ -48,12 +49,14 @@ export interface CompleteResult {
     doer_id: string;
     isSelf: boolean;
     completed_at: Date;
+    record: TaskRecord;
 }
 export interface PostponeResult {
     assigner_id: string;
     doer_id: string;
     planned_at: Date;
     remarks?: string | null;
+    record: TaskRecord;
 }
 export interface WithdrawResult {
     assigner_id: string;

@@ -8,9 +8,9 @@ const buildDatabaseUrl = (host: string | undefined, port: string | undefined): s
     `${encodeURIComponent(process.env.DB_PASSWORD as string)}` +
     `@${host}:${port}/${process.env.DB_NAME}${process.env.DB_SSL === 'true' ? '?sslmode=require' : ''}`;
 
-const DATABASE_URL = buildDatabaseUrl(process.env.DB_HOST, process.env.DB_PORT);
+const DB_URL = buildDatabaseUrl(process.env.DB_HOST, process.env.DB_PORT);
 
-const pool = new Pool({ connectionString: DATABASE_URL, connectionTimeoutMillis: 15_000 });
+const pool = new Pool({ connectionString: DB_URL, connectionTimeoutMillis: 15_000 });
 
 export const prisma = new PrismaClient({
     adapter: new PrismaPg(pool),

@@ -13,9 +13,9 @@ import {
     SYSTEM_DEVICE_SERIAL,
 } from '../src/modules/attendance/devices/devices.constants';
 
-const { DATABASE_URL } = require('./prisma.config') as { DATABASE_URL: string };
+const { DB_URL } = require('./prisma.config') as { DB_URL: string };
 
-const prisma = new PrismaClient({ adapter: new PrismaPg(new Pool({ connectionString: DATABASE_URL })) });
+const prisma = new PrismaClient({ adapter: new PrismaPg(new Pool({ connectionString: DB_URL })) });
 
 type EmployeeSeed = Prisma.EmployeeUncheckedCreateInput & {
     is_owner?: boolean;

@@ -11,20 +11,36 @@ export const anySearchTermSql = (
 
 export const termInWords = (term: string, ...words: string[]): boolean => words.some((word) => word.includes(term));
 
+const zoneLiteral = (timeZone: string) => Prisma.raw(`'${timeZone.replace(/'/g, "''")}'`);
+
+const localDateTermsSql = (local: Prisma.Sql) => [
+    Prisma.sql`to_char(${local}, 'DD')`,
+    Prisma.sql`to_char(${local}, 'FMMM')`,
+    Prisma.sql`to_char(${local}, 'MM')`,
+    Prisma.sql`to_char(${local}, 'DD/MM')`,
+    Prisma.sql`to_char(${local}, 'DD/MM/YYYY')`,
+    Prisma.sql`to_char(${local}, 'YYYY-MM-DD')`,
+];
+
 export const searchDateSql = (column: Prisma.Sql, term: string, pattern: string, timeZone: string, clock = false) => {
     const local = Prisma.sql`(${column} AT TIME ZONE 'UTC' AT TIME ZONE ${timeZone})`;
+    const clockTerms = clock
+        ? [Prisma.sql`to_char(${local}, 'HH24:MI')`, Prisma.sql`to_char(${local}, 'DD/MM HH24:MI')`]
+        : [];
     return Prisma.sql`(
         lower(to_char(${local}, 'FMDay FMMonth FMDD YYYY')) LIKE ${pattern}
         OR lower(to_char(${local}, 'Dy Mon FMDD, YYYY')) LIKE ${pattern}
-        OR ${term} IN (
-            to_char(${local}, 'DD'),
-            to_char(${local}, 'FMMM'),
-            to_char(${local}, 'MM'),
-            to_char(${local}, 'DD/MM'),
-            to_char(${local}, 'DD/MM/YYYY'),
-            to_char(${local}, 'YYYY-MM-DD')
-            ${clock ? Prisma.sql`, to_char(${local}, 'HH24:MI'), to_char(${local}, 'DD/MM HH24:MI')` : Prisma.empty}
-        )
+        OR ${term} IN (${Prisma.join([...localDateTermsSql(local), ...clockTerms])})
+    )`;
+};
+
+export const searchIndexedDateSql = (column: Prisma.Sql, term: string, pattern: string, timeZone?: string) => {
+    const local = timeZone ? Prisma.sql`(${column} AT TIME ZONE 'UTC' AT TIME ZONE ${zoneLiteral(timeZone)})` : column;
+    const day = timeZone ? Prisma.sql`${local}::date` : column;
+    return Prisma.sql`(
+        checklist_search_date(${day}) LIKE ${pattern}
+        OR lower(to_char(${local}, 'Dy Mon FMDD, YYYY')) LIKE ${pattern}
+        OR ${term} IN (${Prisma.join(localDateTermsSql(local))})
     )`;
 };
 

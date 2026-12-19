@@ -153,7 +153,7 @@ export const deleteClosure = async (id: string): Promise<boolean> => {
 export const modifyClosure = async (id: string, data: UpdateClosureBody): Promise<UpdateClosureResult> => {
     const exists = await findClosureExists(id);
 
-    if (!exists) throw err(MISSING_CLOSURE, 409);
+    if (!exists) throw err(MISSING_CLOSURE, 404);
     const today = toZonedUTCDay(new Date());
     if (exists.date < today) throw err('Cannot modify past closure.', 409);
 
@@ -163,7 +163,7 @@ export const modifyClosure = async (id: string, data: UpdateClosureBody): Promis
     await ensureClosureOfficeOpen(date);
 
     const closure = await updateClosureRow(id, { ...data, date });
-    if (!closure) throw err(MISSING_CLOSURE, 409);
+    if (!closure) throw err(MISSING_CLOSURE, 404);
     const [[shaped], leaveResult] = await Promise.all([
         storeCachedItems(CLOSURE_ITEM_KEY, [closure], shapeClosure),
         closure.status === 'CLOSED' ? purgeLeavesByDate(fmtDate(closure.date), 'CLOSED') : EMPTY_PURGE,

@@ -82,10 +82,14 @@ it('lists across years and searches quoted phrases, named recipients and dates w
         expect(await withdrawBroadcast(scheduled.id)).toBe(false);
         await expect(withdrawBroadcast(sent.id)).rejects.toMatchObject({ code: 409 });
         await expect(discontinueBroadcast(scheduled.id)).rejects.toMatchObject({
-            code: 409,
+            code: 404,
             message: 'Broadcast no longer exists.',
         });
-        await expect(discontinueBroadcast(sent.id)).rejects.toMatchObject({ code: 409 });
+        await expect(discontinueBroadcast(sent.id)).rejects.toMatchObject({
+            code: 409,
+            message: 'Broadcast is not repeating.',
+            data: { id: sent.id },
+        });
     } finally {
         await prisma.broadcastMessage.deleteMany({ where: { employee_id: sender.id } });
         await invalidateBroadcastLists();

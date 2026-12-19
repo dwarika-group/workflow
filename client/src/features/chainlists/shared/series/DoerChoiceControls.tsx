@@ -1,11 +1,10 @@
 import { Box } from '@mui/material';
 import GroupAddIcon from '@mui/icons-material/GroupAddTwoTone';
 import SkipIcon from '@mui/icons-material/SkipNextTwoTone';
-import { ConfirmDialog, EmployeePicker, OptionPicker, TooltipButton } from 'components';
+import { ConfirmDialog, DialogInstances, EmployeePicker, OptionPicker, TooltipButton, useDialog } from 'components';
 import { APP_SPACING } from 'config/theme';
 import { actionIconBoxSx } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { useConfirmAction } from 'features/chainlists/shared/hooks/useConfirmAction';
 import { EVERYONE, EVERYONE_LABEL, toDoerChoice } from 'features/chainlists/shared/utility/doerChoice';
 import type { DoerPick } from 'features/chainlists/shared/utility/doerChoice';
 import type { DoerChoice } from './Task.types';
@@ -31,7 +30,7 @@ export function DoerChoiceControls({
     const choose = (pick: DoerPick) => {
         if (!actionsDisabled) onChoose(toDoerChoice(pick));
     };
-    const confirmSkip = useConfirmAction<null>(choose);
+    const skipConfirm = useDialog<null>();
     const chosenEmployee = chosenDoerId ? getEmployeeById(chosenDoerId) : null;
     const choiceLabel = assigned ? (chosenDoerId ? chosenEmployee?.name : EVERYONE_LABEL) : undefined;
     const choiceBoxSx = {
@@ -93,18 +92,25 @@ export function DoerChoiceControls({
                 <TooltipButton
                     label="Skip"
                     aria-label="skip step"
-                    onClick={() => confirmSkip.request(null)}
+                    onClick={() => skipConfirm.open(null)}
                     disabled={actionsDisabled}
                 >
                     <SkipIcon />
                 </TooltipButton>
             </Box>
-            <ConfirmDialog
-                isOpen={confirmSkip.pending !== null}
-                description="Do you really want to skip this step?"
-                onCancel={confirmSkip.cancel}
-                onConfirm={confirmSkip.confirm}
-            />
+            <DialogInstances of={skipConfirm}>
+                {(skip, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen}
+                        description="Do you really want to skip this step?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            choose(skip);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
         </Box>
     );
 }

@@ -52,14 +52,11 @@ export interface TimelineViewModelInput {
 export interface TimelineSlotState {
     selectedProjectId?: string | null;
     selectedProject: ChainlistProjectData | null;
-    dialogOpen: boolean;
     rows: TaskRow[];
     steps: ChainlistBlueprintData['steps'];
 }
 
 export interface TimelineSlotHandle {
-    openDialog: () => void;
-    closeDialog: () => void;
     selectTimeline: (projectId: string) => void;
     searchRows: (q: string, order: 'NEWEST' | 'OLDEST') => void;
     clearSelectedProject: () => void;
@@ -80,4 +77,5 @@ export interface TimelineViewOwnProps {
     onCloseProject: () => void;
     onTimelineUnavailable: (slotIndex: number, projectId: string) => void;
     onStateChange: (slotIndex: number, state: TimelineSlotState) => void;
+    onSelectProject: (slotIndex: number, projectId: string | undefined) => void;
 }

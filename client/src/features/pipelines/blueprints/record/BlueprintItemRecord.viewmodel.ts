@@ -1,4 +1,5 @@
-import { useCallback, useState, useMemo } from 'react';
+import { useDialog } from 'components';
+import { useCallback, useMemo } from 'react';
 import ModifyIcon from '@mui/icons-material/EditTwoTone';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import FormIcon from '@mui/icons-material/DynamicFormTwoTone';
@@ -23,7 +24,7 @@ export function useBlueprintItemRecordViewModel(
     onPreviewStep: (blueprintId: string, step: PipelineStep) => void,
 ) {
     const { menu, setMenu, openMenu, setAnchor } = useRowMenu(pendingIds);
-    const [removeTarget, setRemoveTarget] = useState<string | null>(null);
+    const removeConfirm = useDialog<string>();
     const reorderArmed = useIdSet();
     const expanded = useIdSet();
 
@@ -38,7 +39,7 @@ export function useBlueprintItemRecordViewModel(
         openMenu: openStepMenu,
         setAnchor: setStepAnchor,
     } = useRowMenu(pendingIds);
-    const [removeStepTarget, setRemoveStepTarget] = useState<{ blueprintId: string; stepId: string } | null>(null);
+    const removeStepConfirm = useDialog<{ blueprintId: string; stepId: string }>();
 
     const { writeLocked } = useModuleMode('PIPELINES');
     const isBlueprintMenuPending = (id: string) =>
@@ -116,7 +117,7 @@ export function useBlueprintItemRecordViewModel(
             return;
         }
         setMenu(null);
-        if (itemId === 'remove') setRemoveTarget(id);
+        if (itemId === 'remove') removeConfirm.open(id);
     };
 
     const findStepOwner = useCallback(
@@ -180,7 +181,7 @@ export function useBlueprintItemRecordViewModel(
             return;
         }
         setStepMenu(null);
-        if (itemId === 'remove') setRemoveStepTarget({ blueprintId, stepId });
+        if (itemId === 'remove') removeStepConfirm.open({ blueprintId, stepId });
     };
 
     return {
@@ -189,8 +190,7 @@ export function useBlueprintItemRecordViewModel(
         menuItems,
         handleMenuOpen: openMenu,
         handleMenuClick,
-        removeTarget,
-        setRemoveTarget,
+        removeConfirm,
         reorderArmedIds: reorderArmed.ids,
         handleExpandedChange,
         isBlueprintMenuPending,
@@ -200,7 +200,6 @@ export function useBlueprintItemRecordViewModel(
         stepMenuItems,
         handleStepMenuOpen: openStepMenu,
         handleStepMenuClick,
-        removeStepTarget,
-        setRemoveStepTarget,
+        removeStepConfirm,
     };
 }

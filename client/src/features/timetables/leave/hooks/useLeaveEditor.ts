@@ -1,22 +1,26 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { useIdSet } from 'hooks/useIdSet';
-import { useToastContext } from 'providers/ToastProvider';
+import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useCalendarContext } from 'providers/CalendarProvider';
-import type { ContentDialogServerErrors } from 'components';
+import { serverFieldErrorsOf, useDialog } from 'components';
 import { TimetableService } from 'features/timetables/shared/service/TimetableService';
 import type { LeaveItem, EmployeeLeave } from 'features/timetables/shared/utility/types';
 import type { LeaveFormData } from 'features/timetables/leave/dialog';
 import { toLeaveDialogData } from 'features/timetables/leave/dialog/LeaveDialog.model';
-import { failureMessage } from 'services/apiClient';
+import { replaceById, restoreById, settleTempItems } from 'utils/pagination';
 
-export function useLeaveEditor(serverErrors?: ContentDialogServerErrors) {
+export interface LeaveDialogInstance {
+    modifyId: string | null;
+    initialData?: LeaveFormData;
+    forceEnable: boolean;
+    serverErrors?: Record<string, string[]>;
+}
+
+export function useLeaveEditor() {
     const { enqueue } = useToastContext();
     const { leaves, setLeaves, pendingTempLeaveIdsRef, subscribeLeaveCreated } = useCalendarContext();
     const pendingLeaveAdd = useIdSet();
-    const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
-    const [leaveDialogInitialData, setLeaveDialogInitialData] = useState<LeaveFormData | undefined>(undefined);
-    const [leaveModifyId, setLeaveModifyId] = useState<string | null>(null);
-    const [leaveForceEnable, setLeaveForceEnable] = useState(false);
+    const leaveDialog = useDialog<LeaveDialogInstance>();
 
     useEffect(() => {
         return subscribeLeaveCreated((_leave, tempId) => {
@@ -26,16 +30,16 @@ export function useLeaveEditor(serverErrors?: ContentDialogServerErrors) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [subscribeLeaveCreated]);
 
-    const liveLeaveDialogInitialData = useMemo(() => {
-        if (!leaveDialogOpen || !leaveModifyId || leaveForceEnable) return leaveDialogInitialData;
-        const leave = leaves.find((l) => l.id === leaveModifyId);
-        return leave ? toLeaveDialogData(leave) : leaveDialogInitialData;
-    }, [leaveDialogOpen, leaveModifyId, leaveForceEnable, leaves, leaveDialogInitialData]);
+    const leaveDialogDataOf = ({ modifyId, initialData, forceEnable }: LeaveDialogInstance) => {
+        const leave = modifyId && !forceEnable ? leaves.find((l) => l.id === modifyId) : undefined;
+        return leave ? toLeaveDialogData(leave) : initialData;
+    };
 
-    const handleAddLeave = (entries: EmployeeLeave[]) => {
+    const openCreateLeave = () => leaveDialog.open({ modifyId: null, forceEnable: false });
+
+    const handleAddLeave = (entries: EmployeeLeave[], close: () => void) => {
         if (entries.length === 0) return;
-        setLeaveDialogOpen(false);
-        setLeaveDialogInitialData(undefined);
+        close();
 
         const now = Date.now();
         const tempItems: LeaveItem[] = entries.map((entry, i) => ({
@@ -49,66 +53,62 @@ export function useLeaveEditor(serverErrors?: ContentDialogServerErrors) {
 
         setLeaves((prev) => [...tempItems, ...prev]);
         pendingLeaveAdd.addMany(tempIds);
+        let queued = false;
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: `${entries.length === 1 ? 'Leave' : 'Leaves'} will be created`,
-            undo: true,
-            onCommit: async () => {
+            failure: 'Failed to create leave',
+            commit: () => {
                 pendingTempLeaveIdsRef.current.push(...tempIds);
-                try {
-                    await TimetableService.createLeave(
-                        entries.map((l) => ({
-                            employee_id: l.employee_id,
-                            note: l.note,
-                            date: l.date,
-                            status: l.status,
-                        })),
-                    );
-                } catch (e) {
-                    setLeaves((prev) => prev.filter((l) => !tempIds.includes(l.id)));
-                    pendingLeaveAdd.removeMany(tempIds);
-                    pendingTempLeaveIdsRef.current = pendingTempLeaveIdsRef.current.filter(
-                        (id) => !tempIds.includes(id),
-                    );
-                    serverErrors?.captureFailure(e);
-                    enqueue({ message: failureMessage(e, 'Failed to create leave'), immediate: true });
-                    throw e;
+                return TimetableService.createLeave(
+                    entries.map((l) => ({
+                        employee_id: l.employee_id,
+                        note: l.note,
+                        date: l.date,
+                        status: l.status,
+                    })),
+                    tempIds,
+                );
+            },
+            onSuccess: (created) => {
+                if (created === undefined) {
+                    queued = true;
+                    return;
                 }
+                setLeaves((prev) =>
+                    created ? settleTempItems(prev, tempIds, created) : prev.filter((l) => !tempIds.includes(l.id)),
+                );
             },
-            onUndo: () => {
-                setLeaves((prev) => prev.filter((l) => !tempIds.includes(l.id)));
+            revert: () => setLeaves((prev) => prev.filter((l) => !tempIds.includes(l.id))),
+            settle: () => {
+                if (queued) return;
                 pendingLeaveAdd.removeMany(tempIds);
+                pendingTempLeaveIdsRef.current = pendingTempLeaveIdsRef.current.filter((id) => !tempIds.includes(id));
             },
-            restore: () => {
-                setLeaveDialogInitialData({
-                    employee_id: entries[0].employee_id,
-                    note: entries[0].note,
-                    rows: entries.map((e) => ({ date: e.date, status: e.status })),
-                });
-                setLeaveDialogOpen(true);
-                setLeaveForceEnable(true);
-                serverErrors?.restore();
-            },
+            reopen: (error) =>
+                leaveDialog.open({
+                    modifyId: null,
+                    forceEnable: true,
+                    initialData: {
+                        employee_id: entries[0].employee_id,
+                        note: entries[0].note,
+                        rows: entries.map((e) => ({ date: e.date, status: e.status })),
+                    },
+                    serverErrors: serverFieldErrorsOf(error),
+                }),
         });
     };
 
     const handleModifyLeave = (id: string) => {
         const leave = leaves.find((l) => l.id === id);
         if (!leave) return;
-        setLeaveModifyId(id);
-        setLeaveDialogInitialData(toLeaveDialogData(leave));
-        setLeaveDialogOpen(true);
-        setLeaveForceEnable(false);
-        serverErrors?.clear();
+        leaveDialog.open({ modifyId: id, initialData: toLeaveDialogData(leave), forceEnable: false });
     };
 
-    const handleUpdateLeave = (entries: EmployeeLeave[]) => {
-        if (entries.length === 0 || !leaveModifyId) return;
-        const id = leaveModifyId;
+    const handleUpdateLeave = (entries: EmployeeLeave[], id: string, close: () => void) => {
+        if (entries.length === 0) return;
         const entry = entries[0];
-        setLeaveModifyId(null);
-        setLeaveDialogOpen(false);
-        setLeaveDialogInitialData(undefined);
+        close();
 
         const prev = leaves.find((l) => l.id === id);
         if (!prev) return;
@@ -122,82 +122,62 @@ export function useLeaveEditor(serverErrors?: ContentDialogServerErrors) {
         setLeaves((ls) => ls.map((l) => (l.id === id ? updated : l)));
         pendingLeaveAdd.add(id);
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Leave will be updated',
-            undo: true,
-            onCommit: async () => {
-                try {
-                    await TimetableService.updateLeave(id, {
-                        employee_id: entry.employee_id,
-                        note: entry.note,
-                        date: entry.date,
-                        status: entry.status,
-                    });
-                } catch (e) {
-                    setLeaves((ls) => ls.map((l) => (l.id === id ? prev : l)));
-                    serverErrors?.captureFailure(e);
-                    enqueue({ message: failureMessage(e, 'Failed to update leave'), immediate: true });
-                    throw e;
-                } finally {
-                    pendingLeaveAdd.remove(id);
-                }
-            },
-            onUndo: () => {
-                setLeaves((ls) => ls.map((l) => (l.id === id ? prev : l)));
-                pendingLeaveAdd.remove(id);
-            },
-            restore: () => {
-                setLeaveModifyId(id);
-                setLeaveDialogInitialData({
-                    id,
+            failure: 'Failed to update leave',
+            commit: () =>
+                TimetableService.updateLeave(id, {
                     employee_id: entry.employee_id,
                     note: entry.note,
-                    rows: [{ date: entry.date, status: entry.status }],
-                });
-                setLeaveDialogOpen(true);
-                setLeaveForceEnable(true);
-                serverErrors?.restore();
+                    date: entry.date,
+                    status: entry.status,
+                }),
+            onSuccess: (leave) => {
+                if (leave === undefined) return;
+                setLeaves((ls) => (leave ? replaceById(ls, leave) : ls.filter((l) => l.id !== id)));
             },
+            revert: () => setLeaves((ls) => replaceById(ls, prev)),
+            settle: () => pendingLeaveAdd.remove(id),
+            reopen: (error) =>
+                leaveDialog.open({
+                    modifyId: id,
+                    forceEnable: true,
+                    initialData: {
+                        id,
+                        employee_id: entry.employee_id,
+                        note: entry.note,
+                        rows: [{ date: entry.date, status: entry.status }],
+                    },
+                    serverErrors: serverFieldErrorsOf(error),
+                }),
         });
     };
 
     const handleRemoveLeave = (id: string) => {
-        const previous = leaves.find((l) => l.id === id);
+        const index = leaves.findIndex((l) => l.id === id);
+        const previous = leaves[index];
         if (!previous) return;
-        const restore = () => setLeaves((ls) => (ls.some((l) => l.id === id) ? ls : [previous, ...ls]));
 
         setLeaves((ls) => ls.filter((l) => l.id !== id));
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Leave will be removed',
-            undo: true,
-            onCommit: () =>
-                TimetableService.withdrawLeave(id).catch((e) => {
-                    restore();
-                    enqueue({
-                        message: failureMessage(e, 'Failed to withdraw leave'),
-                        immediate: true,
-                    });
-                    throw e;
-                }),
-            onUndo: restore,
+            failure: 'Failed to withdraw leave',
+            commit: () => TimetableService.withdrawLeave(id),
+            revert: () => setLeaves((ls) => restoreById(ls, previous, index)),
         });
     };
 
+    const handleSaveLeave = (entries: EmployeeLeave[], instance: LeaveDialogInstance, close: () => void) =>
+        instance.modifyId ? handleUpdateLeave(entries, instance.modifyId, close) : handleAddLeave(entries, close);
+
     return {
-        leaveDialogOpen,
-        setLeaveDialogOpen,
-        leaveDialogInitialData,
-        setLeaveDialogInitialData,
-        liveLeaveDialogInitialData,
-        leaveModifyId,
-        setLeaveModifyId,
-        leaveForceEnable,
-        setLeaveForceEnable,
+        leaveDialog,
+        leaveDialogDataOf,
+        openCreateLeave,
         pendingLeaveAddIds: pendingLeaveAdd.ids,
-        handleAddLeave,
+        handleSaveLeave,
         handleModifyLeave,
-        handleUpdateLeave,
         handleRemoveLeave,
     };
 }

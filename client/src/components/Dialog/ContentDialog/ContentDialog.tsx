@@ -4,6 +4,7 @@ import { hiddenDialogSx, dialogZIndexSx } from 'components/Dialog/stack';
 import { ContentDialogContext, useContentDialogViewModel } from './ContentDialog.viewmodel';
 import type { ContentDialogProps } from './ContentDialog.types';
 import { useDialogItemOpen } from '../itemBinding';
+import { useDialogInstanceId } from '../instances';
 import { APP_SPACING } from 'config/theme';
 
 const dialogHeight = { xs: 'min(75dvh, calc(100% - 24px))', sm: 'calc(100% - 64px)' };
@@ -28,6 +29,7 @@ export function ContentDialog<TabValue extends string>({
     sx,
 }: ContentDialogProps<TabValue>) {
     const open = useDialogItemOpen(isOpen, onCancel);
+    const instanceId = useDialogInstanceId();
     const tabGroupId = useId();
     const panelId = `${tabGroupId}-panel`;
     const { ctxValue, computedDisabled, resolvedCancelLabel, resolvedOnConfirm, suppressed } =
@@ -43,6 +45,7 @@ export function ContentDialog<TabValue extends string>({
     return (
         <ContentDialogContext.Provider value={ctxValue}>
             <Dialog
+                id={instanceId}
                 open={open}
                 onClose={cancelDisabled ? undefined : onCancel}
                 fullWidth

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDialog } from 'components/Dialog/useDialog';
 import { useAuthContext } from 'providers/AuthProvider';
-import type { Employee } from 'providers/EmployeeProvider';
+import { useEmployeeContext, type Employee } from 'providers/EmployeeProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { EmployeeService } from 'services/EmployeeService';
 import { failureMessage, queueSignal } from 'services/apiClient';
@@ -14,7 +15,8 @@ export function useAccountPreview() {
     const { user } = useAuthContext();
     const employeeId = user?.id;
     const { enqueue } = useToastContext();
-    const [employee, setEmployee] = useState<Employee | null>(null);
+    const { subscribeEmployeeUpdated } = useEmployeeContext();
+    const accountDialog = useDialog<Employee>();
     const [loadingId, setLoadingId] = useState<string | null>(null);
     const pendingRef = useRef<PendingPreview | null>(null);
 
@@ -31,7 +33,6 @@ export function useAccountPreview() {
             queueSignal.onSessionWipe(() => {
                 if (pendingRef.current) pendingRef.current.cancelled = true;
                 pendingRef.current = null;
-                setEmployee(null);
                 setLoadingId(null);
             }),
         [],
@@ -42,7 +43,6 @@ export function useAccountPreview() {
             if (!employeeId) return Promise.resolve();
             if (pendingRef.current) return pendingRef.current.promise;
 
-            setEmployee(null);
             setLoadingId(employeeId);
             const pending: PendingPreview = { cancelled: false, promise: Promise.resolve() };
             pendingRef.current = pending;
@@ -54,7 +54,7 @@ export function useAccountPreview() {
                 .then(([result]) => {
                     if (pending.cancelled) return;
                     if (result.success) {
-                        setEmployee(result.employee);
+                        accountDialog.open(result.employee);
                     } else {
                         enqueue({ message: failureMessage(result.error, 'Failed to load account'), immediate: true });
                     }
@@ -66,15 +66,26 @@ export function useAccountPreview() {
                 });
             return pending.promise;
         },
-        [employeeId, enqueue],
+        [employeeId, enqueue, accountDialog],
     );
 
-    const closeAccount = useCallback(() => setEmployee(null), []);
+    const hasOpenAccount = useMemo(
+        () => accountDialog.instances.some(({ isOpen, data }) => isOpen && data.id === employeeId),
+        [accountDialog.instances, employeeId],
+    );
+    useEffect(() => {
+        if (!hasOpenAccount || !employeeId) return;
+        return subscribeEmployeeUpdated((updated) => {
+            if (updated.id !== employeeId) return;
+            void EmployeeService.getEmployee(employeeId)
+                .then((full) => accountDialog.update((shown) => (shown.id === full.id ? full : shown)))
+                .catch(() => undefined);
+        });
+    }, [hasOpenAccount, employeeId, subscribeEmployeeUpdated, accountDialog]);
 
     return {
-        employee: employee?.id === employeeId ? employee : null,
+        accountDialog,
         accountLoading: !!employeeId && loadingId === employeeId,
         openAccount,
-        closeAccount,
     };
 }

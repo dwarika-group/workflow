@@ -1,4 +1,4 @@
-import { OptionMenu } from 'components';
+import { DialogInstances, OptionMenu } from 'components';
 import { TimetableGrid, WithdrawConfirmDialog } from 'features/timetables/shared/series';
 import { EmployeeTimetableItem } from 'features/timetables/shared/series/EmployeeTimetableItem';
 import type { OfficeItemRecordProps } from './OfficeItemRecord.types';
@@ -8,21 +8,25 @@ import { useModuleMode } from 'providers/AuthProvider';
 export function OfficeItemRecord(props: OfficeItemRecordProps) {
     const { items, canWrite, onModify, onRemove, pendingAddIds } = props;
     const { writeLocked } = useModuleMode('TIMETABLES');
-    const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawTarget, setWithdrawTarget, isPast, menuItems } =
+    const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawConfirm, isPast, menuItems } =
         useOfficeItemRecordViewModel(props);
 
     return (
         <>
-            <WithdrawConfirmDialog
-                isOpen={withdrawTarget !== null}
-                itemPresent={items.some(({ id }) => id === withdrawTarget)}
-                description="Do you really want to remove this closure?"
-                onCancel={() => setWithdrawTarget(null)}
-                onConfirm={() => {
-                    if (withdrawTarget) onRemove(withdrawTarget);
-                    setWithdrawTarget(null);
-                }}
-            />
+            <DialogInstances of={withdrawConfirm}>
+                {(withdrawId, { isOpen, close }) => (
+                    <WithdrawConfirmDialog
+                        isOpen={isOpen}
+                        itemPresent={items.some(({ id }) => id === withdrawId)}
+                        description="Do you really want to remove this closure?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            onRemove(withdrawId);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
             <OptionMenu
                 anchor={menu?.anchor ?? null}
                 setAnchor={setAnchor}
@@ -35,7 +39,7 @@ export function OfficeItemRecord(props: OfficeItemRecordProps) {
                         return;
                     }
                     closeMenu();
-                    if (item.id === 'withdraw') setWithdrawTarget(id);
+                    if (item.id === 'withdraw') withdrawConfirm.open(id);
                 }}
             />
             <TimetableGrid

@@ -1,4 +1,4 @@
-import { OptionMenu, ConfirmDialog } from 'components';
+import { OptionMenu, ConfirmDialog, DialogInstances } from 'components';
 import { VirtualizedGrid } from 'layouts';
 import { BroadcastItem } from 'features/broadcasts/series/Main';
 import type { BroadcastItemRecordProps } from './BroadcastItemRecord.types';
@@ -21,30 +21,32 @@ export default function BroadcastItemRecord({
         setMenu,
         setAnchor,
         setLoadingPreviewId,
-        pendingConfirm,
-        setPendingConfirm,
+        confirm,
         menuItems,
         handleMenuOpen,
     } = useBroadcastItemRecordViewModel(items, canWrite, pendingAddIds);
 
     return (
         <>
-            <ConfirmDialog
-                isOpen={pendingConfirm?.type === 'withdraw' || pendingConfirm?.type === 'discontinue'}
-                itemPresent={items.some(({ id }) => id === pendingConfirm?.id)}
-                description={
-                    pendingConfirm?.type === 'discontinue'
-                        ? 'Do you really want to discontinue this rule?'
-                        : 'Do you really want to withdraw this broadcast?'
-                }
-                onCancel={() => setPendingConfirm(null)}
-                onConfirm={() => {
-                    if (!pendingConfirm) return;
-                    if (pendingConfirm.type === 'withdraw') onWithdraw(pendingConfirm.id);
-                    if (pendingConfirm.type === 'discontinue') onDiscontinue(pendingConfirm.id);
-                    setPendingConfirm(null);
-                }}
-            />
+            <DialogInstances of={confirm}>
+                {(pending, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen}
+                        itemPresent={items.some(({ id }) => id === pending.id)}
+                        description={
+                            pending.type === 'discontinue'
+                                ? 'Do you really want to discontinue this rule?'
+                                : 'Do you really want to withdraw this broadcast?'
+                        }
+                        onCancel={close}
+                        onConfirm={() => {
+                            if (pending.type === 'withdraw') onWithdraw(pending.id);
+                            if (pending.type === 'discontinue') onDiscontinue(pending.id);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
             <OptionMenu
                 anchor={menu?.anchor ?? null}
                 setAnchor={setAnchor}
@@ -62,7 +64,7 @@ export default function BroadcastItemRecord({
                     setMenu(null);
                     if (item.id === 'resend') onResend(id);
                     if (item.id === 'withdraw' || item.id === 'discontinue') {
-                        setPendingConfirm({ id, type: item.id });
+                        confirm.open({ id, type: item.id });
                     }
                 }}
             />

@@ -4,13 +4,13 @@ import type { ChangeEvent } from 'react';
 import { useContentDialogRows, useDialogSourceSync } from 'components';
 import type { UseContentDialogRowsResult } from 'components';
 import { ensureBlankRowOnActiveTab } from 'components/Dialog/ContentDialog/ContentDialog.model';
-import { useProtectedFile, cacheProtectedBlob, evictProtectedBlob } from 'hooks/useProtectedFile';
+import { useProtectedFile, evictProtectedBlob } from 'hooks/useProtectedFile';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useOptionalAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { usePreviewContext, usePreviewSource } from 'providers/PreviewProvider';
 import type { PreviewFile } from 'providers/PreviewProvider';
-import { useToastContext } from 'providers/ToastProvider';
+import { useToastContext, enqueueUndoable } from 'providers/ToastProvider';
 import { EmployeeService } from 'services/EmployeeService';
 import type { Permission } from 'providers/AuthProvider';
 import type {
@@ -21,7 +21,6 @@ import type {
     MemberEntry,
     ServerFieldErrors,
 } from 'providers/EmployeeProvider';
-import { toFormData } from 'features/employees/utility';
 import { readFileIntoMemory } from 'utils/files';
 import {
     TABS,
@@ -221,7 +220,6 @@ export function useEmployeeDialogViewModel({
 
     const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
     const isNestedDialogOpen = isPreviewOpen || avatarCropFile !== null;
-    const [recordUploading, setRecordUploading] = useState<Record<number, boolean>>({});
     const [recordPreviewLoading, setRecordPreviewLoading] = useState<Record<number, boolean>>({});
     const fileInputRef = useRef<HTMLInputElement>(null);
     const recordFileInputRef = useRef<HTMLInputElement>(null);
@@ -244,7 +242,7 @@ export function useEmployeeDialogViewModel({
     isOpenRef.current = isOpen;
     serverFieldErrorsRef.current = serverFieldErrors;
 
-    const { subscribeEmployeeUpdated, patchEmployee, getEmployeeById } = useEmployeeContext();
+    const { patchEmployee, getEmployeeById } = useEmployeeContext();
 
     useEffect(() => {
         if (!isOpen || isNestedDialogOpen) return;
@@ -330,7 +328,7 @@ export function useEmployeeDialogViewModel({
     }, [isOpen]);
 
     const syncVersion = useDialogSourceSync({
-        isOpen: isOpen && frozenMode === 'edit',
+        isOpen: isOpen && frozenMode !== 'create',
         source: initialData ?? null,
         isDirty: () =>
             hasPendingFile ||
@@ -359,47 +357,19 @@ export function useEmployeeDialogViewModel({
         const data = initialDataRef.current ? { ...EMPTY_FORM, ...initialDataRef.current } : EMPTY_FORM;
         initialFormRef.current = data;
         setForm(data);
+        if (frozenMode === 'view') {
+            recordsRowsApi.setRows(data.records);
+            accountsRowsApi.setRows(data.accounts);
+            membersRowsApi.setRows(data.members);
+            addressesRowsApi.setRows(data.addresses);
+            return;
+        }
         reseedRows(recordsRowsApi, data.records, 'records', newRecord);
         reseedRows(accountsRowsApi, data.accounts, 'account', newAccount);
         reseedRows(membersRowsApi, data.members, 'members', newMember);
         reseedRows(addressesRowsApi, data.addresses, 'address', newAddress);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [syncVersion]);
-
-    useEffect(() => {
-        if (!isOpen || !employeeId || frozenMode !== 'view') return;
-        return subscribeEmployeeUpdated((emp) => {
-            if (emp.id !== employeeId) return;
-            setForm((prev) => ({
-                ...prev,
-                name: emp.name ?? prev.name,
-                designation: emp.designation ?? prev.designation,
-                department: emp.department ?? prev.department,
-                blood_group: (emp.blood_group as EmployeeFormData['blood_group']) ?? prev.blood_group,
-                gender: (emp.gender as EmployeeFormData['gender']) ?? prev.gender,
-                email: emp.email ?? prev.email,
-                start_time: emp.start_time ?? prev.start_time,
-                working_hours: emp.working_hours ?? prev.working_hours,
-                break_duration: emp.break_duration ?? prev.break_duration,
-                permissions: emp.permissions ?? prev.permissions,
-                avatar_url: emp.avatar_url !== undefined ? emp.avatar_url : prev.avatar_url,
-                photo_url: emp.photo_url !== undefined ? emp.photo_url : prev.photo_url,
-            }));
-            if (emp.records) recordsRowsApi.setRows(emp.records);
-            void EmployeeService.getEmployee(employeeId)
-                .then((full) => {
-                    if (!isOpenRef.current) return;
-                    const data = { ...EMPTY_FORM, ...toFormData(full) };
-                    setForm((prev) => ({ ...prev, ...data }));
-                    recordsRowsApi.setRows(data.records);
-                    accountsRowsApi.setRows(data.accounts);
-                    membersRowsApi.setRows(data.members);
-                    addressesRowsApi.setRows(data.addresses);
-                })
-                .catch(() => {});
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, employeeId, frozenMode, subscribeEmployeeUpdated]);
 
     const set = <K extends keyof EmployeeFormData>(field: K, value: EmployeeFormData[K]) =>
         setForm((prev) => ({ ...prev, [field]: value }));
@@ -471,28 +441,20 @@ export function useEmployeeDialogViewModel({
             patchEmployee(frozenEmployeeId, { avatar_url: previousListUrl, photo_url: previousListPhotoUrl });
         };
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Photo will be removed',
-            undo: true,
-            onCommit: () =>
+            failure: 'Failed to remove photo',
+            commit: () =>
                 EmployeeService.removeEmployeePhoto(
                     frozenEmployeeId,
                     employeeFileName(previousUrl) ? previousUrl : previousListUrl,
-                )
-                    .then(() => {
-                        evictProtectedBlob(previousUrl, ownerId);
-                        evictProtectedBlob(previousPhotoUrl, ownerId);
-                    })
-                    .catch((error: unknown) => {
-                        restoreAvatar();
-                        enqueue({
-                            message: failureMessage(error, 'Failed to remove photo'),
-                            immediate: true,
-                        });
-                    }),
-            onUndo: () => {
-                restoreAvatar();
+                ),
+            onSuccess: (removed) => {
+                if (removed === undefined) return;
+                evictProtectedBlob(previousUrl, ownerId);
+                evictProtectedBlob(previousPhotoUrl, ownerId);
             },
+            revert: restoreAvatar,
         });
     };
 
@@ -512,30 +474,12 @@ export function useEmployeeDialogViewModel({
         const entry = recordsRowsApi.rows[index];
         if (!entry) return;
 
-        if (!employeeId || !entry.id) {
-            void readFileIntoMemory(file)
-                .then((copy) => {
-                    pendingRecordFilesRef.current[index] = copy;
-                    setPendingRecordIndexes((prev) => new Set([...prev, index]));
-                })
-                .catch(() => enqueue({ message: 'Failed to read file' }));
-            return;
-        }
-        const recordId = entry.id;
-        setRecordUploading((prev) => ({ ...prev, [index]: true }));
-        EmployeeService.uploadEmployeeRecordFile(employeeId, recordId, file, entry.url)
-            .then((url) => {
-                recordsRowsApi.setRows((prev) => prev.map((d) => (d.id === recordId ? { ...d, url } : d)));
-                initialFormRef.current = {
-                    ...initialFormRef.current,
-                    records: initialFormRef.current.records.map((d) => (d.id === recordId ? { ...d, url } : d)),
-                };
-                cacheProtectedBlob(url, file, ownerId);
+        void readFileIntoMemory(file)
+            .then((copy) => {
+                pendingRecordFilesRef.current[index] = copy;
+                setPendingRecordIndexes((prev) => new Set([...prev, index]));
             })
-            .catch((err: Error) =>
-                enqueue({ message: failureMessage(err, 'Failed to upload record'), immediate: true }),
-            )
-            .finally(() => setRecordUploading((prev) => ({ ...prev, [index]: false })));
+            .catch(() => enqueue({ message: 'Failed to read file' }));
     };
 
     const handleRecordFileDelete = (recordId: string) => {
@@ -558,20 +502,14 @@ export function useEmployeeDialogViewModel({
             };
         };
 
-        enqueue({
+        enqueueUndoable(enqueue, {
             message: 'Record will be removed',
-            undo: true,
-            onCommit: () =>
-                EmployeeService.removeEmployeeRecordFile(employeeId!, previousUrl)
-                    .then(() => evictProtectedBlob(previousUrl, ownerId))
-                    .catch((error: unknown) => {
-                        restore();
-                        enqueue({
-                            message: failureMessage(error, 'Failed to remove record'),
-                            immediate: true,
-                        });
-                    }),
-            onUndo: restore,
+            failure: 'Failed to remove record',
+            commit: () => EmployeeService.removeEmployeeRecordFile(employeeId!, previousUrl),
+            onSuccess: (removed) => {
+                if (removed !== undefined) evictProtectedBlob(previousUrl, ownerId);
+            },
+            revert: restore,
         });
     };
 
@@ -640,7 +578,7 @@ export function useEmployeeDialogViewModel({
         const label = entry.name || 'Record';
 
         const pendingFile = pendingRecordFilesRef.current[index];
-        if (!entry.url && pendingFile) {
+        if (pendingFile) {
             scrollPositionRef.current = contentRef.current?.scrollTop ?? 0;
             setRecordPreviewLoading((prev) => ({ ...prev, [index]: true }));
             openPreviewDialog({
@@ -840,7 +778,6 @@ export function useEmployeeDialogViewModel({
         rowServerErrors,
         clearRowServerError,
         checking,
-        recordUploading,
         recordPreviewLoading,
         pendingRecordIndexes: frozenPendingRecordIndexes,
         recordsRowsApi,

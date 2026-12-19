@@ -1,3 +1,4 @@
+import { useDialog } from 'components';
 import { blueprintFileUrl, stepFileUrl } from 'utils/attachmentUrl';
 import type { ChainlistFile } from 'utils/attachmentUrl';
 import type { StagedFormFiles } from 'components/Dialog/FormSubmitDialog/FormSubmitDialog.types';
@@ -26,7 +27,7 @@ import { useIdSet } from 'hooks/useIdSet';
 import { useStoredList } from 'hooks/useStoredList';
 import { TIMELINE_ROWS_STORE, updateTimelineRows } from './TimelineView.cache';
 import type { StoredTimelineRow } from './TimelineView.cache';
-import { useToastContext } from 'providers/ToastProvider';
+import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { usePreviewActions } from 'providers/PreviewProvider';
 import { getLinkedRowProgress, rowFilesPreviewKey } from './ProjectTaskRow.model';
 import { useHasWriteAccess } from 'providers/AuthProvider';
@@ -41,6 +42,7 @@ import {
     TimelineUnavailableError,
 } from 'features/chainlists/shared/service/ChainlistTimelineService';
 import { enqueueStepEdit } from 'features/chainlists/shared/utility/undoStepEdit';
+import { restoreRemarksDraft } from 'features/chainlists/shared/utility/remarksDrafts';
 import { ChainlistService } from 'features/chainlists/shared/service/ChainlistService';
 import { syncFileCache, primeFileCache } from 'features/chainlists/shared/utility/attachmentCache';
 import { formDataHasFile, isSameChainlistFile } from 'features/chainlists/shared/utility/chainlistFiles';
@@ -279,9 +281,6 @@ export function useTimelineViewModel({
     );
 
     const {
-        dialogOpen,
-        openDialog,
-        closeDialog,
         selectedProjectId,
         selectedProjectIdRef,
         selectedBlueprintId,
@@ -301,16 +300,14 @@ export function useTimelineViewModel({
         currentEmployeeId,
     });
 
-    const [formSubmitDialogOpen, setFormSubmitDialogOpen] = useState(false);
-    const [formSubmitInitialData, setFormSubmitInitialData] = useState<RowFormFieldInput[] | null>(null);
-
-    const [formSubmitInitialFiles, setFormSubmitInitialFiles] = useState<StagedFormFiles>();
-    const openFormSubmitDialog = () => {
-        setFormSubmitInitialData(null);
-        setFormSubmitInitialFiles(undefined);
-        setFormSubmitDialogOpen(true);
-    };
-    const closeFormSubmitDialog = () => setFormSubmitDialogOpen(false);
+    const formSubmitDialog = useDialog<{
+        projectId: string;
+        blueprintId: string;
+        initialData: RowFormFieldInput[] | null;
+        initialFiles?: StagedFormFiles;
+    }>();
+    const openFormSubmitDialog = (projectId: string, blueprintId: string) =>
+        formSubmitDialog.open({ projectId, blueprintId, initialData: null });
 
     const storedRows = useStoredList<StoredTimelineRow>(currentEmployeeId, TIMELINE_ROWS_STORE);
     const [pages, setPages] = useState<PagesByProject>({});
@@ -996,7 +993,6 @@ export function useTimelineViewModel({
         ],
     );
 
-    const [formSubmitRevision, setFormSubmitRevision] = useState(0);
     const restoreFormSubmit = (
         projectId: string,
         blueprintId: string,
@@ -1009,10 +1005,7 @@ export function useTimelineViewModel({
         }
         selectTimeline(projectId);
         selectBlueprintTab(blueprintId);
-        setFormSubmitInitialData(data);
-        setFormSubmitInitialFiles(files);
-        setFormSubmitRevision((revision) => revision + 1);
-        setFormSubmitDialogOpen(true);
+        formSubmitDialog.open({ projectId, blueprintId, initialData: data, initialFiles: files });
     };
 
     const patchStepEdit = useCallback(
@@ -1053,6 +1046,16 @@ export function useTimelineViewModel({
         [selectedProjectIdRef, updateRows],
     );
 
+    const dropGoneRow = useCallback(
+        (projectId: string, blueprintId: string, rowId: string) =>
+            socket.emitLocal('chainlists:timeline:row:remove', {
+                id: rowId,
+                project_id: projectId,
+                blueprint_id: blueprintId,
+            }),
+        [],
+    );
+
     const uploadTaskFiles = useCallback(
         async (taskId: string, files: File[]) => {
             if (!selectedProjectId || !selectedBlueprintId || files.length === 0) return;
@@ -1081,40 +1084,48 @@ export function useTimelineViewModel({
                         patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, {
                             attachments: task.attachments,
                         });
+                    else dropGoneRow(selectedProjectId, selectedBlueprintId, row.id);
                 },
                 'Failed to upload files',
             );
         },
-        [selectedProjectId, selectedBlueprintId, rows, enqueue, patchStepEdit],
+        [selectedProjectId, selectedBlueprintId, rows, enqueue, patchStepEdit, dropGoneRow],
     );
 
     const saveRemarks = useCallback(
         (taskId: string, remarks: string, expectedRemarks: string) => {
             if (!selectedProjectId || !selectedBlueprintId) return;
-            const existing = activeBucket?.rows.flatMap((row) => row.points).find((point) => point.id === taskId);
+            const row = activeBucket?.rows.find((candidate) => candidate.points.some((point) => point.id === taskId));
+            const existing = row?.points.find((point) => point.id === taskId);
             const next = remarks.trim() || null;
-            if (!existing || next === existing.remarks) return;
+            if (!row || !existing || next === existing.remarks) return;
             void enqueueStepEdit(
                 enqueue,
                 ownerIdRef.current,
                 taskId,
                 'Remarks will be updated',
-                async () => {
+                async (origin) => {
                     const task = await ChainlistService.updateTaskRemarks(
                         selectedProjectId,
                         taskId,
                         remarks,
-                        expectedRemarks.trim() || null,
+                        origin.expected,
                     );
                     if (task) patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: task.remarks });
+                    else if (task === null) dropGoneRow(selectedProjectId, selectedBlueprintId, row.id);
                 },
                 'Failed to save remarks',
-                () =>
-                    patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: existing.remarks }, next),
+                (origin) =>
+                    patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: origin.remarks }, next),
                 () => patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: next }),
+                (origin) => restoreRemarksDraft(taskId, { text: remarks, base: origin.remarks ?? '' }),
+                {
+                    key: `remarks:${taskId}`,
+                    origin: { remarks: existing.remarks, expected: expectedRemarks.trim() || null },
+                },
             );
         },
-        [selectedProjectId, selectedBlueprintId, activeBucket, enqueue, patchStepEdit],
+        [selectedProjectId, selectedBlueprintId, activeBucket, enqueue, patchStepEdit, dropGoneRow],
     );
 
     const removeRow = useCallback(
@@ -1194,71 +1205,60 @@ export function useTimelineViewModel({
             const pendingResolve = { cancelled: false, settle: () => {} };
             pendingResolvesRef.current.set(task.id, pendingResolve);
 
-            const dismiss = enqueue({
+            const dismiss = enqueueUndoable(enqueue, {
                 message: 'Step will be updated',
-                undo: true,
-                onCommit: () => {
-                    if (pendingResolve.cancelled) {
-                        release();
+                failure: 'Failed to resolve step',
+                commit: () =>
+                    pendingResolve.cancelled
+                        ? Promise.resolve(undefined)
+                        : ChainlistService.resolveTask(projectId, task.id, resolution, place),
+                onSuccess: (result) => {
+                    if (result === undefined) return;
+                    if (result === null) {
+                        dropGoneRow(projectId, blueprintId, rowId);
                         return;
                     }
-                    return ChainlistService.resolveTask(projectId, task.id, resolution, place)
-                        .then(
-                            (result) => {
-                                pendingResolvesRef.current.delete(task.id);
-                                if (!result) return;
-                                const { tasks, newRows, modifiedRow } = result;
-                                void updateRows((prev) => {
-                                    const buckets = prev[projectId];
-                                    const bucket = buckets?.[blueprintId];
-                                    let next = prev;
-                                    if (bucket) {
-                                        const updatedRows = bucket.rows.map((row) =>
-                                            row.id !== rowId
-                                                ? row
-                                                : {
-                                                      ...row,
-                                                      points: row.points.map(
-                                                          (point) => tasks.find((t) => t.id === point.id) ?? point,
-                                                      ),
-                                                  },
-                                        );
-                                        next = {
-                                            ...prev,
-                                            [projectId]: {
-                                                ...buckets,
-                                                [blueprintId]: { ...bucket, rows: updatedRows },
-                                            },
-                                        };
-                                    }
-                                    for (const newRow of newRows)
-                                        next = applyRowUpsert(next, newRow, filtersRef.current.order);
-                                    if (modifiedRow) next = applyRowUpsert(next, modifiedRow, filtersRef.current.order);
-                                    return next;
-                                });
-                            },
-                            (error: unknown) => {
-                                pendingResolvesRef.current.delete(task.id);
-                                applyResolution(previousTask.resolution);
-                                broadcastResolution(previousTask);
-                                enqueue({
-                                    message: failureMessage(error, 'Failed to resolve step'),
-                                    immediate: true,
-                                });
-                            },
-                        )
-                        .finally(release);
+                    const { tasks, newRows, modifiedRow } = result;
+                    void updateRows((prev) => {
+                        const buckets = prev[projectId];
+                        const bucket = buckets?.[blueprintId];
+                        let next = prev;
+                        if (bucket) {
+                            const updatedRows = bucket.rows.map((row) =>
+                                row.id !== rowId
+                                    ? row
+                                    : {
+                                          ...row,
+                                          points: row.points.map(
+                                              (point) => tasks.find((t) => t.id === point.id) ?? point,
+                                          ),
+                                      },
+                            );
+                            next = {
+                                ...prev,
+                                [projectId]: {
+                                    ...buckets,
+                                    [blueprintId]: { ...bucket, rows: updatedRows },
+                                },
+                            };
+                        }
+                        for (const newRow of newRows) next = applyRowUpsert(next, newRow, filtersRef.current.order);
+                        if (modifiedRow) next = applyRowUpsert(next, modifiedRow, filtersRef.current.order);
+                        return next;
+                    });
                 },
-                onUndo: () => {
-                    release();
-                    pendingResolvesRef.current.delete(task.id);
+                revert: () => {
                     applyResolution(previousTask.resolution);
                     broadcastResolution(previousTask);
+                },
+                settle: () => {
+                    pendingResolvesRef.current.delete(task.id);
+                    release();
                 },
             });
             pendingResolve.settle = dismiss;
         },
-        [selectedProjectId, selectedBlueprintId, rowsByProject, steps, enqueue, updateRows],
+        [selectedProjectId, selectedBlueprintId, rowsByProject, steps, enqueue, updateRows, dropGoneRow],
     );
 
     const chooseDoer = useCallback(
@@ -1334,46 +1334,36 @@ export function useTimelineViewModel({
             );
             markDoerChoicePending(task.id);
 
-            enqueue({
+            enqueueUndoable(enqueue, {
                 message:
                     doerChoice.choice === 'DOER'
                         ? 'Doer will be assigned'
                         : doerChoice.choice === 'EVERYONE'
                           ? 'Doers will be assigned'
                           : 'Step will be skipped',
-                undo: true,
-                onCommit: () =>
-                    ChainlistService.chooseTaskDoer(projectId, task.id, doerChoice)
-                        .then(
-                            (result) => {
-                                clearDoerChoicePending(task.id);
-                                if (!result) return;
-                                const { tasks, newRows, modifiedRow } = result;
-                                const updatedTasks = new Map(tasks.map((item) => [item.id, item]));
-                                const patch = (point: TaskPoint) => updatedTasks.get(point.id) ?? point;
-                                patchRowPoints(patch);
-                                void updateRows((prev) => {
-                                    let next = prev;
-                                    for (const newRow of newRows)
-                                        next = applyRowUpsert(next, newRow, filtersRef.current.order);
-                                    if (modifiedRow) next = applyRowUpsert(next, modifiedRow, filtersRef.current.order);
-                                    return next;
-                                });
-                            },
-                            (error: unknown) => {
-                                clearDoerChoicePending(task.id);
-                                restoreChoice();
-                                enqueue({
-                                    message: failureMessage(error, 'Failed to assign doer'),
-                                    immediate: true,
-                                });
-                            },
-                        )
-                        .finally(release),
-                onUndo: () => {
-                    release();
+                failure: 'Failed to assign doer',
+                commit: () => ChainlistService.chooseTaskDoer(projectId, task.id, doerChoice),
+                onSuccess: (result) => {
+                    if (result === undefined) return;
+                    if (result === null) {
+                        dropGoneRow(projectId, blueprintId, rowId);
+                        return;
+                    }
+                    const { tasks, newRows, modifiedRow } = result;
+                    const updatedTasks = new Map(tasks.map((item) => [item.id, item]));
+                    const patch = (point: TaskPoint) => updatedTasks.get(point.id) ?? point;
+                    patchRowPoints(patch);
+                    void updateRows((prev) => {
+                        let next = prev;
+                        for (const newRow of newRows) next = applyRowUpsert(next, newRow, filtersRef.current.order);
+                        if (modifiedRow) next = applyRowUpsert(next, modifiedRow, filtersRef.current.order);
+                        return next;
+                    });
+                },
+                revert: restoreChoice,
+                settle: () => {
                     clearDoerChoicePending(task.id);
-                    restoreChoice();
+                    release();
                 },
             });
         },
@@ -1390,6 +1380,7 @@ export function useTimelineViewModel({
             clearDoerChoicePending,
             enqueue,
             updateRows,
+            dropGoneRow,
         ],
     );
 
@@ -1468,14 +1459,8 @@ export function useTimelineViewModel({
 
     return {
         hasWriteAccess,
-        formSubmitDialogOpen,
-        formSubmitInitialData,
-        formSubmitInitialFiles,
+        formSubmitDialog,
         openFormSubmitDialog,
-        closeFormSubmitDialog,
-        dialogOpen,
-        openDialog,
-        closeDialog,
         selectTimeline,
         clearSelectedProject,
         selectedProjectId,
@@ -1493,7 +1478,6 @@ export function useTimelineViewModel({
         loadMoreRows,
         prepareRowPreview,
         restoreFormSubmit,
-        formSubmitRevision,
         resolvePoint,
         chooseDoer,
         uploadTaskFiles,

@@ -1,6 +1,6 @@
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
 import type { RowFormField } from 'features/chainlists/shared/series/Task.types';
-import { failureMessage } from 'services/apiClient';
+import { enqueueUndoable } from 'providers/ToastProvider/enqueueUndoable';
 
 type Listener = () => void;
 
@@ -58,20 +58,11 @@ interface RowRemoval {
 export const queueRowRemoval = ({ rowId, row, remove, enqueue }: RowRemoval): void => {
     if (removedRows.has(rowId)) return;
     markRowRemoved(rowId, row);
-    enqueue({
+    enqueueUndoable(enqueue, {
         message: 'Entry will be deleted',
-        undo: true,
-        onCommit: () =>
-            remove().then(
-                () => settleRemovedRow(rowId),
-                (error: unknown) => {
-                    restoreRemovedRow(rowId);
-                    enqueue({
-                        message: failureMessage(error, 'Failed to remove row'),
-                        immediate: true,
-                    });
-                },
-            ),
-        onUndo: () => restoreRemovedRow(rowId),
+        failure: 'Failed to remove row',
+        commit: remove,
+        onSuccess: () => settleRemovedRow(rowId),
+        revert: () => restoreRemovedRow(rowId),
     });
 };

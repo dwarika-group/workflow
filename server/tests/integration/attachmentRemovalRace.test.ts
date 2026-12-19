@@ -64,9 +64,7 @@ describe('removing several files at once', () => {
             data: { attachments: replaceAttachments(urls) },
         });
 
-        await expect(removeTaskAttachment(row.id, taskId, 'photo', stored[0]!.filename)).rejects.toMatchObject({
-            code: 409,
-        });
+        await expect(removeTaskAttachment(row.id, taskId, 'photo', stored[0]!.filename)).resolves.toBeNull();
         const results = await Promise.allSettled(
             stored.map(({ filename }) => removeTaskAttachment(project.id, taskId, 'photo', filename)),
         );

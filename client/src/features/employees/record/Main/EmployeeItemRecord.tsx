@@ -1,6 +1,6 @@
 import { OptionMenu } from 'components';
 import { VirtualizedGrid } from 'layouts';
-import { ConfirmDialog } from 'components';
+import { ConfirmDialog, DialogInstances } from 'components';
 import { EmployeeItem } from 'features/employees/series/Main';
 import type { EmployeeItemRecordProps } from './EmployeeItemRecord.types';
 import { EMPLOYEE_ITEM_GRID_MIN } from './EmployeeItemRecord.model';
@@ -30,10 +30,8 @@ export default function EmployeeItemRecord({
         menu,
         setMenu,
         setAnchor,
-        deleteTarget,
-        setDeleteTarget,
-        restoreTarget,
-        setRestoreTarget,
+        deleteConfirm,
+        restoreConfirm,
         setLoadingItem,
         menuItems,
         menuOpen,
@@ -55,26 +53,34 @@ export default function EmployeeItemRecord({
 
     return (
         <>
-            <ConfirmDialog
-                isOpen={deleteTarget !== null}
-                itemPresent={items.some(({ id }) => id === deleteTarget)}
-                description="Do you really want to deactivate this employee?"
-                onCancel={() => setDeleteTarget(null)}
-                onConfirm={() => {
-                    if (deleteTarget) onDelete(deleteTarget);
-                    setDeleteTarget(null);
-                }}
-            />
-            <ConfirmDialog
-                isOpen={restoreTarget !== null}
-                itemPresent={items.some(({ id }) => id === restoreTarget)}
-                description="Do you really want to reactivate this employee?"
-                onCancel={() => setRestoreTarget(null)}
-                onConfirm={() => {
-                    if (restoreTarget) onRestore?.(restoreTarget);
-                    setRestoreTarget(null);
-                }}
-            />
+            <DialogInstances of={deleteConfirm}>
+                {(deleteId, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen}
+                        itemPresent={items.some(({ id }) => id === deleteId)}
+                        description="Do you really want to deactivate this employee?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            onDelete(deleteId);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
+            <DialogInstances of={restoreConfirm}>
+                {(restoreId, { isOpen, close }) => (
+                    <ConfirmDialog
+                        isOpen={isOpen}
+                        itemPresent={items.some(({ id }) => id === restoreId)}
+                        description="Do you really want to reactivate this employee?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            onRestore?.(restoreId);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
             <OptionMenu
                 anchor={menuOpen ? menu!.anchor : null}
                 setAnchor={setAnchor}
@@ -93,8 +99,8 @@ export default function EmployeeItemRecord({
                     setMenu(null);
                     if (menuItem.id === 'PERFORMANCE') onPerformance?.(id);
                     if (menuItem.id === 'ATTENDANCE') onAttendance?.(id);
-                    if (menuItem.id === 'delete') setDeleteTarget(id);
-                    if (menuItem.id === 'restore') setRestoreTarget(id);
+                    if (menuItem.id === 'delete') deleteConfirm.open(id);
+                    if (menuItem.id === 'restore') restoreConfirm.open(id);
                 }}
             />
             <VirtualizedGrid

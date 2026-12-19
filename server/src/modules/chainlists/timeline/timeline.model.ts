@@ -48,6 +48,14 @@ export type RowRow = Prisma.ChainlistRowGetPayload<{ select: typeof ROW_SELECT }
 
 const dedupeTasks = (tasks: TaskRow[]): TaskRow[] => [...new Map(tasks.map((t) => [t.id, t])).values()];
 
+const taskResolved = () => err('Task has already been resolved.', 409, { alreadyResolved: true });
+
+export const isTaskResolvedError = (error: unknown): boolean =>
+    error instanceof Error && (error as { alreadyResolved?: unknown }).alreadyResolved === true;
+
+export const findTask = (id: string): Promise<TaskRow | null> =>
+    prisma.chainlistRowTask.findUnique({ where: { id }, select: TASK_SELECT });
+
 const withCascadeTransaction = async <T>(run: (tx: Prisma.TransactionClient, state: CascadeState) => Promise<T>) => {
     const state = createLinkState();
     let result: T;
@@ -615,7 +623,7 @@ export const saveTaskRemarks = (
 ): Promise<TaskRow> =>
     prisma.$transaction(async (tx) => {
         const current = await readLockedTask(tx, id);
-        if (!current) throw err('Task no longer exists.', 409);
+        if (!current) throw err('Task no longer exists.', 404);
         if (current.doer_id !== expectedDoerId) throw err('Task assignment has changed.', 409);
         if (current.remarks === remarks)
             return tx.chainlistRowTask.findUniqueOrThrow({ where: { id }, select: TASK_SELECT });
@@ -633,7 +641,8 @@ export const resolveTaskWithCascade = (
 ) =>
     withCascadeTransaction(async (tx, state) => {
         const locked = await readLockedTask(tx, id);
-        if (!locked || locked.completed_at || locked.cancelled_at) throw err('Task has already been resolved.', 409);
+        if (!locked) throw err('Task no longer exists.', 404);
+        if (locked.completed_at || locked.cancelled_at) throw taskResolved();
         if (!locked.planned_at || locked.doer_id !== expectedDoerId) throw err('Task assignment has changed.', 409);
         const current = attachmentsOf(locked);
         const attachments = settleAttachments(current);
@@ -641,7 +650,7 @@ export const resolveTaskWithCascade = (
             where: { id, completed_at: null, cancelled_at: null },
             data: { [field]: at },
         });
-        if (result.count === 0) throw err('Task has already been resolved.', 409);
+        if (result.count === 0) throw taskResolved();
         if (attachments) await writeAttachments(tx, id, current, attachments);
         const task = await tx.chainlistRowTask.findUniqueOrThrow({ where: { id }, select: TASK_SELECT });
         if (ctx.stepAsyncMode) {
@@ -779,7 +788,8 @@ export const resolveTaskDoerChoice = (
 ) =>
     withCascadeTransaction(async (tx, state) => {
         const task = await readLockedTask(tx, id);
-        if (!task || task.completed_at || task.cancelled_at) throw err('Task has already been resolved.', 409);
+        if (!task) throw err('Task no longer exists.', 404);
+        if (task.completed_at || task.cancelled_at) throw taskResolved();
         if (task.planned_at?.getTime() !== expected.planned_at?.getTime() || task.doer_id !== expected.doer_id) {
             throw err('Task has already been assigned. Please try again.', 409);
         }

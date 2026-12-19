@@ -1,4 +1,4 @@
-import { apiCall, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { apiCall, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { BroadcastItemData } from 'features/broadcasts/series/Main/BroadcastItem.types';
 
@@ -29,13 +29,16 @@ export const BroadcastService = {
         return res.data;
     },
 
-    async create(payload: CreateBroadcastPayload): Promise<BroadcastItemData> {
+    async create(
+        payload: CreateBroadcastPayload,
+        optimisticIds: string[],
+    ): Promise<BroadcastItemData | null | undefined> {
         const res = await apiCall<BroadcastItemData>(ApiEndpoint.broadcast.create, {
             body: payload,
             queueOnOffline: true,
+            optimisticIds,
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to create broadcast');
-        return res.data;
+        return writeResult(res, 'Failed to create broadcast');
     },
 
     async searchBroadcasts({
@@ -56,11 +59,17 @@ export const BroadcastService = {
         return res.data;
     },
 
-    async withdraw(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.broadcast.withdraw, undefined, { id });
+    async withdraw(id: string): Promise<null | undefined> {
+        const res = await apiCall<never>(ApiEndpoint.broadcast.withdraw, { params: { id }, queueOnOffline: true });
+        return writeResult(res, 'Failed to withdraw broadcast') === undefined ? undefined : null;
     },
 
-    async discontinue(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.broadcast.discontinue, {}, { id });
+    async discontinue(id: string): Promise<BroadcastItemData | null | undefined> {
+        const res = await apiCall<BroadcastItemData>(ApiEndpoint.broadcast.discontinue, {
+            body: {},
+            params: { id },
+            queueOnOffline: true,
+        });
+        return writeResult(res, 'Failed to discontinue broadcast');
     },
 };

@@ -1,4 +1,4 @@
-import { OptionMenu } from 'components';
+import { DialogInstances, OptionMenu } from 'components';
 import { EmployeeTimetableItem } from 'features/timetables/shared/series/EmployeeTimetableItem';
 import { MODIFY_WITHDRAW_ACTIONS_MENU, TimetableGrid, WithdrawConfirmDialog } from 'features/timetables/shared/series';
 import type { LeaveItemRecordProps } from './LeaveItemRecord.types';
@@ -6,12 +6,12 @@ import { useLeaveItemRecordViewModel } from './LeaveItemRecord.viewmodel';
 
 export function LeaveItemRecord(props: LeaveItemRecordProps) {
     const { items, canWrite, ownEmployeeId, writeLocked = false, onModify, onRemove } = props;
-    const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawTarget, setWithdrawTarget, isPending, isPast } =
+    const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawConfirm, isPending, isPast } =
         useLeaveItemRecordViewModel(props);
     const canEdit = (item: (typeof items)[number]) =>
         (item.employee_id === ownEmployeeId || (canWrite && !writeLocked)) && !isPending(item.id) && !isPast(item.date);
     const menuTarget = items.find(({ id }) => id === menu?.id);
-    const canWithdraw = items.some((item) => item.id === withdrawTarget && canEdit(item));
+    const canWithdraw = (withdrawId: string) => items.some((item) => item.id === withdrawId && canEdit(item));
     const menuItems =
         menuTarget && canEdit(menuTarget)
             ? MODIFY_WITHDRAW_ACTIONS_MENU
@@ -19,16 +19,20 @@ export function LeaveItemRecord(props: LeaveItemRecordProps) {
 
     return (
         <>
-            <WithdrawConfirmDialog
-                isOpen={withdrawTarget !== null}
-                itemPresent={canWithdraw}
-                description="Do you really want to remove this leave?"
-                onCancel={() => setWithdrawTarget(null)}
-                onConfirm={() => {
-                    if (withdrawTarget && canWithdraw) onRemove(withdrawTarget);
-                    setWithdrawTarget(null);
-                }}
-            />
+            <DialogInstances of={withdrawConfirm}>
+                {(withdrawId, { isOpen, close }) => (
+                    <WithdrawConfirmDialog
+                        isOpen={isOpen}
+                        itemPresent={canWithdraw(withdrawId)}
+                        description="Do you really want to remove this leave?"
+                        onCancel={close}
+                        onConfirm={() => {
+                            if (canWithdraw(withdrawId)) onRemove(withdrawId);
+                            close();
+                        }}
+                    />
+                )}
+            </DialogInstances>
             <OptionMenu
                 anchor={menu?.anchor ?? null}
                 setAnchor={setAnchor}
@@ -41,7 +45,7 @@ export function LeaveItemRecord(props: LeaveItemRecordProps) {
                         return;
                     }
                     closeMenu();
-                    if (item.id === 'withdraw') setWithdrawTarget(id);
+                    if (item.id === 'withdraw') withdrawConfirm.open(id);
                 }}
             />
             <TimetableGrid

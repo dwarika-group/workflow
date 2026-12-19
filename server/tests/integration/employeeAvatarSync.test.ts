@@ -214,7 +214,7 @@ describe('employee photo sync', () => {
 
     it('refuses a document upload without a record', async () => {
         const id = await createEmployee();
-        await expect(uploadEmployeeRecordFile(id, 'document', pdfFile(), null)).rejects.toMatchObject({ code: 409 });
+        await expect(uploadEmployeeRecordFile(id, 'document', pdfFile(), null)).rejects.toMatchObject({ code: 404 });
     });
 
     const later = <T>(ms: number, run: () => Promise<T>): Promise<T> => {

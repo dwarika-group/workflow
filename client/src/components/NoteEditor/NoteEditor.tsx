@@ -4,6 +4,7 @@ import { createDocument, Extension } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
 import { EditorState, Plugin, Selection, TextSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
+import type { Slice } from '@tiptap/pm/model';
 import OpenInNewIcon from '@mui/icons-material/OpenInNewTwoTone';
 import { Box, Divider, IconButton, InputAdornment, TextField } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddTwoTone';
@@ -11,6 +12,7 @@ import RemoveIcon from '@mui/icons-material/RemoveTwoTone';
 import DeleteIcon from '@mui/icons-material/DeleteOutlineTwoTone';
 import { ContentDialog, FieldValidity } from 'components/Dialog/ContentDialog';
 import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
+import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { TooltipButton } from 'components/TooltipButton/TooltipButton';
 import { OptionMenu } from 'components/OptionMenu';
 import type { OptionMenuItem } from 'components/OptionMenu';
@@ -32,6 +34,7 @@ import { noteExtensions } from './noteExtensions';
 import { NOTE_TOOLBAR, readNoteSelection, readNoteTraits } from './noteTraits';
 import type { NoteTrait, NoteTraitActions } from './noteTraits';
 import { syncNoteTaskStrike } from './NoteTaskItem.model';
+import { hasPastedAlignment, pastedMarkdownSlice } from './noteMarkdown';
 
 export interface NoteEditorProps {
     isOpen: boolean;
@@ -101,6 +104,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                                     state,
                                     takeEnterAlignment() ?? callbacks.current.alignment,
                                     previous,
+                                    hasPastedAlignment,
                                 ),
                             filterTransaction: (transaction, state) => {
                                 if (!transaction.docChanged) return true;
@@ -141,6 +145,9 @@ export default function NoteEditor(props: NoteEditorProps) {
         shouldRerenderOnTransaction: false,
         editorProps: {
             transformPasted: (slice, view) => fitPastedListBlocks(slice, view.state.selection.$from),
+            // Returning nothing hands the paste back to ProseMirror's own plain-text parser.
+            clipboardTextParser: (text, $context, plain) =>
+                (plain ? null : pastedMarkdownSlice(text, $context.doc.type.schema)) as Slice,
             handleKeyDown: (view, event) => {
                 if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return false;
                 const line = view.state.selection.$head.parent;
@@ -283,6 +290,7 @@ export default function NoteEditor(props: NoteEditorProps) {
 
     const href = normalizeNoteLink(linkValue);
     const valid = href !== null && (Boolean(href) || linkActive);
+    const linkDialog = useFrozenWhileOpen({ linkActive, linkValue, href, valid }, linkTarget !== null);
     const closeLink = () => {
         setLinkTarget(null);
         editor?.commands.focus();
@@ -425,18 +433,17 @@ export default function NoteEditor(props: NoteEditorProps) {
                 title="Link"
                 onCancel={closeLink}
                 onConfirm={saveLink}
-                confirmLabel={linkActive && !linkValue.trim() ? 'Remove link' : undefined}
                 sx={(theme) => ({
                     [theme.breakpoints.down(DESKTOP_BREAKPOINT)]: { zIndex: theme.zIndex.snackbar + 3 },
                 })}
             >
-                <FieldValidity valid={valid} />
+                <FieldValidity valid={linkDialog.valid} />
                 <TextField
                     autoFocus
                     fullWidth
                     label="URL"
                     slotProps={
-                        linkActive && href
+                        linkDialog.linkActive && linkDialog.href
                             ? {
                                   input: {
                                       endAdornment: (
@@ -444,7 +451,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                                               <IconButton
                                                   component="a"
                                                   size="small"
-                                                  href={href}
+                                                  href={linkDialog.href}
                                                   target="_blank"
                                                   rel="noopener noreferrer"
                                                   aria-label="Open link in a new tab"
@@ -458,9 +465,9 @@ export default function NoteEditor(props: NoteEditorProps) {
                             : undefined
                     }
                     placeholder="https://example.com"
-                    value={linkValue}
-                    error={href === null}
-                    helperText={href === null ? 'Enter a valid link.' : undefined}
+                    value={linkDialog.linkValue}
+                    error={linkDialog.href === null}
+                    helperText={linkDialog.href === null ? 'Enter a valid link.' : undefined}
                     onChange={(event) => setLinkValue(event.target.value)}
                     onKeyDown={(event) => {
                         if (event.key === 'Enter') {

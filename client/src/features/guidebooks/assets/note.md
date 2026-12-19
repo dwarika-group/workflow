@@ -20,9 +20,10 @@ The drawer opens with the main layout. If the editor is still loading, it opens 
 - Press **Ctrl+A** or **Cmd+A** to select the current section in a note with dividers. When a divider is selected, the shortcut uses the section after it. Pressing the shortcut again stays in that section. In a note without dividers, the shortcut selects the whole note.
 - Use **Code inline** for a short command and **Code block** for several lines. Note detects the language and highlights recognized syntax using theme colors.
 - To leave a code block, click in the writing area outside it. To leave inline code and apply another style, select the text, then choose the style or **Link**.
-- Select **Link** and enter an address. Links start underlined. Select a link and use **Underline** to turn its underline off or on. Choose **Remove link** in the Link dialog to remove the link itself.
+- Select **Link** and enter an address. Links start underlined. Select a link and use **Underline** to turn its underline off or on. To remove the link itself, clear the address in the Link dialog and choose **Save**.
 - Use the alignment buttons to line up the paragraph under the cursor. Press **Enter** to start a new line with the previous line’s alignment. The app remembers your last alignment choice on this device for new notes and cells. Right alignment uses right-to-left direction. Left, center and justify use left-to-right direction.
 - New pasted lines use your last alignment choice.
+- Pasting plain text written in Markdown turns it into formatting: `**bold**`, `*italic*`, `++underline++` or `<u>`, `~~strikethrough~~`, `==highlight==` or `<mark>`, `[link](address)`, `` `code` ``, `# Heading` through `###### Heading`, `> quote`, `---` for a divider, `^superscript^`, `~subscript~`, a fenced code block, a `| table |`, `- item`, `1. step` and `- [ ] task`. Lines indented by four spaces are indented once for every four spaces. `<p align="center">`, `<div align="right">` and `:-:` in a table's divider row set alignment. Hold **Shift** while pasting to keep the text exactly as written.
 
 Older notes open with their existing formatting. Editing them saves them in the visual editor's format.
 

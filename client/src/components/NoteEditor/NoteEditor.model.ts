@@ -128,6 +128,7 @@ export function alignNewNoteBlocks(
     state: EditorState,
     alignment: NoteAlignment,
     previousState?: EditorState,
+    keepAlignment?: (node: Node) => boolean,
 ) {
     const before = previousState?.doc ?? transactions[0]?.before;
     if (!before || !transactions.some((transaction) => transaction.docChanged)) return null;
@@ -143,7 +144,7 @@ export function alignNewNoteBlocks(
     const update = state.tr;
     state.doc.descendants((node, position) => {
         if (!node.isTextblock || !Object.hasOwn(node.attrs, 'textAlign')) return;
-        if (node.attrs.textAlign === alignment) return false;
+        if (node.attrs.textAlign === alignment || keepAlignment?.(node)) return false;
         const isNewLine = node.content.size
             ? previous.mapResult(position + 1, 1).deletedAfter &&
               previous.mapResult(position + 1 + node.content.size, -1).deletedBefore

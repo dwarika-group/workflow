@@ -9,7 +9,7 @@ export default function NoteTaskItemView({ node, editor, getPos }: NodeViewProps
 
     return (
         <NodeViewWrapper data-note-task>
-            <label contentEditable={false}>
+            <label contentEditable={false} onClick={(event) => event.stopPropagation()}>
                 <Checkbox
                     checked={state === 'checked'}
                     indeterminate={mixed}

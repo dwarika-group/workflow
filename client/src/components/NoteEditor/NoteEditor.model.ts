@@ -1,5 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/core';
-import type { Node } from '@tiptap/pm/model';
+import { Fragment, Slice } from '@tiptap/pm/model';
+import type { Node, ResolvedPos } from '@tiptap/pm/model';
 import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { isHistoryTransaction } from '@tiptap/pm/history';
@@ -13,11 +14,40 @@ export const NOTE_TABLE_RADIUS = 1;
 export const MAX_NOTE_TABLE_ROWS = 11;
 export const MAX_NOTE_TABLE_COLUMNS = 5;
 
+const isStruck = (text: JSONContent) => !!text.marks?.some((mark) => mark.type === 'strike');
+
+function strikeTaskLine(line: JSONContent, checked: boolean): JSONContent {
+    const texts = line.content?.filter((child) => child.type === 'text') ?? [];
+    if (!texts.length || (checked ? texts.every(isStruck) : !texts.every(isStruck))) return line;
+    return {
+        ...line,
+        content: line.content?.map((child) => {
+            if (child.type !== 'text') return child;
+            const marks = (child.marks ?? []).filter((mark) => mark.type !== 'strike');
+            return { ...child, marks: checked ? [...marks, { type: 'strike' }] : marks };
+        }),
+    };
+}
+
+function strikeCheckedTasks(node: JSONContent): JSONContent {
+    if (!node.content) return node;
+    const isTask = node.type === 'taskItem';
+    let changed = false;
+    const content = node.content.map((child) => {
+        const next =
+            isTask && child.content && !child.content.some((leaf) => leaf.content)
+                ? strikeTaskLine(child, !!node.attrs?.checked)
+                : strikeCheckedTasks(child);
+        changed ||= next !== child;
+        return next;
+    });
+    return changed ? { ...node, content } : node;
+}
+
 export function noteContentForEditing(document: JSONContent): JSONContent {
-    const blocks = document.content;
-    return blocks?.at(-1)?.type === 'codeBlock'
-        ? { ...document, content: [...blocks, { type: 'paragraph' }] }
-        : document;
+    const struck = strikeCheckedTasks(document);
+    const blocks = struck.content;
+    return blocks?.at(-1)?.type === 'codeBlock' ? { ...struck, content: [...blocks, { type: 'paragraph' }] } : struck;
 }
 
 function selectNoteRange(state: EditorState, start: number, end: number): Transaction {
@@ -193,6 +223,42 @@ export function continueOrderedNoteLists(
 }
 
 const LIST_ITEM_BLOCKS = new Set(['paragraph', 'bulletList', 'orderedList', 'taskList']);
+
+const LIST_ITEMS = new Set(['listItem', 'taskItem']);
+
+const isInsideNoteListItem = ($pos: ResolvedPos): boolean => {
+    for (let depth = $pos.depth; depth > 0; depth--) if (LIST_ITEMS.has($pos.node(depth).type.name)) return true;
+    return false;
+};
+
+const unsupportedBlockAsParagraphs = (node: Node): Node[] => {
+    const { schema } = node.type;
+    const code = node.type.name === 'codeBlock' ? [schema.marks.code.create()] : [];
+    const text = node.textBetween(0, node.content.size, '\n', (leaf) => (leaf.type.name === 'hardBreak' ? '\n' : ''));
+    return text.split('\n').map((line) => schema.nodes.paragraph.create(null, line ? schema.text(line, code) : null));
+};
+
+export function fitPastedListBlocks(slice: Slice, $from: ResolvedPos): Slice {
+    let changed = false;
+    const fit = (fragment: Fragment, inListItem: boolean): Fragment => {
+        const nodes: Node[] = [];
+        fragment.forEach((node) => {
+            if (inListItem && node.isBlock && !LIST_ITEM_BLOCKS.has(node.type.name)) {
+                changed = true;
+                nodes.push(...unsupportedBlockAsParagraphs(node));
+            } else if (node.isLeaf || node.isTextblock) {
+                nodes.push(node);
+            } else {
+                nodes.push(node.copy(fit(node.content, LIST_ITEMS.has(node.type.name))));
+            }
+        });
+        return Fragment.from(nodes);
+    };
+    const content = fit(slice.content, isInsideNoteListItem($from));
+    if (!changed) return slice;
+    const open = Slice.maxOpen(content);
+    return new Slice(content, Math.min(slice.openStart, open.openStart), Math.min(slice.openEnd, open.openEnd));
+}
 
 export function countUnsupportedNoteListBlocks(document: Node): number {
     let unsupported = 0;

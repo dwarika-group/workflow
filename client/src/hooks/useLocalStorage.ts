@@ -7,8 +7,8 @@ const localRegistry = {
     auth: {
         phone: null,
         restrict: null,
-        pinUnlock: null,
-        signedOut: null,
+        unlock: null,
+        flush: null,
     },
 } as const;
 

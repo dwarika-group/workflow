@@ -1,14 +1,14 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { apiInterceptor, AVAILABILITY_MESSAGES, operationQueue } from 'services/apiClient';
-import type { AvailabilityIssue } from 'services/apiClient';
 import { useLocalStorage, LocalKey } from 'hooks/useLocalStorage';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { AuthService } from 'services/AuthService';
 import { SigninMode } from 'components/Dialog/SigninDialog';
 import { DEFAULT_COUNTDOWN_MS } from 'components/Dialog/RestrictDialog/RestrictDialog.model';
 import type { AuthContextValue, AuthUser, Permission } from './AuthProvider.types';
+import { Restriction } from '@shared/restriction';
 
-type RestrictionType = 'quota' | 'clock_skew' | AvailabilityIssue;
+type RestrictionType = Restriction;
 
 interface RestrictionRecord {
     type: RestrictionType;
@@ -19,15 +19,15 @@ interface RestrictionRecord {
 type Restrictions = Partial<Record<RestrictionType, RestrictionRecord>>;
 type Storage = ReturnType<typeof useLocalStorage>;
 
-const RESTRICTION_TYPES: readonly string[] = ['quota', 'clock_skew', ...Object.keys(AVAILABILITY_MESSAGES)];
+const RESTRICTION_TYPES: readonly string[] = Object.values(Restriction);
 
 function readRestrictions(storage: Storage): Restrictions {
     try {
-        const raw = JSON.parse(storage.get(LocalKey.auth.restrict, 'null')) as Restrictions | null;
-        if (!raw || typeof raw !== 'object') return {};
+        const raw: unknown = JSON.parse(storage.get(LocalKey.auth.restrict, '[]'));
+        if (!Array.isArray(raw)) return {};
         const now = Date.now();
         const active: Restrictions = {};
-        for (const record of Object.values(raw)) {
+        for (const record of raw as (RestrictionRecord | null)[]) {
             if (
                 record &&
                 RESTRICTION_TYPES.includes(record.type) &&
@@ -37,7 +37,9 @@ function readRestrictions(storage: Storage): Restrictions {
             ) {
                 const { type } = record;
                 const message =
-                    type === 'quota' || type === 'clock_skew' ? record.message : AVAILABILITY_MESSAGES[type];
+                    type === Restriction.QUOTA_EXHAUSTED || type === Restriction.CLOCK_SKEWED
+                        ? record.message
+                        : AVAILABILITY_MESSAGES[type];
                 active[type] = { type, releaseAt: Math.min(record.releaseAt, now + DEFAULT_COUNTDOWN_MS), message };
             }
         }
@@ -45,6 +47,12 @@ function readRestrictions(storage: Storage): Restrictions {
     } catch {
         return {};
     }
+}
+
+function writeRestrictions(storage: Storage, active: Restrictions) {
+    const records = Object.values(active);
+    if (records.length) storage.set(LocalKey.auth.restrict, JSON.stringify(records));
+    else storage.remove(LocalKey.auth.restrict);
 }
 
 export function useAuthViewModel() {
@@ -68,8 +76,7 @@ export function useAuthViewModel() {
     const [restrictions, setRestrictions] = useState<Restrictions>(() => readRestrictions(storage));
     const restrictionsRef = useRef(restrictions);
     useEffect(() => {
-        const active = restrictionsRef.current;
-        if (Object.keys(active).length) storage.set(LocalKey.auth.restrict, JSON.stringify(active));
+        writeRestrictions(storage, restrictionsRef.current);
     }, [storage]);
     const setRestriction = useCallback(
         (type: RestrictionType, record: RestrictionRecord | null) => {
@@ -85,8 +92,7 @@ export function useAuthViewModel() {
                 delete next[type];
             }
             restrictionsRef.current = next;
-            if (Object.keys(next).length) storage.set(LocalKey.auth.restrict, JSON.stringify(next));
-            else storage.remove(LocalKey.auth.restrict);
+            writeRestrictions(storage, next);
             setRestrictions(next);
         },
         [storage],
@@ -108,12 +114,12 @@ export function useAuthViewModel() {
             if (explicitSignout) {
                 const active = readRestrictions(storage);
                 storage.clear();
-                storage.set(LocalKey.auth.signedOut, 'true');
-                if (Object.keys(active).length) storage.set(LocalKey.auth.restrict, JSON.stringify(active));
+                storage.set(LocalKey.auth.flush, 'true');
+                writeRestrictions(storage, active);
                 restrictionsRef.current = active;
                 setRestrictions(active);
             } else {
-                storage.remove(LocalKey.auth.pinUnlock);
+                storage.remove(LocalKey.auth.unlock);
             }
 
             setUser(null);
@@ -156,13 +162,13 @@ export function useAuthViewModel() {
     );
 
     const attemptSessionRefresh = useCallback(() => {
-        if (storage.get(LocalKey.auth.signedOut, '') === 'true') {
+        if (storage.get(LocalKey.auth.flush, '') === 'true') {
             setSigninOpen(true);
             return Promise.resolve();
         }
         const revision = pinRevision.current;
         return AuthService.refreshToken().then((result) => {
-            if (storage.get(LocalKey.auth.signedOut, '') === 'true') return;
+            if (storage.get(LocalKey.auth.flush, '') === 'true') return;
             if (result.success) {
                 applySession(result.session, revision);
                 return;
@@ -196,33 +202,33 @@ export function useAuthViewModel() {
 
     useEffect(() => {
         apiInterceptor.setTokenRefresher(async () => {
-            if (storage.get(LocalKey.auth.signedOut, '') === 'true') return false;
+            if (storage.get(LocalKey.auth.flush, '') === 'true') return false;
             const revision = pinRevision.current;
             const result = await AuthService.refreshToken();
-            if (storage.get(LocalKey.auth.signedOut, '') === 'true') return false;
+            if (storage.get(LocalKey.auth.flush, '') === 'true') return false;
             if (result.success) applySession(result.session, revision);
             return !result.success && result.networkError ? 'deferred' : result.success;
         });
 
         const unsubRateLimit = apiInterceptor.subscribeRateLimit((releasedAt, message) => {
-            setRestriction('quota', {
-                type: 'quota',
+            setRestriction(Restriction.QUOTA_EXHAUSTED, {
+                type: Restriction.QUOTA_EXHAUSTED,
                 message,
                 releaseAt: Math.min(releasedAt.getTime(), Date.now() + DEFAULT_COUNTDOWN_MS),
             });
         });
         const unsubClockSkew = apiInterceptor.subscribeClockSkew((message) => {
             if (message !== null)
-                setRestriction('clock_skew', {
-                    type: 'clock_skew',
+                setRestriction(Restriction.CLOCK_SKEWED, {
+                    type: Restriction.CLOCK_SKEWED,
                     message,
                     releaseAt: Date.now() + DEFAULT_COUNTDOWN_MS,
                 });
         });
         const unsubAvailability = apiInterceptor.subscribeAvailability((issue) => {
-            if (issue !== 'internet_down') setRestriction('internet_down', null);
-            if (issue === null || issue === 'app_updating') setRestriction('server_down', null);
-            if (issue === null) setRestriction('app_updating', null);
+            if (issue !== Restriction.INTERNET_DOWN) setRestriction(Restriction.INTERNET_DOWN, null);
+            if (issue === null || issue === Restriction.BUILD_OUTDATED) setRestriction(Restriction.SERVER_DOWN, null);
+            if (issue === null) setRestriction(Restriction.BUILD_OUTDATED, null);
             if (issue)
                 setRestriction(issue, {
                     type: issue,
@@ -231,9 +237,9 @@ export function useAuthViewModel() {
                 });
         });
 
-        const handleOffline = () => apiInterceptor.reportAvailability('internet_down');
+        const handleOffline = () => apiInterceptor.reportAvailability(Restriction.INTERNET_DOWN);
         const handleOnline = () => {
-            setRestriction('internet_down', null);
+            setRestriction(Restriction.INTERNET_DOWN, null);
             void attemptSessionRefresh().finally(() => operationQueue.resume());
         };
         window.addEventListener('offline', handleOffline);
@@ -253,16 +259,16 @@ export function useAuthViewModel() {
     }, [applySession, resetAuthState, setRestriction, storage, attemptSessionRefresh]);
 
     const restriction =
-        restrictions.internet_down ??
-        restrictions.app_updating ??
-        restrictions.server_down ??
-        restrictions.clock_skew ??
-        restrictions.quota;
+        restrictions[Restriction.INTERNET_DOWN] ??
+        restrictions[Restriction.BUILD_OUTDATED] ??
+        restrictions[Restriction.SERVER_DOWN] ??
+        restrictions[Restriction.CLOCK_SKEWED] ??
+        restrictions[Restriction.QUOTA_EXHAUSTED];
     const releasedAt = useMemo(() => (restriction ? new Date(restriction.releaseAt) : null), [restriction]);
     const handleExhaust = useCallback(() => {
         if (!restriction) return;
         setRestriction(restriction.type, null);
-        if (restriction.type !== 'quota' || !signinOpen) void attemptSessionRefresh();
+        if (restriction.type !== Restriction.QUOTA_EXHAUSTED || !signinOpen) void attemptSessionRefresh();
     }, [restriction, setRestriction, attemptSessionRefresh, signinOpen]);
 
     const handleSignin = async (phone: string): Promise<boolean> => {
@@ -306,8 +312,8 @@ export function useAuthViewModel() {
                 setSigninError(true);
                 return false;
             }
-            storage.remove(LocalKey.auth.pinUnlock);
-            storage.remove(LocalKey.auth.signedOut);
+            storage.remove(LocalKey.auth.unlock);
+            storage.remove(LocalKey.auth.flush);
             applySession(res.session);
             setSigninOpen(false);
             setOtpExpiresAt(undefined);
@@ -366,7 +372,7 @@ export function useAuthViewModel() {
 
     const restrictDialog = {
         isOpen: Boolean(restriction),
-        mode: restriction?.type === 'clock_skew' ? SigninMode.TIME_DILATION : SigninMode.RATE_LIMIT,
+        mode: restriction?.type === Restriction.CLOCK_SKEWED ? SigninMode.TIME_DILATION : SigninMode.RATE_LIMIT,
         textData: { serverMessage: restriction?.message ?? '' },
         releasedAt,
         onExpire: handleExhaust,

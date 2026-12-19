@@ -10,6 +10,7 @@ import {
 import { newCuid } from 'utils/cuid';
 import { hasRecentForegroundIntent } from './foregroundActivity';
 import { API_ORIGIN, apiUrl } from 'services/apiOrigin';
+import { Restriction } from '@shared/restriction';
 
 type BusyListener = () => void;
 
@@ -49,7 +50,8 @@ export function useIsBusy(): boolean {
 
 type RateLimitListener = (releasedAt: Date, message: string) => void;
 type ClockSkewListener = (message: string | null) => void;
-export type AvailabilityIssue = 'server_down' | 'internet_down' | 'app_updating';
+export type AvailabilityIssue =
+    typeof Restriction.SERVER_DOWN | typeof Restriction.INTERNET_DOWN | typeof Restriction.BUILD_OUTDATED;
 type AvailabilityListener = (issue: AvailabilityIssue | null) => void;
 type SessionExpiredListener = () => void;
 type TokenRefresher = () => Promise<boolean | 'deferred'>;
@@ -160,14 +162,14 @@ export const apiInterceptor = new ApiInterceptor();
 const BASE = `${API_ORIGIN}/api/v1`;
 
 export const AVAILABILITY_MESSAGES: Record<AvailabilityIssue, string> = {
-    server_down: 'The server is currently unavailable.',
-    internet_down: 'Please check your internet connection.',
-    app_updating: 'The app is updating and may need a reload.',
+    [Restriction.SERVER_DOWN]: 'The server is currently unavailable.',
+    [Restriction.INTERNET_DOWN]: 'Please check your internet connection.',
+    [Restriction.BUILD_OUTDATED]: 'The app is updating and may need a reload.',
 };
 
 export function reportServerUnavailable(status: number): boolean {
     if (status !== 502 && status !== 503 && status !== 504) return false;
-    apiInterceptor.reportAvailability('server_down');
+    apiInterceptor.reportAvailability(Restriction.SERVER_DOWN);
     return true;
 }
 
@@ -180,8 +182,13 @@ export function reportRateLimit(response: Response, payload: { message?: string;
     return true;
 }
 
-export function isCertificateMismatch(status: number, message: unknown): boolean {
-    return status === 401 && message === 'Invalid or missing app certificate.';
+export function restrictionOf(data: unknown): Restriction | null {
+    const value = (data as { restriction?: unknown } | null | undefined)?.restriction;
+    return Object.values(Restriction).find((restriction) => restriction === value) ?? null;
+}
+
+export function isCertificateMismatch(status: number, data: unknown): boolean {
+    return status === 401 && restrictionOf(data) === Restriction.BUILD_OUTDATED;
 }
 
 export interface ApiResponse<T = unknown> {
@@ -251,8 +258,7 @@ function reportApiResult(json: ApiResponse): void {
     if (json.success && json.httpStatus !== undefined && json.httpStatus >= 200 && json.httpStatus < 300) {
         apiInterceptor.reportAvailability(null);
     }
-    const data = json.data as { clock_skew?: boolean } | undefined;
-    apiInterceptor.reportClockSkew(data?.clock_skew ? (json.message ?? '') : null);
+    apiInterceptor.reportClockSkew(restrictionOf(json.data) === Restriction.CLOCK_SKEWED ? (json.message ?? '') : null);
 }
 
 export function getCsrfToken(): string {
@@ -282,7 +288,7 @@ async function fetchFile(path: string): Promise<Blob | null> {
         apiInterceptor.reportAvailability(null);
         return file;
     } catch {
-        apiInterceptor.reportAvailability('internet_down');
+        apiInterceptor.reportAvailability(Restriction.INTERNET_DOWN);
         return null;
     }
 }
@@ -320,8 +326,8 @@ async function reportCertificateMismatch(res: Response): Promise<boolean> {
         .clone()
         .json()
         .catch(() => null);
-    if (!isCertificateMismatch(res.status, body?.message)) return false;
-    apiInterceptor.reportAvailability('app_updating');
+    if (!isCertificateMismatch(res.status, body?.data)) return false;
+    apiInterceptor.reportAvailability(Restriction.BUILD_OUTDATED);
     return true;
 }
 
@@ -384,7 +390,11 @@ async function sendUpload<T>(
             const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
             if (!res) return { success: false, message: apiInterceptor.tokenUnavailableMessage() };
             if (reportServerUnavailable(res.status))
-                return { success: false, message: AVAILABILITY_MESSAGES.server_down, httpStatus: res.status };
+                return {
+                    success: false,
+                    message: AVAILABILITY_MESSAGES[Restriction.SERVER_DOWN],
+                    httpStatus: res.status,
+                };
             const body = (await res.json().catch(() => null)) as ApiResponse<T> | null;
             return { ...(body ?? { success: false }), httpStatus: res.status };
         });
@@ -392,8 +402,8 @@ async function sendUpload<T>(
         return json;
     } catch (error) {
         if (isTimeout(error)) return { success: false, message: TIMED_OUT_MESSAGE };
-        apiInterceptor.reportAvailability('internet_down');
-        return { success: false, message: AVAILABILITY_MESSAGES.internet_down };
+        apiInterceptor.reportAvailability(Restriction.INTERNET_DOWN);
+        return { success: false, message: AVAILABILITY_MESSAGES[Restriction.INTERNET_DOWN] };
     } finally {
         release();
     }
@@ -452,7 +462,11 @@ async function sendRequest<T>(
             const res = await fetchWithTokenRenewal(makeFetch, includeAuth);
             if (!res) return { success: false, message: apiInterceptor.tokenUnavailableMessage() };
             if (reportServerUnavailable(res.status))
-                return { success: false, message: AVAILABILITY_MESSAGES.server_down, httpStatus: res.status };
+                return {
+                    success: false,
+                    message: AVAILABILITY_MESSAGES[Restriction.SERVER_DOWN],
+                    httpStatus: res.status,
+                };
             const parsed = (await res.json().catch(() => null)) as ApiResponse<T> | null;
             if (!parsed) return { success: res.status === 204, httpStatus: res.status };
             reportRateLimit(res, parsed);
@@ -462,8 +476,8 @@ async function sendRequest<T>(
         return json;
     } catch (error) {
         if (isTimeout(error)) return { success: false, message: TIMED_OUT_MESSAGE };
-        apiInterceptor.reportAvailability('internet_down');
-        return { success: false, message: AVAILABILITY_MESSAGES.internet_down };
+        apiInterceptor.reportAvailability(Restriction.INTERNET_DOWN);
+        return { success: false, message: AVAILABILITY_MESSAGES[Restriction.INTERNET_DOWN] };
     } finally {
         release();
     }

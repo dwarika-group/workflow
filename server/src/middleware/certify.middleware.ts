@@ -5,6 +5,7 @@ import { sendError } from 'util/response.util';
 import { validate } from './validation.middleware';
 import type { ValidationSchema } from './validation.middleware';
 import logger from 'util/logger.util';
+import { Restriction } from 'util/restriction';
 
 const iHeader: ValidationSchema = { schema: z.object({ certificate: z.string() }).passthrough(), type: 'headers' };
 
@@ -22,7 +23,11 @@ const authenticate = (req: Request, res: Response, next: NextFunction) => {
 
     if (certificate !== process.env.APP_KEY) {
         logger.warn(`[Certify] ${req.method} ${req.originalUrl}` + ' - Application certificate is invalid.');
-        return sendError(res).message('Invalid or missing app certificate.').code(401).send();
+        return sendError(res)
+            .message('Invalid or missing app certificate.')
+            .code(401)
+            .data({ restriction: Restriction.BUILD_OUTDATED })
+            .send();
     }
 
     const clientTime = parseInt(String(req.headers['x-client-time'] ?? ''), 10);
@@ -30,7 +35,11 @@ const authenticate = (req: Request, res: Response, next: NextFunction) => {
         const drift = Date.now() - clientTime;
         if (Math.abs(drift) > CLOCK_SKEW_THRESHOLD_MS) {
             logger.warn(`[Certify] ${req.method} ${req.originalUrl}` + ` - Client clock drift: ${drift}ms.`);
-            return sendError(res).message(buildClockSkewMessage(drift)).code(400).data({ clock_skew: true }).send();
+            return sendError(res)
+                .message(buildClockSkewMessage(drift))
+                .code(400)
+                .data({ restriction: Restriction.CLOCK_SKEWED })
+                .send();
         }
     }
 

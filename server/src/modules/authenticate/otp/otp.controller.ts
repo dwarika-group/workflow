@@ -5,12 +5,17 @@ import { sendSuccess, sendError } from 'util/response.util';
 import type { HttpError } from 'util/errors.util';
 import { setAccessCookie, setRefreshCookie, setCsrfCookie } from 'modules/authenticate/authenticate.cookies';
 import { issueOtp, signinWithOtp } from './otp.service';
+import { Restriction } from 'util/restriction';
 
 type QuotaError = HttpError & { releaseAt?: number };
 type ExpiredError = HttpError & { expired?: boolean };
 
 const replyQuota = (res: Response, err: QuotaError) => {
-    return sendError(res).message(err.message).code(429).data({ release_at: err.releaseAt }).send();
+    return sendError(res)
+        .message(err.message)
+        .code(429)
+        .data({ restriction: Restriction.QUOTA_EXHAUSTED, release_at: err.releaseAt })
+        .send();
 };
 
 export const requestOtp = async (req: Request, res: Response) => {

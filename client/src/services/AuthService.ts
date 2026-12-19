@@ -7,12 +7,14 @@ import {
     ApiEndpoint,
     hasFieldError,
     isCertificateMismatch,
+    restrictionOf,
     reportRateLimit,
 } from './apiClient';
 import { apiUrl } from './apiOrigin';
 import type { AuthUser, Permission } from 'providers/AuthProvider/AuthProvider.types';
 import { mapPermissions } from 'providers/AuthProvider/AuthProvider.model';
 import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
+import { Restriction } from '@shared/restriction';
 
 export interface AuthSession {
     employee: AuthUser;
@@ -66,13 +68,13 @@ async function loadSessionEmployee(employeeId: string): Promise<AuthUser | null>
         },
     });
     if (response.status >= 500) {
-        apiInterceptor.reportAvailability('server_down');
+        apiInterceptor.reportAvailability(Restriction.SERVER_DOWN);
         return null;
     }
     const payload = await response.json().catch(() => null);
     if (reportRateLimit(response, payload)) return null;
-    if (isCertificateMismatch(response.status, payload?.message)) {
-        apiInterceptor.reportAvailability('app_updating');
+    if (isCertificateMismatch(response.status, payload?.data)) {
+        apiInterceptor.reportAvailability(Restriction.BUILD_OUTDATED);
         return null;
     }
     const employee = payload?.data?.employee;
@@ -97,18 +99,19 @@ async function refreshSession(): Promise<RefreshResult> {
             },
         });
         if (res.status >= 500) {
-            apiInterceptor.reportAvailability('server_down');
+            apiInterceptor.reportAvailability(Restriction.SERVER_DOWN);
             return { success: false, networkError: true };
         }
         const json = await res.json().catch(() => null);
         if (reportRateLimit(res, json)) return { success: false, networkError: true };
         if (!json) return { success: false, networkError: true };
-        if (isCertificateMismatch(res.status, json.message)) {
-            apiInterceptor.reportAvailability('app_updating');
+        if (isCertificateMismatch(res.status, json.data)) {
+            apiInterceptor.reportAvailability(Restriction.BUILD_OUTDATED);
             return { success: false, networkError: true };
         }
-        apiInterceptor.reportClockSkew(json.data?.clock_skew ? (json.message ?? '') : null);
-        if (json.data?.clock_skew) return { success: false, networkError: true };
+        const clockSkewed = restrictionOf(json.data) === Restriction.CLOCK_SKEWED;
+        apiInterceptor.reportClockSkew(clockSkewed ? (json.message ?? '') : null);
+        if (clockSkewed) return { success: false, networkError: true };
         if (res.status === 401 || (res.status === 403 && json.message === 'Invalid or missing CSRF token.'))
             return { success: false };
         if (!res.ok || !json.success || !json.data?.employee_id) return { success: false, networkError: true };
@@ -123,7 +126,7 @@ async function refreshSession(): Promise<RefreshResult> {
             },
         };
     } catch {
-        apiInterceptor.reportAvailability('internet_down');
+        apiInterceptor.reportAvailability(Restriction.INTERNET_DOWN);
         return { success: false, networkError: true };
     } finally {
         release();

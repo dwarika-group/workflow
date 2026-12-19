@@ -5,7 +5,14 @@ const unauthorized = () =>
 const ok = () => new Response(JSON.stringify({ success: true, data: { urls: ['/x'] } }), { status: 200 });
 
 const certificateMismatch = () =>
-    new Response(JSON.stringify({ success: false, message: 'Invalid or missing app certificate.' }), { status: 401 });
+    new Response(
+        JSON.stringify({
+            success: false,
+            message: 'Invalid or missing app certificate.',
+            data: { restriction: 'BUILD_OUTDATED' },
+        }),
+        { status: 401 },
+    );
 
 async function setup(options: { refreshSucceeds?: boolean; session?: 'ok' | 'fresh' } = {}) {
     const { refreshSucceeds = true, session = 'ok' } = options;
@@ -108,7 +115,7 @@ describe('api token renewal', () => {
         await expect(api.upload('/things/upload', new FormData())).resolves.toMatchObject({ httpStatus: 401 });
         await expect(api.file('/things/file')).resolves.toBeNull();
 
-        expect(onAvailability.mock.calls).toEqual(Array.from({ length: 4 }, () => ['app_updating']));
+        expect(onAvailability.mock.calls).toEqual(Array.from({ length: 4 }, () => ['BUILD_OUTDATED']));
         expect(refresher).not.toHaveBeenCalled();
         expect(onExpired).not.toHaveBeenCalled();
     });
@@ -124,7 +131,7 @@ describe('api token renewal', () => {
 
         await api.get('/things');
         await api.get('/things');
-        expect(onAvailability).toHaveBeenCalledExactlyOnceWith('app_updating');
+        expect(onAvailability).toHaveBeenCalledExactlyOnceWith('BUILD_OUTDATED');
         await api.get('/things');
         expect(onAvailability).toHaveBeenLastCalledWith(null);
         expect(onAvailability).toHaveBeenCalledTimes(2);
@@ -146,7 +153,7 @@ describe('api token renewal', () => {
 
         await expect(AuthService.refreshToken()).resolves.toEqual({ success: false, networkError: true });
         await expect(AuthService.refreshToken()).resolves.toMatchObject({ success: true });
-        expect(onAvailability.mock.calls).toEqual([['app_updating'], [null]]);
+        expect(onAvailability.mock.calls).toEqual([['BUILD_OUTDATED'], [null]]);
     });
 
     it.each([429, 500, 503])('defers session expiry when refresh returns a temporary %s response', async (status) => {
@@ -161,14 +168,16 @@ describe('api token renewal', () => {
             return !refresh.success && refresh.networkError ? 'deferred' : refresh.success;
         });
         const releaseAt = Math.floor(Date.now() / 1000) + 60;
-        fetchMock
-            .mockResolvedValueOnce(unauthorized())
-            .mockResolvedValueOnce(
-                new Response(
-                    JSON.stringify({ success: false, message: 'Please wait.', data: { release_at: releaseAt } }),
-                    { status },
-                ),
-            );
+        fetchMock.mockResolvedValueOnce(unauthorized()).mockResolvedValueOnce(
+            new Response(
+                JSON.stringify({
+                    success: false,
+                    message: 'Please wait.',
+                    data: { restriction: 'QUOTA_EXHAUSTED', release_at: releaseAt },
+                }),
+                { status },
+            ),
+        );
 
         await expect(api.get('/things')).resolves.toMatchObject({ message: 'Please wait before trying again.' });
         expect(expired).not.toHaveBeenCalled();
@@ -189,12 +198,12 @@ describe('api token renewal', () => {
         vi.stubGlobal('navigator', { onLine: false });
         fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
         await expect(api.get('/things')).resolves.toMatchObject({ message: 'Please check your internet connection.' });
-        expect(onAvailability).toHaveBeenCalledExactlyOnceWith('internet_down');
+        expect(onAvailability).toHaveBeenCalledExactlyOnceWith('INTERNET_DOWN');
 
         vi.stubGlobal('navigator', { onLine: true });
         fetchMock.mockResolvedValueOnce(new Response('Service unavailable', { status: 503 }));
         await expect(api.get('/things')).resolves.toMatchObject({ httpStatus: 503 });
-        expect(onAvailability).toHaveBeenLastCalledWith('server_down');
+        expect(onAvailability).toHaveBeenLastCalledWith('SERVER_DOWN');
 
         fetchMock.mockResolvedValueOnce(new Response('Unexpected response', { status: 500 }));
         await expect(api.get('/things')).resolves.toMatchObject({ httpStatus: 500 });

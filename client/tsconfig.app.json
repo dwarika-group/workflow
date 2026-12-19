@@ -30,6 +30,7 @@
             "@shared/form-location": ["../../server/src/util/formLocation"],
             "@shared/chainlist-search": ["../../server/src/util/chainlistSearch"],
             "@shared/note-format": ["../../server/src/util/noteFormat"],
+            "@shared/restriction": ["../../server/src/util/restriction"],
             "*": ["./*"]
         }
     },

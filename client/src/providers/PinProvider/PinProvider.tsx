@@ -77,7 +77,7 @@ export function PinProvider({
     const mounted = useRef(false);
     const busyRef = useRef(false);
     const [receipt, setReceipt] = useState<PinUnlockReceipt | null>(() =>
-        readPinReceipt(storage.get(LocalKey.auth.pinUnlock, '')),
+        readPinReceipt(storage.get(LocalKey.auth.unlock, '')),
     );
     const [flow, setFlow] = useState<PinFlow | null>(null);
     const [busy, setBusy] = useState(false);
@@ -87,7 +87,7 @@ export function PinProvider({
     const locked = Boolean(metadata.locked_at) && !hasReceipt;
 
     const clearReceipt = useCallback(() => {
-        storage.remove(LocalKey.auth.pinUnlock);
+        storage.remove(LocalKey.auth.unlock);
         setReceipt(null);
     }, [storage]);
 
@@ -124,8 +124,8 @@ export function PinProvider({
     useEffect(() => {
         mounted.current = true;
         const onStorage = (event: StorageEvent) => {
-            if (event.key === null || event.key === `${STORAGE_KEY_PREFIX}:${LocalKey.auth.pinUnlock}`) {
-                setReceipt(readPinReceipt(storage.get(LocalKey.auth.pinUnlock, '')));
+            if (event.key === null || event.key === `${STORAGE_KEY_PREFIX}:${LocalKey.auth.unlock}`) {
+                setReceipt(readPinReceipt(storage.get(LocalKey.auth.unlock, '')));
             }
             if (
                 event.key === null ||
@@ -168,8 +168,8 @@ export function PinProvider({
                   entered_at: enteredAt,
               }
             : null;
-        if (nextReceipt) storage.set(LocalKey.auth.pinUnlock, JSON.stringify(nextReceipt));
-        else storage.remove(LocalKey.auth.pinUnlock);
+        if (nextReceipt) storage.set(LocalKey.auth.unlock, JSON.stringify(nextReceipt));
+        else storage.remove(LocalKey.auth.unlock);
         setReceipt(nextReceipt);
         // A successful authenticated PIN operation is activity, even before its socket arrives.
         const activity = { status: 'ONLINE' as const, expires_at: Date.now() / 1000 + 300 };

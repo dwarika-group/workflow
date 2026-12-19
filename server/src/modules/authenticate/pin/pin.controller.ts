@@ -4,6 +4,7 @@ import { sendError, sendSuccess } from 'util/response.util';
 import type { HttpError } from 'util/errors.util';
 import type { PinMetadata } from 'util/pin.util';
 import { removePin, requestPinOtp, resetPin, verifyPin, verifyPinOtp } from './pin.service';
+import { Restriction } from 'util/restriction';
 
 const respond = async (res: Response, perform: () => Promise<unknown>, message: string | (() => string)) => {
     try {
@@ -15,7 +16,11 @@ const respond = async (res: Response, perform: () => Promise<unknown>, message: 
     } catch (failure) {
         const error = failure as HttpError & { releaseAt?: number; expired?: boolean };
         if (error.releaseAt)
-            return sendError(res).message(error.message).code(429).data({ release_at: error.releaseAt }).send();
+            return sendError(res)
+                .message(error.message)
+                .code(429)
+                .data({ restriction: Restriction.QUOTA_EXHAUSTED, release_at: error.releaseAt })
+                .send();
         if (error.expired) return sendError(res).message(error.message).code(422).data({ expired: true }).send();
         throw failure;
     }

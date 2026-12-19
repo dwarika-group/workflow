@@ -5,6 +5,7 @@ import { redis } from 'config/cache.config';
 import { sendError } from 'util/response.util';
 import { getDeviceCode } from 'util/device.util';
 import logger from 'util/logger.util';
+import { Restriction } from 'util/restriction';
 
 const WINDOW_MS = 5 * 60 * 1000;
 const MAX_REQUESTS = parseInt(process.env.RATE_LIMIT_MAX as string, 10);
@@ -29,7 +30,7 @@ export const limited = rateLimit({
         return sendError(res)
             .message('You have made too many requests recently.')
             .code(429)
-            .data({ release_at: resetAt })
+            .data({ restriction: Restriction.QUOTA_EXHAUSTED, release_at: resetAt })
             .send();
     },
     standardHeaders: true,

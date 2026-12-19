@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AVAILABILITY_MESSAGES, queueSignal } from 'services/apiClient';
+import { Restriction } from '@shared/restriction';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { ModuleId } from 'routes/NavigationContext';
 import { TOAST_DELAY_MS, TOAST_EXIT_MS } from './ToastStack.model';
@@ -126,7 +127,7 @@ export function useToastViewModel() {
             replaceKey,
             onLeave,
         }: EnqueueOptions) => {
-            if (!onCommit && message === AVAILABILITY_MESSAGES.internet_down) return () => {};
+            if (!onCommit && message === AVAILABILITY_MESSAGES[Restriction.INTERNET_DOWN]) return () => {};
             const safeCommit = onCommit ?? (() => {});
             const key = `${Date.now()}-${Math.random()}`;
             const dismiss = () => handleStartExit(key, 'dismiss');

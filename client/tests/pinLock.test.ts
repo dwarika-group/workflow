@@ -108,7 +108,7 @@ vi.mock('providers/EmployeeProvider', () => ({
     useEmployeePresence: () => fake.presence,
 }));
 vi.mock('hooks/useLocalStorage', () => ({
-    LocalKey: { auth: { pinUnlock: 'auth:pinUnlock' } },
+    LocalKey: { auth: { unlock: 'auth:unlock' } },
     ScopedKey: { auth: { offlineLock: 'auth:offlineLock', deviceActivity: 'auth:deviceActivity' } },
     STORAGE_KEY_PREFIX: 'test',
     useLocalStorage: () => fake.storage,
@@ -197,7 +197,7 @@ async function settle() {
 }
 
 function storeReceipt(value = receipt) {
-    fake.values.set('auth:pinUnlock', JSON.stringify(value));
+    fake.values.set('auth:unlock', JSON.stringify(value));
 }
 
 beforeEach(() => {
@@ -268,7 +268,7 @@ describe('PIN screen lock lifecycle', () => {
         render();
         fake.handlers['employees:pin:modify']!({ updated_at: nextMetadata.locked_at });
         expect(render().context.enabled).toBe(false);
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
         fake.handlers['employees:pin:modify']!(metadata);
         expect(render().context.enabled).toBe(false);
     });
@@ -286,10 +286,10 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.context.locked).toBe(false);
         expect(view.dialog).toBeNull();
         expect(view.workspaceRendered).toBe(true);
-        const saved = JSON.parse(fake.values.get('auth:pinUnlock')!);
+        const saved = JSON.parse(fake.values.get('auth:unlock')!);
         expect(saved).toEqual({ employee_id: 'self', locked_at: metadata.locked_at, entered_at: timestamp });
         expect(Object.keys(saved).sort()).toEqual(['employee_id', 'entered_at', 'locked_at']);
-        expect(fake.values.get('auth:pinUnlock')).not.toContain('0123');
+        expect(fake.values.get('auth:unlock')).not.toContain('0123');
     });
 
     it('removes the unlocked workspace while a global auth screen is open', () => {
@@ -311,7 +311,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.textData.serverMessage).toBe('Incorrect PIN.');
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
     });
 
     it('sends only one PIN verification when the unlock action is submitted twice while busy', async () => {
@@ -347,7 +347,7 @@ describe('PIN screen lock lifecycle', () => {
         input();
         expect(fake.interaction).not.toHaveBeenCalled();
         expect(render().workspaceRendered).toBe(false);
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
     });
 
     it('keeps an interacting device unlocked and throttles socket updates', () => {
@@ -436,7 +436,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.statusBarMatchesAppBar).toBe(false);
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
 
         await view.dialog!.onVerify!('0123');
         expect(render().statusBarMatchesAppBar).toBe(true);
@@ -449,7 +449,7 @@ describe('PIN screen lock lifecycle', () => {
         fake.handlers['employees:pin:modify']!(nextMetadata);
         const view = render();
         expect(view.context.locked).toBe(true);
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
         expect(fake.updateUser).toHaveBeenLastCalledWith(nextMetadata);
     });
 
@@ -468,7 +468,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
     });
 
     it('does not use delayed OTP proof after the PIN revision has changed', async () => {
@@ -512,7 +512,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.context.enabled).toBe(true);
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.textData.serverMessage).toContain('PIN changed on another device');
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
     });
 
     it('invalidates an old receipt when the session refresh discovers a PIN change', () => {
@@ -522,7 +522,7 @@ describe('PIN screen lock lifecycle', () => {
         render();
         const view = render();
         expect(view.context.locked).toBe(true);
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
     });
 
     it('keeps newer socket metadata when an older session response arrives', async () => {
@@ -550,7 +550,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.textData.serverMessage).toContain('PIN changed on another device');
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
     });
 
     it('requires matching receipt again after local storage is cleared from another tab', async () => {
@@ -559,7 +559,7 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         fake.values.clear();
         const event = new Event('storage');
-        Object.defineProperty(event, 'key', { value: 'test:auth:pinUnlock' });
+        Object.defineProperty(event, 'key', { value: 'test:auth:unlock' });
         window.dispatchEvent(event);
         expect(render().context.locked).toBe(true);
     });
@@ -627,7 +627,7 @@ describe('PIN screen lock lifecycle', () => {
             expect(fake.enqueue).not.toHaveBeenCalled();
         }
         expect(view.context.locked).toBe(false);
-        expect(JSON.parse(fake.values.get('auth:pinUnlock')!).locked_at).toBe(nextMetadata.locked_at);
+        expect(JSON.parse(fake.values.get('auth:unlock')!).locked_at).toBe(nextMetadata.locked_at);
     });
 
     it('removes the PIN only after the removal OTP has produced its proof', async () => {
@@ -648,7 +648,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(fake.enqueue).not.toHaveBeenCalled();
         expect(view.context.enabled).toBe(false);
         expect(view.context.locked).toBe(false);
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
         fake.handlers['employees:pin:modify']!(metadata);
         expect(render().context.enabled).toBe(false);
         fake.handlers['employees:pin:modify']!({ updated_at: nextMetadata.locked_at });
@@ -681,6 +681,6 @@ describe('PIN screen lock lifecycle', () => {
         fake.hooks.forEach((hook) => hook.cleanup?.());
         verify(metadata);
         await pending;
-        expect(fake.values.has('auth:pinUnlock')).toBe(false);
+        expect(fake.values.has('auth:unlock')).toBe(false);
     });
 });

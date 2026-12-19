@@ -14,7 +14,7 @@
 - **Decimal** lets a Blueprint number field accept decimals and decimal limits in both the designer and submitted forms.
 - Delegated Checklist assignments notify the doer with the full task name and use the employee's **Task Reminders** setting.
 - Chainlist step assignments include the blueprint, step and row number and use the employee's **Task Reminders** setting.
-- **Auto Lock** lets you choose When Idle, When Offline, a 10- or 40-minute delay after going offline, or Disabled. The default is 10 minutes after going offline.
+- **Auto Lock** lets you choose When Idle, When Offline, a 15- or 45-minute delay after going offline, or Disabled. The default is 15 minutes after going offline.
 - The lock warning offers **Undo**.
 - Employee photos can be cropped with a circular guide using the mouse or touch.
 - The read-only **ID Card** tab appears once all required profile details are present.

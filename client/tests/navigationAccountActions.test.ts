@@ -391,11 +391,15 @@ describe('profile and signout actions', () => {
         expect(settings.map(({ label, radio, keepOpen }) => [label, radio, keepOpen])).toEqual([
             ['Disabled', false, true],
             ['When Idle', false, true],
+            ['When Offline', false, true],
             ['Offline + 15m', true, true],
             ['Offline + 45m', false, true],
         ]);
-        menu.onClick(settings[3]!, Promise.resolve());
-        expect(onAutoLockChange).toHaveBeenCalledExactlyOnceWith({ mode: 'OFFLINE', ttl: 2700 });
+        menu.onClick(settings[2]!, Promise.resolve());
+        expect(onAutoLockChange).toHaveBeenLastCalledWith({ mode: 'OFFLINE', ttl: null });
+        menu.onClick(settings[4]!, Promise.resolve());
+        expect(onAutoLockChange).toHaveBeenLastCalledWith({ mode: 'OFFLINE', ttl: 2700 });
+        expect(onAutoLockChange).toHaveBeenCalledTimes(2);
         menu.onClick(locking.items![1]!, Promise.resolve());
         menu.onClick(locking.items![2]!, Promise.resolve());
         expect(onPinChange).toHaveBeenCalledOnce();

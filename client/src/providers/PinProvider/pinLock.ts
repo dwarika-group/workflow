@@ -16,11 +16,12 @@ export interface AutoLock {
 export const AUTO_LOCK_OPTIONS = [
     { id: 'disabled', label: 'Disabled', mode: AutoLockMode.DISABLED, ttl: null },
     { id: 'idle', label: 'When Idle', mode: AutoLockMode.IDLE, ttl: null },
+    { id: 'offline', label: 'When Offline', mode: AutoLockMode.OFFLINE, ttl: null },
     { id: 'offline-15m', label: 'Offline + 15m', mode: AutoLockMode.OFFLINE, ttl: 900 },
     { id: 'offline-45m', label: 'Offline + 45m', mode: AutoLockMode.OFFLINE, ttl: 2700 },
 ] as const satisfies readonly (AutoLock & { id: string; label: string })[];
 
-export const DEFAULT_AUTO_LOCK: AutoLock = AUTO_LOCK_OPTIONS[2];
+export const DEFAULT_AUTO_LOCK: AutoLock = AUTO_LOCK_OPTIONS[3];
 
 const IDLE_LOCK_MS = 5 * 60_000;
 const OFFLINE_AFTER_MS = 15 * 60_000;

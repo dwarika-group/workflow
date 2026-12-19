@@ -321,7 +321,7 @@ Formatting is explained in the Note guide.
 | Disabled      | Auto Lock is off. You can still lock manually.                   |
 | When Idle     | After five minutes without activity on this device.              |
 | When Offline  | After 15 minutes without activity on this device.                |
-| Offline + 10m | Ten minutes after this device goes offline. This is the default. |
-| Offline + 40m | Forty minutes after this device goes offline.                    |
+| Offline + 15m | 15 minutes after this device goes offline. This is the default.  |
+| Offline + 45m | 45 minutes after this device goes offline.                       |
 
 The warning reads **Lock screen will be enabled**. Working in the app or coming back online dismisses it. **Undo** gives you more time. If this device has already passed its lock deadline when the app resumes, it can lock even while another device is active.

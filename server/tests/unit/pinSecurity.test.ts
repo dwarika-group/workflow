@@ -306,7 +306,7 @@ describe('PIN validation and storage', () => {
     it('reads fresh metadata and exposes no hash in auth, list, or employee socket payloads', async () => {
         fake.values.set(
             'v1:authenticate:user:item:self',
-            encodeRedisRecord('v1:authenticate:user:item:self', { pin_enabled: false, locked_at: null }),
+            encodeRedisRecord('v1:authenticate:user:item:self', { locked_at: null }),
         );
         await expect(pinStatus('self')).resolves.toEqual({
             locked_at: initialVersion.toISOString(),
@@ -799,7 +799,6 @@ describe('authenticated self PIN HTTP routes', () => {
         fake.employee!.pin_hash = null;
         const afterRemoval = await readSessionEmployee(account);
         expect(afterRemoval).not.toHaveProperty('locked_at');
-        expect(afterRemoval).not.toHaveProperty('pin_enabled');
         const encoded = JSON.stringify(refresh.body);
         expect(encoded).not.toContain('pin_hash');
         expect(encoded).not.toContain(initialHash);

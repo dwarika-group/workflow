@@ -31,8 +31,8 @@ import {
     shortenAppBarSubtitle,
     startFakeAppBarBusy,
 } from 'providers/LayoutProvider/LayoutProvider.model';
-import { DEFAULT_OFFLINE_LOCK, OFFLINE_LOCK_OPTIONS } from 'providers/PinProvider/pinLock';
-import type { OfflineLock } from 'providers/PinProvider/pinLock';
+import { AUTO_LOCK_OPTIONS, DEFAULT_AUTO_LOCK, sameAutoLock } from 'providers/PinProvider/pinLock';
+import type { AutoLock } from 'providers/PinProvider/pinLock';
 import { DRAWER_WIDTH, paperSx } from './MainDrawerLayout.model';
 
 interface MainDrawerLayoutProps {
@@ -42,8 +42,8 @@ interface MainDrawerLayoutProps {
     accountLoading: boolean;
     onFeedback?: () => void;
     pinEnabled?: boolean;
-    offlineLock?: OfflineLock;
-    onOfflineLockChange?: (value: OfflineLock) => void;
+    autoLock?: AutoLock;
+    onAutoLockChange?: (value: AutoLock) => void;
     onLock?: () => void;
     onPinChange?: () => void;
     onPinRemove?: () => void;
@@ -56,8 +56,8 @@ export default memo(function MainDrawerLayout({
     accountLoading,
     onFeedback,
     pinEnabled = false,
-    offlineLock = DEFAULT_OFFLINE_LOCK,
-    onOfflineLockChange,
+    autoLock = DEFAULT_AUTO_LOCK,
+    onAutoLockChange,
     onLock,
     onPinChange,
     onPinRemove,
@@ -200,13 +200,13 @@ export default memo(function MainDrawerLayout({
                         items: pinEnabled
                             ? [
                                   {
-                                      id: 'offline-lock',
+                                      id: 'auto-lock',
                                       label: 'Auto Lock',
                                       icon: LockIcon,
-                                      items: OFFLINE_LOCK_OPTIONS.map(({ value, label }) => ({
-                                          id: `offline-lock:${value}`,
-                                          label,
-                                          radio: value === offlineLock,
+                                      items: AUTO_LOCK_OPTIONS.map((option) => ({
+                                          id: `auto-lock:${option.id}`,
+                                          label: option.label,
+                                          radio: sameAutoLock(option, autoLock),
                                           keepOpen: true,
                                       })),
                                   },
@@ -229,11 +229,9 @@ export default memo(function MainDrawerLayout({
                 ]}
                 onClick={(item, ready) => {
                     if (item.disabled || item.loading || (item.id === 'signout' && signoutDisabled)) return;
-                    const offlineLockOption = OFFLINE_LOCK_OPTIONS.find(
-                        ({ value }) => item.id === `offline-lock:${value}`,
-                    );
-                    if (offlineLockOption) {
-                        onOfflineLockChange?.(offlineLockOption.value);
+                    const autoLockOption = AUTO_LOCK_OPTIONS.find(({ id }) => item.id === `auto-lock:${id}`);
+                    if (autoLockOption) {
+                        onAutoLockChange?.({ mode: autoLockOption.mode, ttl: autoLockOption.ttl });
                         return;
                     }
                     if (item.id === 'account') {

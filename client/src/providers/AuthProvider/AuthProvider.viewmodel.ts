@@ -7,6 +7,7 @@ import { SigninMode } from 'components/Dialog/SigninDialog';
 import { DEFAULT_COUNTDOWN_MS } from 'components/Dialog/RestrictDialog/RestrictDialog.model';
 import type { AuthContextValue, AuthUser, Permission } from './AuthProvider.types';
 import { Restriction } from '@shared/restriction';
+import { isFlushed, readAccount, writeAccount } from './authAccount';
 
 type RestrictionType = Restriction;
 
@@ -113,13 +114,14 @@ export function useAuthViewModel() {
             apiInterceptor.forceExpire();
             if (explicitSignout) {
                 const active = readRestrictions(storage);
+                const { id, auto_lock_mode, auto_lock_ttl } = readAccount(storage);
                 storage.clear();
-                storage.set(LocalKey.auth.flush, 'true');
+                writeAccount(storage, { id, flushed_at: Date.now(), auto_lock_mode, auto_lock_ttl });
                 writeRestrictions(storage, active);
                 restrictionsRef.current = active;
                 setRestrictions(active);
             } else {
-                storage.remove(LocalKey.auth.unlock);
+                writeAccount(storage, { locked_at: null, entered_at: null });
             }
 
             setUser(null);
@@ -149,6 +151,15 @@ export function useAuthViewModel() {
     const applySession = useCallback(
         (session: { employee: AuthUser; permissions: Permission[] }, revision?: number) => {
             apiInterceptor.resetSession();
+            if (readAccount(storage).id !== session.employee.id)
+                writeAccount(storage, {
+                    id: session.employee.id,
+                    locked_at: null,
+                    entered_at: null,
+                    active_at: null,
+                    auto_lock_mode: null,
+                    auto_lock_ttl: null,
+                });
             setSigninOpen(false);
             const preservePin = revision !== undefined && pinRevision.current !== revision;
             setUser((current) =>
@@ -158,17 +169,17 @@ export function useAuthViewModel() {
             );
             setPermissions(session.permissions);
         },
-        [],
+        [storage],
     );
 
     const attemptSessionRefresh = useCallback(() => {
-        if (storage.get(LocalKey.auth.flush, '') === 'true') {
+        if (isFlushed(storage)) {
             setSigninOpen(true);
             return Promise.resolve();
         }
         const revision = pinRevision.current;
         return AuthService.refreshToken().then((result) => {
-            if (storage.get(LocalKey.auth.flush, '') === 'true') return;
+            if (isFlushed(storage)) return;
             if (result.success) {
                 applySession(result.session, revision);
                 return;
@@ -184,7 +195,7 @@ export function useAuthViewModel() {
         if (sessionInitRef.current) return;
         sessionInitRef.current = true;
 
-        const phone = storage.get(LocalKey.auth.phone, '');
+        const { phone } = readAccount(storage);
         // eslint-disable-next-line react-hooks/set-state-in-effect
         if (phone) setSigninPhone(phone);
 
@@ -202,10 +213,10 @@ export function useAuthViewModel() {
 
     useEffect(() => {
         apiInterceptor.setTokenRefresher(async () => {
-            if (storage.get(LocalKey.auth.flush, '') === 'true') return false;
+            if (isFlushed(storage)) return false;
             const revision = pinRevision.current;
             const result = await AuthService.refreshToken();
-            if (storage.get(LocalKey.auth.flush, '') === 'true') return false;
+            if (isFlushed(storage)) return false;
             if (result.success) applySession(result.session, revision);
             return !result.success && result.networkError ? 'deferred' : result.success;
         });
@@ -273,7 +284,7 @@ export function useAuthViewModel() {
 
     const handleSignin = async (phone: string): Promise<boolean> => {
         setSigninPhone(phone);
-        storage.set(LocalKey.auth.phone, phone);
+        writeAccount(storage, { phone });
         setPhoneRejected(false);
         setSigninError(false);
         try {
@@ -312,8 +323,7 @@ export function useAuthViewModel() {
                 setSigninError(true);
                 return false;
             }
-            storage.remove(LocalKey.auth.unlock);
-            storage.remove(LocalKey.auth.flush);
+            writeAccount(storage, { flushed_at: null, locked_at: null, entered_at: null });
             applySession(res.session);
             setSigninOpen(false);
             setOtpExpiresAt(undefined);

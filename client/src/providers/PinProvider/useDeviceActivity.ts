@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef } from 'react';
-import { ScopedKey, STORAGE_KEY_PREFIX } from 'hooks/useLocalStorage';
-import type { useScopedStorage } from 'hooks/useScopedStorage';
+import { LocalKey, STORAGE_KEY_PREFIX } from 'hooks/useLocalStorage';
+import type { useLocalStorage } from 'hooks/useLocalStorage';
+import { readAccount, writeAccount } from 'providers/AuthProvider/authAccount';
 import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
 import { TOAST_DELAY_MS } from 'providers/ToastProvider/ToastStack.model';
 import { markForegroundIntent } from 'services/foregroundActivity';
 import { socket } from 'services/socketClient';
 import { autoLockDeadline } from './pinLock';
-import type { OfflineLock } from './pinLock';
+import type { AutoLock } from './pinLock';
 
 const PULSE_INTERVAL_MS = 120_000;
 const STORAGE_INTERVAL_MS = 5_000;
@@ -16,13 +17,13 @@ interface Options {
     employeeId: string;
     active: boolean;
     unlockedAt: number | undefined;
-    preference: OfflineLock;
-    scoped: ReturnType<typeof useScopedStorage>;
+    preference: AutoLock;
+    storage: ReturnType<typeof useLocalStorage>;
     enqueue: ToastContextValue['enqueue'];
     lock: () => void;
 }
 
-export function useDeviceActivity({ employeeId, active, unlockedAt, preference, scoped, enqueue, lock }: Options) {
+export function useDeviceActivity({ employeeId, active, unlockedAt, preference, storage, enqueue, lock }: Options) {
     const lastActivity = useRef(0);
     const lastPayload = useRef(-Infinity);
     const recentInput = useRef(0);
@@ -30,11 +31,10 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
 
     useLayoutEffect(() => {
         if (!active) return;
-        const key = ScopedKey.auth.deviceActivity;
-        const storageKey = `${STORAGE_KEY_PREFIX}:${employeeId}:${key}`;
+        const storageKey = `${STORAGE_KEY_PREFIX}:${LocalKey.auth.account}`;
         const readSaved = (now: number) => {
-            const saved = Number(scoped.get(key, '0'));
-            return Number.isFinite(saved) && saved <= now ? saved : 0;
+            const { id, active_at } = readAccount(storage);
+            return id === employeeId && active_at !== null && active_at <= now ? active_at : 0;
         };
         lastActivity.current = Math.max(lastActivity.current, unlockedAt ?? 0, readSaved(Date.now()));
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -54,7 +54,7 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
         const persist = () => {
             const now = Date.now();
             const saved = readSaved(now);
-            if (lastActivity.current > saved) scoped.set(key, String(lastActivity.current));
+            if (lastActivity.current > saved) writeAccount(storage, { active_at: lastActivity.current });
             lastSaved.current = now;
         };
         const pulse = (now: number) => {
@@ -176,5 +176,5 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
             window.removeEventListener('storage', onStorage);
             socket.off('connect', onReconnect);
         };
-    }, [active, employeeId, enqueue, lock, preference, scoped, unlockedAt]);
+    }, [active, employeeId, enqueue, lock, preference, storage, unlockedAt]);
 }

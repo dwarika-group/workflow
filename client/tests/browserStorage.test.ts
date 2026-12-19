@@ -33,7 +33,7 @@ async function loadBuild(commit: string) {
 
 it('starts fresh at v5 and keeps the same storage across builds', async () => {
     const stored = new Map([
-        ['workflow:auth:phone', 'legacy phone'],
+        ['workflow:auth:account', 'legacy account'],
         ['workflow:ABC1234:employee:tab:performance', 'ANALYZE'],
     ]);
     vi.stubGlobal('localStorage', {
@@ -44,18 +44,18 @@ it('starts fresh at v5 and keeps the same storage across builds', async () => {
 
     const first = await loadBuild('abc1234');
     first.withStorage((local, scoped) => {
-        expect(local.get(first.LocalKey.auth.phone, '')).toBe('');
+        expect(local.get(first.LocalKey.auth.account, '')).toBe('');
         expect(scoped.get(first.ScopedKey.tab.performance, '')).toBe('');
-        local.set(first.LocalKey.auth.phone, 'saved phone');
+        local.set(first.LocalKey.auth.account, 'saved account');
         scoped.set(first.ScopedKey.tab.performance, 'DISPUTES');
     });
     await first.db.putRecord('employee', 'DataPerformanceAnalyze', { id: 'report' });
-    expect(stored.get('workflow:v5:auth:phone')).toBe('saved phone');
+    expect(stored.get('workflow:v5:auth:account')).toBe('saved account');
     expect(stored.get('workflow:v5:employee:tab:performance')).toBe('DISPUTES');
 
     const second = await loadBuild('def5678');
     second.withStorage((local, scoped) => {
-        expect(local.get(second.LocalKey.auth.phone, '')).toBe('saved phone');
+        expect(local.get(second.LocalKey.auth.account, '')).toBe('saved account');
         expect(scoped.get(second.ScopedKey.tab.performance, '')).toBe('DISPUTES');
     });
     expect(await second.db.getRecord('employee', 'DataPerformanceAnalyze', 'report')).toMatchObject({ id: 'report' });

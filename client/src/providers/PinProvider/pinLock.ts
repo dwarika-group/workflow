@@ -1,47 +1,53 @@
 import type { PinMetadata } from 'services/PinService';
+import type { AuthAccount } from 'providers/AuthProvider/authAccount';
 
-export const OFFLINE_LOCK_OPTIONS = [
-    { value: 'disabled', label: 'Disabled' },
-    { value: 'idle', label: 'When Idle' },
-    { value: '0', label: 'When Offline' },
-    { value: '10', label: 'Offline + 10m' },
-    { value: '40', label: 'Offline + 40m' },
-] as const;
-export type OfflineLock = (typeof OFFLINE_LOCK_OPTIONS)[number]['value'];
-export const DEFAULT_OFFLINE_LOCK: OfflineLock = '10';
+export const AutoLockMode = {
+    DISABLED: 'DISABLED',
+    IDLE: 'IDLE',
+    OFFLINE: 'OFFLINE',
+} as const;
+export type AutoLockMode = (typeof AutoLockMode)[keyof typeof AutoLockMode];
 
-export function readOfflineLock(value: string): OfflineLock {
-    return OFFLINE_LOCK_OPTIONS.find((option) => option.value === value)?.value ?? DEFAULT_OFFLINE_LOCK;
+export interface AutoLock {
+    mode: AutoLockMode;
+    ttl: number | null;
 }
 
-export function autoLockDeadline(preference: OfflineLock, lastActivity: number): number | null {
-    if (preference === 'disabled') return null;
-    const minutes = preference === 'idle' ? 5 : 15 + Number(preference);
-    return lastActivity + minutes * 60_000;
+export const AUTO_LOCK_OPTIONS = [
+    { id: 'disabled', label: 'Disabled', mode: AutoLockMode.DISABLED, ttl: null },
+    { id: 'idle', label: 'When Idle', mode: AutoLockMode.IDLE, ttl: null },
+    { id: 'offline-15m', label: 'Offline + 15m', mode: AutoLockMode.OFFLINE, ttl: 900 },
+    { id: 'offline-45m', label: 'Offline + 45m', mode: AutoLockMode.OFFLINE, ttl: 2700 },
+] as const satisfies readonly (AutoLock & { id: string; label: string })[];
+
+export const DEFAULT_AUTO_LOCK: AutoLock = AUTO_LOCK_OPTIONS[2];
+
+const IDLE_LOCK_MS = 5 * 60_000;
+const OFFLINE_AFTER_MS = 15 * 60_000;
+
+export const sameAutoLock = (a: AutoLock, b: AutoLock) => a.mode === b.mode && a.ttl === b.ttl;
+
+export function readAutoLock({ auto_lock_mode, auto_lock_ttl }: AuthAccount): AutoLock {
+    return (
+        AUTO_LOCK_OPTIONS.find((option) => option.mode === auto_lock_mode && option.ttl === auto_lock_ttl) ??
+        DEFAULT_AUTO_LOCK
+    );
+}
+
+export function autoLockDeadline({ mode, ttl }: AutoLock, lastActivity: number): number | null {
+    if (mode === AutoLockMode.DISABLED) return null;
+    if (mode === AutoLockMode.IDLE) return lastActivity + IDLE_LOCK_MS;
+    return lastActivity + OFFLINE_AFTER_MS + (ttl ?? 0) * 1000;
 }
 
 export interface PinUnlockReceipt {
     employee_id: string;
-    locked_at: string;
+    locked_at: number;
     entered_at: number;
 }
 
-export function readPinReceipt(raw: string): PinUnlockReceipt | null {
-    try {
-        const value: unknown = JSON.parse(raw);
-        if (!value || typeof value !== 'object') return null;
-        const record = value as Partial<PinUnlockReceipt>;
-        const lockedAt = record.locked_at;
-        return typeof record.employee_id === 'string' &&
-            typeof lockedAt === 'string' &&
-            typeof record.entered_at === 'number' &&
-            Number.isFinite(record.entered_at) &&
-            record.entered_at > 0
-            ? { employee_id: record.employee_id, locked_at: lockedAt, entered_at: record.entered_at }
-            : null;
-    } catch {
-        return null;
-    }
+export function readPinReceipt({ id, locked_at, entered_at }: AuthAccount): PinUnlockReceipt | null {
+    return id && locked_at && entered_at ? { employee_id: id, locked_at, entered_at } : null;
 }
 
 export function hasPinUnlock(
@@ -54,7 +60,7 @@ export function hasPinUnlock(
         !!receipt &&
         !!metadata.locked_at &&
         receipt.employee_id === employeeId &&
-        receipt.locked_at === metadata.locked_at &&
+        receipt.locked_at === Date.parse(metadata.locked_at) &&
         receipt.entered_at <= now
     );
 }

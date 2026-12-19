@@ -5,15 +5,12 @@ export { STORAGE_KEY_PREFIX };
 
 const localRegistry = {
     auth: {
-        phone: null,
+        account: null,
         restrict: null,
-        unlock: null,
-        flush: null,
     },
 } as const;
 
 const scopedRegistry = {
-    auth: { offlineLock: null, deviceActivity: null },
     drawer: {
         note: {
             text: null,

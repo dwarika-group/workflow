@@ -370,7 +370,7 @@ describe('profile and signout actions', () => {
     it('offers OTP-protected PIN changes and removal in the Locking submenu', () => {
         const onPinChange = vi.fn();
         const onPinRemove = vi.fn();
-        const onOfflineLockChange = vi.fn();
+        const onAutoLockChange = vi.fn();
         renderToStaticMarkup(
             createElement(MainDrawerLayout, {
                 onSignout: vi.fn(),
@@ -380,7 +380,7 @@ describe('profile and signout actions', () => {
                 pinEnabled: true,
                 onPinChange,
                 onPinRemove,
-                onOfflineLockChange,
+                onAutoLockChange,
             }),
         );
         const menu = state.accountMenus.at(-1)!;
@@ -391,12 +391,11 @@ describe('profile and signout actions', () => {
         expect(settings.map(({ label, radio, keepOpen }) => [label, radio, keepOpen])).toEqual([
             ['Disabled', false, true],
             ['When Idle', false, true],
-            ['When Offline', false, true],
-            ['Offline + 10m', true, true],
-            ['Offline + 40m', false, true],
+            ['Offline + 15m', true, true],
+            ['Offline + 45m', false, true],
         ]);
-        menu.onClick(settings[4]!, Promise.resolve());
-        expect(onOfflineLockChange).toHaveBeenCalledExactlyOnceWith('40');
+        menu.onClick(settings[3]!, Promise.resolve());
+        expect(onAutoLockChange).toHaveBeenCalledExactlyOnceWith({ mode: 'OFFLINE', ttl: 2700 });
         menu.onClick(locking.items![1]!, Promise.resolve());
         menu.onClick(locking.items![2]!, Promise.resolve());
         expect(onPinChange).toHaveBeenCalledOnce();

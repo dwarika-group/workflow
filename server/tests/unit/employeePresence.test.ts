@@ -195,7 +195,7 @@ describe('employee presence data', () => {
     it('replaces stale cached list and detail activity without changing employee order', async () => {
         const items = [
             { id: 'never', activity: 'ONLINE' },
-            { id: 'recent', activity: 'OFFLINE', pin_enabled: false, locked_at: at.toISOString() },
+            { id: 'recent', activity: 'OFFLINE' },
         ];
         const pagination = { current_page: 1, total_pages: 1, has_next: false };
         mocks.cacheAsideList.mockResolvedValue({ items, pagination });

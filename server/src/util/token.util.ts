@@ -38,8 +38,8 @@ export function parseTtlSeconds(ttl: string): number {
     return seconds;
 }
 
-export const ACCESS_TTL_SECONDS = parseTtlSeconds(process.env.JWT_ACCESS_TTL || '15m');
-export const REFRESH_TTL_SECONDS = parseTtlSeconds(process.env.JWT_REFRESH_TTL || '12h');
+export const ACCESS_TTL_SECONDS = parseTtlSeconds(process.env.JWT_ACCESS_TTL ?? '');
+export const REFRESH_TTL_SECONDS = parseTtlSeconds(process.env.JWT_REFRESH_TTL ?? '');
 
 const JWT_ERRORS: Record<string, string> = {
     TokenExpiredError: 'Your access token has expired.',

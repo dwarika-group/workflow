@@ -4,16 +4,16 @@ import type { ReactNode } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { latestEmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
-import { LocalKey, ScopedKey, STORAGE_KEY_PREFIX, useLocalStorage } from 'hooks/useLocalStorage';
-import { useScopedStorage } from 'hooks/useScopedStorage';
+import { LocalKey, STORAGE_KEY_PREFIX, useLocalStorage } from 'hooks/useLocalStorage';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { PinService } from 'services/PinService';
 import type { PinMetadata, PinPurpose, PinRemoval } from 'services/PinService';
 import { failureMessage } from 'services/apiClient';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
 import { MobileStatusBar } from 'providers/LayoutProvider/MobileStatusBar';
-import { DEFAULT_OFFLINE_LOCK, hasPinUnlock, readOfflineLock, readPinReceipt } from './pinLock';
-import type { OfflineLock, PinUnlockReceipt } from './pinLock';
+import { readAccount, writeAccount } from 'providers/AuthProvider/authAccount';
+import { hasPinUnlock, readAutoLock, readPinReceipt } from './pinLock';
+import type { AutoLock, PinUnlockReceipt } from './pinLock';
 import { useDeviceActivity } from './useDeviceActivity';
 
 const SigninDialog = lazy(() =>
@@ -28,8 +28,8 @@ type PinFlow =
 interface PinContextValue {
     enabled: boolean;
     locked: boolean;
-    offlineLock: OfflineLock;
-    selectOfflineLock: (value: OfflineLock) => void;
+    autoLock: AutoLock;
+    selectAutoLock: (value: AutoLock) => void;
     lock: () => void;
     change: () => void;
     remove: () => void;
@@ -60,13 +60,9 @@ export function PinProvider({
     const employeeId = user!.id;
     const { setEmployees } = useEmployeeContext();
     const storage = useLocalStorage();
-    const scoped = useScopedStorage();
-    const [offlineLock, setOfflineLock] = useState(() =>
-        readOfflineLock(scoped.get(ScopedKey.auth.offlineLock, DEFAULT_OFFLINE_LOCK)),
-    );
-    const selectOfflineLock = (value: OfflineLock) => {
-        scoped.set(ScopedKey.auth.offlineLock, value);
-        setOfflineLock(value);
+    const [autoLock, setAutoLock] = useState(() => readAutoLock(readAccount(storage)));
+    const selectAutoLock = (value: AutoLock) => {
+        setAutoLock(readAutoLock(writeAccount(storage, { auto_lock_mode: value.mode, auto_lock_ttl: value.ttl })));
     };
     const { enqueue } = useToastContext();
     const lockedAt = user?.locked_at;
@@ -76,9 +72,7 @@ export function PinProvider({
     const metadataRevision = useRef(0);
     const mounted = useRef(false);
     const busyRef = useRef(false);
-    const [receipt, setReceipt] = useState<PinUnlockReceipt | null>(() =>
-        readPinReceipt(storage.get(LocalKey.auth.unlock, '')),
-    );
+    const [receipt, setReceipt] = useState<PinUnlockReceipt | null>(() => readPinReceipt(readAccount(storage)));
     const [flow, setFlow] = useState<PinFlow | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -87,7 +81,7 @@ export function PinProvider({
     const locked = Boolean(metadata.locked_at) && !hasReceipt;
 
     const clearReceipt = useCallback(() => {
-        storage.remove(LocalKey.auth.unlock);
+        writeAccount(storage, { locked_at: null, entered_at: null });
         setReceipt(null);
     }, [storage]);
 
@@ -124,22 +118,24 @@ export function PinProvider({
     useEffect(() => {
         mounted.current = true;
         const onStorage = (event: StorageEvent) => {
-            if (event.key === null || event.key === `${STORAGE_KEY_PREFIX}:${LocalKey.auth.unlock}`) {
-                setReceipt(readPinReceipt(storage.get(LocalKey.auth.unlock, '')));
-            }
-            if (
-                event.key === null ||
-                event.key === `${STORAGE_KEY_PREFIX}:${employeeId}:${ScopedKey.auth.offlineLock}`
-            ) {
-                setOfflineLock(readOfflineLock(scoped.get(ScopedKey.auth.offlineLock, DEFAULT_OFFLINE_LOCK)));
-            }
+            if (event.key !== null && event.key !== `${STORAGE_KEY_PREFIX}:${LocalKey.auth.account}`) return;
+            const account = readAccount(storage);
+            const next = readPinReceipt(account);
+            setReceipt((current) =>
+                current?.employee_id === next?.employee_id &&
+                current?.locked_at === next?.locked_at &&
+                current?.entered_at === next?.entered_at
+                    ? current
+                    : next,
+            );
+            setAutoLock(readAutoLock(account));
         };
         window.addEventListener('storage', onStorage);
         return () => {
             mounted.current = false;
             window.removeEventListener('storage', onStorage);
         };
-    }, [storage, scoped, employeeId]);
+    }, [storage]);
 
     useSocketEvents(
         {
@@ -152,8 +148,8 @@ export function PinProvider({
         employeeId,
         active: !authScreenOpen && !locked,
         unlockedAt: hasReceipt ? receipt?.entered_at : undefined,
-        preference: offlineLock,
-        scoped,
+        preference: autoLock,
+        storage,
         enqueue,
         lock: clearReceipt,
     });
@@ -164,12 +160,16 @@ export function PinProvider({
         const nextReceipt = nextLockedAt
             ? {
                   employee_id: employeeId,
-                  locked_at: nextLockedAt,
+                  locked_at: Date.parse(nextLockedAt),
                   entered_at: enteredAt,
               }
             : null;
-        if (nextReceipt) storage.set(LocalKey.auth.unlock, JSON.stringify(nextReceipt));
-        else storage.remove(LocalKey.auth.unlock);
+        writeAccount(
+            storage,
+            nextReceipt
+                ? { id: employeeId, locked_at: nextReceipt.locked_at, entered_at: nextReceipt.entered_at }
+                : { locked_at: null, entered_at: null },
+        );
         setReceipt(nextReceipt);
         // A successful authenticated PIN operation is activity, even before its socket arrives.
         const activity = { status: 'ONLINE' as const, expires_at: Date.now() / 1000 + 300 };
@@ -280,8 +280,8 @@ export function PinProvider({
     const context = {
         enabled: Boolean(metadata.locked_at),
         locked,
-        offlineLock,
-        selectOfflineLock,
+        autoLock,
+        selectAutoLock,
         lock,
         change: () => startOtp('CHANGE'),
         remove: () => startOtp('REMOVE'),

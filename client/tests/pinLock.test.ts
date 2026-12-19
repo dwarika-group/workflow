@@ -2,8 +2,9 @@ import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PinProvider } from 'providers/PinProvider/PinProvider';
-import { hasPinUnlock, readPinReceipt } from 'providers/PinProvider/pinLock';
-import type { OfflineLock, PinUnlockReceipt } from 'providers/PinProvider/pinLock';
+import { AutoLockMode, DEFAULT_AUTO_LOCK, hasPinUnlock, readPinReceipt } from 'providers/PinProvider/pinLock';
+import { parseAccount } from 'providers/AuthProvider/authAccount';
+import type { AutoLock, PinUnlockReceipt } from 'providers/PinProvider/pinLock';
 import type { PinMetadata } from 'services/PinService';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
 import type { SigninDialogProps } from 'components/Dialog/SigninDialog/SigninDialog.types';
@@ -108,8 +109,7 @@ vi.mock('providers/EmployeeProvider', () => ({
     useEmployeePresence: () => fake.presence,
 }));
 vi.mock('hooks/useLocalStorage', () => ({
-    LocalKey: { auth: { unlock: 'auth:unlock' } },
-    ScopedKey: { auth: { offlineLock: 'auth:offlineLock', deviceActivity: 'auth:deviceActivity' } },
+    LocalKey: { auth: { account: 'auth:account' } },
     STORAGE_KEY_PREFIX: 'test',
     useLocalStorage: () => fake.storage,
 }));
@@ -146,7 +146,7 @@ const metadata: PinMetadata = { locked_at: '2026-11-19T00:00:00.000Z' };
 const nextMetadata: PinMetadata = { locked_at: '2026-11-19T00:30:00.000Z' };
 const receipt: PinUnlockReceipt = {
     employee_id: 'self',
-    locked_at: metadata.locked_at!,
+    locked_at: Date.parse(metadata.locked_at!),
     entered_at: timestamp - 60_000,
 };
 type View = {
@@ -156,8 +156,8 @@ type View = {
         lock: () => void;
         change: () => void;
         remove: () => void;
-        offlineLock: OfflineLock;
-        selectOfflineLock: (value: OfflineLock) => void;
+        autoLock: AutoLock;
+        selectAutoLock: (value: AutoLock) => void;
     };
     dialog: SigninDialogProps | null;
     workspaceRendered: boolean;
@@ -196,9 +196,17 @@ async function settle() {
     for (let i = 0; i < 8; i++) await Promise.resolve();
 }
 
-function storeReceipt(value = receipt) {
-    fake.values.set('auth:unlock', JSON.stringify(value));
+function storeAccount(changes: Record<string, unknown>) {
+    const current: unknown = JSON.parse(fake.values.get('auth:account') ?? '{}');
+    fake.values.set('auth:account', JSON.stringify({ ...(current as object), ...changes }));
 }
+
+function storeReceipt(value = receipt) {
+    storeAccount({ id: value.employee_id, locked_at: value.locked_at, entered_at: value.entered_at });
+}
+
+const savedAccount = () => parseAccount(fake.values.get('auth:account') ?? '');
+const hasSavedReceipt = () => readPinReceipt(savedAccount()) !== null;
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -208,7 +216,6 @@ beforeEach(() => {
     fake.hooks.length = 0;
     fake.effects.length = 0;
     fake.values.clear();
-    fake.values.set('auth:offlineLock', '0');
     fake.user = { id: 'self', ...metadata };
     fake.authScreenOpen = false;
     fake.presence = 'online';
@@ -243,14 +250,17 @@ describe('PIN unlock receipts', () => {
         expect(hasPinUnlock({}, 'self', receipt, timestamp)).toBe(false);
     });
 
-    it('treats an unlock receipt saved before locked_at was renamed as locked', () => {
-        const { locked_at, ...saved } = receipt;
-        expect(readPinReceipt(JSON.stringify({ ...saved, pin_updated_at: locked_at }))).toBeNull();
-    });
-
-    it.each(['', '{}', 'null', '1234', '[]', '{"employee_id":"self"}', '{"entered_at":-1}'])(
-        'treats missing or malformed local receipt %j as locked',
-        (raw) => expect(readPinReceipt(raw)).toBeNull(),
+    it.each([
+        '',
+        '{}',
+        'null',
+        '1234',
+        '[]',
+        '{"id":"self"}',
+        '{"entered_at":-1}',
+        '{"id":"self","locked_at":"2026-11-19T00:00:00.000Z","entered_at":1}',
+    ])('treats missing or malformed local account %j as locked', (raw) =>
+        expect(readPinReceipt(parseAccount(raw))).toBeNull(),
     );
 });
 
@@ -268,7 +278,7 @@ describe('PIN screen lock lifecycle', () => {
         render();
         fake.handlers['employees:pin:modify']!({ updated_at: nextMetadata.locked_at });
         expect(render().context.enabled).toBe(false);
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
         fake.handlers['employees:pin:modify']!(metadata);
         expect(render().context.enabled).toBe(false);
     });
@@ -286,10 +296,12 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.context.locked).toBe(false);
         expect(view.dialog).toBeNull();
         expect(view.workspaceRendered).toBe(true);
-        const saved = JSON.parse(fake.values.get('auth:unlock')!);
-        expect(saved).toEqual({ employee_id: 'self', locked_at: metadata.locked_at, entered_at: timestamp });
-        expect(Object.keys(saved).sort()).toEqual(['employee_id', 'entered_at', 'locked_at']);
-        expect(fake.values.get('auth:unlock')).not.toContain('0123');
+        expect(savedAccount()).toMatchObject({
+            id: 'self',
+            locked_at: Date.parse(metadata.locked_at!),
+            entered_at: timestamp,
+        });
+        expect(fake.values.get('auth:account')).not.toContain('0123');
     });
 
     it('removes the unlocked workspace while a global auth screen is open', () => {
@@ -311,7 +323,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.textData.serverMessage).toBe('Incorrect PIN.');
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
     });
 
     it('sends only one PIN verification when the unlock action is submitted twice while busy', async () => {
@@ -342,16 +354,16 @@ describe('PIN screen lock lifecycle', () => {
     it('locks on a late resume before sending activity, even if another device is online', () => {
         storeReceipt();
         expect(render().context.locked).toBe(false);
-        vi.setSystemTime(timestamp + 16 * 60_000);
+        vi.setSystemTime(timestamp + 31 * 60_000);
         window.dispatchEvent(new Event('pageshow'));
         input();
         expect(fake.interaction).not.toHaveBeenCalled();
         expect(render().workspaceRendered).toBe(false);
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
     });
 
     it('keeps an interacting device unlocked and throttles socket updates', () => {
-        fake.values.set('auth:offlineLock', 'idle');
+        storeAccount({ auto_lock_mode: AutoLockMode.IDLE, auto_lock_ttl: null });
         storeReceipt();
         render();
         for (let seconds = 0; seconds < 15 * 60; seconds += 30) {
@@ -364,11 +376,10 @@ describe('PIN screen lock lifecycle', () => {
         expect(render().context.locked).toBe(false);
     });
 
-    it('uses the default 25-minute deadline and preserves the remaining Undo time on resume', () => {
-        fake.values.delete('auth:offlineLock');
+    it('uses the default 30-minute deadline and preserves the remaining Undo time on resume', () => {
         storeReceipt();
-        expect(render().context.offlineLock).toBe('10');
-        const deadline = receipt.entered_at + 25 * 60_000;
+        expect(render().context.autoLock).toEqual(DEFAULT_AUTO_LOCK);
+        const deadline = receipt.entered_at + 30 * 60_000;
         vi.setSystemTime(deadline + TOAST_DELAY_MS / 2);
         window.dispatchEvent(new Event('pageshow'));
         expect(fake.enqueue).toHaveBeenCalledOnce();
@@ -385,13 +396,13 @@ describe('PIN screen lock lifecycle', () => {
 
     it('persists the selected delay and disables automatic locking without disabling manual lock', () => {
         storeReceipt();
-        render().context.selectOfflineLock('40');
-        expect(fake.values.get('auth:offlineLock')).toBe('40');
+        render().context.selectAutoLock({ mode: AutoLockMode.OFFLINE, ttl: 2700 });
+        expect(savedAccount()).toMatchObject({ auto_lock_mode: AutoLockMode.OFFLINE, auto_lock_ttl: 2700 });
         render();
         vi.advanceTimersByTime(39 * 60_000);
         expect(fake.enqueue).not.toHaveBeenCalled();
-        render().context.selectOfflineLock('disabled');
-        expect(fake.values.get('auth:offlineLock')).toBe('disabled');
+        render().context.selectAutoLock({ mode: AutoLockMode.DISABLED, ttl: null });
+        expect(savedAccount()).toMatchObject({ auto_lock_mode: AutoLockMode.DISABLED, auto_lock_ttl: null });
         render();
         vi.advanceTimersByTime(40 * 60_000);
         expect(fake.enqueue).not.toHaveBeenCalled();
@@ -403,7 +414,7 @@ describe('PIN screen lock lifecycle', () => {
     it('dismisses the warning when genuine input resumes during the Undo window', () => {
         storeReceipt();
         render();
-        vi.advanceTimersByTime(14 * 60_000);
+        vi.advanceTimersByTime(29 * 60_000);
         const warning = fake.enqueue.mock.lastCall?.[0];
         const dismiss = fake.enqueue.mock.results.at(-1)?.value;
         expect(warning).toBeDefined();
@@ -417,13 +428,13 @@ describe('PIN screen lock lifecycle', () => {
     it('records Undo on the socket and starts a new inactivity window', () => {
         storeReceipt();
         render();
-        vi.advanceTimersByTime(14 * 60_000);
+        vi.advanceTimersByTime(29 * 60_000);
         const warning = fake.enqueue.mock.lastCall?.[0];
         warning.onUndo();
         expect(fake.undo).toHaveBeenCalledExactlyOnceWith('employees:interaction', 'lock-undo');
         expect(render().context.locked).toBe(false);
 
-        vi.advanceTimersByTime(15 * 60_000);
+        vi.advanceTimersByTime(30 * 60_000);
         expect(fake.enqueue.mock.lastCall?.[0]).not.toBe(warning);
     });
 
@@ -436,7 +447,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.statusBarMatchesAppBar).toBe(false);
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
 
         await view.dialog!.onVerify!('0123');
         expect(render().statusBarMatchesAppBar).toBe(true);
@@ -449,7 +460,7 @@ describe('PIN screen lock lifecycle', () => {
         fake.handlers['employees:pin:modify']!(nextMetadata);
         const view = render();
         expect(view.context.locked).toBe(true);
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
         expect(fake.updateUser).toHaveBeenLastCalledWith(nextMetadata);
     });
 
@@ -468,7 +479,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.mode).toBe(SigninMode.PIN_VERIFY);
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
     });
 
     it('does not use delayed OTP proof after the PIN revision has changed', async () => {
@@ -512,7 +523,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(view.context.enabled).toBe(true);
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.textData.serverMessage).toContain('PIN changed on another device');
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
     });
 
     it('invalidates an old receipt when the session refresh discovers a PIN change', () => {
@@ -522,7 +533,7 @@ describe('PIN screen lock lifecycle', () => {
         render();
         const view = render();
         expect(view.context.locked).toBe(true);
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
     });
 
     it('keeps newer socket metadata when an older session response arrives', async () => {
@@ -550,7 +561,7 @@ describe('PIN screen lock lifecycle', () => {
         view = render();
         expect(view.context.locked).toBe(true);
         expect(view.dialog?.textData.serverMessage).toContain('PIN changed on another device');
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
     });
 
     it('requires matching receipt again after local storage is cleared from another tab', async () => {
@@ -559,7 +570,7 @@ describe('PIN screen lock lifecycle', () => {
         await settle();
         fake.values.clear();
         const event = new Event('storage');
-        Object.defineProperty(event, 'key', { value: 'test:auth:unlock' });
+        Object.defineProperty(event, 'key', { value: 'test:auth:account' });
         window.dispatchEvent(event);
         expect(render().context.locked).toBe(true);
     });
@@ -627,7 +638,7 @@ describe('PIN screen lock lifecycle', () => {
             expect(fake.enqueue).not.toHaveBeenCalled();
         }
         expect(view.context.locked).toBe(false);
-        expect(JSON.parse(fake.values.get('auth:unlock')!).locked_at).toBe(nextMetadata.locked_at);
+        expect(savedAccount().locked_at).toBe(Date.parse(nextMetadata.locked_at!));
     });
 
     it('removes the PIN only after the removal OTP has produced its proof', async () => {
@@ -648,7 +659,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(fake.enqueue).not.toHaveBeenCalled();
         expect(view.context.enabled).toBe(false);
         expect(view.context.locked).toBe(false);
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
         fake.handlers['employees:pin:modify']!(metadata);
         expect(render().context.enabled).toBe(false);
         fake.handlers['employees:pin:modify']!({ updated_at: nextMetadata.locked_at });
@@ -681,6 +692,6 @@ describe('PIN screen lock lifecycle', () => {
         fake.hooks.forEach((hook) => hook.cleanup?.());
         verify(metadata);
         await pending;
-        expect(fake.values.has('auth:unlock')).toBe(false);
+        expect(hasSavedReceipt()).toBe(false);
     });
 });

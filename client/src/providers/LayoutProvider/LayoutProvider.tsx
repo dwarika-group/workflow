@@ -101,8 +101,8 @@ function LayoutShell({
                     accountLoading={accountLoading}
                     onFeedback={feedback ? () => openFormSubmit({ ...feedback, title: 'Feedbacks' }) : undefined}
                     pinEnabled={pin.enabled}
-                    offlineLock={pin.offlineLock}
-                    onOfflineLockChange={pin.selectOfflineLock}
+                    autoLock={pin.autoLock}
+                    onAutoLockChange={pin.selectAutoLock}
                     onLock={pin.lock}
                     onPinChange={pin.change}
                     onPinRemove={pin.remove}

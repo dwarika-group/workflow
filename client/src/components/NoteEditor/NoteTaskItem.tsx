@@ -1,4 +1,5 @@
 import Checkbox from '@mui/material/Checkbox';
+import { TextSelection } from '@tiptap/pm/state';
 import { noteTaskState, toggleNoteTask } from './NoteTaskItem.model';
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 
@@ -23,6 +24,14 @@ export default function NoteTaskItemView({ node, editor, getPos }: NodeViewProps
                             .chain()
                             .focus(undefined, { scrollIntoView: false })
                             .command(({ tr }) => toggleNoteTask(tr, position, checked))
+                            .command(({ tr }) => {
+                                const line = tr.doc.nodeAt(position)?.firstChild;
+                                if (!line?.isTextblock) return true;
+                                // End of the item's own line: past the item and line openings, then its text.
+                                const end = position + 2 + line.content.size;
+                                tr.setSelection(TextSelection.create(tr.doc, end));
+                                return true;
+                            })
                             .run();
                     }}
                     sx={{

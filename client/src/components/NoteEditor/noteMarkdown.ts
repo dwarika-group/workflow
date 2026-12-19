@@ -73,7 +73,9 @@ export const hasPastedAlignment = (node: Node) => alignedPastes.has(node);
 export function looksLikeMarkdown(text: string): boolean {
     const lines = text.split(/\r\n?|\n/);
     const hasBlock = lines.some((line) => BLOCK_SYNTAX.some((pattern) => pattern.test(line)));
-    const hasTable = lines.some((line, index) => index > 0 && TABLE_DIVIDER.test(line) && lines[index - 1].includes('|'));
+    const hasTable = lines.some(
+        (line, index) => index > 0 && TABLE_DIVIDER.test(line) && lines[index - 1].includes('|'),
+    );
     return hasBlock || hasTable || INLINE_SYNTAX.some((pattern) => pattern.test(text));
 }
 
@@ -299,7 +301,10 @@ export function markdownToNoteContent(text: string): JSONContent[] {
 
 /** Merges repeated marks and drops ones the schema says cannot sit together, so the paste stays valid. */
 function fitMarks(node: JSONContent, schema: Schema): JSONContent {
-    const marks = node.marks?.reduce<readonly Mark[]>((set, mark) => schema.markFromJSON(mark).addToSet(set), Mark.none);
+    const marks = node.marks?.reduce<readonly Mark[]>(
+        (set, mark) => schema.markFromJSON(mark).addToSet(set),
+        Mark.none,
+    );
     return {
         ...node,
         ...(marks && { marks: marks.map((mark) => mark.toJSON()) }),

@@ -24,8 +24,12 @@ import { useAuthContext, useMyPermissions, hasModuleAccess } from 'providers/Aut
 import { EmployeeAvatar, OptionMenu, TooltipButton } from 'components';
 import { useNavigationContext, MODULES } from 'routes/NavigationContext';
 import { useMenuContext } from 'providers/MenuProvider';
+import { useToastStackClearance } from 'providers/ToastProvider';
+import { TOAST_EXIT_MS } from 'providers/ToastProvider/ToastStack.model';
 import {
     avatarSx,
+    DESKTOP_TOAST_HEIGHT,
+    FAB_GAP,
     MIN_BUSY_MS,
     shortenAppBarTitle,
     shortenAppBarSubtitle,
@@ -69,6 +73,8 @@ export default memo(function MainDrawerLayout({
     const permissions = useMyPermissions();
     const { user } = useAuthContext();
     const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
+    const toastClearance = useToastStackClearance(DESKTOP_TOAST_HEIGHT);
+    const profileBottom = isDesktop && toastClearance > 0 ? `${FAB_GAP + toastClearance}px` : 1;
 
     const navItems = MODULES.filter((m) => hasModuleAccess(permissions, m.permission));
 
@@ -131,8 +137,10 @@ export default memo(function MainDrawerLayout({
             <Box
                 sx={{
                     position: 'relative',
-                    my: 1,
+                    mt: 1,
+                    mb: profileBottom,
                     flexShrink: 0,
+                    transition: `margin-bottom ${TOAST_EXIT_MS}ms ease`,
                     '&:hover .MuiListItemButton-root': { bgcolor: accountAnchor ? 'action.selected' : 'action.hover' },
                 }}
             >

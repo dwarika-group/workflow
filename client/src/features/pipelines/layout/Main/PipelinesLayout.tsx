@@ -194,7 +194,11 @@ export default function PipelinesLayout() {
                             </DialogItemScope>
                         )}
                     </DialogInstances>
-                    <ProjectFormSettings vm={formSettings} canEdit={canWrite && !writeLocked} projects={currentProjects} />
+                    <ProjectFormSettings
+                        vm={formSettings}
+                        canEdit={canWrite && !writeLocked}
+                        projects={currentProjects}
+                    />
                     <DialogInstances of={projectDialog}>
                         {(instance, { isOpen, close }) => (
                             <ProjectDialog

@@ -16,15 +16,8 @@ export default function BroadcastItemRecord({
     onReachedEnd,
     pendingAddIds,
 }: BroadcastItemRecordProps) {
-    const {
-        menu,
-        setMenu,
-        setAnchor,
-        setLoadingPreviewId,
-        confirm,
-        menuItems,
-        handleMenuOpen,
-    } = useBroadcastItemRecordViewModel(items, canWrite, pendingAddIds);
+    const { menu, setMenu, setAnchor, setLoadingPreviewId, confirm, menuItems, handleMenuOpen } =
+        useBroadcastItemRecordViewModel(items, canWrite, pendingAddIds);
 
     return (
         <>

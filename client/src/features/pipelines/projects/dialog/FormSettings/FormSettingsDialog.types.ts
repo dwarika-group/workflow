@@ -11,7 +11,6 @@ export interface FormSettingsDialogProps {
     projectId: string;
     blueprintId: string;
     form: FormFieldConfig[];
-    nextSerialNumber: number;
     formSetting: FormSettingDraft;
     forceEnable?: boolean;
     baseline?: ChainlistFormSetting;

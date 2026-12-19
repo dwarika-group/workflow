@@ -2,7 +2,9 @@ import type { CookieOptions } from 'express';
 
 const IS_HTTPS = process.env.APP_HTTPS === 'true';
 
-export const COOKIE_DOMAIN: CookieOptions = process.env.CLIENT_DOMAIN ? { domain: `.${process.env.CLIENT_DOMAIN}` } : {};
+export const COOKIE_DOMAIN: CookieOptions = process.env.CLIENT_DOMAIN
+    ? { domain: `.${process.env.CLIENT_DOMAIN}` }
+    : {};
 
 export const COOKIE_SECURE: CookieOptions = {
     httpOnly: true,

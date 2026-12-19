@@ -1,5 +1,8 @@
 import type { BroadcastItemData } from 'features/broadcasts/series/Main/BroadcastItem.types';
-import type { BroadcastDialogPayload, BroadcastViewRecord } from 'features/broadcasts/dialog/Main/BroadcastDialog.types';
+import type {
+    BroadcastDialogPayload,
+    BroadcastViewRecord,
+} from 'features/broadcasts/dialog/Main/BroadcastDialog.types';
 
 export type DialogMode = 'compose' | 'view';
 

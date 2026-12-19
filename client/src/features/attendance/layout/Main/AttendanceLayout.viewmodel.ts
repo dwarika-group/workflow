@@ -357,7 +357,8 @@ export function useAttendanceLayoutViewModel() {
     const leaveDialogEmployees = selfEmployee ? [selfEmployee] : [];
 
     const filterEmployee = hasWriteAccess ? (employee ?? preferredEmployee) : selfEmployee;
-    const filterDevice = (device && reportDeviceOptions.find(({ id }) => id === device.id)) ?? device ?? preferredDevice;
+    const filterDevice =
+        (device && reportDeviceOptions.find(({ id }) => id === device.id)) ?? device ?? preferredDevice;
 
     const monthLabel = dayjs(`${year}-${String(month).padStart(2, '0')}-01`).format('MMMM YYYY');
 

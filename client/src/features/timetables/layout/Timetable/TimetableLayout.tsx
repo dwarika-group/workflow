@@ -65,9 +65,7 @@ export default function TimetableLayout() {
                 disabled: writeLocked,
                 tooltip: `Create ${tab === 'CLOSURES' ? 'closure' : 'leave'}`,
                 onClick: () =>
-                    tab === 'CLOSURES'
-                        ? closureDialog.open({ modifyId: null, forceEnable: false })
-                        : openCreateLeave(),
+                    tab === 'CLOSURES' ? closureDialog.open({ modifyId: null, forceEnable: false }) : openCreateLeave(),
             }}
             nav={{ tabs: TABS, value: tab, onChange: setTab }}
             overlay={
@@ -130,7 +128,9 @@ export default function TimetableLayout() {
                     <DialogInstances of={leaveDialog} live={leaveDialogDataOf}>
                         {(instance, { isOpen, close, live }) => (
                             <DialogItemScope
-                                present={!instance.modifyId || filteredLeaves.some(({ id }) => id === instance.modifyId)}
+                                present={
+                                    !instance.modifyId || filteredLeaves.some(({ id }) => id === instance.modifyId)
+                                }
                             >
                                 <LeaveDialog
                                     isOpen={isOpen}

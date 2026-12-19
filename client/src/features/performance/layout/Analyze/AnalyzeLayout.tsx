@@ -112,9 +112,7 @@ export default function AnalyzeLayout() {
                     </DialogInstances>
                     <DialogInstances of={discreditDialog} live={discreditInputsOf}>
                         {(instance, { isOpen, close, live }) => (
-                            <DialogItemScope
-                                present={hasDialogDiscredit(instance)}
-                            >
+                            <DialogItemScope present={hasDialogDiscredit(instance)}>
                                 <DiscreditDialog
                                     isOpen={isOpen}
                                     title={`${instance.mode === 'edit' ? 'Edit' : 'Create'} discredit`}

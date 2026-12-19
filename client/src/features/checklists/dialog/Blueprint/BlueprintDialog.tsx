@@ -9,16 +9,8 @@ const MAX_VISIBLE_RULE_ROWS = 5;
 const RULE_ROW_HEIGHT = 56;
 
 export default function BlueprintDialog({ isOpen, onClose, onDiscontinue, hiddenRuleIds }: BlueprintDialogProps) {
-    const {
-        frequency,
-        tabs,
-        setFrequency,
-        rows,
-        loading,
-        discontinueConfirm,
-        requestDiscontinue,
-        confirmDiscontinue,
-    } = useBlueprintDialogViewModel(isOpen, onDiscontinue, hiddenRuleIds);
+    const { frequency, tabs, setFrequency, rows, loading, discontinueConfirm, requestDiscontinue, confirmDiscontinue } =
+        useBlueprintDialogViewModel(isOpen, onDiscontinue, hiddenRuleIds);
 
     return (
         <>

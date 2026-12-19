@@ -17,8 +17,11 @@ export default function ChecklistItemRecord({
     onCheckAction,
     onMenuAction,
 }: ChecklistItemRecordProps) {
-    const { withdrawConfirm, menu, setMenu, setAnchor, menuItems, handleMenuOpen } =
-        useChecklistItemRecordViewModel(items, currentUserId, pendingAddIds);
+    const { withdrawConfirm, menu, setMenu, setAnchor, menuItems, handleMenuOpen } = useChecklistItemRecordViewModel(
+        items,
+        currentUserId,
+        pendingAddIds,
+    );
     return (
         <>
             <DialogInstances of={withdrawConfirm}>

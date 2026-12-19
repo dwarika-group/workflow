@@ -51,7 +51,10 @@ export function usePreviewViewModel() {
         instancesRef.current = previewDialog.instances;
     }, [previewDialog.instances]);
 
-    const emit = useCallback((event: PreviewSourceEvent) => listenersRef.current.forEach((listener) => listener(event)), []);
+    const emit = useCallback(
+        (event: PreviewSourceEvent) => listenersRef.current.forEach((listener) => listener(event)),
+        [],
+    );
 
     const subscribe = useCallback((listener: PreviewSourceListener) => {
         listenersRef.current.add(listener);

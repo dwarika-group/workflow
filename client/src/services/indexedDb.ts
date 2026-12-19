@@ -93,7 +93,8 @@ const notifyLocalListeners = (employeeId: string, store: IndexedDbStore) => {
 let storeChannel: BroadcastChannel | null | undefined;
 const crossTabChannel = () => {
     if (storeChannel !== undefined) return storeChannel;
-    storeChannel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(`${STORAGE_KEY_PREFIX}:stores`);
+    storeChannel =
+        typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(`${STORAGE_KEY_PREFIX}:stores`);
     if (storeChannel) {
         storeChannel.onmessage = ({ data }: MessageEvent<{ employeeId: string; store: IndexedDbStore }>) => {
             if (data?.employeeId && data.store) notifyLocalListeners(data.employeeId, data.store);

@@ -13,7 +13,7 @@ export default function ProjectFormSettings({
     canEdit: boolean;
     projects: PipelineProjectData[];
 }) {
-    const { dialog, canWrite, entryOf, baselineOf, nextSerialNumberOf, save } = vm;
+    const { dialog, canWrite, entryOf, baselineOf, save } = vm;
 
     return (
         <DialogInstances
@@ -21,10 +21,9 @@ export default function ProjectFormSettings({
             live={(instance) => ({
                 entry: entryOf(instance),
                 baseline: baselineOf(instance),
-                nextSerialNumber: nextSerialNumberOf(instance),
             })}
         >
-            {(instance, { isOpen, close, live: { entry, baseline, nextSerialNumber } }) => {
+            {(instance, { isOpen, close, live: { entry, baseline } }) => {
                 return (
                     <DialogItemScope
                         present={projects.some(
@@ -38,7 +37,6 @@ export default function ProjectFormSettings({
                             projectId={instance.project.id}
                             blueprintId={entry.blueprint_id}
                             form={entry.form}
-                            nextSerialNumber={nextSerialNumber}
                             formSetting={instance.restored ?? baseline}
                             baseline={baseline}
                             forceEnable={instance.restored !== null}

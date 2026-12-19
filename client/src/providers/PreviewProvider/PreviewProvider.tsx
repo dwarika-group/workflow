@@ -5,7 +5,6 @@ import { usePreviewViewModel } from './PreviewProvider.viewmodel';
 import PreviewInstance from './PreviewInstance';
 import type { PreviewActionsValue, PreviewContextValue } from './PreviewProvider.types';
 
-
 const PreviewActionsContext = createContext<PreviewActionsValue | null>(null);
 const PreviewOpenContext = createContext(false);
 

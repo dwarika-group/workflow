@@ -119,6 +119,8 @@ export const buildExamplePayload = (form: FormFieldConfig[]): string => {
     return JSON.stringify(items, null, 2);
 };
 
+export const DEFAULT_SERIAL_NUMBER_LIMIT = 1000;
+
 export const DEFAULT_FORM_SETTING: ChainlistFormSetting = {
     setting_internal_form_enabled: false,
     setting_external_form_enabled: false,

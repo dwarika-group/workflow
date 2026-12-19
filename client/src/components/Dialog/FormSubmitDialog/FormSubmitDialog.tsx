@@ -17,6 +17,7 @@ import { useAuthContext } from 'providers/AuthProvider';
 import { FORM_PASSWORD_MAX_CHARS, isValidFormPassword } from 'features/chainlists/shared/utility/formPassword';
 import { socket } from 'services/socketClient';
 import { useSocketEvents } from 'hooks/useSocketEvents';
+import { newCuid } from 'utils/cuid';
 import {
     INCORRECT_PASSWORD,
     MAX_ENTRIES_MESSAGE,
@@ -156,7 +157,7 @@ function FormSubmitSession({
                         ? undefined
                         : pipelinePreviewStore.stage(user?.id, {
                               kind: 'formSubmission',
-                              id: `temp_row_${crypto.randomUUID()}`,
+                              id: `temp_row_${newCuid()}`,
                               projectId,
                               blueprintId,
                               createdAt: new Date().toISOString(),

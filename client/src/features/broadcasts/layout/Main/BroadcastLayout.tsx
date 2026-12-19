@@ -63,7 +63,9 @@ export default function BroadcastLayout() {
                                 isOpen={isOpen}
                                 mode={instance.mode}
                                 viewRecord={live}
-                                initialData={instance.mode === 'compose' ? (instance.composeData ?? undefined) : undefined}
+                                initialData={
+                                    instance.mode === 'compose' ? (instance.composeData ?? undefined) : undefined
+                                }
                                 serverFieldErrors={instance.mode === 'compose' ? instance.serverErrors : undefined}
                                 onSend={(payload) => handleSend(payload, close)}
                                 onCancel={close}

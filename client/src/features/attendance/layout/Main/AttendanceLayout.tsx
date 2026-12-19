@@ -196,7 +196,9 @@ export default function AttendanceLayout() {
                     <DialogInstances of={leaveDialog} live={leaveDialogDataOf}>
                         {(instance, { isOpen, close, live }) => (
                             <DialogItemScope
-                                present={!instance.modifyId || filteredLeaves.some(({ id }) => id === instance.modifyId)}
+                                present={
+                                    !instance.modifyId || filteredLeaves.some(({ id }) => id === instance.modifyId)
+                                }
                             >
                                 <LeaveDialog
                                     isOpen={isOpen}

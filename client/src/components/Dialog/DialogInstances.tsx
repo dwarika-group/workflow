@@ -44,14 +44,7 @@ function DialogInstanceSlot<T, L>({
 
 export function DialogInstances<T, L = undefined>({ of: dialog, live, children }: DialogInstancesProps<T, L>) {
     return dialog.instances.map(({ id, data, isOpen }) => (
-        <DialogInstanceSlot
-            key={id}
-            id={id}
-            data={data}
-            isOpen={isOpen}
-            close={() => dialog.close(id)}
-            live={live}
-        >
+        <DialogInstanceSlot key={id} id={id} data={data} isOpen={isOpen} close={() => dialog.close(id)} live={live}>
             {children}
         </DialogInstanceSlot>
     ));

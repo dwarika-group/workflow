@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import type { Request, Response } from 'express';
+import { idempotent } from 'middleware/idempotency.middleware';
 
 const { store } = vi.hoisted(() => ({ store: new Map<string, string>() }));
 vi.mock('config/cache.config', () => ({
@@ -14,8 +15,6 @@ vi.mock('config/cache.config', () => ({
         del: async (key: string) => (store.delete(key) ? 1 : 0),
     },
 }));
-
-const { idempotent } = await import('middleware/idempotency.middleware');
 
 const KEY = 'cmw8ty3ql007avqijxrx4dwqy';
 

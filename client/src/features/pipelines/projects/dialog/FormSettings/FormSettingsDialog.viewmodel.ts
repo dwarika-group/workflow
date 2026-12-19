@@ -17,6 +17,7 @@ import {
 } from 'features/chainlists/shared/utility/formPassword';
 import {
     buildExamplePayload,
+    DEFAULT_SERIAL_NUMBER_LIMIT,
     formPasswordOf,
     isFormSettingEdited,
     isFormPasswordProtected,
@@ -30,21 +31,12 @@ export function useFormSettingsDialogViewModel({
     projectId,
     blueprintId,
     form,
-    nextSerialNumber,
     formSetting,
     baseline = formSetting,
     onSaveSettings,
 }: Pick<
     FormSettingsDialogProps,
-    | 'isOpen'
-    | 'canEdit'
-    | 'projectId'
-    | 'blueprintId'
-    | 'form'
-    | 'nextSerialNumber'
-    | 'formSetting'
-    | 'baseline'
-    | 'onSaveSettings'
+    'isOpen' | 'canEdit' | 'projectId' | 'blueprintId' | 'form' | 'formSetting' | 'baseline' | 'onSaveSettings'
 >) {
     const [formSettingDraft, setFormSettingDraft] = useState(formSetting);
     const [keepLimitsOpen, setKeepLimitsOpen] = useState(false);
@@ -143,7 +135,7 @@ export function useFormSettingsDialogViewModel({
         setKeepLimitsOpen(checked);
         setFormSettingDraft((prev) => ({
             ...prev,
-            serial_number_limit: checked && nextSerialNumber <= 999_999 ? nextSerialNumber : null,
+            serial_number_limit: checked ? DEFAULT_SERIAL_NUMBER_LIMIT : null,
             date_limit: checked ? earliestDateLimit.format('YYYY-MM-DD') : null,
         }));
     };

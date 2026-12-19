@@ -1,7 +1,7 @@
 import { LEADERBOARD_LIST_KEY } from 'modules/performance/leaderboard/leaderboard.constants';
 import { afterEach, expect, it, vi } from 'vitest';
 import { prisma } from 'config/database.config';
-import { redis, scanKeys } from 'config/cache.config';
+import { PAGE_SIZE, redis, scanKeys } from 'config/cache.config';
 import { redisRecord } from 'config/redisRecord.config';
 import { emitToAll } from 'core/emitter';
 import { deactivateEmployee, restore } from 'modules/employees/employees.service';
@@ -29,13 +29,17 @@ const date = new Date('2098-01-02T00:00:00.000Z');
 const nextDate = new Date('2098-01-03T00:00:00.000Z');
 const previousYear = new Date('2097-12-31T00:00:00.000Z');
 const configuredLimit = Number(process.env.LEADERBOARD_MAX);
+const leaderboardMax = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
 const listKey = LEADERBOARD_LIST_KEY;
 let scope = createScope();
-const leaderboardMax = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
-const fillLeaderboard = () =>
-    Promise.all(
-        Array.from({ length: leaderboardMax }, (_, index) => createEmployee(scope, `Leaderboard filler ${index}`)),
-    );
+const allStandings = async () => {
+    const entries: Awaited<ReturnType<typeof listLeaderboard>>['entries'] = [];
+    for (let page = 1; ; page++) {
+        const result = await listLeaderboard(page);
+        entries.push(...result.entries);
+        if (!result.pagination.has_next) return entries;
+    }
+};
 
 afterEach(async () => {
     await prisma.performanceLeaderboard.deleteMany({ where: { date: { in: [date, nextDate, previousYear] } } });
@@ -48,7 +52,6 @@ afterEach(async () => {
 });
 
 it('uses the same daily grade, updates retries, and invalidates Redis before announcing updated standings', async () => {
-    await fillLeaderboard();
     const { id } = await createEmployee(scope, 'Nightly leaderboard');
     const task = await prisma.checklistTask.create({
         data: { assigner_id: id, doer_id: id, name: 'Leaderboard test task', planned_at: date, completed_at: date },
@@ -58,7 +61,7 @@ it('uses the same daily grade, updates retries, and invalidates Redis before ann
     });
 
     expect((await score(id, date, date)).grade).toBe('D+');
-    const previousStandings = await listLeaderboard();
+    const previousStandings = await allStandings();
     expect(await redis.get(listKey)).not.toBeNull();
     expect(await scanKeys('v1:performance:leaderboard:*')).toEqual([listKey]);
     let cacheWhenAnnounced: Promise<string | null> | undefined;
@@ -72,7 +75,7 @@ it('uses the same daily grade, updates retries, and invalidates Redis before ann
     expect(await cacheWhenAnnounced).toBeNull();
     expect(await redis.get(listKey)).toBeNull();
     expect(emitToAll).toHaveBeenCalledExactlyOnceWith('performance:leaderboard:update', { date: '2098-01-02' });
-    expect(await listLeaderboard()).not.toEqual(previousStandings);
+    expect(await allStandings()).not.toEqual(previousStandings);
 
     await prisma.checklistTask.update({ where: { id: task.id }, data: { completed_at: null } });
     expect((await score(id, date, date)).grade).toBe('E-');
@@ -120,28 +123,53 @@ it('ranks all-time scores with grade weights, gives employees with no rows 500, 
 });
 
 it('excludes inactive employees from the standings and from daily writes', async () => {
-    await fillLeaderboard();
     const { id } = await createEmployee(scope, 'Leaderboard deactivation');
     await prisma.performanceLeaderboard.create({ data: { employee_id: id, date, points: 10 } });
     await invalidateLeaderboard();
-    expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545 }));
+    expect(await allStandings()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545 }));
 
     await deactivateEmployee(id);
-    expect(await listLeaderboard()).not.toContainEqual(expect.objectContaining({ employee_id: id }));
+    expect(await allStandings()).not.toContainEqual(expect.objectContaining({ employee_id: id }));
     expect(await findEmployeesForDay(date)).not.toContainEqual({ id });
     expect(await upsertDailyScores([{ employee_id: id, date: nextDate, points: 10 }])).toBe(0);
 
     await restore(id);
-    expect(await listLeaderboard()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545 }));
+    expect(await allStandings()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545 }));
 });
 
-it('refuses a leaderboard with fewer employees than the limit', async () => {
-    await redisRecord.set(listKey, [{ employee_id: 'only-one', rank: 1, rankScore: 500 }], 60);
-    await expect(listLeaderboard()).resolves.toEqual([]);
+it('pages the capped standings by PAGINATION_MAX and keeps ranks from the ordered set', async () => {
+    const ranked = Array.from({ length: PAGE_SIZE + 1 }, (_, index) => ({
+        employee_id: `ranked-${index}`,
+        rank: index + 1,
+        rankScore: 1000 - index,
+    }));
+    await redisRecord.set(listKey, ranked, 60);
+    await expect(listLeaderboard()).resolves.toEqual({
+        entries: ranked.slice(0, PAGE_SIZE),
+        pagination: { current_page: 1, total_pages: 2, has_next: true },
+    });
+    await expect(listLeaderboard(2)).resolves.toEqual({
+        entries: [ranked[PAGE_SIZE]],
+        pagination: { current_page: 2, total_pages: 2, has_next: false },
+    });
 });
 
-it('accepts no leaderboard query parameters', () => {
-    expect(iList.schema.safeParse({}).success).toBe(true);
+it('stops paging once LEADERBOARD_MAX standings are listed', async () => {
+    await Promise.all(
+        Array.from({ length: leaderboardMax + 1 }, (_, index) => createEmployee(scope, `Leaderboard cap ${index}`)),
+    );
+    await invalidateLeaderboard();
+    const standings = await allStandings();
+    expect(standings).toHaveLength(leaderboardMax);
+    const lastPage = await listLeaderboard(Math.ceil(leaderboardMax / PAGE_SIZE));
+    expect(lastPage.pagination.has_next).toBe(false);
+    expect(lastPage.entries).toHaveLength(leaderboardMax - (lastPage.pagination.current_page - 1) * PAGE_SIZE);
+});
+
+it('accepts only a page leaderboard query parameter', () => {
+    expect(iList.schema.parse({})).toEqual({ page: 1 });
+    expect(iList.schema.parse({ page: '2' })).toEqual({ page: 2 });
+    expect(iList.schema.safeParse({ page: 0 }).success).toBe(false);
     expect(iList.schema.safeParse({ year: 2098 }).success).toBe(false);
 });
 

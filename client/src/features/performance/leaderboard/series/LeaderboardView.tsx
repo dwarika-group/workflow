@@ -11,7 +11,15 @@ import type { LeaderboardEntry } from '../service/LeaderboardService';
 
 const scoreFormat = new Intl.NumberFormat('en-IN');
 
-export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
+export function LeaderboardView({
+    entries,
+    hasNextPage,
+    onLoadMore,
+}: {
+    entries: LeaderboardEntry[];
+    hasNextPage: boolean;
+    onLoadMore: () => Promise<void>;
+}) {
     const { getEmployeeById } = useEmployeeContext();
     const isCompact = useIsCompactScreen();
     const containerRef = useRef<HTMLDivElement>(null);
@@ -83,7 +91,7 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
     const listOffset = showPodium ? 3 : 0;
     return (
         <Box ref={containerRef} sx={{ height: '100%', width: '100%' }}>
-            {showPodium && entries.length <= 3 ? (
+            {showPodium && entries.length <= 3 && !hasNextPage ? (
                 podium
             ) : (
                 <VirtualizedGrid
@@ -92,6 +100,8 @@ export function LeaderboardView({ entries }: { entries: LeaderboardEntry[] }) {
                     minItemWidth={EMPLOYEE_ITEM_GRID_MIN}
                     getKey={(entry) => entry.employee_id}
                     renderItem={(entry, index) => renderCard(entry, index + listOffset)}
+                    hasNextPage={hasNextPage}
+                    onLoadMore={onLoadMore}
                 />
             )}
         </Box>

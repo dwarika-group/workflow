@@ -39,6 +39,8 @@ export default function AnalyzeLayout() {
         handleWithdrawDiscredit,
         handleDiscreditSearchLoadMore,
         leaderboardEntries,
+        leaderboardHasNext,
+        handleLeaderboardLoadMore,
         displayDiscredits,
         discreditHasNext,
         displayDisputes,
@@ -129,7 +131,13 @@ export default function AnalyzeLayout() {
                 </>
             }
         >
-            {tab === 'LEADERBOARD' && leaderboardEntries.length > 0 && <LeaderboardView entries={leaderboardEntries} />}
+            {tab === 'LEADERBOARD' && leaderboardEntries.length > 0 && (
+                <LeaderboardView
+                    entries={leaderboardEntries}
+                    hasNextPage={leaderboardHasNext}
+                    onLoadMore={handleLeaderboardLoadMore}
+                />
+            )}
             {tab === 'ANALYZE' && result && employee && (
                 <Box sx={{ px: APP_SPACING }}>
                     <Stack key={reportKey} spacing={APP_SPACING} sx={{ pt: APP_SPACING, pb: `${fabClearancePx}px` }}>

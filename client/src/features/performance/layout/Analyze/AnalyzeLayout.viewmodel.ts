@@ -637,7 +637,11 @@ export function useAnalyzeLayoutViewModel() {
         });
     };
 
-    const leaderboardEntries = useLeaderboardViewModel(page === 'PERFORMANCE' && tab === 'LEADERBOARD');
+    const {
+        entries: leaderboardEntries,
+        hasNext: leaderboardHasNext,
+        loadMore: handleLeaderboardLoadMore,
+    } = useLeaderboardViewModel(page === 'PERFORMANCE' && tab === 'LEADERBOARD');
 
     const listTab = tab === 'DISPUTES' || tab === 'DISCREDITS';
     if (page === 'PERFORMANCE')
@@ -837,6 +841,8 @@ export function useAnalyzeLayoutViewModel() {
         handleWithdrawDiscredit,
         handleDiscreditSearchLoadMore,
         leaderboardEntries,
+        leaderboardHasNext,
+        handleLeaderboardLoadMore,
         displayDiscredits,
         discreditHasNext,
         displayDisputes,

@@ -1,4 +1,4 @@
-import { clearStore, reconcileRecords, updateStoredList } from 'services/indexedDb';
+import { clearStore, mergeRecords, reconcileRecords, updateStoredList } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
 import type { LeaderboardEntry } from './LeaderboardService';
 
@@ -10,12 +10,13 @@ export interface StoredLeaderboardEntry extends LeaderboardEntry {
     updated_at: number;
 }
 
+const toStored = (entries: LeaderboardEntry[]) => entries.map((entry) => ({ ...entry, id: entry.employee_id }));
+
 export const storeLeaderboard = (ownerId: string, entries: LeaderboardEntry[]) =>
-    reconcileRecords<StoredLeaderboardEntry>(
-        ownerId,
-        LEADERBOARD_STORE,
-        entries.map((entry) => ({ ...entry, id: entry.employee_id })),
-    );
+    reconcileRecords<StoredLeaderboardEntry>(ownerId, LEADERBOARD_STORE, toStored(entries));
+
+export const mergeLeaderboard = (ownerId: string, entries: LeaderboardEntry[]) =>
+    mergeRecords<StoredLeaderboardEntry>(ownerId, LEADERBOARD_STORE, toStored(entries));
 
 export const removeLeaderboardEntry = (ownerId: string, employeeId: string) =>
     updateStoredList<StoredLeaderboardEntry>(ownerId, LEADERBOARD_STORE, (entries) =>

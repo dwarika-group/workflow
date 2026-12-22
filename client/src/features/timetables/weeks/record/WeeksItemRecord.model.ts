@@ -13,3 +13,8 @@ export function getVisibleWeekDays(schedule: WeekSchedule, query: string) {
         matchesSearch(keywords, label, dayLabel, STATUS_LABEL[schedule[key]]),
     );
 }
+
+export function orderVisibleWeekDays(schedule: WeekSchedule, query: string, descending?: boolean) {
+    const visible = getVisibleWeekDays(schedule, query);
+    return descending ? [...visible].reverse() : visible;
+}

@@ -6,7 +6,7 @@ import { usePublicItemRecordViewModel } from './PublicItemRecord.viewmodel';
 import { useModuleMode } from 'providers/AuthProvider';
 
 export function PublicItemRecord(props: PublicItemRecordProps) {
-    const { items, canWrite, onModify, pendingIds } = props;
+    const { items, canWrite, resetKey, onModify, pendingIds } = props;
     const { writeLocked } = useModuleMode('TIMETABLES');
     const { menu, openMenu, setAnchor, runModify, menuItems, isPast } = usePublicItemRecordViewModel(props);
 
@@ -26,6 +26,7 @@ export function PublicItemRecord(props: PublicItemRecordProps) {
             />
             <TimetableGrid
                 items={items}
+                resetKey={resetKey}
                 getKey={(h) => h.id}
                 renderItem={(h, index) => (
                     <TimetableItem

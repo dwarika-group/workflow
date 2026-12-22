@@ -6,7 +6,7 @@ import { useOfficeItemRecordViewModel } from './OfficeItemRecord.viewmodel';
 import { useModuleMode } from 'providers/AuthProvider';
 
 export function OfficeItemRecord(props: OfficeItemRecordProps) {
-    const { items, canWrite, onModify, onRemove, pendingAddIds } = props;
+    const { items, canWrite, resetKey, onModify, onRemove, pendingAddIds } = props;
     const { writeLocked } = useModuleMode('TIMETABLES');
     const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawConfirm, isPast, menuItems } =
         useOfficeItemRecordViewModel(props);
@@ -45,6 +45,7 @@ export function OfficeItemRecord(props: OfficeItemRecordProps) {
             <TimetableGrid
                 items={items}
                 hasFab={canWrite}
+                resetKey={resetKey}
                 getKey={(item) => item.id}
                 renderItem={(item, index) => (
                     <EmployeeTimetableItem

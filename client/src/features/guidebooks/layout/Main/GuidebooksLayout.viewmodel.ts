@@ -2,6 +2,7 @@ import { useState, useRef, useMemo, useEffect, useCallback, startTransition } fr
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
+import { useLocalPagination } from 'hooks/useLocalPagination';
 import { preloadMarkdown, useDialog } from 'components';
 import { useMyPermissions } from 'providers/AuthProvider';
 import { useAppBar } from 'providers/LayoutProvider';
@@ -42,6 +43,7 @@ export function useGuidebooksViewModel() {
         const activeTabConfig = TABS.find((t) => t.id === tab)!;
         return allGuides.filter((g) => g.type === activeTabConfig.type);
     }, [allGuides, tab]);
+    const { visibleItems: visibleGuides, hasNextPage, loadMore } = useLocalPagination('GUIDEBOOKS', GUIDES, tab);
     const previewDialog = useDialog<GuideEntry>();
     const isPreviewAllowed = (entry: GuideEntry) =>
         allGuides.some((guide) => guide.key === entry.key) &&
@@ -120,6 +122,9 @@ export function useGuidebooksViewModel() {
         tab,
         setTab,
         GUIDES,
+        visibleGuides,
+        hasNextPage,
+        loadMore,
         menu: activeMenu,
         setMenu,
         menuItems,

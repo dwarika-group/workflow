@@ -106,6 +106,7 @@ export function useEmployeeLayoutViewModel() {
             })
             .sort(compare);
     }, [items, tab, query, filters.order, presence]);
+    const paginationResetKey = JSON.stringify([tab, query, filters.order]);
 
     const fetchAndOpen = (id: string, mode: 'view' | 'edit', ready: Promise<void>): Promise<void> => {
         const seq = ++fetchSeqRef.current;
@@ -413,6 +414,7 @@ export function useEmployeeLayoutViewModel() {
         tab,
         setTab,
         displayItems,
+        paginationResetKey,
         canWrite,
         writeLocked,
         canReadPerformance,

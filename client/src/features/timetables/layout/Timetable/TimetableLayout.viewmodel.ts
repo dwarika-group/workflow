@@ -557,5 +557,6 @@ export function useTimetableLayoutViewModel() {
         handleRemoveClosure,
         handleModifyClosure,
         placeholder,
+        listResetKey: `${query}\n${filters.order}`,
     };
 }

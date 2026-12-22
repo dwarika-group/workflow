@@ -5,6 +5,7 @@ export interface WeeksItemRecordProps {
     descending?: boolean;
     query: string;
     canWrite: boolean;
+    resetKey?: string;
     onModify: (day: WeekDay) => void;
     pendingIds?: Set<string>;
 }

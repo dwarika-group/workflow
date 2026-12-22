@@ -5,7 +5,7 @@ import type { LeaveItemRecordProps } from './LeaveItemRecord.types';
 import { useLeaveItemRecordViewModel } from './LeaveItemRecord.viewmodel';
 
 export function LeaveItemRecord(props: LeaveItemRecordProps) {
-    const { items, canWrite, ownEmployeeId, writeLocked = false, onModify, onRemove } = props;
+    const { items, canWrite, resetKey, ownEmployeeId, writeLocked = false, onModify, onRemove } = props;
     const { menu, openMenu, closeMenu, setAnchor, runModify, withdrawConfirm, isPending, isPast } =
         useLeaveItemRecordViewModel(props);
     const canEdit = (item: (typeof items)[number]) =>
@@ -51,6 +51,7 @@ export function LeaveItemRecord(props: LeaveItemRecordProps) {
             <TimetableGrid
                 items={items}
                 hasFab={canWrite}
+                resetKey={resetKey}
                 getKey={(item) => item.id}
                 renderItem={(item, index) => (
                     <EmployeeTimetableItem

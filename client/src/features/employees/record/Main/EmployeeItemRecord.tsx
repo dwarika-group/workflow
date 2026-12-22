@@ -1,5 +1,6 @@
 import { OptionMenu } from 'components';
 import { VirtualizedGrid } from 'layouts';
+import { useLocalPagination } from 'hooks/useLocalPagination';
 import { ConfirmDialog, DialogInstances } from 'components';
 import { EmployeeItem } from 'features/employees/series/Main';
 import type { EmployeeItemRecordProps } from './EmployeeItemRecord.types';
@@ -8,6 +9,7 @@ import { useEmployeeItemRecordViewModel } from './EmployeeItemRecord.viewmodel';
 
 export default function EmployeeItemRecord({
     items,
+    paginationResetKey,
     is_deleted,
     canWrite = true,
     canReadPerformance = true,
@@ -50,6 +52,7 @@ export default function EmployeeItemRecord({
         pendingDeactivateIds,
         pendingReactivateIds,
     );
+    const { visibleItems, hasNextPage, loadMore } = useLocalPagination('EMPLOYEES', items, paginationResetKey);
 
     return (
         <>
@@ -104,7 +107,10 @@ export default function EmployeeItemRecord({
                 }}
             />
             <VirtualizedGrid
-                items={items}
+                key={paginationResetKey}
+                items={visibleItems}
+                hasNextPage={hasNextPage}
+                onLoadMore={loadMore}
                 minItemWidth={EMPLOYEE_ITEM_GRID_MIN}
                 hasFab={!is_deleted && canWrite}
                 getKey={(item) => item.id}

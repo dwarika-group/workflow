@@ -46,7 +46,8 @@
 - Checklist actions refresh from the server when another device has already changed the task.
 
 - Leaderboard rank numbers continue consecutively after ties.
-- Leaderboard scores run from 100 to 1,000, and low-grade days count more, so a single bad day lowers the score sharply.
+- Leaderboard scores run from 1,00,000 to 10,00,000, and low-grade days count more, so a single bad day lowers the score sharply.
+- The leaderboard counts only the last 3 months, and older points are deleted each night.
 - Dialogs close when their card is removed from the list.
 - Open form views update when the blueprint schema changes.
 - Project Forms menus and Chainlists update when Link steps change or blueprints are renamed.

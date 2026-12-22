@@ -130,7 +130,7 @@ export function useBroadcastLayoutViewModel() {
                 });
             })
             .catch((error) => {
-                if (!cancelled) enqueue({ message: failureMessage(error, 'Search request failed') });
+                if (!cancelled) enqueue({ message: failureMessage(error, 'Failed to load search results') });
             });
         return () => {
             cancelled = true;
@@ -343,7 +343,7 @@ export function useBroadcastLayoutViewModel() {
 
         enqueueUndoable(enqueue, {
             message: 'Broadcast will be scheduled',
-            failure: 'Failed to create broadcast',
+            failure: 'Failed to schedule broadcast',
             commit: () =>
                 BroadcastService.create(
                     {

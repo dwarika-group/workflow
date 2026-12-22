@@ -240,7 +240,7 @@ export function usePipelinesRepeating({
         close();
 
         enqueueUndoable(enqueue, {
-            message: 'chaintask will be created',
+            message: 'Repeating chaintask will be created',
             failure: 'Failed to create repeating chaintask',
             commit: () =>
                 RepeatingService.create(
@@ -286,7 +286,7 @@ export function usePipelinesRepeating({
         markPending(id);
 
         enqueueUndoable(enqueue, {
-            message: 'Chaintask will be discontinued',
+            message: 'Repeating chaintask will be discontinued',
             failure: 'Failed to discontinue repeating chaintask',
             commit: () => RepeatingService.discontinue(id),
             revert: () => {

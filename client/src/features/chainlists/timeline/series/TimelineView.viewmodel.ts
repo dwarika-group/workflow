@@ -380,7 +380,7 @@ export function useTimelineViewModel({
                 })
                 .catch((error) => {
                     if (searchRequestRef.current === request)
-                        enqueue({ message: failureMessage(error, 'Search request failed') });
+                        enqueue({ message: failureMessage(error, 'Failed to load search results') });
                 });
         },
         [enqueue, selectedProjectIdRef],
@@ -1159,7 +1159,7 @@ export function useTimelineViewModel({
                 try {
                     place = await getCurrentPlace();
                 } catch (error) {
-                    enqueue({ message: failureMessage(error, 'Failed to get your location') });
+                    enqueue({ message: failureMessage(error, 'Failed to get location') });
                     return;
                 }
             }
@@ -1207,7 +1207,7 @@ export function useTimelineViewModel({
 
             const dismiss = enqueueUndoable(enqueue, {
                 message: 'Step will be updated',
-                failure: 'Failed to resolve step',
+                failure: 'Failed to update step',
                 commit: () =>
                     pendingResolve.cancelled
                         ? Promise.resolve(undefined)

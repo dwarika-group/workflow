@@ -200,7 +200,7 @@ export function useWorkspaceViewModel({
                 })
                 .catch((error) => {
                     if (searchRequest.current === request)
-                        enqueue({ message: failureMessage(error, 'Search request failed') });
+                        enqueue({ message: failureMessage(error, 'Failed to load search results') });
                 })
                 .finally(() => {
                     if (searchArrivals.current === arrivals) searchArrivals.current = null;
@@ -635,7 +635,7 @@ export function useWorkspaceViewModel({
                 try {
                     place = await getCurrentPlace();
                 } catch (error) {
-                    enqueue({ message: failureMessage(error, 'Failed to get your location') });
+                    enqueue({ message: failureMessage(error, 'Failed to get location') });
                     return;
                 }
             }

@@ -186,7 +186,7 @@ export const PipelineService = {
             queueOnOffline: true,
             optimisticIds: [tempId],
         });
-        const result = writeResult(res, 'Failed to add step');
+        const result = writeResult(res, 'Failed to create step');
         if (!result) return result;
         socket.emitLocal('pipelines:step:create', {
             blueprint_id: blueprintId,

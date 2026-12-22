@@ -238,7 +238,7 @@ export function useTimetableLayoutViewModel() {
         pendingWeek.add(String(day));
         enqueueUndoable(enqueue, {
             message: 'Week day will be updated',
-            failure: 'Failed to update week schedule',
+            failure: 'Failed to update week day',
             commit: () => TimetableService.updateWeek(day, status),
             onSuccess: (result) => {
                 if (result === undefined) return;
@@ -361,7 +361,7 @@ export function useTimetableLayoutViewModel() {
 
         enqueueUndoable(enqueue, {
             message: 'Closure will be removed',
-            failure: 'Failed to withdraw closure',
+            failure: 'Failed to remove closure',
             commit: () => TimetableService.withdrawClosure(id),
             revert: () => setClosures((cs) => restoreById(cs, previous, index)),
         });

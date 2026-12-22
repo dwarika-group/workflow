@@ -75,7 +75,7 @@ export default function RichNoteContent({
                 canChange={(next) => serializeNote(next, note.alignment).length <= NOTE_MAX_LENGTH}
                 onTableLimitReached={() => {
                     enqueue({
-                        message: 'A table can have up to 10 rows plus the header, and 5 columns.',
+                        message: 'Table can have up to 10 rows plus header and 5 columns',
                         immediate: true,
                     });
                 }}
@@ -83,7 +83,7 @@ export default function RichNoteContent({
                     if (warned.current) return;
                     warned.current = true;
                     enqueue({
-                        message: 'This note has reached its size limit. Shorten it before adding more content.',
+                        message: 'Note has reached its size limit',
                         immediate: true,
                     });
                 }}

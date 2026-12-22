@@ -99,7 +99,7 @@ const formFieldSchema = z
         path: ['max'],
     })
     .refine((field) => field.type !== 'text' || (field.max ?? 0) <= FORM_TEXT_MAX_CHARS, {
-        message: `Max cannot exceed ${FORM_TEXT_MAX_CHARS} for a text field.`,
+        message: `Text field max is ${FORM_TEXT_MAX_CHARS}.`,
         path: ['max'],
     })
     .refine((field) => !(field.type === 'number' && field.minLength === undefined), {

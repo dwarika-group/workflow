@@ -40,7 +40,8 @@ export function usePipelineSearch<T extends { id: string }>(
                     pagination: next.pagination,
                 }));
             } catch (error) {
-                if (request.current === token) enqueue({ message: failureMessage(error, 'Search request failed') });
+                if (request.current === token)
+                    enqueue({ message: failureMessage(error, 'Failed to load search results') });
             } finally {
                 if (request.current === token) request.current = null;
             }

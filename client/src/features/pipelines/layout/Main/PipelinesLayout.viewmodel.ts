@@ -1392,7 +1392,7 @@ export function usePipelinesLayoutViewModel() {
         const removeTemp = () => updateBlueprintSteps(blueprintId, (steps) => steps.filter((s) => s.id !== tempId));
         enqueueUndoable(enqueue, {
             message: 'Step will be created',
-            failure: 'Failed to add step',
+            failure: 'Failed to create step',
             commit: () => PipelineService.addStep(blueprintId, body, tempId),
             onSuccess: (step) => {
                 if (step === undefined) return;
@@ -1552,7 +1552,7 @@ export function usePipelinesLayoutViewModel() {
         const removeTemp = () => updateBlueprintSteps(blueprintId, (steps) => steps.filter((s) => s.id !== tempId));
         enqueueUndoable(enqueue, {
             message: 'Step will be created',
-            failure: 'Failed to add step',
+            failure: 'Failed to create step',
             commit: () => PipelineService.addStep(blueprintId, body, tempId),
             onSuccess: (step) => {
                 if (step === undefined) return;

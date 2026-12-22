@@ -14,7 +14,7 @@ scope.onmessage = ({ data }) => {
     } catch (error) {
         scope.postMessage({
             id: data.id,
-            error: error instanceof Error ? error.message : 'Markdown processing failed',
+            error: error instanceof Error ? error.message : 'Failed to process markdown',
         });
     }
 };

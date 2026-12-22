@@ -86,7 +86,7 @@ export function useNoteDrawerViewModel(draft: ReturnType<typeof createNoteDraft>
             draft.setConfirm(({ send, revert, reopen, leave }) =>
                 enqueueUndoable(enqueue, {
                     message: 'Note will be updated',
-                    failure: 'Failed to save note',
+                    failure: 'Failed to update note',
                     global: true,
                     replaceKey: 'note',
                     onLeave: leave,

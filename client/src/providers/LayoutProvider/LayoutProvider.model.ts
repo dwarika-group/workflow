@@ -28,6 +28,7 @@ export const BOTTOM_NAV_PADDING_MOBILE = 16;
 export const NAVIGATION_SAFE_AREA_INSET = 'var(--navigation-safe-area-inset, 0px)';
 export const EXTRA_MOBILE_NAVIGATION_INSET = `max(0px, ${NAVIGATION_SAFE_AREA_INSET} - ${BOTTOM_NAV_PADDING_MOBILE}px)`;
 export const MOBILE_TOAST_HEIGHT = 64;
+export const APP_SPACING_PX = APP_SPACING.sm * 8;
 export const FAB_GAP = APP_SPACING.sm * 8;
 export const FAB_GAP_MOBILE = APP_SPACING.xs * 8;
 export const DESKTOP_TOAST_HEIGHT = MOBILE_TOAST_HEIGHT - FAB_GAP_MOBILE + FAB_GAP;

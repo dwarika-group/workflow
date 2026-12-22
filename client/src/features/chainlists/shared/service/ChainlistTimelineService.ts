@@ -134,7 +134,7 @@ export const ChainlistTimelineService = {
         const res = await api.get<WorkspaceListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.workspaceSearchTasks)}?${workspaceSearchQuery(q, order)}`,
         );
-        if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
         return res.data;
     },
 
@@ -146,7 +146,7 @@ export const ChainlistTimelineService = {
         const res = await api.get<WorkspaceListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.workspaceSearchMoreTasks)}?${workspaceSearchQuery(q, order, page)}`,
         );
-        if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
         return res.data;
     },
 
@@ -173,6 +173,6 @@ export const ChainlistTimelineService = {
             queueOnOffline: true,
             optimisticIds: [rowId],
         });
-        return writeResult(res, 'Failed to remove row') === undefined ? undefined : null;
+        return writeResult(res, 'Failed to remove entry') === undefined ? undefined : null;
     },
 };

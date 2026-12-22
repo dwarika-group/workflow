@@ -57,7 +57,7 @@ export const updateRepeatingRemarks = async (id: string, employeeId: string, rem
         await lockChecklistDoer(tx, employeeId);
         const rule = await findBlueprintForMutation(id, tx);
         if (!rule) throw err('Repeating blueprint no longer exists.', 404);
-        if (rule.doer_id !== employeeId) throw err('Only the doer can update recurring task remarks.', 403);
+        if (rule.doer_id !== employeeId) throw err('Only the doer can edit remarks.', 403);
         return updateBlueprintRemarks(id, remarks, tx);
     });
 

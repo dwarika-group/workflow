@@ -67,7 +67,7 @@ export function useChecklistSearch({
             })
             .catch((error) => {
                 if (activeSearch.current === request)
-                    enqueue({ message: failureMessage(error, 'Search request failed') });
+                    enqueue({ message: failureMessage(error, 'Failed to load search results') });
             });
     };
 

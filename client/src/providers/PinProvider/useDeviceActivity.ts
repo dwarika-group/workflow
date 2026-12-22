@@ -95,8 +95,7 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
                         lastActivity.current = undoAt;
                         persist();
                         evaluate(undoAt);
-                        const reportFailure = () =>
-                            enqueue({ message: 'Could not record the lock Undo.', immediate: true });
+                        const reportFailure = () => enqueue({ message: 'Failed to record lock undo', immediate: true });
                         if (socket.connected) {
                             void socket
                                 .timeout(5_000)

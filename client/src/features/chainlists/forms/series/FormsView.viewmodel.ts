@@ -83,7 +83,9 @@ export function useFormsViewModel(active: boolean, order: SearchFilters['order']
     const requestFailed = useCallback(
         (error: unknown, token: symbol) => {
             if (request.current === token)
-                enqueue({ message: failureMessage(error, query ? 'Search request failed' : 'Failed to load forms') });
+                enqueue({
+                    message: failureMessage(error, query ? 'Failed to load search results' : 'Failed to load forms'),
+                });
         },
         [enqueue, query],
     );

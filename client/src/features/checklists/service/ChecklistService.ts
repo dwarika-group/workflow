@@ -163,7 +163,7 @@ export const ChecklistService = {
             tasks: WithoutKind<TaskItemData>[];
             pagination: PaginationMeta;
         }>(`${endpointPath(ApiEndpoint.checklist.search, { type })}?${params}`);
-        if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
         return {
             tasks: res.data.tasks.map((t) => ({ ...t, kind: type })) as TaskItemData[],
             pagination: res.data.pagination,

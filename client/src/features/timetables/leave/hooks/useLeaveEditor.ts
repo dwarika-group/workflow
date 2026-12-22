@@ -162,7 +162,7 @@ export function useLeaveEditor() {
 
         enqueueUndoable(enqueue, {
             message: 'Leave will be removed',
-            failure: 'Failed to withdraw leave',
+            failure: 'Failed to remove leave',
             commit: () => TimetableService.withdrawLeave(id),
             revert: () => setLeaves((ls) => restoreById(ls, previous, index)),
         });

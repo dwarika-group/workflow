@@ -397,7 +397,7 @@ export function useEmployeeDialogViewModel({
         e.target.value = '';
         if (!file) return;
         if (file.size > 10 * 1024 * 1024) {
-            enqueue({ message: 'Photo must be 10 MB or smaller.' });
+            enqueue({ message: 'Photo must be 10 MB or smaller' });
             return;
         }
 
@@ -674,25 +674,25 @@ export function useEmployeeDialogViewModel({
         );
         if (recordsIncomplete(prunedRecords) || recordHasPendingFileButBlank) {
             setActiveTab('records');
-            enqueue({ message: 'Fill in all record fields.', immediate: true });
+            enqueue({ message: 'Record fields are incomplete', immediate: true });
             return;
         }
 
         if (accountsIncomplete(prunedAccounts)) {
             setActiveTab('account');
-            enqueue({ message: 'Fill in all bank fields.', immediate: true });
+            enqueue({ message: 'Bank fields are incomplete', immediate: true });
             return;
         }
 
         if (membersIncomplete(prunedMembers)) {
             setActiveTab('members');
-            enqueue({ message: 'Fill in all family fields.', immediate: true });
+            enqueue({ message: 'Family fields are incomplete', immediate: true });
             return;
         }
 
         if (addressesIncomplete(prunedAddresses)) {
             setActiveTab('address');
-            enqueue({ message: 'Fill in all address fields.', immediate: true });
+            enqueue({ message: 'Address fields are incomplete', immediate: true });
             return;
         }
 

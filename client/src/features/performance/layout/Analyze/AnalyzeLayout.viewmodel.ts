@@ -537,7 +537,7 @@ export function useAnalyzeLayoutViewModel() {
         close();
         enqueueUndoable(enqueue, {
             message: `${items.length === 1 ? 'Discredit' : 'Discredits'} will be created`,
-            failure: 'Failed to add discredits',
+            failure: 'Failed to create discredits',
             commit: temps.commit,
             onSuccess: temps.apply,
             revert: temps.drop,
@@ -686,7 +686,7 @@ export function useAnalyzeLayoutViewModel() {
                 }));
             } catch (error) {
                 if (activeDiscreditSearchRef.current === request)
-                    enqueue({ message: failureMessage(error, 'Search request failed') });
+                    enqueue({ message: failureMessage(error, 'Failed to load search results') });
             } finally {
                 loadMoreRef.current.delete(key);
             }

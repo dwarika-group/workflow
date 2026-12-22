@@ -1052,7 +1052,8 @@ class OperationQueueManager {
                         hadFailure = true;
                         break;
                     }
-                    if (!this.reconcile(op, result) && !result.success) throwOnFailure(result, 'Operation failed');
+                    if (!this.reconcile(op, result) && !result.success)
+                        throwOnFailure(result, 'Failed to sync changes');
                     await deleteRecords(employeeId, QUEUE_STORE, [op.id]);
                     this.notifyChanged();
                 } catch (err) {
@@ -1111,7 +1112,7 @@ class OperationQueueManager {
             await this.add(op);
             return;
         }
-        throwOnFailure(res, 'Operation failed');
+        throwOnFailure(res, 'Failed to sync changes');
     }
 }
 

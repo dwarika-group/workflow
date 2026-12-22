@@ -452,7 +452,7 @@ export function useChecklistLayoutViewModel() {
                 const kind = createdTaskKind(task);
                 if (kind) {
                     void refreshAssignedTask(kind, task.id).catch((error) =>
-                        enqueue({ message: failureMessage(error, 'Failed to update checklist search') }),
+                        enqueue({ message: failureMessage(error, 'Failed to refresh tasks') }),
                     );
                 }
                 placeCreatedTask(task);
@@ -564,7 +564,7 @@ export function useChecklistLayoutViewModel() {
                 });
                 if (task.doer_id !== userRef.current?.id) return;
                 void refreshAssignedTask('unplanned', task.id).catch((error) =>
-                    enqueue({ message: failureMessage(error, 'Failed to update checklist search') }),
+                    enqueue({ message: failureMessage(error, 'Failed to refresh tasks') }),
                 );
                 if (!fetchedRef.current.unplanned) return;
                 const unplannedTask: UnplannedTaskData = {

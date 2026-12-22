@@ -38,7 +38,7 @@ export const BroadcastService = {
             queueOnOffline: true,
             optimisticIds,
         });
-        return writeResult(res, 'Failed to create broadcast');
+        return writeResult(res, 'Failed to schedule broadcast');
     },
 
     async searchBroadcasts({
@@ -55,7 +55,7 @@ export const BroadcastService = {
         const res = await apiCall<BroadcastListPage>(ApiEndpoint.broadcast.search, {
             query: { q, page: String(page), tab, order },
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
         return res.data;
     },
 

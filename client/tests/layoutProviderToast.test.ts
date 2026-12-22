@@ -29,7 +29,11 @@ vi.mock('providers/ToastProvider/ToastProvider.viewmodel', () => ({
 }));
 vi.mock('providers/ToastProvider/ToastStack', () => ({ ToastStack: () => null }));
 vi.mock('providers/LayoutProvider/AppBarLayout', () => ({ default: () => null }));
-vi.mock('providers/LayoutProvider/LayoutProvider.model', () => ({ APPBAR_HEIGHT: 64, APPBAR_HEIGHT_MOBILE: 56 }));
+vi.mock('providers/LayoutProvider/LayoutProvider.model', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('providers/LayoutProvider/LayoutProvider.model')>()),
+    APPBAR_HEIGHT: 64,
+    APPBAR_HEIGHT_MOBILE: 56,
+}));
 vi.mock('providers/LayoutProvider/LayoutProvider.viewmodel', () => ({
     useSearchViewModel: () => ({}),
     useResponsiveDrawers: () => {},

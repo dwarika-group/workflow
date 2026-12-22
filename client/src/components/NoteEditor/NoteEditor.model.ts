@@ -7,6 +7,7 @@ import { isHistoryTransaction } from '@tiptap/pm/history';
 import { canJoin, Mapping } from '@tiptap/pm/transform';
 import type { MapResult } from '@tiptap/pm/transform';
 import { CellSelection, isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
+import { PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import { NOTE_MAX_LENGTH, type NoteAlignment } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
 
@@ -491,7 +492,7 @@ export const noteEditorSx = {
         },
         '& a': { color: 'primary.main', textDecoration: 'underline' },
         '& a[data-underline="false"]': { textDecoration: 'none' },
-        '& img': { maxWidth: '100%', height: 'auto' },
+        '& img': { maxWidth: '100%', height: 'auto', ...PROTECTED_IMAGE_STYLE },
         '& mark': { bgcolor: 'primary.main', color: 'primary.contrastText', px: 0.25, borderRadius: '2px' },
         '& .tableWrapper': {
             direction: 'ltr',

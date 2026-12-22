@@ -4,6 +4,7 @@ import { Box, CircularProgress, Stack, Typography } from '@mui/material';
 import { ContentDialog, FieldValidity } from 'components';
 import { APP_SPACING } from 'config/theme';
 import { CENTERED_PHOTO, cropAvatar, getPhotoCrop, movePhoto, zoomPhotoAt } from './AvatarCropDialog.model';
+import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import type { PhotoPosition, PhotoSize } from './AvatarCropDialog.model';
 
 interface AvatarCropDialogProps {
@@ -193,13 +194,14 @@ export function AvatarCropDialog({ file, onCancel, onConfirm }: AvatarCropDialog
                             alt=""
                             ref={imageRef}
                             src={url}
-                            draggable={false}
+                            {...PROTECTED_IMAGE_PROPS}
                             onLoad={(event) => {
                                 const { naturalWidth, naturalHeight } = event.currentTarget;
                                 setPhoto({ width: naturalWidth, height: naturalHeight });
                             }}
                             onError={() => setError('Could not open this photo.')}
                             sx={{
+                                ...PROTECTED_IMAGE_STYLE,
                                 position: 'absolute',
                                 visibility: crop ? 'visible' : 'hidden',
                                 pointerEvents: 'none',

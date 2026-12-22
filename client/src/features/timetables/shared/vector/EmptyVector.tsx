@@ -1,4 +1,5 @@
 import { useTheme } from '@mui/material/styles';
+import { PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 
 export default function EmptyVector() {
     const primary = useTheme().palette.primary.main;
@@ -9,6 +10,7 @@ export default function EmptyVector() {
             viewBox="0 0 763.631 800"
             preserveAspectRatio="xMidYMid meet"
             role="img"
+            style={PROTECTED_IMAGE_STYLE}
         >
             <g transform="translate(-776.776 -233)">
                 <path

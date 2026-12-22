@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Avatar, Badge, Tooltip } from '@mui/material';
 import type { AvatarProps } from '@mui/material';
 import { useEmployeePresenceDetails } from 'providers/EmployeeProvider';
+import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 
 export interface EmployeeAvatarProps extends AvatarProps {
     employeeId: string | undefined;
@@ -9,7 +10,7 @@ export interface EmployeeAvatarProps extends AvatarProps {
 
 const PRESENCE_COLORS = { online: 'success.main', idle: 'warning.main', offline: 'offline.main' } as const;
 
-export const EmployeeAvatar = memo(function EmployeeAvatar({ employeeId, ...props }: EmployeeAvatarProps) {
+export const EmployeeAvatar = memo(function EmployeeAvatar({ employeeId, slotProps, ...props }: EmployeeAvatarProps) {
     const { status: presence, label } = useEmployeePresenceDetails(employeeId);
 
     return (
@@ -34,7 +35,14 @@ export const EmployeeAvatar = memo(function EmployeeAvatar({ employeeId, ...prop
                     },
                 }}
             >
-                <Avatar {...props} />
+                <Avatar
+                    {...PROTECTED_IMAGE_PROPS}
+                    {...props}
+                    slotProps={{
+                        ...slotProps,
+                        img: { ...PROTECTED_IMAGE_PROPS, style: PROTECTED_IMAGE_STYLE, ...slotProps?.img },
+                    }}
+                />
             </Badge>
         </Tooltip>
     );

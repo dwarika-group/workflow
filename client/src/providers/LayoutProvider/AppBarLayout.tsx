@@ -21,6 +21,7 @@ import {
 import { useAppBarLayoutViewModel } from './AppBarLayout.viewmodel';
 import { SEARCH_MAX_CHARS } from './queryStore';
 import { ORG_NAME, ORG_TYPE } from 'config/env';
+import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import { SORT_ORDER_LABEL, flipSortOrder, isReversedOrder } from 'utils/sortOrder';
 
 const Search = styled('div')(({ theme }) => ({
@@ -219,7 +220,12 @@ export default function AppBarLayout() {
                     </TooltipButton>
                     {isDesktop && (
                         <>
-                            <Avatar src="/favicon.svg" sx={{ ...avatarSx, bgcolor: 'transparent', flexShrink: 0 }} />
+                            <Avatar
+                                src="/favicon.svg"
+                                {...PROTECTED_IMAGE_PROPS}
+                                slotProps={{ img: { ...PROTECTED_IMAGE_PROPS, style: PROTECTED_IMAGE_STYLE } }}
+                                sx={{ ...avatarSx, bgcolor: 'transparent', flexShrink: 0 }}
+                            />
                             <Box sx={{ minWidth: 0, ml: 0.5 }}>
                                 <Typography variant="body1" noWrap>
                                     {shortenAppBarTitle(ORG_NAME)}

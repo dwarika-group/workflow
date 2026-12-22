@@ -1,5 +1,6 @@
 import { Box, CircularProgress } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
+import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import { TooltipButton, OverlayIcon } from 'components';
 
 export function FileThumb({
@@ -30,7 +31,8 @@ export function FileThumb({
                         component="img"
                         src={previewUrl}
                         alt=""
-                        sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        {...PROTECTED_IMAGE_PROPS}
+                        sx={{ width: '100%', height: '100%', objectFit: 'cover', ...PROTECTED_IMAGE_STYLE }}
                     />
                 ) : (
                     <CircularProgress size={20} />

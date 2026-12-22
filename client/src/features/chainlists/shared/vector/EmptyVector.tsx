@@ -1,4 +1,5 @@
 import { useTheme } from '@mui/material/styles';
+import { PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 
 export default function EmptyVector() {
     const primary = useTheme().palette.primary.main;
@@ -8,6 +9,7 @@ export default function EmptyVector() {
             viewBox="0 0 561.54772 636.42312"
             xmlnsXlink="http://www.w3.org/1999/xlink"
             role="img"
+            style={PROTECTED_IMAGE_STYLE}
         >
             <path
                 d="M592.15781,398.761h81.43311a1,1,0,0,0,0-2H592.15781a1,1,0,0,0,0,2Z"

@@ -1,5 +1,6 @@
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { ID_CARD } from './EmployeeDialog.model';
+import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import type { useEmployeeIdCard } from './useEmployeeIdCard';
 
 export function EmployeeDialogIdCardTab({ card }: { card: ReturnType<typeof useEmployeeIdCard> }) {
@@ -22,18 +23,8 @@ export function EmployeeDialogIdCardTab({ card }: { card: ReturnType<typeof useE
                     alt={card.alt}
                     width={ID_CARD.BG_W}
                     height={ID_CARD.BG_H}
-                    draggable={false}
-                    onDragStart={(event) => event.preventDefault()}
-                    onContextMenu={(event) => event.preventDefault()}
-                    sx={{
-                        display: 'block',
-                        width: '100%',
-                        height: 'auto',
-                        userSelect: 'none',
-                        WebkitUserSelect: 'none',
-                        WebkitUserDrag: 'none',
-                        WebkitTouchCallout: 'none',
-                    }}
+                    {...PROTECTED_IMAGE_PROPS}
+                    sx={{ display: 'block', width: '100%', height: 'auto', ...PROTECTED_IMAGE_STYLE }}
                 />
             ) : card === null ? (
                 <Typography color="error" role="alert">

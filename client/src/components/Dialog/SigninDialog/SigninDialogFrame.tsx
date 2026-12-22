@@ -3,6 +3,7 @@ import { Avatar, Box, Dialog, DialogContent, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { hiddenDialogSx } from 'components/Dialog/stack';
 import { DIALOG_WIDTH, BACKDROP_PHOTOS, backdropAnimation } from './SigninDialog.model';
+import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import { ORG_NAME, ORG_TYPE } from 'config/env';
 
 export function SigninDialogFrame({
@@ -76,6 +77,7 @@ export function SigninDialogFrame({
                             sx={{
                                 position: 'absolute',
                                 inset: 0,
+                                ...PROTECTED_IMAGE_STYLE,
                                 backgroundImage: `url(${url})`,
                                 backgroundSize: 'cover',
                                 backgroundPosition: 'center',
@@ -87,6 +89,8 @@ export function SigninDialogFrame({
                     ))}
                     <Avatar
                         src="/favicon.svg"
+                        {...PROTECTED_IMAGE_PROPS}
+                        slotProps={{ img: { ...PROTECTED_IMAGE_PROPS, style: PROTECTED_IMAGE_STYLE } }}
                         sx={{
                             width: 56,
                             height: 56,

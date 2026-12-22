@@ -5,6 +5,7 @@ import type { DeviceDialogProps } from './DeviceDialog.types';
 import { DEVICE_NAME_MAX, DEVICE_NAME_MIN } from '@shared/device-limits';
 import { useDeviceDialogViewModel } from './DeviceDialog.viewmodel';
 import { DEVICE_REPAIR_WARNING, DEVICE_SETUP_STEPS } from './DeviceDialog.model';
+import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import { APP_SPACING } from 'config/theme';
 
 export default function DeviceDialog(props: DeviceDialogProps) {
@@ -89,12 +90,14 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                 component="img"
                                 src={qrCodeSrc}
                                 alt="Device QR code"
+                                {...PROTECTED_IMAGE_PROPS}
                                 sx={{
                                     width: 112,
                                     height: 112,
                                     flexShrink: 0,
                                     bgcolor: 'common.white',
                                     borderRadius: 1,
+                                    ...PROTECTED_IMAGE_STYLE,
                                 }}
                             />
                         ) : (

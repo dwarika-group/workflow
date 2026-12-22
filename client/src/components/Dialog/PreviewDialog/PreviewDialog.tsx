@@ -18,6 +18,7 @@ import type { ResolvedPreviewFile, PreviewLocation } from 'providers/PreviewProv
 import { PDF_TARGET_HEIGHT, MAP_ZOOM, PAGE_ARROW_SX, previewFileKey } from './PreviewDialog.model';
 import { usePreviewDialogViewModel } from './PreviewDialog.viewmodel';
 import type { PreviewDialogProps } from './PreviewDialog.types';
+import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import { APP_SPACING } from 'config/theme';
 
 function PreviewError({ file }: { file: ResolvedPreviewFile }) {
@@ -55,7 +56,9 @@ function PreviewImage({ file }: { file: ResolvedPreviewFile }) {
             src={file.src}
             alt={file.label ?? ''}
             onError={() => setBroken(true)}
+            {...PROTECTED_IMAGE_PROPS}
             sx={{
+                ...PROTECTED_IMAGE_STYLE,
                 display: 'block',
                 height: '100%',
                 width: 'auto',

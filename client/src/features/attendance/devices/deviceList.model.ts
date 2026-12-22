@@ -8,8 +8,7 @@ export const sortDevicesByName = (devices: AttendanceDevice[]): AttendanceDevice
 export const withCreatedDevice = (list: AttendanceDevice[], created: AttendanceDevice): AttendanceDevice[] => {
     if (list.some((d) => d.id === created.id)) return list;
     const twin = list.findIndex(
-        (d) =>
-            isTempDeviceId(d.id) && d.serial_number === created.serial_number && d.mac_address === created.mac_address,
+        (d) => isTempDeviceId(d.id) && d.name === created.name && d.timezone === created.timezone,
     );
     return twin === -1 ? [...list, created] : list.map((d, i) => (i === twin ? created : d));
 };

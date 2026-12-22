@@ -74,7 +74,6 @@ export const listAttendance = async (
     return {
         device: {
             id: deviceInfo.id,
-            mac_address: deviceInfo.mac_address,
             records: deviceRecords.map(shapeAttendance),
             summary: devices.find((d) => d.id === device_id)?.summary ?? null,
         },

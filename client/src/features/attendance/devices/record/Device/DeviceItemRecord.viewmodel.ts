@@ -7,10 +7,6 @@ import { DEVICE_MENU } from './DeviceItemRecord.model';
 export function useDeviceItemRecordViewModel(
     items: AttendanceDevice[],
     onEdit: (id: string) => Promise<void>,
-    onEmployees: (id: string) => Promise<void>,
-    onRepair: (id: string) => Promise<void>,
-    onDebug: (id: string) => Promise<void>,
-    onRestore: (id: string) => Promise<void>,
     onRemove: (id: string) => Promise<void>,
     pendingIds?: Set<string>,
 ) {
@@ -35,11 +31,7 @@ export function useDeviceItemRecordViewModel(
         }
 
         const actions: Record<string, ((id: string) => Promise<void>) | undefined> = {
-            employees: onEmployees,
             edit: onEdit,
-            repair: onRepair,
-            debug: onDebug,
-            restore: onRestore,
             remove: onRemove,
         };
         try {

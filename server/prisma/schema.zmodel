@@ -1027,10 +1027,6 @@ model AttendanceDevice {
     id String @id @default(cuid())
     name String @db.VarChar(100)
     timezone String @db.VarChar(50)
-    serial_number String @unique @db.VarChar(50)
-    mac_address String @unique @db.VarChar(25)
-    wifi_ssid String @db.VarChar(100)
-    wifi_password String @db.VarChar(300)
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
     attendances Attendance[]

@@ -9,10 +9,9 @@ import { AttendanceItemRecord } from 'features/attendance/records/record';
 import { DeviceItemRecord } from 'features/attendance/devices/record/Device';
 import { getResponsiveGridColumns } from 'layouts/grid.model';
 import { PageLayout } from 'layouts/PageLayout';
-import { AttendanceAveragesCard, ConfirmDialog, ContentDialog, DialogInstances } from 'components';
+import { AttendanceAveragesCard, ConfirmDialog, DialogInstances } from 'components';
 import { FilterDialog } from 'features/attendance/records/dialog/Filter';
 import { DeviceDialog } from 'features/attendance/devices/dialog/Device';
-import { DeviceEmployeesDialog } from 'features/attendance/devices/dialog/DeviceEmployees';
 import { LeaveItemRecord } from 'features/timetables/leave/record';
 import { LeaveDialog } from 'features/timetables/leave/dialog';
 import { useAttendanceLayoutViewModel } from './AttendanceLayout.viewmodel';
@@ -43,26 +42,10 @@ export default function AttendanceLayout() {
         handleDevicePending,
         pendingDeviceIds,
         handleRemoveDevice,
-        handleRepairDevice,
-        handleDebugDevice,
-        handleCloseLogDialog,
-        handleDeviceEmployees,
-        handleRestoreDevice,
         dialogDeviceIds,
         removeConfirmOpen,
         handleCancelRemove,
         handleConfirmRemove,
-        repairConfirmOpen,
-        handleCancelRepair,
-        handleConfirmRepair,
-        restoreConfirmOpen,
-        handleCancelRestore,
-        handleConfirmRestore,
-        logDialogOpen,
-        logDialogTitle,
-        logContent,
-        logDone,
-        logEndRef,
         leaveDialog,
         leaveDialogDataOf,
         openCreateLeave,
@@ -75,16 +58,10 @@ export default function AttendanceLayout() {
         handleRemoveLeave,
         pendingLeaveAddIds,
         filteredLeaves,
-        employeesDialogOpen,
-        setEmployeesDialogOpen,
-        cachedBleDevice,
-        preloadedEmployeeIds,
-        setPreloadedEmployeeIds,
         deviceDialogOpen,
         setDeviceDialogOpen,
         deviceDialogMode,
         deviceDialogTarget,
-        pendingBleDevice,
         deviceDialogCreateData,
         deviceServerErrors,
         onDeviceSaveFailure,
@@ -126,60 +103,6 @@ export default function AttendanceLayout() {
                         onCancel={handleCancelRemove}
                         onConfirm={handleConfirmRemove}
                     />
-                    <ConfirmDialog
-                        isOpen={repairConfirmOpen}
-                        itemPresent={hasDialogItem(displayDevices, dialogDeviceIds.repair)}
-                        description="Do you really want to repair this device?"
-                        onCancel={handleCancelRepair}
-                        onConfirm={handleConfirmRepair}
-                    />
-                    <ConfirmDialog
-                        isOpen={restoreConfirmOpen}
-                        itemPresent={hasDialogItem(displayDevices, dialogDeviceIds.restore)}
-                        description="Do you really want to restore this device?"
-                        onCancel={handleCancelRestore}
-                        onConfirm={handleConfirmRestore}
-                    />
-                    <DialogItemScope present={hasDialogItem(displayDevices, dialogDeviceIds.log)}>
-                        <ContentDialog
-                            isOpen={logDialogOpen}
-                            title={logDialogTitle}
-                            onCancel={handleCloseLogDialog}
-                            cancelDisabled={!logDone}
-                        >
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    height: 280,
-                                    border: 1,
-                                    borderColor: 'divider',
-                                    borderRadius: 1,
-                                    overflow: 'hidden',
-                                }}
-                            >
-                                <Box
-                                    sx={{
-                                        fontFamily: '"Courier New", Courier, monospace',
-                                        fontSize: '0.7rem',
-                                        fontWeight: 600,
-                                        lineHeight: 1.7,
-                                        flex: 1,
-                                        p: 2,
-                                        overflowY: 'auto',
-                                        overflowX: 'hidden',
-                                        whiteSpace: 'pre-wrap',
-                                        overflowWrap: 'anywhere',
-                                    }}
-                                >
-                                    {logContent.map((line, i) => (
-                                        <div key={i}>{line}</div>
-                                    ))}
-                                    <div ref={logEndRef} />
-                                </Box>
-                            </Box>
-                        </ContentDialog>
-                    </DialogItemScope>
                     <DialogInstances of={filterDialog}>
                         {(_, { isOpen, close }) => (
                             <FilterDialog
@@ -219,17 +142,6 @@ export default function AttendanceLayout() {
                             </DialogItemScope>
                         )}
                     </DialogInstances>
-                    <DialogItemScope present={hasDialogItem(displayDevices, dialogDeviceIds.employees)}>
-                        <DeviceEmployeesDialog
-                            isOpen={hasWriteAccess && employeesDialogOpen}
-                            bleDevice={cachedBleDevice}
-                            initialEmployeeIds={preloadedEmployeeIds ?? undefined}
-                            onClose={() => {
-                                setEmployeesDialogOpen(false);
-                                setPreloadedEmployeeIds(null);
-                            }}
-                        />
-                    </DialogItemScope>
                     <DialogItemScope
                         present={
                             deviceDialogMode !== 'edit' ||
@@ -240,7 +152,6 @@ export default function AttendanceLayout() {
                             isOpen={hasWriteAccess && deviceDialogOpen}
                             mode={deviceDialogMode}
                             initialData={deviceDialogTarget}
-                            initialDevice={pendingBleDevice}
                             initialCreateData={deviceDialogCreateData}
                             serverFieldErrors={deviceServerErrors}
                             onSave={handleDeviceSave}
@@ -312,10 +223,6 @@ export default function AttendanceLayout() {
                     hasFab={hasAttendance && managedDevices.length < 100}
                     pendingIds={pendingDeviceIds}
                     onEdit={handleEditDevice}
-                    onEmployees={handleDeviceEmployees}
-                    onRepair={handleRepairDevice}
-                    onDebug={handleDebugDevice}
-                    onRestore={handleRestoreDevice}
                     onRemove={handleRemoveDevice}
                 />
             )}

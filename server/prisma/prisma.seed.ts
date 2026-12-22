@@ -7,11 +7,7 @@ import { PrismaClient, Prisma, type Nationality } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { MODULES, EMPLOYEE_SETTING_TYPE } from '../src/util/types.util';
-import {
-    SYSTEM_DEVICE_ID,
-    SYSTEM_DEVICE_MAC,
-    SYSTEM_DEVICE_SERIAL,
-} from '../src/modules/attendance/devices/devices.constants';
+import { SYSTEM_DEVICE_ID } from '../src/modules/attendance/devices/devices.constants';
 
 const { DB_URL } = require('./prisma.config') as { DB_URL: string };
 
@@ -412,17 +408,9 @@ async function seedHolidays(): Promise<void> {
 
 async function seedSystemDevice(timezone: string): Promise<void> {
     const device = await prisma.attendanceDevice.upsert({
-        where: { mac_address: SYSTEM_DEVICE_MAC },
+        where: { id: SYSTEM_DEVICE_ID },
         update: {},
-        create: {
-            id: SYSTEM_DEVICE_ID,
-            name: 'System',
-            timezone,
-            serial_number: SYSTEM_DEVICE_SERIAL,
-            mac_address: SYSTEM_DEVICE_MAC,
-            wifi_ssid: '',
-            wifi_password: '',
-        },
+        create: { id: SYSTEM_DEVICE_ID, name: 'System', timezone },
     });
     console.log(`[Seed] System device upserted: ${device.id}`);
 }

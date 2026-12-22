@@ -33,10 +33,6 @@ export interface AttendanceMonth {
 export interface AttendanceDevice {
     id: string;
     name: string;
-    serial_number: string;
-    mac_address: string;
-    wifi_ssid: string;
-    wifi_password: string;
     timezone: string;
     created_at?: string;
 }
@@ -45,19 +41,10 @@ export type AttendanceDeviceOption = Pick<AttendanceDevice, 'id' | 'name' | 'tim
 
 export interface DeviceFormData {
     name: string;
-    serial_number: string;
-    mac_address: string;
-    wifi_ssid: string;
-    wifi_password: string;
     timezone: string;
 }
 
-export interface DeviceUpdateData {
-    name: string;
-    wifi_ssid: string;
-    wifi_password: string;
-    timezone: string;
-}
+export type DeviceUpdateData = DeviceFormData;
 
 export const isTempDeviceId = (id: string) => id.startsWith('temp_device_');
 

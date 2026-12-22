@@ -25,5 +25,5 @@ export const LIST_SELECT = {
 
 export const LIST_SELECT_WITH_DEVICE = {
     ...LIST_SELECT,
-    device: { select: { id: true, name: true, mac_address: true } },
+    device: { select: { id: true, name: true } },
 };

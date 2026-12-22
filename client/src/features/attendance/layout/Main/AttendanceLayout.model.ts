@@ -7,31 +7,11 @@ import type { AttendanceDayRow } from 'features/attendance/shared/service/Attend
 import type { AttendanceDisplayRow } from 'features/attendance/records/series/AttendanceItem.types';
 import { PUNCH_COLS, getSpecialTooltip } from 'features/attendance/records/series/AttendanceItem.model';
 
-export const BMP_URLS = import.meta.glob('../../shared/assets/bmp/*.bmp', {
-    query: '?url',
-    import: 'default',
-    eager: true,
-}) as Record<string, string>;
-
-export const CHUNK_SIZE = 300;
-
-export const LOG_LINES_MAX = 1000;
-
-export const appendLogLine = (lines: string[], line: string): string[] => {
-    const next = [...lines, line];
-    return next.length > LOG_LINES_MAX ? next.slice(next.length - LOG_LINES_MAX) : next;
-};
-
 export const TABS = [
     { id: 'RECORDS', label: 'Records', icon: DatasetIcon },
     { id: 'LEAVES', label: 'Leaves', icon: FlightIcon },
     { id: 'DEVICES', requiresWrite: true, label: 'Devices', icon: RouterIcon },
 ] as const;
-
-export async function waitOutMinDuration(startedAt: number, minMs: number): Promise<void> {
-    const remaining = minMs - (Date.now() - startedAt);
-    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
-}
 
 export function buildDisplayRows(
     rows: AttendanceDayRow[],

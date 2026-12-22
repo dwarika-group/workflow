@@ -17,7 +17,7 @@ export const findAttendanceInRange = (employeeId: string, start: Date, end: Date
 
 const SUMMARY_ROWS_SELECT = {
     checked_at: true,
-    device: { select: { id: true, name: true, mac_address: true } },
+    device: { select: { id: true, name: true } },
 };
 
 export type SummaryRow = Prisma.AttendanceGetPayload<{ select: typeof SUMMARY_ROWS_SELECT }>;

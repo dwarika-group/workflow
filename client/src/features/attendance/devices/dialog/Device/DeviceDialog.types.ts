@@ -4,7 +4,6 @@ export interface DeviceDialogProps {
     isOpen: boolean;
     mode: 'create' | 'edit' | 'view';
     initialData?: AttendanceDevice | null;
-    initialDevice?: BluetoothDevice | null;
     initialCreateData?: DeviceInitialForm | null;
     serverFieldErrors?: Record<string, string[]>;
     onSave?: (device: AttendanceDevice, replacingId?: string) => void;
@@ -17,8 +16,6 @@ export interface DeviceDialogProps {
 
 export interface DeviceInitialForm {
     deviceName: string;
-    wifiSsid: string;
-    wifiPassword: string;
     country_code: string;
 }
 

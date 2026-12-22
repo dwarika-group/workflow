@@ -384,14 +384,7 @@ export function useAttendanceLayoutViewModel() {
         () =>
             tab === 'DEVICES' && query.trim()
                 ? managedDevices.filter((d) =>
-                      matchesSearch(
-                          deviceKeywords,
-                          d.name,
-                          d.mac_address,
-                          d.serial_number,
-                          findCountryForTimezone(d.timezone)?.name,
-                          d.wifi_ssid,
-                      ),
+                      matchesSearch(deviceKeywords, d.name, findCountryForTimezone(d.timezone)?.name),
                   )
                 : managedDevices,
         [tab, query, deviceKeywords, managedDevices],

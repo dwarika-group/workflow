@@ -6,7 +6,7 @@ export type { ListQuery, CreateBody, CreateEntry } from './records.validation';
 export type ShapedAttendance = ReturnType<typeof shapeAttendance>;
 
 export interface AttendanceRecordWithDevice extends ShapedAttendance {
-    device: { id: string; name: string; mac_address: string };
+    device: { id: string; name: string };
 }
 
 export interface DailySummary {
@@ -19,7 +19,6 @@ export interface DailySummary {
 export interface ListAttendanceResult {
     device: {
         id: string;
-        mac_address: string;
         records: ShapedAttendance[];
         summary: DailySummary | null;
     };
@@ -28,7 +27,6 @@ export interface ListAttendanceResult {
 export interface DeviceSummary {
     id: string;
     name: string;
-    mac_address: string;
     summary: DailySummary;
 }
 

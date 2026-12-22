@@ -41,13 +41,12 @@ export const groupAttendanceDays = (
     records: Awaited<ReturnType<typeof findAttendanceSummaryRows>>,
     timeZone?: string,
 ) => {
-    const byDevice = new Map<string, { id: string; name: string; mac_address: string; byDate: Map<string, Date[]> }>();
+    const byDevice = new Map<string, { id: string; name: string; byDate: Map<string, Date[]> }>();
     for (const r of records) {
         if (!byDevice.has(r.device.id)) {
             byDevice.set(r.device.id, {
                 id: r.device.id,
                 name: r.device.name,
-                mac_address: r.device.mac_address,
                 byDate: new Map(),
             });
         }

@@ -18,8 +18,7 @@ export default memo(function DeviceItem({ item, isMenuOpen, index, pending, onMe
             index={index}
             leading={{ kind: 'avatar', icon: <RouterIcon fontSize="small" /> }}
             primaryText={item.name}
-            secondaryText={item.mac_address || '—'}
-            secondaryTooltip={item.serial_number || '—'}
+            secondaryText={item.timezone || '—'}
             isMenuOpen={isMenuOpen}
             onMenuOpen={onMenuOpen}
             menuDisabled={!hasMenuOptions || !!pending}

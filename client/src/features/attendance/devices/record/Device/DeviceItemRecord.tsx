@@ -7,19 +7,9 @@ import type { DeviceItemRecordProps } from './DeviceItemRecord.types';
 import { DEVICE_ITEM_GRID_MIN } from './DeviceItemRecord.model';
 import { useDeviceItemRecordViewModel } from './DeviceItemRecord.viewmodel';
 
-export default function DeviceItemRecord({
-    items,
-    hasFab,
-    pendingIds,
-    onEdit,
-    onEmployees,
-    onRepair,
-    onDebug,
-    onRestore,
-    onRemove,
-}: DeviceItemRecordProps) {
+export default function DeviceItemRecord({ items, hasFab, pendingIds, onEdit, onRemove }: DeviceItemRecordProps) {
     const { menu, setAnchor, previewDialog, previewDeviceOf, menuItems, handleMenuClick, handleMenuOpen } =
-        useDeviceItemRecordViewModel(items, onEdit, onEmployees, onRepair, onDebug, onRestore, onRemove, pendingIds);
+        useDeviceItemRecordViewModel(items, onEdit, onRemove, pendingIds);
 
     return (
         <>

@@ -113,7 +113,7 @@ async function refreshSession(): Promise<RefreshResult> {
         const clockSkewed = restrictionOf(json.data) === Restriction.CLOCK_SKEWED;
         apiInterceptor.reportClockSkew(clockSkewed ? (json.message ?? '') : null);
         if (clockSkewed) return { success: false, networkError: true };
-        if (res.status === 401) return { success: false };
+        if (res.status === 401 || res.status === 403) return { success: false };
         if (!res.ok || !json.success || !json.data?.employee_id) return { success: false, networkError: true };
         const employee = await loadSessionEmployee(json.data.employee_id);
         if (!employee) return { success: false, networkError: true };

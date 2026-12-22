@@ -23,6 +23,9 @@ export const DEVICE_SETUP_STEPS = [
     'Wait until all employees finish loading.',
 ] as const;
 
+export const DEVICE_REPAIR_WARNING =
+    'Pairing again disconnects the phone already paired with this device. It stops working right away.';
+
 export const COUNTRIES: DeviceCountryOption[] = [...(countriesData as DeviceCountryOption[])].sort(
     (a, b) => Number(a.name === OTHER_COUNTRY) - Number(b.name === OTHER_COUNTRY) || a.name.localeCompare(b.name),
 );

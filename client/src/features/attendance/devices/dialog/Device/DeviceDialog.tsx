@@ -145,12 +145,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                     </Typography>
                                 ))}
                             </Box>
-                            <Typography
-                                role="note"
-                                variant="caption"
-                                component="p"
-                                sx={{ m: 0, color: 'error.main' }}
-                            >
+                            <Typography role="note" variant="caption" component="p" sx={{ m: 0, color: 'error.main' }}>
                                 {DEVICE_REPAIR_WARNING}
                             </Typography>
                         </Box>

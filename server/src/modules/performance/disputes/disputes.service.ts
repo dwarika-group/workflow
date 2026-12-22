@@ -1,10 +1,9 @@
 import { prisma } from 'config/database.config';
 import { emitPerformanceEvent } from 'modules/performance/performance.socket';
 import { err } from 'util/errors.util';
-import { toZonedUTCDay, fromZonedWallClock } from 'util/timezone.util';
+import { TIMEZONE, toZonedUTCDay, fromZonedWallClock } from 'util/timezone.util';
 import { searchKeywords, matchesSearchFields } from 'util/searchMatch';
 import { chainlistDateSearchFields } from 'util/chainlistSearch';
-import { PERFORMANCE_TIME_ZONE } from 'modules/performance/performance.constants';
 import { isChainlistTaskLate, isChecklistTaskLate } from 'modules/performance/performance.model';
 import { dropCachedPattern } from 'util/cacheBuild.util';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
@@ -19,7 +18,7 @@ import {
 } from './disputes.constants';
 
 const shortDate = new Intl.DateTimeFormat('en-US', {
-    timeZone: PERFORMANCE_TIME_ZONE,
+    timeZone: TIMEZONE,
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -29,8 +28,8 @@ const shortDate = new Intl.DateTimeFormat('en-US', {
 type DisputeOrder = 'NEWEST' | 'OLDEST';
 
 const dayRange = (from: Date, to: Date) => {
-    const start = toZonedUTCDay(from, PERFORMANCE_TIME_ZONE);
-    const end = toZonedUTCDay(to, PERFORMANCE_TIME_ZONE);
+    const start = toZonedUTCDay(from, TIMEZONE);
+    const end = toZonedUTCDay(to, TIMEZONE);
     if (start > end) throw err('End date is before start.', 422);
     return { start, end, from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
 };
@@ -55,8 +54,8 @@ const loadDisputes = async (
         employeeId,
         { start, end },
         {
-            start: fromZonedWallClock(start, PERFORMANCE_TIME_ZONE),
-            end: new Date(fromZonedWallClock(next, PERFORMANCE_TIME_ZONE).getTime() - 1),
+            start: fromZonedWallClock(start, TIMEZONE),
+            end: new Date(fromZonedWallClock(next, TIMEZONE).getTime() - 1),
         },
     );
     const rows = shapeDisputes(employeeId, {
@@ -89,7 +88,7 @@ const matchDisputes = async (employeeId: string, rows: ShapedDispute[], terms: r
             row.status,
             row.serial_number,
             row.step_number,
-            ...chainlistDateSearchFields(row.planned_at, PERFORMANCE_TIME_ZONE),
+            ...chainlistDateSearchFields(row.planned_at, TIMEZONE),
             shortDate.format(row.planned_at).replace(',', ''),
             byId.get(row.doer_id),
             byId.get(employeeId),

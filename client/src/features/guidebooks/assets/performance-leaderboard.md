@@ -7,7 +7,7 @@ The leaderboard uses all recorded days. On desktop, the top three cards share a 
 
 ## 1.2 Daily points
 
-At midnight in Asia/Kolkata, the app grades the previous day using the same rules as the **Analyze** report. It saves one number per employee per day: the points for that day's grade.
+At midnight office time, the app grades the previous day using the same rules as the **Analyze** report. It saves one number per employee per day: the points for that day's grade.
 
 | Grade | Points | Counts as |
 | :---: | -----: | --------: |

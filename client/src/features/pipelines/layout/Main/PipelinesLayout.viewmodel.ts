@@ -75,6 +75,7 @@ import type {
 } from './PipelinesLayout.types';
 import { usePipelinesRepeating } from './usePipelinesRepeating';
 import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
+import { TIMEZONE } from 'utils/dayjs';
 
 const searchBlueprintPage = async (...args: Parameters<typeof PipelineService.search>) => {
     const { blueprints, pagination } = await PipelineService.search(...args);
@@ -1808,7 +1809,6 @@ export function usePipelinesLayoutViewModel() {
     const matchingBlueprints = blueprintSearch.matchingItems;
     const currentBlueprints = useMemo(() => {
         const keywords = searchKeywords(blueprintSearch.query);
-        const timeZone = import.meta.env.VITE_TIMEZONE;
         const matched = blueprintSearch.query
             ? matchingBlueprints(
                   blueprints,
@@ -1826,7 +1826,7 @@ export function usePipelinesLayoutViewModel() {
                                           .map(({ name }) => name),
                                   ],
                               },
-                              timeZone,
+                              TIMEZONE,
                               findPerson,
                           ),
                       ),
@@ -1853,14 +1853,13 @@ export function usePipelinesLayoutViewModel() {
     const currentProjects = useMemo(() => {
         if (!projectSearch.query) return sortPipelineNames(projects, filters.order);
         const keywords = searchKeywords(projectSearch.query);
-        const timeZone = import.meta.env.VITE_TIMEZONE;
         return sortPipelineNames(
             withLiveProjectForms(
                 matchingProjects(
                     projects,
                     (project) =>
                         keywords.length > 0 &&
-                        matchesSearchFields(keywords, projectSearchFields(project, timeZone, findPerson)),
+                        matchesSearchFields(keywords, projectSearchFields(project, TIMEZONE, findPerson)),
                     pendingIds,
                 ),
                 blueprints,

@@ -1,7 +1,6 @@
-import { PERFORMANCE_TIME_ZONE } from '../performance.constants';
 import { emitToAll } from 'core/emitter';
 import { scheduleDailyAtMidnight } from 'job/manager.job';
-import { fromZonedWallClock, previousZonedDay } from 'util/timezone.util';
+import { TIMEZONE, fromZonedWallClock, previousZonedDay } from 'util/timezone.util';
 import logger from 'util/logger.util';
 import { run as generateAttendance } from 'modules/attendance/activity/activity.job';
 import { score } from '../performance.service';
@@ -11,9 +10,9 @@ import { invalidateLeaderboard } from './leaderboard.service';
 
 const EMPLOYEES_PER_BATCH = 4;
 
-export const run = async (date = previousZonedDay(PERFORMANCE_TIME_ZONE)): Promise<void> => {
+export const run = async (date = previousZonedDay(TIMEZONE)): Promise<void> => {
     const { count: removed } = await deleteExpiredScores();
-    const day = fromZonedWallClock(date, PERFORMANCE_TIME_ZONE);
+    const day = fromZonedWallClock(date, TIMEZONE);
     const employees = await findEmployeesForDay(date);
     const scores = [];
     for (let offset = 0; offset < employees.length; offset += EMPLOYEES_PER_BATCH) {
@@ -36,7 +35,7 @@ let pendingDate: Date | undefined;
 
 export const start = scheduleDailyAtMidnight(
     async () => {
-        pendingDate ??= previousZonedDay(PERFORMANCE_TIME_ZONE);
+        pendingDate ??= previousZonedDay(TIMEZONE);
         await generateAttendance();
         await run(pendingDate);
         pendingDate = undefined;
@@ -44,5 +43,5 @@ export const start = scheduleDailyAtMidnight(
     (error) => {
         logger.error(`[PerformanceLeaderboardJob] Run failed: ${(error as Error).message}`);
     },
-    PERFORMANCE_TIME_ZONE,
+    TIMEZONE,
 );

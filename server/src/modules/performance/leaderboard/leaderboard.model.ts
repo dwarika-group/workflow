@@ -1,7 +1,6 @@
-import { PERFORMANCE_TIME_ZONE } from '../performance.constants';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
+import { TIMEZONE, fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
 import { LEADERBOARD_SCORE_SCALE, LEADERBOARD_WINDOW_MONTHS } from './leaderboard.constants';
 
 const PRIOR_DAYS = 10;
@@ -9,7 +8,7 @@ const PRIOR_POINTS_PER_DAY = 5;
 const TOP_POINTS = 10;
 
 const leaderboardStart = (): Date => {
-    const day = toZonedUTCDay(new Date(), PERFORMANCE_TIME_ZONE);
+    const day = toZonedUTCDay(new Date(), TIMEZONE);
     day.setUTCMonth(day.getUTCMonth() - LEADERBOARD_WINDOW_MONTHS);
     return day;
 };
@@ -51,7 +50,7 @@ export const findEmployeesForDay = (date: Date) => {
     const nextDay = new Date(date);
     nextDay.setUTCDate(nextDay.getUTCDate() + 1);
     return prisma.employee.findMany({
-        where: { created_at: { lt: fromZonedWallClock(nextDay, PERFORMANCE_TIME_ZONE) }, deleted_at: null },
+        where: { created_at: { lt: fromZonedWallClock(nextDay, TIMEZONE) }, deleted_at: null },
         select: { id: true },
     });
 };

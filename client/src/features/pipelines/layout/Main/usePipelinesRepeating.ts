@@ -24,6 +24,7 @@ import type { SearchFilters } from 'providers/LayoutProvider';
 import type { ModuleId } from 'routes/NavigationContext';
 import { replaceWithPendingItems, sortNewestFirst } from './PipelinesLayout.model';
 import { failureMessage } from 'services/apiClient';
+import { TIMEZONE } from 'utils/dayjs';
 
 const toRepeatingViewRecord = (target: PipelineRepeatingData): RepeatingViewRecord => ({
     project_id: target.project.id,
@@ -325,11 +326,7 @@ export function usePipelinesRepeating({
                       keywords.length > 0 &&
                       matchesSearchFields(
                           keywords,
-                          repeatingPipelineSearchFields(
-                              withProjectName(item),
-                              import.meta.env.VITE_TIMEZONE || 'UTC',
-                              getEmployeeById,
-                          ),
+                          repeatingPipelineSearchFields(withProjectName(item), TIMEZONE, getEmployeeById),
                       ),
                   pendingIds,
               )

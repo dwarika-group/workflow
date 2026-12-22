@@ -1,8 +1,8 @@
 import { Prisma } from '@prisma/client';
 import { anySearchTermSql, searchIndexedDateSql } from 'util/searchSql';
-import { PERFORMANCE_TIME_ZONE } from 'modules/performance/performance.constants';
 import { prisma } from 'config/database.config';
 import { LIST_SELECT } from './discredits.constants';
+import { TIMEZONE } from 'util/timezone.util';
 
 export type DiscreditRow = Prisma.PerformanceDiscreditGetPayload<{ select: typeof LIST_SELECT }>;
 
@@ -32,7 +32,7 @@ export const findDiscredits = (deducteeId: string, order: string, terms: readonl
         terms,
         (term, pattern) => Prisma.sql`(
             lower(discredit.note) LIKE ${pattern}
-            OR ${searchIndexedDateSql(Prisma.sql`discredit.created_at`, term, pattern, PERFORMANCE_TIME_ZONE)}
+            OR ${searchIndexedDateSql(Prisma.sql`discredit.created_at`, term, pattern, TIMEZONE)}
             OR ('-' || abs(discredit.points)::text || ' points') LIKE ${pattern}
             OR EXISTS (
                 SELECT 1 FROM "Employee" AS employee

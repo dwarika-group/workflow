@@ -73,6 +73,7 @@ import {
 import type { OfficeCalendarInput } from 'utils/officeCalendar';
 import { jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
 import { ApiEndpoint, failureMessage } from 'services/apiClient';
+import { TIMEZONE } from 'utils/dayjs';
 
 interface RowsBucket {
     rows: TaskRow[];
@@ -206,10 +207,10 @@ const applySearchRowUpsert = (
     const matches = matchesSearchFields(searchKeywords(query), [
         ...serialSearchFields(row.serial_number),
         ...formResponseSearchFields(row.form_data),
-        ...chainlistTimestampSearchFields(row.created_at, import.meta.env.VITE_TIMEZONE || 'UTC'),
+        ...chainlistTimestampSearchFields(row.created_at, TIMEZONE),
         ...row.points.flatMap((point) => [
-            ...chainlistTimestampSearchFields(point.planned_at, import.meta.env.VITE_TIMEZONE || 'UTC'),
-            ...chainlistTimestampSearchFields(point.resolved_at, import.meta.env.VITE_TIMEZONE || 'UTC'),
+            ...chainlistTimestampSearchFields(point.planned_at, TIMEZONE),
+            ...chainlistTimestampSearchFields(point.resolved_at, TIMEZONE),
             ...formResponseSearchFields(point.link_form_data),
             ...(point.link_serial_number == null ? [] : serialSearchFields(point.link_serial_number)),
             point.remarks,

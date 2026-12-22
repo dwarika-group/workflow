@@ -491,7 +491,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     curl https://dwarika-workflow-api-staging.fly.dev/health
     ```
 
-    _Check:_ each app lists exactly one machine, started, with its check passing, and `curl` prints `{"status":"ok"}`. `fly logs -a dwarika-workflow-redis-staging` shows `Ready to accept connections`, and `fly logs -a dwarika-workflow-api-staging` shows `PostgreSQL Ready`, `Redis Ready: dwarika-workflow-redis-staging.internal:6379` and `Server Ready`. If an app lists two machines, run `fly scale count 1 -a <app>`.
+    _Check:_ each app lists exactly one machine, started, with its check passing, and `curl` prints `{"success":true,"message":"Server is healthy."}`. `fly logs -a dwarika-workflow-redis-staging` shows `Ready to accept connections`, and `fly logs -a dwarika-workflow-api-staging` shows `PostgreSQL Ready`, `Redis Ready: dwarika-workflow-redis-staging.internal:6379` and `Server Ready`. If an app lists two machines, run `fly scale count 1 -a <app>`.
 
 - [ ] **Seed staging with test users.** The seed creates the people listed at the top of `server/prisma/prisma.seed.ts` (sign-in is by phone number and OTP), plus the weeks, holidays and the system device. For staging use only your own phone number and email: edit that list first if it names real people, because staging sends real messages (Part 5). It is safe to run again, because it updates by phone number. `TIMEZONE` is stored on the system device, so use the same value as the `STAGING_TIMEZONE` variable. It runs on your computer against the direct Neon host of the **staging** branch. Copy the host, user and database name again from Neon's **Connect** box, because GitHub does not show them. The shell asks for the password and keeps it only in this terminal. From the repository root (run `npm ci` in `server/` first if you never installed its packages):
 
@@ -526,7 +526,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
 
     Repeat every few minutes. DNS usually works within minutes. GoDaddy says it can take up to 48 hours.
 
-    _Check:_ the certificate shows as issued, and `curl https://api.$STAGING_DOMAIN/health` prints `{"status":"ok"}`.
+    _Check:_ the certificate shows as issued, and `curl https://api.$STAGING_DOMAIN/health` prints `{"success":true,"message":"Server is healthy."}`.
 
 - [ ] **Test the app on staging.** Go to the staging web address and sign in with a phone number from the seed. The OTP arrives on WhatsApp or by email. This is where you test what you changed before it goes live.
 
@@ -554,7 +554,7 @@ Production is only ever deployed by the **Production** workflow. When you start 
     curl https://dwarika-workflow-api-production.fly.dev/health
     ```
 
-    _Check:_ each app lists exactly one machine, started, with its check passing, and `curl` prints `{"status":"ok"}`. `fly logs -a dwarika-workflow-redis-production` shows `Ready to accept connections`, and `fly logs -a dwarika-workflow-api-production` shows `PostgreSQL Ready`, `Redis Ready: dwarika-workflow-redis-production.internal:6379` and `Server Ready`. If an app lists two machines, run `fly scale count 1 -a <app>`.
+    _Check:_ each app lists exactly one machine, started, with its check passing, and `curl` prints `{"success":true,"message":"Server is healthy."}`. `fly logs -a dwarika-workflow-redis-production` shows `Ready to accept connections`, and `fly logs -a dwarika-workflow-api-production` shows `PostgreSQL Ready`, `Redis Ready: dwarika-workflow-redis-production.internal:6379` and `Server Ready`. If an app lists two machines, run `fly scale count 1 -a <app>`.
 
 - [ ] **Seed production with the real users.** Same command as in Part 10, now with the **production** branch's values and the people you really want: edit the list at the top of `server/prisma/prisma.seed.ts` first if needed. `TIMEZONE` must match the `PRODUCTION_TIMEZONE` variable. From the repository root:
 
@@ -587,7 +587,7 @@ Production is only ever deployed by the **Production** workflow. When you start 
     fly certs check api.$PRODUCTION_DOMAIN -a dwarika-workflow-api-production
     ```
 
-    _Check:_ the certificate shows as issued, and `curl https://api.$PRODUCTION_DOMAIN/health` prints `{"status":"ok"}`.
+    _Check:_ the certificate shows as issued, and `curl https://api.$PRODUCTION_DOMAIN/health` prints `{"success":true,"message":"Server is healthy."}`.
 
 - [ ] **Open the live app.** Go to the production web address and sign in with a phone number from the seed.
 

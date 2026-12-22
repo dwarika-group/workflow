@@ -13,6 +13,7 @@ import { certify } from 'middleware/certify.middleware';
 import { idempotent } from 'middleware/idempotency.middleware';
 import { errorHandler } from 'middleware/error.middleware';
 import { trackActivity } from 'middleware/activity.middleware';
+import health from 'modules/health/health.routes';
 import { NOTE_MAX_LENGTH } from 'util/noteFormat';
 
 const app = express();
@@ -61,9 +62,7 @@ app.use('/api/v1', certify);
 app.use('/api/v1', limited);
 app.use('/api/v1', idempotent);
 
-app.get('/health', (req, res) => {
-    res.status(200).json({ status: 'ok' });
-});
+app.use('/health', health);
 
 app.get('/metrics', async (req, res) => {
     res.setHeader('Content-Type', register.contentType);

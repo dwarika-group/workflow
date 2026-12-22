@@ -33,6 +33,9 @@ export const APP_NAME = required('APP_NAME');
 export const APP_PORT = integer('APP_PORT', 1);
 export const APP_KEY = required('APP_KEY');
 export const APP_DEBUG = flag('APP_DEBUG');
+// Set by the Fly deploy; empty when running locally.
+export const APP_VERSION = text('APP_VERSION');
+export const APP_ENV = text('APP_ENV');
 export const APP_HTTPS = flag('APP_HTTPS');
 
 export const TIMEZONE = timeZone('TIMEZONE');

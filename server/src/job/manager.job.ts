@@ -4,6 +4,11 @@ type SubscriberFn = () => unknown;
 
 const subscribers = new Set<SubscriberFn>();
 let initialized = false;
+const startedAt = Date.now();
+let lastDispatchAt: number | null = null;
+
+// The hourly dispatch counts as stalled once it is an hour late.
+const DISPATCH_STALL_MS = 2 * 60 * 60 * 1000;
 
 const millis = (): number => {
     const now = new Date();
@@ -11,6 +16,7 @@ const millis = (): number => {
 };
 
 const dispatch = (): void => {
+    lastDispatchAt = Date.now();
     Promise.allSettled([...subscribers].map((fn) => Promise.resolve(fn())));
 };
 
@@ -22,6 +28,9 @@ const init = (): void => {
         setInterval(dispatch, 60 * 60 * 1000);
     }, millis());
 };
+
+/** Whether the hourly jobs have run on schedule, counting from start-up before the first run. */
+export const jobsHealthy = (): boolean => Date.now() - (lastDispatchAt ?? startedAt) <= DISPATCH_STALL_MS;
 
 export const secondsUntilNextRun = (): number => Math.max(1, Math.floor(millis() / 1000));
 

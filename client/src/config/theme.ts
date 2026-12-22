@@ -135,6 +135,13 @@ const MuiPickersOutlinedInput = {
 const BADGE_SIZE = 20;
 
 const commonComponents = {
+    MuiButtonBase: {
+        styleOverrides: {
+            root: {
+                '& .MuiTouchRipple-child.MuiTouchRipple-childLeaving': { opacity: 0, animationFillMode: 'forwards' },
+            },
+        },
+    },
     MuiBadge: {
         styleOverrides: {
             standard: {

@@ -119,7 +119,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                 )}
                             </Box>
                         )}
-                        <Box component="ol" sx={{ m: 0, pl: 2.5, flex: 1, color: 'secondary.main' }}>
+                        <Box component="ol" sx={{ m: 0, pl: 2.5, flex: 1, color: 'text.secondary' }}>
                             <Typography component="li" variant="caption">
                                 Download the{' '}
                                 <Tooltip describeChild title="Click to download">

@@ -1,7 +1,14 @@
-*.iml
+# gradle
 .gradle
 .kotlin
-/local.properties
+/build
+/captures
+.externalNativeBuild
+.cxx
+
+# studio
+*.iml
+local.properties
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -9,13 +16,7 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 /.idea/deploymentTargetSelector.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
 
-# Signing keys live in GitHub secrets and a password manager, never in the repo.
+# signing
 *.jks
 *.keystore

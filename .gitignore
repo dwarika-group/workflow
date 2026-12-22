@@ -1,12 +1,20 @@
+# os
 .DS_Store
-.env
-.env.*
-!.env.example
-.firebase
-node_modules
-dist
+Thumbs.db
 
-# multer
-uploads
+# editor
+.idea
+!/android/.idea
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
 
-.vscode
+# claude
+.claude/settings.local.json
+
+# node
+/node_modules

@@ -40,7 +40,11 @@ vi.mock('routes/NavigationContext', () => ({
         { id: 'GUIDEBOOKS', label: 'Guidebooks', permission: undefined, group: 4, icon: () => null },
     ],
 }));
-vi.mock('config/theme', () => ({ APP_SPACING: { xs: 1.5, sm: 1.5 } }));
+vi.mock('config/theme', () => ({
+    APP_SPACING: { xs: 1.5, sm: 1.5 },
+    SPACING_UNIT_PX: 8,
+    TOUCH_DEVICE_MEDIA_QUERY: '@media (hover: none)',
+}));
 vi.mock('@mui/icons-material/MenuTwoTone', () => ({ default: () => null }));
 vi.mock('@mui/icons-material/SearchTwoTone', () => ({ default: () => null }));
 vi.mock('@mui/icons-material/CloseTwoTone', () => ({ default: () => null }));

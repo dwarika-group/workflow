@@ -11,11 +11,10 @@ import { ContentCard, OptionMenu, TooltipButton } from 'components';
 import { timelineDragScrollSx, useTimelineDragScroll } from './useTimelineDragScroll';
 import { useTimelineScrollSync } from './useTimelineScrollSync';
 import { setChainlistSlot } from 'features/chainlists/shared/utility/slots';
-import { SPACING_UNIT_PX } from 'layouts/grid.model';
 import type { OptionMenuItem } from 'components';
 import { ConfirmDialog, DialogInstances, useDialog } from 'components';
 import { FormSubmitDialog } from 'components/Dialog/FormSubmitDialog';
-import { DRAWER_WIDTH } from 'layouts/MainDrawerLayout/MainDrawerLayout.model';
+import { DRAWER_WIDTH } from 'providers/LayoutProvider/LayoutProvider.model';
 import ProjectTaskRow, { FutureCard } from './ProjectTaskRow';
 import type { StepFormDialogTarget } from './ProjectTaskRow.types';
 import { DialogListBinding, useBindDialogItems } from 'components/Dialog/itemBinding';
@@ -38,7 +37,7 @@ import {
 import { getFormMenuItems } from './TimelineView.model';
 import { useTimelineViewModel } from './TimelineView.viewmodel';
 import type { TimelineSlotHandle, TimelineViewOwnProps, TaskRow } from './TimelineView.types';
-import { APP_SPACING } from 'config/theme';
+import { APP_SPACING, SPACING_UNIT_PX } from 'config/theme';
 
 const TOP_PAD_PX = APP_SPACING.xs * SPACING_UNIT_PX;
 

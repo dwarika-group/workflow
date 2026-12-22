@@ -4,9 +4,9 @@ import { ContentCard } from 'components';
 import { VirtualizedGrid } from 'layouts';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { EMPLOYEE_ITEM_GRID_MIN } from 'features/employees/record/Main/EmployeeItemRecord.model';
-import { APP_SPACING } from 'config/theme';
+import { APP_SPACING, SPACING_UNIT_PX } from 'config/theme';
 import { useIsCompactScreen } from 'hooks/useResponsive';
-import { SPACING_UNIT_PX, getMasonryColumnCount } from 'layouts/grid.model';
+import { getMasonryColumnCount } from 'layouts/grid.model';
 import type { LeaderboardEntry } from '../service/LeaderboardService';
 
 const scoreFormat = new Intl.NumberFormat('en-IN');

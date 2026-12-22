@@ -1,4 +1,3 @@
-export const SPACING_UNIT_PX = 8;
 export function getResponsiveGridColumns(minItemWidth: number, mode: 'auto-fill' | 'auto-fit' = 'auto-fill') {
     return {
         xs: 'minmax(0, 1fr)',

@@ -1,2 +1,2 @@
 export { PageLayout } from './PageLayout';
-export { useLongPressHandlers, useInfiniteScroll, useFabBottom, useListBottomClearance } from './PageLayout.viewmodel';
+export { useLongPressHandlers, useInfiniteScroll, useListBottomClearance } from './PageLayout.viewmodel';

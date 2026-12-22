@@ -1,5 +1,5 @@
 import { keyframes } from '@mui/system';
-import { APP_SPACING } from 'config/theme';
+import { APP_SPACING, SPACING_UNIT_PX } from 'config/theme';
 import type { SigninDialogMode } from './SigninDialog.types';
 
 export const SigninMode = {
@@ -11,15 +11,14 @@ export const SigninMode = {
     TIME_DILATION: 'time_dilation',
 } as const;
 
-const THEME_SPACING_UNIT = 8;
-export const APP_SPACING_PX = APP_SPACING.xs * THEME_SPACING_UNIT;
+export const OTP_GAP_PX = APP_SPACING.xs * SPACING_UNIT_PX;
 
 export const OTP_LENGTH = 4;
 export const OTP_BOX_SIZE = 56;
 export const PHONE_MIN_LENGTH = 4;
 export const PHONE_MAX_LENGTH = 15;
 export const FOCUS_DELAY_MS = 100;
-export const CONTENT_WIDTH = OTP_LENGTH * OTP_BOX_SIZE + (OTP_LENGTH - 1) * APP_SPACING_PX;
+export const CONTENT_WIDTH = OTP_LENGTH * OTP_BOX_SIZE + (OTP_LENGTH - 1) * OTP_GAP_PX;
 export const DIALOG_WIDTH = 440;
 
 export const BACKDROP_SLIDE_MS = 3000;

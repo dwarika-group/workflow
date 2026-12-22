@@ -64,7 +64,6 @@ export interface FabConfig {
     tooltip: string;
     onClick: () => void;
     onLongPress?: () => void;
-    bottom?: number;
 }
 
 export interface NavConfig {

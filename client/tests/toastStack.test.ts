@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { appendToast, removeToast, replaceToast } from 'providers/ToastProvider/ToastProvider.model';
 import type { InternalItem } from 'providers/ToastProvider/ToastProvider.types';
-import { getToastChannels, toastClearance } from 'providers/ToastProvider/ToastStack.model';
+import {
+    getToastChannels,
+    TOAST_MESSAGE_MAX_LINES,
+    toastClearance,
+    toastMessageSx,
+} from 'providers/ToastProvider/ToastStack.model';
 
 const toast = (key: string, undo = true): InternalItem => ({ key, message: key, undo, onCommit: () => {} });
 const enqueue = (queue: InternalItem[], key: string) => appendToast(queue, toast(key), 100, () => false);
@@ -37,9 +42,29 @@ describe('toast channels', () => {
     });
 
     it('reserves room for one toast regardless of how many are waiting in the channel', () => {
-        expect(toastClearance(0, 64)).toBe(0);
-        expect(toastClearance(1, 64)).toBe(64);
-        expect(toastClearance(60, 64)).toBe(64);
+        expect(toastClearance(0, 0, true)).toBe(0);
+        expect(toastClearance(1, 0, true)).toBe(64);
+        expect(toastClearance(60, 0, true)).toBe(64);
+        expect(toastClearance(1, 0, false)).toBe(64);
+    });
+
+    it('wraps long messages and clamps them at five lines', () => {
+        expect(TOAST_MESSAGE_MAX_LINES).toBe(5);
+        expect(toastMessageSx).toMatchObject({
+            display: '-webkit-box',
+            WebkitLineClamp: 5,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+            overflowWrap: 'anywhere',
+        });
+        expect(toastMessageSx).not.toHaveProperty('whiteSpace');
+    });
+
+    it('reserves the measured height of a taller multiline toast plus the gap', () => {
+        expect(toastClearance(0, 120, true)).toBe(0);
+        expect(toastClearance(1, 52, true)).toBe(64);
+        expect(toastClearance(3, 120, true)).toBe(132);
+        expect(toastClearance(1, 120, false)).toBe(132);
     });
 
     it('keeps a replaced toast in place and restarts its countdown', () => {

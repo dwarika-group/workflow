@@ -1,29 +1,22 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Badge, Box, Button, LinearProgress, Paper, Snackbar, Typography } from '@mui/material';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Badge, Button, LinearProgress, Paper, Snackbar, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import { TooltipButton } from 'components';
-import { keyframes } from '@mui/system';
 import { fadeUp, fadeDown } from 'config/theme';
-import { DESKTOP_BREAKPOINT, useIsDesktop } from 'hooks/useResponsive';
+import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
 import {
     NAVIGATION_SAFE_AREA_INSET,
-    BOTTOM_NAV_HEIGHT,
-    BOTTOM_NAV_BORDER_WIDTH,
-    BOTTOM_NAV_PADDING_MOBILE,
-    DESKTOP_TOAST_HEIGHT,
-    EXTRA_MOBILE_NAVIGATION_INSET,
+    BOTTOM_NAV_OFFSET,
     FAB_GAP,
     FAB_GAP_MOBILE,
-    MOBILE_TOAST_HEIGHT,
 } from 'providers/LayoutProvider/LayoutProvider.model';
 import {
     DESKTOP_TOAST_WIDTH,
     getToastChannels,
-    toastClearance,
     TOAST_DELAY_MS,
     TOAST_EXIT_MS,
-    TOAST_SCROLL_MIN_SECONDS,
-    TOAST_SCROLL_PX_PER_SECOND,
+    toastClearance,
+    toastMessageSx,
 } from './ToastStack.model';
 import type { QueueItem, ToastStackProps } from './ToastStack.types';
 
@@ -45,59 +38,39 @@ function CountdownBar({ enqueuedAt }: { enqueuedAt: number }) {
     );
 }
 
-const scrollText = keyframes`
-    0%, 15% { transform: translateX(0); }
-    85%, 100% { transform: translateX(var(--toast-scroll-distance)); }
-`;
-
 function ToastMessage({ message }: { message: string }) {
-    const isDesktop = useIsDesktop();
-    const boxRef = useRef<HTMLSpanElement>(null);
-    const textRef = useRef<HTMLSpanElement>(null);
-
-    useLayoutEffect(() => {
-        const box = boxRef.current;
-        const text = textRef.current;
-        if (!box || !text) return;
-        const measure = () => {
-            const overflow = isDesktop ? Math.max(0, text.scrollWidth - box.clientWidth) : 0;
-            box.toggleAttribute('data-scrolling', overflow > 0);
-            box.style.setProperty('--toast-scroll-distance', `${-overflow}px`);
-            box.style.setProperty(
-                '--toast-scroll-duration',
-                `${Math.max(TOAST_SCROLL_MIN_SECONDS, overflow / TOAST_SCROLL_PX_PER_SECOND / 0.7)}s`,
-            );
-        };
-        measure();
-        const observer = new ResizeObserver(measure);
-        observer.observe(box);
-        return () => observer.disconnect();
-    }, [isDesktop, message]);
-
     return (
-        <Typography
-            ref={boxRef}
-            variant="body2"
-            sx={{
-                flex: 1,
-                minWidth: { md: 0 },
-                overflow: { md: 'hidden' },
-                whiteSpace: { md: 'nowrap' },
-                '&[data-scrolling] > span': {
-                    animation: `${scrollText} var(--toast-scroll-duration) ease-in-out infinite alternate`,
-                },
-            }}
-        >
-            <Box component="span" ref={textRef} sx={{ display: { md: 'inline-block' } }}>
-                {message}
-            </Box>
+        <Typography variant="body2" sx={toastMessageSx}>
+            {message}
         </Typography>
     );
 }
 
-function ToastCard({ item, onStartExit }: { item: QueueItem; onStartExit: ToastStackProps['onStartExit'] }) {
+function ToastCard({
+    item,
+    onStartExit,
+    onHeightChange,
+}: {
+    item: QueueItem;
+    onStartExit: ToastStackProps['onStartExit'];
+    onHeightChange?: (height: number) => void;
+}) {
+    const measureRef = useCallback(
+        (node: HTMLDivElement | null) => {
+            if (!node || !onHeightChange) return;
+            const observer = new ResizeObserver(([entry]) => onHeightChange(entry?.borderBoxSize[0]?.blockSize ?? 0));
+            observer.observe(node);
+            return () => {
+                observer.disconnect();
+                onHeightChange(0);
+            };
+        },
+        [onHeightChange],
+    );
+
     return (
         <Paper
+            ref={measureRef}
             data-ignore-device-activity={item.ignoreDeviceActivity || undefined}
             elevation={4}
             sx={{
@@ -136,8 +109,12 @@ function ToastCard({ item, onStartExit }: { item: QueueItem; onStartExit: ToastS
     );
 }
 
-export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps) {
+export function ToastStack({ queue, exitingKeys, onStartExit, cardHeights, onCardHeight }: ToastStackProps) {
     const [undo, messages] = getToastChannels(queue);
+    const heightHandlers = useMemo(
+        () => [0, 1].map((channel) => (height: number) => onCardHeight(channel, height)),
+        [onCardHeight],
+    );
 
     return (
         <>
@@ -147,8 +124,8 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                 const pendingCount = channel.length - 1;
                 const isExiting = exitingKeys.has(item.key);
                 const animation = `${isExiting ? fadeDown : fadeUp} ${TOAST_EXIT_MS}ms ease${isExiting ? ' forwards' : ''}`;
-                const mobileOffset = index === 0 ? 0 : toastClearance(undo.length, MOBILE_TOAST_HEIGHT);
-                const desktopOffset = index === 0 ? 0 : toastClearance(undo.length, DESKTOP_TOAST_HEIGHT);
+                const mobileOffset = index === 0 ? 0 : toastClearance(undo.length, cardHeights[0], true);
+                const desktopOffset = index === 0 ? 0 : toastClearance(undo.length, cardHeights[0], false);
                 return (
                     <Snackbar
                         key={item.key}
@@ -163,7 +140,7 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                             left: { xs: FAB_GAP_MOBILE, md: FAB_GAP },
                             right: { xs: FAB_GAP_MOBILE, md: 'auto' },
                             bottom: {
-                                xs: `calc(${BOTTOM_NAV_HEIGHT + BOTTOM_NAV_BORDER_WIDTH + BOTTOM_NAV_PADDING_MOBILE + FAB_GAP_MOBILE + mobileOffset}px + ${EXTRA_MOBILE_NAVIGATION_INSET}) !important`,
+                                xs: `calc(${BOTTOM_NAV_OFFSET} + ${FAB_GAP_MOBILE + mobileOffset}px) !important`,
                                 md: `calc(${FAB_GAP + desktopOffset}px + ${NAVIGATION_SAFE_AREA_INSET}) !important`,
                             },
                         }}
@@ -186,7 +163,7 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                                 },
                             }}
                         >
-                            <ToastCard item={item} onStartExit={onStartExit} />
+                            <ToastCard item={item} onStartExit={onStartExit} onHeightChange={heightHandlers[index]} />
                         </Badge>
                     </Snackbar>
                 );

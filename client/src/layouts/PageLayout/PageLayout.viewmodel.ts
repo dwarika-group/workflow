@@ -1,38 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useIsDesktop } from 'hooks/useResponsive';
+import { useIsCompactScreen, useIsDesktop } from 'hooks/useResponsive';
+import { APP_SPACING, SPACING_UNIT_PX } from 'config/theme';
 import { busySignal } from 'services/apiClient';
 import { useToastStackClearance } from 'providers/ToastProvider';
-import {
-    BOTTOM_NAV_HEIGHT,
-    BOTTOM_NAV_PADDING_MOBILE,
-    MOBILE_TOAST_HEIGHT,
-    FAB_GAP,
-    FAB_GAP_MOBILE,
-    FAB_HEIGHT_PX,
-} from 'providers/LayoutProvider/LayoutProvider.model';
+import { FAB_HEIGHT_PX, fabGapFor } from 'providers/LayoutProvider/LayoutProvider.model';
 
-export function useFabBottom(hasNav: boolean, bottomOverride?: number): number {
+function useBottomStack() {
     const isMobile = !useIsDesktop();
-    const toastStackHeight = useToastStackClearance(MOBILE_TOAST_HEIGHT);
-    const fabGap = isMobile ? FAB_GAP_MOBILE : FAB_GAP;
-    const navHeight = hasNav ? BOTTOM_NAV_HEIGHT + (isMobile ? BOTTOM_NAV_PADDING_MOBILE : 0) : 0;
-    const baseBottom = bottomOverride ?? navHeight + fabGap;
+    const toastHeight = useToastStackClearance();
+    return { fabGap: fabGapFor(isMobile), toastHeight: isMobile ? toastHeight : 0 };
+}
 
-    return baseBottom + (isMobile ? toastStackHeight : 0);
+export function useFabLift(): number {
+    const { fabGap, toastHeight } = useBottomStack();
+    return fabGap + toastHeight;
 }
 
 export function useListBottomClearance(hasFab: boolean): number {
-    const isMobile = !useIsDesktop();
-    const toastStackHeight = useToastStackClearance(MOBILE_TOAST_HEIGHT);
-    const fabGap = isMobile ? FAB_GAP_MOBILE : FAB_GAP;
+    const { fabGap, toastHeight } = useBottomStack();
+    return hasFab ? fabGap + FAB_HEIGHT_PX + fabGap + toastHeight : 0;
+}
 
-    if (!hasFab) return 0;
-
-    let clearance = fabGap + FAB_HEIGHT_PX + fabGap;
-    if (isMobile) {
-        clearance += toastStackHeight;
-    }
-    return clearance;
+export function useGridBottomInset(hasFab: boolean, px: number): number {
+    const isCompact = useIsCompactScreen();
+    const clearance = useListBottomClearance(hasFab);
+    return hasFab ? clearance : (isCompact ? APP_SPACING.xs : px) * SPACING_UNIT_PX;
 }
 
 export function useLongPressHandlers() {

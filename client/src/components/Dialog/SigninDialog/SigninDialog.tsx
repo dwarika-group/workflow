@@ -10,7 +10,7 @@ import {
     OTP_BOX_SIZE,
     PHONE_MAX_LENGTH,
     CONTENT_WIDTH,
-    APP_SPACING_PX,
+    OTP_GAP_PX,
     SigninMode,
 } from './SigninDialog.model';
 import { useSigninDialogViewModel } from './SigninDialog.viewmodel';
@@ -143,7 +143,7 @@ function OtpInput(props: SigninDialogProps) {
                     {otpStage && (
                         <Box
                             sx={{
-                                mt: `${APP_SPACING_PX}px !important`,
+                                mt: `${OTP_GAP_PX}px !important`,
                                 display: 'flex',
                                 justifyContent: 'center',
                                 alignItems: 'center',

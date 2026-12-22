@@ -3,7 +3,7 @@ import RichNoteContent from 'components/NoteEditor/RichNoteContent';
 import { Box, Divider, Drawer, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useIsDesktop } from 'hooks/useResponsive';
-import { DESKTOP_DRAWER_WIDTH, DRAWER_WIDTH, paperSx } from './NoteDrawerLayout.model';
+import { DESKTOP_DRAWER_WIDTH, DRAWER_WIDTH, drawerPaperSx } from 'providers/LayoutProvider/LayoutProvider.model';
 import { useNoteDrawerViewModel } from './NoteDrawerLayout.viewmodel';
 import type { createNoteDraft } from './noteDraft';
 import { useNoteContext } from 'providers/NoteProvider';
@@ -92,7 +92,7 @@ export default memo(function NoteDrawerLayout({ draft }: { draft: ReturnType<typ
             sx={{
                 zIndex: (t) => t.zIndex.snackbar + 2,
                 '& .MuiDrawer-paper': {
-                    ...paperSx,
+                    ...drawerPaperSx,
                     borderLeft: `1px solid ${theme.palette.divider}`,
                 },
             }}

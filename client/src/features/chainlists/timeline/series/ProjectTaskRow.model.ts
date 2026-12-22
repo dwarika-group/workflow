@@ -1,8 +1,7 @@
 import { alpha } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
 import { TIMEZONE } from 'utils/dayjs';
-import { APP_SPACING } from 'config/theme';
-import { SPACING_UNIT_PX } from 'layouts/grid.model';
+import { APP_SPACING, SPACING_UNIT_PX } from 'config/theme';
 import { formatDuration } from 'components/FormEngine/duration';
 import { SELECTABLE_TEXT_SELECTOR, selectableTextSx } from 'hooks/useSelectableText';
 import type { PointResolution, RowFormField } from 'features/chainlists/shared/series/Task.types';

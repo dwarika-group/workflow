@@ -28,7 +28,8 @@ import { useToastStackClearance } from 'providers/ToastProvider';
 import { TOAST_EXIT_MS } from 'providers/ToastProvider/ToastStack.model';
 import {
     avatarSx,
-    DESKTOP_TOAST_HEIGHT,
+    DESKTOP_DRAWER_WIDTH,
+    drawerPaperSx,
     FAB_GAP,
     MIN_BUSY_MS,
     shortenAppBarTitle,
@@ -37,7 +38,6 @@ import {
 } from 'providers/LayoutProvider/LayoutProvider.model';
 import { AUTO_LOCK_OPTIONS, DEFAULT_AUTO_LOCK, sameAutoLock } from 'providers/PinProvider/pinLock';
 import type { AutoLock } from 'providers/PinProvider/pinLock';
-import { DESKTOP_DRAWER_WIDTH, paperSx } from './MainDrawerLayout.model';
 
 interface MainDrawerLayoutProps {
     onSignout: () => void;
@@ -73,7 +73,7 @@ export default memo(function MainDrawerLayout({
     const permissions = useMyPermissions();
     const { user } = useAuthContext();
     const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
-    const toastClearance = useToastStackClearance(DESKTOP_TOAST_HEIGHT);
+    const toastClearance = useToastStackClearance();
     const profileBottom = isDesktop && toastClearance > 0 ? `${FAB_GAP + toastClearance}px` : 1;
 
     const navItems = MODULES.filter((m) => hasModuleAccess(permissions, m.permission));
@@ -304,7 +304,7 @@ export default memo(function MainDrawerLayout({
             sx={{
                 zIndex: (t) => t.zIndex.snackbar + 2,
                 '& .MuiDrawer-paper': {
-                    ...paperSx,
+                    ...drawerPaperSx,
                     borderRight: `1px solid ${theme.palette.divider}`,
                 },
             }}

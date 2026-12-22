@@ -184,29 +184,29 @@ function FormSubmitSession({
                                                 state.password,
                                             ),
                                     );
-                                    if (!readyItems) {
-                                        preview?.remove();
-                                        removeSharedPreview?.();
-                                        return;
-                                    }
+                                    if (!readyItems) return null;
                                     const result = await ChainlistTimelineService.createRow(
                                         projectId,
                                         blueprintId,
                                         readyItems,
                                         { password: state.password, queueOnOffline },
                                     );
-                                    if (result) preview?.confirm(result.row);
-                                    else preview?.remove();
-                                    removeSharedPreview?.();
+                                    return result ? result.row : null;
                                 } finally {
                                     release();
                                 }
+                            },
+                            onSuccess: (row) => {
+                                if (row) preview?.confirm(row);
+                                else preview?.remove();
+                                removeSharedPreview?.();
                             },
                             rollback: () => {
                                 preview?.remove();
                                 removeSharedPreview?.();
                                 release();
                             },
+                            pending: preview?.pending,
                         },
                         (data) => onRestore(data, files),
                     );

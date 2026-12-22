@@ -3,10 +3,12 @@ import type { FormPrefill } from 'features/chainlists/shared/utility/formPrefill
 import type { FormFieldConfig } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { TaskRow } from 'features/chainlists/timeline/series/TimelineView.types';
 import type { RowFormFieldInput } from 'features/chainlists/shared/series/Task.types';
+import type { PendingChanges } from 'services/indexedDb';
 
 export interface FormSubmissionPreview {
     confirm: (row: TaskRow) => void;
     remove: () => void;
+    pending: PendingChanges[];
 }
 
 export type StagedFormFiles = ReadonlyMap<string, File>;

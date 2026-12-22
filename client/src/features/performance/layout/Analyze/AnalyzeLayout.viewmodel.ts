@@ -29,6 +29,12 @@ import {
 import type { StoredDispute } from 'features/performance/disputes/Disputes.cache';
 import { getCachedAnalyze, cacheAnalyze, analyzeKey } from 'features/performance/analyze/Analyze.cache';
 import { DISCREDITS_STORE, updateDiscredits } from 'features/performance/discredit/Discredit.cache';
+import {
+    holdSearchedDiscredit,
+    onHeldDiscreditReleased,
+    storedDiscreditIds,
+    withHeldDiscredits,
+} from 'features/performance/discredit/Discredit.pending';
 import { RANGE_OPTIONS, getDefaultDate } from 'features/performance/analyze/utility/ranges';
 import type { RangeOption } from 'features/performance/analyze/utility/ranges';
 import { useLeaderboardViewModel } from 'features/performance/leaderboard/series/LeaderboardView.viewmodel';
@@ -541,6 +547,7 @@ export function useAnalyzeLayoutViewModel() {
             commit: temps.commit,
             onSuccess: temps.apply,
             revert: temps.drop,
+            pending: [{ employeeId: user.id, store: DISCREDITS_STORE, ids: temps.ids }],
             reopen: (error) =>
                 discreditDialog.open({
                     mode: 'create',
@@ -576,26 +583,33 @@ export function useAnalyzeLayoutViewModel() {
         const extras = createTempDiscredits(newTempDiscredits(instance.employeeId, user.id, extraInputs));
         applyModifiedDiscredit(primaryUpdated, false);
         pendingDiscredits.add(oldItem.id);
+        const releaseSearched = holdSearchedDiscredit(oldItem.id, primaryUpdated);
         close();
 
         enqueueUndoable(enqueue, {
             message: 'Discredit will be updated',
             failure: 'Failed to update discredit',
-            commit: () => {
-                if (extras.ids.length)
-                    void extras.commit().then(extras.apply, (err) => {
-                        extras.drop();
-                        enqueue({
-                            message: failureMessage(err, 'Failed to create additional discredits'),
-                            immediate: true,
-                        });
-                    });
-                return PerformanceService.modifyDiscredit(oldItem.id, {
+            commit: async () => {
+                const created = extras.ids.length
+                    ? extras.commit().then(
+                          (items) => ({ items }),
+                          (error: unknown) => ({ error }),
+                      )
+                    : undefined;
+                const discredit = await PerformanceService.modifyDiscredit(oldItem.id, {
                     text: primaryUpdated.text,
                     points: primaryUpdated.points,
                 });
+                return { discredit, created: await created };
             },
-            onSuccess: (discredit) => {
+            onSuccess: ({ discredit, created }) => {
+                if (created && 'error' in created) {
+                    extras.drop();
+                    enqueue({
+                        message: failureMessage(created.error, 'Failed to create additional discredits'),
+                        immediate: true,
+                    });
+                } else if (created) extras.apply(created.items);
                 if (discredit === undefined) return;
                 if (discredit) {
                     markArrival(discredit.deductee_id, discredit.id, true);
@@ -609,7 +623,17 @@ export function useAnalyzeLayoutViewModel() {
                 extras.drop();
                 applyModifiedDiscredit(oldItem, false);
             },
-            settle: () => removePending([oldItem.id]),
+            settle: () => {
+                removePending([oldItem.id]);
+                releaseSearched();
+            },
+            pending: [
+                {
+                    employeeId: user.id,
+                    store: DISCREDITS_STORE,
+                    ids: [...storedDiscreditIds(storedDiscredits, oldItem.id), ...extras.ids],
+                },
+            ],
             reopen: (error) =>
                 discreditDialog.open({
                     mode: 'edit',
@@ -629,11 +653,14 @@ export function useAnalyzeLayoutViewModel() {
         const storeIndex = storedDiscredits.findIndex((d) => d.id === discreditId);
         const searchIndex = discreditSearch?.discredits.findIndex((d) => d.id === discreditId) ?? -1;
         applyWithdrawnDiscredit(discreditId, empId, false);
+        const releaseSearched = holdSearchedDiscredit(discreditId, null);
         enqueueUndoable(enqueue, {
             message: 'Discredit will be withdrawn',
             failure: 'Failed to withdraw discredit',
             commit: () => PerformanceService.withdrawDiscredit(discreditId),
             revert: () => restoreDiscredit(item, storeIndex, searchIndex, searchKey),
+            settle: releaseSearched,
+            pending: [{ employeeId: user?.id, store: DISCREDITS_STORE, ids: [discreditId] }],
         });
     };
 
@@ -679,8 +706,9 @@ export function useAnalyzeLayoutViewModel() {
             try {
                 const result = await PerformanceService.searchDiscredits(deducteeId, term, page, order);
                 if (activeDiscreditSearchRef.current !== request) return;
+                const discredits = withHeldDiscredits(result.discredits);
                 setDiscreditSearch((prev) => ({
-                    discredits: page === 1 ? result.discredits : mergeById(prev?.discredits ?? [], result.discredits),
+                    discredits: page === 1 ? discredits : mergeById(prev?.discredits ?? [], discredits),
                     page: result.pagination.current_page,
                     hasNext: result.pagination.has_next,
                 }));
@@ -692,6 +720,16 @@ export function useAnalyzeLayoutViewModel() {
             }
         },
         [enqueue],
+    );
+
+    useEffect(
+        () =>
+            onHeldDiscreditReleased(() => {
+                const current = stateRef.current;
+                if (current.page === 'PERFORMANCE' && current.tab === 'DISCREDITS' && current.discreditSearchQuery)
+                    setDiscreditSearchRevision((revision) => revision + 1);
+            }),
+        [],
     );
 
     useEffect(() => {

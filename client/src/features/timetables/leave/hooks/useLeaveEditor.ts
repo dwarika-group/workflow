@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { useIdSet } from 'hooks/useIdSet';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useCalendarContext } from 'providers/CalendarProvider';
+import { TIMETABLE_STORE } from 'providers/CalendarProvider/CalendarProvider.cache';
+import { useAuthContext } from 'providers/AuthProvider';
 import { serverFieldErrorsOf, useDialog } from 'components';
 import { TimetableService } from 'features/timetables/shared/service/TimetableService';
 import type { LeaveItem, EmployeeLeave } from 'features/timetables/shared/utility/types';
@@ -18,6 +20,7 @@ export interface LeaveDialogInstance {
 
 export function useLeaveEditor() {
     const { enqueue } = useToastContext();
+    const { user } = useAuthContext();
     const { leaves, setLeaves, pendingTempLeaveIdsRef, subscribeLeaveCreated } = useCalendarContext();
     const pendingLeaveAdd = useIdSet();
     const leaveDialog = useDialog<LeaveDialogInstance>();
@@ -125,6 +128,7 @@ export function useLeaveEditor() {
         enqueueUndoable(enqueue, {
             message: 'Leave will be updated',
             failure: 'Failed to update leave',
+            pending: [{ employeeId: user?.id, store: TIMETABLE_STORE.leave, ids: [id] }],
             commit: () =>
                 TimetableService.updateLeave(id, {
                     employee_id: entry.employee_id,
@@ -164,6 +168,7 @@ export function useLeaveEditor() {
             message: 'Leave will be removed',
             failure: 'Failed to remove leave',
             commit: () => TimetableService.withdrawLeave(id),
+            pending: [{ employeeId: user?.id, store: TIMETABLE_STORE.leave, ids: [id] }],
             revert: () => setLeaves((ls) => restoreById(ls, previous, index)),
         });
     };

@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePendingChanges } from 'hooks/usePendingChanges';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
+import { applyPendingChanges, type IndexedDbStore } from 'services/indexedDb';
 import { failureMessage } from 'services/apiClient';
 import { jsonEqual, mergeById, type PaginationMeta } from 'utils/pagination';
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
@@ -7,10 +9,26 @@ import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types
 type Order = 'NEWEST' | 'OLDEST';
 type SearchPage<T> = { items: T[]; pagination: PaginationMeta };
 
+const NO_ITEMS: never[] = [];
+
+function heldIds<T extends { id: string }>(ownerId: string | null, store: IndexedDbStore, items: T[]) {
+    const held = new Set<string>();
+    const kept = applyPendingChanges(ownerId, store, items, (_record: { id: string }, item: T) => {
+        held.add(item.id);
+        return item;
+    });
+    const keptIds = new Set(kept.map(({ id }) => id));
+    items.forEach(({ id }) => {
+        if (!keptIds.has(id)) held.add(id);
+    });
+    return held;
+}
+
 export function usePipelineSearch<T extends { id: string }>(
     search: (query: string, page: number, order: Order) => Promise<SearchPage<T>>,
     order: Order,
     ownerId: string | null,
+    store: IndexedDbStore,
     active: boolean,
     source: T[],
     enqueue: (options: EnqueueOptions) => void,
@@ -18,8 +36,17 @@ export function usePipelineSearch<T extends { id: string }>(
 ) {
     const reconnectTick = useSocketReconnectTick();
     const [query, submit] = useState('');
-    const [result, setResult] = useState<{ items: T[]; pagination: PaginationMeta } | null>(null);
+    const [loaded, setResult] = useState<{ items: T[]; pagination: PaginationMeta } | null>(null);
+    const items = usePendingChanges(ownerId, store, loaded?.items ?? NO_ITEMS);
+    const result = useMemo(() => (loaded && loaded.items !== items ? { ...loaded, items } : loaded), [loaded, items]);
     const baseline = useRef(new Map<string, T>());
+    const baselineOf = useCallback(
+        (source: T[]) => {
+            const held = heldIds(ownerId, store, source);
+            return new Map(source.filter(({ id }) => !held.has(id)).map((item) => [item.id, item]));
+        },
+        [ownerId, store],
+    );
     const latestSource = useRef(source);
     useEffect(() => {
         latestSource.current = source;
@@ -51,7 +78,7 @@ export function usePipelineSearch<T extends { id: string }>(
 
     const searchNow = useCallback(
         (term: string, source: T[] = []) => {
-            baseline.current = new Map(source.map((item) => [item.id, item]));
+            baseline.current = baselineOf(source);
             request.current = null;
             if (term !== query) {
                 setResult(null);
@@ -60,7 +87,7 @@ export function usePipelineSearch<T extends { id: string }>(
                 void load(1, term);
             }
         },
-        [active, load, query],
+        [active, baselineOf, load, query],
     );
 
     useEffect(() => {
@@ -69,14 +96,14 @@ export function usePipelineSearch<T extends { id: string }>(
             lastRefresh.current.reconciliationTick !== reconciliationTick
         ) {
             lastRefresh.current = { reconnectTick, reconciliationTick };
-            baseline.current = new Map(latestSource.current.map((item) => [item.id, item]));
+            baseline.current = baselineOf(latestSource.current);
         }
         setResult(null);
         if (active && query && ownerId) void load(1, query);
         return () => {
             request.current = null;
         };
-    }, [active, load, ownerId, query, reconnectTick, reconciliationTick]);
+    }, [active, baselineOf, load, ownerId, query, reconnectTick, reconciliationTick]);
 
     const seedSource = useCallback((items: T[]) => {
         for (const item of items) {

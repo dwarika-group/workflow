@@ -1,4 +1,5 @@
 import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
+import type { PendingChanges } from 'services/indexedDb';
 import { beginChainlistAction } from './pendingPipelineChanges';
 import { enqueueUndoable } from 'providers/ToastProvider/enqueueUndoable';
 
@@ -15,12 +16,13 @@ export const enqueueStepEdit = <Origin = undefined>(
     ownerId: string | null | undefined,
     taskId: string,
     message: string,
-    commit: (origin: Origin) => Promise<void>,
+    commit: (origin: Origin) => Promise<void | (() => void)>,
     fallback: string,
     restore?: (origin: Origin) => void,
     preview?: () => void,
     reopen?: (origin: Origin) => void,
     replace?: { key: string; origin: Origin },
+    pending?: PendingChanges[],
 ) => {
     const replaceKey = replace && `${ownerId ?? ''}:${replace.key}`;
     const previous = replaceKey ? pendingEdits.get(replaceKey) : undefined;
@@ -46,9 +48,13 @@ export const enqueueStepEdit = <Origin = undefined>(
             replaceKey,
             onLeave: leave,
             commit: () => commit(origin),
+            onSuccess: (apply) => {
+                if (apply) apply();
+            },
             revert: restore && (() => restore(origin)),
             settle: finish,
             reopen: reopen && (() => reopen(origin)),
+            pending,
         });
     });
 };

@@ -139,6 +139,74 @@ export function applyListUpdate<T extends { id: string }>(
     };
 }
 
+export interface PendingChanges {
+    employeeId: string | null | undefined;
+    store: IndexedDbStore;
+    ids: string[];
+}
+
+interface PendingHold {
+    employeeId: string;
+    store: IndexedDbStore;
+    records: Map<string, { id: string } | null>;
+}
+
+let pendingHolds: PendingHold[] = [];
+let ownWriteDepth = 0;
+
+export function asOwnWrites(write: () => void): void {
+    ownWriteDepth += 1;
+    try {
+        write();
+    } finally {
+        ownWriteDepth -= 1;
+    }
+}
+
+const rebasePendingChanges = (
+    employeeId: string,
+    store: IndexedDbStore,
+    changed: { id: string }[],
+    removedIds: string[],
+) => {
+    pendingHolds.forEach((hold) => {
+        if (hold.employeeId !== employeeId || hold.store !== store) return;
+        changed.forEach((record) => {
+            if (hold.records.has(record.id)) hold.records.set(record.id, record);
+        });
+        removedIds.forEach((id) => {
+            if (hold.records.has(id)) hold.records.set(id, null);
+        });
+    });
+};
+
+const pendingOverlay = (employeeId: string, store: IndexedDbStore) => {
+    const overlay = new Map<string, { id: string } | null>();
+    pendingHolds.forEach((hold) => {
+        if (hold.employeeId === employeeId && hold.store === store)
+            hold.records.forEach((record, id) => overlay.set(id, record));
+    });
+    return overlay;
+};
+
+export function withPendingChanges<T extends { id: string }>(
+    records: T[],
+    overlay: ReadonlyMap<string, { id: string } | null>,
+): T[] {
+    if (overlay.size === 0) return records;
+    const seen = new Set<string>();
+    const next = records.flatMap((record) => {
+        if (!overlay.has(record.id)) return [record];
+        seen.add(record.id);
+        const pending = overlay.get(record.id) as T | null;
+        return pending ? [pending] : [];
+    });
+    overlay.forEach((pending, id) => {
+        if (pending && !seen.has(id)) next.push(pending as T);
+    });
+    return next;
+}
+
 const transactionDone = (tx: IDBTransaction) =>
     new Promise<void>((resolve) => {
         tx.oncomplete = () => resolve();
@@ -180,6 +248,57 @@ function openAtVersion(employeeId: string, version?: number): Promise<IDBDatabas
         };
         request.onerror = () => reject(request.error);
     });
+}
+
+export function holdPendingChanges({ employeeId, store, ids }: PendingChanges): () => void {
+    if (!employeeId || ids.length === 0) return () => {};
+    const hold: PendingHold = { employeeId, store, records: new Map() };
+    pendingHolds = [...pendingHolds, hold];
+    let released = false;
+    void (async () => {
+        try {
+            const objectStore = (await openDatabase(employeeId)).transaction(store, 'readonly').objectStore(store);
+            ids.forEach((id) => {
+                const request = objectStore.get(id);
+                request.onsuccess = () => {
+                    if (!released) hold.records.set(id, (request.result as { id: string } | undefined) ?? null);
+                };
+            });
+            await transactionDone(objectStore.transaction);
+            if (!released) notifyLocalListeners(employeeId, store);
+        } catch {
+            return;
+        }
+    })();
+    return () => {
+        if (released) return;
+        released = true;
+        pendingHolds = pendingHolds.filter((entry) => entry !== hold);
+        notifyLocalListeners(employeeId, store);
+    };
+}
+
+export function applyPendingChanges<T extends { id: string }, R extends { id: string } = T>(
+    employeeId: string | null | undefined,
+    store: IndexedDbStore,
+    items: T[],
+    toItem: (record: R, item: T) => T = (record, item) => ({ ...item, ...record }),
+): T[] {
+    if (!employeeId) return items;
+    const overlay = pendingOverlay(employeeId, store);
+    if (overlay.size === 0) return items;
+    const next = items.flatMap((item) => {
+        if (!overlay.has(item.id)) return [item];
+        const record = overlay.get(item.id) as R | null;
+        return record ? [toItem(record, item)] : [];
+    });
+    return next.length === items.length && next.every((item, index) => item === items[index]) ? items : next;
+}
+
+export function releaseAllPendingChanges(): void {
+    const released = pendingHolds;
+    pendingHolds = [];
+    released.forEach(({ employeeId, store }) => notifyLocalListeners(employeeId, store));
 }
 
 function openDatabase(employeeId: string): Promise<IDBDatabase> {
@@ -404,22 +523,30 @@ export async function clearStore(employeeId: string, store: IndexedDbStore): Pro
 }
 
 export const readStoredList = async <T extends { id: string }>(employeeId: string, store: IndexedDbStore) =>
-    (await getAllRecords<T>(employeeId, store)).filter(({ id }) => !isForeignTemp(employeeId, store, id));
+    withPendingChanges(
+        (await getAllRecords<T>(employeeId, store)).filter(({ id }) => !isForeignTemp(employeeId, store, id)),
+        pendingOverlay(employeeId, store),
+    );
 
 export async function updateStoredList<T extends { id: string }>(
     employeeId: string,
     store: IndexedDbStore,
     update: (records: T[]) => T[],
 ): Promise<void> {
+    const own = ownWriteDepth > 0;
     try {
         const tx = (await openDatabase(employeeId)).transaction(store, 'readwrite');
         const objectStore = tx.objectStore(store);
         const request = objectStore.getAll();
         request.onsuccess = () => {
             const current = (request.result as T[] | undefined) ?? [];
-            const { removedIds, changed } = applyListUpdate(current, update, (id) =>
-                isForeignTemp(employeeId, store, id),
+            const overlay = own ? new Map() : pendingOverlay(employeeId, store);
+            const { removedIds, changed } = applyListUpdate(
+                current,
+                (records) => withPendingChanges(update(records), overlay),
+                (id) => isForeignTemp(employeeId, store, id),
             );
+            if (own) rebasePendingChanges(employeeId, store, changed, removedIds);
             removedIds.forEach((id) => {
                 objectStore.delete(id);
                 ownTempRecords.delete(ownTempKey(employeeId, store, id));

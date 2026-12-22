@@ -1,5 +1,5 @@
 import { updateStoredList } from 'services/indexedDb';
-import type { IndexedDbStore } from 'services/indexedDb';
+import type { IndexedDbStore, PendingChanges } from 'services/indexedDb';
 import type { BlueprintRule } from 'features/checklists/service/ChecklistService';
 import type {
     UnplannedTaskData,
@@ -28,6 +28,12 @@ export const updateChecklist = <K extends ChecklistKind>(
     kind: K,
     update: (tasks: ChecklistKindData[K][]) => ChecklistKindData[K][],
 ) => updateStoredList<ChecklistKindData[K]>(employeeId, CHECKLIST_STORE[kind], update);
+
+export const pendingChecklistTasks = (
+    employeeId: string | null | undefined,
+    ids: string[],
+    kinds: ChecklistKind[] = CHECKLIST_KINDS,
+): PendingChanges[] => kinds.map((kind) => ({ employeeId, store: CHECKLIST_STORE[kind], ids }));
 
 export const CHECKLIST_BLUEPRINTS_STORE: IndexedDbStore = 'ListChecklistBlueprints';
 

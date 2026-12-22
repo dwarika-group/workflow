@@ -215,6 +215,7 @@ export function usePipelinesLayoutViewModel() {
         searchBlueprintPage,
         filters.order,
         user?.id ?? null,
+        PIPELINE_BLUEPRINTS_STORE,
         page === 'PIPELINES' && tab === 'BLUEPRINTS',
         blueprints,
         enqueue,
@@ -245,6 +246,7 @@ export function usePipelinesLayoutViewModel() {
         searchProjectPage,
         filters.order,
         user?.id ?? null,
+        PIPELINE_PROJECTS_STORE,
         page === 'PIPELINES' && tab === 'PROJECTS',
         projects,
         enqueue,
@@ -349,6 +351,7 @@ export function usePipelinesLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: `${items.length > 1 ? 'Blueprints' : 'Blueprint'} will be imported`,
             failure: 'Failed to import blueprints',
+            pending: [{ employeeId: user?.id, store: PIPELINE_BLUEPRINTS_STORE, ids: tempIds }],
             commit: () => PipelineService.importFamily(items, tempIds),
             onSuccess: (created) => {
                 if (created === undefined) return;
@@ -763,6 +766,7 @@ export function usePipelinesLayoutViewModel() {
             enqueueUndoable(enqueue, {
                 message: 'Blueprint will be updated',
                 failure: 'Failed to update blueprint',
+                pending: [{ employeeId: user?.id, store: PIPELINE_BLUEPRINTS_STORE, ids: [id] }],
                 commit: () => PipelineService.update(id, payload),
                 onSuccess: (blueprint) => {
                     if (blueprint === null) socket.emitLocal('pipelines:blueprint:remove', { id });
@@ -812,6 +816,7 @@ export function usePipelinesLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: 'Blueprint will be created',
             failure: 'Failed to create blueprint',
+            pending: [{ employeeId: user?.id, store: PIPELINE_BLUEPRINTS_STORE, ids: [tempId] }],
             commit: () => PipelineService.create({ ...payload, form: DEFAULT_FORM_TEMPLATE }, [tempId]),
             onSuccess: (blueprint) => {
                 if (blueprint === undefined) return;
@@ -853,6 +858,7 @@ export function usePipelinesLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: 'Blueprint will be removed',
             failure: 'Failed to remove blueprint',
+            pending: [{ employeeId: user?.id, store: PIPELINE_BLUEPRINTS_STORE, ids: [id] }],
             commit: () => PipelineService.remove(id),
             onSuccess: (result) => {
                 if (result === null) socket.emitLocal('pipelines:blueprint:remove', { id });
@@ -881,6 +887,7 @@ export function usePipelinesLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: 'Form will be updated',
             failure: 'Failed to update form',
+            pending: [{ employeeId: user?.id, store: PIPELINE_BLUEPRINTS_STORE, ids: [id] }],
             commit: () => PipelineService.updateForm(id, form),
             onSuccess: (blueprint) => {
                 if (blueprint === null) socket.emitLocal('pipelines:blueprint:remove', { id });
@@ -903,6 +910,7 @@ export function usePipelinesLayoutViewModel() {
         const previous = projects.find((p) => p.id === id) ?? projectSearchResults?.find((p) => p.id === id);
         if (!previous) return;
 
+        const storedProject = projects.some((p) => p.id === id);
         const merged = {
             ...previous,
             name: payload.name,
@@ -927,6 +935,7 @@ export function usePipelinesLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: 'Project will be updated',
             failure: 'Failed to update project',
+            pending: [{ employeeId: user?.id, store: PIPELINE_PROJECTS_STORE, ids: storedProject ? [id] : [] }],
             commit: () =>
                 PipelineService.updateProject(id, {
                     name: payload.name,
@@ -1007,6 +1016,7 @@ export function usePipelinesLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: `${optimistic.length === 1 ? 'Project' : 'Projects'} will be created`,
             failure: 'Failed to create project',
+            pending: [{ employeeId: user?.id, store: PIPELINE_PROJECTS_STORE, ids: tempIds }],
             commit: () =>
                 PipelineService.createProjects(
                     payload.rows.map((row) => ({
@@ -1061,9 +1071,19 @@ export function usePipelinesLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: 'Project will be removed',
             failure: 'Failed to remove project',
+            pending: [
+                { employeeId: user?.id, store: PIPELINE_PROJECTS_STORE, ids: [id] },
+                {
+                    employeeId: user?.id,
+                    store: PIPELINE_BLUEPRINTS_STORE,
+                    ids: wasLastProject && blueprints.some((b) => b.id === blueprintId) ? [blueprintId] : [],
+                },
+            ],
             commit: () => PipelineService.removeProject(id),
             onSuccess: (result) => {
-                if (result === null) forgetRepeatingOfProject(id);
+                if (result !== null) return;
+                projectSearch.updateItems((items) => items.filter((p) => p.id !== id));
+                forgetRepeatingOfProject(id);
             },
             revert: () => {
                 if (listIndex !== -1) void updateProjects((prev) => restoreById(prev, target, listIndex));
@@ -1315,6 +1335,7 @@ export function usePipelinesLayoutViewModel() {
             enqueueUndoable(enqueue, {
                 message: 'Step will be updated',
                 failure: 'Failed to update step',
+                pending: [{ employeeId: user?.id, store: PIPELINE_BLUEPRINTS_STORE, ids: [blueprintId] }],
                 commit: () => PipelineService.modifyStep(blueprintId, stepId, body),
                 onSuccess: (step) => {
                     if (step === null)
@@ -1393,6 +1414,7 @@ export function usePipelinesLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: 'Step will be created',
             failure: 'Failed to create step',
+            pending: [{ employeeId: user?.id, store: PIPELINE_BLUEPRINTS_STORE, ids: [blueprintId] }],
             commit: () => PipelineService.addStep(blueprintId, body, tempId),
             onSuccess: (step) => {
                 if (step === undefined) return;
@@ -1475,6 +1497,7 @@ export function usePipelinesLayoutViewModel() {
             enqueueUndoable(enqueue, {
                 message: 'Step will be updated',
                 failure: 'Failed to update step',
+                pending: [{ employeeId: user?.id, store: PIPELINE_BLUEPRINTS_STORE, ids: [blueprintId] }],
                 commit: () => PipelineService.modifyStep(blueprintId, stepId, body),
                 onSuccess: (step) => {
                     if (step === null)
@@ -1553,6 +1576,7 @@ export function usePipelinesLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: 'Step will be created',
             failure: 'Failed to create step',
+            pending: [{ employeeId: user?.id, store: PIPELINE_BLUEPRINTS_STORE, ids: [blueprintId] }],
             commit: () => PipelineService.addStep(blueprintId, body, tempId),
             onSuccess: (step) => {
                 if (step === undefined) return;
@@ -1586,6 +1610,7 @@ export function usePipelinesLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: 'Step will be removed',
             failure: 'Failed to remove step',
+            pending: [{ employeeId: user?.id, store: PIPELINE_BLUEPRINTS_STORE, ids: [blueprintId] }],
             commit: () => PipelineService.removeStep(blueprintId, stepId),
             onSuccess: (result) => {
                 if (result === null)
@@ -1632,6 +1657,7 @@ export function usePipelinesLayoutViewModel() {
             enqueueUndoable(enqueue, {
                 message: 'Steps will be swapped',
                 failure: 'Failed to swap steps',
+                pending: [{ employeeId: ownerIdRef.current, store: PIPELINE_BLUEPRINTS_STORE, ids: [blueprintId] }],
                 commit: () =>
                     PipelineService.swapSteps(
                         blueprintId,
@@ -1700,6 +1726,7 @@ export function usePipelinesLayoutViewModel() {
             enqueueUndoable(enqueue, {
                 message: 'Step will be moved',
                 failure: 'Failed to move step',
+                pending: [{ employeeId: ownerIdRef.current, store: PIPELINE_BLUEPRINTS_STORE, ids: [blueprintId] }],
                 commit: () => PipelineService.moveStep(blueprintId, draggedStepId, targetStepId, orderedIds),
                 onSuccess: (steps) => {
                     if (steps === null) return reloadFromServer();

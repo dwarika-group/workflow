@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AVAILABILITY_MESSAGES, queueSignal } from 'services/apiClient';
+import { releaseAllPendingChanges } from 'services/indexedDb';
 import { Restriction } from '@shared/restriction';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { ModuleId } from 'routes/NavigationContext';
@@ -208,6 +209,7 @@ export function useToastViewModel() {
             updateQueue([]);
             setExitingKeys(new Map());
             setHolds({});
+            releaseAllPendingChanges();
         });
     }, [updateQueue]);
 

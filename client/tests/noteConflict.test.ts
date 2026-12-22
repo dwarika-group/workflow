@@ -262,6 +262,22 @@ describe('employee note draft', () => {
         expect(save).toHaveBeenCalledExactlyOnceWith('typed');
     });
 
+    it('keeps a pending undo change when a refresh or old echo arrives before the toast ends', () => {
+        const { draft, save, changes, persist } = openDraft(null, false);
+        draft.setContent('typed');
+        draft.flush();
+        const refresh = draft.beginRefresh();
+        refresh('from server');
+        draft.receive('from server');
+        expect(draft.getSnapshot().content).toBe('typed');
+        expect(persist).toHaveBeenLastCalledWith('typed', true);
+        draft.flush();
+        expect(changes).toHaveLength(1);
+
+        void changes[0]!.send();
+        expect(save).toHaveBeenCalledExactlyOnceWith('typed');
+    });
+
     it('lets a replacing change undo back to the note before the first unsaved change', () => {
         const { draft, save, changes } = openDraft(null, false);
         draft.setContent('first');

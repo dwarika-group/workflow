@@ -25,8 +25,10 @@ import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
 import { useStoredList } from 'hooks/useStoredList';
+import { usePendingChanges } from 'hooks/usePendingChanges';
 import { TIMELINE_ROWS_STORE, updateTimelineRows } from './TimelineView.cache';
 import type { StoredTimelineRow } from './TimelineView.cache';
+import type { PendingChanges } from 'services/indexedDb';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { usePreviewActions } from 'providers/PreviewProvider';
 import { getLinkedRowProgress, rowFilesPreviewKey } from './ProjectTaskRow.model';
@@ -149,6 +151,11 @@ const replaceProjectRows = (
 });
 
 const EMPTY_ROWS: TaskRow[] = [];
+
+const toPendingSearchRow = (record: StoredTimelineRow): TaskRow => record.row;
+
+const holdStoredRow = (employeeId: string | null, records: StoredTimelineRow[], rowId: string): PendingChanges[] =>
+    records.some(({ id }) => id === rowId) ? [{ employeeId, store: TIMELINE_ROWS_STORE, ids: [rowId] }] : [];
 
 const toBucketMap = (blueprints: BlueprintRows[]): Record<string, RowsBucket> =>
     Object.fromEntries(
@@ -784,9 +791,23 @@ export function useTimelineViewModel({
         [searchQuery, searchContextFields, updateRows],
     );
 
+    const searchBucket = selectedBlueprintId ? searchResults?.[selectedBlueprintId] : undefined;
+    const pendingSearchRows = usePendingChanges(
+        currentEmployeeId,
+        TIMELINE_ROWS_STORE,
+        searchBucket?.rows ?? EMPTY_ROWS,
+        toPendingSearchRow,
+    );
+    const shownSearchBucket = useMemo(
+        () =>
+            searchBucket && pendingSearchRows !== searchBucket.rows
+                ? { ...searchBucket, rows: pendingSearchRows }
+                : searchBucket,
+        [searchBucket, pendingSearchRows],
+    );
     const activeBucket = selectedBlueprintId
         ? searchQuery
-            ? searchResults?.[selectedBlueprintId]
+            ? shownSearchBucket
             : selectedProjectId
               ? rowsByProject[selectedProjectId]?.[selectedBlueprintId]
               : undefined
@@ -974,6 +995,7 @@ export function useTimelineViewModel({
                     });
                 },
                 remove: () => removeOptimisticRow(tempId),
+                pending: [{ employeeId: ownerIdRef.current, store: TIMELINE_ROWS_STORE, ids: [tempId] }],
             };
         },
         [
@@ -1111,8 +1133,11 @@ export function useTimelineViewModel({
                         remarks,
                         origin.expected,
                     );
-                    if (task) patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: task.remarks });
-                    else if (task === null) dropGoneRow(selectedProjectId, selectedBlueprintId, row.id);
+                    return () => {
+                        if (task)
+                            patchStepEdit(selectedProjectId, selectedBlueprintId, taskId, { remarks: task.remarks });
+                        else if (task === null) dropGoneRow(selectedProjectId, selectedBlueprintId, row.id);
+                    };
                 },
                 'Failed to save remarks',
                 (origin) =>
@@ -1123,9 +1148,10 @@ export function useTimelineViewModel({
                     key: `remarks:${taskId}`,
                     origin: { remarks: existing.remarks, expected: expectedRemarks.trim() || null },
                 },
+                holdStoredRow(ownerIdRef.current, storedRows, row.id),
             );
         },
-        [selectedProjectId, selectedBlueprintId, activeBucket, enqueue, patchStepEdit, dropGoneRow],
+        [selectedProjectId, selectedBlueprintId, activeBucket, storedRows, enqueue, patchStepEdit, dropGoneRow],
     );
 
     const removeRow = useCallback(
@@ -1240,6 +1266,24 @@ export function useTimelineViewModel({
                         if (modifiedRow) next = applyRowUpsert(next, modifiedRow, filtersRef.current.order);
                         return next;
                     });
+                    if (selectedProjectIdRef.current === projectId) {
+                        const taskById = new Map(tasks.map((t) => [t.id, t]));
+                        setSearchResults((prev) => {
+                            const bucket = prev?.[blueprintId];
+                            if (!prev || !bucket) return prev;
+                            return {
+                                ...prev,
+                                [blueprintId]: {
+                                    ...bucket,
+                                    rows: bucket.rows.map((row) =>
+                                        row.id !== rowId
+                                            ? row
+                                            : { ...row, points: row.points.map((p) => taskById.get(p.id) ?? p) },
+                                    ),
+                                },
+                            };
+                        });
+                    }
                 },
                 revert: () => {
                     applyResolution(previousTask.resolution);
@@ -1249,10 +1293,20 @@ export function useTimelineViewModel({
                     pendingResolvesRef.current.delete(task.id);
                     release();
                 },
+                pending: [{ employeeId: ownerIdRef.current, store: TIMELINE_ROWS_STORE, ids: [rowId] }],
             });
             pendingResolve.settle = dismiss;
         },
-        [selectedProjectId, selectedBlueprintId, rowsByProject, steps, enqueue, updateRows, dropGoneRow],
+        [
+            selectedProjectId,
+            selectedProjectIdRef,
+            selectedBlueprintId,
+            rowsByProject,
+            steps,
+            enqueue,
+            updateRows,
+            dropGoneRow,
+        ],
     );
 
     const chooseDoer = useCallback(
@@ -1359,6 +1413,7 @@ export function useTimelineViewModel({
                     clearDoerChoicePending(task.id);
                     release();
                 },
+                pending: holdStoredRow(ownerIdRef.current, storedRows, rowId),
             });
         },
         [
@@ -1366,6 +1421,7 @@ export function useTimelineViewModel({
             selectedProjectIdRef,
             selectedBlueprintId,
             rowsByProject,
+            storedRows,
             searchResults,
             steps,
             officeCalendar,

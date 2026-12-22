@@ -92,6 +92,7 @@ export function usePipelinesRepeating({
         searchRepeatingPage,
         filters.order,
         ownerId,
+        PIPELINE_REPEATING_STORE,
         page === 'PIPELINES' && searchActive,
         repeating,
         enqueue,
@@ -242,6 +243,7 @@ export function usePipelinesRepeating({
         enqueueUndoable(enqueue, {
             message: 'Repeating chaintask will be created',
             failure: 'Failed to create repeating chaintask',
+            pending: [{ employeeId: ownerId, store: PIPELINE_REPEATING_STORE, ids: startsToday ? [tempId] : [] }],
             commit: () =>
                 RepeatingService.create(
                     {
@@ -288,7 +290,11 @@ export function usePipelinesRepeating({
         enqueueUndoable(enqueue, {
             message: 'Repeating chaintask will be discontinued',
             failure: 'Failed to discontinue repeating chaintask',
+            pending: [{ employeeId: ownerId, store: PIPELINE_REPEATING_STORE, ids: [id] }],
             commit: () => RepeatingService.discontinue(id),
+            onSuccess: (result) => {
+                if (result === null) search.updateItems((items) => items.filter((r) => r.id !== id));
+            },
             revert: () => {
                 if (listIndex !== -1) void updateRepeating((prev) => restoreById(prev, target, listIndex));
                 if (searchIndex !== -1) search.updateItems((items) => restoreById(items, target, searchIndex));

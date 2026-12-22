@@ -9,6 +9,7 @@ import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useIdSet } from 'hooks/useIdSet';
 import { useAuthContext, useModulePermission, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
+import { EMPLOYEES_STORE } from 'providers/EmployeeProvider/EmployeeProvider.cache';
 import { useAppBar } from 'providers/LayoutProvider';
 import { MIN_BUSY_MS } from 'providers/LayoutProvider/LayoutProvider.model';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
@@ -266,6 +267,7 @@ export function useEmployeeLayoutViewModel() {
                     removeEmployee(employee.id);
                     releaseAvatarPreview();
                 },
+                pending: [{ employeeId: user?.id, store: EMPLOYEES_STORE, ids: [employee.id] }],
                 settle: () => clearPendingAdd(employee.id),
                 reopen: (error) =>
                     employeeDialog.open({
@@ -323,6 +325,7 @@ export function useEmployeeLayoutViewModel() {
                     if (isSelf) showSelf(previousEmployee);
                     releaseAvatarPreview();
                 },
+                pending: [{ employeeId: user?.id, store: EMPLOYEES_STORE, ids: [targetId] }],
                 settle: () => {
                     clearPendingUpdate(targetId);
                     if (isSelfPermissionChange) setPendingPermissions(null);
@@ -362,6 +365,7 @@ export function useEmployeeLayoutViewModel() {
             failure: 'Failed to deactivate employee',
             commit: () => EmployeeService.deleteEmployee({ id }),
             revert: () => patchEmployee(id, { is_deleted: false }),
+            pending: [{ employeeId: user?.id, store: EMPLOYEES_STORE, ids: [id] }],
             settle: () => pendingDeactivate.remove(id),
         });
     };
@@ -379,6 +383,7 @@ export function useEmployeeLayoutViewModel() {
                 else applyUpdatedEmployee(restored);
             },
             revert: () => patchEmployee(id, { is_deleted: true }),
+            pending: [{ employeeId: user?.id, store: EMPLOYEES_STORE, ids: [id] }],
             settle: () => pendingReactivate.remove(id),
         });
     };

@@ -17,6 +17,8 @@ import type { PlaceholderConfig } from 'providers/LayoutProvider';
 import { TimetableService } from 'features/timetables/shared/service/TimetableService';
 import { serverFieldErrorsOf, useDialog } from 'components';
 import { useCalendarContext } from 'providers/CalendarProvider';
+import { TIMETABLE_STORE } from 'providers/CalendarProvider/CalendarProvider.cache';
+import type { PendingChanges } from 'services/indexedDb';
 import socket from 'services/socketClient';
 import { useLeaveEditor } from 'features/timetables/leave/hooks/useLeaveEditor';
 import { previewOfficeDayCascade } from 'features/timetables/shared/utility/officeDayCascade';
@@ -163,6 +165,15 @@ export function useTimetableLayoutViewModel() {
         purgedClosures.forEach((closure) => socket.emitLocal('timetables:closure:create', { closure }));
     };
 
+    const cascadePending = ({ purgedLeaves, convertedLeaves, purgedClosures }: OfficeDayCascade): PendingChanges[] => [
+        {
+            employeeId: user?.id,
+            store: TIMETABLE_STORE.leave,
+            ids: [...purgedLeaves.map(({ id }) => id), ...convertedLeaves.map(({ after }) => after.id)],
+        },
+        { employeeId: user?.id, store: TIMETABLE_STORE.closure, ids: purgedClosures.map(({ id }) => id) },
+    ];
+
     const settleOfficeDayCascade = ({ convertedLeaves }: OfficeDayCascade) =>
         pendingCascadeLeaves.removeMany(convertedLeaves.map(({ after }) => after.id));
 
@@ -191,6 +202,10 @@ export function useTimetableLayoutViewModel() {
             message: 'Holiday will be updated',
             failure: 'Failed to update holiday',
             commit: () => TimetableService.updateHoliday(id, status),
+            pending: [
+                { employeeId: user?.id, store: TIMETABLE_STORE.holiday, ids: affected.map(({ id }) => id) },
+                ...cascadePending(cascade),
+            ],
             onSuccess: (result) => {
                 if (result === undefined) return;
                 if (result === null) {
@@ -240,6 +255,10 @@ export function useTimetableLayoutViewModel() {
             message: 'Week day will be updated',
             failure: 'Failed to update week day',
             commit: () => TimetableService.updateWeek(day, status),
+            pending: [
+                { employeeId: user?.id, store: TIMETABLE_STORE.week, ids: target ? [target.id] : [] },
+                ...cascadePending(cascade),
+            ],
             onSuccess: (result) => {
                 if (result === undefined) return;
                 if (result === null) {
@@ -299,6 +318,7 @@ export function useTimetableLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: `${entries.length === 1 ? 'Closure' : 'Closures'} will be created`,
             failure: 'Failed to create closure',
+            pending: cascadePending(addCascade),
             commit: () => {
                 pendingTempClosureIdsRef.current.push(...tempIds);
                 return TimetableService.createClosure(
@@ -363,6 +383,7 @@ export function useTimetableLayoutViewModel() {
             message: 'Closure will be removed',
             failure: 'Failed to remove closure',
             commit: () => TimetableService.withdrawClosure(id),
+            pending: [{ employeeId: user?.id, store: TIMETABLE_STORE.closure, ids: [id] }],
             revert: () => setClosures((cs) => restoreById(cs, previous, index)),
         });
     };
@@ -398,6 +419,10 @@ export function useTimetableLayoutViewModel() {
         enqueueUndoable(enqueue, {
             message: 'Closure will be updated',
             failure: 'Failed to update closure',
+            pending: [
+                { employeeId: user?.id, store: TIMETABLE_STORE.closure, ids: [id] },
+                ...cascadePending(updateCascade),
+            ],
             commit: () =>
                 TimetableService.updateClosure(id, {
                     note: entry.note,

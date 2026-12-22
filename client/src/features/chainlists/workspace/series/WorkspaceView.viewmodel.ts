@@ -37,7 +37,7 @@ import { queueRowRemoval } from 'features/chainlists/shared/utility/removedRows'
 import { useRemovedFiles } from 'features/chainlists/shared/hooks/useRemovedFiles';
 import { isTemporaryRowId } from 'features/chainlists/shared/utility/removedRows';
 import { useRemovedRows } from 'features/chainlists/shared/hooks/useRemovedRows';
-import { getCurrentPlace, type Place } from 'utils/geolocation';
+import { captureStepPlace } from 'features/chainlists/shared/utility/stepPlace';
 import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
@@ -627,18 +627,15 @@ export function useWorkspaceViewModel({
             const task = bucket?.tasks.find((t) => t.id === taskId);
             if (!task) return;
 
-            let place: Place | undefined;
             const step = blueprintsRef.current
                 .find((blueprint) => blueprint.id === task.blueprint_id)
                 ?.steps.find((item) => item.id === task.step_id);
-            if (step?.setting_record_location ?? task.setting_record_location) {
-                try {
-                    place = await getCurrentPlace();
-                } catch (error) {
-                    enqueue({ message: failureMessage(error, 'Failed to get location') });
-                    return;
-                }
-            }
+            const captured = await captureStepPlace(
+                step?.setting_record_location ?? task.setting_record_location,
+                enqueue,
+            );
+            if (!captured) return;
+            const { place } = captured;
 
             removeTaskWithUndo(
                 task,

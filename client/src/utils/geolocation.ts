@@ -33,7 +33,7 @@ export async function getPlaceNames({ lat, lng }: Coordinates): Promise<PlaceNam
     const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${query}`, {
         signal: AbortSignal.timeout(10000),
     });
-    if (!response.ok) throw new Error('Location details are not available.');
+    if (!response.ok) throw new Error('Location details are not available');
     const names = (await response.json()) as { city?: string; locality?: string };
     return { city: names.city?.slice(0, 100) ?? '', area: names.locality?.slice(0, 100) ?? '' };
 }

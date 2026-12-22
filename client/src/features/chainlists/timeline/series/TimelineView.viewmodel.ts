@@ -52,7 +52,7 @@ import { useRemovedFiles } from 'features/chainlists/shared/hooks/useRemovedFile
 import { useRemovedRows } from 'features/chainlists/shared/hooks/useRemovedRows';
 import { collectRowFileUrls } from 'features/chainlists/timeline/utility/rowAttachments';
 import { mergeLinkFormData, negateFormFields } from 'features/chainlists/timeline/utility/formulaFields';
-import { getCurrentPlace, type Place } from 'utils/geolocation';
+import { captureStepPlace } from 'features/chainlists/shared/utility/stepPlace';
 import { insertTimelineRow, sortTimelineRows } from 'features/chainlists/timeline/utility/rowOrder';
 import type { BlueprintRows, NewRowEvent, TaskPoint, TaskRow, TimelineViewModelInput } from './TimelineView.types';
 import type {
@@ -1153,16 +1153,10 @@ export function useTimelineViewModel({
             const task = rowsByProject[projectId]?.[blueprintId]?.rows.find((r) => r.id === rowId)?.points[pointIndex];
             if (!task) return;
 
-            let place: Place | undefined;
             const step = steps.find((s) => s.id === task.step_id);
-            if (step?.setting_record_location) {
-                try {
-                    place = await getCurrentPlace();
-                } catch (error) {
-                    enqueue({ message: failureMessage(error, 'Failed to get location') });
-                    return;
-                }
-            }
+            const captured = await captureStepPlace(Boolean(step?.setting_record_location), enqueue);
+            if (!captured) return;
+            const { place } = captured;
 
             const release = beginChainlistAction(ownerIdRef.current, task.id);
             if (!release) return;

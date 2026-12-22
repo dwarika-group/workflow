@@ -938,8 +938,8 @@ model PipelineRepeating {
   created_at   DateTime           @default(now())
   updated_at   DateTime           @default(now()) @updatedAt()
 
-  @@unique([project_id, frequency])
   @@index([blueprint_id, frequency])
+  @@index([project_id, frequency])
   @@index([created_at, id])
   @@index([starts_at])
 }

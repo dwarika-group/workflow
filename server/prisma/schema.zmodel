@@ -1016,7 +1016,7 @@ model PipelineRepeating {
     updated_at DateTime @default(now()) @updatedAt
 
     @@index([blueprint_id, frequency])
-    @@unique([project_id, frequency])
+    @@index([project_id, frequency])
     @@index([created_at, id])
     @@index([starts_at])
 

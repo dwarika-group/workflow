@@ -50,6 +50,7 @@ jobs:
             RATE_LIMIT_MAX: 360
             ATTENDANCE_MIN: 100
             PAGINATION_MAX: 100
+            REPEATING_MAX: 100
             TIMEZONE: Asia/Kolkata
             ORPHAN_DELETE_TTL: 3600
             JWT_ACCESS_TTL: 15m

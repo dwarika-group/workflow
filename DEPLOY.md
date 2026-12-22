@@ -333,11 +333,12 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | `RATE_LIMIT_MAX`      | `3600`                                    | `3600`                                       |
     | `ATTENDANCE_MIN`      | `100`                                     | `100`                                        |
     | `PAGINATION_MAX`      | `100`                                     | `100`                                        |
+    | `REPEATING_MAX`       | `100`                                     | `100`                                        |
     | `TIMEZONE`            | `Asia/Kolkata`                            | `Asia/Kolkata`                               |
 
     `APP_NAME` sets the sender name and subject of notification emails. `ORG_NAME` signs birthday greetings sent by email and WhatsApp. `APP_PORT` must stay `5001`, the same as `internal_port` in `server/fly.toml` and `server/fly.staging.toml`: Fly sends traffic to that port, so changing only one of them takes the API offline. `RATE_LIMIT_MAX` is how many API requests one person's device may make per hour. `JWT_ACCESS_TTL` and `JWT_REFRESH_TTL` are how long the short and the long login last. `REDIS_HOST` is the `.internal` name of that environment's Redis app. To change a value later, edit the variable and run the workflow again.
 
-    _Check:_ the **Variables** tab lists 74 names, and the 38 new ones all start with `STAGING_` or `PRODUCTION_`.
+    _Check:_ the **Variables** tab lists 76 names, and the 40 new ones all start with `STAGING_` or `PRODUCTION_`.
 
 - [ ] **Save the API deploy tokens.** The pipeline uses them to set the API's secrets and to deploy it.
 
@@ -354,7 +355,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
 
 - [ ] **Check the full list.** Open **Settings** → **Secrets and variables** → **Actions**. The repository must have exactly these 102 entries, grouped by type. The rule: a host, port or name is a **Variable** and goes on the **Variables** tab, and a password, key, token or ID is a **Secret** and goes on the **Secrets** tab. GitHub never shows a secret again, so for secrets you only check the names.
 
-    **Variables (74)**
+    **Variables (76)**
 
     | No. | Name                                   | What it holds                                                                                        | Added in |
     | --- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------- |
@@ -432,6 +433,8 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 72  | `PRODUCTION_VITE_ORG_NAME`             | the organization name shown on the production sign-in screen and app bar                            | Part 1   |
     | 73  | `STAGING_ORG_NAME`                     | the organization name used to sign staging birthday greetings                                       | Part 8   |
     | 74  | `PRODUCTION_ORG_NAME`                  | the organization name used to sign production birthday greetings                                    | Part 8   |
+    | 75  | `STAGING_REPEATING_MAX`                | `100`, repeating tasks one doer or project may have per frequency                                    | Part 8   |
+    | 76  | `PRODUCTION_REPEATING_MAX`             | `100`, repeating tasks one doer or project may have per frequency                                    | Part 8   |
 
     **Secrets (28)**
 
@@ -466,7 +469,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 27  | `STAGING_FLY_API_TOKEN`               | the deploy token of `dwarika-workflow-api-staging`                             | Part 8   |
     | 28  | `PRODUCTION_FLY_API_TOKEN`            | the deploy token of `dwarika-workflow-api-production`                          | Part 8   |
 
-    _Check:_ the **Variables** tab lists 74 names and the **Secrets** tab lists 28. Do not add anything else: the app key is made by the pipeline. If a value is missing or empty, the first deploy stops and names it. From now on every push to `development` deploys to staging.
+    _Check:_ the **Variables** tab lists 76 names and the **Secrets** tab lists 28. Do not add anything else: the app key is made by the pipeline. If a value is missing or empty, the first deploy stops and names it. From now on every push to `development` deploys to staging.
 
 ## Part 10: Launch staging
 

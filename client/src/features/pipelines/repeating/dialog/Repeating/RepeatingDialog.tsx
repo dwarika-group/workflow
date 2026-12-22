@@ -104,9 +104,7 @@ export default function RepeatingDialog(props: RepeatingDialogProps) {
                         required={!isView}
                         disabled={isView}
                         error={limitReached}
-                        helperText={
-                            limitReached ? 'This project already has a repeating chaintask at this frequency.' : ''
-                        }
+                        helperText={limitReached ? 'Repeating chaintask limit reached for this frequency.' : ''}
                     />
                     <DatePicker
                         disablePast={!isView}

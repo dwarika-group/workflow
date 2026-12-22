@@ -19,7 +19,7 @@ vi.mock('modules/performance/leaderboard/leaderboard.model', () => ({
 
 const loadService = async (cap: number, pageSize: number, total: number) => {
     vi.resetModules();
-    vi.stubEnv('LEADERBOARD_MAX', String(cap));
+    vi.stubEnv('LEADERBOARD_RANKS_MAX', String(cap));
     vi.stubEnv('PAGINATION_MAX', String(pageSize));
     settings.total = total;
     return import('modules/performance/leaderboard/leaderboard.service');
@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe('leaderboard pagination', () => {
-    it('returns one page up to the cap when LEADERBOARD_MAX is below PAGINATION_MAX', async () => {
+    it('returns one page up to the cap when LEADERBOARD_RANKS_MAX is below PAGINATION_MAX', async () => {
         const { listLeaderboard } = await loadService(50, 100, 300);
         const first = await listLeaderboard(1);
         expect(first.entries).toHaveLength(50);
@@ -38,7 +38,7 @@ describe('leaderboard pagination', () => {
         expect(first.entries.map(({ rank }) => rank)).toEqual(Array.from({ length: 50 }, (_, index) => index + 1));
     });
 
-    it('pages the capped set by PAGINATION_MAX and stops at LEADERBOARD_MAX', async () => {
+    it('pages the capped set by PAGINATION_MAX and stops at LEADERBOARD_RANKS_MAX', async () => {
         const { listLeaderboard } = await loadService(200, 100, 300);
         const first = await listLeaderboard(1);
         const second = await listLeaderboard(2);

@@ -6,13 +6,12 @@ import logger from 'util/logger.util';
 import { run as generateAttendance } from 'modules/attendance/activity/activity.job';
 import { score } from '../performance.service';
 import { gradePoints } from '../performance.scoring';
-import { deleteExpiredScores, findEmployeesForDay, upsertDailyScores } from './leaderboard.model';
+import { findEmployeesForDay, upsertDailyScores } from './leaderboard.model';
 import { invalidateLeaderboard } from './leaderboard.service';
 
 const EMPLOYEES_PER_BATCH = 4;
 
 export const run = async (date = previousZonedDay(TIMEZONE)): Promise<void> => {
-    const { count: removed } = await deleteExpiredScores();
     const day = fromZonedWallClock(date, TIMEZONE);
     const employees = await findEmployeesForDay(date);
     const scores = [];
@@ -25,11 +24,9 @@ export const run = async (date = previousZonedDay(TIMEZONE)): Promise<void> => {
         );
         scores.push(...batch);
     }
-    const written = scores.length ? await upsertDailyScores(scores) : 0;
-    if (written || removed) {
-        await invalidateLeaderboard();
-        emitToAll('performance:leaderboard:update', { date: date.toISOString().slice(0, 10) });
-    }
+    if (scores.length) await upsertDailyScores(scores);
+    await invalidateLeaderboard();
+    emitToAll('performance:leaderboard:update', { date: date.toISOString().slice(0, 10) });
 };
 
 let pendingDate: Date | undefined;

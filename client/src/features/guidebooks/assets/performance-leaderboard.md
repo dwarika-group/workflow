@@ -24,7 +24,7 @@ At midnight office time, the app grades the previous day using the same rules as
 
 Running the job again replaces that day's points. An open leaderboard refreshes automatically once the scores are saved.
 
-Only the last **3 months** count. Each night the app deletes points older than that, so an old bad day stops counting after 3 months.
+Only the last **100 days** count. Older points are kept but left out, so an old bad day stops counting after 100 days.
 
 ## 1.3 How the score is calculated
 
@@ -59,4 +59,4 @@ The same 30 days, all A+, score 1,00,000 × 350 ÷ 40 = **8,75,000**.
 
 Ranking uses the score before rounding, so two cards can display the same number while showing different ranks. Equal scores before rounding share a rank. The next distinct score gets the next consecutive rank, such as **#3, #3, #4**.
 
-Deactivated employees leave the list and stop earning points. Their points from the last 3 months count again when they are reactivated.
+Deactivated employees leave the list and stop earning points. Their points from the last 100 days count again when they are reactivated.

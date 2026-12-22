@@ -1,8 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
-import { TIMEZONE } from 'config/env.config';
-import { LEADERBOARD_SCORE_SCALE, LEADERBOARD_WINDOW_MONTHS } from './leaderboard.constants';
+import { LEADERBOARD_DAYS_MAX, TIMEZONE } from 'config/env.config';
+import { LEADERBOARD_SCORE_SCALE } from './leaderboard.constants';
 
 const PRIOR_DAYS = 10;
 const PRIOR_POINTS_PER_DAY = 5;
@@ -10,7 +10,7 @@ const TOP_POINTS = 10;
 
 const leaderboardStart = (): Date => {
     const day = toZonedUTCDay(new Date(), TIMEZONE);
-    day.setUTCMonth(day.getUTCMonth() - LEADERBOARD_WINDOW_MONTHS);
+    day.setUTCDate(day.getUTCDate() - LEADERBOARD_DAYS_MAX);
     return day;
 };
 
@@ -28,6 +28,7 @@ export const findLeaderboard = (limit: number) =>
                 SUM(points * (${TOP_POINTS} + 1 - points)) AS points,
                 SUM(${TOP_POINTS} + 1 - points) AS days
             FROM "PerformanceLeaderboard"
+            WHERE date >= ${leaderboardStart()}
             GROUP BY employee_id
         ), scores AS (
             SELECT active.id AS employee_id,
@@ -43,9 +44,6 @@ export const findLeaderboard = (limit: number) =>
         ORDER BY numerator::numeric / denominator DESC, employee_id ASC
         LIMIT ${limit}
     `;
-
-export const deleteExpiredScores = () =>
-    prisma.performanceLeaderboard.deleteMany({ where: { date: { lt: leaderboardStart() } } });
 
 export const findEmployeesForDay = (date: Date) => {
     const nextDay = new Date(date);

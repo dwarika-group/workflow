@@ -29,7 +29,7 @@ vi.mock('core/emitter', async (importOriginal) => ({
 const date = new Date('2098-01-02T00:00:00.000Z');
 const nextDate = new Date('2098-01-03T00:00:00.000Z');
 const previousYear = new Date('2097-12-31T00:00:00.000Z');
-const configuredLimit = Number(process.env.LEADERBOARD_MAX);
+const configuredLimit = Number(process.env.LEADERBOARD_RANKS_MAX);
 const leaderboardMax = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
 const listKey = LEADERBOARD_LIST_KEY;
 let scope = createScope();
@@ -123,10 +123,10 @@ it('ranks scores with grade weights, gives employees with no rows 500000, and ra
     }
 });
 
-it('deletes points older than 3 months before saving the day and ranks the remaining points', async () => {
+it('keeps points older than 100 days but ranks only the last 100 days', async () => {
     const { id } = await createEmployee(scope, 'Leaderboard window');
-    const expired = new Date('2097-10-02T00:00:00.000Z');
-    const kept = new Date('2097-10-03T00:00:00.000Z');
+    const expired = new Date('2097-09-24T00:00:00.000Z');
+    const kept = new Date('2097-09-25T00:00:00.000Z');
     await prisma.performanceLeaderboard.createMany({
         data: [
             { employee_id: id, date: expired, points: 1 },
@@ -140,9 +140,9 @@ it('deletes points older than 3 months before saving the day and ranks the remai
             where: { employee_id: id },
             orderBy: { date: 'asc' },
         });
-        expect(rows.map(({ date: day }) => day)).toEqual([kept, date]);
+        expect(rows.map(({ date: day }) => day)).toEqual([expired, kept, date]);
         const [entry] = (await findLeaderboard(500)).filter(({ employee_id }) => employee_id === id);
-        expect(entry).toMatchObject({ numerator: 60 + rows[1]!.points * (11 - rows[1]!.points) });
+        expect(entry).toMatchObject({ numerator: 60 + rows[2]!.points * (11 - rows[2]!.points) });
     } finally {
         await prisma.performanceLeaderboard.deleteMany({ where: { employee_id: id } });
     }
@@ -180,7 +180,7 @@ it('pages the capped standings by PAGINATION_MAX and keeps ranks from the ordere
     });
 });
 
-it('stops paging once LEADERBOARD_MAX standings are listed', async () => {
+it('stops paging once LEADERBOARD_RANKS_MAX standings are listed', async () => {
     await Promise.all(
         Array.from({ length: leaderboardMax + 1 }, (_, index) => createEmployee(scope, `Leaderboard cap ${index}`)),
     );

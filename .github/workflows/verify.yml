@@ -55,7 +55,8 @@ jobs:
             RATE_LIMIT_MAX: 3600
             ATTENDANCE_MIN: 100
             PAGINATION_MAX: 100
-            LEADERBOARD_MAX: 100
+            LEADERBOARD_RANKS_MAX: 100
+            LEADERBOARD_DAYS_MAX: 100
             REPEATING_MAX: 100
             TIMEZONE: Asia/Kolkata
             ORPHAN_DELETE_TTL: 3600

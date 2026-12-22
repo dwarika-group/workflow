@@ -23,8 +23,7 @@ export const DEVICE_SETUP_STEPS = [
     'Wait until all employees finish loading.',
 ] as const;
 
-export const DEVICE_REPAIR_WARNING =
-    '[Pairing again drops access for the old device, the old device will lose access right away.]';
+export const DEVICE_REPAIR_WARNING = 'Note: Pairing again disconnects the old device.';
 
 export const COUNTRIES: DeviceCountryOption[] = [...(countriesData as DeviceCountryOption[])].sort(
     (a, b) => Number(a.name === OTHER_COUNTRY) - Number(b.name === OTHER_COUNTRY) || a.name.localeCompare(b.name),

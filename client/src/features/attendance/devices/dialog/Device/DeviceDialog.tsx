@@ -119,31 +119,41 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                 )}
                             </Box>
                         )}
-                        <Box component="ol" sx={{ m: 0, pl: 2.5, flex: 1, color: 'text.secondary' }}>
-                            <Typography component="li" variant="caption">
-                                Download the{' '}
-                                <Tooltip describeChild title="Click to download">
-                                    <Link
-                                        component="button"
-                                        type="button"
-                                        variant="caption"
-                                        color="primary"
-                                        onClick={handleDownloadApp}
-                                    >
-                                        Android app
-                                    </Link>
-                                </Tooltip>{' '}
-                                on the device.
-                            </Typography>
-                            {DEVICE_SETUP_STEPS.map((step) => (
-                                <Typography key={step} component="li" variant="caption">
-                                    {step}
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Box
+                                component="ol"
+                                sx={{ m: 0, pl: 0, listStylePosition: 'inside', color: 'text.secondary' }}
+                            >
+                                <Typography component="li" variant="caption">
+                                    Download the{' '}
+                                    <Tooltip describeChild title="Click to download">
+                                        <Link
+                                            component="button"
+                                            type="button"
+                                            variant="caption"
+                                            color="primary"
+                                            onClick={handleDownloadApp}
+                                        >
+                                            Android app
+                                        </Link>
+                                    </Tooltip>{' '}
+                                    on the device.
                                 </Typography>
-                            ))}
+                                {DEVICE_SETUP_STEPS.map((step) => (
+                                    <Typography key={step} component="li" variant="caption">
+                                        {step}
+                                    </Typography>
+                                ))}
+                            </Box>
+                            <Typography
+                                role="note"
+                                variant="caption"
+                                component="p"
+                                sx={{ m: 0, color: 'warning.main' }}
+                            >
+                                {DEVICE_REPAIR_WARNING}
+                            </Typography>
                         </Box>
-                        <Typography role="note" variant="caption" sx={{ flex: '0 1 168px', color: 'warning.main' }}>
-                            {DEVICE_REPAIR_WARNING}
-                        </Typography>
                     </Box>
                 )}
             </Box>

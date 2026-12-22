@@ -1,3 +1,4 @@
+import path from 'path';
 import { encodeSearchCacheTerm } from 'util/search.util';
 import type { DeviceOrder } from './devices.validation';
 
@@ -34,3 +35,13 @@ export const DEVICE_ROOM = (id: string): string => `attendance:device:${id}`;
 export const DEVICE_PUNCH_LOCK = (employeeId: string): string => `attendance-punch:${employeeId}`;
 
 export const DEVICE_PUNCH_BATCH_MAX = 100;
+
+/** The attendance app CI builds and publishes to the bucket's downloads folder. */
+export const DEVICE_APP = {
+    filename: 'attendance.apk',
+    key: 'downloads/attendance.apk',
+    contentType: 'application/vnd.android.package-archive',
+} as const;
+
+/** Where the app lives when the server runs without blob storage. */
+export const DEVICE_APP_PATH = path.join(__dirname, '../../../../uploads', DEVICE_APP.key);

@@ -54,5 +54,5 @@ export async function disconnectDeviceSockets(deviceId: string, keepPairingId?: 
 
 export const verifyDeviceSocket = async (token: string | null, deviceId: string): Promise<DeviceSocketIdentity> => {
     const { token: decoded } = await authenticateDevice(token, deviceId, verifyDeviceAccess);
-    return { deviceId, pairingId: decoded.pairing_id, room: DEVICE_ROOM(deviceId) };
+    return { deviceId, pairingId: decoded.sid, room: DEVICE_ROOM(deviceId) };
 };

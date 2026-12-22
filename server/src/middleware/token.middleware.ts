@@ -21,7 +21,7 @@ const authenticate = async (
     try {
         const { token, decoded } = await verifyFirst(tokens, verifyFn);
         req.cookies = { ...req.cookies, [cookieName]: token };
-        const user = await resolveUser(decoded.id);
+        const user = await resolveUser(decoded.sub);
 
         if (!user || user.deleted_at) {
             throw Object.assign(new Error('User inactive or missing.'), { code: 401 });

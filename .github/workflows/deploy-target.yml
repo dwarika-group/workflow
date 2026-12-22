@@ -38,6 +38,7 @@ jobs:
             web: ${{ steps.targets.outputs.web }}
             api: ${{ steps.targets.outputs.api }}
             redis: ${{ steps.targets.outputs.redis }}
+            android: ${{ steps.targets.outputs.android }}
             app_key: ${{ steps.key.outputs.app_key }}
 
         steps:
@@ -248,3 +249,70 @@ jobs:
               run: flyctl deploy --remote-only --ha=false --config "$FLY_CONFIG"
               env:
                   FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_REDIS_TOKEN', inputs.prefix)] }}
+
+    android:
+        needs: changes
+        if: needs.changes.outputs.android == 'true'
+        runs-on: ubuntu-24.04
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  ref: ${{ inputs.sha || github.sha }}
+
+            - name: Skip until the Android project exists
+              id: project
+              run: test -f android/gradlew && echo "present=true" >> "$GITHUB_OUTPUT" || echo "::notice::No android/gradlew yet, nothing to build"
+
+            - name: Setup Java
+              if: steps.project.outputs.present == 'true'
+              uses: actions/setup-java@v5
+              with:
+                  distribution: temurin
+                  java-version: 21
+                  cache: gradle
+
+            - name: Build the attendance app
+              if: steps.project.outputs.present == 'true'
+              working-directory: android
+              env:
+                  PREFIX: ${{ inputs.prefix }}
+                  ANDROID_KEYSTORE_BASE64: ${{ secrets[format('{0}_ANDROID_KEYSTORE_BASE64', inputs.prefix)] }}
+                  ANDROID_KEYSTORE_PASSWORD: ${{ secrets[format('{0}_ANDROID_KEYSTORE_PASSWORD', inputs.prefix)] }}
+              run: |
+                  missing=""
+                  for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD; do
+                      test -n "${!name}" || missing="$missing $name"
+                  done
+                  test -z "$missing" || { echo "::error::These Android signing secrets are empty or missing in GitHub (each starts with ${PREFIX}_):$missing"; exit 1; }
+                  export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+                  base64 --decode <<<"$ANDROID_KEYSTORE_BASE64" > "$ANDROID_KEYSTORE_FILE"
+                  # Minutes since 1970 only grow, across staging and production alike.
+                  export ANDROID_VERSION_CODE=$(( $(date +%s) / 60 ))
+                  export ANDROID_VERSION_NAME="1.0-$(git rev-parse --short HEAD)"
+                  chmod +x gradlew
+                  ./gradlew assembleRelease
+                  rm -f "$ANDROID_KEYSTORE_FILE"
+                  apk=$(find app/build/outputs/apk/release -name '*.apk' ! -name '*-unsigned.apk' | head -1)
+                  test -n "$apk" || { echo "::error::The build produced no signed release APK"; exit 1; }
+                  echo "APK_PATH=$PWD/$apk" >> "$GITHUB_ENV""
+
+            - name: Setup Node
+              if: steps.project.outputs.present == 'true'
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 22
+                  cache: npm
+                  cache-dependency-path: server/package-lock.json
+
+            - name: Publish the APK to the downloads folder
+              if: steps.project.outputs.present == 'true'
+              working-directory: server
+              env:
+                  PREFIX: ${{ inputs.prefix }}
+                  UPSTASH_BLOB_TOKEN: ${{ secrets[format('{0}_UPSTASH_BLOB_TOKEN', inputs.prefix)] }}
+              run: |
+                  test -n "$UPSTASH_BLOB_TOKEN" || { echo "::error::The ${PREFIX}_UPSTASH_BLOB_TOKEN secret is empty"; exit 1; }
+                  npm ci
+                  npm run downloads:publish -- "$APK_PATH"

@@ -476,11 +476,11 @@ describe('self PIN controller', () => {
             status: vi.fn().mockReturnThis(),
             json: vi.fn().mockReturnThis(),
         };
-        const proof = await proofFor('RESET', 'device:session');
+        const proof = await proofFor('RESET', 'session');
         await resetController(
             {
                 user: { id: 'self' },
-                decoded: { device: 'device', session_id: 'session' },
+                decoded: { sid: 'session' },
                 body: { employee_id: 'someone-else', pin: { entry_1: 0, entry_2: 0 }, verification: proof },
             } as unknown as Request,
             response as unknown as Response,
@@ -582,10 +582,10 @@ describe('authenticated self PIN HTTP routes', () => {
         const method = options.method ?? (body ? 'POST' : 'GET');
         const type = route === '/token/refresh' ? 'refresh' : 'access';
         const token = jwt.sign(
-            { id: 'self', device: 'device', type, session_id: 'session', session_expires_at: 4102444800 },
+            { sub: 'self', aud: 'EMPLOYEES', sid: 'session', tty: type.toUpperCase() },
             process.env[type === 'refresh' ? 'JWT_REFRESH_SECRET' : 'JWT_ACCESS_SECRET']!,
         );
-        if (type === 'refresh') fake.values.set('v1:authenticate:token:refresh:self:device', token);
+        if (type === 'refresh') fake.values.set('v1:authenticate:token:refresh:self:session', token);
         const cookies: string[] = [];
         if (options.authenticated !== false) cookies.push(`${type}=${token}`);
         if (options.csrf !== false) cookies.push('csrf=pin-csrf');
@@ -619,11 +619,11 @@ describe('authenticated self PIN HTTP routes', () => {
     });
 
     const revokeTokens = () => {
-        const session = { id: 'self', device: 'device', session_id: 'session' };
+        const session = { sub: 'self', aud: 'EMPLOYEES', sid: 'session' };
         const access = (overrides: object = {}, expiresIn = 60) =>
-            jwt.sign({ ...session, type: 'access', ...overrides }, process.env.JWT_ACCESS_SECRET!, { expiresIn });
-        const refresh = jwt.sign({ ...session, type: 'refresh' }, process.env.JWT_REFRESH_SECRET!);
-        fake.values.set('v1:authenticate:token:refresh:self:device', refresh);
+            jwt.sign({ ...session, tty: 'ACCESS', ...overrides }, process.env.JWT_ACCESS_SECRET!, { expiresIn });
+        const refresh = jwt.sign({ ...session, tty: 'REFRESH' }, process.env.JWT_REFRESH_SECRET!);
+        fake.values.set('v1:authenticate:token:refresh:self:session', refresh);
         return { access, refresh };
     };
 
@@ -635,14 +635,13 @@ describe('authenticated self PIN HTTP routes', () => {
             `refresh=${refresh}`,
             `access=${access({}, -1)}; refresh=${refresh}`,
             `access=${access()}; refresh=invalid-token`,
-            `access=${access({ device: 'other-device' })}; refresh=${refresh}`,
-            `access=${access({ session_id: 'other-session' })}; refresh=${refresh}`,
+            `access=${access({ sid: 'other-session' })}; refresh=${refresh}`,
         ];
         for (const pair of invalidPairs) {
             const { response } = await request('/token/revoke', {}, { headers: { Cookie: `csrf=pin-csrf; ${pair}` } });
             expect(response.status).toBe(401);
             expect(response.headers.getSetCookie()).toEqual([]);
-            expect(fake.values.get('v1:authenticate:token:refresh:self:device')).toBe(refresh);
+            expect(fake.values.get('v1:authenticate:token:refresh:self:session')).toBe(refresh);
         }
     });
 
@@ -658,7 +657,7 @@ describe('authenticated self PIN HTTP routes', () => {
             },
         );
         expect(response.status).toBe(401);
-        expect(fake.values.get('v1:authenticate:token:refresh:self:device')).toBe(refresh);
+        expect(fake.values.get('v1:authenticate:token:refresh:self:session')).toBe(refresh);
     });
 
     it('revokes the device session and clears auth cookies when both tokens are valid', async () => {
@@ -673,7 +672,7 @@ describe('authenticated self PIN HTTP routes', () => {
                 expect.stringMatching(/^refresh=; Path=\/api\/v1\/authenticate\/token\/revoke;/),
             ]),
         );
-        expect(fake.values.has('v1:authenticate:token:refresh:self:device')).toBe(false);
+        expect(fake.values.has('v1:authenticate:token:refresh:self:session')).toBe(false);
         expect((await request('/verify', { pin: '0000' }, { headers: cookies })).response.status).toBe(401);
         const retry = await fetch(`${origin}/token/refresh`, {
             method: 'POST',

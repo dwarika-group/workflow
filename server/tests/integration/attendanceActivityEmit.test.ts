@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { setup as setupSocket } from 'core/socket';
-import { generateTokens, revokeRefreshToken } from 'util/token.util';
+import { generateTokens, revokeAllRefreshTokens } from 'util/token.util';
 import { withLatestEmployeeActivity } from 'modules/employees/employees.activity';
 import { prisma } from 'config/database.config';
 import { cacheLatestActivity, loadActivitySnapshots } from 'modules/attendance/activity/activity.cache';
@@ -182,7 +182,7 @@ it('receives Idle interaction and acknowledged lock Undo on the authenticated so
     vi.stubEnv('JWT_ACCESS_SECRET', 'activity-socket-test-access');
     vi.stubEnv('JWT_REFRESH_SECRET', 'activity-socket-test-refresh');
     const employee = await createEmployee(scope, 'activity socket');
-    const { access_token } = await generateTokens('activity-test-device', employee);
+    const { access_token } = await generateTokens(employee);
     const server = createServer();
     const io = setupSocket(server);
     try {
@@ -225,7 +225,7 @@ it('receives Idle interaction and acknowledged lock Undo on the authenticated so
         });
     } finally {
         await io.close();
-        await revokeRefreshToken(employee.id, 'activity-test-device');
+        await revokeAllRefreshTokens(employee.id);
         vi.unstubAllEnvs();
     }
 });

@@ -56,10 +56,6 @@ export interface DevicePairingCode {
     expires_at: number;
 }
 
-interface DeviceLimitCheckResponse {
-    limit_reached: boolean;
-}
-
 export const isTempDeviceId = (id: string) => id.startsWith('temp_');
 
 export const SYSTEM_DEVICE_ID = 'c000000000000000000000000';
@@ -142,12 +138,6 @@ export const AttendanceService = {
     async removeDevice(id: string): Promise<null | undefined> {
         const res = await apiCall<never>(ApiEndpoint.attendance.removeDevice, { params: { id }, queueOnOffline: true });
         return writeResult(res, 'Failed to remove device') === undefined ? undefined : null;
-    },
-
-    async checkDeviceLimit(): Promise<boolean> {
-        const res = await apiCall<DeviceLimitCheckResponse>(ApiEndpoint.attendance.checkDeviceLimit);
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to check device limit');
-        return res.data.limit_reached;
     },
 
     async pairDevice(id: string): Promise<DevicePairingCode> {

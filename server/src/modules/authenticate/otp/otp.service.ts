@@ -4,7 +4,7 @@ import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import type { RequestOtpResult, VerifyOtpResult } from './otp.types';
 import { formatOtpMessage, issueCode, LOGIN_OTP_SCOPE, verify } from './otp.store';
-import { cachePermissions, cacheUser, generateTokens, revokeRefreshToken } from 'util/token.util';
+import { cachePermissions, cacheUser, generateTokens } from 'util/token.util';
 import { findEmployeeByPhone, findEmployeeWithPermissionsByPhone } from './otp.model';
 
 const phoneFieldError = (message: string, code: number) => err(message, code, { error: { phone: [message] } });
@@ -27,7 +27,7 @@ export const issueOtp = async (phone: string): Promise<RequestOtpResult> => {
     return { expiresAt };
 };
 
-export const signinWithOtp = async (phone: string, otp: string, device: string): Promise<VerifyOtpResult> => {
+export const signinWithOtp = async (phone: string, otp: string): Promise<VerifyOtpResult> => {
     await verify(LOGIN_OTP_SCOPE(phone), otp);
 
     const user = await findEmployeeWithPermissionsByPhone(phone);
@@ -35,8 +35,7 @@ export const signinWithOtp = async (phone: string, otp: string, device: string):
     if (!user) throw err('User could not be found.', 404);
     if (user.deleted_at) throw err('Your account has been deactivated.', 403);
 
-    await revokeRefreshToken(user.id, device);
-    const tokens = await generateTokens(device, user);
+    const tokens = await generateTokens(user);
     const permissions = user.permissions.map((p) => ({ module: p.name, status: p.status }));
     await cachePermissions(user.id, permissions);
     await cacheUser(user.id, buildUserShape(user));

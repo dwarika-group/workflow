@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { redis, dropByPattern } from 'config/cache.config';
-import type { AuthUser, JwtPayload, Permission } from './types.util';
+import type { AuthUser, JwtPayload, ModuleName, Permission } from './types.util';
 import {
     BLACKLISTED_TOKEN_KEY,
     PERMISSIONS_KEY,
@@ -47,42 +47,36 @@ const JWT_ERRORS: Record<string, string> = {
     JsonWebTokenError: 'This token is invalid.',
 };
 
-const encode = (payload: object, secret: string, expiresIn: number): string => jwt.sign(payload, secret, { expiresIn });
+// Device tokens share these secrets, so the audience keeps the two kinds from passing for each other.
+export const EMPLOYEE_AUDIENCE: ModuleName = 'EMPLOYEES';
+
+// Claims are written in this order: sub, aud, sid, tty, then the library's iat and exp.
+const encode = (
+    { sub, sid, tty }: Pick<JwtPayload, 'sub' | 'sid' | 'tty'>,
+    secret: string,
+    expiresIn: number,
+): string => jwt.sign({ sub, aud: EMPLOYEE_AUDIENCE, sid, tty }, secret, { expiresIn });
 
 const decode = (token: string): JwtPayload | null => jwt.decode(token) as JwtPayload | null;
 
 export const generateTokens = async (
-    device: string,
     user: Pick<AuthUser, 'id'>,
 ): Promise<{ access_token: string; refresh_token: string }> => {
-    const session = {
-        session_id: crypto.randomUUID(),
-        session_expires_at: Math.floor(Date.now() / 1000) + REFRESH_TTL_SECONDS,
-    };
-    const access_token = encode(
-        { id: user.id, device, type: 'access', ...session },
-        jwtAccessSecret(),
-        ACCESS_TTL_SECONDS,
-    );
-    const refresh_token = encode(
-        { id: user.id, device, type: 'refresh', ...session },
-        jwtRefreshSecret(),
-        REFRESH_TTL_SECONDS,
-    );
+    const sid = crypto.randomUUID();
+    const access_token = encode({ sub: user.id, sid, tty: 'ACCESS' }, jwtAccessSecret(), ACCESS_TTL_SECONDS);
+    const refresh_token = encode({ sub: user.id, sid, tty: 'REFRESH' }, jwtRefreshSecret(), REFRESH_TTL_SECONDS);
 
-    await redis.set(REFRESH_TOKEN_KEY(user.id, device), refresh_token, 'EX', REFRESH_TTL_SECONDS);
+    await redis.set(REFRESH_TOKEN_KEY(user.id, sid), refresh_token, 'EX', REFRESH_TTL_SECONDS);
 
     return { access_token, refresh_token };
 };
 
-export const rotateAccessToken = (device: string, user: Pick<AuthUser, 'id'>, refresh: JwtPayload): string =>
+export const rotateAccessToken = (user: Pick<AuthUser, 'id'>, refresh: JwtPayload): string =>
     encode(
         {
-            id: user.id,
-            device,
-            type: 'access',
-            session_id: refresh.session_id,
-            session_expires_at: refresh.session_expires_at,
+            sub: user.id,
+            sid: refresh.sid,
+            tty: 'ACCESS',
         },
         jwtAccessSecret(),
         ACCESS_TTL_SECONDS,
@@ -112,10 +106,10 @@ export const verifyFirst = async (
     throw failure;
 };
 
-const decodeToken = (token: string, secret: string, type: 'access' | 'refresh'): JwtPayload => {
+const decodeToken = (token: string, secret: string, tokenType: JwtPayload['tty']): JwtPayload => {
     let decoded: JwtPayload;
     try {
-        decoded = jwt.verify(token, secret) as JwtPayload;
+        decoded = jwt.verify(token, secret, { audience: EMPLOYEE_AUDIENCE }) as JwtPayload;
     } catch (e) {
         const error = e as Error & { code?: number };
         error.message = JWT_ERRORS[error.name] || error.message;
@@ -123,7 +117,7 @@ const decodeToken = (token: string, secret: string, type: 'access' | 'refresh'):
         throw error;
     }
 
-    if (decoded.type !== type || !decoded.session_id) {
+    if (decoded.tty !== tokenType || !decoded.sub || !decoded.sid) {
         throw Object.assign(new Error('This token is invalid.'), { code: 401 });
     }
 
@@ -131,7 +125,7 @@ const decodeToken = (token: string, secret: string, type: 'access' | 'refresh'):
 };
 
 export const verifyAccess = async (token: string): Promise<JwtPayload> => {
-    const decoded = decodeToken(token, jwtAccessSecret(), 'access');
+    const decoded = decodeToken(token, jwtAccessSecret(), 'ACCESS');
 
     const hash = crypto.createHash('sha256').update(token).digest('hex');
     const blacklisted = await redis.get(BLACKLISTED_TOKEN_KEY(hash));
@@ -143,9 +137,9 @@ export const verifyAccess = async (token: string): Promise<JwtPayload> => {
 };
 
 export const verifyRefresh = async (token: string): Promise<JwtPayload> => {
-    const decoded = decodeToken(token, jwtRefreshSecret(), 'refresh');
+    const decoded = decodeToken(token, jwtRefreshSecret(), 'REFRESH');
 
-    const stored = await redis.get(REFRESH_TOKEN_KEY(decoded.id, decoded.device));
+    const stored = await redis.get(REFRESH_TOKEN_KEY(decoded.sub, decoded.sid));
     if (!stored || stored !== token) {
         throw Object.assign(new Error('Refresh token has been revoked.'), { code: 401 });
     }
@@ -154,10 +148,10 @@ export const verifyRefresh = async (token: string): Promise<JwtPayload> => {
 };
 
 export const isCurrentSession = async (access: JwtPayload): Promise<boolean> => {
-    const stored = await redis.get(REFRESH_TOKEN_KEY(access.id, access.device));
+    const stored = await redis.get(REFRESH_TOKEN_KEY(access.sub, access.sid));
     const refresh = stored ? decode(stored) : null;
     if (!refresh?.exp || refresh.exp <= Date.now() / 1000) return false;
-    return access.session_id === refresh.session_id;
+    return access.sid === refresh.sid;
 };
 
 export const blacklistAccessToken = async (token: string): Promise<void> => {
@@ -171,8 +165,8 @@ export const blacklistAccessToken = async (token: string): Promise<void> => {
     await redis.set(BLACKLISTED_TOKEN_KEY(hash), '1', 'EX', remaining);
 };
 
-export const revokeRefreshToken = async (userId: string, device: string): Promise<void> => {
-    await redis.del(REFRESH_TOKEN_KEY(userId, device));
+export const revokeRefreshToken = async (userId: string, sessionId: string): Promise<void> => {
+    await redis.del(REFRESH_TOKEN_KEY(userId, sessionId));
 };
 
 export const revokeAllRefreshTokens = async (userId: string): Promise<void> => {

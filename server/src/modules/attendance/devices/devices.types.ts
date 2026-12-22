@@ -11,7 +11,3 @@ export interface DeviceListResult {
     devices: ShapedDevice[];
     pagination: CacheAsideListResult<ShapedDevice>['pagination'];
 }
-
-export interface DeviceLimitResult {
-    limit_reached: boolean;
-}

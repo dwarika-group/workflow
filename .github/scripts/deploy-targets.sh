@@ -27,17 +27,20 @@ fi
 web=false
 api=false
 redis=false
+android=false
 
 if [ "$all" = true ]; then
     web=true
     api=true
     redis=true
+    android=true
 else
     changed=$(git -c core.quotePath=false diff --name-only --no-renames "$base" "$TARGET_SHA")
     printf 'Changed since %s:\n%s\n' "$base" "$changed"
     if grep -Eq '^client/' <<<"$changed"; then web=true; fi
     if grep -Eq '^server/' <<<"$changed"; then api=true; fi
     if grep -Eq '^redis/' <<<"$changed"; then redis=true; fi
+    if grep -Eq '^android/' <<<"$changed"; then android=true; fi
 fi
 
 if [ "$web" = true ] || [ "$api" = true ]; then
@@ -45,9 +48,10 @@ if [ "$web" = true ] || [ "$api" = true ]; then
     api=true
 fi
 
-echo "Deploy: web=$web api=$api redis=$redis"
+echo "Deploy: web=$web api=$api redis=$redis android=$android"
 {
     echo "web=$web"
     echo "api=$api"
     echo "redis=$redis"
+    echo "android=$android"
 } >> "$GITHUB_OUTPUT"

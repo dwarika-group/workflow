@@ -4,7 +4,7 @@ import { searchKeywords } from 'util/search.util';
 import { EMPTY_PAGE } from 'util/list.util';
 import { invalidateAllAttendanceCaches } from 'modules/attendance/records/records.service';
 import { SYSTEM_DEVICE_ID } from './devices.constants';
-import type { ShapedDevice, DeviceFormBody, DeviceLimitResult, DeviceListResult, DeviceOrder } from './devices.types';
+import type { ShapedDevice, DeviceFormBody, DeviceListResult, DeviceOrder } from './devices.types';
 import { countUserDevices, createDeviceRow, deleteDeviceRow, updateDeviceRow } from './devices.model';
 import { dropDevice, fetchCachedDevice, loadDeviceSearch, loadDevices, storeDevice } from './devices.cache';
 import { consumePairingCode, issuePairingCode, type PairingCode } from './devices.pairing';
@@ -38,10 +38,6 @@ export const deleteDevice = async (id: string): Promise<boolean> => {
     await disconnectDeviceSockets(id);
     return true;
 };
-
-export const verifyDeviceLimit = async (): Promise<DeviceLimitResult> => ({
-    limit_reached: (await countUserDevices()) >= DEVICE_MAX,
-});
 
 export const shapePairedDevice = ({ id, name, timezone }: ShapedDevice) => ({ id, name, timezone });
 

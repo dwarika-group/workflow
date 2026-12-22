@@ -143,11 +143,12 @@ const newDevice = async (timezone = 'Asia/Kolkata') => {
     return device;
 };
 
-const pairCode = async (id: string) => (await call('POST', `/attendance/devices/${id}/pair`, { admin: true })).json!;
+const pairCode = async (id: string) =>
+    (await call('POST', `/attendance/devices/${id}/code/generate`, { admin: true })).json!;
 
 const pair = async (id: string) => {
     const { data } = await pairCode(id);
-    const res = await call('POST', `/attendance/devices/${id}/token/access`, { body: { code: data.code } });
+    const res = await call('POST', `/attendance/devices/${id}/code/verify`, { body: { code: data.code } });
     expect(res.status).toBe(200);
     return res.json!.auth as { access_token: string; refresh_token: string };
 };
@@ -160,7 +161,7 @@ describe('pairing codes', () => {
     it('creates a 64-character code with a five-minute expiry and replaces the previous one', async () => {
         const device = await newDevice();
         const before = Math.floor(Date.now() / 1000);
-        const first = await call('POST', `/attendance/devices/${device.id}/pair`, { admin: true });
+        const first = await call('POST', `/attendance/devices/${device.id}/code/generate`, { admin: true });
         expect(first.status).toBe(201);
         expect(first.json).toEqual({
             success: true,
@@ -180,27 +181,29 @@ describe('pairing codes', () => {
 
         const second = await pairCode(device.id);
         expect(second.data.code).not.toBe(first.json!.data.code);
-        const old = await call('POST', `/attendance/devices/${device.id}/token/access`, {
+        const old = await call('POST', `/attendance/devices/${device.id}/code/verify`, {
             body: { code: first.json!.data.code },
         });
         expect(old.status).toBe(401);
         expect(old.json).toEqual({ success: false, message: 'Pairing code is invalid.' });
-        const fresh = await call('POST', `/attendance/devices/${device.id}/token/access`, {
+        const fresh = await call('POST', `/attendance/devices/${device.id}/code/verify`, {
             body: { code: second.data.code },
         });
         expect(fresh.status).toBe(200);
     });
 
     it('answers missing and system devices and needs a signed-in writer', async () => {
-        const missing = await call('POST', `/attendance/devices/${MISSING_ID}/pair`, { admin: true });
+        const missing = await call('POST', `/attendance/devices/${MISSING_ID}/code/generate`, { admin: true });
         expect(missing.status).toBe(404);
         expect(missing.json!.message).toBe('Device no longer exists.');
-        const system = await call('POST', `/attendance/devices/${SYSTEM_DEVICE_ID}/pair`, { admin: true });
+        const system = await call('POST', `/attendance/devices/${SYSTEM_DEVICE_ID}/code/generate`, { admin: true });
         expect(system.status).toBe(409);
         expect(system.json!.message).toBe('Cannot pair system device.');
         const device = await newDevice();
-        expect((await call('POST', `/attendance/devices/${device.id}/pair`, { certified: true })).status).toBe(403);
-        expect((await call('POST', `/attendance/devices/${device.id}/pair`)).status).toBe(422);
+        expect((await call('POST', `/attendance/devices/${device.id}/code/generate`, { certified: true })).status).toBe(
+            403,
+        );
+        expect((await call('POST', `/attendance/devices/${device.id}/code/generate`)).status).toBe(422);
     });
 });
 
@@ -208,7 +211,7 @@ describe('device tokens', () => {
     it('pairs once with a valid code and returns device tokens', async () => {
         const device = await newDevice();
         const { data } = await pairCode(device.id);
-        const res = await call('POST', `/attendance/devices/${device.id}/token/access`, { body: { code: data.code } });
+        const res = await call('POST', `/attendance/devices/${device.id}/code/verify`, { body: { code: data.code } });
         expect(res.json).toEqual({
             success: true,
             message: 'Device paired successfully.',
@@ -218,7 +221,7 @@ describe('device tokens', () => {
         expect(await redis.get(DEVICE_REFRESH_TOKEN_KEY(device.id))).toBe(res.json!.auth.refresh_token);
         expect(await redis.get(DEVICE_PAIR_KEY(device.id))).toBeNull();
 
-        const again = await call('POST', `/attendance/devices/${device.id}/token/access`, {
+        const again = await call('POST', `/attendance/devices/${device.id}/code/verify`, {
             body: { code: data.code },
         });
         expect(again.status).toBe(401);
@@ -230,7 +233,7 @@ describe('device tokens', () => {
         const { data } = await pairCode(device.id);
         const results = await Promise.all(
             [1, 2].map(() =>
-                call('POST', `/attendance/devices/${device.id}/token/access`, { body: { code: data.code } }),
+                call('POST', `/attendance/devices/${device.id}/code/verify`, { body: { code: data.code } }),
             ),
         );
         expect(results.map(({ status }) => status).sort()).toEqual([200, 401]);
@@ -239,7 +242,7 @@ describe('device tokens', () => {
     it('tells invalid, expired, missing and system pairing apart', async () => {
         const device = await newDevice();
         const { data } = await pairCode(device.id);
-        const wrong = await call('POST', `/attendance/devices/${device.id}/token/access`, {
+        const wrong = await call('POST', `/attendance/devices/${device.id}/code/verify`, {
             body: { code: 'f'.repeat(64) },
         });
         expect(wrong.status).toBe(401);
@@ -248,20 +251,20 @@ describe('device tokens', () => {
         const key = DEVICE_PAIR_KEY(device.id);
         const stored = JSON.parse((await redis.get(key))!);
         await redis.set(key, JSON.stringify({ ...stored, expires_at: Math.floor(Date.now() / 1000) - 1 }), 'EX', 300);
-        const expired = await call('POST', `/attendance/devices/${device.id}/token/access`, {
+        const expired = await call('POST', `/attendance/devices/${device.id}/code/verify`, {
             body: { code: data.code },
         });
         expect(expired.status).toBe(401);
         expect(expired.json).toEqual({ success: false, message: 'Pairing code has expired.', data: { expired: true } });
 
-        const missing = await call('POST', `/attendance/devices/${MISSING_ID}/token/access`, { body: { code: 'x' } });
+        const missing = await call('POST', `/attendance/devices/${MISSING_ID}/code/verify`, { body: { code: 'x' } });
         expect(missing.status).toBe(404);
         expect(missing.json!.message).toBe('Device no longer exists.');
-        const system = await call('POST', `/attendance/devices/${SYSTEM_DEVICE_ID}/token/access`, {
+        const system = await call('POST', `/attendance/devices/${SYSTEM_DEVICE_ID}/code/verify`, {
             body: { code: 'x' },
         });
         expect(system.status).toBe(409);
-        expect((await call('POST', `/attendance/devices/${device.id}/token/access`, { body: {} })).status).toBe(422);
+        expect((await call('POST', `/attendance/devices/${device.id}/code/verify`, { body: {} })).status).toBe(422);
     });
 
     it('refreshes the login token and rejects every other token kind', async () => {
@@ -362,7 +365,7 @@ describe('device login guard', () => {
         const decoded = JSON.parse(Buffer.from(auth.access_token.split('.')[1]!, 'base64url').toString());
         await expect(verifyDeviceSocket(auth.access_token, device.id)).resolves.toEqual({
             deviceId: device.id,
-            pairingId: decoded.pairing_id,
+            pairingId: decoded.sid,
             room: `attendance:device:${device.id}`,
         });
         await expect(verifyDeviceSocket(null, device.id)).rejects.toMatchObject({ code: 401 });
@@ -640,12 +643,7 @@ describe('device punches', () => {
 });
 
 describe('device limit', () => {
-    it('reports the limit and refuses one device past it', async () => {
-        const limit = await call('GET', '/attendance/devices/limit', { admin: true });
-        expect(limit.status).toBe(200);
-        expect(limit.json).toEqual({ success: true, data: { limit_reached: false } });
-        expect((await call('GET', '/attendance/devices/limit', { certified: true })).status).toBe(401);
-
+    it('refuses one device past the limit', async () => {
         const existing = await prisma.attendanceDevice.count({ where: { id: { not: SYSTEM_DEVICE_ID } } });
         const filled = await prisma.attendanceDevice.createManyAndReturn({
             data: Array.from({ length: DEVICE_MAX - existing }, (_, index) => ({
@@ -655,8 +653,6 @@ describe('device limit', () => {
             select: { id: true },
         });
         deviceIds.push(...filled.map(({ id }) => id));
-        const reached = await call('GET', '/attendance/devices/limit', { admin: true });
-        expect(reached.json).toEqual({ success: true, data: { limit_reached: true } });
         const refused = await call('POST', '/attendance/devices/create', {
             admin: true,
             body: { name: 'Test api one too many', timezone: 'UTC' },

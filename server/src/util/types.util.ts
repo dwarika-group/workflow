@@ -43,11 +43,12 @@ export interface Permission {
 }
 
 export interface JwtPayload {
-    id: string;
-    device: string;
-    type: 'access' | 'refresh';
-    session_id: string;
-    session_expires_at: number;
+    /** The employee the token belongs to. */
+    sub: string;
+    aud?: string;
+    /** The sign-in session, shared by its access and refresh tokens. */
+    sid: string;
+    tty: 'ACCESS' | 'REFRESH';
     iat?: number;
     exp?: number;
 }

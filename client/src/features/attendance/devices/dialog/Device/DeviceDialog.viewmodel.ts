@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import QRCode from 'qrcode';
-import deviceAppUrl from 'features/attendance/devices/assets/device.apk?url&no-inline';
 import { useDialogSourceSync } from 'components';
+import { useToastContext } from 'providers/ToastProvider';
 import { AttendanceService, isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
-import { failureMessage } from 'services/apiClient';
+import { api, failureMessage } from 'services/apiClient';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { flattenFieldErrors } from 'utils/fieldErrors';
 import {
@@ -23,6 +23,9 @@ const QR_RETRY_MS = 10_000;
 
 type DeviceQrCode = { deviceId: string; src: string; error: null } | { deviceId: string; src: null; error: string };
 
+const DEVICE_APP_FILENAME = 'attendance.apk';
+const DEVICE_APP_PATH = '/api/v1/attendance/devices/download';
+
 export function useDeviceDialogViewModel({
     isOpen,
     mode,
@@ -31,6 +34,7 @@ export function useDeviceDialogViewModel({
     serverFieldErrors,
     onConfirm,
 }: DeviceDialogProps) {
+    const { enqueue } = useToastContext();
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [qrCode, setQrCode] = useState<DeviceQrCode | null>(null);
 
@@ -133,29 +137,18 @@ export function useDeviceDialogViewModel({
     const qrCodeError = shownQrCode?.error ?? null;
     const showQrCode = qrDeviceId !== null;
 
-    const [limitReached, setLimitReached] = useState(false);
-    const limitCheckRef = useRef(0);
-
-    useEffect(() => {
-        if (!isOpen || frozenMode !== 'create') {
-            setLimitReached(false);
+    const handleDownloadApp = async () => {
+        const file = await api.file(DEVICE_APP_PATH);
+        if (!file) {
+            enqueue({ message: 'Failed to download the device app', immediate: true });
             return;
         }
-        const requestId = ++limitCheckRef.current;
-        AttendanceService.checkDeviceLimit()
-            .then((limitReached) => {
-                if (limitCheckRef.current === requestId) setLimitReached(limitReached);
-            })
-            .catch(() => {
-                if (limitCheckRef.current === requestId) setLimitReached(false);
-            });
-    }, [isOpen, frozenMode]);
-
-    const handleDownloadApp = () => {
+        const url = URL.createObjectURL(file);
         const link = document.createElement('a');
-        link.href = deviceAppUrl;
-        link.download = `${Date.now()}.apk`;
+        link.href = url;
+        link.download = DEVICE_APP_FILENAME;
         link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
     };
 
     const clearFieldError = (field: string) =>
@@ -178,7 +171,6 @@ export function useDeviceDialogViewModel({
     };
 
     const handleSave = () => {
-        if (limitReached) return;
         const form = { deviceName: deviceName.trim(), country, timezone };
         onConfirm?.({ form, data: { name: form.deviceName, timezone: form.timezone } });
     };
@@ -201,7 +193,6 @@ export function useDeviceDialogViewModel({
         showQrCode,
         qrCodeSrc,
         qrCodeError,
-        limitReached,
         handleDownloadApp,
     };
 }

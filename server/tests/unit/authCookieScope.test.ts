@@ -60,7 +60,7 @@ describe('auth cookie scope', () => {
             vi.stubEnv('JWT_REFRESH_SECRET', 'test-refresh');
             const cookies = await loadCookies('');
             const { generateTokens } = await import('util/token.util');
-            const { access_token, refresh_token } = await generateTokens('device', { id: 'employee' });
+            const { access_token, refresh_token } = await generateTokens({ id: 'employee' });
             const access = jwt.verify(access_token, 'test-access') as jwt.JwtPayload;
             const refresh = jwt.verify(refresh_token, 'test-refresh') as jwt.JwtPayload;
             expect(access.exp! - access.iat!).toBe(900);

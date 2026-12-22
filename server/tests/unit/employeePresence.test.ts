@@ -70,7 +70,7 @@ vi.mock('util/token.util', () => ({
     readCachedUser: mocks.getCachedUser,
     invalidateUser: mocks.invalidateUser,
     cookieValues: () => ['access-token'],
-    verifyAccess: async () => ({ id: 'recent', device: 'device', type: 'access' }),
+    verifyAccess: async () => ({ sub: 'recent', tty: 'ACCESS' }),
     verifyFirst: async (tokens: string[], verify: (token: string) => unknown) => ({
         token: tokens[0],
         decoded: await verify(tokens[0]!),
@@ -243,12 +243,10 @@ describe('employee presence data', () => {
             is_owner: false,
             activity: { status: 'OFFLINE' as const, expires_at: null },
         };
-        const result = await refreshAccessToken('device', account, {
-            id: 'recent',
-            device: 'device',
-            type: 'refresh',
-            session_id: 'session',
-            session_expires_at: Date.now() + 60_000,
+        const result = await refreshAccessToken(account, {
+            sub: 'recent',
+            tty: 'REFRESH',
+            sid: 'session',
         });
         expect(result).toMatchObject({ employee_id: 'recent' });
         expect(result).not.toHaveProperty('employee');

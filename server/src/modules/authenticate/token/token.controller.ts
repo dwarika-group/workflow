@@ -6,7 +6,7 @@ import { setAccessCookie, clearAuthCookies } from 'modules/authenticate/authenti
 import { signout, refreshAccessToken } from './token.service';
 
 export const refreshToken = async (req: Request, res: Response) => {
-    const result = await refreshAccessToken(req.decoded!.device, req.user!, req.decoded!);
+    const result = await refreshAccessToken(req.user!, req.decoded!);
     setAccessCookie(res, result.auth.access_token);
     return sendSuccess(res)
         .message('Token refreshed successfully.')
@@ -17,11 +17,11 @@ export const refreshToken = async (req: Request, res: Response) => {
 export const revokeToken = async (req: Request, res: Response) => {
     const access = req.decoded!;
     const { decoded: refresh } = await verifyFirst(cookieValues(req.headers.cookie, 'refresh'), verifyRefresh);
-    if (access.id !== refresh.id || access.device !== refresh.device || access.session_id !== refresh.session_id) {
+    if (access.sub !== refresh.sub || access.sid !== refresh.sid) {
         throw err('Login tokens do not match.', 401);
     }
 
-    await signout(access.device, req.cookies.access, req.user!.id);
+    await signout(req.cookies.access, req.user!.id, access.sid);
     clearAuthCookies(res);
     return sendSuccess(res).message('Signed out successfully.').send();
 };

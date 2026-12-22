@@ -610,8 +610,7 @@ const apiRegistry = {
         createDevice: { method: 'POST', path: '/attendance/devices/create', reconcileOnConflict: true },
         updateDevice: { method: 'PUT', path: '/attendance/devices/:id/modify', reconcileOnConflict: true },
         removeDevice: { method: 'DELETE', path: '/attendance/devices/:id/remove', reconcileOnConflict: true },
-        pairDevice: { method: 'POST', path: '/attendance/devices/:id/pair' },
-        checkDeviceLimit: { method: 'GET', path: '/attendance/devices/limit' },
+        pairDevice: { method: 'POST', path: '/attendance/devices/:id/code/generate' },
         listRecords: { method: 'GET', path: '/attendance/records/:employeeId/list' },
     },
     chainlist: {

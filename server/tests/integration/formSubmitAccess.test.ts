@@ -58,7 +58,7 @@ const signin = async (label: string, status?: 'READ' | 'WRITE') => {
     const employee = await createEmployee(scope, label);
     if (status)
         await prisma.employeePermission.create({ data: { employee_id: employee.id, name: 'CHAINLISTS', status } });
-    const { access_token } = await generateTokens('form-submit-access-test', { id: employee.id });
+    const { access_token } = await generateTokens({ id: employee.id });
     const csrf = 'form-submit-access-csrf';
     const call = (method: string, path: string, body?: unknown, password?: string) =>
         fetch(`${baseUrl}${path.startsWith('/pipelines/') ? path : `/chainlists${path}`}`, {

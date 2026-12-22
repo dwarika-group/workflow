@@ -22,11 +22,11 @@ import {
     pairDevice,
     registerDevice,
     shapePairedDevice,
-    verifyDeviceLimit,
 } from './devices.service';
 import { emitDeviceEvent } from './devices.socket';
 import { findDeviceEmployeePhoto, findDeviceEmployees, shapeDeviceEmployee } from './devices.employees';
 import { recordDevicePunches } from './devices.punches';
+import { DEVICE_APP, DEVICE_APP_PATH } from './devices.constants';
 import { rotateDeviceAccessToken } from './devices.token';
 
 export const listDevices = async (req: Request, res: Response) => {
@@ -58,11 +58,6 @@ export const removeDevice = async (req: Request, res: Response) => {
     const { device_id: id } = req.params as unknown as DeviceParam;
     if (await deleteDevice(id)) await emitDeviceEvent('attendance:device:remove', { id });
     return res.status(204).end();
-};
-
-export const checkDeviceLimit = async (_req: Request, res: Response) => {
-    const result = await verifyDeviceLimit();
-    return sendSuccess(res).data(result).send();
 };
 
 export const createDevicePairing = async (req: Request, res: Response) => {
@@ -111,4 +106,8 @@ export const createDevicePunches = async (req: Request, res: Response) => {
     const { accepted, rejected, records } = await recordDevicePunches(req.device!.device, req.body as PunchEntry[]);
     records.forEach((record) => emitToAll('attendance:records:create', { record }));
     return sendSuccess(res).message('Punches recorded.').data({ accepted, rejected }).send();
+};
+
+export const downloadDeviceApp = async (req: Request, res: Response) => {
+    await sendStoredFile(res, { key: DEVICE_APP.key, path: DEVICE_APP_PATH, contentType: DEVICE_APP.contentType });
 };

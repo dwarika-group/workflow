@@ -88,7 +88,7 @@ export const setup = (httpServer: HttpServer): Server => {
             const tokens = cookieValues(socket.handshake.headers.cookie, 'access');
             if (!tokens.length) return next(new Error('Authentication is required here.'));
             const { decoded } = await verifyFirst(tokens, verifyAccess);
-            socket.userId = decoded.id;
+            socket.userId = decoded.sub;
             socket.data.session = decoded;
             next();
         } catch {

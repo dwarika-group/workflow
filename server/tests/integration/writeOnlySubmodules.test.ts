@@ -49,7 +49,7 @@ const signIn = async (status: 'READ' | 'WRITE') => {
     await prisma.employeePermission.createMany({
         data: (['ATTENDANCE', 'CHECKLISTS'] as const).map((name) => ({ employee_id: employee.id, name, status })),
     });
-    const { access_token } = await generateTokens('write-only-submodules', { id: employee.id });
+    const { access_token } = await generateTokens({ id: employee.id });
     const csrf = 'write-only-submodules-csrf';
     const headers = { cookie: `access=${access_token}; csrf=${csrf}`, 'x-csrf-token': csrf };
     const request = (path: string, method = 'GET', body?: object) =>
@@ -69,8 +69,7 @@ it('blocks READ users from Devices and Delegated management routes', async () =>
         ['/attendance/devices/create', 'POST'],
         [`/attendance/devices/${SYSTEM_DEVICE_ID}/modify`, 'PUT'],
         [`/attendance/devices/${SYSTEM_DEVICE_ID}/remove`, 'DELETE'],
-        ['/attendance/devices/limit', 'GET'],
-        [`/attendance/devices/${SYSTEM_DEVICE_ID}/pair`, 'POST'],
+        [`/attendance/devices/${SYSTEM_DEVICE_ID}/code/generate`, 'POST'],
         ['/checklists/delegated/list', 'GET'],
         ['/checklists/delegated/search?q=task', 'GET'],
         [`/checklists/delegated/${SYSTEM_DEVICE_ID}/verify`, 'PATCH'],
@@ -96,7 +95,6 @@ it('keeps WRITE lists available and removes the device time endpoint', async () 
         '/attendance/devices/list?order=DSC',
         '/attendance/devices/search?q=gate',
         '/attendance/devices/search?q=gate&order=DSC',
-        '/attendance/devices/limit',
         '/checklists/delegated/list',
         '/checklists/delegated/search?q=task',
     ]) {

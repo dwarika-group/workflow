@@ -27,7 +27,6 @@ export default function DeviceDialog(props: DeviceDialogProps) {
         showQrCode,
         qrCodeSrc,
         qrCodeError,
-        limitReached,
         handleDownloadApp,
     } = useDeviceDialogViewModel(props);
 
@@ -43,7 +42,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
             onCancel={onCancel}
         >
             <ContentDialogState
-                valid={isFieldsValid([deviceName.trim().length >= DEVICE_NAME_MIN, country, timezone, !limitReached])}
+                valid={isFieldsValid([deviceName.trim().length >= DEVICE_NAME_MIN, country, timezone])}
                 current={{ deviceName, country, timezone }}
                 initialRef={initialFormRef}
             />
@@ -59,9 +58,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                         setDeviceName(e.target.value);
                         clearFieldError('name');
                     }}
-                    {...(limitReached
-                        ? { error: true, helperText: 'Device limit reached.' }
-                        : fieldErrorProps(fieldErrors, 'name', false, ''))}
+                    {...fieldErrorProps(fieldErrors, 'name', false, '')}
                     slotProps={{ htmlInput: { maxLength: DEVICE_NAME_MAX } }}
                 />
                 <Box sx={{ display: 'flex', gap: APP_SPACING, alignItems: 'flex-start' }}>

@@ -30,8 +30,8 @@ export const OTP_KEYS = (scope: string, limitScope: string): string[] => [
 export const PIN_PROOF_KEY = (employeeId: string, deviceHash: string, action: string, proofHash: string): string =>
     `v1:authenticate:pin:proof:${employeeId}:${deviceHash}:${action}:${proofHash}`;
 export const PIN_ATTEMPTS_KEY = (employeeId: string): string => `v1:authenticate:pin:attempts:${employeeId}`;
-export const REFRESH_TOKEN_KEY = (userId: string, device: string): string =>
-    `v1:authenticate:token:refresh:${userId}:${device}`;
+export const REFRESH_TOKEN_KEY = (userId: string, sessionId: string): string =>
+    `v1:authenticate:token:refresh:${userId}:${sessionId}`;
 export const REFRESH_TOKENS_PATTERN = (userId: string): string => `v1:authenticate:token:refresh:${userId}:*`;
 export const BLACKLISTED_TOKEN_KEY = (hash: string): string => `v1:authenticate:token:blacklist:${hash}`;
 export const PERMISSIONS_KEY = (userId: string): string => `v1:authenticate:permissions:item:${userId}`;

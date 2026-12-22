@@ -32,10 +32,8 @@ const publish = async (req: Request, change: () => Promise<PinMetadata | { updat
     return metadata;
 };
 
-const sessionScope = (req: Request): string => {
-    const { device, session_id } = req.decoded!;
-    return `${device}:${session_id}`;
-};
+// A session id is unique to one sign-in, so PIN codes and proofs stay with the session that asked.
+const sessionScope = (req: Request): string => req.decoded!.sid;
 
 const formatPinEntry = (entry: number): string => String(entry).padStart(4, '0');
 

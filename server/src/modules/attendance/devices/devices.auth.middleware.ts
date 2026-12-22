@@ -26,7 +26,7 @@ export const authenticateDevice = async (
 ): Promise<AuthDevice> => {
     if (!token) throw err('Authentication is required here.', 401);
     const decoded = await verifyFn(token);
-    if (decoded.device_id !== deviceId) throw err('This token is invalid.', 401);
+    if (decoded.sub !== deviceId) throw err('This token is invalid.', 401);
     const device = await fetchCachedDevice(deviceId);
     if (!device) throw err('Device no longer exists.', 404);
     return { device, token: decoded };

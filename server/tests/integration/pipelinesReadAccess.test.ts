@@ -58,7 +58,7 @@ afterEach(async () => {
 const signin = async (label: string, status: 'READ' | 'WRITE') => {
     const employee = await createEmployee(scope, label);
     await prisma.employeePermission.create({ data: { employee_id: employee.id, name: 'PIPELINES', status } });
-    const { access_token } = await generateTokens('pipelines-read-access-test', { id: employee.id });
+    const { access_token } = await generateTokens({ id: employee.id });
     const csrf = 'pipelines-read-access-csrf';
     const call = (method: string, path: string, body?: unknown) =>
         fetch(`${baseUrl}${path}`, {
